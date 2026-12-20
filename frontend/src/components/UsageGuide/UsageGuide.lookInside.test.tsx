@@ -4,6 +4,7 @@
  * 見るもの: 閉じた展開する部品・選ばれていないタブの説明の「中を見る」（出す部品と、押せない部品等の出さない部品）、それで開いた浮きパネルの
  * 中の部品も説明し、説明の✕と終える操作では閉じないこと。
  */
+import { translate } from "@/i18n/config";
 import { render, screen } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
@@ -33,9 +34,9 @@ describe("UsageGuide", () => {
             <Button usage="いまの条件で候補を作ります。">生成</Button>
             <Popover>
               <PopoverTrigger asChild>
-                <Button usage="速さを決める面を開きます。">想定速度</Button>
+                <Button usage="速さを決める面を開きます。">巡航速度</Button>
               </PopoverTrigger>
-              <PopoverContent aria-label="想定速度の面">
+              <PopoverContent aria-label="巡航速度の面">
                 <Button onClick={onSpeed} usage="速さを1つ上げます。">
                   速く
                 </Button>
@@ -55,15 +56,15 @@ describe("UsageGuide", () => {
       render(<Screen />);
       return { onEnd, onSpeed };
     }
-    const popover = () => screen.queryByRole("dialog", { name: "想定速度の面" });
+    const popover = () => screen.queryByRole("dialog", { name: "巡航速度の面" });
 
     async function openInside() {
-      await userEvent.click(screen.getByRole("button", { name: "想定速度" }));
+      await userEvent.click(screen.getByRole("button", { name: "巡航速度" }));
       expect(popover()).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: "中を見る" }));
+      await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.openInside") }));
     }
 
-    it("開くボタンの説明の「中を見る」で開き、中の部品は動かずに説明が出て、✕でも開いたまま", async () => {
+    it("開くボタンの説明の「中を見る」で開き、中の部品は動かずに説明が出て、✕でも外の部品を押しても開いたまま", async () => {
       const { onEnd, onSpeed } = renderPopoverScreen();
 
       await openInside();
@@ -73,18 +74,30 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("button", { name: "速く" }));
       expect(onSpeed).not.toHaveBeenCalled();
       expect(explanation()).toHaveTextContent("速さを1つ上げます。");
-      expect(explanation()).not.toHaveTextContent("中を見る");
+      expect(explanation()).not.toHaveTextContent(translate("common.usageGuide.openInside"));
 
-      await userEvent.click(screen.getByRole("button", { name: "説明を閉じる" }));
+      await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.close") }));
       expect(popover()).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "速く" }));
       expect(explanation()).toHaveTextContent("速さを1つ上げます。");
+      expect(popover()).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "生成" }));
+      expect(explanation()).toHaveTextContent("いまの条件で候補を作ります。");
       expect(popover()).toBeInTheDocument();
       expect(onEnd).not.toHaveBeenCalled();
     });
 
     it.each([
-      ["「やめる」で", async () => userEvent.click(screen.getByRole("button", { name: "やめる" }))],
+      [
+        "×で",
+        async () =>
+          userEvent.click(
+            screen.getByRole("button", {
+              name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+            }),
+          ),
+      ],
       ["Escで", async () => userEvent.keyboard("{Escape}")],
     ])("%s終えても、浮きパネルは開いたまま残る", async (_, operate) => {
       const { onEnd } = renderPopoverScreen();
@@ -110,7 +123,7 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("button", { name: "条件" }));
       expect(screen.queryByRole("button", { name: "距離" })).toBeNull();
 
-      await userEvent.click(screen.getByRole("button", { name: "中を見る" }));
+      await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.openInside") }));
       await userEvent.click(screen.getByRole("button", { name: "距離" }));
 
       expect(explanation()).toHaveTextContent("距離を決めます。");
@@ -130,7 +143,7 @@ describe("UsageGuide", () => {
             </TabsList>
             <TabsContent value="generate" />
             <TabsContent value="weights">
-              <Button usage="難所の倍率を変えます。">勾配</Button>
+              <Button usage="負荷の倍率を変えます。">勾配</Button>
             </TabsContent>
           </Tabs>
           <UsageGuide onEnd={vi.fn()} />
@@ -139,10 +152,10 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("tab", { name: "重み" }));
       expect(screen.queryByRole("button", { name: "勾配" })).toBeNull();
 
-      await userEvent.click(screen.getByRole("button", { name: "中を見る" }));
+      await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.openInside") }));
       await userEvent.click(screen.getByRole("button", { name: "勾配" }));
 
-      expect(explanation()).toHaveTextContent("難所の倍率を変えます。");
+      expect(explanation()).toHaveTextContent("負荷の倍率を変えます。");
     });
 
     it.each([
@@ -164,7 +177,7 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByText("対象"));
 
       expect(explanation()).toHaveTextContent("対象");
-      expect(screen.queryByRole("button", { name: "中を見る" })).toBeNull();
+      expect(screen.queryByRole("button", { name: translate("common.usageGuide.openInside") })).toBeNull();
     });
   });
 });

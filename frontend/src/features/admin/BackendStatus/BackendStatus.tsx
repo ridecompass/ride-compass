@@ -18,13 +18,13 @@ export default function BackendStatus() {
   // ユーザーが気にすべきは「使えない理由」があるときだけという考え方。
   const label = { checking: t("checking"), ok: t("ok"), ng: error?.message }[status];
   const statusClass = {
-    checking: "text-[var(--color-muted-strong)]",
-    ok: "text-[var(--color-muted)]",
-    ng: "font-semibold text-[var(--color-danger-text)]",
+    checking: `text-muted-strong`,
+    ok: `text-muted`,
+    ng: `font-bold text-danger-text`,
   }[status];
 
   return (
-    <span role="status" data-state={status} className={cn("text-[length:var(--font-size-sm)]", statusClass)}>
+    <span role="status" data-state={status} className={cn("text-body", statusClass)}>
       {label}
     </span>
   );

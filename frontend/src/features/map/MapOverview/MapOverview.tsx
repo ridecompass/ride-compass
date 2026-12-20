@@ -1,14 +1,15 @@
 "use client";
 
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { useTranslations } from "next-intl";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button/Button";
 import { OverviewMapIcon } from "@/components/ui/icons/lucideIcons";
-import { createBaseMap } from "@/features/map/baseMap";
-import { MapLoadingBadge } from "@/features/map/MapView/MapLoadStatus";
+import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
+import { MapLoadingBadge } from "@/components/BaseMap/MapLoadingBadge";
 import type { MapTheme } from "@/lib/mapTheme";
-import { isStyleReady, runWhenStyleLoaded } from "@/features/map/layers/mapStyleOps";
+import { runWhenStyleLoaded } from "@/features/map/layers/mapStyleOps";
 import {
   OVERVIEW_PLACE_LABEL,
   OVERVIEW_RENDER_SCALE,
@@ -26,8 +27,10 @@ import { buildOverviewScene } from "@/features/map/scene/buildScene";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import { useStoredState } from "@/hooks/useStoredState";
 
+import { CloseMark } from "@/components/ui/icons/marks";
+
 const COLLAPSED_STORAGE_KEY = "ridecompass:map-overview-collapsed";
-/** 俯瞰図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
+/** 全体図に残す高速道路の線の幅（px）。気象の色を覆わない細さにする。 */
 const MOTORWAY_WIDTH_PX = 1;
 
 interface MapOverviewProps {
@@ -35,22 +38,23 @@ interface MapOverviewProps {
   dynamicWeather: SceneLook["dynamicWeather"];
   /** 本体の地図と同じ地の明るさで描く。 */
   theme: MapTheme;
-  /** 本体の地図を収めた要素。その大きさから、俯瞰図の上の今の画面の枠を求める。 */
+  /** 本体の地図を収めた要素。その大きさから、全体図の上の今の画面の枠を求める。 */
   paneRef: RefObject<HTMLElement | null>;
 }
 
-/** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す俯瞰図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
- * 示す。初めて開いた端末では丸いボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
+/** 本体の地図の左下に添える、今の画面より広い範囲を丸く映す全体図。本体の地図で出している気象の層を同じ色で描き、今の画面の範囲を枠で
+ * 示す。初めて開いた端末ではボタンに畳んだ状態から始め、開け閉めは端末に覚える。出すかどうかは呼ぶ側が`overview.ts: overviewShown`で決める。 */
 export default function MapOverview(props: MapOverviewProps) {
-  const [collapsed, setCollapsed] = useStoredState(COLLAPSED_STORAGE_KEY, "俯瞰図の開閉", true);
+  const t = useTranslations("map.overview");
+  const [collapsed, setCollapsed] = useStoredState(COLLAPSED_STORAGE_KEY, t("stored"), true);
   if (collapsed)
     return (
       <Button
         variant="float"
-        size="iconRound"
+        size="icon"
         className="size-9"
-        aria-label="俯瞰図を開く"
-        usage="今の画面のまわりの気象を、広く映した小さな地図で見ます。"
+        aria-label={t("open")}
+        usage={t("openUsage")}
         onClick={() => setCollapsed(false)}
       >
         <OverviewMapIcon />
@@ -66,6 +70,7 @@ function OverviewMap({
   paneRef,
   onCollapse,
 }: MapOverviewProps & { onCollapse: () => void }) {
+  const t = useTranslations("map.overview");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,11 +88,7 @@ function OverviewMap({
       inset: true,
     });
     map.setBearing(viewport.bearing);
-    map.once("load", () => setLoading(false));
-    // 描ける前の失敗はスタイルが取れていない（`load`が来ない）ので、札を外して輪を回し続けない。
-    map.on("error", () => {
-      if (!isStyleReady(map)) setLoading(false);
-    });
+    whenBaseMapSettled(map, () => setLoading(false));
     runWhenStyleLoaded(map, () => {
       const { hidden, places, motorways } = overviewBasemapEdits(map.getStyle().layers);
       for (const layerId of hidden) map.setLayoutProperty(layerId, "visibility", "none");
@@ -130,7 +131,7 @@ function OverviewMap({
     [dynamicWeather, zoom, center.latitude, center.longitude],
   );
   useEffect(() => {
-    if (mapRef.current) applyScene(mapRef.current, scene, { basemap: { theme, muted: false } });
+    if (mapRef.current) applyScene(mapRef.current, scene, { basemap: theme });
   }, [scene, theme]);
 
   useEffect(() => {
@@ -143,9 +144,9 @@ function OverviewMap({
   const frame = paneSize === null ? null : overviewFrameSize(paneSize, viewport.zoom, zoom);
 
   return (
-    <section aria-label="俯瞰図" className="relative" style={{ width: OVERVIEW_SIZE_PX, height: OVERVIEW_SIZE_PX }}>
+    <section aria-label={t("name")} className="relative" style={{ width: OVERVIEW_SIZE_PX, height: OVERVIEW_SIZE_PX }}>
       {/* 地図は丸く切り抜き、丸の外の隅は本体の地図への触れを通す（`overview.ts: OVERVIEW_SIZE_PX`）。 */}
-      <div className="pointer-events-auto relative size-full overflow-hidden rounded-full border border-[var(--color-border-strong)] shadow-float">
+      <div className="pointer-events-auto relative size-full overflow-hidden border border-border-strong rounded-full shadow-float">
         {/* 地図は倍の大きさで描いて縮める（`overview.ts: OVERVIEW_RENDER_SCALE`）。 */}
         <div
           ref={containerRef}
@@ -156,26 +157,26 @@ function OverviewMap({
             transform: `scale(${1 / OVERVIEW_RENDER_SCALE})`,
           }}
         />
-        {loading && <MapLoadingBadge label="俯瞰図を読み込み中…" compact />}
+        {loading && <MapLoadingBadge label={t("loading")} compact />}
         {frame !== null && (
           <div
             aria-hidden="true"
             data-testid="map-overview-frame"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-[var(--color-accent-strong)] shadow-[0_0_0_1px_white]"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-accent-strong ring-1 ring-white"
             style={{ width: frame.width, height: frame.height }}
           />
         )}
       </div>
-      {/* 地図の上で俯瞰図の角に重ねるので、地図の上の操作の形（`float`）にし、俯瞰図を覆う所を小さくするため丸く小さくする。 */}
+      {/* 地図の上で全体図の角に重ねるので、地図の上の操作の形（`float`）にし、全体図を覆う所を小さくするため小さくする。 */}
       <Button
         variant="float"
-        size="iconRound"
-        className="absolute top-0 right-0 text-[length:var(--font-size-xs)]"
-        aria-label="俯瞰図を畳む"
-        usage="俯瞰図を小さな丸いボタンに畳みます。押すと戻ります。"
+        size="icon"
+        className="absolute top-0 right-0"
+        aria-label={t("close")}
+        usage={t("closeUsage")}
         onClick={onCollapse}
       >
-        ✕
+        <CloseMark />
       </Button>
     </section>
   );

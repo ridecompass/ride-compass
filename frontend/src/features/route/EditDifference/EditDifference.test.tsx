@@ -1,11 +1,11 @@
 /**
- * `features/route/EditDifference/EditDifference.tsx`——編集で作ったルートの中身の先頭に出す「元との違い」。
+ * `features/route/EditDifference/EditDifference.tsx`——編集で作ったルートの中身の先頭に出す「元のルートとの違い」。
  *
  * 見るもの: 変えた区間の数（元と編集後で対応づけられなければ数と区間の並びを出さずにそう言う）、指標ごとの差の書き方（桁・単位・値の無い側があれば「—」）と増減の印を
  * 付けること、変えた区間ごとの元の位置と長さの差。
  *
  * ここで見ないもの: 差の求め方（Edge id列の差・区間からの距離）と、どの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。
- * 元の名前と距離・「元を見る」で元へ切り替えること → `features/route/RouteOutcome/RouteOutcome.selected.test.tsx`。
+ * 元の名前と距離・「元のルートを表示」で元へ切り替えること → `features/route/RouteOutcome/RouteOutcome.selected.test.tsx`。
  * 増減の印の色 → スタイル（テスト環境はTailwindを通さない）。
  */
 import { render, screen, within } from "@testing-library/react";
@@ -36,8 +36,10 @@ function origin(overrides: Partial<RouteCandidate> = {}): RouteCandidate {
       axis_seconds: { ascent: 600 },
       preferred_seconds: 0,
       avoided_seconds: 0,
+      ride_band_seconds: 0,
       turn_penalty_seconds: 0,
       total_seconds: 600,
+      burden_seconds: 600,
     },
     ...routeThrough(PLACES, [..."ABCD"]),
     ...overrides,
@@ -49,13 +51,15 @@ function edited(overrides: Partial<RouteCandidate> = {}): RouteCandidate {
     id: "edited",
     distance_km: 12.34,
     estimated_duration_seconds: 3000,
-    // 内訳の和は元より20秒多く、分へ丸めると0。
+    // 負担は元より20秒多く、分へ丸めると0。
     penalty: {
-      axis_seconds: { ascent: 560 },
+      axis_seconds: { ascent: 620 },
       preferred_seconds: 0,
-      avoided_seconds: 60,
+      avoided_seconds: 0,
+      ride_band_seconds: 0,
       turn_penalty_seconds: 0,
       total_seconds: 620,
+      burden_seconds: 620,
     },
     ...routeThrough(PLACES, [..."ABPQCD"]),
     ...overrides,

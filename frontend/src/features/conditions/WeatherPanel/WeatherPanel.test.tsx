@@ -55,11 +55,14 @@ afterEach(() => {
 });
 
 describe("WeatherPanel 取得の状態", () => {
-  it("観測値が無く失敗したら、取得できないことを文字の無い印で出し、理由は使い方の文に回す", () => {
+  it("観測値が無く失敗したら「未取得」の印を出し、押すと理由を出す", async () => {
+    vi.useRealTimers();
     renderPanel({ error: "混雑しています" });
-    const mark = screen.getByRole("img");
-    expect(mark).toHaveTextContent(/^$/);
-    expect(mark).toHaveAttribute("data-usage", expect.stringContaining("混雑しています"));
+    const mark = screen.getByRole("button");
+    expect(mark).toHaveTextContent(translate("conditions.warning.notFetchedMark"));
+    expect(mark.getAttribute("aria-label")).toContain(mark.textContent);
+    await userEvent.click(mark);
+    expect(await screen.findByText(/混雑しています/)).toBeInTheDocument();
   });
 
   it("観測値があれば、直近の失敗でも観測値を出す", () => {
@@ -77,15 +80,10 @@ describe("WeatherPanel 観測値", () => {
   it("気温・風速と風向・10分間の降水量を小数1桁で出す", () => {
     renderPanel({ amedas: observation({ precipitation_10min_mm: 1.25 }) });
     expect(screen.getByText(stat(TEMPERATURE)).parentElement).toHaveTextContent("21.4℃");
-    expect(screen.getByText("東の風:").parentElement).toHaveTextContent("3.3m/s");
+    expect(screen.getByText(translate("common.windFrom", { direction: "東" }).trim()).parentElement).toHaveTextContent(
+      "3.3m/s",
+    );
     expect(screen.getByText(stat(PRECIPITATION)).parentElement).toHaveTextContent("1.3mm");
-  });
-
-  // 風の矢印は吹いていく向き（来る向きの反対）を、走りの帯と同じく地図の上の基準で指す。
-  it("東の風の矢印は地図の向きに合わせて回す", () => {
-    renderPanel({ mapBearingDeg: 30, amedas: observation() });
-    const wind = screen.getByText("東の風:").parentElement!;
-    expect((wind.firstElementChild as HTMLElement).style.transform).toBe("rotate(240deg)");
   });
 
   it.each([

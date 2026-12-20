@@ -6,15 +6,13 @@
 - 表との往復と、応答のどこへ出るか → `test_road_class_admin_routes.py`
 """
 
-import pytest
 
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
 from app.domain.legal_rules import DIRECTED_PROHIBITED_RULES, PROHIBITED_RULES
 from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
+from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride, RoadClassGroup
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 from tests.tuning_fixture import TUNED
 
@@ -39,6 +37,30 @@ def test_layers_are_published_and_ordered() -> None:
         ("late", ["b", "a"]),
         ("other", ["b", "a"]),
     ]
+
+
+def test_classes_are_ordered_and_named_by_their_groups() -> None:
+    """区分は小見出しの無いものが先で、続いて小見出しの並び→その中の区分の並びに出る（区分の並びの数だけで並べない）。凡例の区分と
+    道路タブの行は、同じ並びで小見出しの名前を持つ。"""
+    kinds = classification({"loose": [], "late_a": [], "early_a": [], "early_b": []})
+    groups = {"late": RoadClassGroup(label="後の小見出し", sort_order=2), "early": RoadClassGroup(label="先の小見出し", sort_order=1)}
+    in_group = {"late_a": "late", "early_a": "early", "early_b": "early"}
+    grouped = kinds.model_copy(update={
+        "groups": groups,
+        "classes": {
+            key: road_class.model_copy(update={"group_key": in_group.get(key)}) for key, road_class in kinds.classes.items()
+        },
+    })
+    catalog = road_class_catalog(
+        road_classes(
+            {"k": grouped},
+            map_layers={"k": map_layer()},
+            avoidance_classifications={"k": AvoidanceClassification(overrides={})},
+        ), TUNED)
+    expected = [("loose", None), ("early_a", "先の小見出し"), ("early_b", "先の小見出し"), ("late_a", "後の小見出し")]
+    (layer,) = catalog.map_layers
+    assert [(c.key, c.group) for c in layer.classes] == expected
+    assert [(row.class_key, row.group) for row in catalog.avoidance.rows if row.section == "k"] == expected
 
 
 def test_class_description_is_the_meaning_without_its_conditions() -> None:
@@ -97,14 +119,14 @@ def test_avoidance_rows_are_grouped_under_their_map_layers() -> None:
     ]
 
 
-def test_levels_are_named_by_the_calibrated_avoid_and_prefer_multipliers():
-    """段の名前は区間の所要時間に掛ける倍率で、並びは倍率の順。向きの名前は段の鍵ごとに決まる（取り違えると、凡例が好む道を避けると読ませる）。「好む」は「なるべく避ける」（テストの較正値は2）の逆数でなく
-    自分の較正値（テストの較正値は0.8）で、「少し」の段はそれぞれの平方根。"""
+def test_levels_are_ordered_by_the_calibrated_multipliers_and_named_by_their_key():
+    """段の並びは区間の所要時間に掛ける倍率の順で、名前は段の鍵ごとに決まる（取り違えると、道路タブが好む道を避けると読ませる）。
+    強さの順位は探索が効かせる段と同じ順（違うと、2つ以上の行に当たる道を地図が効いていない段で塗る）。"""
     catalog = road_class_catalog(EMPTY_ROAD_CLASSES, TUNED)
 
-    assert [(level.key, level.label, level.name) for level in catalog.avoidance.levels] == [
-        ("prefer", "×0.8", "好む"), ("slight_prefer", "×0.9", "少し好む"), ("pass", "×1", "通る"),
-        ("slight_avoid", "×1.4", "少し避ける"), ("avoid", "×2", "なるべく避ける"), ("exclude", "×∞", "通らない"),
+    assert [(level.key, level.name, level.strength) for level in catalog.avoidance.levels] == [
+        ("prefer", "好む", 2), ("slight_prefer", "少し好む", 1), ("pass", "通る", 0),
+        ("slight_avoid", "少し避ける", 3), ("avoid", "なるべく避ける", 4), ("exclude", "通らない", 5),
     ]
 
 
@@ -124,13 +146,3 @@ def test_legal_rows_lead_under_the_bicycle_restriction_heading() -> None:
         (name, "exclude", False) for name in [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES]}
     assert [row.heading for row in rows] == [*([BICYCLE_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
     assert [section.key for section in catalog.avoidance.sections] == [BICYCLE_RESTRICTION_LAYER_ID, "k"]
-
-
-
-@pytest.mark.parametrize(("detail_classes", "min_zoom"), [({"k": ["a"]}, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM), ({}, None)])
-def test_the_zoom_the_detail_classes_start_to_be_drawn_is_published_only_while_some_are_left_out(detail_classes, min_zoom) -> None:
-    """引いた地図で描かない区分があれば、その道を描き始めるズームを配り、無ければ配らない（引いた地図も全部の道を描くのに、細い道を
-    省く案内が出続けない）。"""
-    catalog = road_class_catalog(road_classes({"k": classification({"a": []})}, detail_classes=detail_classes), TUNED)
-
-    assert catalog.detail_classes_min_zoom == min_zoom

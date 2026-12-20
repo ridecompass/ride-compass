@@ -6,9 +6,6 @@
 
 母集団はソースから導く——全体を読む口は、写す口そのものと、写す口の本体が呼ぶ関数。見る対象は`app/domain/`の全`.py`のうち
 写す口を定義したモジュールを除くもので、口を名前か属性で指す式（呼び出しも、`asyncio.to_thread`へ渡す参照も）を違反にする。
-
-ここで見ないもの:
-- `domain/`が`config.py`の設定を読む → `backend/.importlinter`の層の契約
 """
 
 from __future__ import annotations

@@ -4,7 +4,6 @@ from sqlalchemy import text
 
 from app.domain.road_features import ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import RegulationPlace
-from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.source_models import COVERAGE_SQL, ways_lookup_sql
 from app.infrastructure.vector_tile import TILE_BUFFER
 
@@ -26,11 +25,14 @@ _REF_SQL = "NULLIF(btrim(w.tags->>'ref'), '')"
 #
 # カバレッジ判定も同じクエリへ畳み込み、1タイルあたりのDB往復を1回にする。CASE式は条件が
 # falseの分岐を評価しないため、カバレッジ外ではMVT生成のサブクエリ自体が実行されない。
+#
+# `features`は1回だけ求めて点と線の枝で読む。枝の形の絞り込みを`features`へ押し込ませると、配列を広げた行数の見積もりが
+# 桁で下がり、層の値との結合に入れ子のループが選ばれて、比べる回数がフィーチャーの数と層の値の数の積になる。
 ROAD_SURFACE_TILE_MVT_SQL = text(
     f"""
     WITH coverage AS ({COVERAGE_SQL}),
     layer_values AS (SELECT key AS feature_key, value AS layers FROM jsonb_each(CAST(:layer_values AS jsonb))),
-    features AS NOT MATERIALIZED (
+    features AS MATERIALIZED (
         SELECT
             ST_AsMVTGeom(
                 ST_Transform(ST_GeomFromWKB(src.shape, 4326), 3857), ST_TileEnvelope(:z, :x, :y), :extent, {TILE_BUFFER}, true
@@ -72,11 +74,6 @@ WAY_NAMES_SQL = text(
     JOIN LATERAL {ways_lookup_sql('ids.osm_way_id')} w ON true
     """
 )
-
-
-#: タイルのディスク／Redisキャッシュの鍵に入る**形の署名**。焼き込むSQLから導出するため、
-#: 列や分類タグを変えれば自動的に別の鍵になる。DBの中身が作り直されたことは署名では表せない。
-ROAD_SURFACE_TILE_SHAPE = shape_digest(ROAD_SURFACE_TILE_MVT_SQL)
 
 
 #: 枠（`:xmin`〜`:ymax`）に掛かる区間に当たった、出どころ`:source`の規制の当たりと描く形（区間の当たりは区間の線、区間の終わり・曲がる所の

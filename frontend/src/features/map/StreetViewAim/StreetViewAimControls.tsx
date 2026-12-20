@@ -1,6 +1,10 @@
 "use client";
 
-import { Button, buttonVariants } from "@/components/ui/Button/Button";
+import { useTranslations } from "next-intl";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
+
+import { Button, buttonVariants, CloseButton, MapCtrlLabel } from "@/components/ui/Button/Button";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
@@ -17,49 +21,51 @@ export function StreetViewAimButton({
   disabled: boolean;
   onToggle: () => void;
 }) {
+  const t = useTranslations("map.streetView");
   return (
     <Button
       variant="mapCtrl"
       size="mapCtrl"
-      aria-label="ストリートビューの地点と向きを決める"
+      aria-label={t("button")}
       aria-pressed={aiming}
-      usage="地図の真ん中に矢印を出します。点をつまんで地点を、輪の白い丸を回して向きを決め、その地点と向きでストリートビューを開けます。もう一度押すとしまいます。"
-      className={cn(aiming && "shadow-[inset_0_0_0_2px_var(--color-accent)]")}
+      usage={t("buttonUsage")}
+      className={cn(aiming && "inset-ring-2 inset-ring-accent")}
       disabled={disabled}
       onClick={onToggle}
     >
       <StreetViewIcon />
+      <MapCtrlLabel>{t("buttonShort")}</MapCtrlLabel>
     </Button>
   );
 }
 
-/** 矢印を出している間の帯: 決め方の文と、やめる・開く。 */
+/** 矢印を出している間の帯: 決め方を開く(i)・開く・閉じる(×。Esc でも閉じる)。 */
 export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: () => void }) {
+  const t = useTranslations("map.streetView");
+  const tCommon = useTranslations("common");
+  useEscapeToClose(true, onEnd);
   return (
     <div
       role="group"
-      aria-label="ストリートビューの地点と向き"
+      aria-label={t("bar")}
       className={cn(
         cardVariants({ variant: "float" }),
-        "pointer-events-auto flex w-[min(20rem,calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width)))] flex-col gap-2 rounded-lg p-3 text-[length:var(--font-size-sm)]",
+        "text-body pointer-events-auto flex max-w-[calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width))] items-center gap-2 p-3 rounded-lg",
       )}
     >
-      <p>青い点で場所、白い丸で向きを決めます。</p>
-      <div className="flex justify-between gap-2">
-        <Button variant="secondary" size="sm" usage="矢印をしまいます。" onClick={onEnd}>
-          やめる
-        </Button>
-        {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。 */}
-        <a
-          href={streetViewUrl(aim, onAndroid())}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-usage="矢印の地点と向きの Street View を、別のタブ（スマホでは Google マップのアプリ）で開きます。"
-          className={buttonVariants({ variant: "primary", size: "sm" })}
-        >
-          ストリートビューを開く
-        </a>
-      </div>
+      <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("bar") })}>{t("hint")}</InfoPopover>
+      {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。
+          帯は中身の幅にし、右の列の手前までに入らない狭い画面では、名前を折り返して帯に収める。 */}
+      <a
+        href={streetViewUrl(aim, onAndroid())}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-usage={t("openUsage")}
+        className={cn(buttonVariants({ variant: "primary" }), "min-w-0 shrink whitespace-normal text-center")}
+      >
+        {t("open")}
+      </a>
+      <CloseButton usage={t("closeUsage")} aria-label={tCommon("close")} onClick={onEnd} />
     </div>
   );
 }

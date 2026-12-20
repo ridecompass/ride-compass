@@ -1,5 +1,5 @@
 /**
- * `features/conditions/WeatherPanel/GridPointToday.tsx`——観測値のパネルの中に出す、最寄りの格子点の今日の値。
+ * `features/conditions/WeatherPanel/GridPointToday.tsx`——観測値のパネルの中に出す、今日の近くの格子点の値。
  *
  * 見るもの: 格子点の方位と距離・1時間ごとの値の幅・時刻ごとの値・計算値の断り、風の矢印の向き、前に出た予報の値を並べたときの
  * 但し書き、取得に失敗したときの文。
@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
 import { translate } from "@/i18n/config";
 import { cardinalLabel } from "@/lib/cardinalLabel";
 import { formatJstDateTime, parseJstLocalValue } from "@/lib/time";
-import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { GridPointToday as GridPointTodayValues } from "@/types/weather";
 
 import GridPointToday from "./GridPointToday";
@@ -36,7 +35,7 @@ const gridPointToday = (overrides: Partial<GridPointTodayValues> = {}): GridPoin
 });
 
 describe("GridPointToday", () => {
-  it("最寄りの格子点の方位と距離・1時間ごとの値の幅・時刻ごとの値・計算値の断りを出す", () => {
+  it("最寄りの格子点の方位と距離・1時間ごとの値の幅・時刻ごとの値を出す", () => {
     render(<GridPointToday today={gridPointToday()} error={null} mapBearingDeg={0} />);
 
     const today = screen.getByRole("region");
@@ -45,7 +44,6 @@ describe("GridPointToday", () => {
     expect(today).toHaveTextContent("17.6〜18.2℃");
     expect(today).toHaveTextContent("〜1.2mm");
     expect(today).toHaveTextContent("〜5.1m/s");
-    expect(today).toHaveTextContent(mapDisplay.modelValueDisclaimer);
   });
 
   it("風の矢印は、吹いていく向きを地図の向きに合わせて指す", () => {

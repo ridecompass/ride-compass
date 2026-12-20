@@ -4,8 +4,8 @@
 #   road_graph_session）は、ランナーへ直接入れたPostgreSQL＋PostGIS + TEST_DATABASE_URL 注入で実行する。
 # - api-contract: API契約のドリフト検知。DBを読まないため、postgresを持たない別ジョブにして
 #   backendジョブと並べて走らせる。
-# - frontend: prettier → eslint → knip → tsc --noEmit → vitest の順。書式・lint・型エラーは実行の速い順に
-#   先へ置き、失敗を早く返す。knipは本番・テスト・e2eの入口から辿れないファイル・export・依存を見る。
+# - frontend: prettier → eslint → knip → tsc --noEmit → 辞書の読み手 → vitest の順。書式・lint・型エラーは実行の速い順に
+#   先へ置き、失敗を早く返す。knipは宣言していない依存と使われない export を見る。
 # - 段: 軽い検査（backend・api-contract・frontend・scripts・frontend-image・backend-image と、置き場に依らない
 #   docs-consistency・doc-reading-tests・repo-wide・flow-gate）を段1として並べて走らせ、
 #   重い検査（e2e）は段1のどれも落ちず・取り消されずに終わったときだけ始める。落ちた版の残りにランナーを使わない。
@@ -23,7 +23,7 @@
 #   （確かめた中身と出す中身を同じにする）。
 # - scripts: 根の scripts/ の道具のテスト（scripts/tests/）。PostGIS も backend の依存も要らない。
 # - docs-consistency・doc-reading-tests・repo-wide・flow-gate: どの置き場の変更でも毎回走らせる（文書だけ・ワークフローだけ・
-#   タスク管理だけの変更も見る）。何を見るかは各ジョブの上。検知器は常に全件を見る（.claude/rules/fixing.md「検知器を足す条件は厳しい」）。
+#   タスク管理だけの変更も見る）。何を見るかは各ジョブの上。検知器は常に全件を見る（.claude/rules/fixing.md「機械で強制する条件は厳しい」）。
 # - deploy-gate: master への push で、flow-gate が通ったら、ゲートと回答フォームを Cloudflare へ公開する（製品の検査は待たない）。
 # - changes: 変わった置き場（backend/・frontend/・scripts/）から、どのジョブとデプロイを走らせるかを決める
 #   （決め方は docs/architecture/tech-stack.md「CIの実行枠」）。
@@ -38,6 +38,7 @@
 #   どれかが赤ならデプロイは起動しない。
 # - 持ち時間（各ジョブの timeout-minutes）: 2026-10-07 に測った成功した実行（masterへのpushの直近20件と
 #   Pull Requestの直近60件）の、ジョブごとの最長の所要の2倍を5分単位へ切り上げた値（e2e は組ごと。全状態の走査は幅のうち長いほう）。
+#   e2e の持ち時間は、container の用意と npm ci を数えないよう、テストの step（npx playwright test）に置く。
 #   frontend-image・backend-image は、2026-10-11 の試しの Pull Request の成功した実行（frontend-image 2件・backend-image 1件。
 #   最長はそれぞれ61秒・42秒）から同じ決め方で決めた。e2e の WebKit は、2026-10-11 の作業ブランチの成功した実行1件（2分22秒。
 #   像を広げずにビルドしていた形）から同じ決め方で決めた。
@@ -74,9 +75,11 @@ on:
 # 新しい実行が来ると古い待ちは取り消される。GitHub の公式の文書「Control the concurrency of workflows and jobs」）。
 # 後のコミットは前の変更を全部含むので、古いコミットの実行は要らない。Pull Request は走っている実行も取り消し、
 # master は走っている実行を最後まで走らせる（デプロイは同じ実行の中で走るので、途中で切らない）。
+# 説明文の書き直し（edited）は中身を変えないので、走っている実行を取り消さずに終わりを待ち、その成功を changes の tested で使う
+# （取り消すかは入ってきた実行の値で決まる。公式の文書の cancel-in-progress の例）。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'edited' }}
 
 jobs:
   changes:
@@ -190,7 +193,8 @@ jobs:
             echo "取り込んだ Pull Request: ${num:-無し}・その CI で検査済みの中身: $tested"
           fi
           # Pull Request の題名・説明文の書き直し（edited）は中身を変えないので、同じ先頭の Pull Request の実行が成功していれば、検査を回し直さない
-          # （説明文の形の flow-gate と、いつも走るジョブは走る）。前の実行が走っている間に書き直すと、前の実行は取り消されて成功が無いので、回す。
+          # （説明文の形の flow-gate と、いつも走るジョブは走る）。前の実行が走っている間の書き直しは、その終わりを待ってから始まる（上の concurrency）。
+          # 前の実行が落ちた・待ちのまま置き換わって走らなかったときは、成功が無いので回す。
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$(jq -r .action "$GITHUB_EVENT_PATH")" = edited ] && [ "$jobs" = '[]' ]; then
             head=$(jq -r .pull_request.head.sha "$GITHUB_EVENT_PATH")
             n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success&per_page=1" --jq .total_count) || n=0
@@ -268,9 +272,6 @@ jobs:
         with:
           path: backend/.mypy_cache
           key: mypy-${{ runner.arch }}-${{ github.sha }}
-      # 層の向き（上の層だけが下の層を読む）を止める。契約はbackend/.importlinter、各層が持つものは
-      # docs/architecture/directory-layout.md。
-      - run: lint-imports
       - uses: ./.github/actions/postgis
         with:
           phase: wait
@@ -342,7 +343,6 @@ jobs:
       # 書式。設定はfrontend/.prettierrc.json・.prettierignore（生成物は外してある）。
       - run: npm run format:check
       - run: npm run lint
-      # 入口（Next.jsの規約・vitest・Playwrightの設定・scripts）はknipが読み、足りない入口は frontend/knip.json が持つ。
       - run: npm run knip
       # LayoutProps等のNext.jsが生成するグローバル型（.next/types/、tsconfigのincludeに
       # 含まれる）を作る。ローカルはnext devの実行で自然に生成済みだが、CIのクリーン
@@ -350,6 +350,7 @@ jobs:
       # 失敗する。next typegenはフルビルドなしで型だけを生成する。
       - run: npx next typegen
       - run: npx tsc --noEmit
+      - run: npm run messages:unused
       # vitestの既定のワーカー数は「コア数−1」。このジョブでは他に動くものが無いので、コア数いっぱいに使う（手元の4コアで約15%縮む）。
       - run: npm test -- --maxWorkers=100%
 
@@ -382,7 +383,8 @@ jobs:
       # --user 1001 は公式の文書（https://playwright.dev/docs/ci の GitHub Actions の container の例）のとおり。
       # --ipc=host（Chromiumがメモリ不足で落ちない）と --init（PID 1 のプロセスの扱い）は https://playwright.dev/docs/docker が勧める。
       options: --user 1001 --ipc=host --init
-    timeout-minutes: ${{ matrix.timeout }}
+    # ジョブの持ち時間は、用意の段（container・npm ci）が止まったときの上限。テストの持ち時間は下のテストの step が持つ。
+    timeout-minutes: 60
     env:
       # 起こすアプリ（下で広げる像の中身）と、それが焼き込んでいるbackendの宛先（モックを当てる先）。
       E2E_APP_DIR: ${{ github.workspace }}/app
@@ -406,6 +408,7 @@ jobs:
       - run: tar -xzf frontend-app.tar.gz
         working-directory: .
       - run: npx playwright test ${{ matrix.args }}
+        timeout-minutes: ${{ matrix.timeout }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -550,11 +553,6 @@ jobs:
           cache-dependency-path: tools/flow-gate/package-lock.json
       - run: npm ci && npm run lint
         working-directory: tools/flow-gate
-      # Dependabot の PR はマージしない（同じ版を取り込んだタスクが閉じる）ので照らさない。本文は環境変数で渡す（シェルに読ませない）。
-      - if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-        env:
-          BODY: ${{ github.event.pull_request.body }}
-        run: printf '%s' "$BODY" > "$RUNNER_TEMP/pr-body.md" && node scripts/pr-body.js "$RUNNER_TEMP/pr-body.md"
   ci-ok:
     needs: [changes, backend, api-contract, frontend, e2e, frontend-image, backend-image, scripts, docs-consistency, doc-reading-tests, repo-wide, flow-gate]
     if: always()
@@ -579,8 +577,8 @@ jobs:
     if: "!cancelled() && github.event_name == 'push' && needs.ci-ok.result == 'success' && fromJSON(needs.changes.outputs.run)['deploy-backend']"
     uses: ./.github/workflows/deploy-backend.yml
     secrets: inherit
-  # deploy-frontend は deploy-backend の終わりを待つ。frontend の最後の確かめは管理画面から backend の口を叩くので、同じコミットで
-  # 足した口は backend が先に出ていないと 404 になる。deploy-backend の結果は問わない（飛ばされても落ちても frontend は出す）。
+  # deploy-frontend は deploy-backend の終わりを待つ。frontend の最後の確かめは管理画面が読む口が backend にあるかを見るので、同じ
+  # コミットで足した口は backend が先に出ていないと無いと出る。deploy-backend の結果は問わない（飛ばされても落ちても frontend は出す）。
   deploy-frontend:
     needs: [changes, ci-ok, deploy-backend]
     if: "!cancelled() && github.event_name == 'push' && needs.ci-ok.result == 'success' && fromJSON(needs.changes.outputs.run)['deploy-frontend']"

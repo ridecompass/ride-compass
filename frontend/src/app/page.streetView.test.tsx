@@ -3,7 +3,7 @@
  *
  * 見ること: 右の列のボタンで画面の真ん中に矢印を出し、向きは真ん中の近くを通るルートの進む向き、通らなければ画面の上にすること。
  * 点をつまんで地点を、つまみを回して（鍵盤でも）向きを変えると、帯の「ストリートビューを開く」がその地点と向きを開くこと（Android では
- * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。「やめる」とボタンの押し直しでしまうこと。
+ * アプリへ向きが届く`intent:`）。離すと近くの道へ寄り、寄せた道を地図に太く出すこと。帯の閉じる印（×）とボタンの押し直しと Esc でしまうこと。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -11,9 +11,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { onBackend } from "@/testing/backendServer";
-import { LOOP_CONDITIONS, candidateTabs, generate, renderHome, route, serveHome } from "@/testing/homePage";
+import { LOOP_CONDITIONS, candidateCards, generate, renderHome, route, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { routeThrough } from "@/testing/routeFixtures";
+import { translate } from "@/i18n/config";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -27,16 +28,16 @@ beforeEach(() => {
 const VIEW = { west: 139.69, south: 35.69, east: 139.71, north: 35.71 };
 
 describe("Street View の矢印", () => {
-  const aimButton = () => screen.getByRole("button", { name: "ストリートビューの地点と向きを決める" });
-  const bar = () => screen.queryByRole("group", { name: "ストリートビューの地点と向き" });
-  const handle = () => screen.getByRole("slider", { name: "ストリートビューの向き" });
+  const aimButton = () => screen.getByRole("button", { name: translate("map.streetView.button") });
+  const bar = () => screen.queryByRole("group", { name: translate("map.streetView.bar") });
+  const handle = () => screen.getByRole("slider", { name: translate("map.streetView.heading") });
   const aimMark = () => {
     const marks = mapOnScreen()
       .markers()
       .filter((mark) => mark.element.querySelector('[role="slider"]') !== null);
     return marks.length === 0 ? null : marks[0];
   };
-  const openLink = () => within(bar()!).getByRole("link", { name: "ストリートビューを開く" });
+  const openLink = () => within(bar()!).getByRole("link", { name: translate("map.streetView.open") });
   /** 要素を描画面の上の位置`from`（px）でつまみ、`[x, y]`へ動かす。 */
   const drag = (element: Element, from: [number, number], [x, y]: [number, number]) => {
     fireEvent.pointerDown(element, { pointerId: 1, clientX: from[0], clientY: from[1] });
@@ -53,18 +54,17 @@ describe("Street View の矢印", () => {
       LOOP_CONDITIONS,
     );
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
 
     await user.click(aimButton());
     expect(aimButton()).toHaveAttribute("aria-pressed", "true");
     expect(aimMark()).toMatchObject({ coordinates: { latitude: 35.7, longitude: 139.7 }, screenRotationDeg: 90 });
-    expect(openLink()).toHaveAttribute("target", "_blank");
 
     // 点を、真ん中から右下へ10px外れた所でつまんで動かし、点を描画面の右上の4分の1の所へ置く（点は掴んだ所からの隔たりを保つ）。
     // つまみは点の真下へ回す。
     const [width, height] = [window.innerWidth, window.innerHeight];
     drag(
-      screen.getByLabelText("ストリートビューを開く地点"),
+      screen.getByLabelText(translate("map.streetView.point")),
       [width / 2 + 10, height / 2 + 10],
       [width * 0.75 + 10, height * 0.25 + 10],
     );
@@ -88,7 +88,7 @@ describe("Street View の矢印", () => {
         `S.browser_fallback_url=${encodeURIComponent(mapsUrl.replace("heading=180", "heading=195"))};end`,
     );
 
-    await user.click(within(bar()!).getByRole("button", { name: "やめる" }));
+    await user.click(within(bar()!).getByRole("button", { name: translate("common.close") }));
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
   });
@@ -151,7 +151,7 @@ describe("Street View の矢印", () => {
     expect(aimMark()).toMatchObject({ screenRotationDeg: expect.closeTo(0, 6) });
   });
 
-  it("真ん中の近くをルートが通らなければ、回した地図の画面の上へ向けて出し、ボタンを押し直すとしまう", async () => {
+  it("真ん中の近くをルートが通らなければ、回した地図の画面の上へ向けて出し、ボタンを押し直すか Esc でしまう", async () => {
     const { user } = renderHome();
     act(() => mapOnScreen().rotateByHand(30));
     act(() => mapOnScreen().moveTo(VIEW, 15));
@@ -164,6 +164,11 @@ describe("Street View の矢印", () => {
     );
 
     await user.click(aimButton());
+    expect(aimMark()).toBeNull();
+    expect(bar()).toBeNull();
+
+    await user.click(aimButton());
+    await user.keyboard("{Escape}");
     expect(aimMark()).toBeNull();
     expect(bar()).toBeNull();
   });

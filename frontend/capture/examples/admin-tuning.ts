@@ -13,13 +13,13 @@ const parameter = (id: string, label: string, unit: string, value: number) => ({
   value,
 });
 
-const script: CaptureScript = async ({ openAdmin, shot }) => {
+const script: CaptureScript = async ({ openAdmin, translate, shot }) => {
   const tuning = [
     parameter("speed.mass_kg", "総質量", "kg", 72),
     parameter("speed.cda_m2", "空気抵抗 CdA", "m²", 0.32),
   ];
   const panel = await openAdmin({
-    tab: "較正値",
+    tab: translate("admin.tabs.tuning"),
     routes: (p) => p.route("**/admin/api/tuning", (route) => route.fulfill({ json: tuning })),
   });
   await panel.getByText("総質量").waitFor();

@@ -6,13 +6,14 @@
  * ここで見ないもの:
  * - どの所要時間をどこに出すか → 使う部品（候補の一覧・候補の中身・乗り換えの比較）のテスト
  */
+import { translate } from "@/i18n/config";
 import { describe, expect, it } from "vitest";
 
 import { formatDurationShort, reachesMinute } from "./duration";
 
 describe("formatDurationShort", () => {
   it("丸めて1分に満たないものは「1分未満」、半分ちょうどからは「1分」", () => {
-    expect(formatDurationShort(29)).toBe("1分未満");
+    expect(formatDurationShort(29)).toBe(translate("common.underOneMinute"));
     expect(formatDurationShort(30)).toBe("1分");
   });
 
@@ -22,7 +23,7 @@ describe("formatDurationShort", () => {
 });
 
 describe("reachesMinute", () => {
-  // 落ちると、区間の小窓が1分に満たない難所を出す・1分の難所を隠す。
+  // 落ちると、区間の小窓が1分に満たない負荷を出す・1分の負荷を隠す。
   it.each([
     { seconds: 29, expected: false },
     { seconds: 30, expected: true },

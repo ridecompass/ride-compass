@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { translate } from "@/i18n/config";
@@ -9,7 +9,7 @@ import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { buildGenerateRequest, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes } from "@/features/route/routeApi";
-import type { StretchAlternative } from "@/features/route/routeSplice";
+import type { SplicedSegment, StretchAlternative } from "@/features/route/routeSplice";
 import { useSpliceOptions } from "@/features/route/useSpliceOptions";
 import type RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import type { RouteCandidate } from "@/types/route";
@@ -17,6 +17,8 @@ import type { RouteCandidate } from "@/types/route";
 /** 区間の乗り換えの進み方。 */
 type SpliceTask = { status: "idle"; error: string | null } | { status: "previewing" } | { status: "applying" };
 const SPLICE_IDLE: SpliceTask = { status: "idle", error: null };
+/** 評価の結果。0本ならbackendの理由、待つ間に編集が効かなくなったら`stale`。 */
+type SpliceEvaluation = { spliced: RouteCandidate } | { reason: string } | "stale";
 
 /** 区間の乗り換えの編集1回ぶん。 */
 interface SpliceSession {
@@ -30,18 +32,26 @@ interface SpliceSession {
   /** 適用した乗り換えを積み上げる。各要素の範囲は「適用した時点の経路」に対する位置のため、
    * 途中だけを外すことはできない（戻せるのは直前の1手）。 */
   applied: StretchAlternative[];
-  /** 「差分を見る」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
+  /** 地図で選んでいる入れ替え先（`spliceOptions`の位置）。入れ替え先が無ければ何も指さない。 */
+  focused: number | null;
+  /** 「評価する」で評価した結果。組み合わせをキーに覚え、選び直して戻ったときに投げ直さない
    * （生成APIには回数の上限がある）。 */
   previews: Record<string, RouteCandidate>;
-  /** 評価と適用は同時に走らない。失敗は押した場所（編集パネル）に出す。 */
+  /** 評価を待つ間に「作る」を押すと、作る側へ移り、待っている評価のあとに作る。作る間の押し直しは何もしない。
+   * 失敗は押した場所（編集パネル）に出す。 */
   task: SpliceTask;
+  /** 編集が終わる・入れ替わると、待っている評価の生成を backend ごとやめる（評価は生成の回数に数えられる）。 */
+  abort: AbortController;
 }
 const NO_ALTERNATIVES: StretchAlternative[] = [];
+/** 始めたとき・入れ替えの並びが変わったときに選んでいる入れ替え先（1本目）。並びが変わると位置が別の入れ替え先を指すので、選び直す。 */
+const INITIAL_FOCUS: number | null = 0;
 
 /** 適用した乗り換えを入れ替え、前の失敗の文言を消す（処理中の状態は残す）。 */
 const withApplied = (session: SpliceSession, applied: StretchAlternative[]): SpliceSession => ({
   ...session,
   applied,
+  focused: INITIAL_FOCUS,
   task: session.task.status === "idle" ? SPLICE_IDLE : session.task,
 });
 
@@ -63,24 +73,24 @@ interface SpliceSessionInputs {
 /** 地図へ渡す乗り換えの値（`MapView`の同名のprops）。 */
 interface SpliceMapProps {
   /** 乗り換え先の帯（相手側の形）。indexは地図のタップから選択肢を引き戻す。 */
-  spliceStretches: { index: number; coordinates: GeoJSON.Position[] }[];
+  spliceStretches: { index: number; coordinates: GeoJSON.Position[]; replaced: GeoJSON.Position[]; focused: boolean }[];
   /** いま作っているルート（編集していなければnull）。 */
   splicedRoute: readonly GeoJSON.Position[] | null;
+  /** いま作っているルートの区間（今のルートと同じ描き方で描く）。編集していなければnull。 */
+  splicedSegments: readonly SplicedSegment[] | null;
   onSpliceStretchSelect: (index: number) => void;
 }
 
 export interface SpliceSessionView {
-  /** 編集の元の候補。編集していなければnull。あれば「ルート結果」の同じ場所が編集面になる。 */
+  /** 編集の元の候補。編集していなければnull。あれば「ルートの候補」の同じ場所が編集面になる。 */
   editingRoute: RouteCandidate | null;
   /** 表示中の候補から編集を始められるか（入口を出すか）。 */
   canStart: boolean;
   /** 候補を元に編集を始める（空から始まる）。 */
   start: (routeId: string) => void;
   map: SpliceMapProps;
-  /** 編集面（`RouteSplicePanel`）へ渡す値。編集していなければnull。同じ道の候補は名前を持たないidで渡す（名前は一覧が付ける）。 */
-  panel:
-    | (Omit<ComponentProps<typeof RouteSplicePanel>, "sameRouteName" | "catalog"> & { sameRouteId: string | null })
-    | null;
+  /** 編集面（`RouteSplicePanel`）へ渡す値。編集していなければnull。候補の名前は一覧が付ける。 */
+  panel: Omit<ComponentProps<typeof RouteSplicePanel>, "nameOf" | "catalog"> | null;
 }
 
 /**
@@ -96,7 +106,16 @@ export function useSpliceSession({
   const clientConfig = useClientConfig();
   // 始めると空から始まり、抜けると中身ごと消える（前回の編集の残りを次へ持ち込まない）。
   const [session, setSplice] = useState<SpliceSession | null>(null);
-  const splice = session !== null && session.basis === generatedInput ? session : null;
+  // 編集中の候補は`routes`から引く——候補が入れ替わったときに編集だけが残ると、地図の地点の編集・候補の選択が
+  // 黙って効かないままになる。
+  const editingRoute =
+    session !== null && session.basis === generatedInput
+      ? (routes.find((route) => route.id === session.routeId) ?? null)
+      : null;
+  const splice = editingRoute === null ? null : session;
+  // 編集が終わる（やめる・作る・作り直す・候補を消す・編集中の候補が無くなる）・始め直すと、前の編集の評価をやめる。
+  const liveAbort = splice?.abort;
+  useEffect(() => () => liveAbort?.abort(), [liveAbort]);
   const updateSplice = (next: (current: SpliceSession) => SpliceSession) =>
     setSplice((current) => (current === null ? null : next(current)));
   const editingRouteId = splice?.routeId ?? null;
@@ -111,13 +130,10 @@ export function useSpliceSession({
   });
   const isLive = (token: symbol) => liveSplice.current?.token === token;
 
-  // 編集中の候補は`routes`から引く——候補が入れ替わったときに編集だけが残ると、地図の地点の編集・候補の選択が
-  // 黙って効かないままになる。
-  const editingRoute = routes.find((route) => route.id === editingRouteId) ?? null;
   // 区間を割る下限（km）。**引けないときは乗り換えの候補を作らない**——ここで既定を
   // 作ると、較正したのとは別の切り方（下限なし＝共有地点すべてで割る）で黙って動く。
   const minStretchKm = clientTuningValue(clientConfig, CLIENT_TUNING_IDS.minStretchKm);
-  const { splicedShape, spliceOptions, spliceStretchFeatures } = useSpliceOptions(
+  const { splicedShape, spliceOptions, spliceStretchFeatures, splicedSegments } = useSpliceOptions(
     routes,
     editingRouteId,
     appliedAlternatives,
@@ -135,41 +151,68 @@ export function useSpliceSession({
     .map((item, index) => `${index}:${item.candidateId}:${item.stretch.start}-${item.stretch.end}`)
     .join("|");
   const splicePreview = splice?.previews[spliceChoiceKey] ?? null;
-  // 地図の帯をタップしたら、その道へ乗り換える。作成中は乗り換えない（作るのは押した時点の組み合わせで、作ると編集を閉じるため、
-  // 待つ間の乗り換えは黙って消える）。
+  // 地図の帯を押したら、その入れ替え先を選ぶだけ（入れ替えはボタンで行う）。
   const handleSpliceStretchSelect = useCallback(
     (index: number) => {
-      const option = spliceOptions[index];
-      if (!option) return;
-      setSplice(
-        (current) =>
-          current &&
-          (current.task.status === "applying" ? current : withApplied(current, [...current.applied, option])),
-      );
+      if (!spliceOptions[index]) return;
+      setSplice((current) => current && { ...current, focused: index });
     },
     [spliceOptions],
   );
-
-  const canEvaluate =
-    splice !== null && editingRoute !== null && splicedShape !== null && appliedAlternatives.length > 0;
-  const failTask = (token: symbol, error: unknown) => {
-    if (isLive(token))
-      setSpliceTask({ status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
+  const focusedIndex = splice?.focused ?? null;
+  // 選んでいる入れ替え先へ入れ替える。作成中は入れ替えない（作るのは押した時点の組み合わせで、作ると編集を閉じるため、
+  // 待つ間の入れ替えは黙って消える）。
+  const handleSwapFocused = () => {
+    const option = focusedIndex === null ? undefined : spliceOptions[focusedIndex];
+    if (!option) return;
+    setSplice(
+      (current) =>
+        current && (current.task.status === "applying" ? current : withApplied(current, [...current.applied, option])),
+    );
   };
+  const mapStretches = useMemo(
+    () => spliceStretchFeatures.map((stretch) => ({ ...stretch, focused: stretch.index === focusedIndex })),
+    [spliceStretchFeatures, focusedIndex],
+  );
+
+  const canEvaluate = splice !== null && splicedShape !== null && appliedAlternatives.length > 0;
+  // 待っている処理（`from`）を終える。待つ間に評価から作る側へ移っていたら、作る側が終える。
+  const endTask = (from: SpliceTask["status"], task: SpliceTask) =>
+    updateSplice((current) => (current.task.status === from ? { ...current, task } : current));
+  const failTask = (token: symbol, from: SpliceTask["status"], error: unknown) => {
+    if (isLive(token))
+      endTask(from, { status: "idle", error: errorMessage(error, translate("route.splice.evaluateFailed")) });
+  };
+  // 待っている評価。評価を待つ間に「作る」を押すと、同じ組み合わせなら投げ直さずにこれを待つ。
+  const pendingEvaluation = useRef<{ token: symbol; key: string; result: Promise<SpliceEvaluation> } | null>(null);
 
   // 選んだ組み合わせをbackendで評価する（frontendは経路を組み立てるだけ）。差分の表示と「作る」で同じものを使い、
   // 評価済みなら投げ直さない。
   // 評価を待つ間に編集が効かなくなったら、評価を捨てて何も書かない（`stale`）。0本ならbackendの理由を返す。
-  async function evaluateSplicedRoute(): Promise<{ spliced: RouteCandidate } | { reason: string } | "stale"> {
+  async function evaluateSplicedRoute(): Promise<SpliceEvaluation> {
     if (!canEvaluate) throw new Error("評価できない編集を評価しようとした");
     const cached = splice.previews[spliceChoiceKey];
     if (cached) return { spliced: cached };
+    const pending = pendingEvaluation.current;
+    if (pending?.token === splice.token && pending.key === spliceChoiceKey) return pending.result;
+    const result = requestEvaluation();
+    pendingEvaluation.current = { token: splice.token, key: spliceChoiceKey, result };
+    try {
+      return await result;
+    } finally {
+      if (pendingEvaluation.current?.result === result) pendingEvaluation.current = null;
+    }
+  }
+
+  async function requestEvaluation(): Promise<SpliceEvaluation> {
+    if (!canEvaluate) throw new Error("評価できない編集を評価しようとした");
     // 表示中の候補を作った条件（編集を始めたときの生成の入力）で評価する（いまのフォームだと、生成後に重みを
     // 変えた1本だけ別の条件で並ぶ）。
-    const { routes: candidates, noCandidatesReason } = await generateRoutes({
-      ...buildGenerateRequest(splice.basis),
-      spliced_edge_ids: splicedShape.edgeIds,
-    });
+    const { routes: candidates, noCandidatesReason } = await generateRoutes(
+      { ...buildGenerateRequest(splice.basis), spliced_edge_ids: splicedShape.edgeIds },
+      undefined,
+      splice.abort.signal,
+    );
     if (!isLive(splice.token)) return "stale";
     const spliced = candidates[0];
     if (!spliced) return { reason: noCandidatesReason ?? translate("route.splice.notEvaluated") };
@@ -179,36 +222,36 @@ export function useSpliceSession({
 
   // 作る前に、この組み合わせで何が変わるかを見る（評価はbackendでしか出せないので、押したときだけ投げる）。
   async function handlePreviewSplice() {
-    if (!canEvaluate) return;
+    if (!canEvaluate || spliceTask.status !== "idle") return;
     const { token } = splice;
     setSpliceTask({ status: "previewing" });
     try {
       const evaluated = await evaluateSplicedRoute();
       if (evaluated === "stale") return;
-      setSpliceTask("reason" in evaluated ? { status: "idle", error: evaluated.reason } : SPLICE_IDLE);
+      endTask("previewing", "reason" in evaluated ? { status: "idle", error: evaluated.reason } : SPLICE_IDLE);
     } catch (error) {
-      failTask(token, error);
+      failTask(token, "previewing", error);
     }
   }
 
   async function handleApplySplice() {
-    if (!canEvaluate) return;
+    if (!canEvaluate || spliceTask.status === "applying") return;
     const { token } = splice;
     setSpliceTask({ status: "applying" });
     try {
       const evaluated = await evaluateSplicedRoute();
       if (evaluated === "stale") return;
       if ("reason" in evaluated) {
-        setSpliceTask({ status: "idle", error: evaluated.reason });
+        endTask("applying", { status: "idle", error: evaluated.reason });
         return;
       }
       const { spliced } = evaluated;
       // 既にある候補と同じ道なら、並べずにその候補を選ぶ。
       const sameRoute = sameRouteAs(spliced);
-      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: editingRoute.id });
+      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: splice.routeId });
       setSplice(null);
     } catch (error) {
-      failTask(token, error);
+      failTask(token, "applying", error);
     }
   }
 
@@ -220,11 +263,21 @@ export function useSpliceSession({
     canStart: generatedInput !== null && routes.length > 1 && hasSelectedRoute && minStretchKm !== undefined,
     start: (routeId) => {
       if (generatedInput)
-        setSplice({ token: Symbol(), basis: generatedInput, routeId, applied: [], previews: {}, task: SPLICE_IDLE });
+        setSplice({
+          token: Symbol(),
+          basis: generatedInput,
+          routeId,
+          applied: [],
+          focused: INITIAL_FOCUS,
+          previews: {},
+          task: SPLICE_IDLE,
+          abort: new AbortController(),
+        });
     },
     map: {
-      spliceStretches: spliceStretchFeatures,
+      spliceStretches: mapStretches,
       splicedRoute: splicedShape ? splicedShape.coordinates : null,
+      splicedSegments: editingRoute === null ? null : splicedSegments,
       onSpliceStretchSelect: handleSpliceStretchSelect,
     },
     panel:
@@ -235,6 +288,10 @@ export function useSpliceSession({
             onCancel: () => setSplice(null),
             appliedCount: appliedAlternatives.length,
             hasAlternatives: spliceStretchFeatures.length > 0,
+            focusedIndex: focusedIndex !== null && spliceOptions[focusedIndex] !== undefined ? focusedIndex : null,
+            swapCount: spliceOptions.length,
+            onFocus: handleSpliceStretchSelect,
+            onSwap: handleSwapFocused,
             onUndo: () => changeApplied((applied) => applied.slice(0, -1)),
             onReset: () => changeApplied(() => []),
             preview: splicePreview,

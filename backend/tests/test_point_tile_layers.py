@@ -15,7 +15,7 @@ from sqlalchemy import text
 
 from app.domain.registry import PrimaryAttributeSpec
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS, PointTileLayer, check_point_tile_layers
-from app.services.region_service import ROAD_TILE_LAYERS
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 
 
 def _layer(name="poi", source_layer="points") -> PointTileLayer:

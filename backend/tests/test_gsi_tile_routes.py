@@ -10,6 +10,7 @@
 - 回数制限の数え方そのもの → `test_rate_limiter.py`
 """
 
+import numpy as np
 from fastapi.testclient import TestClient
 
 from app.api.cache_policy import GSI_TILE_NOT_FOUND
@@ -19,7 +20,7 @@ from app.infrastructure import rate_limiter
 from app.infrastructure.http_client import UPSTREAM_NOT_FOUND
 from app.main import app
 from tests.source_ingest import gsi_dem_png
-from tests.tile_images import terrain_rgb
+from tests.tile_images import terrain_rgb, terrain_rgb_meters
 
 client = TestClient(app)
 
@@ -82,7 +83,7 @@ def test_tiles_are_rate_limited_per_client(override_dependency):
 
 def test_a_missing_pixel_is_filled_from_the_next_product_in_the_order_the_road_elevation_uses(override_dependency):
     """画素は DEM5A→DEM5B→DEM5C→DEM10B の順に、上の製品に値の無い画素だけ次の製品で埋める（整備区域の外の製品は飛ばす）。
-    欠けが無くなれば、残りの製品は読まない。"""
+    欠けが無くなれば、残りの製品は読まない。埋める値は、両方に値のある画素での差（100 − 60）を足した 50 + 40。"""
     upstream = FakeGsiTileClient(by_path={
         "xyz/dem5a_png/13/7276/3225.png": (gsi_dem_png([[None, 100.0]]), "image/png"),
         "xyz/dem5c_png/13/7276/3225.png": (gsi_dem_png([[50.0, 60.0]]), "image/png"),
@@ -92,8 +93,40 @@ def test_a_missing_pixel_is_filled_from_the_next_product_in_the_order_the_road_e
 
     response = client.get(TERRAIN_TILE)
 
-    assert response.content == terrain_rgb(gsi_dem_png([[50.0, 100.0]]))
+    assert response.content == terrain_rgb(gsi_dem_png([[90.0, 100.0]]))
     assert [path.split("/")[1] for path in upstream.paths] == ["dem5a_png", "dem5b_png", "dem5c_png"]
+
+
+def test_a_band_the_upper_product_leaves_empty_is_filled_from_its_banks_not_raised_by_the_lower_product(override_dependency):
+    """上の製品（5m）は川の水面を空け、下の製品（10m）は狭く深い川の溝を拾えず両岸より高く出す。下の製品の値のまま埋めると、
+    川が両岸より高い台になって縁に段の陰影が出る。埋めた帯は、両岸の上の製品の値の範囲に収まる。"""
+    upstream = FakeGsiTileClient(by_path={
+        "xyz/dem5a_png/13/7276/3225.png": (gsi_dem_png([[10.0, None, None, None, 12.0]] * 2), "image/png"),
+        "xyz/dem_png/13/7276/3225.png": (gsi_dem_png([[19.0] * 5] * 2), "image/png"),
+    })
+    override_dependency(get_gsi_tile_client, lambda: upstream)
+
+    band = terrain_rgb_meters(client.get(TERRAIN_TILE).content)[:, 1:4]
+
+    assert ((band >= 10.0) & (band <= 12.0)).all(), band
+
+
+def test_a_bump_on_the_bank_does_not_draw_a_streak_across_the_filled_water(override_dependency):
+    """平らな水面は、岸の1画素の出っ張りを直線に沿って奥まで運ぶと、陰影に筋が出る。岸から3画素より奥の水面では、
+    隣どうしの差がTerrain-RGBの1刻み（0.1m）に収まる。"""
+    bank = [10.0] * 32
+    bank[16] = 12.0
+    upper = [[left] + [None] * 30 + [10.0] for left in bank]
+    upstream = FakeGsiTileClient(by_path={
+        "xyz/dem5a_png/13/7276/3225.png": (gsi_dem_png(upper), "image/png"),
+        "xyz/dem_png/13/7276/3225.png": (gsi_dem_png([[19.0] * 32] * 32), "image/png"),
+    })
+    override_dependency(get_gsi_tile_client, lambda: upstream)
+
+    water = terrain_rgb_meters(client.get(TERRAIN_TILE).content)[:, 3:29]
+
+    assert np.abs(np.diff(water, axis=0)).max() <= 0.1 + 1e-9, water
+    assert np.abs(np.diff(water, axis=1)).max() <= 0.1 + 1e-9, water
 
 
 def test_a_zoom_finer_than_a_product_stretches_the_part_of_its_finest_tile(override_dependency):

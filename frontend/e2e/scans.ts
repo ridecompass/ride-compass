@@ -2,7 +2,7 @@ import type { CDPSession, Page } from "@playwright/test";
 
 // 1つの画面状態に当てる配置の検査（パターン4 観点1）。どれも「画面に在るもの全部」を性質で集め、
 // 違反を文字列の配列で返す（空なら違反なし）。判定が座標・寸法を読み、何が開いているかで変わるので、状態ごとに当てる。
-// どの状態に当てるかは states.ts が決める。部品の検査（段階ごとに各部品1回）は e2e/componentScans.ts が持つ。
+// どの状態に当てるかは states.ts が決める。部品の検査（土台ごとに各部品1回）は e2e/componentScans.ts が持つ。
 
 /**
  * 操作できる部品のロール。WAI-ARIA 1.2「5.3.2 Widget Roles」（https://www.w3.org/TR/wai-aria-1.2/#widget_roles）の
@@ -164,29 +164,6 @@ export async function scanLayout(
     problems.push(...value.problems.filter((problem) => problem !== ""));
   }
   return { checked, viaContainer, problems };
-}
-
-/**
- * 観点1（配置の検査）: 省略記号で切られている文字が無いこと。対象は見えている要素のうち、計算後の
- * `text-overflow`が`ellipsis`で、中身が箱より広い（`scrollWidth > clientWidth`）もの。切られた文字は
- * 画面のどこにも出ないので、値でも題名でも読めなくなる。
- */
-export async function scanTruncatedText(page: Page): Promise<{ checked: number; problems: string[] }> {
-  return page.evaluate(() => {
-    let checked = 0;
-    const problems: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
-      if (getComputedStyle(element).textOverflow !== "ellipsis") continue;
-      if (element.clientWidth === 0 || !element.checkVisibility({ visibilityProperty: true })) continue;
-      checked += 1;
-      if (element.scrollWidth <= element.clientWidth) continue;
-      const text = (element.textContent ?? "").trim().slice(0, 30);
-      problems.push(
-        `${element.tagName.toLowerCase()} "${text}" が省略されている（中身${element.scrollWidth}px > 箱${element.clientWidth}px）`,
-      );
-    }
-    return { checked, problems };
-  });
 }
 
 /**

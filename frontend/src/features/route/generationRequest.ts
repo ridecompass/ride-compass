@@ -1,11 +1,7 @@
-import type { Coordinates, CostPreference, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
+import type { Coordinates, CostPreference, RideBand, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
 
-// 生成リクエストのpayloadと、「生成条件が変更されています」（conditionsDirty）の比較キーを
-// **同じ入力から**組み立てる。
-//
-// payloadと比較対象を別々に並べると、送る値を足したときに比較側へ足し忘れても何も壊れず、
-// 「変えたのにバッジが出ない」形でしか現れない。送る値をここで1度だけ決め、比較キーは
-// そこから導出することで「送るのに比較しないフィールド」を作れなくする。
+// 生成リクエストのpayloadと、前に作ったときから変えた条件（`changedConditions`）を**同じ入力から**決める。
+// 比べるのは入力の欄の全部（出発時刻だけは選んだときだけ）なので、送るのに比べない値を作れない。
 
 /** 生成リクエストを決める入力一式（画面の状態から実効値へ解決済み）。 */
 export interface GenerationInput {
@@ -22,8 +18,10 @@ export interface GenerationInput {
   /** 置いた経由地（通る順）と目的地。目的地が無ければ出発地へ戻る。 */
   waypoints: readonly Coordinates[];
   destination: Coordinates | null;
+  /** 地図に描いた走りたい帯（描いた順。帯は通る点でなく、近くを描いた向きに走る道を安く見積もる目安）。 */
+  rideBands: readonly RideBand[];
   /** 利用者が出発時刻を明示的に選んだか。falseの間の`startTime`は「今」へ張り付いて
-   * 5分ごとに勝手に進むため、条件の比較には使えない（下記`generationConditionsKey`）。 */
+   * 5分ごとに勝手に進むため、条件の比較には使えない（下記`changedConditions`）。 */
   startTimePinned: boolean;
 }
 
@@ -40,6 +38,15 @@ export function buildGenerateRequest(input: GenerationInput): RouteGenerateReque
     cost_preference: input.costPreference,
     ...(input.waypoints.length > 0 ? { waypoints: [...input.waypoints] } : {}),
     ...(input.destination !== null ? { destination: input.destination } : {}),
+    ...(input.rideBands.length > 0
+      ? {
+          map_marks: input.rideBands.map((band) => ({
+            kind: "ride_band" as const,
+            path: [...band.path],
+            width_m: band.widthM,
+          })),
+        }
+      : {}),
   };
 }
 
@@ -58,15 +65,19 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/**
- * `conditionsDirty`の比較キー。payloadと同じ入力から作るため、送る値の変更は
- * 下の出発時刻を除いてすべてが差分として現れる。
- *
- * `startTimePinned=false`（利用者が出発時刻を選んでいない）のときは`start_time`を外す
- * ——共有時刻は「今」へ5分刻みで追従するので、放置するだけで値が変わる。利用者が何も
- * していないのに「生成条件が変更されています」が点くと、印そのものが合図として機能しなくなる。
- */
-export function generationConditionsKey(input: GenerationInput): string {
-  const { start_time: startTime, ...rest } = buildGenerateRequest(input);
-  return stableStringify(input.startTimePinned ? { ...rest, start_time: startTime } : rest);
+/** 比べる入力の欄。 */
+export type ComparedField = Exclude<keyof GenerationInput, "startTimePinned">;
+
+/** 比べる値。出発時刻は、利用者が選んだときだけ比べる——選んでいない間は「今」へ5分刻みで追従するので、
+ * 放置するだけで値が変わり、何もしていないのに変えたことになってしまう。 */
+function comparedValue(input: GenerationInput, field: ComparedField): unknown {
+  if (field === "startTime") return input.startTimePinned ? input.startTime.toISOString() : null;
+  return input[field];
+}
+
+/** 前に作ったときの入力から変えた、送る条件の欄（変えていなければ空）。 */
+export function changedConditions(before: GenerationInput, after: GenerationInput): ComparedField[] {
+  return (Object.keys(after) as (keyof GenerationInput)[])
+    .filter((field): field is ComparedField => field !== "startTimePinned")
+    .filter((field) => stableStringify(comparedValue(before, field)) !== stableStringify(comparedValue(after, field)));
 }

@@ -5,12 +5,11 @@ import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
-import type { Coordinates, LocationSource, PinRole, PointTarget } from "@/types/route";
+import type { Coordinates, LocationSource, PinRole } from "@/types/route";
 import { originMarkColor, PIN_MARK_BACKGROUND, PinMark, pinMarkName } from "@/components/PinMark/PinMark";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 
-/** 出発地点を見せる倍率（地図を作ったとき・出発地点が変わったとき）。 */
-export const ORIGIN_ZOOM = 13;
+import { revealPoint } from "./mapCamera";
 
 // 地点のピンの器: 白い丸（`PIN_MARK_BACKGROUND`）。出発地・経由地・目的地で同じ形にし、中の記号（PinMark）をReactでportalして
 // 描く。左右対称なので、アンカーは地点＝中心（"center"）。影はどの配色の上でも輪郭が消えないため、touch-action:noneは指の起点が
@@ -26,18 +25,31 @@ function createPinElement(role: PinRole, label?: string): HTMLDivElement {
   return el;
 }
 
-/** 地点の印を地図へ置き、つかんで動かす・押す操作を結ぶ。つかめるかは動かせる間だけで、あとから切り替える。 */
+/** 印を出すか・つかめるかを、印を作り直さずに当てる（出さない印は押しも受けない）。 */
+function applyPinState(marker: Marker, { shown, editable }: PinState) {
+  marker.setDraggable(editable);
+  const element = marker.getElement();
+  element.style.cursor = pinCursor(editable);
+  element.style.visibility = shown ? "visible" : "hidden";
+}
+
+interface PinState {
+  shown: boolean;
+  editable: boolean;
+}
+
+/** 地点の印を地図へ置き、つかんで動かす・押す操作を結ぶ。出すか・つかめるかは、あとから切り替える。 */
 function addPointMarker(
   map: MapLibreMap,
   point: Coordinates,
   element: HTMLDivElement,
-  editable: boolean,
-  handlers: { onMove: (coordinates: Coordinates) => void; onPress: () => boolean },
+  state: PinState,
+  handlers: { onMove: (coordinates: Coordinates) => void; onPress: (at: Coordinates) => boolean },
 ): Marker {
-  const marker = new maplibregl.Marker({ element, anchor: "center", draggable: editable })
+  const marker = new maplibregl.Marker({ element, anchor: "center" })
     .setLngLat([point.longitude, point.latitude])
     .addTo(map);
-  element.style.cursor = pinCursor(editable);
+  applyPinState(marker, state);
   marker.on("dragend", () => {
     const lngLat = marker.getLngLat();
     handlers.onMove({ latitude: lngLat.lat, longitude: lngLat.lng });
@@ -45,12 +57,13 @@ function addPointMarker(
   // 押しを受けた（true）ときは地図へ通さない。受けなければ地図へ通し、印の下の物を地図の押しとして開かせる（印は地図の器の中に
   // あり、止めなければ地図の押しになる）。つかんで動かした終わりの押しは、MapLibre の`Marker`が動かす間印に押しを当てないので来ない。
   element.addEventListener("click", (event) => {
-    if (handlers.onPress()) event.stopPropagation();
+    const { lat, lng } = marker.getLngLat();
+    if (handlers.onPress({ latitude: lat, longitude: lng })) event.stopPropagation();
   });
   return marker;
 }
 
-/** 動かせる間はつかめる形。動かせない間、ピンは押せる物に数えない（位置と呼び名以上の情報を持たない）ので押せる形にしない。 */
+/** 動かせる間はつかめる形。動かせない間（区間の入れ替え・走行中のロック）は、押しを地図へ通すので押せる形にしない。 */
 function pinCursor(editable: boolean): string {
   return editable ? "grab" : "default";
 }
@@ -61,13 +74,15 @@ interface MapMarkersInputs {
   locationSource: LocationSource;
   waypoints: Coordinates[];
   destination: Coordinates | null;
-  /** 地点をつかんで動かせるか。falseの間、印はつかめない（押すことはできる）。 */
+  /** 地点の印を出すか。 */
+  pointsShown: boolean;
+  /** 地点をつかんで動かせ、押すとその地点の小窓を開くか。falseの間、印の押しは地図へ通す。 */
   pointsEditable: boolean;
   onOriginMove: (coordinates: Coordinates) => void;
   onWaypointMove: (index: number, coordinates: Coordinates) => void;
   onDestinationMove: (coordinates: Coordinates) => void;
-  /** 動かせる間に地点の印を押したとき（その地点を選ぶ）。動かせない間の押しは地図へ通す。 */
-  onPointSelect: (target: PointTarget) => void;
+  /** 動かせる間に地点の印を押したとき（印の位置）。 */
+  onPinPress: (at: Coordinates) => void;
 }
 
 /**
@@ -76,7 +91,7 @@ interface MapMarkersInputs {
  */
 export function useMapMarkers(
   mapRef: RefObject<MapLibreMap | null>,
-  { location, locationSource, waypoints, destination, pointsEditable, ...handlers }: MapMarkersInputs,
+  { location, locationSource, waypoints, destination, pointsShown, pointsEditable, ...handlers }: MapMarkersInputs,
 ): ReactNode {
   const markerRef = useRef<Marker | null>(null);
   // 出発地点の印に当てた色の元。Markerは位置の更新で色を変えられないため、色が変わるときだけ作り直す。
@@ -89,19 +104,19 @@ export function useMapMarkers(
   const [waypointMarks, setWaypointMarks] = useState<HTMLDivElement[]>([]);
   const [destinationMark, setDestinationMark] = useState<HTMLDivElement | null>(null);
   // 印の操作（作ったときに一度だけ結ぶ）が、いまのpropsを読むための参照。
-  const latestProps = { pointsEditable, ...handlers };
+  const latestProps = { pinState: { shown: pointsShown, editable: pointsEditable }, ...handlers };
   const latest = useRef(latestProps);
   useEffect(() => {
     latest.current = latestProps;
   });
-  // 印を押したとき。動かせる間だけ受けてその地点を選び、受けなければ地図へ通す。
-  const pressPoint = (target: PointTarget) => {
-    if (!latest.current.pointsEditable) return false;
-    latest.current.onPointSelect(target);
+  // 印を押したとき。動かせる間だけ受けてその地点の小窓を開き、受けなければ地図へ通す。
+  const pressPoint = (at: Coordinates) => {
+    if (!latest.current.pinState.editable) return false;
+    latest.current.onPinPress(at);
     return true;
   };
-  // 出発地点をドラッグで動かした直後の1回だけ、位置の更新でカメラを動かさない（その地点は既に画面に見えている）。
-  const skipNextFlyToRef = useRef(false);
+  // 出発地点をドラッグで動かした直後の1回だけ、位置の更新でカメラを動かさない（重ねた部品の下へ置いても、指で置いた所から動かさない）。
+  const skipNextRevealRef = useRef(false);
 
   // 地図を片付けたら、印は破棄した地図に付いたままなので捨てる（Strict Modeの二重マウントで、残った印が新しい地図に付かない）。
   useEffect(
@@ -120,10 +135,10 @@ export function useMapMarkers(
     if (!map) return;
 
     const applyLocation = () => {
-      if (skipNextFlyToRef.current) {
-        skipNextFlyToRef.current = false;
+      if (skipNextRevealRef.current) {
+        skipNextRevealRef.current = false;
       } else {
-        map.flyTo({ center: [location.longitude, location.latitude], zoom: ORIGIN_ZOOM });
+        revealPoint(map, location);
       }
 
       if (markerRef.current && appliedMarkerSourceRef.current === locationSource) {
@@ -133,12 +148,12 @@ export function useMapMarkers(
         const color = originMarkColor(locationSource !== "default");
         const element = createPinElement("origin");
         setOriginMark({ element, color });
-        markerRef.current = addPointMarker(map, location, element, latest.current.pointsEditable, {
+        markerRef.current = addPointMarker(map, location, element, latest.current.pinState, {
           onMove: (coordinates) => {
-            skipNextFlyToRef.current = true;
+            skipNextRevealRef.current = true;
             latest.current.onOriginMove(coordinates);
           },
-          onPress: () => pressPoint({ role: "origin" }),
+          onPress: pressPoint,
         });
         appliedMarkerSourceRef.current = locationSource;
       }
@@ -156,9 +171,9 @@ export function useMapMarkers(
       waypointMarkersRef.current.forEach((marker) => marker.remove());
       const elements = waypoints.map((_, index) => createPinElement("waypoint", String(index + 1)));
       waypointMarkersRef.current = waypoints.map((point, index) =>
-        addPointMarker(map, point, elements[index], latest.current.pointsEditable, {
+        addPointMarker(map, point, elements[index], latest.current.pinState, {
           onMove: (coordinates) => latest.current.onWaypointMove(index, coordinates),
-          onPress: () => pressPoint({ role: "waypoint", index }),
+          onPress: pressPoint,
         }),
       );
       setWaypointMarks(elements);
@@ -167,14 +182,13 @@ export function useMapMarkers(
     runWhenStyleReady(map, applyWaypointMarkers);
   }, [mapRef, waypoints]);
 
-  // 印のつかめる/つかめないは、印を作り直さずに切り替える——出発地の印を作り直すeffect（上）はカメラ移動を伴うため、
+  // 印を出すか・つかめるかは、印を作り直さずに切り替える——出発地の印を作り直すeffect（上）はカメラ移動を伴うため、
   // パネルを切り替えるたびに地図が飛んでしまう。
   useEffect(() => {
     for (const marker of [markerRef.current, ...waypointMarkersRef.current, destinationMarkerRef.current]) {
-      marker?.setDraggable(pointsEditable);
-      if (marker) marker.getElement().style.cursor = pinCursor(pointsEditable);
+      if (marker) applyPinState(marker, { shown: pointsShown, editable: pointsEditable });
     }
-  }, [pointsEditable]);
+  }, [pointsShown, pointsEditable]);
 
   // 目的地の印。
   useEffect(() => {
@@ -189,9 +203,9 @@ export function useMapMarkers(
       const element = createPinElement("destination");
       setDestinationMark(element);
 
-      destinationMarkerRef.current = addPointMarker(map, destination, element, latest.current.pointsEditable, {
+      destinationMarkerRef.current = addPointMarker(map, destination, element, latest.current.pinState, {
         onMove: (coordinates) => latest.current.onDestinationMove(coordinates),
-        onPress: () => pressPoint({ role: "destination" }),
+        onPress: pressPoint,
       });
     };
 

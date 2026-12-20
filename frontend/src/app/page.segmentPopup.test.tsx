@@ -1,24 +1,32 @@
 /**
  * `app/page.tsx`——トップページのうち、地図で押した区間の小窓の中身。
  *
- * 見ること: 区間の小窓が上の帯に到達予想を、その下に難所の内訳を出し、寄せるアイコンで区間へ寄せること。ルートの脇の線のある区間では、
- * 避け方の倍率を決めた道ごとに脇の線の理由を出すこと。
+ * 見ること: 区間の小窓が上の帯に到着予定と周りの様子を、その下の「標高・負荷・道路」のタブにそれぞれの中身を出し、寄せるアイコンで区間へ
+ * 寄せること。選んだタブは次に押した区間でも開いたままのこと。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
  *
  * ここで見ないもの: 小窓がいつも1つで最後に押した物の中身を出すことは`app/page.popups.test.tsx`が、
- * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図で見る」で寄せることは`app/page.sectionOnMap.test.tsx`が、
+ * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図に表示」で寄せることは`app/page.sectionOnMap.test.tsx`が、
  * 小窓の×の大きさと区間に重ならない置き方は実寸が要るので`e2e/segment-popup.spec.ts`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceLevelName,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClass,
+  roadClassCatalog,
+  roadMapLayer,
+} from "@/testing/clientConfig";
 import {
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickSegment,
   generate,
   renderHome,
@@ -38,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("区間の小窓", () => {
-  it("区間の小窓は、上の帯に到達予想、その下に分へ丸めて1分以上の軸の難所だけを出し、押しただけでは地図は動かず、寄せるアイコンで区間へ寄せる", async () => {
+  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに分へ丸めて1分以上の軸の負荷だけを出し、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで見えていても区間へ寄せる", async () => {
     serveCostAxisCatalog();
     const segment = makeRouteSegment({
       estimated_arrival_time: "2026-10-05T00:30:00Z",
@@ -46,8 +54,10 @@ describe("区間の小窓", () => {
         axis_seconds: { ascent: 120, vibration: 29 },
         preferred_seconds: 0,
         avoided_seconds: 0,
+        ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 149,
+        burden_seconds: 149,
       },
     });
     const { user } = renderHome();
@@ -57,75 +67,257 @@ describe("区間の小窓", () => {
         axis_seconds: { ascent: 29, vibration: 29 },
         preferred_seconds: 0,
         avoided_seconds: 0,
+        ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 58,
+        burden_seconds: 58,
       },
     });
     jobs.respond([route("one", { segments: [segment, slight] })], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
     const fitsBefore = mapOnScreen().fits().length;
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
     expect(await screen.findByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "難所の内訳" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.burden") }));
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(translate("route.segment.burdenNone"));
 
+    // 負荷のタブを選んだまま次の区間を押すと、負荷のタブで開く。
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
 
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toHaveTextContent(
       translate("route.figures.arrival", { time: "09:30" }),
     );
-    // 軸は絵で出し、名前は読み上げに残す。分へ丸めて1分に満たない軸と合計は出さない。
-    expect(screen.getByRole("group", { name: "難所の内訳" })).toHaveTextContent(/^登坂\+2分$/);
+    // 分へ丸めて1分に満たない軸と合計は出さない。
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent(/^登坂\+2分$/));
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
-    await user.click(screen.getByRole("button", { name: "地図をここへ寄せる" }));
+    // 寄せる操作は上の帯の虫眼鏡だけで、名前は読み上げが持つ。区間が見えている所にあっても、押すとその区間を真ん中へ寄せる。
+    act(() => mapOnScreen().moveTo({ west: -1, south: -1, east: 1, north: 1 }, 14));
+    const focus = within(screen.getByRole("group", { name: translate("route.segment.header") })).getByRole("button", {
+      name: translate("map.popup.focus"),
+    });
+    expect(focus.textContent).toBe("");
+    await user.click(focus);
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });
 
-  it("ルートの脇の線のある区間の小窓は、避け方の倍率を決めた道ごとに、線と同じ印で道の名前と分に丸めて1分以上の増えた・減った分、まとまり・長さ・段を出す", async () => {
+  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで略名で並べ、割合で出ない好む・避けるにした道を同じ層に足し、周りの様子は上の帯に出す", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
+          map_layers: [
+            roadMapLayer("highway", {
+              classes: [
+                roadClass("residential", { label: "住宅街の道", short_label: "住宅街" }),
+                roadClass("primary", { label: "主要地方道", short_label: "主要" }),
+                roadClass("footway", { label: "歩道" }),
+              ],
+            }),
+            roadMapLayer("surface", {
+              classes: [roadClass("paved", { label: "舗装" }), roadClass("gravel", { label: "砂利" })],
+            }),
+          ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "highway", label: "道路の種類" }],
-            rows: [
-              avoidanceRow("highway.secondary", "highway", { label: "一般県道" }),
-              avoidanceRow("highway.primary", "highway", { label: "主要地方道" }),
-              avoidanceRow("highway.cycleway", "highway", { label: "自転車の道" }),
-            ],
+            rows: [avoidanceRow("highway.primary", "highway", { label: "主要地方道", short_label: "主要" })],
           },
         }),
       }),
     );
     const segment = makeRouteSegment({
-      avoidance_stretches: [
-        { row_key: "highway.primary", level: "slight_avoid", distance_km: 0.3, seconds: 60 },
-        { row_key: "highway.cycleway", level: "slight_prefer", distance_km: 0.1, seconds: -29 },
-      ],
-      penalty: {
-        axis_seconds: {},
-        preferred_seconds: -29,
-        avoided_seconds: 60,
-        turn_penalty_seconds: 0,
-        total_seconds: 31,
+      road_classes: {
+        // 歩道は1割に満たないので出さない。
+        highway: [
+          { value: "residential", distance_km: 0.95 },
+          { value: "footway", distance_km: 0.05 },
+        ],
+        // 舗装は言わなくても前提なので出さない。
+        surface: [
+          { value: "paved", distance_km: 0.7 },
+          { value: "gravel", distance_km: 0.3 },
+        ],
+        landcover: [
+          { value: "water_percent", distance_km: 0.6 },
+          { value: "built_percent", distance_km: 0.4 },
+        ],
       },
+      avoidance_stretches: [{ row_key: "highway.primary", level: "slight_avoid", distance_km: 0.01, seconds: 60 }],
     });
     const { user } = renderHome();
     jobs.respond([route("one", { segments: [segment] })], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: "パネルを閉じる" }));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.road") }));
 
-    // 行・まとまり・段の名前は道路タブと同じ画面の設定から引き、並びは応答のまま。
-    expect(await screen.findByRole("list", { name: translate("route.segment.railReasons") })).toHaveTextContent(
-      new RegExp(
-        `^主要地方道\\+1分道路の種類・300m・×1\\.4自転車の道${translate("route.segment.railKind", { avoided: "false" })}道路の種類・100m・×0\\.7$`,
-      ),
+    // 道は画面の設定の区分の略名（無い区分は名前）で見せ、読み上げは名前のまま。好む・避けるにした道の段は読み上げが持つ。
+    const rows = within(screen.getByRole("tabpanel")).getAllByRole("listitem");
+    const unread = (row: HTMLElement) =>
+      [...row.querySelectorAll('[aria-hidden="true"]')].map((element) => element.textContent).join("");
+    expect(rows.map(unread)).toEqual(["住宅街", "主要", ""]);
+    expect(rows.map((row) => row.textContent!.replace(unread(row), ""))).toEqual([
+      "住宅街の道",
+      `主要地方道（${avoidanceLevelName("slight_avoid")}）`,
+      "砂利",
+    ]);
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toHaveTextContent(
+      translate("route.segment.along", { label: "水面" }),
     );
+  });
+
+  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、平均勾配の言葉と、平均と最大の勾配を出す", async () => {
+    // ルートの2つ目の区間（点ごとの道のりはルートの始まりから）。登って下るので平均はほぼ0で、最大の勾配が坂を伝える。
+    const segment = makeRouteSegment({
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [0, 0, 10],
+          [0, 0.001, 25],
+          [0, 0.002, 10],
+        ],
+      },
+      point_distances_m: [10_000, 10_250, 10_500],
+      average_gradient_percent: 0.2,
+      sustained_gradient_percent: 6,
+    });
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments: [makeRouteSegment(), segment] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
+    await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
+
+    const panel = screen.getByRole("tabpanel");
+    expect(panel).toHaveTextContent(translate("route.segment.slopeFlat"));
+    expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "+0.2%" }));
+    expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "+6.0%" }));
+    // 形の線は区間の始まりを左端、終わりを右端に描く。
+    const line = panel.querySelector("svg path:last-child")!.getAttribute("d")!;
+    const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map((match) => Number(match[1]));
+    const width = Number(panel.querySelector("svg")!.getAttribute("width"));
+    expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
+  });
+
+  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出す", async () => {
+    const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
+    const regulated = makeRouteSegment({
+      regulations: [
+        {
+          label: "一時停止",
+          when: "いつも",
+          place: "edge_end",
+          latitude: 35.01,
+          longitude: 139.02,
+          bearing_deg: 225,
+          exit_bearing_deg: null,
+        },
+        { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace },
+        {
+          label: "一方通行",
+          when: "いつも",
+          place: "edge",
+          latitude: 35.02,
+          longitude: 139.03,
+          bearing_deg: 90,
+          exit_bearing_deg: null,
+        },
+        {
+          label: "右折禁止",
+          when: "いつも",
+          place: "turn",
+          latitude: 35.03,
+          longitude: 139.04,
+          bearing_deg: 0,
+          exit_bearing_deg: 90,
+        },
+      ],
+    });
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments: [regulated, makeRouteSegment()] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+    const markersBefore = mapOnScreen().markers().length;
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.regulation") }));
+
+    const panel = screen.getByRole("tabpanel");
+    expect(
+      within(panel)
+        .getAllByRole("term")
+        .map((term) => [
+          term.previousElementSibling?.textContent,
+          term.textContent,
+          term.nextElementSibling?.textContent,
+        ]),
+    ).toEqual([
+      ["", "通行止め", "月〜金 7:30〜9:00"],
+      ["1", "一時停止", "いつも"],
+      ["2", "一方通行", "いつも"],
+      ["3", "右折禁止", "いつも"],
+    ]);
+    expect(
+      within(panel).getByRole("button", {
+        name: translate("common.info.show", {
+          name: translate("common.infoOf", { name: translate("route.segment.regulationReference") }),
+        }),
+      }),
+    ).toBeInTheDocument();
+    const marks = () =>
+      mapOnScreen()
+        .markers()
+        .slice(markersBefore)
+        .filter((marker) => /^\d+$/.test(marker.element.textContent ?? ""))
+        .map((marker) => [marker.element.textContent, marker.coordinates]);
+    await waitFor(() =>
+      expect(marks()).toEqual([
+        ["1", { latitude: 35.01, longitude: 139.02 }],
+        ["2", { latitude: 35.02, longitude: 139.03 }],
+        ["3", { latitude: 35.03, longitude: 139.04 }],
+      ]),
+    );
+
+    // 別のタブへ移ると印を外し、次に押した区間も同じタブで開く。
+    await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.elevation") }));
+    await waitFor(() => expect(marks()).toEqual([]));
+    await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.regulation") }));
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
+    await waitFor(() =>
+      expect(screen.getByRole("tabpanel")).toHaveTextContent(translate("route.segment.regulationNone")),
+    );
+    expect(marks()).toEqual([]);
+  });
+
+  it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {
+    const segment = makeRouteSegment({
+      avoidance_stretches: [{ row_key: "highway.primary", level: "slight_avoid", distance_km: 0.3, seconds: 60 }],
+      regulation_margin: true,
+    });
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments: [segment] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    const popup = await screen.findByRole("group", { name: translate("route.segment.header") });
+    const name = translate("common.infoOf", { name: translate("route.segment.regulationMarginLabel") });
+
+    const info = within(popup.parentElement!).getByRole("button", { name: translate("common.info.show", { name }) });
+    await user.click(info);
+
+    // 説明は、小窓の中身の後ろの置き場（中身と同じ小窓の器）に開く。
+    const note = document.getElementById(info.getAttribute("aria-controls")!)!;
+    expect(note).toHaveTextContent(translate("route.segment.regulationMargin"));
+    expect(note.parentElement!.parentElement!.contains(popup)).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
 });

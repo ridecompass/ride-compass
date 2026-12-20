@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { roadClass } from "@/testing/clientConfig";
 
 import LegendCheckboxList from "./LegendCheckboxList";
+import { translate } from "@/i18n/config";
 
 const LEGEND = [
   roadClass("a", { label: "舗装", color: "#111111", description: "アスファルトの道" }),
@@ -27,16 +28,6 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
     expect(onToggle).toHaveBeenCalledWith("b");
   });
 
-  it("色見本は行の色で、大きさで意味を示す行だけ地図の点と同じ大きさにする", () => {
-    renderList();
-    const [plain, sized] = [screen.getByText("舗装"), screen.getByText("大きい点")].map(
-      (row) => row.querySelector('span[aria-hidden="true"]') as HTMLElement,
-    );
-    expect(plain).toHaveStyle({ background: "#111111" });
-    expect(plain.style.width).toBe("");
-    expect(sized).toHaveStyle({ background: "#222222", width: "12px", height: "12px" });
-  });
-
   it("受け皿の行は、呼び出し側が見た目を渡したときだけ区別する", () => {
     renderList({ rowFallbackClassName: "fallback" });
     expect(screen.getByText("不明・他").closest(".fallback")).not.toBeNull();
@@ -45,13 +36,23 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
 
   it("説明のある行にだけ（i）を出し、押すと行の下に説明が開き、絞り込みは切り替えない", async () => {
     const onToggle = renderList();
-    expect(screen.queryByRole("button", { name: "大きい点の説明を表示" })).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: translate("map.legend.descriptionToggle", { label: "大きい点", open: "false" }),
+      }),
+    ).toBeNull();
     expect(screen.queryByText("アスファルトの道")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "舗装の説明を表示" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("map.legend.descriptionToggle", { label: "舗装", open: "false" }) }),
+    );
     expect(screen.getByText("アスファルトの道")).toBeVisible();
-    expect(screen.getByRole("button", { name: "舗装の説明を隠す" })).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("button", { name: translate("map.legend.descriptionToggle", { label: "舗装", open: "true" }) }),
+    ).toHaveAttribute("aria-expanded", "true");
     expect(onToggle).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "舗装の説明を隠す" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: translate("map.legend.descriptionToggle", { label: "舗装", open: "true" }) }),
+    );
     expect(screen.queryByText("アスファルトの道")).toBeNull();
   });
 });

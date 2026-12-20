@@ -11,32 +11,22 @@ import numpy as np
 import pytest
 
 from app.domain.attributes import CategoricalColumn
-from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions
 from app.domain.cycling_speed import RiderProfile, SegmentRide, kickoff_extra_j, wheel_power_w
 from app.domain.leg_costs import burden_fills, burden_weights
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters, ledger_parameters
 from app.domain.material_catalog import GRADIENT_PERCENT
+from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
 from tests.tuning_fixture import TUNED
 
 #: 道のストレスの軸の材料の欠けを埋める重さ（材料の無い道は無い）。
 NO_FILLS = {"vibration": 0.0}
 
 RIDER = RiderProfile.standard(20.0, TUNED)
-LENS = {"thresholds": [1.0], "band_labels": ["a", "b"]}
-VIBRATION = "class:surface_estimate"
+VIBRATION = GRAVEL_BURDEN["material"]
 
 
-def _axes(**burden) -> CostAxisDefinitions:
-    presentation = {"label": "x", "description": "", "icon_id": "i", "lens": LENS}
-    return CostAxisDefinitions.model_validate({
-        "effort": {axis_id: presentation for axis_id in EFFORT_AXES},
-        "burden": {axis_id: {**presentation, "burden": b} for axis_id, b in burden.items()},
-        "total_lens": presentation,
-    })
-
-
-AXES = _axes(vibration={"kind": "categorical", "material": VIBRATION, "per_km": {"paved": 0.0, "gravel": 1.0}})
+AXES = cost_axes(burden={"vibration": GRAVEL_BURDEN})
 
 
 def _parameters(strength=1.0, alpha=1.0, beta=180.0, exponent=0.0, disabled=(), **multipliers) -> LedgerParameters:
@@ -83,7 +73,7 @@ def test_a_disabled_axis_is_not_built_and_a_disabled_stop_axis_does_not_count_th
 
 
 def test_with_the_strength_off_no_axis_is_built():
-    """難所の全体の割合を無効（0）にすると、全部の軸を無効にしたのと同じく、どの軸も組まない（内訳にも地図のレンズにも出ない）。"""
+    """負荷の全体の割合を無効（0）にすると、全部の軸を無効にしたのと同じく、どの軸も組まない（内訳にも地図のレンズにも出ない）。"""
     parameters = ledger_parameters(CostPreference(strength=0.0), TUNED)
     weights = burden_weights(AXES, parameters, {VIBRATION: CategoricalColumn.encode(["gravel"])}, NO_FILLS)
     ledger = LedgerCosts(parameters, wheel_power_w(RIDER), kickoff_extra_j(RIDER, TUNED), weights, np.full(1, 1000.0))
@@ -105,14 +95,14 @@ def test_a_turn_costs_its_search_seconds_and_the_kickoffs_like_a_stop_on_a_road(
 
 
 @pytest.mark.parametrize(("burden", "column"), [
-    ({"kind": "categorical", "material": VIBRATION, "per_km": {"paved": 0.0, "gravel": 1.0}},
+    (GRAVEL_BURDEN,
      CategoricalColumn.encode(["gravel", None, "paved"])),
     ({"kind": "linear", "material": GRADIENT_PERCENT, "points": [[0.0, 0.0], [10.0, 1.0]]}, np.array([20.0, np.nan, 0.0])),
 ])
 def test_a_road_without_the_material_carries_the_given_weight_and_the_others_read_their_material(burden, column):
     """材料の無い道は取込の範囲全体の重さの平均（`domain/leg_costs.py: burden_fills`）で、ほかの道は自分の材料の重さ
     （数値の材料は折れ線の範囲の外を端の重さ）で数える。"""
-    weights = burden_weights(_axes(axis=burden), _parameters(), {burden["material"]: column}, {"axis": 0.25})
+    weights = burden_weights(cost_axes(burden={"axis": burden}), _parameters(), {burden["material"]: column}, {"axis": 0.25})
 
     assert weights["axis"].tolist() == pytest.approx([1.0, 0.25, 0.0])
 
@@ -120,11 +110,11 @@ def test_a_road_without_the_material_carries_the_given_weight_and_the_others_rea
 def test_a_missing_material_is_filled_with_the_mean_weight_of_the_roads_that_have_it():
     """欠けを埋める重さは、材料のある道の重さの距離で重みを付けた平均。材料の値を平均してから重さにしない——折れ線が頭打ちになる
     所で、値の平均の重さは道の重さの平均を上回り、材料の無い道を重く見る。道路網に列の無い材料の軸は0。"""
-    axes = _axes(
-        by_class={"kind": "categorical", "material": VIBRATION, "per_km": {"paved": 0.0, "gravel": 1.0}},
+    axes = cost_axes(burden=dict(
+        by_class=GRAVEL_BURDEN,
         by_value={"kind": "linear", "material": GRADIENT_PERCENT, "points": [[0.0, 0.0], [20.0, 1.0]]},
         absent={"kind": "linear", "material": "num_absent", "points": [[0.0, 0.0], [1.0, 1.0]]},
-    )
+    ))
     columns = {
         VIBRATION: CategoricalColumn.encode(["gravel", None, "paved", "paved"]),
         # 重さは0.5・NaN・1・1（値の平均は32.5で、重さは1）。

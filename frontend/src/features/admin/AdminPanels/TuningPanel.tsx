@@ -33,20 +33,17 @@ function TuningRow({
 }) {
   const t = useTranslations("admin");
   return (
-    <li className="flex items-center gap-2 border-b border-[var(--color-border)] py-1">
+    <li className="flex items-center gap-2 py-1 border-b border-border">
       <InfoPopover
         triggerAriaLabel={t("infoLabel", { name: parameter.label })}
         label={parameter.label}
-        labelClassName={cn(textVariants({ variant: "body" }), "min-w-0 flex-auto [overflow-wrap:anywhere]")}
+        labelClassName={cn(textVariants({ variant: "body" }), "min-w-0 flex-auto wrap-anywhere")}
       >
         <p>{parameter.description}</p>
       </InfoPopover>
       <NumberInput
         commitOn="input"
-        className={cn(
-          "w-18 flex-none px-1 py-0.5 text-[length:var(--font-size-sm)] tabular-nums",
-          edited && "border-[var(--color-accent)]",
-        )}
+        className={cn("text-body w-18 flex-none px-1 py-0.5 tabular-nums", edited && "border-accent")}
         // 刻みを決めない（既定の1だと転がり抵抗0.005のような値が「刻みに合わない」扱いになる）。
         step="any"
         inputMode="decimal"
@@ -155,7 +152,7 @@ export default function TuningPanel() {
         <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
           {error}
           {parameters === null && (
-            <Button usage={null} className="flex-none" size="sm" onClick={() => void query.refetch()}>
+            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
               {t("reload")}
             </Button>
           )}

@@ -9,12 +9,6 @@ name: PostgreSQL + PostGIS（本番と同じ版）
 description: 本番と同じ版の PostgreSQL + PostGIS を入れ、テスト用の DB を作って接続先を環境変数で渡す
 
 inputs:
-  copies:
-    description: テスト用の DB を複製して作る DB の数（変異テストの担い手ごとの DB）
-    default: "0"
-  copy-prefix:
-    description: 複製する DB の名前の頭（<頭><0からの番号>）
-    default: ""
   phase:
     description: all は入れ終わるまで待つ。start は裏で入れ始めてすぐ返し、DB を使う段の前に同じ action を wait で呼んで待つ
     default: all
@@ -26,8 +20,6 @@ runs:
     - if: inputs.phase != 'wait'
       shell: bash
       env:
-        COPIES: ${{ inputs.copies }}
-        COPY_PREFIX: ${{ inputs.copy-prefix }}
         PHASE: ${{ inputs.phase }}
       run: |
         role=ridecompass
@@ -41,9 +33,6 @@ runs:
           sudo -u postgres createdb -O "$role" "$db"
           sudo -u postgres psql -v ON_ERROR_STOP=1 -d "$db" -c "CREATE EXTENSION postgis" -c "CREATE EXTENSION postgis_raster"
           echo "::notice title=DB::$(sudo -u postgres psql -d "$db" -Atc "SELECT version() || ' / PostGIS ' || postgis_lib_version() || ' / GEOS ' || postgis_geos_version() || ' / PROJ ' || split_part(postgis_proj_version(), ' ', 1) || ' / ' || postgis_gdal_version()")"
-          for i in $(seq 0 $((COPIES - 1))); do
-            sudo -u postgres createdb -O "$role" -T "$db" "${COPY_PREFIX}$i"
-          done
         }
         server="postgresql+asyncpg://$role:$role@localhost:5432"
         {

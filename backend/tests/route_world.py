@@ -6,6 +6,7 @@
 """
 
 import itertools
+import math
 from datetime import datetime
 import shutil
 from dataclasses import replace
@@ -19,13 +20,15 @@ from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.traffic import stop_count_material_ids
 from app.domain.cost_preference import CostPreference
+from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
 from app.domain.wind import ForecastTimes
-from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown, RouteFacts
+from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
+from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.weather_forecast import weather_forecast
 from app.infrastructure import road_network_store
@@ -34,7 +37,7 @@ from app.domain.road_network_build import NetworkRegulations
 from tests.road_network_fixture import place_road_network, road_network as build_road_network
 
 #: 道の区分の条件と0次ハードフィルタが読む事実の列。
-HIGHWAY, TUNNEL = "highway", "has_tunnel"
+HIGHWAY, TUNNEL = "highway", "tunnel"
 #: 経由地も目的地も置かない周回の指定。
 NO_POINTS = FixedPoints(waypoints=[], destination=None)
 
@@ -144,10 +147,12 @@ def road_network(
         oneway=[(way, 0) for way in oneway_ways], elevation_of={(way, 0): pair for way, pair in elevation.items()},
         numeric={
             BAD_MATERIAL: bad, **{material: stop_count for material in stop_count_material_ids()},
-            TUNNEL: lambda rows: np.isin(rows.way, list(tunnel_ways)).astype(float),
             **{c.percent_field: landcover(c.percent_field) for c in LANDCOVER_CLASSES},
         },
-        categorical={HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way]},
+        categorical={
+            HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way],
+            TUNNEL: lambda rows: ["yes" if way in tunnel_ways else None for way in rows.way],
+        },
         regulations=regulations,
     )
 
@@ -168,7 +173,7 @@ class Weather:
         self._series = series
         self.version = "fake"
 
-    async def get_weather_forecast_lattice(self, bbox):
+    def get_weather_forecast_lattice(self, bbox):
         return self._series
 
     def forecast_version(self):
@@ -194,6 +199,7 @@ async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
 async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
+    map_marks: tuple[RideBandMark, ...] = (),
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
     await serve_road_network(root, network)
@@ -201,7 +207,7 @@ async def generator_for(
         GraphService(SearchMemory(), road_network_store.current()), Weather(wind),
         RequestedConditions(
             cost_preference=CostPreference(), road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
-            settings=current_model_settings(),
+            map_marks=map_marks, settings=current_model_settings(),
         ),
     ).generator
 
@@ -225,6 +231,23 @@ def edges_of(candidate) -> list[tuple[int, int, bool]]:
         assert edge is not None, edge_id
         edges.append(edge)
     return edges
+
+
+#: 中央の縦の道（南の半分201・北の半分204）。
+_MIDDLE_SOUTH, _MIDDLE_NORTH = 201, 204
+
+
+def straight_through_the_center_prohibited(slot: RegulationSlot) -> RoadNetwork:
+    """中央の交差点で、南から入って北へ直進する曲がりだけを`slot`の間禁じる規制（指定方向外進行禁止）を持つ格子。南の道そのものも
+    北の道そのものも塞がない（区間の規制にすると、曲がって抜ける経路まで消える）。"""
+    return grid_network(regulations=replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
+        turns=np.array([[_MIDDLE_SOUTH, 0, 1, _MIDDLE_NORTH, 0, 0]])))
+
+
+STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(_MIDDLE_SOUTH, 0, True), edge_id_of(_MIDDLE_NORTH, 0, True))
 
 
 #: 置いた点（経由地・目的地）を通る生成を見る格子（6×6、1辺約1km）。3×3では、置いた点を通っても候補が分かれ、
@@ -269,6 +292,17 @@ def nodes_of(candidate) -> list[int]:
     return [int(node_id.rsplit("-", 1)[1]) for node_id in candidate.node_ids]
 
 
+def assert_connected(candidate, start: int, end: int) -> None:
+    """経路が`start`から始まり`end`で終わり、区間どうしが途切れずにつながる。"""
+    assert candidate.node_ids[0] == node_key(start)
+    assert candidate.node_ids[-1] == node_key(end)
+    assert len(candidate.node_ids) == len(candidate.edge_ids) + 1
+    nodes = nodes_of(candidate)
+    lengths = [haversine_distance_km(at(a), at(b)) for a, b in zip(nodes, nodes[1:])]
+    assert all(length > 0 for length in lengths)
+    assert math.isclose(sum(lengths), candidate.distance_km, abs_tol=0.02)
+
+
 #: 生成の出発時刻。
 DEPARTURE = datetime(2026, 9, 22, 8, 10, tzinfo=JST)
 
@@ -285,9 +319,10 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | N
     return EvaluatedRoute(**{
         "direction_label": "", "geometry": {"type": "LineString", "coordinates": []}, "point_distances_m": [],
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
-        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, turn_penalty_seconds=0.0),
-        "facts": RouteFacts(axes={}), "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
-        "node_ids": [], "turns": [], "waypoint_distances_km": [],
+        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
+                                    turn_penalty_seconds=0.0),
+        "penalty_seconds_per_km": None, "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
+        "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,
     })

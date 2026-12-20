@@ -31,7 +31,7 @@ export default function RideBar({ remaining, offRoute, mapBearingDeg, speedKmh, 
               role="status"
               aria-label={t("offRoute")}
               title={t("offRoute")}
-              className="inline-flex flex-shrink-0 items-center text-[var(--color-warning-strong)]"
+              className="inline-flex flex-shrink-0 items-center text-warning-strong"
             >
               <OffRouteIcon size={18} />
             </span>

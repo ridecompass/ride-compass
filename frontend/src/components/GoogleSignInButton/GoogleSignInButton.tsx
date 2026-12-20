@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/i18n/config";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { cn } from "@/lib/cn";
@@ -55,7 +56,7 @@ function loadGoogleAccountsId(): Promise<GoogleAccountsId> {
     script.onerror = () => {
       loading = null;
       script.remove();
-      reject(new Error("Google のログインを読み込めませんでした"));
+      reject(new Error(translate("common.googleSignInLoadFailed")));
     };
     document.head.append(script);
   });

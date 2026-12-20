@@ -1,18 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
-import { useRouteFormSubmit } from "@/features/route/RouteForm/useRouteFormSubmit";
-import {
-  buildGenerateRequest,
-  generationConditionsKey,
-  type GenerationInput,
-} from "@/features/route/generationRequest";
+import { buildGenerateRequest, changedConditions, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { Coordinates, GenerationConditions, RouteCandidate } from "@/types/route";
@@ -28,8 +23,6 @@ const GENERATION_IDLE: Generation = { status: "idle", notice: null };
 
 /** 表示中の候補を作ったときの条件。 */
 interface GeneratedConditions {
-  /** 送った入力から導いた比較のキー。いまのフォームから同じ関数で作ったキーと比べる。 */
-  key: string;
   /** 目的地が道路網から外れていて、backendが最寄りの行ける地点へ補正したか。 */
   destinationCorrected: boolean;
   /** 送った入力そのもの。乗り換えで合成した経路も同じ条件で評価する。 */
@@ -47,9 +40,9 @@ export interface RouteGenerationInputs {
   assumedSpeedKmh: number;
   /** 候補が並んでいるか（「条件が変わった」は比べる候補があるときだけ出す）。 */
   hasRoutes: boolean;
-  /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件でも呼ぶ。 */
+  /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件は、前の候補が無いときだけ呼ぶ。 */
   onGenerated: (routes: RouteCandidate[]) => void;
-  /** 押した「生成」の結果（候補・候補0件・失敗・入力の誤り）。どれも「ルート結果」でしか中身が見えない。 */
+  /** 押した「生成」の結果（候補・候補0件・失敗）。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
   onOriginMissing: () => void;
@@ -77,9 +70,11 @@ export function useRouteGeneration({
   onOriginMissing,
 }: RouteGenerationInputs) {
   const t = useTranslations();
-  // 実行中は順番待ちか実行中かと経過時間を出し（ボタンの名前と「ルート結果」欄）、終わった後は直近の案内を「ルート結果」欄に残す。
+  // 実行中は順番待ちか実行中かと経過時間を出し（ボタンの名前と「ルートの候補」欄）、終わった後は直近の案内を「ルートの候補」欄に残す。
   const [generation, setGeneration] = useState<Generation>(GENERATION_IDLE);
   const [generatedConditions, setGeneratedConditions] = useState<GeneratedConditions | null>(null);
+  // 作っている生成をやめる口（作っていなければnull）。
+  const runningAbort = useRef<AbortController | null>(null);
   // 経過時間は問い合わせの応答に依らず、画面の時計で1秒ごとに数える
   // （docs/modules/frontend/route-settings-and-results.md「生成を待つ時間・投げる回数の根拠」）。
   const [now, setNow] = useState(() => performance.now());
@@ -90,14 +85,23 @@ export function useRouteGeneration({
     return () => window.clearInterval(timer);
   }, [runningSince]);
 
-  // 目的地は周回の間を外した値（覚えている目的地は送らない）。
-  const { costPreference, destination } = conditions;
-  const { loop, distanceTargeted, distance, waypoints, maxRoutes, roadAvoidance } = conditions.snapshot;
+  // 目的地は周回の間を外した値（覚えている目的地は送らない）。距離の目標を送るかも、周回の間はいつも送る値。
+  const {
+    loop,
+    distanceTargeted,
+    distanceInput,
+    maxRoutesInput,
+    waypoints,
+    destination,
+    roadAvoidance,
+    costPreference,
+    bands,
+  } = conditions;
   // いまの条件から生成の入力を組み立てる。`destinationOverride`はbackendが補正した目的地。
   const buildCurrentGenerationInput = (destinationOverride?: Coordinates): GenerationInput => ({
     origin,
-    distanceKm: distanceTargeted ? Number(distance) : null,
-    maxRoutes: Number(maxRoutes),
+    distanceKm: distanceTargeted ? Number(distanceInput) : null,
+    maxRoutes: Number(maxRoutesInput),
     assumedSpeedKmh,
     startTime: departure.at,
     startTimePinned: departure.pinned,
@@ -105,18 +109,25 @@ export function useRouteGeneration({
     costPreference,
     waypoints,
     destination: destinationOverride ?? destination,
+    rideBands: bands,
   });
 
-  // 表示中の候補を作った条件と、いまのフォームがずれているか（変えただけでは何も起きないことを知らせる）。
+  // 表示中の候補を作った条件から変えたか。変えただけでは何も起きないことを知らせる。候補が無い間と、押した新しい条件で
+  // 作り直している間は変えていないとする。
   const conditionsDirty =
     generatedConditions != null &&
     hasRoutes &&
-    generationConditionsKey(buildCurrentGenerationInput()) !== generatedConditions.key;
+    runningSince === null &&
+    changedConditions(generatedConditions.input, buildCurrentGenerationInput()).length > 0;
 
   async function generate() {
     const startedAt = performance.now();
     setNow(startedAt);
     setGeneration({ status: "running", progress: null, startedAt });
+    // 作っている間に押し直したら、前の生成はやめる（押し直した条件で作り直す）。
+    runningAbort.current?.abort();
+    const abort = new AbortController();
+    runningAbort.current = abort;
     let notice: GenerationNotice | null = null;
     try {
       const generationInput = buildCurrentGenerationInput();
@@ -124,26 +135,30 @@ export function useRouteGeneration({
         routes: candidates,
         conditions: used,
         noCandidatesReason,
-      } = await generateRoutes(buildGenerateRequest(generationInput), (progress) =>
-        setGeneration({ status: "running", progress, startedAt }),
+      } = await generateRoutes(
+        buildGenerateRequest(generationInput),
+        (progress) => setGeneration({ status: "running", progress, startedAt }),
+        abort.signal,
       );
-      // backendが目的地を補正したら、地図のピンも実際に使われた地点へ合わせる。待つ間に置き直したピンは、利用者が
-      // 次に使う地点なので動かさない（送った目的地のままのときだけ書き換える）。
-      const corrected = used.corrected_destination;
-      if (corrected) {
-        conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
+      // 作り直しで0件なら、失敗と同じく前の候補とそれを作った条件と目的地のピンを残す（空で置き換えると、前の候補へ戻れない）。
+      if (candidates.length > 0 || !hasRoutes) {
+        // backendが目的地を補正したら、地図のピンも実際に使われた地点へ合わせる。待つ間に置き直したピンは、利用者が
+        // 次に使う地点なので動かさない（送った目的地のままのときだけ書き換える）。
+        const corrected = used.corrected_destination;
+        if (corrected) {
+          conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
+        }
+        // 並びはbackendの費用の順のまま（先頭が最も良い候補。一覧は最速の印の1本を基準として別に先頭へ置く）。
+        onGenerated(candidates);
+        // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
+        const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
+        setGeneratedConditions({
+          destinationCorrected: Boolean(corrected),
+          input: generatedInput,
+          applied: used,
+        });
       }
-      // 並びはbackendの費用の順のまま（先頭が最も良い候補。一覧は最速の印の1本を基準として別に先頭へ置く）。
-      onGenerated(candidates);
-      // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
-      const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
-      setGeneratedConditions({
-        key: generationConditionsKey(generatedInput),
-        destinationCorrected: Boolean(corrected),
-        input: generatedInput,
-        applied: used,
-      });
-      // 候補が出たことは「ルート結果」の一覧と合図で分かるので、案内は候補0件のときだけ持つ。
+      // 候補が出たことは「ルートの候補」の一覧と合図で分かるので、案内は候補0件のときだけ持つ。
       if (candidates.length === 0) {
         notice = {
           kind: "empty",
@@ -152,40 +167,48 @@ export function useRouteGeneration({
       }
       onOutcome(candidates.length > 0 ? "fresh" : "empty");
     } catch (error) {
+      // やめた生成は、結果も案内も出さずに作る前の画面へ戻す（押し直したなら、新しい生成が進み方を持つ）。
+      if (abort.signal.aborted) return;
       const message = errorMessage(error, t("route.generation.unknownError"));
       notice = { kind: "failed", message };
       debugLog("api:route", "ルート生成ハンドラで例外", { error: message }, "error");
       onOutcome("failed");
     } finally {
-      setGeneration({ status: "idle", notice });
+      if (runningAbort.current === abort) {
+        runningAbort.current = null;
+        setGeneration({ status: "idle", notice });
+      }
     }
   }
 
-  const routeFormSubmit = useRouteFormSubmit({
-    loop,
-    distanceTargeted,
-    waypointCount: waypoints.length,
-    destinationSet: destination !== null,
-  });
+  /** 作っている生成をやめ、すぐ作る前の画面へ戻す（作っていなければ何もしない）。生成の投稿が返るのは待たない。 */
+  const cancel = useCallback(() => {
+    const abort = runningAbort.current;
+    if (abort === null) return;
+    runningAbort.current = null;
+    abort.abort();
+    setGeneration({ status: "idle", notice: null });
+  }, []);
 
-  /** 検証して生成する。入力の誤りも押した結果として知らせる。出発地が仮の地点のままなら、誤りの窓を出さずに出発地を求める
+  /** 今の条件で作れない理由（目的地へ向かうのに目的地が無い）。作れるならnull。この間は作っている最中でも送らない。 */
+  const blocked: "noDestination" | null = !loop && destination === null ? "noDestination" : null;
+
+  /** 生成する（作れない理由がある間は何もしない）。出発地が仮の地点のままなら、窓を出さずに出発地を求める
    * （仮の地点から作ったルートは利用者のいる場所と関係が無く、直すのは窓ではなく出発地の行でする）。 */
   async function submit() {
+    if (blocked !== null) return;
     if (!originLocated) {
       clearNotice();
       onOriginMissing();
       return;
     }
-    if (routeFormSubmit.check()) await generate();
-    else onOutcome("failed");
+    await generate();
   }
 
-  /** 直近の案内（入力の誤りを含む）を消す（実行中なら何もしない）。 */
-  const { clear: clearFormError } = routeFormSubmit;
+  /** 直近の案内を消す（実行中なら何もしない）。 */
   const clearNotice = useCallback(() => {
-    clearFormError();
     setGeneration((current) => (current.status === "idle" ? GENERATION_IDLE : current));
-  }, [clearFormError]);
+  }, []);
 
   /** 生成の結果（作った条件・案内）を消す。 */
   const clear = useCallback(() => {
@@ -196,25 +219,27 @@ export function useRouteGeneration({
 
   const running = generation.status === "running";
   const queued = generation.status === "running" && generation.progress?.status === "queued";
-  // 入力の誤りは生成の前に止まるので、直前の生成の結果より先に出す。
-  const outcome: GenerationNotice | null = routeFormSubmit.error
-    ? { kind: "failed", message: routeFormSubmit.error }
-    : generation.status === "idle"
-      ? generation.notice
-      : null;
+  const outcome: GenerationNotice | null = generation.status === "idle" ? generation.notice : null;
+  const progressText = (key: "route.generation.running" | "route.generation.elapsed") =>
+    runningSince === null
+      ? undefined
+      : queued
+        ? t("route.generation.queued")
+        : t(key, { seconds: String(Math.round((now - runningSince) / SECOND_MS)) });
 
   return {
     submit,
+    cancel,
     running,
     /** 実行中の進み方の文言（押してからの経過秒。実行中でなければundefined）。 */
-    progressLabel:
-      runningSince === null
-        ? undefined
-        : queued
-          ? t("route.generation.queued")
-          : t("route.generation.running", { seconds: String(Math.round((now - runningSince) / SECOND_MS)) }),
-    /** 押した「生成」の直近の案内（候補0件の理由・入力の誤りか失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
+    progressLabel: progressText("route.generation.running"),
+    /** 実行中の進み方の短い文言（待っている間でなければ経過秒だけ。実行中でなければundefined）。 */
+    progressShortLabel: progressText("route.generation.elapsed"),
+    /** 押した「生成」の直近の案内（候補0件の理由か失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
     outcome,
+    /** 今の条件で作れない理由（作れるならnull）。 */
+    blocked,
+    /** 表示中の候補を作った条件から、条件を変えたか。 */
     conditionsDirty,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,
     /** 表示中の候補を作った生成の入力（生成していなければnull）。 */

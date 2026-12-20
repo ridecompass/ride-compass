@@ -85,6 +85,8 @@ def test_number_and_unit_in_a_screen_phrase(tmp_path, monkeypatch):
     monkeypatch.setattr(pc, "FRONTEND_EXCLUDED", [])
     path = tmp_path / "frontend" / "src" / "Dial.tsx"
     path.parent.mkdir(parents=True)
+    (tmp_path / "frontend" / "messages").mkdir()
+    (tmp_path / "frontend" / "messages" / "ja.json").write_text("{}", encoding="utf-8")
     path.write_text(
         textwrap.dedent('''
             const copied = "走る向きは、地図の上の向きを8方位に丸めた向きです。";
@@ -95,3 +97,40 @@ def test_number_and_unit_in_a_screen_phrase(tmp_path, monkeypatch):
     )
 
     assert [line.split("\t")[:2] for line in pc.frontend_findings()["6"]] == [["frontend/src/Dial.tsx:2", "8方位"]]
+
+
+@pytest.mark.parametrize(
+    ("statement", "expected"),
+    [
+        ('ONE_WAY_BAND_DESCRIPTION = "山形の向きにだけ走れます。"', [["backend/app/domain/notes.py:1", "山形"]]),
+        ('NOTE = "標識は地図を寄せたときに出ます。"', [["backend/app/domain/notes.py:1", "寄せたとき"]]),
+        ('NOTE = "帯の模様の中で描く"', [["backend/app/domain/notes.py:1", "帯の模様"]]),
+        ('NOTE = "交通規制の時間帯を前後に広げる幅"', []),
+        ('LABELS = {"lane": "車道に塗った歩行者の帯"}', []),
+        ('NOTE = "道の中心線からこの距離までの帯に重なる土地被覆"', []),
+    ],
+)
+def test_shape_word_in_a_backend_phrase(backend, statement, expected):
+    """地図の絵の形と出るズームは宣言が持つ。「帯」は実物も指すので、絵の模様・向きと続く形だけを数える。"""
+    backend("backend/app/domain/notes.py", statement + "\n")
+
+    assert [line.split("\t")[:2] for line in pc.backend_findings([])["2"]] == expected
+
+
+def test_screen_dictionary_values_are_read(tmp_path, monkeypatch):
+    """画面の文は辞書へ移ったので、辞書の値も frontend の文として行ごとに読む。"""
+    monkeypatch.setattr(pc, "ROOT", tmp_path)
+    monkeypatch.setattr(pc, "FRONTEND_SRC", tmp_path / "frontend" / "src")
+    (tmp_path / "frontend" / "src").mkdir(parents=True)
+    (tmp_path / "frontend" / "messages").mkdir()
+    (tmp_path / "frontend" / "messages" / "ja.json").write_text(
+        '{"map": {"band": "山形の向きにだけ走れます。", "step": "向きは8方位に丸めます。", "plain": "道を選びます。",'
+        ' "split": "・高さは区間ごとの値です。\\n・面積は負荷の合計です。", "joined": "区間ごとの負荷です。"}}',
+        encoding="utf-8",
+    )
+
+    found = pc.frontend_findings()
+
+    assert [line.split("\t")[:2] for line in found["7"]] == [["frontend/messages/ja.json:map.band", "山形"]]
+    assert [line.split("\t")[:2] for line in found["6"]] == [["frontend/messages/ja.json:map.step", "8方位"]]
+    assert [line.split("\t")[0] for line in found["4"]] == ["frontend/messages/ja.json:map.joined"]

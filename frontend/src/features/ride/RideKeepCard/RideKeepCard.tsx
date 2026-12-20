@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
-import { Button, buttonVariants } from "@/components/ui/Button/Button";
+import { buttonVariants, CloseButton } from "@/components/ui/Button/Button";
 import { MAP_TOP_CARD_CLASS } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
@@ -25,23 +25,19 @@ export default function RideKeepCard({ rideKeep }: { rideKeep: RideKeep }) {
           {t(`ride.keepCard.title.${step}`)}
         </h2>
         {step !== "sending" && (
-          <Button
+          <CloseButton
             usage={t("ride.keepCard.closeUsage")}
-            variant="ghost"
-            size="close"
             className="flex-none"
             aria-label={t("common.close")}
             onClick={rideKeep.close}
-          >
-            ✕
-          </Button>
+          />
         )}
       </div>
 
       {step === "kept" && (
         <Link
           href="/ride-log"
-          className={cn(buttonVariants({ variant: "primary", size: "sm" }), "self-end")}
+          className={cn(buttonVariants({ variant: "primary" }), "self-end")}
           data-usage={t("ride.keepCard.viewUsage")}
         >
           {t("ride.keepCard.view")}

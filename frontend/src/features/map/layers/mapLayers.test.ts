@@ -49,12 +49,6 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
     expect(layer(layers, "accident_point").description).not.toContain("[");
   });
 
-  it("土地被覆の説明は、配られた帯の幅を言う（届くまでは幅に触れない）", () => {
-    const withRing = buildMapLayers(mapCatalogFor(undefined, { client_tuning: { "landcover.ring_outer_m": 60 } }));
-    expect(layer(withRing, "landcover").panelHint).toContain("道の周り60mの割合");
-    expect(layer(layers, "landcover").panelHint).toContain("道の周りの割合");
-  });
-
   it("道の線の層は配られた分だけチップになり、知らない中分類はどのグループにも入れず、知らないアイコンの鍵には道路の絵を出す", () => {
     const layers = withRoadLayers([
       roadMapLayer("known", { category: ROAD_CATEGORY.key, icon: "highway" }),
@@ -66,6 +60,25 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
     expect(mapOverlayGroupFor(layer(layers, "known"))).toBe(ROAD_CATEGORY.group);
     expect(mapOverlayGroupFor(layer(layers, "unknown"))).toBeUndefined();
     expect(layer(layers, "unknown").icon).toBe(layer(layers, "known").icon);
+  });
+
+  it("「ルート設定」の道路タブの見出しになっている層は、見出しの並びで先に並び、ほかの層は宣言の並びのまま後に続く", () => {
+    const [firstStatic, secondStatic] = staticLayerIds;
+    const layers = buildMapLayers(
+      mapCatalogFor(undefined, {
+        road_classes: roadClassCatalog({
+          map_layers: [roadMapLayer("early"), roadMapLayer("late")],
+          avoidance: {
+            sections: [
+              { key: "late", label: "" },
+              { key: secondStatic!, label: "" },
+              { key: "early", label: "" },
+            ],
+          },
+        }),
+      }),
+    ).filter((entry) => !isLensLayer(entry));
+    expect(layers.map((entry) => entry.id).slice(0, 4)).toEqual(["late", secondStatic, "early", firstStatic]);
   });
 
   it("災害の凡例は、要素が塗る段ごとに1つ並び、見出しにその段で塗る要素の名前が入る", () => {

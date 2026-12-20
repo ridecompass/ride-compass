@@ -17,7 +17,7 @@ from app.domain.geo import bearings_between, haversine_distance_km_pairs, to_coo
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_network import RoadNetwork
 from tests.profile_fixture import MAX_GRADE, STEEPEST_MIN_INTERVAL_M
-from app.domain.road_network_build import NetworkRegulations, build_road_network, put, regulation_arrays
+from app.domain.road_network_build import NetworkRegulations, ReferenceRegulations, build_road_network, put, regulation_arrays
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import highway_rank
 from app.domain.traffic_regulation import REGULATION_VOCABS
@@ -44,7 +44,7 @@ def road_network(
     *, oneway: Sequence[tuple[int, int]] = (), backward: Sequence[tuple[int, int]] = (), elevation_of: Mapping[tuple[int, int], tuple[float, float]] | None = None,
     numeric: Mapping[str, NumericMaterial] | None = None, categorical: Mapping[str, CategoricalMaterial] | None = None,
     signal_nodes: Sequence[int] = (), revision: int = 1,
-    regulations: NetworkRegulations | None = None,
+    regulations: NetworkRegulations | None = None, references: ReferenceRegulations | None = None,
 ) -> RoadNetwork:
     """`coordinates`はノード（osm_node_id → (緯度, 経度)）、`segments`は区間（(道, 区間番号) → (始点, 終点)のノード）。
 
@@ -52,7 +52,7 @@ def road_network(
     ほかは標高も勾配の値も無い。`numeric`・`categorical`は材料のid → 行ごとの値。集まる道の本数は、区間の端として
     現れる回数。
     `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。`regulations`を渡すと、規制の種類ごとの材料の列を、
-    当たった規制の時刻で変わらない値で持つ。"""
+    当たった規制の時刻で変わらない値で持つ。`references`は区間と曲がる所に当たった警察の台帳の写しの規制（省くとどの区間にも当たらない）。"""
     node_ids = np.array(sorted({osm for pair in segments.values() for osm in pair}), dtype=np.int64)
     row_of = {int(osm): i for i, osm in enumerate(node_ids)}
     lat = np.array([coordinates[int(osm)][0] for osm in node_ids], dtype=np.float64)
@@ -84,6 +84,7 @@ def road_network(
     materials = {**{name: np.asarray(values(rows), dtype=np.float64) for name, values in (numeric or {}).items()},
                  GRADIENT_PERCENT: np.full(len(directed), np.nan)}
     classes = {name: CategoricalColumn.encode(values(rows)) for name, values in (categorical or {}).items()}
+    references = references or ReferenceRegulations.none()
     regulation_fields, regulation_codes = regulation_arrays(
         rows.way, rows.segment, rows.forward, regulations or NetworkRegulations.none())
     if regulations is not None:
@@ -105,7 +106,7 @@ def road_network(
         "categorical_codes": np.column_stack([c.codes for c in classes.values()]).astype(np.int16) if classes
         else np.zeros((len(directed), 0), dtype=np.int16),
         "distance_m": distance_m.astype(np.float32), "bearing_deg": bearing.astype(np.float32),
-        **regulation_fields,
+        **regulation_fields, **references.fields(),
         "mid_lat_e7": to_coordinate_units((lat[tail] + lat[head]) / 2),
         "mid_lon_e7": to_coordinate_units((lon[tail] + lon[head]) / 2),
         "edge_profile_start": profile_start[owner], "edge_profile_points": profile_points[owner],
@@ -116,7 +117,7 @@ def road_network(
         put(columns, name, np.asarray(values))
     return build_road_network(
         columns, MemoryColumns(), revision=revision, numeric_ids=tuple(materials), categorical_ids=tuple(classes),
-        categorical_vocab=tuple(c.vocab for c in classes.values()), max_grade=MAX_GRADE,
+        categorical_vocab=tuple(c.vocab for c in classes.values()), reference_notes=references.notes, max_grade=MAX_GRADE,
         steepest_min_interval_m=STEEPEST_MIN_INTERVAL_M,
     )
 

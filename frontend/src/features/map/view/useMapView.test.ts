@@ -7,6 +7,7 @@
  * 隠した行の保存先の読み書き（`legendFilters.test.ts`）、気象の描画内容と取得状態（`useDynamicWeatherLayers.test.ts`）、
  * チップへ出すデータの取得の状態と案内（`useMapView.layerStatus.test.ts`）。
  */
+import { translate } from "@/i18n/config";
 import { act, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,8 +18,17 @@ import { MAP_FETCH_DEBOUNCE_MS } from "@/hooks/useDebouncedValue";
 import { onBackend } from "@/testing/backendServer";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 import { lensMapLayerId } from "@/features/map/layers/mapLayers";
+import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import { chip, renderMapView, serve, VIEWPORT } from "@/testing/mapViewHook";
 import { BEARING_FORMULA, costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClass,
+  roadClassCatalog,
+  roadMapLayer,
+} from "@/testing/clientConfig";
 
 import type { useMapView } from "./useMapView";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -32,9 +42,10 @@ afterEach(() => {
 });
 
 describe("useMapView", () => {
-  it("ルートの区間が確定するまでは範囲を選べず地図全体に出し、確定後は既定でルート沿いだけ、地図全体を選べば地図全体に出す", () => {
+  it("ルートの区間が確定するまでは範囲を選べず地図全体に出し、確定後は既定でルート沿いだけ、地図全体を選べば地図全体に出す", async () => {
     serve();
     const { result, rerender } = renderMapView();
+    await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
     act(() => result.current.lensControl.onLensChange("ascent"));
     expect(result.current.look).toMatchObject({ lens: "ascent", surroundingsShown: true });
     expect(result.current.overlayControls.range).toMatchObject({ routeOnly: false, selectable: false });
@@ -80,7 +91,10 @@ describe("useMapView", () => {
 
   it.each([
     [null, null],
-    ["2026-10-07T12:00", "10/7 12:00から先の風は、前の予報の値です。"],
+    [
+      "2026-10-07T12:00",
+      translate("common.previousRun.of", { from: "10/7 12:00", what: translate("common.previousRun.wind") }),
+    ],
   ])(
     "出発時刻のレンズのコマが前に出た風の予報の素性%sを持てば、凡例にその但し書きを添える",
     async (previousRunFrom, notice) => {
@@ -101,38 +115,13 @@ describe("useMapView", () => {
     },
   );
 
-  it.each([
-    { case: "つまみを変えた", costPreference: { ...STANDARD_COST_PREFERENCE, strength: 2 }, noted: true },
-    {
-      case: "塗る軸の倍率を変えた",
-      costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 2 } },
-      noted: true,
-    },
-    {
-      case: "ほかの軸の倍率だけを変えた",
-      costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2 } },
-      noted: false,
-    },
-  ])(
-    "軸のレンズは、$case 間だけ、段の名前の事実と違う割合で塗っていることを凡例に添える",
-    async ({ costPreference, noted }) => {
-      serve();
-      const { result } = renderMapView({ costPreference });
-      await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
-
-      act(() => result.current.lensControl.onLensChange("ascent"));
-
-      expect(result.current.lensControl.caveat !== null).toBe(noted);
-    },
-  );
-
-  it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの難所の秒を想定速度と出発時刻の路面のコマつきで取り、凡例の下に段の境目の目安を出す", async () => {
+  it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの負荷の秒を巡航速度と出発時刻の路面のコマつきで取り、凡例の下に段の境目の目安を出す", async () => {
     serve(
       undefined,
       costAxisCatalog(
         costAxisEntry("ascent", {
           label: "登坂",
-          lens: { thresholds: [4], band_labels: ["緩い", "きつい"] },
+          lens: { thresholds: [4] },
         }),
       ),
     );
@@ -165,12 +154,12 @@ describe("useMapView", () => {
   });
 
   it.each([
-    { case: "難所の全体を無効にした間", costPreference: { ...STANDARD_COST_PREFERENCE, strength: 0 } },
+    { case: "負荷の全体を無効にした間", costPreference: { ...STANDARD_COST_PREFERENCE, strength: 0 } },
     {
       case: "全部の軸を個別に無効にした間",
       costPreference: { ...STANDARD_COST_PREFERENCE, disabled_axes: ["ascent", "vibration"] },
     },
-  ])("$case、数える軸が無いので、総合も選べず凡例も出さず、ルートの線を難所で塗らない", async ({ costPreference }) => {
+  ])("$case、数える軸が無いので、総合も選べず凡例も出さず、ルートの線を負荷で塗らない", async ({ costPreference }) => {
     serve();
     const { result, rerender } = renderMapView({ hasDetail: true });
     await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
@@ -230,6 +219,57 @@ describe("useMapView", () => {
     act(() => result.current.overlayControls.onToggle("surface", true));
 
     expect(result.current.overlayControls.anyLegendHidden).toBe(true);
+  });
+
+  it("道路の色を避け方ごとにすると、層に無い行（いつも通れない道）は道の凡例に並べずにどの区分の道でも塗り、層の区分を全部隠すと塗りも消える", async () => {
+    const layer = roadMapLayer("surface", { category: "roadCondition", classes: [roadClass("paved")] });
+    serve(
+      Response.json(
+        clientConfigResponse({
+          road_classes: roadClassCatalog({
+            map_layers: [layer],
+            avoidance: {
+              levels: AVOIDANCE_LEVELS,
+              sections: [
+                { key: "legal", label: "決まり" },
+                { key: "surface", label: "路面" },
+              ],
+              rows: [
+                avoidanceRow("fixed.motorway", "fixed", { heading: "legal", default: "exclude", selectable: false }),
+                avoidanceRow("surface.paved", "surface", { default: "avoid" }),
+              ],
+            },
+          }),
+        }),
+      ),
+    );
+    const { result } = renderMapView();
+    await waitFor(() => expect(chip(result, "surface")).toBeDefined());
+    act(() => result.current.overlayControls.roadColoring.onChange("avoidance"));
+    act(() => result.current.overlayControls.onToggle("surface", true));
+    const motorwayShown = () => result.current.look.roadAvoidance.rows.find((row) => row.section === "fixed")?.shown;
+
+    expect(chip(result, "surface")?.legendDetails?.[0].legend.map(({ key }) => key)).toEqual(["paved"]);
+    expect(motorwayShown()).toBe(true);
+
+    act(() => result.current.overlayControls.onLegendEntryToggle("surface", "paved"));
+
+    await waitFor(() => expect(motorwayShown()).toBe(false));
+  });
+
+  it("道路の色を避け方ごとにしている間、段のチェックで歩行者用の道の段を外すと、歩行者用の道は段の色で塗らない", async () => {
+    serve(
+      Response.json(
+        clientConfigResponse({ road_classes: roadClassCatalog({ avoidance: { levels: AVOIDANCE_LEVELS } }) }),
+      ),
+    );
+    const { result } = renderMapView();
+    act(() => result.current.overlayControls.roadColoring.onChange("avoidance"));
+    await waitFor(() => expect(result.current.look.footpathAvoidance?.color).toBe("#aa0000"));
+
+    act(() => result.current.overlayControls.roadColoring.onLevelCheck(FOOTPATH.avoidanceLevel, false));
+
+    await waitFor(() => expect(result.current.look.footpathAvoidance).toBeNull());
   });
 
   it("値の無い道の行を最初は隠す層は、「データなし」を地図でも凡例でも隠して始め、凡例で出すと次に開いたときも出たまま", async () => {

@@ -59,7 +59,7 @@ backendが取りに行く。
 2本を同じディレクトリへ置く。代償は**sharedチャンクを二重に配る**こと（バンドル内と
 静的配信で1本ずつ）。
 
-`configureMaplibreWorker()`（`frontend/src/features/map/maplibreWorker.ts`）は**Mapを作る前に**
+`configureMaplibreWorker()`（`frontend/src/components/BaseMap/maplibreWorker.ts`）は**Mapを作る前に**
 呼ぶ。呼ばないと上の症状に戻る。
 
 ## `@maplibre/maplibre-gl-style-spec`はキャレット無しで完全固定する
@@ -192,6 +192,9 @@ Next.jsのHTMLの404が返る（backendの404はJSON）。本番のAPIを手で�
 - **出すのはCIを通ったそのコミットで、masterの先端ではない**（先端はCIを通っていないことがある）。
   後から終わった古いCIの実行は、本番のコミットより古ければ出さない。判定とデプロイは1つの
   ジョブで1本ずつ走る。
+- **本番が既にこのコミットで動いているときは、入れ替えずに入れ替えの後の確かめだけを走らせる**（`deploy_gate.py`の`verify`。frontendも同じ）。
+  確かめで落ちた実行を打ち直したとき、確かめを飛ばして成功で終わると、成功が「確かめ直して通った」ことを意味しなくなる。
+  同じコミットを入れ替え直すのは、手動の起動（`workflow_dispatch`）だけである（打ち直しは入れ替えないので、壊れたコンテナのままなら赤が続く）。
 - **入れ替えたコンテナが、今ビルドしたコミットとして`/health`に応答するまで待つ。** `docker run -d`は起動の成否を
   見ないため、起動が止まったまま作り直しや再起動を繰り返すコンテナでもUpのまま成功扱いになる。上限までに応答しなければ、
   コンテナの状態と再起動回数・ログの末尾を出してジョブを失敗させる。応答までの秒数は毎回ジョブのログに出る。上限は60秒で、
@@ -233,8 +236,8 @@ importすると、その変更だけが本番へ届かなくなる**（エラー
 導いてこれを検査する。
 
 **frontendのデプロイも、masterのCIが通ったコミットを出す。** `ci.yml`の`deploy-frontend`が、
-`deploy-backend`と同じ条件で、`deploy-backend`が終わってから（結果は問わない）`deploy-frontend.yml`を呼ぶ——最後の確かめが管理画面から
-backendの口を叩くので、同じコミットで足した口はbackendが先に出ていなければ404になる。像は同じCIの実行の`frontend-image`が`frontend/Dockerfile`で本番と同じ引数で
+`deploy-backend`と同じ条件で、`deploy-backend`が終わってから（結果は問わない）`deploy-frontend.yml`を呼ぶ——最後の確かめが管理画面の読む口が
+backendにあるかを見るので、同じコミットで足した口はbackendが先に出ていなければ無いと出る。像は同じCIの実行の`frontend-image`が`frontend/Dockerfile`で本番と同じ引数で
 作り、e2eと全状態の走査がその中のアプリを試し、GitHubのコンテナの置き場（`ghcr.io/<リポジトリの持ち主>/ride-compass-frontend:<コミット>`）へ
 置いたもの——**本番に出る中身は、CIが試した中身と同じ**。呼ばれた側は作り直さず、VMにその像を置き場から取らせて入れ替える。
 
@@ -246,6 +249,8 @@ backendの口を叩くので、同じコミットで足した口はbackendが先
   （`backend/scripts/deploy_gate.py`の`--any-change`）が持つ。このワークフローは変更のパスでは振り分けず、`ci.yml`が`frontend/`の変更があるときと、master の push で deploy-frontend のジョブの定義が変わったときに呼ぶ（下の「CIの実行枠」）。
 - **入れ替えは、止めてから起こす。** 新旧が3000番を取り合うので、入れ替えの数秒はnginxが502を返す。起こしたあと、VMの中で
   `/api/version`がそのコミットになるまで待ち（上限60秒。待った秒数は毎回ジョブのログに出る）、外からも本番の宛先の`/api/version`を見る。
+  管理画面からは、本番 DB を集計しない管理 API の口の1つを取り次げるかと、管理画面が読む口がVMの backend の`/openapi.json`に
+  全部あるかを見る（集計する口は待たない。所要が本番 DB の大きさで決まるため）。
   判定・入れ替え・待ちは1つのジョブで1本ずつ走るので、後から終わった古いCIの実行が新しいコミットを上書きしない。
 - 待たずに出す手段は`deploy-frontend.yml`の手動起動（`workflow_dispatch`）で、選んだrefの先端から像を作り、判定なしで出す。
 
@@ -280,8 +285,8 @@ backendが先に配信すると、そのプロパティの有無を見ている�
   約40秒。乗り換えの評価の所要は未計測）に利用者の生成が重なると、上限を超えた分は枠の空きを待たされ、待てる数か時間を超えた分は混み合いとして断られる。
 - **受け付ける全長の上限（`domain/route_request.py: MAX_ROUTE_DISTANCE_KM`）の距離は試さない。** 上限の距離の探索範囲は、
   1本で`services/graph_service.py: SearchMemory`の予算の大半を取り、走っている間は利用者の生成をほぼすべて混み合いとして
-  断らせる。上限の距離は混んでいれば作れないことを画面が断っている（`domain/route_request.py: BUSY_SAFE_DISTANCE_KM`）ので、
-  確かめが通らなくても利用者への約束が破れたとは読めず、確かめの持ち時間の中で上限の距離を作れる所要も未計測である。
+  断らせる。上限の距離はほかの生成と重なれば混み合いとして断られうる距離で、確かめが通らなくても利用者への約束が破れたとは
+  読めず、確かめの持ち時間の中で上限の距離を作れる所要も未計測である。
 
 ## 本番の点のタイルの確かめ
 
@@ -319,7 +324,8 @@ publicリポジトリで標準のGitHubホストランナーを使う実行を�
 - `ci.yml`は、同じref（master・Pull Requestごと）の実行を1本ずつ動かし、待ちは一番新しい1件だけにする（`concurrency`）。
   後のコミットは前の変更を全部含み、古いコミットの実行はデプロイにもマージの判断にも使わないため。Pull Requestは
   新しいpushで走っている実行も打ち切り、masterは走っている実行を最後まで走らせる（デプロイが同じ実行の中で走るので、
-  途中で切らない）。打ち切った・待ちから外した実行のコミットにはCIの結論が残らないので、結論は最新のコミットで読む
+  途中で切らない）。Pull Requestの題名・説明文の書き直し（`edited`）は中身を変えないので、走っている実行を打ち切らずに終わりを待ち、
+  その実行が成功していれば検査を回し直さない（`changes`の`tested`）。打ち切った・待ちから外した実行のコミットにはCIの結論が残らないので、結論は最新のコミットで読む
   （.claude/skills/run-checks/SKILL.md「CIの結論を読む」）。ゲートの公開（`deploy-gate`）も同じ実行の中で走るので、masterの
   前の実行が終わるまで待つ。
 - ジョブの分け方・キャッシュは、所要時間と同時実行の枠で決める（理由は各ワークフローのコメント）。
@@ -367,12 +373,11 @@ publicリポジトリで標準のGitHubホストランナーを使う実行を�
   「<鍵>-lane-<レーン>」にし、`queue: max` で待たせる。group はワークフローをまたいでリポジトリで1つなので、同じ鍵のジョブは
   レーンの数より多くは動かず、多い分は取り消されずに順に待つ。持ち主の数×レーンの数が組織の上限を超えた分は、ふつうの順番待ちになる。
   - 鍵は、Pull Request なら元のブランチ（タスクの作業ブランチ `orch/tasks-<番号>`）、push・定時・手の起こしなら ref の名前。
-    担当（`claude-task.yml`）と変異テストの全部の測り（`mutation.yml`）は、起こすときの入力の issue から作業ブランチの名を組む。
-    変異テストの全部の測りの定時の起こし（`mutation.yml`・`mutation-frontend.yml`）は入力の issue を持たないので、どの issue にも属さない専用の鍵 `mutation` で動く。
+    担当（`claude-task.yml`）は、起こすときの入力の issue から作業ブランチの名を組む。
     本番へ出す・公開するジョブは、どの ref から起こしても行き先が1つなので、鍵を master に決めてある。
   - レーンは決め打ちで、ジョブごと（matrix なら行ごと）にどのレーンかを書く。式に余りの演算が無く、空いたレーンを取り合う形は
     書けない。担当は持ち時間いっぱいまで動くので、レーン0を担当だけに与え、ほかのジョブはレーン1以降に置く（同じレーンに置くと、
-    担当が終わるまで待つ）。同じ実行の中で並んで始まるジョブは別のレーンへ、長いジョブ（変異テストの全部の測り）は始まりの
+    担当が終わるまで待つ）。同じ実行の中で並んで始まるジョブは別のレーンへ、長いジョブは始まりの
     短いジョブとだけ同じレーンへ置き、Pull Request の CI の通しの長さを延ばさない。
   - ワークフローを足す・ジョブを足すときは、どのジョブにもレーンを書く。
 
@@ -393,7 +398,7 @@ CIだけに置いているため、CIの分数が尽きると検査そのもの�
 | 入れた場所 | 名前 | 中身（作った人・Resource owner・届く範囲・権限・期限） | 使う所 |
 |---|---|---|---|
 | ridecompass/ride-compassのActionsの秘密の値 | `CODE_TOKEN` | hidakagitが作ったfine-grained。Resource ownerはridecompassで、届くのはridecompass/ride-compassだけ。Actions・Contents・Issues・Pull requests・Variables・Workflowsは読み書き（Workflowsは2026-10-09に足した。担当が`.github/workflows/`を自分でpushする）、Commit statusesは読むだけ。期限は未記録 | `claude-task.yml`（checkout・Claudeの連携・ghの既定） |
-| 同 | `FLOW_BOT_TOKEN` | hidakagit-botが作ったfine-grained。届くのはridecompass/ride-compass-tasksだけ。Contentsは読み書き（担当の手番の記録をリリースへ置く）。期限2027-09-29 | 担当と流れの道具が置き場へ書く。変異テストの全部の測りの定時の起こしが、重なりの候補を消すタスクを置き場へ起こす。開発機ではユーザー環境変数の同じ名前 |
+| 同 | `FLOW_BOT_TOKEN` | hidakagit-botが作ったfine-grained。届くのはridecompass/ride-compass-tasksだけ。Contentsは読み書き（担当の手番の記録をリリースへ置く）。期限2027-09-29 | 担当と流れの道具が置き場へ書く。開発機ではユーザー環境変数の同じ名前 |
 | 同 | `CLAUDE_CODE_OAUTH_TOKEN` | Claudeの契約のトークン（GitHubのトークンではない） | `claude-task.yml` |
 | 同 | `CLOUDFLARE_API_TOKEN`・`CLOUDFLARE_ACCOUNT_ID` | Cloudflare | ゲートと回答フォームの公開（`ci.yml`の`deploy-gate`） |
 | 同 | `ORACLE_VM_HOST`・`ORACLE_VM_SSH_KEY` | 本番のVM | backendとfrontendのデプロイ |

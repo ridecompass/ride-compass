@@ -28,7 +28,7 @@ from app.domain.elevation_profile import (
 from app.domain.geo import bearings_between, to_degrees
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
-from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field
+from app.domain.road_network import EDGE_POINT_RUNS, HIT_BOTH_WAYS, RoadNetwork, edge_key, is_edge_row_field
 from app.domain.search_graph import range_positions, run_starts
 from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
 
@@ -61,8 +61,36 @@ class NetworkRegulations:
         return cls(0, empty, empty, empty, empty, empty, empty, np.zeros((0, len(SLOT_FIELDS)), dtype=np.int16))
 
 
-#: 両向きに効く当たり（`NetworkRegulations.hit_forward`）。
-HIT_BOTH_WAYS = -1
+@dataclass(frozen=True)
+class ReferenceRegulations:
+    """区間と曲がる所に当たった、警察の台帳の写しの規制のうち普通自転車も対象のもの
+    （`infrastructure/road_graph_repository.py: get_reference_regulations_of_network`）。当たりごとに、当たった区間（曲がる所なら
+    入る区間）の道・区間番号、効く向き（`HIT_BOTH_WAYS`か、1なら道の形の向き、0ならその逆）、出る区間の道・区間番号（曲がる所で
+    なければ-1）、`notes`の番号。"""
+
+    hit_way: np.ndarray
+    hit_segment: np.ndarray
+    hit_forward: np.ndarray
+    hit_exit_way: np.ndarray
+    hit_exit_segment: np.ndarray
+    hit_note: np.ndarray
+    #: 規制1件の（種類の名前, 効く時の文, 当たる所）。
+    notes: tuple[tuple[str, str, str], ...]
+
+    @classmethod
+    def none(cls) -> "ReferenceRegulations":
+        empty = np.zeros(0, dtype=np.int64)
+        return cls(empty, empty, empty, empty, empty, empty, ())
+
+    def fields(self) -> dict[str, np.ndarray]:
+        """`RoadNetwork`の`reference_hit_*`の欄（当たった区間の鍵の昇順）。区間の行は道路網を組むときに並べ替わるので、区間を行では
+        なく鍵（`edge_key`）で持つ。"""
+        key = edge_key(self.hit_way, self.hit_segment)
+        order = np.argsort(key, kind="stable")
+        exit_way = np.asarray(self.hit_exit_way, dtype=np.int64)
+        exit_key = np.where(exit_way >= 0, edge_key(exit_way, self.hit_exit_segment), -1)
+        return {"reference_hit_key": key[order], "reference_hit_forward": np.asarray(self.hit_forward, dtype=np.int8)[order],
+                "reference_hit_exit_key": exit_key[order], "reference_hit_note": np.asarray(self.hit_note, dtype=np.int32)[order]}
 
 
 def blocked_one_way(rows: np.ndarray, blocked: np.ndarray) -> np.ndarray:
@@ -153,14 +181,16 @@ _BATCH_ROWS = 200_000
 
 def build_road_network(
     columns: NetworkColumns, ordered: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
-    categorical_vocab: tuple[tuple[str | None, ...], ...], max_grade: float, steepest_min_interval_m: float,
+    categorical_vocab: tuple[tuple[str | None, ...], ...], reference_notes: tuple[tuple[str, str, str], ...], max_grade: float,
+    steepest_min_interval_m: float,
 ) -> RoadNetwork:
     """`columns`に書いた道の事実から、導く列を同じ`columns`へ書き、道を地図の場所の順に並べ替えて`ordered`へ写した
     `RoadNetwork`を組む。
 
     書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_branch_count`）、区間（`edge_way_id`から
     `edge_shape_points`までの道の事実と、端のそばの向き。形から決まらない向きはNaN）、形の点、材料（`numeric_values`・
-    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、規制の欄。区間の行は道・区間の番号順で、形と断面の
+    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、規制の欄（台帳の写しの規制の当たりも。その文は
+    `reference_notes`）。区間の行は道・区間の番号順で、形と断面の
     点は区間ごとに道の順方向に1回だけ、区間の行の順に隙間なく並べ、両向きの行が同じ点を指す。`numeric_values`の断面から
     決まる列と、端のそばの向きの欠けは、書いてある列の中で埋める。
 
@@ -257,13 +287,13 @@ def build_road_network(
     _order_by_place(columns, ordered)
     arrays = {f.name: ordered[f.name] for f in fields(RoadNetwork) if f.name not in _NOT_ARRAYS}
     return RoadNetwork(revision=revision, numeric_ids=numeric_ids, categorical_ids=categorical_ids,
-                       categorical_vocab=categorical_vocab,
+                       categorical_vocab=categorical_vocab, reference_notes=reference_notes,
                        numeric_means={material_id: float(mean) for material_id, mean in zip(numeric_ids, means, strict=True)},
                        **arrays)
 
 
 #: `RoadNetwork`の欄のうち、配列でないもの。
-_NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categorical_vocab", "numeric_means"})
+_NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categorical_vocab", "reference_notes", "numeric_means"})
 
 
 def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:

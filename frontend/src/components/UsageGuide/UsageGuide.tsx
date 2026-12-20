@@ -1,14 +1,16 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { textVariants } from "@/components/ui/Text/Text";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
-import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide, isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
+import { USAGE_GUIDE_ATTRIBUTE, isInUsageGuide, showUsageGuide } from "@/components/ui/usageMarks";
+import { isUnselectedTab, usageTargetOf, useLiveTarget } from "./usageTarget";
 
 /** 値を動かすキー。説明を見る状態では、フォーカスのある部品の値を変えさせない。 */
 const VALUE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -18,7 +20,7 @@ const MOUSE_EVENTS = ["mousedown", "mouseup", "click", "dblclick", "auxclick", "
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"] as const;
 
 interface UsageGuideProps {
-  /** 説明を見る状態を終える（「やめる」・Escのときだけ）。 */
+  /** 説明を見る状態を終える（×・Escのときだけ）。 */
   onEnd: () => void;
 }
 
@@ -37,16 +39,19 @@ function pressThrough(element: Element, passing: RefObject<boolean>) {
 /**
  * 説明を見る状態。出している間は、画面のどの部品を押しても部品は動かず、押した部品の使い方を出す。
  * 押す操作は窓の捕捉段階で1か所で止めるので、部品の側は止め方を持たない（持つのは使い方の文だけ）。
- * 終えるのは案内の「やめる」とEscだけで、ほかの抜け方（部品の外を押す・説明の外へのフォーカス）は説明だけを閉じる。
+ * 終えるのは案内の×とEscだけで、ほかの抜け方（部品の外を押す・説明の外へのフォーカス）は説明だけを閉じる。
  * 案内は画面の上の中央に浮かべ、つまみで動かせる。説明の面は部品の下に出し、置き方はRadixの位置取りに任せる。
  */
 export default function UsageGuide({ onEnd }: UsageGuideProps) {
+  const t = useTranslations("common");
   const [target, setTarget] = useLiveTarget(usageTargetOf);
   // 枠は測った部品と組で持ち、説明する部品が替わったら前の部品の位置には描かない。
   const [highlight, setHighlight] = useState<{ element: Element; rect: DOMRect } | null>(null);
   /** 自分で押す click を止めずに届ける間か。 */
   const passing = useRef(false);
   const end = useEffectEvent(() => onEnd());
+
+  useEffect(() => showUsageGuide(), []);
 
   useEffect(() => {
     let down: { x: number; y: number } | null = null;
@@ -114,7 +119,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
     return () => listening.abort();
   }, [setTarget]);
 
-  // 説明している部品を枠で示す。下部シートの中をスクロールしても部品に付いていくよう、測り直す。描く前に測る。
+  // 説明している部品を枠で示す。地図の下の板の中をスクロールしても部品に付いていくよう、測り直す。描く前に測る。
   useLayoutEffect(() => {
     if (target === null) return;
     const { element } = target;
@@ -145,21 +150,13 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
   return (
     <>
       <div {...{ [USAGE_GUIDE_ATTRIBUTE]: "" }} role="status">
-        {/* 案内は見出しと「やめる」の1行だけ。部品の上に重なってよい（つまみで動かせる）。浮きパネルを開いている間も、その上に出す。 */}
-        <FloatingPanel
-          open
-          onClose={onEnd}
-          title="説明モード"
-          closeLabel="やめる"
-          layer="guide"
-          topRem={4.25}
-          widthRem={11}
-        />
+        {/* 案内は見出しと×の1行だけ。地図の上の段（「負荷で色分け」等）の下に開き、つまみで動かせる。浮きパネルを開いている間も、その上に出す。 */}
+        <FloatingPanel open onClose={onEnd} title={t("usageGuide.title")} layer="guide" topRem={4.25} belowMapTop />
       </div>
       {target && highlight?.element === target.element && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[var(--z-usage-guide)] rounded-sm outline-2 outline-offset-2 outline-[var(--color-accent-strong)]"
+          className="pointer-events-none fixed z-(--z-usage-guide) rounded-sm outline-2 outline-offset-2 outline-accent-strong"
           style={{
             left: highlight.rect.left,
             top: highlight.rect.top,
@@ -170,6 +167,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
       )}
       <Popover
         open={target !== null}
+        modal={false}
         // 説明の外へのフォーカスでも、説明だけを閉じる。
         onOpenChange={(open) => {
           if (!open) setTarget(null);
@@ -181,29 +179,24 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           side="bottom"
           layer="guide"
           className="flex max-w-72 flex-col gap-1"
-          aria-label="使い方の説明"
+          aria-label={t("usageGuide.popover")}
         >
           <div className="flex items-start justify-between gap-2">
-            <p className="m-0 font-semibold">{target?.name ?? "この項目"}</p>
-            <Button
+            <p className="m-0 font-bold">{target?.name ?? t("usageGuide.unnamed")}</p>
+            <CloseButton
               usage={null}
-              variant="ghost"
-              size="close"
               className="flex-none"
-              aria-label="説明を閉じる"
+              aria-label={t("usageGuide.close")}
               // 説明だけを閉じ、部品を選ぶ続きへ戻る。
               onClick={() => setTarget(null)}
-            >
-              ✕
-            </Button>
+            />
           </div>
           <p className={cn(textVariants({ variant: target?.usage ? "body" : "hint" }), "m-0")}>
-            {target?.usage ? <GuideText text={target.usage} /> : "この項目の説明はまだありません。"}
+            {target?.usage ? <GuideText text={target.usage} /> : t("usageGuide.noUsage")}
           </p>
           {target?.opens && (
             <Button
               usage={null}
-              size="xs"
               className="self-start"
               // 中を展開して説明だけを閉じ、中の部品を選ぶ続きへ戻る。開いた先は、終えたあとも開いたまま残る。
               onClick={() => {
@@ -211,7 +204,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
                 setTarget(null);
               }}
             >
-              中を見る
+              {t("usageGuide.openInside")}
             </Button>
           )}
         </PopoverContent>

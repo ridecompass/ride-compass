@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { formatDelta } from "@/features/route/routeEditDiff";
 import { MINUTE_UNIT } from "@/lib/duration";
 import { cn } from "@/lib/cn";
+import { AddMark, SubtractMark } from "@/components/ui/icons/marks";
 
-/** 1つの軸の難所の差（分、編集後−元）。 */
+/** 1つの軸の負荷の差（分、編集後−元）。 */
 export interface AxisDelta {
   axisId: string;
   label: string;
@@ -46,9 +47,7 @@ export default function SpliceDeltaBar({
 
   return (
     <div className="mt-0.5 flex items-center gap-1.5">
-      <span className="text-[length:var(--font-size-sm)] leading-none font-bold text-[var(--color-accent-text)]">
-        −
-      </span>
+      <SubtractMark className="flex-none text-accent-text" />
       <div
         className="flex h-3 min-w-0 flex-1 items-stretch"
         role="img"
@@ -57,12 +56,10 @@ export default function SpliceDeltaBar({
           .join(t("deltaSeparator"))}
       >
         {renderDeltaHalf("decrease")}
-        <div className="-my-0.5 w-0.5 bg-[var(--foreground)]" />
+        <div className="-my-0.5 w-0.5 bg-current text-foreground" />
         {renderDeltaHalf("increase")}
       </div>
-      <span className="text-[length:var(--font-size-sm)] leading-none font-bold text-[var(--color-route-splice)]">
-        ＋
-      </span>
+      <AddMark className="flex-none text-route-splice" />
     </div>
   );
 }

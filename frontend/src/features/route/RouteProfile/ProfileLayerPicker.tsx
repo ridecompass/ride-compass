@@ -1,47 +1,58 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
+import { List } from "@/components/ui/List/List";
+import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { ChooseItemsIcon } from "@/components/ui/icons/lucideIcons";
 
 interface ProfileLayerPickerProps {
-  /** 一覧の見出し。ボタンの読み上げの名前も兼ねる。 */
+  /** 一覧の見出し。 */
   title: string;
-  /** ボタンの使い方の文。 */
-  usage: string;
-  /** 今図に出している数（ボタンの印）。 */
-  count: number;
+  /** 一覧を開くボタン（`ProfilePickerButton`）。 */
+  trigger: ReactElement;
   /** 一覧の行（`li`。使い方の文は行が持つ）。 */
   children: ReactNode;
 }
 
-/** 道のりのグラフの右上の、図に出すものを選ぶ一覧（「表示」の重ねる情報と、「難所を色で見る」の積む難所）。ボタンに今出している数を出す。 */
-export default function ProfileLayerPicker({ title, usage, count, children }: ProfileLayerPickerProps) {
+/** 道のりのグラフの、図に出す情報（標高・道の区分の帯）を選ぶ一覧。 */
+export default function ProfileLayerPicker({ title, trigger, children }: ProfileLayerPickerProps) {
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="float" size="iconRound" className="relative shadow-none" aria-label={title} usage={usage}>
-          <ChooseItemsIcon size={16} />
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute -top-1 right-0 h-3.5 min-w-3.5 rounded-full bg-[var(--color-accent)] px-0.5 text-center text-[0.55rem] leading-3.5 text-white"
-            >
-              {count}
-            </span>
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        align="end"
-        className="max-h-[var(--radix-popover-content-available-height)] w-72 overflow-y-auto rounded-sm px-3 py-2.5"
-      >
-        <p className="mb-1 font-semibold">{title}</p>
-        <ul className="flex flex-col gap-1 text-[length:var(--font-size-sm)]">{children}</ul>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent side="bottom" align="end" scroll className="w-72 px-3 py-2.5 rounded-sm">
+        <p className="mb-1 font-bold">{title}</p>
+        <List textRows aria-label={title} className="text-body">
+          {children}
+        </List>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** 標高の段の見出しの右の、一覧を開くボタン。今図に出している数を印にする。 */
+export function ProfilePickerButton({
+  title,
+  label,
+  usage,
+  count,
+  ...props
+}: { title: string; label: ReactNode; usage: string; count: number } & ComponentProps<"button">) {
+  return (
+    <Button variant="float" size="sm" className="relative shadow-none" aria-label={title} usage={usage} {...props}>
+      <ChooseItemsIcon />
+      {label}
+      {count > 0 && (
+        <>
+          {/* 印の幅だけ名前の右を空け、名前が何行でも印を掛けない（ボタンの余白の段は上書きしない）。 */}
+          <span aria-hidden="true" className="w-2" />
+          <Badge variant="count" aria-hidden="true" className="absolute -top-1 right-0">
+            {count}
+          </Badge>
+        </>
+      )}
+    </Button>
   );
 }

@@ -12,6 +12,8 @@ import type { FilterSpecification } from "maplibre-gl";
 
 import palette from "@/types/generated/palette.json";
 
+import type { MapTheme } from "@/lib/mapTheme";
+
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { regulationPatterns } from "@/features/map/layers/regulationPatterns";
 import { DENSE_POINT_MIN_ZOOM, type RoadTileLayer } from "@/features/map/regionApi";
@@ -28,11 +30,6 @@ import {
   type RegulationMark,
 } from "@/lib/mapDisplay/regulationLayers";
 
-/** 押して小窓を開く対象（押せる層の id）。 */
-export const REGULATION_TAP_TARGETS: readonly string[] = REGULATION_LAYERS.filter((layer) => layer.tap !== null).map(
-  (layer) => layer.id,
-);
-
 export type RegulationState = {
   /** 道の区間の線のタイルの名前ごとの配信先。 */
   readonly tiles: Readonly<Record<RoadTileLayer, RoadTiles>>;
@@ -43,13 +40,19 @@ export type RegulationState = {
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は道の上の縞・帯を地図の
    * ライブラリの既定の太さで、道の脇の縞・帯を太さ0の道の脇に描く（縞は安全の印なので、太さが分からなくても消さない）。 */
   readonly roadWidth: BasemapRoadWidth | null;
+  /** 地図の地の明るさ。縞・帯・点を、その地から浮く色で描く。 */
+  readonly theme: MapTheme;
 };
 
 /** 線で描く絵と、点で描く絵。 */
 const LINE_MARKS: readonly RegulationMark[] = ["stripe", "band"];
 const POINT_MARKS: readonly RegulationMark[] = ["stop", "turn"];
-/** 層と、その絵（宣言だけから決まるので一度だけ作る）。 */
-const LAYERS = REGULATION_LAYERS.map((layer) => ({ layer, patterns: regulationPatterns(layer) }));
+/** 地の明るさごとの、層とその絵（宣言だけから決まるので一度だけ作る）。 */
+const LAYERS_ON: Readonly<Record<MapTheme, readonly Layered[]>> = {
+  light: REGULATION_LAYERS.map((layer) => ({ layer, patterns: regulationPatterns(layer, "light") })),
+  dark: REGULATION_LAYERS.map((layer) => ({ layer, patterns: regulationPatterns(layer, "dark") })),
+};
+type Layered = { readonly layer: RegulationLayer; readonly patterns: ReturnType<typeof regulationPatterns> };
 /** 当たりの線の太さと、当たりの丸の半径（px）。指で押せる大きさ。 */
 const HIT_LINE_WIDTH_PX = 16;
 const HIT_RADIUS_PX = 12;
@@ -77,12 +80,12 @@ function besideOffset(beside: NonNullable<RegulationLayer["beside"]>, roadWidth:
 }
 
 /** 層`layer`（絵`patterns`）の、場面のソースと描く層と絵。 */
-function regulationParts({ layer, patterns }: (typeof LAYERS)[number], state: RegulationState) {
+function regulationParts({ layer, patterns }: Layered, state: RegulationState) {
   const tiles = state.tiles[layer.roadLayer];
   const source = roadTileSourceId(layer.roadLayer);
   const shown = state.visible[layer.id] === true;
   const hiddenKeys = state.hiddenKeys[layer.id] ?? [];
-  const color = palette.semantic[layer.colors.band];
+  const color = patterns.color;
   const shownOf = (mark: RegulationMark) => kindsOf(layer, [mark], hiddenKeys);
   const valueIn = (mark: RegulationMark) =>
     valueInExpression(["get", layer.kindProperty], kindValues(shownOf(mark))) as FilterSpecification;
@@ -164,36 +167,6 @@ function regulationParts({ layer, patterns }: (typeof LAYERS)[number], state: Re
           visible: turnShown,
         },
   );
-  if (layer.tap !== null) {
-    const lineKinds = kindsOf(layer, LINE_MARKS, hiddenKeys);
-    const pointKinds = kindsOf(layer, POINT_MARKS, hiddenKeys);
-    layers.push(
-      {
-        ...base,
-        role: "line-hit",
-        type: "line",
-        paint: {
-          "line-color": palette.semantic.hit,
-          "line-opacity": 0,
-          "line-width": HIT_LINE_WIDTH_PX,
-          ...offsetPaint,
-        },
-        filter: valueInExpression(["get", layer.kindProperty], kindValues(lineKinds)) as FilterSpecification,
-        visible: shown && lineKinds.length > 0,
-        hitTargets: [layer.id],
-      },
-      {
-        ...base,
-        role: "mark-hit",
-        type: "circle",
-        minzoom: DENSE_POINT_MIN_ZOOM,
-        paint: { "circle-color": palette.semantic.hit, "circle-opacity": 0, "circle-radius": HIT_RADIUS_PX },
-        filter: valueInExpression(["get", layer.kindProperty], kindValues(pointKinds)) as FilterSpecification,
-        visible: shown && pointKinds.length > 0,
-        hitTargets: [layer.id],
-      },
-    );
-  }
   return {
     source: roadTileSource(layer.roadLayer, tiles),
     layers: layers.map((entry) => ({ ...entry, role: `${layer.id}-${entry.role}` })),
@@ -202,7 +175,7 @@ function regulationParts({ layer, patterns }: (typeof LAYERS)[number], state: Re
 }
 
 export const regulationGroup = declareGroup<RegulationState>((state) => {
-  const parts = LAYERS.map((entry) => regulationParts(entry, state));
+  const parts = LAYERS_ON[state.theme].map((entry) => regulationParts(entry, state));
   return {
     sources: parts.map((part) => part.source),
     layers: parts.flatMap((part) => part.layers),

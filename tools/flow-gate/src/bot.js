@@ -3,6 +3,8 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import base from "../flow.config.json" with { type: "json" };
+import { hollowText, unboundText } from "./decide.js";
+import { preview as judge } from "./gate.js";
 import { settings } from "./settings.js";
 
 // 問いのラベルごとの形は置き場の .md を全部読む（Worker は src/config.js が並べて読む）。
@@ -50,3 +52,24 @@ export function graphqlData(gh, query, variables = {}) {
   if (reply.errors?.length) throw new Error(messages(reply.errors));
   return reply.data;
 }
+// 書いたあとの事実（change が今の事実から組む）なら、ゲートがどう決めるか（src/gate.js: preview）。スクリプトは書く前にこれを引き、
+// ゲートが受け入れない書き込み（閉じず・確かめを問わずに実装担当へ戻すもの）をその場で断る。ゲートの読み方（src/facts.js）が打つ口
+// （src/github.js: GitHub の rest と gql）を gh で打つ形にして渡し、下見は書かないので、読むほかは断る。
+export const preview = (gh, number, change) => judge({
+  rest(method, path) {
+    if (method !== "GET") throw new Error(`下見は書かない: ${method} ${path}`);
+    return JSON.parse(gh(["api", path.slice(1)]));
+  },
+  gql(query, variables) {
+    if (/^\s*mutation/.test(query)) throw new Error("下見は書かない: mutation");
+    return graphqlData(gh, query, variables);
+  },
+}, config, Number(number), change);
+// 下見で決めた姿（decision）が、閉じず・確かめを問わずに実装担当へ戻す理由（行き先の無い項目・言葉と、hollow を渡せば見る所と要点の無い・
+// 埋めていない確かめる条件）。無ければ空の文。
+export const lacks = (d, hollow = false) => [d.unbound.length && unboundText(d.unbound), hollow && d.hollow.length && hollowText(d.hollow)].filter(Boolean).join("・");
+// 下見で閉じると決まった書き込みを、その issue の担当の実行の外（開発機のセッション等）から打つなら、動いている担当の実行（facts の runs）の URL を
+// 並べた文。無ければ空の文。ゲートは Claude の名義の書き込みで閉じた issue の実行を、書いたのはその実行自身と読んで取り消さない
+// （src/decide.js: status）ので、外から閉じると担当は閉じた issue で動き続ける。担当の実行の中では、Actions が GITHUB_RUN_ID に自分の実行の ID を置く。
+export const closesUnder = (f, d) => (f.open && !d.open ? f.runs.filter((r) => String(r.id) !== process.env.GITHUB_RUN_ID)
+  .map((r) => `https://github.com/${config.code}/actions/runs/${r.id}`).join("・") : "");

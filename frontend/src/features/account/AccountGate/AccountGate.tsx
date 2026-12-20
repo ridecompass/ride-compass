@@ -44,7 +44,7 @@ export default function AccountGate({ children }: { children: (open: boolean) =>
       {!open && (
         <div
           data-account-gate={known || account.error ? "shown" : "loading"}
-          className="fixed inset-0 z-[var(--z-floating-panel)] flex items-center justify-center overflow-y-auto bg-black/40 p-4"
+          className="fixed inset-0 z-(--z-floating-panel) flex items-center justify-center overflow-y-auto p-4 bg-black/40"
         >
           {status?.signed_in ? <ConsentCard status={status} /> : <Welcome status={status} account={account} />}
         </div>
@@ -113,7 +113,6 @@ function Welcome({
           <Button
             usage={t("account.welcome.retryUsage")}
             variant="primary"
-            size="sm"
             className="self-start"
             disabled={account.isFetching}
             onClick={() => void account.refetch()}
@@ -178,7 +177,6 @@ function ConsentCard({ status }: { status: AccountStatus }) {
       <Button
         usage={t("account.consent.agreeUsage", { terms: t("common.terms"), privacy: t("common.privacy") })}
         variant="primary"
-        size="sm"
         className="self-end"
         disabled={consent.isPending}
         onClick={() => consent.mutate()}

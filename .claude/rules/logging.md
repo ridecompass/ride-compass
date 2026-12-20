@@ -52,9 +52,7 @@ paths:
 - 例外を捕まえて既定値（空・None）へ倒すときは、`debug_log.py: mark_failed`で失敗を記録する。
   独自のWARNINGを書き足さない——対象を示す値（対象のタイル・ID等）は`log_external_call`へ渡す`fields`に入れる。
   捕まえずに送り出す例外は何も書かなくてよい。
-- **例外（`log_external_call`を使わないキャッシュ）**: `infrastructure/detour_ratio_cache.py`
-  （プロセス内メモリのみのLRUで、失敗しうる経路が無い）は対象外。
-  `tile_cache.py`（タイルの生バイトのディスクキャッシュ）は`log_external_call`を経由せず、障害を捕まえずに送り出す——hit/missと失敗は
+- **例外（`log_external_call`を使わないキャッシュ）**: `tile_cache.py`（タイルの生バイトのディスクキャッシュ）は`log_external_call`を経由せず、障害を捕まえずに送り出す——hit/missと失敗は
   読むクライアント（`gsi_tile_client.py`等）の`log_external_call`が数えるため、下の層で二重に数えない。
 
 ### 429拒否 → `record_rate_limit_rejection`
@@ -103,7 +101,4 @@ WARNINGへ昇格し、原因の内訳（どの段で減ったか）を同じ行�
 - ロガー名は`ridecompass.<用途>`（`external` / `access` / `generate` / `startup`、
   モジュール固有のものは`ridecompass.<モジュール名>`）。新しい用途を増やす場合も同じ
   接頭辞を使う——接頭辞単位でレベルを制御したとき、別接頭辞のロガーだけが漏れるため。
-  `tests/structure/test_canonical_definitions.py`が`getLogger`の引数を走査して機械的に検査する
-  （外部ライブラリのロガーをレベル制御のために名指しする場合だけ`EXTERNAL_LIBRARY_LOGGERS`
-  で除外する）。
 - CPUバウンドの重い処理（グラフ構築・MVTエンコード等）を追加する場合も、外部APIと同様に所要時間を計測対象にする。

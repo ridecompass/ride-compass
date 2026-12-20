@@ -4,7 +4,7 @@
  *
  * ここで見ないもの: ソースの差し替え・作り直し → `applyMapScene.sources.test.ts`
  */
-import type { FilterSpecification } from "maplibre-gl";
+import { ErrorEvent, type FilterSpecification } from "maplibre-gl";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -148,5 +148,34 @@ describe("applyMapScene", () => {
     applied(direct.map, second);
 
     expect(snapshot(stepwise.handle)).toEqual(snapshot(direct.handle));
+  });
+
+  it("地図の部品が足すときに投げたソース・層と、足せなかったソースを名指す層は載らず、残りは載り、誤りは地図の誤りの出来事になる", () => {
+    const { map, handle } = recordingMap();
+    const brokenSource = new Error("誤ったソース");
+    const brokenLayer = new Error("誤った式");
+    const fired: ErrorEvent[] = [];
+    const target: MapSceneTarget = {
+      ...map,
+      style: {
+        addSource: (id, source) => {
+          if (id === "landcover") throw brokenSource;
+          return map.style.addSource(id, source);
+        },
+        addLayer: (layer, beforeId) => {
+          if (layer.id === "surface-line") throw brokenLayer;
+          return map.style.addLayer(layer, beforeId);
+        },
+      },
+      fire: (event) => fired.push(event),
+    };
+
+    applied(target, scene(SCENE_LAYERS));
+
+    expect(handle.layerOrder()).toEqual(
+      EXPECTED_ORDER.filter((id) => id !== "surface-line" && id !== "landcover-fill"),
+    );
+    expect(fired.map((event) => event.error)).toEqual([brokenSource, expect.any(Error), brokenLayer]);
+    expect(fired.every((event) => event instanceof ErrorEvent)).toBe(true);
   });
 });

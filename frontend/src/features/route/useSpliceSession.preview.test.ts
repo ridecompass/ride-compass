@@ -1,7 +1,7 @@
 /**
- * 区間の乗り換えの編集（`useSpliceSession.ts`）の「差分を見る」——組み合わせた経路を、表示中の候補を作った生成の入力で
+ * 区間の乗り換えの編集（`useSpliceSession.ts`）の「評価する」——組み合わせた経路を、表示中の候補を作った生成の入力で
  * backendに評価させ、結果を編集面へ渡す（同じ組み合わせは投げ直さない。評価が既にある候補と同じ道ならその候補も渡す）。
- * 評価を待つ間に作り直して始め直す・やめると、届いた評価は何も書かない。
+ * 評価を待つ間にもう一度押しても重ねて評価しない（待つ間に「作成」を押したとき → `useSpliceSession.apply.test.ts`）。待つ間に編集が終わる・入れ替わると、評価の生成をやめ、届いた評価は何も書かない。
  *
  * ここで見ないもの:
  * - 始め方・乗り換え・戻す・やめる → `useSpliceSession.test.ts`
@@ -12,7 +12,7 @@
  * backendの回数制限に数えられるので、出した要求の数と中身を確かめる。
  */
 import { act } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveClientConfig } from "@/testing/backendServer";
 import {
@@ -24,11 +24,12 @@ import {
   VIA_Q,
   VIA_Q_R,
   evaluated,
+  type RenderedSplice,
   press,
   renderSplice,
   serveSpliceEvaluations,
   startEditing,
-  tapStretch,
+  swapStretch,
 } from "@/testing/spliceSession";
 import { translate } from "@/i18n/config";
 
@@ -43,7 +44,7 @@ describe("差分を見る", () => {
   it("表示中の候補を作った入力へ、乗り換えた経路のEdge列を載せて評価し、結果を編集面へ渡す。同じ組み合わせは投げ直さない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const result = evaluated(VIA_Q.edge_ids);
     evaluations.respond([result]);
 
@@ -64,7 +65,7 @@ describe("差分を見る", () => {
     // 戻して選び直しても、覚えた評価を出して投げ直さない。
     act(() => rendered.result.current.panel?.onUndo());
     expect(rendered.result.current.panel?.preview).toBeNull();
-    tapStretch(rendered);
+    swapStretch(rendered);
     expect(rendered.result.current.panel?.preview).toEqual(result);
     await press(rendered.result.current.panel?.onPreview);
     expect(evaluations.submitted).toHaveLength(1);
@@ -76,7 +77,7 @@ describe("差分を見る", () => {
   ])("評価した組み合わせが%sを編集面へ渡す", async (_, edgeIds, sameRouteId) => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     evaluations.respond([evaluated(edgeIds)]);
 
     await press(rendered.result.current.panel?.onPreview);
@@ -87,7 +88,7 @@ describe("差分を見る", () => {
   it("評価を待っている間は待っていると返し、選び直しても続ける", async () => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const pending = evaluations.deferred();
     let first: unknown;
     act(() => {
@@ -95,7 +96,7 @@ describe("差分を見る", () => {
     });
     expect(rendered.result.current.panel?.previewing).toBe(true);
 
-    tapStretch(rendered);
+    swapStretch(rendered);
     expect(rendered.result.current.panel?.previewing).toBe(true);
 
     await act(async () => {
@@ -120,9 +121,9 @@ describe("差分を見る", () => {
   ])("「$label」と、理由を編集面に出す。次に乗り換え先を選ぶ・戻すと消す", async ({ outcome, message }) => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
 
-    for (const clear of [() => tapStretch(rendered), () => act(() => rendered.result.current.panel?.onUndo())]) {
+    for (const clear of [() => swapStretch(rendered), () => act(() => rendered.result.current.panel?.onUndo())]) {
       outcome();
       await press(rendered.result.current.panel?.onPreview);
       expect(rendered.result.current.panel?.error).toBe(message);
@@ -138,43 +139,49 @@ describe("差分を見る", () => {
     expect(rendered.result.current.panel?.error).toBeNull();
   });
 
-  it("評価を待っている間に作り直して編集を始め直したら、あとから届いた評価を新しい編集へ書かない", async () => {
+  it("評価を待つ間にもう一度「評価する」を押しても、評価を重ねて出さない", async () => {
     const rendered = renderSplice();
     await startEditing(rendered);
-    tapStretch(rendered);
+    swapStretch(rendered);
     const pending = evaluations.deferred();
     let first: unknown;
     act(() => {
       first = rendered.result.current.panel?.onPreview();
     });
 
-    rendered.rerender({ ...PROPS, generatedInput: { ...BASIS } });
-    await startEditing(rendered);
-    tapStretch(rendered);
+    await press(rendered.result.current.panel?.onPreview);
     await act(async () => {
-      await pending.resolve([evaluated(VIA_Q.edge_ids)]);
+      await pending.resolve([evaluated(ELSEWHERE)]);
       await first;
     });
 
-    expect(rendered.result.current.panel?.preview).toBeNull();
-    expect(rendered.result.current.panel?.previewing).toBe(false);
+    expect(evaluations.submitted).toHaveLength(1);
   });
 
-  it("評価を待っている間に編集をやめたら、届いた評価を例外にせず捨て、編集は閉じたまま", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    tapStretch(rendered);
-    const pending = evaluations.deferred();
-    let first: unknown;
-    act(() => {
-      first = rendered.result.current.panel?.onPreview();
-    });
+  it.each<[string, (rendered: RenderedSplice) => void]>([
+    ["編集をやめる", (rendered) => act(() => rendered.result.current.panel?.onCancel())],
+    ["作り直す", (rendered) => rendered.rerender({ ...PROPS, generatedInput: { ...BASIS } })],
+    ["編集中の候補が無くなる", (rendered) => rendered.rerender({ ...PROPS, routes: [VIA_Q] })],
+    ["別の候補で編集を始め直す", (rendered) => act(() => rendered.result.current.start("via-q"))],
+  ])(
+    "評価を待っている間に%sと、評価の生成を backend ごとやめ、待っていた評価を例外にせず終え、前の編集へ何も書かない",
+    async (_, end) => {
+      const rendered = renderSplice();
+      await startEditing(rendered);
+      swapStretch(rendered);
+      evaluations.deferred();
+      let first: unknown;
+      act(() => {
+        first = rendered.result.current.panel?.onPreview();
+      });
 
-    act(() => rendered.result.current.panel?.onCancel());
-    await act(async () => {
-      await pending.resolve([evaluated(VIA_Q.edge_ids)]);
-      await first;
-    });
-    expect(rendered.result.current.editingRoute).toBeNull();
-  });
+      end(rendered);
+      await act(async () => {
+        await first;
+      });
+      await vi.waitFor(() => expect(evaluations.cancelled).toHaveLength(1));
+      expect(rendered.result.current.panel?.error ?? null).toBeNull();
+      expect(rendered.result.current.panel?.previewing ?? false).toBe(false);
+    },
+  );
 });

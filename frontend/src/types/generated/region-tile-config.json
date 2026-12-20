@@ -11,11 +11,18 @@
       "min_zoom": 12,
       "timed": false,
       "attribution": "交通規制: 公益財団法人日本道路交通情報センター「<a href=\"https://www.jartic.or.jp/service/opendata/\" target=\"_blank\" rel=\"noreferrer\">交通規制情報</a>」を加工して作成"
+    },
+    "footpath": {
+      "source_layer": "footpaths",
+      "min_zoom": 14,
+      "timed": false,
+      "attribution": null
     }
   },
   "roads_at": {
     "properties": {
       "feature_key": "feature_key",
+      "way_id": "way_id",
       "name": "name",
       "ref": "ref"
     }
@@ -40,7 +47,7 @@
       "attribution": "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(色別標高図)</a>"
     },
     "terrain": {
-      "tile_url": "/api/gsi-terrain-tile/{z}/{x}/{y}.png",
+      "tile_url": "/api/gsi-terrain-tile/{z}/{x}/{y}.png?v=3",
       "max_zoom": 15,
       "tile_size_px": 256,
       "rgb_unit_m": 0.1,

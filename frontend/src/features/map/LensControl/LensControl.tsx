@@ -16,6 +16,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 
 interface LensControlProps {
   lens: LensId;
@@ -51,9 +52,10 @@ export default function LensControl({
   catalogNotice,
   dataStatus: givenStatus,
 }: LensControlProps) {
-  const t = useTranslations("common");
+  const t = useTranslations("map.lens");
+  const tCommon = useTranslations("common");
   // 画面の名前。コードの「レンズ」は画面には出さない（利用者が見る名前はこれだけ）。
-  const lensScreenName = t("burdenPaint");
+  const lensScreenName = tCommon("burdenPaint");
   const [open, setOpen] = useState(false);
   const dataStatus = useShownDataStatus(givenStatus);
   const statusLabel = dataStatus ? LAYER_DATA_STATUS_LABELS[dataStatus] : undefined;
@@ -63,13 +65,12 @@ export default function LensControl({
   const selected = axisOptions.find((option) => option.id === lens);
   // ルートの後に選んでいなければ総合の名前を出す。ルートの前に選んでいなければ（道路を塗らない）、画面の名前の短い形を出す。
   const totalPill = unselected && hasDetail ? totalLabel : null;
-  const pillLabel = unselected ? (totalPill ?? t("burdenPaintShort")) : (selected?.label ?? lens);
+  const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
   const pillColor = selected?.color ?? LENS_NEUTRAL_COLOR;
-  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、右端の段の名前（一番濃い色の値）を帯の右に添える。
+  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと
+  // 重みを変えたときに色と食い違う。道ごとの値は、道を押した小窓が出す。
   const bands = legend.filter((entry) => !entry.isFallback);
-  // 名前の無い段（区分の軸と総合）は値を出さない。
-  const reddest = bands.length > 0 && bands[bands.length - 1].label !== "" ? bands[bands.length - 1].label : null;
 
   return (
     <div className="pointer-events-auto min-w-0 max-w-56">
@@ -78,80 +79,81 @@ export default function LensControl({
           <Button
             variant="float"
             size="bare"
-            shape="pill"
-            className="max-w-full flex-row items-center gap-1 border-0 px-2.5 py-1 text-[length:var(--font-size-sm)] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-strong)]"
-            aria-label={`${namesLensOnly ? lensScreenName : `${lensScreenName}: ${pillLabel}`}（タップで変更）`}
+            className="text-body min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap"
+            aria-label={
+              namesLensOnly
+                ? t("pill", { name: lensScreenName })
+                : t("pillWithLabel", { name: lensScreenName, label: pillLabel })
+            }
             title={statusLabel}
-            usage={`選んだ要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。\n・横の帯は左ほど小さく、右ほど大きい難所です（右に値があれば、その値から一番濃い色）。\n・道を押すと、その道の値が出ます。`}
+            usage={t("pillUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
-            {/* 道のりのグラフの「難所を色で見る」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
+            {/* 道のりのグラフの「負荷の色分け」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
             <span
               aria-hidden="true"
               className={cn("size-2.5 flex-shrink-0 rounded-full", LEGEND_SWATCH_RING_CLASS)}
               style={{ background: pillColor }}
             />
-            <span className="flex-shrink-0 font-semibold">{pillLabel}</span>
+            <span className="flex-shrink-0 font-bold">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
             {bands.length > 0 && (
               <span
-                className="flex min-w-0 shrink-[8] items-center gap-0.5 overflow-hidden text-[0.65rem] text-[var(--foreground)]"
+                className="text-caption flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden text-foreground"
                 aria-hidden="true"
               >
-                <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-[1px]">
+                <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-sm">
                   {bands.map((entry) => (
                     <span key={entry.key} className="flex-1" style={{ background: legendSwatchBackground(entry) }} />
                   ))}
                 </span>
-                {reddest !== null && <span className="flex-shrink-0">{reddest}</span>}
               </span>
             )}
-            <span aria-hidden="true" className="text-[0.7rem] text-[var(--color-muted)]">
-              ▾
-            </span>
+            <DisclosureMark className="flex-none text-muted" />
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          className="max-h-[70vh] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto rounded-sm px-3 py-2.5"
+          scroll
+          className="w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5 rounded-sm"
           side="bottom"
           align="start"
         >
-          <p className="mb-1.5 font-semibold">{lensScreenName}</p>
+          <p className="mb-1.5 font-bold">{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <p className="mb-1.5 text-[length:var(--font-size-sm)]" role="status">
+            <p className="text-body mb-1.5" role="status">
               {statusNotice}
             </p>
           )}
           {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-1.5")}>{caveat}</p>}
           {catalogNotice !== null && (
-            <p className="mb-1.5 text-[length:var(--font-size-sm)]" role="status">
+            <p className="text-body mb-1.5" role="status">
               {catalogNotice}
             </p>
           )}
           <ToggleGroup
-            variant="chips"
-            className="flex-col flex-nowrap gap-0"
+            variant="radioList"
             deselectable
             value={unselected ? "" : lens}
             onValueChange={(id) => onLensChange(id === "" ? UNSELECTED_LENS_ID : id)}
             aria-label={lensScreenName}
-            usage={`押した要因の${LENS_QUANTITY_LABEL}で、地図の道路[ルートを作った後はルートの線]を塗ります。選んでいる行をもう一度押すと外れます。`}
+            usage={t("listUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
             {axisOptions.map((option) => (
               <LensRow key={option.id} option={option} />
             ))}
           </ToggleGroup>
-          <div className="mt-1.5 flex justify-end gap-1 border-t border-[var(--color-border)] pt-1.5">
+          <div className="mt-1.5 flex justify-end gap-1 pt-1.5 border-t border-border">
             <Button
-              size="panelIcon"
-              aria-label="選択を外す"
+              variant="text"
+              size="sm"
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}
-              usage={`選んでいる要因を外します。外すと、ルートを作る前は道路を塗らず、作った後は${totalLabel ?? "1色"}で塗ります。`}
+              usage={t("clearUsage", { total: totalLabel ?? t("oneColor") })}
             >
               <ClearLensIcon />
+              {t("clear")}
             </Button>
           </div>
         </PopoverContent>

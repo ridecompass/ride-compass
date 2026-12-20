@@ -467,12 +467,13 @@ def _read_sync[S: _Selection](
     )
 
 
-async def _read[S: _Selection](
+def _read_logged[S: _Selection](
     select: Callable[[MsmGrid], S],
     extract: Callable[[S, np.ndarray], np.ndarray],
     variables: tuple[str, ...],
+    now: int,
 ) -> tuple[S, list[datetime], dict[str, np.ndarray], datetime]:
-    """`_read_sync`を別スレッドで回す。
+    """`_read_sync`を回し、読みを記録する（ファイルを同期で読むので、イベントループの外で呼ぶ）。
 
     同期が済んでいない・現在時刻にどのrunの値も無い・置き場のファイルが読めない（壊れたメタ情報・チャンク）・
     地点が格子の外にある場合は`MsmUnavailableError`。
@@ -480,7 +481,7 @@ async def _read[S: _Selection](
     with log_external_call("msm:read", hours=MSM_FORECAST_HOURS) as fields:
         fields["cache"] = "hit"
         try:
-            result = await asyncio.to_thread(_read_sync, select, extract, variables, int(time.time()))
+            result = _read_sync(select, extract, variables, now)
         except (OSError, ValueError, KeyError) as exc:
             raise MsmUnavailableError(f"MSMの置き場を読めません: {exc!r}") from exc
         _, times, values, _ = result
@@ -488,6 +489,15 @@ async def _read[S: _Selection](
         fields["locations"] = len(next(iter(values.values())))
         fields["times"] = len(times)
         return result
+
+
+async def _read[S: _Selection](
+    select: Callable[[MsmGrid], S],
+    extract: Callable[[S, np.ndarray], np.ndarray],
+    variables: tuple[str, ...],
+) -> tuple[S, list[datetime], dict[str, np.ndarray], datetime]:
+    """`_read_logged`を今の時刻で、別スレッドで回す。"""
+    return await asyncio.to_thread(_read_logged, select, extract, variables, int(time.time()))
 
 
 async def read_grid_points(latitudes: np.ndarray, longitudes: np.ndarray) -> MsmGridPointWeatherSeries:
@@ -510,12 +520,12 @@ async def forecast_times() -> ForecastTimes:
     return ForecastTimes(times=times, latest_run_end=latest_run_end)
 
 
-async def read_grid_block(south: float, west: float, north: float, east: float) -> MsmGridPointSeries:
+def read_grid_block(south: float, west: float, north: float, east: float) -> MsmGridPointSeries:
     """矩形を覆う格子点（`domain/msm.py: MsmGrid.block_covering`）の全部の風と気温の時系列（格子点の値のまま、点の番号の順）。
-    読めなければ`MsmUnavailableError`。"""
-    points, times, values, latest_run_end = await _read(
+    読めなければ`MsmUnavailableError`。ファイルを同期で読むので、イベントループの外で呼ぶ（どのスレッドで走らせるかは呼び手が決める）。"""
+    points, times, values, latest_run_end = _read_logged(
         lambda grid: grid.block_covering(south, west, north, east).all_points(), MsmGridPoints.values,
-        _WIND_AND_TEMPERATURE_VARIABLES,
+        _WIND_AND_TEMPERATURE_VARIABLES, int(time.time()),
     )
     return MsmGridPointSeries(times=times, points=points, latest_run_end=latest_run_end, **values)
 

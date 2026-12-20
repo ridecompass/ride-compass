@@ -1,14 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "include": ["unlisted", "exports", "nsExports", "types", "nsTypes"],
   "entry": [
     "scripts/capture.mjs",
     "scripts/image.mjs",
     "scripts/structure-population.mjs",
-    "scripts/mutation/*.{mjs,mts}",
     "capture/examples/*.ts",
     "capture/ride-simulation.ts"
   ],
-  "ignoreBinaries": ["fc-list"],
   "playwright": {
     "config": [
       "playwright.config.ts",

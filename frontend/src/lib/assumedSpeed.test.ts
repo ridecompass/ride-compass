@@ -5,7 +5,7 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 import { clampSpeedKmh } from "./assumedSpeed";
 
-describe("clampSpeedKmh（想定速度）", () => {
+describe("clampSpeedKmh（巡航速度）", () => {
   const { min_assumed_speed_kmh: min, max_assumed_speed_kmh: max } = routeGenerateConfig;
 
   it("整数へ丸め、backendが受け付ける範囲へ収める", () => {

@@ -1,9 +1,9 @@
 /**
- * `app/admin/page.tsx` の「ひな形」タブ——届いたひな形を並べ、足す・名前と説明と公開を直す・利用者の画面と同じ「難所」「道路」の
+ * `app/admin/page.tsx` の「プリセット」タブ——届いたひな形を並べ、足す・名前と説明と公開を直す・利用者の画面と同じ「負荷」「道路」の
  * 部品で設定を選ぶ・消すを手元で行い、「DBへ保存」で全体を1回で送ること。断られたら理由を出し、直した全体を残すこと。
  *
  * ここで見ないもの:
- * - 「難所」「道路」の部品が段をどう描き、選んだ段をどう上げるか → `RouteSettingsPanel.test.tsx`・`HardFilterPanel.test.tsx`
+ * - 「負荷」「道路」の部品が段をどう描き、選んだ段をどう上げるか → `RouteSettingsPanel.test.tsx`・`HardFilterPanel.test.tsx`
  * - 公開したひな形が利用者の画面に並び、選ぶと入れ替わること → `app/page.test.tsx`
  */
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -14,7 +14,13 @@ import { describe, expect, it } from "vitest";
 import type { RouteProfile } from "@/features/admin/adminApi";
 import { DISABLED_LABEL, STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { onSameOrigin, inTurn, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { AVOIDANCE_LEVELS, avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceLevelName,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClassCatalog,
+} from "@/testing/clientConfig";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 import AdminPage from "./page";
@@ -45,7 +51,7 @@ async function openWith(profiles: RouteProfile[]) {
 }
 
 describe("AdminPage ひな形", () => {
-  it("足したひな形の名前・公開・難所と道路の設定を直して保存すると、全体を1回で送り、未保存が消える", async () => {
+  it("足したひな形の名前・公開・負荷と道路の設定を直して保存すると、全体を1回で送り、未保存が消える", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -77,7 +83,7 @@ describe("AdminPage ひな形", () => {
     await user.click(
       within(
         added.getByRole("radiogroup", { name: translate("route.hardFilter.scale", { label: "surface.gravel" }) }),
-      ).getByRole("radio", { name: "×2" }),
+      ).getByRole("radio", { name: avoidanceLevelName("avoid") }),
     );
     expect(panelState()).toBe("unsaved");
     await user.click(screen.getByRole("button", { name: SAVE }));
@@ -105,7 +111,7 @@ describe("AdminPage ひな形", () => {
       "PUT",
       PATH,
       inTurn(
-        Response.json({ detail: "ひな形が通りません（夜: 無い軸）" }, { status: 409 }),
+        Response.json({ detail: "プリセットが通りません（夜: 無い軸）" }, { status: 409 }),
         Response.json({ profiles: [{ ...NIGHT, name: "雨" }] }),
       ),
     );
@@ -115,7 +121,7 @@ describe("AdminPage ひな形", () => {
     );
     await user.click(screen.getByRole("button", { name: SAVE }));
 
-    expect(await screen.findByText("ひな形が通りません（夜: 無い軸）")).toBeInTheDocument();
+    expect(await screen.findByText("プリセットが通りません（夜: 無い軸）")).toBeInTheDocument();
     expect(
       screen
         .getAllByRole("textbox", { name: translate("admin.routeProfiles.name") })

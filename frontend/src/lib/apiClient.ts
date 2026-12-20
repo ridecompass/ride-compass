@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { ADMIN_PROXY_PREFIX, BACKEND_ADMIN_PREFIX } from "@/lib/adminApiPrefix";
@@ -92,6 +93,9 @@ export async function requestApi<R extends ApiResult>(
   const elapsedMs = () => Math.round(performance.now() - startedAt);
   const seen = { url: "", responded: false };
 
+  // 呼び出し側がやめた要求（`signal`）は失敗ではないので、記録も包み直しもせずに投げる。
+  const aborted = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+
   function transportFailure(error: unknown): Error {
     // CORS・CSP・拡張機能による遮断の理由はfetchの仕様でJSへ渡らず、ブラウザのコンソールにだけ出る。
     const cause = typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
@@ -106,7 +110,7 @@ export async function requestApi<R extends ApiResult>(
       },
       "error",
     );
-    return new Error(`${messages.failure}[通信エラー]`, { cause: error });
+    return new Error(translate("common.api.transportFailure", { message: messages.failure }), { cause: error });
   }
 
   const skeleton: Middleware = {
@@ -118,7 +122,7 @@ export async function requestApi<R extends ApiResult>(
       seen.responded = true;
     },
     onError({ error }) {
-      return transportFailure(error);
+      if (!aborted(error)) return transportFailure(error);
     },
   };
 
@@ -128,7 +132,7 @@ export async function requestApi<R extends ApiResult>(
   } catch (error) {
     // 応答が届く前の失敗は`onError`が包み直してある。届いた後は、本文が読めた上での解析の失敗（SyntaxError）と、
     // 本文を読む途中の通信の切断がある（`onError`は本文の読み取りを見ない）。
-    if (!seen.responded) throw error;
+    if (!seen.responded || aborted(error)) throw error;
     if (!(error instanceof SyntaxError)) throw transportFailure(error);
     debugLog(category, "失敗 (不正なレスポンス)", { url: seen.url, durationMs: elapsedMs() }, "error");
     throw new Error(messages.parseFailure, { cause: error });
@@ -139,7 +143,8 @@ export async function requestApi<R extends ApiResult>(
   if (!response.ok) {
     debugLog(category, `失敗 (HTTP ${response.status})`, { ...fields, errorBody: result.error }, "error");
     throw new ApiHttpError(
-      formatErrorDetail(errorDetail(result.error)) ?? `${messages.failure}[HTTP ${response.status}]`,
+      formatErrorDetail(errorDetail(result.error)) ??
+        translate("common.api.httpFailure", { message: messages.failure, status: String(response.status) }),
       response.status,
     );
   }
@@ -157,7 +162,10 @@ interface GetOptions extends Omit<ApiRequestOptions<unknown>, "messages" | "succ
 export function getOptions({ errorLabel, ...options }: GetOptions): ApiRequestOptions<unknown> {
   return {
     ...options,
-    messages: { failure: `${errorLabel}の取得に失敗しました`, parseFailure: `${errorLabel}の解析に失敗しました` },
+    messages: {
+      failure: translate("common.api.getFailure", { label: errorLabel }),
+      parseFailure: translate("common.api.getParseFailure", { label: errorLabel }),
+    },
   };
 }
 

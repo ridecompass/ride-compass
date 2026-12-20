@@ -1,9 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { createElement } from "react";
 import { useRowDescription } from "@/features/map/LegendCheckboxList/LegendRow";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
-import { ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
+import { RadioMark, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { axisIconFor } from "@/components/ui/icons/axisIconPalette";
 
 export interface LensOption {
@@ -24,18 +25,13 @@ function AxisIcon({ iconId }: { iconId?: string }) {
 
 /** 選択肢の1行。チェックの代わりに1つだけ選ぶ印を出し、(i) は説明を行のすぐ下に開く。 */
 export function LensRow({ option }: { option: LensOption }) {
-  const hint = useRowDescription(option.label, option.description, "この要因の説明を、行のすぐ下に開きます。");
+  const t = useTranslations("map.lens");
+  const hint = useRowDescription(option.label, option.description, t("rowInfoUsage"));
   return (
-    <div className="flex w-full flex-col text-[length:var(--font-size-sm)]">
+    <div className="text-body flex w-full flex-col">
       <div className="flex items-center gap-1">
-        <ToggleGroupItem
-          value={option.id}
-          className="group min-w-0 flex-1 justify-start gap-1.5 border-0 px-1 py-1 text-left whitespace-normal hover:bg-[var(--color-surface-hover)] data-[state=on]:bg-[var(--color-accent-bg)] data-[state=on]:font-semibold"
-        >
-          <span
-            aria-hidden="true"
-            className="size-3.5 flex-shrink-0 rounded-full border-2 border-[var(--color-border-strong)] group-data-[state=on]:border-[5px] group-data-[state=on]:border-[var(--color-accent)]"
-          />
+        <ToggleGroupItem value={option.id} className="min-w-0 flex-1">
+          <RadioMark />
           <span
             aria-hidden="true"
             className="inline-flex w-5 flex-shrink-0 justify-center"

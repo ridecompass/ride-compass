@@ -175,7 +175,7 @@ export function PointIconSwatch({ color, glyph, sizePx }: { color: string; glyph
       parts={parts}
       sizePx={size}
       viewBox={`0 0 ${FRAME} ${FRAME}`}
-      className={"sign" in POINT_GLYPHS[glyph] ? undefined : cn("rounded-[4px]", LEGEND_SWATCH_RING_CLASS)}
+      className={"sign" in POINT_GLYPHS[glyph] ? undefined : cn("rounded-xs", LEGEND_SWATCH_RING_CLASS)}
     />
   );
 }

@@ -2,7 +2,7 @@
 /**
  * `features/map/MapView/mapGestures.ts`——地図に触れた操作が、タップか長押しか地図を動かす操作か。
  *
- * 見るもの: 決まり（`docs/modules/frontend/static-map-layers.md`「地図を押したときと地図の小窓」の「押したとき」）のとおり、地図を動かす
+ * 見るもの: 決まり（`docs/modules/frontend/map-popups.md`「地図を押したときと地図の小窓」の「押したとき」）のとおり、地図を動かす
  * 操作（ずらす・2本の指・流れている地図を止める）はタップにも長押しにもならず、それ以外の1回の押しは、離したときにタップとして
  * （何も無い所なら待ってから）、MapLibre の`contextmenu`で長押しとして受けること。出来事の並びは、モジュールの先頭に書いた W3C の仕様が
  * 決めるもの。
@@ -12,16 +12,20 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { MapGestures, TAP_TOLERANCE_PX, type MapGestureEvent } from "./mapGestures";
+import { TAP_TOLERANCE_PX } from "@/components/BaseMap/baseMap";
+
+import { MapGestures, type MapGestureEvent } from "./mapGestures";
 
 const AT = { x: 100, y: 100 };
 const right = (px: number) => ({ x: AT.x + px, y: AT.y });
 
 const fingers = (n: number, at = AT) => ({ at, fingers: n });
-const touchStart = (n = 1): MapGestureEvent => ({ type: "touchstart", ...fingers(n) });
+/** `onMap: false`は、地図の上に置いた部品（地点のピン等）から始めた押し。 */
+const touchStart = (n = 1, onMap = true): MapGestureEvent => ({ type: "touchstart", ...fingers(n), onMap });
 const touchMove = (px: number): MapGestureEvent => ({ type: "touchmove", ...fingers(1, right(px)) });
 const touchEnd = (left = 0): MapGestureEvent => ({ type: "touchend", ...fingers(left) });
-const mouseDown: MapGestureEvent = { type: "mousedown", at: AT };
+const mouseDownOn = (onMap: boolean): MapGestureEvent => ({ type: "mousedown", at: AT, onMap });
+const mouseDown = mouseDownOn(true);
 const click: MapGestureEvent = { type: "click", hitsTarget: true };
 const contextMenu: MapGestureEvent = { type: "contextmenu" };
 const flowing: MapGestureEvent = { type: "movestart", byUser: true };
@@ -60,6 +64,13 @@ describe("長押し", () => {
     ["マウスの右ボタンで押した", [mouseDown, contextMenu], "longPress"],
     ["押し始めに地図が利用者の操作で流れていた", [flowing, touchStart(), contextMenu], null],
     ["長押しになった押しを離したあとのクリック", [touchStart(), contextMenu, touchEnd(), mouseDown, click], null],
+    ["地図の上の部品で指1本を置き続けた", [touchStart(1, false), contextMenu], null],
+    [
+      "地図の上の部品で置き続けた指を離したあとのクリック",
+      [touchStart(1, false), contextMenu, touchEnd(), mouseDown, click],
+      null,
+    ],
+    ["地図の上の部品をマウスの右ボタンで押した", [mouseDownOn(false), contextMenu], null],
   ])("%s", (_, events, action) => {
     expect(play(...events)).toBe(action);
   });

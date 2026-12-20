@@ -78,7 +78,7 @@
 | [戦略層・候補の並び](backend/route-strategy.md) | 生成の骨組みと距離の有無で分かれる仕上げの戦略、候補の並び順・id・種類・最速の印 |
 | [道路網の配列と切り出し](backend/road-network.md) | 道路網全体の配列の組み立てと置き場・探索範囲の切り出しと読み込む量の上限・読み出し専用のリポジトリ |
 | [費用・材料](backend/evaluation-scoring.md) | 0次フィルタ・費目の帳簿の式・道の区分と費用の軸の管理DB・材料カタログ |
-| [レンズ・道ごとの値の配信](backend/dynamic-way-values.md) | 地図のレンズ・道の窓を路面タイルのフィーチャーの鍵で配り、路面タイルが焼く地図の線の層の値を求める層 |
+| [レンズ・道ごとの値の配信](backend/dynamic-way-values.md) | 地図のレンズを路面タイルのフィーチャーの鍵で配り、路面タイルが焼く地図の線の層の値を求める層 |
 | [静的道路属性・タイル配信](backend/static-road-attributes.md) | OSM取込・MVTタイル配信 |
 | [気象・動的レイヤー](backend/weather-dynamic-layers.md) | 気象庁MSM（数値予報モデル）・気象庁観測/防災データ |
 | [標高](backend/elevation.md) | GSI DEMタイル |
@@ -89,10 +89,14 @@
 
 | モジュール | 内容 |
 |---|---|
-| [ルート設定・結果パネル](frontend/route-settings-and-results.md) | 難所の倍率・候補一覧・難所の内訳 |
+| [ルート設定・結果パネル](frontend/route-settings-and-results.md) | 負荷の倍率・候補一覧・負荷の内訳 |
 | [地図: 軸・ルート色分け](frontend/map-axis-coloring.md) | 式の木と道ごとの材料で塗るレンズの描画 |
 | [地図: 動的気象レイヤー](frontend/dynamic-weather-layers.md) | 降水・キキクル等の地図表示 |
-| [地図: 静的レイヤー・道路表示](frontend/static-map-layers.md) | 路面・道路種別・自転車レーン・POI・事故の地図表示 |
+| [地図: 静的レイヤー・道路表示](frontend/static-map-layers.md) | 路面・道路種別・自転車レーン・POI・事故の地図表示（描く層の宣言） |
+| [地図: 宣言と地図への当て方](frontend/map-scene.md) | 地図に載せるものの宣言を差分で当てる層・作り直し・ソース名とレイヤーid・重なりの段 |
+| [地図: 地図に表示する情報の一覧と凡例](frontend/map-overlay-controls.md) | 層の表示と凡例の絞り込みの一覧・取得状態と案内・まとめて戻す操作 |
+| [地図: 押したときと地図の小窓](frontend/map-popups.md) | 地図を押したときの振り分けと、点・道・区間の小窓 |
+| [地図: 配色と濃さ](frontend/map-colors.md) | 地図の配色の読み方・面の濃さ・暗い地図 |
 | [ページ全体構成・状態管理](frontend/page-composition.md) | `page.tsx`のコンポジション・永続化。特定モジュールの責務ではない共通部品（`BottomSheet.tsx: BottomSheet`・`Disclosure.tsx: Disclosure`等）もここへ集約する |
 | [デザイン基盤](frontend/frontend-design-system.md) | `components/ui/`・デザイントークン（`globals.css`）・見た目は部品が持ち画面は並べ方だけを書く決まり |
 | [開発者機能](frontend/developer-tools.md) | デバッグログ・システム状況・開発の道具（`frontend/scripts/`） |

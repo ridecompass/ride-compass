@@ -8,13 +8,17 @@ import {
   type MapLayerCategory,
   type MapLayerId,
 } from "@/features/map/layers/mapLayers";
-import { useRowDescription, useRowPanel } from "@/features/map/LegendCheckboxList/LegendRow";
+import { useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
+import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
+import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
+import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { textVariants } from "@/components/ui/Text/Text";
+import { translate } from "@/i18n/config";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
 
 export interface OverlayLayerChip {
@@ -24,28 +28,30 @@ export interface OverlayLayerChip {
   on: boolean;
   /** 行のtitle（ONにすると何が出るか）。 */
   title?: string;
-  /** ▶を開いたとき**凡例の代わりに**出す案内（例:「ズームインすると表示されます」）。案内が出るのは
-   * 「ONにしても何も出ない」状態だけで、そのときの凡例は地図に無い色見本の表になるため。 */
+  /** 「ONにしても今は地図に何も出ない」理由（例:「拡大すると表示します」）。ある間は、行と▾の中の凡例のチェックを、押すと描ける
+   * 拡大率まで地図を拡大する拡大の印にする（文は画面に出さない）。 */
   notice?: string | null;
-  /** ▶を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
+  /** ▾を開いたときの、軸ごとの全カテゴリの内訳（表示中・非表示のどちらも含む）。 */
   legendDetails?: readonly LegendFilterSummaryAxis[];
   category?: MapLayerCategory;
-  /** 行のⓘから開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
+  /** 行の▾から凡例の上に開く説明（短い説明を頭の文に、補足を次の行からつないだ文）。 */
   panelHint?: string;
-  /** データの取得状態。ONの間だけ状態のドットと▶の中の一文で出す。 */
+  /** データの取得状態。ONの間だけ状態のドットと▾の中の一文で出す。 */
   dataStatus?: LayerDataStatus;
-  /** 描いている値の扱いの但し書き（前に出た予報の値を描いている等）。ONの間だけ▶の中の凡例の上に出す。 */
+  /** 描いている値の扱いの但し書き（前に出た予報の値を描いている等）。ONの間だけ▾の中の凡例の上に出す。 */
   caveat?: string;
 }
 
 export interface LegendHandlers {
-  /** ▶の中の1行の表示/非表示を切り替える（`axisId`を持つ軸だけ）。保存先はレンズの凡例と同じ。 */
+  /** ▾の中の1行の表示/非表示を切り替える（`axisId`を持つ軸だけ）。保存先はレンズの凡例と同じ。 */
   onLegendEntryToggle: (axisId: string, key: string) => void;
-  /** ▶の中の1軸をまとめて表示/非表示にする。 */
+  /** ▾の中の1軸をまとめて表示/非表示にする。 */
   onLegendAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
+  /** 層`id`を描ける拡大率まで地図を拡大する（中心は動かさない）。 */
+  onZoomToLayer: (id: MapLayerId) => void;
 }
 
-export const FILTERED_LABEL = "絞り込み中";
+export const FILTERED_LABEL = translate("map.overlay.filtered");
 
 /** 凡例の絞り込みで一部を隠している合図（漏斗の形）。絞り込みは保存されるため、欠けた地図を「データが無い」と読ませない。 */
 export function FilteredMark({ className }: { className?: string }) {
@@ -60,24 +66,24 @@ export function FilteredMark({ className }: { className?: string }) {
   );
 }
 
-/** ONのレイヤーが凡例の絞り込みで一部を隠しているか。OFFの間は地図に何も出さないため数えない。 */
+/** ONのレイヤーが凡例の絞り込みで一部を隠しているか。OFFの間と、今の拡大率で描かない間（`notice`）は地図に何も出さないため数えない。 */
 export function isLegendFiltered(layer: OverlayLayerChip): boolean {
-  return layer.on && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
+  return layer.on && !layer.notice && (layer.legendDetails ?? []).some((axis) => axis.hiddenKeys.length > 0);
 }
 
-/** ▶の中身。無ければ▶自体を出さない（開いても空になる）。 */
+/** ▾で開く凡例の中身。無ければ▾自体を出さない（開いても空になる）。 */
 function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): ReactNode {
-  if (layer.notice)
-    return <p className="m-0 text-[length:var(--font-size-sm)] text-[var(--foreground)]">{layer.notice}</p>;
-  // 状態のドットの意味を文で読ませる置き場は▶の中（`title`はスマホでは出ない）。
-  const status = layer.on ? layerDataStatusNotice(layer.dataStatus) : null;
-  const caveat = layer.on ? layer.caveat : undefined;
+  // 状態のドットの意味を文で読ませる置き場は▾の中（`title`はスマホでは出ない）。地図に描かない間（`notice`）は、取得状態と
+  // 描いている値の但し書きは当たらないので出さない。
+  const drawn = layer.on && !layer.notice;
+  const status = drawn ? layerDataStatusNotice(layer.dataStatus) : null;
+  const caveat = drawn ? layer.caveat : undefined;
   const axes = layer.legendDetails ?? [];
   if (!status && !caveat && axes.length === 0) return null;
   return (
     <>
       {status && (
-        <p className="mb-2 text-[length:var(--font-size-sm)] text-[var(--foreground)]" role="status">
+        <p className="text-body mb-2 text-foreground" role="status">
           {status}
         </p>
       )}
@@ -86,13 +92,14 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
         axes={axes}
         onEntryToggle={handlers.onLegendEntryToggle}
         onAxisSetHidden={handlers.onLegendAxisSetHidden}
+        onZoomToShow={layer.notice ? () => handlers.onZoomToLayer(layer.id) : undefined}
       />
     </>
   );
 }
 
-/** 一覧の1行。チェックで地図に出し入れし、ⓘで説明を、▶で凡例を行のすぐ下に開く。ⓘ・▶はチェックの`label`の外に
- * 置く——中に置くと、押したときに出し入れまで切り替わる。 */
+/** 一覧の1行。チェックで地図に出し入れし、▾で説明と凡例を行のすぐ下に開く。▾はチェックの`label`の外に置く——中に置くと、
+ * 押したときに出し入れまで切り替わる。 */
 export default function OverlayLayerRow({
   layer,
   handlers,
@@ -102,35 +109,63 @@ export default function OverlayLayerRow({
   handlers: LegendHandlers;
   onToggle: (id: MapLayerId, on: boolean) => void;
 }) {
-  const hint = useRowDescription(layer.label, layer.panelHint, "この情報の説明を、行のすぐ下に開きます。");
   const dataStatus = useShownDataStatus(layer.dataStatus);
-  const panel = useRowPanel(layer.label, panelContentFor({ ...layer, dataStatus }, handlers));
-  const showStatusDot = layer.on && dataStatus != null;
+  // 説明と凡例は、行の右の開閉の印1つで一緒に開く（説明を上、凡例を下）。
+  const legend = panelContentFor({ ...layer, dataStatus }, handlers);
+  const details = useRowDetails(
+    layer.label,
+    layer.panelHint || legend ? (
+      <>
+        {layer.panelHint && (
+          <p className={cn(textVariants({ variant: "note" }), "mb-1.5 whitespace-normal text-muted")}>
+            <GuideText text={layer.panelHint} />
+          </p>
+        )}
+        {legend}
+      </>
+    ) : null,
+  );
+  // 今は地図に描かない層は、チェックをON/OFFによらず押すと拡大する拡大の印にし、アイコンと名前を薄くし、取得状態の丸を出さない。
+  const outOfZoom = Boolean(layer.notice);
+  const showStatusDot = layer.on && dataStatus != null && !outOfZoom;
   const filtered = isLegendFiltered(layer);
   const notes = [
     showStatusDot ? LAYER_DATA_STATUS_LABELS[dataStatus!] : undefined,
     filtered ? FILTERED_LABEL : undefined,
   ]
     .filter(Boolean)
-    .join("・");
+    .join(translate("common.listSeparator"));
   const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
   return (
-    <li className="flex flex-col text-[length:var(--font-size-sm)]">
-      <div className="flex items-center gap-1">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5" title={title}>
-          <Checkbox checked={layer.on} onCheckedChange={() => onToggle(layer.id, !layer.on)} aria-label={layer.label} />
-          <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center">
-            <layer.icon size={16} />
-          </span>
-          <span className="min-w-0 flex-1">{layer.label}</span>
-          {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
-          {filtered && <FilteredMark />}
-        </label>
-        {hint.toggle}
-        {panel.toggle}
-      </div>
-      {hint.text}
-      {panel.region}
+    <li className="text-hint flex flex-col">
+      <ControlRow
+        name={
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
+            {outOfZoom ? (
+              <ZoomToShowButton target={layer.label} onPress={() => handlers.onZoomToLayer(layer.id)} />
+            ) : (
+              <Checkbox
+                checked={layer.on}
+                onCheckedChange={() => onToggle(layer.id, !layer.on)}
+                aria-label={layer.label}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className={cn("inline-flex w-5 flex-shrink-0 justify-center", outOfZoom && "opacity-50")}
+            >
+              <layer.icon size={16} />
+            </span>
+            <span className={cn("min-w-0 flex-1", outOfZoom && "opacity-50")}>
+              <GuideText text={layer.label} />
+            </span>
+            {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
+            {filtered && <FilteredMark />}
+          </label>
+        }
+        control={details.toggle}
+      />
+      {details.region}
     </li>
   );
 }

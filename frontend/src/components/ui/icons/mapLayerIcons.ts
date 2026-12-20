@@ -1,4 +1,4 @@
-// 地図のレイヤーのアイコン。地図の「表示」の一覧と、区間の小窓の層の値のチップが同じこの表を引く——別々に持つと、
+// 地図のレイヤーのアイコン。「地図に表示する情報」の一覧と、区間の小窓の層の値のチップが同じこの表を引く——別々に持つと、
 // 同じレイヤーが画面によって違う形に見える。
 
 import type { MapIconComponent } from "@/components/ui/icons/icons";
@@ -18,6 +18,7 @@ import {
 import {
   BanIcon,
   BicycleIcon,
+  FootpathIcon,
   RaindropIcon,
   RegulationRegisterIcon,
   ShieldIcon,
@@ -32,6 +33,7 @@ export type StaticMapLayerId = (typeof mapDisplay.layers)[number]["id"];
 export const MAP_LAYER_ICONS: Record<StaticMapLayerId, MapIconComponent> = {
   bicycleRestriction: BanIcon,
   regulationReference: RegulationRegisterIcon,
+  footpath: FootpathIcon,
   elevation: ElevationIcon,
   landcover: LandcoverIcon,
   stop_poi: StopPoiIcon,

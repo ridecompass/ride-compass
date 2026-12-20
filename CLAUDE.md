@@ -23,7 +23,7 @@
 | **.claude/skills/<名前>/SKILL.md**（run-checks・production-data等） | 多段の手順。説明の1行は常に読まれ、本文は使うときに読まれる | 先頭の`name`と`description`（何をするか・いつ使うか）を書く。CLAUDE.mdからは「作業の種類と読む節」の表で節を指すだけにする |
 | **docs/architecture/*.md** | 構成・技術選定・外部の制約・設計原則（構造仕様） | コードから導けない事実と、コードが従うべき構造契約 |
 | **docs/modules/*.md** | モジュール単位の実装粒度の記述 | 実装作業者向けの詳細。architecture より細かいものはここへ落とす |
-| **.claude/commands/review.md**（`/review`） | 複数の変更を並べて初めて判断できる、周期実行向きのチェック（複雑度のトレンド・UI一貫性等） | 1タスク単体では判断材料が無いもの。grep一発で済む安価で機械的なチェックは`scripts/review_checks.py`の検知器にし（足す条件は .claude/rules/fixing.md「検知器を足す条件は厳しい」）、ここには二重チェックとしてのみ残す |
+| **.claude/commands/review.md**（`/review`） | 複数の変更を並べて初めて判断できる、周期実行向きのチェック（複雑度のトレンド・UI一貫性等） | 1タスク単体では判断材料が無いもの。grep一発で済む安価で機械的なチェックは`scripts/review_checks.py`の検知器にし（足す条件は .claude/rules/fixing.md「機械で強制する条件は厳しい」）、ここには二重チェックとしてのみ残す |
 | **docs/records/** | 2026-09-28 までの記録（タスク・決定）。**維持しない**。新しい記録は issue に書く | 記録時点で嘘がなければよく、訂正は新しい記録で行う。レビュー・検知器の対象外（`docs/records/README.md`） |
 
 **ルール・基準は、上の表の置き場（リポジトリ）にだけ置く。** Claude の自動の記憶には、開発機の環境の事実（パス・道具の癖等）
@@ -49,6 +49,7 @@ docs/conventions/ にある（.claude/rules/・.claude/skills/ のものはパ�
 | タスクに着手する | flow.md: 1つのタスクを触るのは1者だけ／.claude/skills/task-work/SKILL.md: 実装担当（1〜3）／.claude/skills/file-issue/SKILL.md: 前後関係と組（探す）・issue の形（1つの Pull Request に収まらない・方針を選ぶタスクは最初に背景・方針を書く） |
 | 新しい仕組みを作る・設計を判断する | docs/architecture/design-principles.md（全文）／.claude/commands/review.md: 判断原則 |
 | backend・frontend のコードを足す・変える | docs/modules/README.md: 着手の前に読む（と対象の docs/modules/*.md）／.claude/rules/comments.md: ルール・判定基準（新しくコメントを書く/既存コメントを見直す/コードを撤去するとき）・残すと決めたものの行き先／.claude/rules/logging.md: 基本原則・使う仕組み（新規実装はこれらを使うこと） |
+| 画面に出す文言（ボタン・見出し・説明・モックの文字）を足す・変える | docs/modules/frontend/frontend-design-system.md: 5-4. 画面の語（と `frontend/messages/ja.json`）。足した・変えた語ごとに表の行か辞書の ID を当て、Pull Request の本文に「画面の語」として並べる |
 | APIルーター・Pydanticモデル・レジストリ・domain定数・MVT焼き込み値を変える | .claude/rules/deployment-sync.md: コミットと同時に揃えるもの |
 | 依存の版・デプロイ・実行環境に触る | docs/modules/README.md: このディレクトリが扱わない領域（正本は別にある）と、そこが指す docs/architecture/ の節 |
 | キャッシュを足す・変える | .claude/rules/caching.md（全文）／.claude/rules/caching-retention.md（全文） |
@@ -56,7 +57,7 @@ docs/conventions/ にある（.claude/rules/・.claude/skills/ のものはパ�
 | 費用の軸・道の区分を足す・消す・調整する | .claude/rules/deployment-sync.md: コミットと同時に揃えるもの／.claude/skills/production-data/SKILL.md: 本番へ効かせたい道の区分・費用の軸の変更は、本番の管理APIへ入れる |
 | 指摘・不具合を直す | .claude/rules/fixing.md（全文） |
 | テストを書く | .claude/rules/testing.md: 確かめる高さ・単体で確かめるかを、コードの種類で先に決める・そのテストは要るか（3問を順に）・挙動を変えたら、入口で確かめる（書く場所・足場に固有の決まりは、その場所の `.claude/rules/testing-*.md` が `paths` で読まれる） |
-| テストを消す・まとめる・変異テストで見直す | .claude/rules/testing-review.md（全文）／全部の測りで見直す1回は .claude/skills/test-review/SKILL.md（全文） |
+| テストを消す・まとめる・見直す | .claude/rules/testing-review.md（全文）／3つの層を見直す1回は .claude/skills/test-review/SKILL.md（全文） |
 | テストを実装から起こし直す | .claude/rules/testing-rewrite.md（全文） |
 | テストや検査を回す | .claude/skills/run-checks/SKILL.md: 手元の検査の回し方・検査の置き場（手元・作業ブランチのCI・masterのCI）・開発機でのbackendテストの回し方／.claude/rules/testing.md: テストが落ちたときの直し方（①〜⑥）・警告は既定でエラー |
 | 画面を撮る | .claude/skills/task-work/SKILL.md: 実装担当（5 の画面に届く変更のキャプチャ） |

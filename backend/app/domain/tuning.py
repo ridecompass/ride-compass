@@ -168,7 +168,7 @@ ELEVATION_PROFILE_TOLERANCE_ID = "elevation.profile_tolerance_m"
 
 
 TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
-    # --- 曲がる所の出来事（方位差で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
+    # --- 道から道へ移る所の出来事（方位差と入る道で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
     *_event_group_parameters("turn"),
     TuningParameter(
         "turn.straight_max_deg",
@@ -179,7 +179,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     *_event_group_parameters("stop"),
     TuningParameter(
         "stop.slowed_speed_ratio", "減速の出来事で残る速さの割合", "", TuningEffect.IMMEDIATE,
-        "止まらず減速する出来事（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
+        "止まらずに減速する所（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
         "（1 − 割合²）倍になる。",
     ),
     # --- 交差点と停止の点 ---
@@ -220,7 +220,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "土地被覆を数える帯の外の幅", "m", TuningEffect.DERIVE_REBUILD,
         "道の中心線からこの距離までの帯に重なる土地被覆の画素を数え、道の周りの土地被覆の割合にする。広げるほど道から"
         "離れた土地が混ざり、狭めるほど帯1本の画素が減って割合が粗くなる。",
-        shown_to_users=True,
     ),
     TuningParameter(
         LANDCOVER_RING_INNER_ID,
@@ -383,6 +382,12 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "登りでこれ以下になったら押して歩くとみなす。道の区分で押して歩くとした道も、この速度で歩く。" + _UNSOURCED,
     ),
     TuningParameter(
+        "speed.carrying_kmh",
+        "担いで運ぶ速度", "km/h", TuningEffect.IMMEDIATE,
+        "道の区分で担いで運ぶとした道（押せない階段等）を、自転車を担いで進む水平の速度。上りにも下りにも使う。"
+        "根拠と、担ぐ重さで遅くなる分を推測で置いたことは docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
+    ),
+    TuningParameter(
         "cost.effort_alpha",
         "体力の換算", "倍", TuningEffect.IMMEDIATE,
         "平地の出力を超えて使った体力を、平地を何秒走る分に当たるかに換算し、その秒に掛ける倍率（費用の式のα）。"
@@ -392,7 +397,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         "cost.burden_seconds_per_km",
         "道のストレスの換算", "秒/km", TuningEffect.IMMEDIATE,
-        "道のストレスの基準の重さ（1）の道を1km走ることを、何秒の難所とみなすか（費用の式のβ）。標準の人が、その1kmを何秒の"
+        "道のストレスの基準の重さ（1）の道を1km走ることを、何秒の負荷とみなすか（費用の式のβ）。標準の人が、その1kmを何秒の"
         "所要時間と引き換えにするかの交換比。道のストレスのすべての種類に共通。" + _PREFERENCE_DEFINITION,
     ),
     TuningParameter(
@@ -429,6 +434,13 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "0.8なら好む道の1分を0.8分とみなし、代償が同じなら、好む道を通る時間がほかの道の1.25倍以内のとき好む道を選ぶ。"
         "0より大きく1以下。「少し好む」はその平方根。" + _PREFERENCE_DEFINITION,
     ),
+    TuningParameter(
+        "avoidance.ride_band_cost_multiplier",
+        "走りたい帯の割り引き", "倍", TuningEffect.IMMEDIATE,
+        "地図に描いた走りたい帯の近くを、描いた向きに沿って走る区間の費用（所要時間と代償の和）に掛ける倍率（反対向きには掛けない）。"
+        "0.6なら帯に沿う道の費用の1分を0.6分とみなし、帯に沿う道の費用がほかの道の約1.67倍以内のとき帯に沿う道を選ぶ。帯を通るのを強制しない。0より大きく1以下。「好む」の割り引きとは掛け算で重なる。"
+        + _PREFERENCE_DEFINITION,
+    ),
     # --- 候補の選び方 ---
     TuningParameter(
         SNAP_CORRECTION_ID, "置いた点を道へ寄せてよい距離", "km", TuningEffect.IMMEDIATE,
@@ -459,11 +471,22 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         f"往路だけを見る{_TURNAROUND_OVERLAP_ID}より緩い、最後の確かめ。",
     ),
     TuningParameter(
-        "search.two_relay_pool_share",
-        "中継点2つの周回の割合", "", TuningEffect.IMMEDIATE,
-        "経由地の無い周回で、折返し点の候補の枠のうち、中継点2つを回る周回（出発→1つ目→2つ目→出発）に割く割合。"
-        "残りは1つの折返し点で戻る周回に割き、2つの形を交互に試す。中継点2つの周回は出発地から全長の約1/3の所を回る太い周回で、"
-        "折返しの周回（全長の約半分まで出て戻る細長い周回）では通らない道を通る。0以上1以下。",
+        "search.two_relay_first_min_ratio",
+        "中継点2つの周回の1つ目の近さの下限", "倍", TuningEffect.IMMEDIATE,
+        "経由地の無い周回で、中継点2つを回る周回（出発→1つ目→2つ目→出発）の1つ目に試す点の、出発地からの往路の長さの下限を"
+        "目標の距離の何倍にするか。近すぎる1つ目は、1つ目から2つ目までと帰りで全長のほとんどを走ることになる。",
+    ),
+    TuningParameter(
+        "search.two_relay_first_max_ratio",
+        "中継点2つの周回の1つ目の遠さの上限", "倍", TuningEffect.IMMEDIATE,
+        "中継点2つを回る周回の1つ目に試す点の、出発地からの往路の長さの上限を目標の距離の何倍にするか。"
+        "全長の半分に近い1つ目は、折返しの周回と同じ形にしかならない。下限以上。",
+    ),
+    TuningParameter(
+        "search.two_relay_first_separation_ratio",
+        "中継点2つの周回の1つ目どうしの間隔", "倍", TuningEffect.IMMEDIATE,
+        "中継点2つを回る周回の1つ目を見込みの安い順に試すとき、先に採った1つ目から直線でこの距離（目標の距離の何倍か）より"
+        "近い点を飛ばす。近い1つ目からは、2つ目を選び直しても同じ周回の変種しかできない。0より大きい。",
     ),
     TuningParameter(
         _LOOP_RATIO_MIN_ID,
@@ -523,7 +546,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     ),
     TuningParameter(
         LENS_SCALE_STEPS_ID, "色の物差しを刻む数", "段", TuningEffect.IMMEDIATE,
-        "地図の難所の塗りの色の物差しを、端から端までこの数に刻む。",
+        "地図の負荷の塗りの色の物差しを、端から端までこの数に刻む。",
     ),
     # --- 画面が使う値（カタログ取得でフロントへ配る） ---
     TuningParameter(

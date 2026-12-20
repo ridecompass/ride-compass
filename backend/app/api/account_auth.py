@@ -44,5 +44,5 @@ async def consenting_account(account_id: UUID = Depends(signed_in_account),
                              accounts: AccountService = Depends(get_account_service)) -> UUID:
     """今の規約の版に同意した利用者。同意していなければ403。"""
     if not await accounts.has_current_consent(account_id):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="走りの記録に同意していません")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="走行ログの記録に同意していません")
     return account_id

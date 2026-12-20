@@ -17,6 +17,9 @@ class SearchAreaTooLargeError(Exception):
 #: ルート生成を混んでいるとして断るときに利用者へ出す文。投稿の時点（同時の件数）と探索範囲を組む時点（メモリ）のどちらで断っても同じ文にする。
 GENERATION_BUSY_MESSAGE = "ルート生成が混み合っています。しばらく待ってから再試行してください。"
 
+#: 利用者がやめたルート生成のジョブに、失敗として残す文。
+GENERATION_CANCELLED_MESSAGE = "ルート生成をやめました。"
+
 
 class SearchMemoryBusyError(Exception):
     """探索範囲は1回の生成に使えるメモリへ収まるが、同時に動くほかの生成が使っている分と合わせると収まらない。

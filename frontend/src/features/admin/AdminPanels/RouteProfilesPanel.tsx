@@ -18,6 +18,7 @@ import {
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { getQueryClient } from "@/lib/queryClient";
 
 const ROUTE_PROFILES_QUERY_KEY = ["route-profiles"];
@@ -28,7 +29,7 @@ export type RouteProfileSettings = Pick<RouteProfile, "cost_preference" | "road_
 interface RouteProfilesPanelProps {
   /** 足したひな形の設定（標準）。 */
   standard: RouteProfileSettings;
-  /** ひな形1つの設定を編集する部品（利用者の画面の「難所」「道路」タブと同じ並びで選ぶ）。 */
+  /** ひな形1つの設定を編集する部品（利用者の画面の「負荷」「道路」タブと同じ並びで選ぶ）。 */
   renderSettingsEditor: (
     settings: RouteProfileSettings,
     onChange: (next: RouteProfileSettings) => void,
@@ -42,6 +43,7 @@ interface RouteProfilesPanelProps {
  * 全体はbackendが断り、その文をここに出す。 */
 export default function RouteProfilesPanel({ standard, renderSettingsEditor }: RouteProfilesPanelProps) {
   const t = useTranslations("admin");
+  const tTabs = useTranslations("route.settingsTabs");
   const client = getQueryClient();
   const query = useQuery({ queryKey: ROUTE_PROFILES_QUERY_KEY, queryFn: getRouteProfiles }, client);
   const saved = query.data ?? null;
@@ -82,7 +84,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         <span className="flex items-center gap-1">
           <h2 className={textVariants({ variant: "heading" })}>{t("tabs.routeProfiles")}</h2>
           <InfoPopover triggerAriaLabel={t("infoLabel", { name: t("tabs.routeProfiles") })}>
-            <p>{t("routeProfiles.info")}</p>
+            <p>{t("routeProfiles.info", { weights: tTabs("weights"), road: MAP_OVERLAY_GROUP_LABELS.road })}</p>
           </InfoPopover>
         </span>
         {saved && (
@@ -108,7 +110,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
           {error}
           {saved === null && (
-            <Button usage={null} className="flex-none" size="sm" onClick={() => void query.refetch()}>
+            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
               {t("reload")}
             </Button>
           )}
@@ -124,7 +126,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
           <li
             // 名前は直している途中に重なりうるので、位置で見分ける。
             key={index}
-            className="flex flex-col gap-1.5 border-b border-[var(--color-border)] pb-2"
+            className="flex flex-col gap-1.5 pb-2 border-b border-border"
           >
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -133,7 +135,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
                 value={profile.name}
                 onChange={(event) => update(index, { name: event.target.value })}
               />
-              <label className="flex items-center gap-1 text-[length:var(--font-size-sm)]">
+              <label className="text-body flex items-center gap-1">
                 <Checkbox
                   checked={profile.published}
                   onCheckedChange={(published) => update(index, { published })}
@@ -143,14 +145,13 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
               </label>
               <Button
                 usage={null}
-                size="sm"
                 variant="secondary"
                 aria-expanded={opened === index}
                 onClick={() => setOpened(opened === index ? null : index)}
               >
                 {opened === index ? t("routeProfiles.closeSettings") : t("routeProfiles.openSettings")}
               </Button>
-              <Button usage={null} size="sm" variant="secondary" onClick={() => remove(index)}>
+              <Button usage={null} variant="secondary" onClick={() => remove(index)}>
                 {t("routeProfiles.remove")}
               </Button>
             </div>

@@ -12,7 +12,7 @@ export default function DebugPanel() {
   const enabled = useDebugEnabled();
 
   return (
-    <label className="flex items-center gap-[0.3rem] text-[length:var(--font-size-md)]">
+    <label className="text-body flex items-center gap-1">
       <Checkbox checked={enabled} onCheckedChange={setDebugEnabled} aria-label={t("debugLog")} />
       {t("debugLog")}
     </label>

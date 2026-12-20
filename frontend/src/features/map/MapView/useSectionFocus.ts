@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { Position } from "geojson";
 
-import { fitBoundsToSection, flyToVisible, pathInView } from "./mapCamera";
+import { pathInView, revealPath, revealPoint } from "./mapCamera";
 import type { RideFollow } from "./useRideFollow";
 
 interface SectionFocus {
@@ -19,7 +19,8 @@ interface SectionFocus {
 }
 
 /** 地図を形へ寄せる（頼まれたときだけ: 寄せるアイコン・ボタンと、地図で押した区間の小窓の入る所を作るとき。ほかは押す・選ぶだけでは地図は動かさない）と、選んでいる区間が見えている所の外にあるかの知らせ。
- * 返す関数は、渡した形へ寄せる（点ならその点へ、線ならその線を収める。線の下に空ける高さを渡すと、その分を空けて収める）。区間の頼みも
+ * 返す関数は、渡した形が見えている所に入っていなければ寄せる（点ならその点へ動かし、線ならその線を収める。倍率は今より寄らない。
+ * 線の下に空ける高さを渡すと、その分を空けて収める。`evenIfVisible`なら、入っていても見えている所の真ん中へ動かす）。区間の頼みも
  * 同じ関数で寄せる。
  * 走行中は寄せるために追うのを休み、休ませたときだけ、小窓が閉じると追い直す（区間の選びを外すと区間の小窓も閉じる）。 */
 export function useSectionFocus(
@@ -33,13 +34,13 @@ export function useSectionFocus(
 
   const paused = useRef(false);
   const focus = useCallback(
-    (shape: readonly Position[], reserveBelowPx = 0) => {
+    (shape: readonly Position[], reserveBelowPx = 0, evenIfVisible = false) => {
       const map = mapRef.current;
       if (!map || shape.length === 0) return;
       paused.current = true;
       latest.current.ride?.onPause();
-      if (shape.length === 1) flyToVisible(map, { longitude: shape[0][0], latitude: shape[0][1] });
-      else fitBoundsToSection(map, shape, reserveBelowPx);
+      if (shape.length === 1) revealPoint(map, { longitude: shape[0][0], latitude: shape[0][1] }, evenIfVisible);
+      else revealPath(map, shape, reserveBelowPx, evenIfVisible);
     },
     [mapRef],
   );

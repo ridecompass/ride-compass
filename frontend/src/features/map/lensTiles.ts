@@ -7,7 +7,7 @@ import { lensPreferenceQuery } from "@/lib/costPreference";
 import type { MapLens } from "@/lib/mapDisplay/mapLens";
 import type { CostPreference } from "@/types/route";
 
-/** レンズ`lens`のタイルのURL。要求へ載せる走る条件は、レンズが宣言した名前（`materialConditions`。出発時刻のコマの印と想定速度）
+/** レンズ`lens`のタイルのURL。要求へ載せる走る条件は、レンズが宣言した名前（`materialConditions`。出発時刻のコマの印と巡航速度）
  * だけ——宣言に無い条件は、変えても値が変わらないので載せない（変えてもタイルを取り直さない）。路面タイルのコマの印は、値を載せる道を
  * 決めるので、どのレンズも載せる。利用者の値`preference`（生成の
  * 要求と同じつまみと倍率）も載せ、総合のレンズ`totalLensId`だけが全部の軸の倍率を載せる。時刻に依るレンズは、コマの一覧が届くまで

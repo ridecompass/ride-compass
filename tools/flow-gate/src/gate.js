@@ -3,15 +3,15 @@
 // （と、取り消す実行ごとに1回。Actions の取り消しは1回にまとめる口が無い）。
 import { Need, decide } from "./decide.js";
 import { batch } from "./github.js";
-import { byName, readFacts, subjectTasks } from "./facts.js";
+import { byName, masterRuns, readFacts, recentRuns, subjectTasks } from "./facts.js";
 import { NO_GRANDCHILD, makesGrandchild } from "./family.js";
 import { fieldValues } from "./fields.js";
 import { confirmConditions, norm } from "./body.js";
 import { askText, droppedQuestion, isQuestionLabel } from "./questions.js";
 
 // 決めた問い（種類の名前か、見送りの相手を持つもの）の文。確かめに並べる条件は、書く本文（決めた本文）から取る。
-const askBody = (ask, config, body) =>
-  (ask.dropped ? askText("続行", config.questionForms, [], droppedQuestion(ask.dropped)) : askText(ask, config.questionForms, confirmConditions(body)));
+const askBody = (ask, config, body, pr) => (ask.dropped ? askText("続行", config.questionForms, { text: droppedQuestion(ask.dropped) })
+  : askText(ask, config.questionForms, { conds: confirmConditions(body), pr }));
 
 // 今と違う所だけの書き込み（[GraphQL の書き込みの名前, 入力の型, 入力]）。GitHub は1回の要求に並べた書き込みを、並べた順に1つずつ行う。
 // 本文（ボタン）は問いのコメントより先に書く（問いの通知から開いたときにボタンがあるように）。閉じるのは最後。
@@ -29,38 +29,51 @@ function writesOf(f, d, config) {
   if (fields.length) issue.issueFieldUpdates = fields.map(([key, value]) =>
     (value ? { fieldName: config.fields[key].name, operation: "SET", value } : { fieldName: config.fields[key].name, operation: "CLEAR" }));
   if (Object.keys(issue).length) ops.push(["updateIssue", "UpdateIssueInput", { id: f.id, ...issue }]);
-  for (const body of [d.ask && askBody(d.ask, config, d.body), d.notice]) if (body) ops.push(["addComment", "AddCommentInput", { subjectId: f.id, body }]);
+  for (const body of [d.ask && askBody(d.ask, config, d.body, f.lastMerged), d.notice]) if (body) ops.push(["addComment", "AddCommentInput", { subjectId: f.id, body }]);
   for (const b of d.unblock) {
     ops.push(["removeBlockedBy", "RemoveBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
       body: `#${f.number} の変更が master に入り、#${f.number} に残るのはユーザーの確かめだけなので、前提（blocked by #${f.number}）を外しました。` }]);
+  }
+  for (const b of d.reblock) {
+    ops.push(["addBlockedBy", "AddBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
+      body: `#${f.number} に確かめのほかの残りができたので、外した前提（blocked by #${f.number}）を張り直しました。` }]);
   }
   if (d.closePr) ops.push(["closePullRequest", "ClosePullRequestInput", { pullRequestId: d.closePr }]);
   if (d.ready) ops.push(["markPullRequestReadyForReview", "MarkPullRequestReadyForReviewInput", { pullRequestId: f.pr.id }]);
   if (!d.open && f.open) ops.push(["closeIssue", "CloseIssueInput", { issueId: f.id, stateReason: d.closeAs }]);
   return ops;
 }
+// 1つのタスクの事実を読み、あるべき姿を決める（GitHub へは読むだけ）。change は、読んだ事実を決める前に変える関数。
+async function judge(gh, config, number, runs, change) {
+  let f = change(await readFacts(gh, config, number, runs));
+  // 決め方が使う事実だけを、使うときに読んで決め直す（src/decide.js: Need）。読む口には change のあとの事実を渡す（下見が変えた本文で読む）。
+  for (;;) {
+    try {
+      return { f, d: decide(f, config) };
+    } catch (e) {
+      if (!(e instanceof Need)) throw e;
+      f = { ...f, [e.fact]: await f.later[e.fact](f) };
+    }
+  }
+}
+// 下見: 流れのスキルに同梱したスクリプトが書く前に、書いたあとの事実（change が今の事実から組む）ならゲートがどう決めるかを引く。
+// 決め方はゲートと同じ judge で、書かない。返すのは、変えたあとの事実（facts）と決めた姿（decision。src/decide.js: decide）。
+export async function preview(gh, config, number, change) {
+  const { f, d } = await judge(gh, config, number, await recentRuns(gh, config), change);
+  return { facts: f, decision: d };
+}
 // 1つのタスクを決め直して、今と違う所だけを書く。runs は出来事1件につき1回読んだ担当の実行の一覧（src/facts.js: recentRuns）。
 // moved は、ユーザーがステータスの欄を変えた出来事で決め直すとき（戻したら知らせる）。
 export async function settle(gh, config, number, runs, moved = false) {
-  let f = { ...(await readFacts(gh, config, number, runs)), moved };
-  let d;
-  // 決め方が使う事実だけを、使うときに読んで決め直す（src/decide.js: Need）。
-  for (;;) {
-    try {
-      d = decide(f, config);
-      break;
-    } catch (e) {
-      if (!(e instanceof Need)) throw e;
-      f = { ...f, [e.fact]: await f.later[e.fact]() };
-    }
-  }
+  const { f, d } = await judge(gh, config, number, runs, (x) => ({ ...x, moved }));
   const ops = writesOf(f, d, config);
   if (ops.length) await gh.gql(...batch(ops));
   // 取り消しは、もう終わった・取り消し中の実行なら済んでいる（GitHub は 409 を返す）。
   await Promise.all(d.cancel.map((id) => gh.rest("POST", `/repos/${config.code}/actions/runs/${id}/cancel`).catch((e) => {
     if (!/: 409 /.test(e.message)) throw e;
   })));
-  return { ...f, ...d, closedNow: f.open && !d.open };
+  // 張り直した後の issue は、今の前提の一覧（near）に無いので足す。
+  return { ...f, ...d, closedNow: f.open && !d.open, near: [...f.near, ...d.reblock.map((b) => b.number)] };
 }
 
 // 事実を変える出来事だけを、決まった置き場から受ける。ゲート自身の書き込みのこだまは受けない（ゲートが閉じた issue の先は、閉じたその場で決め直す。src/flow.js: handle）。
@@ -100,6 +113,14 @@ async function masterFailure(gh, config, w) {
   return made.createIssue.issue.number;
 }
 
+// master の検査の実行 w より前の push の実行のうち、w の直前から続けて取り消された実行の件名の issue（後の push に押されて取り消された変更は、
+// 含む後の実行 w の結論で本番に出たかが決まる。src/facts.js: deployOf）。
+async function cancelledBefore(gh, config, w) {
+  const before = (await masterRuns(gh, config)).filter((r) => Date.parse(r.created_at) < Date.parse(w.created_at)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const end = before.findIndex((r) => r.conclusion !== "cancelled");
+  return (end < 0 ? before : before.slice(0, end)).flatMap((r) => subjectTasks(r.display_title));
+}
+
 // 出来事が指す issue。around は、閉じた・開き直したので矢印1本でつながる開いた issue（後・親・子）も決め直すとき。
 const ROUTES = {
   issues(gh, config, p) {
@@ -126,13 +147,16 @@ const ROUTES = {
   pull_request: (gh, config, p) => ({ numbers: branch(config, p.pull_request.head.ref) }),
   // 検査の実行の出来事（申し込み・始まり・終わり）。作業ブランチの実行はブランチの名前から、master の実行（マージのコミットの検査）は
   // 実行の名前（コミットの件名。src/facts.js: subjectTasks）から、issue の番号を読む。master の検査の実行は、その変更を待つ親も決め直すので、
-  // 矢印1本の先へ広げる。master の最新の検査が落ちて終わったら、落ちを直す issue（masterFailure）も決め直す。
+  // 矢印1本の先へ広げる。master の検査の実行が終わったら、その実行が含む前のコミットのうち実行が取り消されたもの（cancelledBefore）と、
+  // master の最新の検査が落ちたなら落ちを直す issue（masterFailure）も決め直す。
   async workflow_run(gh, config, p) {
     const w = p.workflow_run;
     if (w.head_branch !== config.base) return { numbers: branch(config, w.head_branch) };
     const checks = w.path.endsWith(`/${config.checks.workflow}`);
-    const failure = checks && p.action === "completed" ? await masterFailure(gh, config, w) : null;
-    return { numbers: [...subjectTasks(w.display_title), ...(failure ? [failure] : [])], around: checks };
+    const done = checks && p.action === "completed";
+    const failure = done ? await masterFailure(gh, config, w) : null;
+    const covered = done && w.event === "push" ? await cancelledBefore(gh, config, w) : [];
+    return { numbers: [...new Set([...subjectTasks(w.display_title), ...covered, ...(failure ? [failure] : [])])], around: checks };
   },
 };
 export const route = (gh, config, name, p) => ROUTES[name](gh, config, p);

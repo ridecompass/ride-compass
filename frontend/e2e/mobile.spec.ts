@@ -1,11 +1,19 @@
 import { expect, test } from "@playwright/test";
+import { translate } from "@/i18n/config";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
+  expandMobileSheet,
+  openMapApp,
   openMobileApp,
   openMobileSheet,
+  openMobileSettingsTab,
   routeGenerateResponseFixture,
   setDistance,
+  answerPlaceSearch,
+  choosePlace,
+  OJI_CANDIDATE,
 } from "./fixtures";
 
 // モバイル（390px）で、要素が幅に収まり押せること（パターン4 観点1）。要素は画面外へ
@@ -19,13 +27,18 @@ test("モバイル: 観測値の取得に失敗してもヘッダーが幅に収
       ),
   });
 
-  await expect(page.getByRole("img", { name: "観測値を取得できません" })).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      // 名前の頭には、未取得の印の名前が入る。
+      name: new RegExp(`${translate("conditions.weather.failedLabel", { mark: "" })}$`),
+    }),
+  ).toBeVisible();
 
   const header = page.locator("header").first();
   const size = await header.evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
   expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
 
-  const menu = await page.getByRole("button", { name: "メニュー" }).boundingBox();
+  const menu = await page.getByRole("button", { name: translate("common.headerMenu.label") }).boundingBox();
   expect(menu).not.toBeNull();
   expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
 });
@@ -34,7 +47,7 @@ test("モバイル: 観測値の取得に失敗してもヘッダーが幅に収
 const LONG_NO_CANDIDATES_REASON =
   "出発地の近くに、条件に合う道路がありませんでした。距離を変えるか、除外した道路の種類を減らしてから試してください。";
 
-// 観点1（収まる・押せる）: 押した「生成」が候補を出せなかった理由の窓は、開いているシートより前に、長い文でも画面に収まって
+// 観点1（収まる・押せる）: 押した「生成」が候補を出せなかった理由の窓は、地図の下の板より前に、長い文でも画面に収まって
 // 出て、閉じられる。窓の中の文はアクセシビリティツリーでは見えていても、重なり順で隠れうるので座標で見る。
 test("モバイル: 候補0件の理由の窓が、開いている「ルート設定」より前に画面に収まって出て、閉じられる", async ({
   page,
@@ -51,60 +64,98 @@ test("モバイル: 候補0件の理由の窓が、開いている「ルート�
         }),
       ),
   });
-  const sheet = await openMobileSheet(page, "ルート設定");
+  const sheet = await openMobileSheet(page, "settings");
   await setDistance(sheet, 20);
-  await sheet.getByRole("button", { name: "ルート生成" }).click();
-  const notice = page.getByRole("dialog", { name: "候補が見つかりませんでした" });
+  await sheet.getByRole("button", { name: translate("route.generate.name") }).click();
+  const notice = page.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });
   const reason = notice.getByText(LONG_NO_CANDIDATES_REASON);
   await expect(reason).toBeVisible();
 
   const placement = await reason.evaluate((el) => {
     const box = el.getBoundingClientRect();
-    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    // 文は行ごとの箱に分かれ、行の間の余白は文に当たらないので、字のある箱（幅0の改行の位置を除く）ごとの中央で重なりを見る。
+    const lines = [...el.getClientRects()].filter((line) => line.width > 0);
+    const onTop =
+      lines.length > 0 &&
+      lines.every((line) => {
+        const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+        return hit !== null && el.contains(hit);
+      });
     return {
       withinWidth: box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
       withinHeight: box.top >= 0 && box.bottom <= window.innerHeight,
-      onTop: hit !== null && el.contains(hit),
+      onTop,
     };
   });
   expect(placement).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
 
-  await notice.getByRole("button", { name: "閉じる" }).click();
+  await notice.getByRole("button", { name: translate("common.close") }).click();
   await expect(notice).toBeHidden();
 });
 
-// 観点1（収まる）: 「保存」タブの「設定」の一覧は、何も知らせていない間、上に空白を作らず「地点」の一覧と同じ高さから
-// 始まる。知らせの行は読み上げのために置いたままなので、場所を取るかは実寸でしか見えない。
-test("モバイル: 「保存」の「設定」の一覧は、「地点」の一覧と同じ高さから始まる", async ({ page }) => {
-  await openMobileApp(page, {
+// 観点1（収まる）: 板を閉じた段の旅程の帯は、札と印を縮めずに横1列に並べるので、いちばん狭い幅（320px）で経由地の丸が加わり、
+// 距離が3桁になっても、箱から横にはみ出さない。全状態の走査は経由地を置かないので、ここで置いて測る。
+test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じた段の旅程の帯が箱に収まる", async ({ page }) => {
+  await page.setViewportSize({ ...MOBILE_VIEWPORT, width: 320 });
+  await openMapApp(page, {
     storedState: {
-      "ridecompass:saved-places": JSON.stringify([
-        { kind: "address", level: "block", name: "自宅", area: null, latitude: 37.4, longitude: 140.4 },
-      ]),
-      "ridecompass:saved-conditions": JSON.stringify([
-        {
-          name: "いつもの周回",
-          loop: true,
-          distanceTargeted: true,
-          distance: "40",
-          maxRoutes: "3",
-          origin: null,
-          waypoints: [],
-          destination: null,
-          costPreference: { strength: 1, multipliers: {}, disabled_axes: [] },
-          roadAvoidance: {},
-        },
-      ]),
+      "ridecompass:distance-km": "100",
+      "ridecompass:distance-targeted": "true",
+      "ridecompass:loop": "true",
     },
+    routes: answerPlaceSearch([OJI_CANDIDATE]),
   });
-  const sheet = await openMobileSheet(page, "ルート設定");
-  await sheet.getByRole("tab", { name: "保存" }).click();
+  const sheet = await openMobileSheet(page, "settings");
+  await expandMobileSheet(sheet);
+  await sheet.getByRole("button", { name: translate("route.pointList.addWaypoint") }).click();
+  const newWaypoint = translate("route.points.newWaypoint");
+  await sheet
+    .getByRole("button", {
+      name: translate("route.pointRow.name", { title: newWaypoint, name: translate("route.points.unset") }),
+    })
+    .click();
+  const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: newWaypoint }) });
+  await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
-  const firstRowTop = async (tab: string) => {
-    await sheet.getByRole("tab", { name: tab, exact: true }).click();
-    const row = sheet.getByRole("tabpanel", { name: tab, exact: true }).getByRole("listitem").first();
-    await expect(row).toBeVisible();
-    return (await row.boundingBox())!.y;
-  };
-  expect(await firstRowTop("設定")).toBe(await firstRowTop("地点"));
+  // つまみを下へ引くと閉じた段になる。
+  const count = sheet.getByRole("button", { name: translate("route.pointList.waypointCount", { count: "1" }) });
+  const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
+  const g = (await grip.boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 10 });
+  await page.mouse.up();
+  await expect(count).toBeVisible();
+  await expect(
+    sheet.getByRole("button", {
+      name: translate("route.routeForm.distanceChip", {
+        loop: "true",
+        value: translate("route.routeForm.distanceValue", { distance: "100" }),
+      }),
+    }),
+  ).toBeVisible();
+
+  const band = await count.evaluate((el) => {
+    const row = el.parentElement!;
+    return { scrollWidth: row.scrollWidth, clientWidth: row.clientWidth };
+  });
+  expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
+});
+
+test("モバイル: 道路タブの「地図に表示」で、板を閉じた段へ下げ、閉じた段は見出しの行の下に空きを残さない", async ({
+  page,
+}) => {
+  await openMobileApp(page);
+  const sheet = await openMobileSettingsTab(page, MAP_OVERLAY_GROUP_LABELS.road);
+
+  await sheet.getByRole("button", { name: translate("route.hardFilter.showOnMap") }).click();
+
+  // 閉じた段の板は、見出しの行（タブの並びを持つ行）の下端で終わる（中身の枠の余白を残さない）。
+  const lowered = page.getByRole("region", { name: translate("route.settingsTabs.label") });
+  await expect(lowered.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road, exact: true })).toBeVisible();
+  const gap = await lowered.evaluate((section) => {
+    const header = [...section.children].find((child) => child.querySelector("[role=tablist]"))!;
+    return section.getBoundingClientRect().bottom - header.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeLessThanOrEqual(1);
 });

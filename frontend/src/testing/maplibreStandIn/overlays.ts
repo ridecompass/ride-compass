@@ -8,12 +8,6 @@ function toLngLat(value: readonly [number, number] | LngLat): LngLat {
   return "lng" in value ? { lng: value.lng, lat: value.lat } : { lng: value[0], lat: value[1] };
 }
 
-export class LngLatBounds {
-  extend() {
-    return this;
-  }
-}
-
 export class Marker extends Evented {
   readonly element: HTMLElement;
   draggable: boolean;
@@ -21,12 +15,20 @@ export class Marker extends Evented {
   private map: StandInMap | null = null;
   private rotation = 0;
   private readonly alignedToMap: boolean;
+  /** 地点から画面でずらす量（右と下へのピクセル）。MapLibre と同じく、印を回しても画面の向きのまま。 */
+  readonly offset: [number, number];
 
-  constructor(options: { element: HTMLElement; draggable?: boolean; rotationAlignment?: "map" | "viewport" | "auto" }) {
+  constructor(options: {
+    element: HTMLElement;
+    draggable?: boolean;
+    rotationAlignment?: "map" | "viewport" | "auto";
+    offset?: [number, number];
+  }) {
     super();
     this.element = options.element;
     this.draggable = options.draggable ?? false;
     this.alignedToMap = options.rotationAlignment === "map";
+    this.offset = options.offset ?? [0, 0];
   }
 
   setLngLat(lngLat: readonly [number, number] | LngLat) {

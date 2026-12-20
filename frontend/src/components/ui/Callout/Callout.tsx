@@ -2,12 +2,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/cn";
 
 // 本文の中に置く、目に留めてほしい1かたまり（判定の結果・注意・失敗）。
-export const calloutVariants = cva("rounded-sm p-2 text-[length:var(--font-size-sm)]", {
+export const calloutVariants = cva("text-body rounded-sm p-2", {
   variants: {
     tone: {
-      neutral: "bg-[var(--color-surface-2)] text-[var(--color-muted)]",
-      warning: "border border-[var(--color-warning)] text-[var(--color-warning-strong)]",
-      danger: "bg-[var(--color-danger-muted)] text-[var(--color-danger-text)]",
+      neutral: "bg-surface-2 text-muted",
+      warning: "border border-warning text-warning-strong",
+      danger: "bg-danger-muted text-danger-text",
     },
   },
   defaultVariants: { tone: "neutral" },

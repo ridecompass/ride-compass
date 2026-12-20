@@ -1,9 +1,10 @@
 "use client";
 
+import { translate } from "@/i18n/config";
 import { COST_AXIS_CATALOG_LABEL, getCostAxisCatalog } from "@/services/costAxisCatalogApi";
 import { retrySharedCatalogFetch, useSharedCatalog } from "@/hooks/useSharedCatalog";
 import type { FetchFailure } from "@/types/fetchFailure";
-import type { CostAxisCatalogResponse, CostPreference } from "@/types/route";
+import type { CostAxisCatalogResponse } from "@/types/route";
 
 const COST_AXIS_CATALOG_QUERY_KEY = ["cost-axis-catalog"] as const;
 
@@ -27,9 +28,6 @@ interface CostAxis {
 /** 地図のレンズのうち、軸に属さないもの（総合のレンズ）。総合は軸と同じ見せ方の欄と塗る決まりを持つ。 */
 export interface CostLensCatalog {
   totalLens: Pick<CostAxis, "axisId" | "label" | "description" | "iconId" | "lens" | "mapLens">;
-  /** 段の名前の事実を求めた利用者の値（全部の軸の倍率を書いた形）。つまみか軸の倍率がこれと違えば、その軸のレンズは同じ事実の道を
-   * 別の段の色で塗る。 */
-  factsPreference: CostPreference;
 }
 
 export interface CostAxisCatalog {
@@ -76,7 +74,6 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
         lens: response.total_lens.lens,
         mapLens: response.total_lens.map_lens,
       },
-      factsPreference: response.lens_facts_preference,
     },
     loaded: true,
     failed: false,
@@ -85,7 +82,9 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
 
 /** 文の中に括弧で添える、軸の名前の並び（一覧の順。例:「[登坂・振動]」）。届くまで・失敗の間は軸が無いので空。 */
 export function costAxisNamesNote(catalog: CostAxisCatalog): string {
-  return catalog.axes.length === 0 ? "" : `[${catalog.axes.map((axis) => axis.label).join("・")}]`;
+  return catalog.axes.length === 0
+    ? ""
+    : `[${catalog.axes.map((axis) => axis.label).join(translate("common.listSeparator"))}]`;
 }
 
 /** 費用の軸の一覧の取得をやり直す（`failed`からの再試行）。 */
@@ -96,11 +95,11 @@ export function retryCostAxisCatalogFetch(): void {
 const COST_AXIS_CATALOG_FETCH_FAILURE: FetchFailure = {
   id: "cost-axis-catalog",
   label: COST_AXIS_CATALOG_LABEL,
-  effect: "要因ごとの割合を変えられません。",
+  effect: translate("common.costAxisCatalog.effect"),
   onRetry: retryCostAxisCatalogFetch,
 };
 
-/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、難所タブの告知が読む。 */
+/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、負荷タブの告知が読む。 */
 export function costAxisCatalogFetchFailure(catalog: CostAxisCatalog): FetchFailure | null {
   return catalog.failed ? COST_AXIS_CATALOG_FETCH_FAILURE : null;
 }

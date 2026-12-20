@@ -18,7 +18,7 @@ const WEATHER_GRID_REFRESH_INTERVAL_MS = refreshIntervals.msm_seconds * SECOND_M
 const MSM_GRID_MIN_ZOOM = mapDisplay.layerDataSources.find((source) => source.key === "msmGrid")!.minZoom!;
 
 interface UseWeatherGridResult {
-  /** 表示範囲（俯瞰図を出すズームでは俯瞰図の範囲も）の中のMSMの格子点の予報。まだ取れていない・取らない間はnull。取ってから時間が経つと先頭の時刻が過去に
+  /** 表示範囲（全体図を出すズームでは全体図の範囲も）の中のMSMの格子点の予報。まだ取れていない・取らない間はnull。取ってから時間が経つと先頭の時刻が過去に
    * なる（落とすのは時系列を作る側）。 */
   grid: MsmGridForecast | null;
   /** まだ一度も取り終えていない間の取得中。 */
@@ -41,7 +41,7 @@ function snappedOutward(min: number, max: number): [number, number] {
   return [Math.floor(min / unit) * unit, Math.ceil(max / unit) * unit];
 }
 
-// 俯瞰図を出すズームでは、俯瞰図が映す範囲も覆うように取る（俯瞰図は本体の地図と同じ格子点を描く）。
+// 全体図を出すズームでは、全体図が映す範囲も覆うように取る（全体図は本体の地図と同じ格子点を描く）。
 function gridBbox(viewport: MapViewport): Bbox {
   let { west, south, east, north } = viewport;
   if (viewport.zoom >= OVERVIEW_MIN_ZOOM) {

@@ -1,12 +1,11 @@
 "use client";
 
+import { translate } from "@/i18n/config";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { samePosition } from "@/lib/geoDistance";
+import { PERMISSION_DENIED } from "@/lib/geolocationError";
 import type { FetchFailure } from "@/types/fetchFailure";
 import type { Coordinates, LocationSource } from "@/types/route";
-
-/** 位置が分からない間に、出発地の置き方を言う文（初回の案内と、位置が分からないことの印が同じ言い方をする）。 */
-export const HOW_TO_PLACE_ORIGIN = "「ルート設定」で出発地の行を押して探すか、地図をタップして置く";
 
 // 位置が取れないときの初期地点（東京都北区・王子駅付近）。ここからはルートを生成せず、天候・警報も取らない。
 const DEFAULT_LOCATION: Coordinates = { latitude: 35.7597, longitude: 139.7387 };
@@ -31,7 +30,10 @@ interface UseLocationResult {
    * 出さない（許可ダイアログへの応答はどんな長さの待ちも超えうるので、時間で待たない）。 */
   locationFailure: FetchFailure | null;
   locating: boolean;
+  /** 「現在地に移動」が取れなかった文。時間では消えず、`dismissLocateError`か、現在地が取れたときに消える。 */
   locateError: string | null;
+  /** 取れなかった文を閉じる（知らせの×）。 */
+  dismissLocateError: () => void;
   /** 「現在地に移動」: 現在地を取り直し、取れたら`onLocated`へ渡す。分かっている出発地は動かさない。 */
   locateMe: (onLocated?: (point: Coordinates) => void) => void;
   /** 「出発地を現在地に戻す」: 現在地を取り直し、出発地もそこへ置く。走行モードの間は取り直さず、走行モードが受けた位置へ置く。 */
@@ -56,27 +58,32 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
   const originRequestId = useRef<number | null>(null);
 
   // 決着（locationReady）は、自動取得か取り直しかによらず、最後の要求で立てる。
-  const requestPosition = useCallback((moveOrigin: boolean, onSettled: (point: Coordinates | null) => void) => {
-    const requestId = ++latestRequestId.current;
-    if (moveOrigin) originRequestId.current = requestId;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        if (requestId !== latestRequestId.current) return;
-        const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-        const movesOrigin = originRequestId.current === requestId;
-        setHere(point);
-        setOrigin((prev) => (movesOrigin || prev.source === "default" ? { point, source: "geolocation" } : prev));
-        setLocationReady(true);
-        onSettled(point);
-      },
-      () => {
-        if (requestId !== latestRequestId.current) return;
-        setLocationReady(true);
-        onSettled(null);
-      },
-      { timeout: GEOLOCATION_TIMEOUT_MS },
-    );
-  }, []);
+  // 失敗したら`point`をnullにし、断られたかを`refused`に渡す。
+  const requestPosition = useCallback(
+    (moveOrigin: boolean, onSettled: (point: Coordinates | null, refused?: boolean) => void) => {
+      const requestId = ++latestRequestId.current;
+      if (moveOrigin) originRequestId.current = requestId;
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (requestId !== latestRequestId.current) return;
+          const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+          const movesOrigin = originRequestId.current === requestId;
+          setHere(point);
+          setLocateError(null);
+          setOrigin((prev) => (movesOrigin || prev.source === "default" ? { point, source: "geolocation" } : prev));
+          setLocationReady(true);
+          onSettled(point);
+        },
+        (failure) => {
+          if (requestId !== latestRequestId.current) return;
+          setLocationReady(true);
+          onSettled(null, failure.code === PERMISSION_DENIED);
+        },
+        { timeout: GEOLOCATION_TIMEOUT_MS },
+      );
+    },
+    [],
+  );
 
   // 自動取得の失敗は文を出さず、初期地点のまま`originLocated`が偽で残る（読み手はそれで仮の地点と分かる）。
   useEffect(() => {
@@ -93,20 +100,20 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
   const locate = useCallback(
     (moveOrigin: boolean, onLocated?: (point: Coordinates) => void) => {
       if (!navigator.geolocation) {
-        setLocateError("この端末では位置情報を取得できません。");
+        setLocateError(translate("common.location.unsupported"));
         return;
       }
       setLocating(true);
       setLocateError(null);
-      requestPosition(moveOrigin, (point) => {
-        if (point === null)
-          setLocateError("現在地を取得できませんでした。位置情報の利用が許可されているかご確認ください。");
+      requestPosition(moveOrigin, (point, refused) => {
+        if (point === null) setLocateError(translate(refused ? "common.location.denied" : "common.location.failed"));
         else onLocated?.(point);
         setLocating(false);
       });
     },
     [requestPosition],
   );
+  const dismissLocateError = useCallback(() => setLocateError(null), []);
   const locateMe = useCallback((onLocated?: (point: Coordinates) => void) => locate(false, onLocated), [locate]);
   const resetOriginToCurrent = useCallback(() => {
     if (ridingAt === null) {
@@ -123,7 +130,10 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
   }, []);
 
   // 走行モードが受けた位置も最後に取れた位置に数える（走行モードを抜けたあと、走り出す前の位置へ戻さない）。
-  if (ridingAt !== null && ridingAt !== here) setHere(ridingAt);
+  if (ridingAt !== null && ridingAt !== here) {
+    setHere(ridingAt);
+    setLocateError(null);
+  }
   const originLocated = origin.source !== "default";
   const currentHere = ridingAt ?? here;
   const originAtHere =
@@ -133,8 +143,8 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
       locationReady && !originLocated
         ? {
             id: "location",
-            label: "現在地",
-            effect: `現在地が分からないため、天候・警報を出していません。\n位置情報を許可するか、出発地を置いてください。\n・出発地の置き方: ${HOW_TO_PLACE_ORIGIN}`,
+            label: translate("common.here"),
+            effect: translate("common.location.effect"),
             onRetry: () => locateMe(),
           }
         : null,
@@ -150,6 +160,7 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
     locationFailure,
     locating,
     locateError,
+    dismissLocateError,
     locateMe,
     resetOriginToCurrent,
     setManualLocation,

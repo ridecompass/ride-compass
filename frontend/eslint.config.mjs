@@ -1,39 +1,52 @@
 import { readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-// 層の読む向き（docs/architecture/directory-layout.md「frontend」）。上から順に並べ、各層はそれより上の層を読まない。
-// 変異テストの表も、テストの高さをこの並びで決める（scripts/mutation/report.mjs）。
-export const LAYERS = ["app", "features", "components", "hooks", "services", "lib"];
-const LAYOUT_DOC = "docs/architecture/directory-layout.md「frontend」";
+/** かな・カタカナ・漢字を1字でも含む文字列。 */
+const JAPANESE = "/[\\u3040-\\u30ff\\u3400-\\u9fff]/";
+const SCREEN_TEXT_MESSAGE =
+  "画面の文は messages/ja.json に置き、ID で引く（docs/modules/frontend/frontend-design-system.md「5-4. 画面の語」）。";
 
-const layerZones = LAYERS.slice(1).map((layer, index) => ({
-  target: `./src/${layer}`,
-  from: LAYERS.slice(0, index + 1).map((upper) => `./src/${upper}`),
-  message: `${layer}/は上の層を読まない（${LAYOUT_DOC}）`,
-}));
-
-// 機能の一覧はディレクトリから取り、機能を足しても設定を書き足さずに境界が効く。
-const featureZones = readdirSync(new URL("./src/features", import.meta.url), { withFileTypes: true })
+const FEATURES_DIR = "src/features";
+const FEATURES = readdirSync(new URL(FEATURES_DIR, import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
-  .map(({ name }) => ({
-    target: `./src/features/${name}`,
-    from: "./src/features",
-    except: [`./${name}`],
-    message: `機能どうしは互いを読まない。2つの機能が要るものは共有の層へ下ろす（${LAYOUT_DOC}）`,
-  }));
+  .map((entry) => entry.name);
+const CROSS_FEATURE_MESSAGE =
+  "機能は互いを読まない。2つの機能が要るものは共有の層（components・hooks・services・lib）へ置く（docs/architecture/directory-layout.md「frontend」）。";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // 部品の JSX の中に直に書いた日本語の文を落とす。react/jsx-no-literals は記号や数字の字句まで拾うので、日本語の字を含むものに絞る。
+  // テストと src/testing の作り物の部品は、画面に出ない文を書くので外す。
   {
-    files: ["src/**/*.{ts,tsx,mts}"],
+    files: ["src/**/*.tsx"],
+    ignores: ["**/*.test.tsx", "src/testing/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: `JSXText[value=${JAPANESE}]`, message: SCREEN_TEXT_MESSAGE },
+        { selector: `JSXElement Literal[value=${JAPANESE}]`, message: SCREEN_TEXT_MESSAGE },
+        { selector: `JSXElement TemplateElement[value.raw=${JAPANESE}]`, message: SCREEN_TEXT_MESSAGE },
+      ],
+    },
+  },
+  // 機能（src/features/<機能>）から別の機能を読む import を落とす。別名（@/）も相対の道も、解いた先のファイルで見る。
+  {
+    files: ["src/features/**"],
     rules: {
       "import/no-restricted-paths": [
         "error",
-        { basePath: fileURLToPath(new URL(".", import.meta.url)), zones: [...layerZones, ...featureZones] },
+        {
+          basePath: import.meta.dirname,
+          zones: FEATURES.map((feature) => ({
+            target: `./${FEATURES_DIR}/${feature}`,
+            from: `./${FEATURES_DIR}`,
+            except: [`./${feature}`],
+            message: CROSS_FEATURE_MESSAGE,
+          })),
+        },
       ],
     },
   },

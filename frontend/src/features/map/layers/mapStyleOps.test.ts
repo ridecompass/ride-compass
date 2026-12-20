@@ -1,15 +1,26 @@
-import { Map as MapLibreMap } from "maplibre-gl";
+import {
+  Color,
+  createPropertyExpression,
+  latest,
+  type StylePropertySpecification,
+} from "@maplibre/maplibre-gl-style-spec";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
 
 import { mapOnScreen } from "@/testing/maplibre";
 import { LIBERTY_POI_LAYERS } from "@/testing/libertyPoiLayers";
+import { LIBERTY_ROAD_LAYERS } from "@/testing/libertyRoadLayers";
 import { matchesFilter } from "@/testing/mapExpressions";
 import type { StyleLayer } from "@/testing/mapTrace/recordingMap";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
+import { createBaseMap } from "@/components/BaseMap/baseMap";
+
 import {
+  BASEMAP_STEPS_LAYER_ID,
   type BasemapPoiKinds,
   NO_BASEMAP_POI_KINDS,
   areaLayerAnchor,
@@ -17,11 +28,12 @@ import {
   prepareBasemap,
   reloadStyle,
   runWhenStyleReady,
+  themeBasemap,
 } from "./mapStyleOps";
 
 /** スタイル`layers`を読み込んだ地図（undefined なら読み込み中）。 */
 function drawMap(layers: readonly StyleLayer[] | undefined) {
-  const map = new MapLibreMap({ container: document.createElement("div"), style: "basemap", zoom: 14 });
+  const map = createBaseMap({ container: document.createElement("div"), center: [139.7, 35.7], zoom: 14 });
   const screen = mapOnScreen();
   screen.loadStyle(layers);
   return { map, screen, order: () => screen.visibleLayerIds() };
@@ -117,6 +129,68 @@ describe("基礎地図の細い道の縁取り", () => {
     }
     expect(screen.layerPaint("road_secondary_tertiary_casing")?.["line-color"]).toBeUndefined();
     expect(screen.layerPaint("road_minor")?.["line-color"]).toBeUndefined();
+  });
+});
+
+describe("基礎地図の道の線", () => {
+  // 描いた画素が変わらないことは basemapRoadLines.test.ts が見る。ここは手当てが地図の層を置き換えることを見る。
+  it("並びが続き道の種類が重ならない層を、元の位置で1つの層に置き換え、細い道の縁取りの描き替えを保つ", () => {
+    const { map, screen, order } = drawMap(LIBERTY_ROAD_LAYERS);
+
+    prepareBasemap(map);
+
+    expect(order().filter((id) => id.includes("+"))).toEqual([
+      "tunnel_motorway_link_casing+tunnel_service_track_casing",
+      "tunnel_secondary_tertiary_casing+tunnel_trunk_primary_casing",
+      "tunnel_trunk_primary+tunnel_motorway",
+      "road_secondary_tertiary_casing+road_trunk_primary_casing",
+      "bridge_motorway_link_casing+bridge_service_track_casing+bridge_link_casing",
+      "bridge_secondary_tertiary_casing+bridge_trunk_primary_casing+bridge_motorway_casing",
+      "bridge_trunk_primary+bridge_motorway",
+    ]);
+    // まとめて減った9層と、足した階段の層1つ。
+    expect(order()).toHaveLength(LIBERTY_ROAD_LAYERS.length - 9 + 1);
+    const color = createPropertyExpression(
+      screen.layerPaint("tunnel_motorway_link_casing+tunnel_service_track_casing")?.["line-color"],
+      "line-color",
+      latest.paint_line["line-color"] as unknown as StylePropertySpecification,
+    );
+    if (color.result !== "success") throw new Error(JSON.stringify(color.value));
+    const at = (properties: object) => color.value.evaluate({ zoom: 15 } as never, { type: 2, properties } as never);
+    expect(at({ class: "service" })).toEqual(Color.parse(palette.semantic.basemap_minor_road_casing));
+    expect(at({ class: "motorway" })).not.toEqual(Color.parse(palette.semantic.basemap_minor_road_casing));
+  });
+});
+
+describe("基礎地図の階段", () => {
+  // 背景の地図は階段をふつうの歩道と同じ白い破線で描くので、ルートに使う階段が歩道と見分けられない。
+  const STEPS = { class: "path", subclass: "steps", brunnel: "none" };
+  const FOOTWAY = { class: "path", subclass: "footway", brunnel: "none" };
+  const UNDERGROUND_STEPS = { ...STEPS, brunnel: "tunnel" };
+
+  it("地上の歩く道の線の直後に、階段だけを歩行者用の道の層の階段の形で描き、地の明るさで色を替える", () => {
+    const { map, screen, order } = drawMap(LIBERTY_ROAD_LAYERS);
+
+    prepareBasemap(map);
+
+    const layers = order();
+    expect(layers[layers.indexOf("road_path_pedestrian") + 1]).toBe(BASEMAP_STEPS_LAYER_ID);
+    const layer = map.getStyle().layers.find((entry) => entry.id === BASEMAP_STEPS_LAYER_ID)!;
+    const filter = "filter" in layer ? layer.filter : undefined;
+    expect([STEPS, FOOTWAY, UNDERGROUND_STEPS].map((properties) => matchesFilter(filter, properties, 2))).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    const { widthPx, dash } = mapDisplay.footpath.kinds.steps;
+    expect(screen.layerPaint(BASEMAP_STEPS_LAYER_ID)).toMatchObject({
+      "line-color": palette.semantic.footpath,
+      "line-width": widthPx,
+      "line-dasharray": dash,
+    });
+
+    themeBasemap(map, "dark");
+    expect(screen.layerPaint(BASEMAP_STEPS_LAYER_ID)?.["line-color"]).toBe(palette.semantic_on_dark.footpath);
   });
 });
 

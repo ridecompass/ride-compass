@@ -1,8 +1,10 @@
 "use client";
 
 import type { components } from "@/types/generated/api";
+import { List } from "@/components/ui/List/List";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
-import { NotFetchedIcon, RetryIcon, WarningTriangleIcon } from "@/components/ui/icons/lucideIcons";
+import { RetryIcon, WarningTriangleIcon } from "@/components/ui/icons/lucideIcons";
+import { HEADER_DETAIL_PROPS, NotFetchedMark } from "@/features/conditions/NotFetchedMark/NotFetchedMark";
 import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { vocabulary } from "@/types/generated/vocabulary";
@@ -38,13 +40,6 @@ function levelDisplay(item: WarningBadgeItem): { label: string; color: string } 
   return vocabulary.warningBadge[item.source].find((entry) => entry.level === item.level)!;
 }
 
-const DETAIL_PANEL_PROPS = {
-  layer: "header",
-  className: "max-h-[60vh] max-w-[min(90vw,20rem)] overflow-y-auto",
-  side: "bottom",
-  align: "end",
-} as const;
-
 // 最も警戒度が高いitem（同じなら先の方）。呼び名は出所で変わるため、段階ではなくitemを返す。
 function highestLevelItem(items: readonly WarningBadgeItem[]): WarningBadgeItem {
   return items.reduce<WarningBadgeItem>(
@@ -53,7 +48,7 @@ function highestLevelItem(items: readonly WarningBadgeItem[]): WarningBadgeItem 
   );
 }
 
-// 最も警戒度が高い段階の色のアイコン1つを常時出し、呼び名と件数は名前に、全件はタップで開く詳細に出す
+// 最も警戒度が高い段階の呼び名と件数を、その段階の色のアイコンを添えて常時出し、全件はタップで開く詳細に出す
 // （警報の存在に気づけないことを避けつつ、ヘッダーの幅に収める）。
 export default function WarningBadgeList({ items, failures }: WarningBadgeListProps) {
   return (
@@ -65,51 +60,41 @@ export default function WarningBadgeList({ items, failures }: WarningBadgeListPr
 }
 
 // 取得に失敗している間だけ出す印。バッジが0件のときに「警告なし」と読ませず、取れていないデータを当てにした
-// 画面（地図・生成）を正常と読ませないためのもので、成功している間は何も出さない。常時は小さな印だけにし、
+// 画面（地図・生成）を正常と読ませないためのもので、成功している間は何も出さない。常時は短い文字の印だけにし、
 // 何が取れていないか・何が起きているか・再試行はタップで開く。
 function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure[] }) {
   const t = useTranslations();
   const labels = failures.map((failure) => failure.label).join(t("common.listSeparator"));
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="headerIcon"
-          aria-label={t("conditions.warning.notFetchedLabel", { labels })}
-          usage={t("conditions.warning.notFetchedUsage")}
-        >
-          <NotFetchedIcon size={18} />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent {...DETAIL_PANEL_PROPS}>
-        <p className={cn(textVariants({ variant: "heading" }), "mb-1 text-[length:var(--font-size-sm)]")}>
-          {t("conditions.warning.notFetched", { labels })}
-        </p>
-        <ul className="mt-1 mb-0 flex flex-col gap-1 pl-4">
-          {failures.map((failure) => (
-            <li key={failure.id} className={cn(textVariants({ variant: "hint" }), "leading-[1.4]")}>
-              <span className="block">{failure.detail ? `${failure.label}: ${failure.detail}` : failure.label}</span>
-              <span className="block">
-                <GuideText text={failure.effect} />
-              </span>
-              {failure.onRetry && (
-                <Button
-                  variant="warning"
-                  size="panelIcon"
-                  className="mt-0.5"
-                  aria-label={t("conditions.warning.retry")}
-                  onClick={failure.onRetry}
-                  usage={t("conditions.warning.retryUsage")}
-                >
-                  <RetryIcon />
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
+    <NotFetchedMark
+      label={(mark) => t("conditions.warning.notFetchedLabel", { mark, labels })}
+      usage={t("conditions.warning.notFetchedUsage")}
+    >
+      <p className={cn(textVariants({ variant: "heading" }), "mb-1")}>
+        {t("conditions.warning.notFetched", { labels })}
+      </p>
+      <List textRows className="mt-1 pl-4">
+        {failures.map((failure) => (
+          <li key={failure.id} className={textVariants({ variant: "hint" })}>
+            <span className="block">{failure.detail ? `${failure.label}: ${failure.detail}` : failure.label}</span>
+            <span className="block">
+              <GuideText text={failure.effect} />
+            </span>
+            {failure.onRetry && (
+              <Button
+                variant="warning"
+                className="mt-0.5"
+                onClick={failure.onRetry}
+                usage={t("conditions.warning.retryUsage")}
+              >
+                <RetryIcon />
+                {t("conditions.warning.retry")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </List>
+    </NotFetchedMark>
   );
 }
 
@@ -123,28 +108,31 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="headerIcon"
-          style={{ color: top.color }}
+          size="sm"
           aria-label={t("summaryLabel", { summary: summaryLabel })}
           usage={t("summaryUsage")}
         >
-          <WarningTriangleIcon size={18} />
+          {/* 段階の色はアイコンだけに付ける（明るい段階の色の文字は地の上で読めない）。 */}
+          <span className="inline-flex" style={{ color: top.color }}>
+            <WarningTriangleIcon />
+          </span>
+          {summaryLabel}
         </Button>
       </PopoverTrigger>
-      <PopoverContent {...DETAIL_PANEL_PROPS}>
-        <div role="list" aria-label={t("details")} className="flex flex-col gap-2">
+      <PopoverContent {...HEADER_DETAIL_PROPS}>
+        <List textRows aria-label={t("details")}>
           {items.map((item) => (
-            <div key={item.id} role="listitem" className="flex flex-col gap-1">
+            <li key={item.id} className="flex flex-col gap-1">
               <span
-                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[length:var(--font-size-md)] font-bold text-white"
+                className="text-body inline-flex shrink-0 items-center whitespace-nowrap px-2 py-0.5 rounded-full font-bold text-white"
                 style={{ backgroundColor: levelDisplay(item).color }}
               >
                 {item.label}
               </span>
-              {item.title && <p className={cn(textVariants({ variant: "hint" }), "leading-[1.4]")}>{item.title}</p>}
-            </div>
+              {item.title && <p className={textVariants({ variant: "hint" })}>{item.title}</p>}
+            </li>
           ))}
-        </div>
+        </List>
       </PopoverContent>
     </Popover>
   );

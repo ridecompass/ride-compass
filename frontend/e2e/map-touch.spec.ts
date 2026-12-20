@@ -13,12 +13,19 @@ test.describe("タッチ端末", () => {
     test.skip(browserName !== "chromium", "2本指のタッチはCDP（Chromiumだけの口）でしか送れない");
     await openMobileApp(page);
     const zoom = () => page.evaluate(() => window.__liveMap().getZoom());
-    const zoomBefore = await zoom();
 
-    // 指を左右に開くので、その幅がcanvasの上に収まる点で始める。
+    // 指を置く所は地図が止まってから選ぶ（動いている間は地点の印が指の下へ来うる）。指が触れる要素は置いた点で
+    // 決まるので、置く2点（pinchOpenの中心から左右2px）と、開いた先の幅がcanvasの上に収まる点で始める。
+    await expect
+      .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+    const zoomBefore = await zoom();
     const point = await freeCanvasPoint(page, [
       [-80, 0],
-      [0, 0],
+      [-2, 0],
+      [2, 0],
       [80, 0],
     ]);
     const client = await page.context().newCDPSession(page);

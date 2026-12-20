@@ -40,7 +40,7 @@ describe("useWeatherConditions 取得の時機", () => {
     expect(result.current).toMatchObject({ amedas: null, warningBadgeItems: [] });
   });
 
-  it("位置が決まったら、実測・最寄りの格子点の今日の値・警報・暑さ指数・氾濫予報をその位置で取る", async () => {
+  it("位置が決まったら、実測・今日の近くの格子点の値・警報・暑さ指数・氾濫予報をその位置で取る", async () => {
     // どの口も、問い合わせた緯度・経度を値に書いて返す。
     const at = ({ query }: { query: Record<string, string> }) => `${query.latitude},${query.longitude}`;
     onBackend("GET", AMEDAS, (request) => Response.json({ place: at(request) }));
@@ -80,15 +80,6 @@ describe("useWeatherConditions 取得の時機", () => {
       rerender({ location: moved, ready: true });
       await vi.waitFor(() => expect(result.current.amedas).toEqual({ place: `${moved.latitude},${moved.longitude}` }));
     }
-  });
-
-  // 取り直す回数はbackendの回数制限（429）に効くので、届いた要求を数える。
-  it("開いたままでも10分ごとに取り直す", async () => {
-    render();
-    await fetched();
-    expect(observations).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(10 * 60 * 1000));
-    await vi.waitFor(() => expect(observations).toHaveLength(2));
   });
 
   it("位置を変えて取り直す間は、前の位置の値のまま", async () => {

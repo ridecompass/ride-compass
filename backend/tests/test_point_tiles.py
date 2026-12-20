@@ -29,6 +29,7 @@ from app.domain.map_display import (
     POINT_CLUSTER_CELLS_PER_TILE,
     POINT_COUNT_PROPERTY,
     POINT_MEMBERS_PROPERTY,
+    POINT_SOURCE_KEY_PROPERTY,
 )
 from app.domain.region import ROAD_TILE_MAX_ZOOM, BoundingBox, tile_bounds_lonlat, tile_position, tiles_covering_bbox
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
@@ -128,10 +129,14 @@ async def test_each_poi_is_a_point_named_by_its_kind(road_graph_repository):
 
 
 async def test_a_crossing_beside_a_signal_is_drawn_as_the_signal(road_graph_repository):
-    """信号の付いた交差点の横断歩道は信号として数えるので、地図でも信号の点に入る。"""
+    """信号の付いた交差点の横断歩道は信号として数えるので、地図でも信号の点に入る。点はまとめた元データの鍵を全部持ち、
+    点の情報が違うとき、OpenStreetMap の側で同じ点を引ける。"""
     await _ingest_pois([(LON, LAT, SIGNAL), (LON + NEAR, LAT, CROSSING)])
 
-    assert _kinds(await _tile(road_graph_repository, "poi")) == Counter({"traffic_signals": 1})
+    [feature] = _features(await _tile(road_graph_repository, "poi"), "poi")
+
+    assert feature["properties"]["kind"] == "traffic_signals"
+    assert feature["properties"][POINT_SOURCE_KEY_PROPERTY] == "node/1 node/2"
 
 
 async def test_nearby_stop_pois_merge_only_within_the_same_legend_row(road_graph_repository):
@@ -169,8 +174,8 @@ async def test_supply_pois_are_not_merged_into_one_place(road_graph_repository):
 
 
 async def test_points_of_the_same_legend_row_in_one_cell_become_one_point_counting_them(road_graph_repository):
-    """同じ升目の同じ行の点は、束ねた点の1つの位置に1点だけ描き、数と、名前のある点の名前と位置を名前の順に持つ。
-    押すと、中の店を1行ずつ並べられる。"""
+    """同じ升目の同じ行の点は、束ねた点の1つの位置に1点だけ描き、数と、名前のある点の名前と位置と元データの鍵を名前の順に持つ。
+    押すと、中の店を1行ずつ並べられる。束ねた点は1つの元データに当たらないので、代表点の鍵は持たない。"""
     first, second = (LON + CELL / 4, LAT), (LON, LAT + CELL / 4)
     await _ingest_places([
         overture_place_record(1, *first, "店B"),
@@ -183,9 +188,10 @@ async def test_points_of_the_same_legend_row_in_one_cell_become_one_point_counti
     assert props[POINT_COUNT_PROPERTY] == 2
     assert props["name"] in {"店A", "店B"}
     assert json.loads(props[POINT_MEMBERS_PROPERTY]) == [
-        ["店A", pytest.approx(second[0], abs=1e-6), pytest.approx(second[1], abs=1e-6)],
-        ["店B", pytest.approx(first[0], abs=1e-6), pytest.approx(first[1], abs=1e-6)],
+        ["店A", pytest.approx(second[0], abs=1e-6), pytest.approx(second[1], abs=1e-6), "overture_place/2"],
+        ["店B", pytest.approx(first[0], abs=1e-6), pytest.approx(first[1], abs=1e-6), "overture_place/1"],
     ]
+    assert POINT_SOURCE_KEY_PROPERTY not in props
 
 
 async def test_points_of_different_legend_rows_in_one_cell_stay_apart(road_graph_repository):
@@ -271,12 +277,13 @@ async def test_accident_tiles_do_not_depend_on_the_imported_roads(road_graph_rep
     ],
     ids=["bicycle_as_party_a", "e_bike_as_party_b", "fatal"],
 )
-async def test_an_accident_point_carries_bicycle_fatal_and_year(road_graph_repository, record, expected):
+async def test_an_accident_point_carries_bicycle_and_fatal(road_graph_repository, record, expected):
     await ingest_records("accident", [accident_record(1, LON, LAT, year=2021, **record)])
 
     [feature] = _features(await _tile(road_graph_repository, "accident"), "accident")
 
-    assert feature["properties"] == {**expected, "occurred_year": 2021, POINT_COUNT_PROPERTY: 1}
+    assert feature["properties"] == {
+        **expected, POINT_COUNT_PROPERTY: 1, POINT_SOURCE_KEY_PROPERTY: "accident/1"}
 
 
 # --- 立ち寄り先 ----------------------------------------------------------------
@@ -294,4 +301,5 @@ async def test_a_stop_place_point_carries_its_group_and_name(road_graph_reposito
 
     [feature] = _features(await _tile(road_graph_repository, "stop_place"), "stop_place")
 
-    assert feature["properties"] == {"group": "eat_drink", "name": "店1", POINT_COUNT_PROPERTY: 1}
+    assert feature["properties"] == {
+        "group": "eat_drink", "name": "店1", POINT_COUNT_PROPERTY: 1, POINT_SOURCE_KEY_PROPERTY: "overture_place/1"}

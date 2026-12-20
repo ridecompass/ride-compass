@@ -16,8 +16,8 @@ import numpy as np
 
 from app.domain.errors import RoutingError
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
-from app.domain.graph import LeanEdge, edge_id_of, node_key, parse_edge_id
-from app.domain.road_network import RoadSlice, edge_profile, edge_row_of, edge_shape
+from app.domain.graph import LeanEdge, node_key, parse_edge_id
+from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at
 from app.domain.route import (
     Coordinates,
     DISTANCE_KM_DECIMALS,
@@ -41,10 +41,6 @@ from app.domain.node_spatial_index import NodeSpatialIndex, snap_to_accessible_n
 from app.domain.tuning import SNAP_CORRECTION_ID, Tuning
 from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure, turn_search_seconds
 from app.domain.route_diversity import lengths_by_physical_segment
-from app.domain.wind import (
-    is_usable_detour_ratio,
-)
-from app.infrastructure import detour_ratio_cache
 
 logger = logging.getLogger("ridecompass.graph")
 
@@ -90,8 +86,6 @@ class RoadGraphContext:
     transition_cost: np.ndarray
     # 較正値（`composer`を組んだのと同じもの）。探索の選び方の値を読む。
     tuning: Tuning
-    # 探索範囲を覆うタイル集合。学習した迂回率の鍵に使う。
-    tile_set: frozenset[tuple[int, int, int]]
     # A*のヒューリスティック（(向かうノード番号, 費用の最小の倍率)→各Nodeからの費用の下界[秒]）。向かう先（置いた点・終点）は
     # 1回の生成で固定のため、向かう先と倍率（費用で探すか所要時間で探すか）ごとに初回だけ計算し、区間の探索・最速の経路・
     # 全候補の帰りの探索で共有する。
@@ -256,21 +250,8 @@ def path_km(context: RoadGraphContext, path: list[int]) -> float:
 
 
 def lean_edge(context: RoadGraphContext, index: int) -> LeanEdge:
-    """区間の番号から`LeanEdge`（区間の文字列の鍵・両端のノードの鍵・形・断面の点付き）を作る。"""
-    road, lazy_graph = context.road, context.lazy_graph
-    network = road.network
-    row = network_row_of(context, index)
-    return LeanEdge(
-        edge_id=edge_id_of(int(network.edge_way_id[row]), int(network.edge_segment[row]), bool(network.edge_forward[row])),
-        from_node_id=node_key_of(road, int(lazy_graph.edge_from[index])),
-        to_node_id=node_key_of(road, int(lazy_graph.edge_to[index])),
-        geometry=edge_shape(network, row),
-        profile=edge_profile(network, row),
-        distance_m=float(network.distance_m[row]),
-        osm_way_id=int(network.edge_way_id[row]),
-        segment_index=int(network.edge_segment[row]),
-        forward=bool(network.edge_forward[row]),
-    )
+    """区間の番号から`LeanEdge`を作る（`domain/road_network.py: lean_edge_at`）。"""
+    return lean_edge_at(context.road.network, network_row_of(context, index))
 
 
 def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
@@ -312,15 +293,6 @@ def measured_detour_ratio(
         node_coordinates(context, start_node),
         context.node_lat[node_indices], context.node_lon[node_indices], length_m,
     )
-
-
-def learn_detour_ratio(context: RoadGraphContext, measured: float) -> float:
-    """実測の迂回率が有効なら探索範囲（タイル集合）の学習値として保存し、そのまま返す。
-    無効（NaN・非正）なら合成に使っている現在の値（学習値または既定値）を返す。"""
-    if not is_usable_detour_ratio(measured):
-        return context.composer.detour_ratio
-    detour_ratio_cache.set_detour_ratio(context.tile_set, measured)
-    return measured
 
 
 def heuristic_to(context: RoadGraphContext, node: int) -> np.ndarray:
@@ -442,11 +414,13 @@ class LegSearch:
     start_states: np.ndarray
     reverse: bool
 
-    def tree(self, context: RoadGraphContext, *, cost_limit: float = np.inf) -> TurnExpandedTree:
+    def tree(
+        self, context: RoadGraphContext, *, cost_limit: float = np.inf, node_lower_bound: np.ndarray | None = None,
+    ) -> TurnExpandedTree:
         """この入力の一対全の木（`build_turn_expanded_tree`）。"""
         return build_turn_expanded_tree(
             context.turn_structure, self.edge_cost, context.statics.edge_length_m, self.start_states,
-            context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit,
+            context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit, node_lower_bound=node_lower_bound,
             edge_seconds=self.edge_seconds, bin_seconds=self.bin_seconds, transition_cost=self.transition_cost,
         )
 

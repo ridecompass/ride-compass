@@ -1,7 +1,7 @@
 import type { CDPSession, Page } from "@playwright/test";
 import { MAIN_MAP_CANVAS } from "./liveMap";
 
-// 部品の検査（パターン4 観点2・3）: 要素と祖先の計算後のスタイルで決まるので、段階ごとに各部品1回だけ当てる
+// 部品の検査（パターン4 観点2・3）: 要素と祖先の計算後のスタイルで決まるので、土台ごとに各部品1回だけ当てる
 // （window.__e2e.firstInPhase）。違反を文字列の配列で返す（空なら違反なし）。どの状態に当てるかは states.ts が決める。
 // 配置の検査（座標・寸法を読み、状態ごとに当てる）は e2e/scans.ts が持つ。
 

@@ -5,22 +5,26 @@ import type * as maplibregl from "maplibre-gl";
 import type { ErrorEvent as MapLibreErrorEvent, Map as MapLibreMap } from "maplibre-gl";
 
 import type { Coordinates } from "@/types/route";
-import { createBaseMap, viewportOf } from "@/features/map/baseMap";
-import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
+import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
+import { hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
+import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
-import { isStyleReady, reloadStyle } from "@/features/map/layers/mapStyleOps";
+import { deliveredBasemapLayers, reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
-import type { MapLook } from "@/features/map/view/mapLook";
+import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
 import { lensMapLayerId, type LayerDataStatusByLayer, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
 import { buildLayerDataSources } from "@/features/map/MapView/layerDataSources";
 import { useLayerDataStatus } from "@/features/map/MapView/useLayerDataStatus";
-import { ORIGIN_ZOOM } from "@/features/map/MapView/useMapMarkers";
+import { bindErroredTileRetry } from "@/features/map/MapView/erroredTileRetry";
 import { lensSourceId } from "@/features/map/scene/groups/axisLines";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { refreshTimeFramesIfStale } from "@/features/map/useTimeFrames";
 import { debugLog } from "@/lib/debugLog";
 import { bindRideMetrics } from "@/lib/rideMetrics";
 import { roundToDigits } from "@/lib/numberFormat";
+
+/** 地図を作るときの倍率（出発地点の周りの道が見分けられる）。作ったあとはアプリから倍率を変えない。 */
+const INITIAL_ZOOM = 13;
 
 interface MapLifecycleOptions {
   /** 地図を作るときの中心。作ったあとは読まない。 */
@@ -85,9 +89,9 @@ export function useMapLifecycle(
     let cancelled = false;
 
     const center: [number, number] = [initialCenter.longitude, initialCenter.latitude];
-    const map = createBaseMap({ container: containerRef.current, center, zoom: ORIGIN_ZOOM });
+    const map = createBaseMap({ container: containerRef.current, center, zoom: INITIAL_ZOOM });
     mapRef.current = map;
-    debugLog("map:lifecycle", "初期化", { center, zoom: ORIGIN_ZOOM });
+    debugLog("map:lifecycle", "初期化", { center, zoom: INITIAL_ZOOM });
 
     // MapLibreの内蔵の追従は、デバッグログの流入とレイアウトの変化が重なると通知を取りこぼし、地図が幅の一部に
     // しか描かれなくなる。コンテナの大きさが変わったら明示的にresizeする。
@@ -97,26 +101,24 @@ export function useMapLifecycle(
     resizeObserver.observe(containerRef.current);
     const unbindInteractions = bindInteractions(map);
     const unbindRideMetrics = bindRideMetrics(map);
+    const unbindErroredTileRetry = bindErroredTileRetry(map);
 
     // "load"は載っているすべてのタイルが揃った最初の描画で来る。アプリのソースは"load"の後に足す
     // （runWhenStyleReady）ので、この時点で描けているのは基礎地図だけ——読み込み中の札はここで外す。"idle"は
     // アプリのソースの取得まで待つので、遅い外部データが1つあると描けた地図に札が残り続ける。
-    function handleLoad() {
-      debugLog("map:lifecycle", "load（スタイル読み込み完了）");
-      setStyleLoadFailed(false);
+    whenBaseMapSettled(map, (failed) => {
+      setStyleLoadFailed(failed);
       setInitialTilesLoading(false);
+      if (failed) return;
+      debugLog("map:lifecycle", "load（スタイル読み込み完了）");
       reportBasemapRoadWidth(map, onBasemapRoadWidth);
-    }
+    });
     function handleMapError(e: MapLibreErrorEvent) {
       const sourceId = (e as unknown as { sourceId?: string }).sourceId;
       // 有効なスタイルが無いときの失敗は致命的（地図が白紙のまま）。それ以外の大半はタイル1枚の一過性の
       // 失敗で、次の取得で直るため警告にとどめる。取り直しの失敗は、取り直しの側（reloadStyleのonFailed）が出す。
-      const isFatal = !isStyleReady(map);
+      const isFatal = !hasBaseMapStyle(map);
       debugLog("map:error", e.error?.message ?? "unknown error", { sourceId }, isFatal ? "error" : "warn");
-      if (isFatal) {
-        setStyleLoadFailed(true);
-        setInitialTilesLoading(false);
-      }
       if (sourceId) layerDataStatusRef.current.markSourceErrored(sourceId);
       // 路面タイルとレンズのタイルが古い印で断られたら、コマの一覧を読み直す（新しい印でタイルのURLが変わり、取り直す）。
       if (sourceId === ROAD_LINE_SOURCE_ID || sourceId === lensSourceId(getLook().lens))
@@ -156,8 +158,7 @@ export function useMapLifecycle(
       layerDataStatusRef.current.settleViewport();
       reportViewport();
     }
-    // 読み込み済みになった直後の一瞬は地物がまだ引けず、そこで数えると「空」に確定しうるため、"idle"でも数え直す（取得失敗の印は
-    // 外さない。`useLayerDataStatus.ts: settleViewport`）。
+    // 地図が落ち着いたら、0件かまで数え直す（取得失敗の印は外さない。`useLayerDataStatus.ts: settleViewport`）。
     function handleIdleRecompute() {
       layerDataStatusRef.current.recompute();
     }
@@ -165,7 +166,6 @@ export function useMapLifecycle(
       setMapBearing(map.getBearing());
     }
 
-    map.on("load", handleLoad);
     map.on("error", handleMapError);
     map.on("moveend", handleMoveEnd);
     map.on("resize", handleResize);
@@ -180,7 +180,7 @@ export function useMapLifecycle(
       resizeObserver.disconnect();
       unbindInteractions();
       unbindRideMetrics();
-      map.off("load", handleLoad);
+      unbindErroredTileRetry();
       map.off("error", handleMapError);
       map.off("moveend", handleMoveEnd);
       map.off("resize", handleResize);
@@ -214,9 +214,9 @@ export function useMapLifecycle(
   return { mapBearing, styleLoadFailed, initialTilesLoading, recomputeLayerDataStatus: layerDataStatus.recompute };
 }
 
-/** 読み込んだ背景の地図から道の太さの式を作って知らせる。作れなければ（背景の地図の書き方が変わった）、知らせずにログへ残す。 */
+/** 配信元の背景の地図（道の線の層をまとめる前の形）から道の太さの式を作って知らせる。作れなければ（背景の地図の書き方が変わった）、知らせずにログへ残す。 */
 function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: BasemapRoadWidth) => void): void {
-  const { layers } = map.getStyle();
+  const layers = deliveredBasemapLayers(map);
   try {
     // 読めない背景の地図は、描くたびでなく読み込んだときに知らせる。
     basemapRoadWidthExpression(layers);
@@ -224,4 +224,17 @@ function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: Ba
   } catch (error) {
     debugLog("map:error", "背景の地図の道の太さを読めない", { message: String(error) }, "error");
   }
+}
+
+/** 地図が今見ている範囲。 */
+function viewportOf(map: MapLibreMap): MapViewport {
+  const bounds = map.getBounds();
+  return {
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth(),
+    zoom: map.getZoom(),
+    bearing: map.getBearing(),
+  };
 }

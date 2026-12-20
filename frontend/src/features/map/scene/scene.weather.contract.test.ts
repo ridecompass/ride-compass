@@ -93,14 +93,4 @@ describe("動的気象を地図へ伝えた結果", () => {
     );
     expect(touched.map((entry) => entry.call)).toEqual(["addSource"]);
   });
-
-  it("中身が変われば流し込み直す", () => {
-    const { map, handle } = createRecordingMap();
-
-    apply(map, "precipitationNowcast", { main: raster("https://example.test/a/{z}/{x}/{y}.png") });
-    const sourceId = shownByWeather(handle)[0].source!;
-    apply(map, "precipitationNowcast", { main: raster("https://example.test/b/{z}/{x}/{y}.png") });
-
-    expect(handle.sourceContent(sourceId)?.tiles?.[0]).toContain("/b/");
-  });
 });

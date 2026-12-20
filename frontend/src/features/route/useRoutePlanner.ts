@@ -15,7 +15,7 @@ interface RoutePlannerInputs extends Pick<
   RouteGenerationInputs,
   "conditions" | "origin" | "originLocated" | "departure" | "assumedSpeedKmh" | "onOriginMissing"
 > {
-  /** 「ルート結果」でしか中身が見えない結果が出た（生成の結果・入力の誤り・乗り換えで作った経路）。押した操作1回に1度。 */
+  /** 生成の結果か、乗り換えで作った経路が出た。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
 }
 
@@ -24,14 +24,13 @@ interface RoutePlannerInputs extends Pick<
  * つなぐ。生成と乗り換えが作った候補を結果へ入れ、全消去は結果と生成の両方を消す（乗り換えの編集は生成に結びつくので
  * 一緒に終わる）。乗り換えで作り始めると、直前の生成の失敗の文言を残さない。
  */
-export function useRoutePlanner({ conditions, onOutcome, ...generationInputs }: RoutePlannerInputs) {
+export function useRoutePlanner({ onOutcome, ...generationInputs }: RoutePlannerInputs) {
   const results = useRouteResults();
   const { replaceWithGenerated, addEdit, selectReused, clear: clearResults } = results;
 
   const generation = useRouteGeneration({
-    conditions,
     ...generationInputs,
-    hasRoutes: results.routes.length > 0,
+    hasRoutes: results.hasRoutes,
     onGenerated: replaceWithGenerated,
     onOutcome,
   });

@@ -5,9 +5,10 @@
 // 本文の「やること」の項目と「ユーザーの言葉」の行が全部行き先を名指したら終わる。
 // 担当の実行は、状態か約束のどちらかを動かして終わる。どちらも動かさずに終わったらイレギュラーとしてユーザーに渡す。
 // 返すのは、ゲートが保つ値の全部（ステータス・欄「実行の status」・開き閉じ・種類・担当者・本文・問いのラベル・PR をレビュー可能にするか・出す問い・
-// 取り消す実行）。ゲートは今の値と違う所だけを書くので、同じ事実からは何度決めても同じになる。
-import { adoptedOf, confirmConditions, splitBody, unfilled, withButton } from "./body.js";
-import { APPLIED, confirmRows, droppedOf, questionLabel } from "./questions.js";
+// 取り消す実行・前提を外す・張り直す後の issue）と、閉じず・確かめを問わずに実装担当へ渡す理由（unbound・hollow。道具が書く前に下見で引く。src/gate.js: preview）。
+// ゲートは今の値と違う所だけを書くので、同じ事実からは何度決めても同じになる。
+import { adoptedOf, bodyFacts, confirmConditions, splitBody, unfilled, withButton, withWord } from "./body.js";
+import { APPLIED, FIXED, confirmRows, droppedOf, questionLabel } from "./questions.js";
 
 // 読むのに要求の要る事実（src/facts.js: readFacts の later）は、決め方が使うときだけ読む。まだ読んでいなければ Need を投げ、src/gate.js: settle が
 // 読んでから決め直す（決め方の順番を、事実を読む側に写さない）。
@@ -44,7 +45,8 @@ const owner = (status, f, config) => {
 // なので、待つ相手（1階の待ち）を今の事実で当て直してから見る。
 export const dispatchKind = (f) => (f.open && !f.runs.length && holder(held(f, { status: f.status }).status, f) === "担当" ? f.status : null);
 
-export function decide(f, config) {
+export function decide(given, config) {
+  const f = withFix(given);
   // 種類は作るときに決まり、対話作業の境目をまたいで変わらない。境目の向こうへ変わったら、こちら側の最後の種類へ戻す。
   const mine = (t) => (t === config.dialogType) === f.dialog;
   const type = mine(f.type) ? f.type : (f.types.findLast(mine) ?? (f.dialog ? config.dialogType : null));
@@ -57,16 +59,30 @@ export function decide(f, config) {
   const asking = s.status === "回答" || (s.status !== "完了" && question && !question.answer);
   const kind = s.ask ? (s.ask.dropped ? "続行" : s.ask) : question?.kind;
   return { type, status: s.status, run: runStatus(f, s.status), open: s.status !== "完了", closeAs: s.closeAs, ask: s.ask ?? null, cancel: s.cancel ?? [],
-    unblock: unblocked(f, s.status),
-    closePr: dropping && f.pr ? f.pr.id : null, notice: [notice(f, s.status, s.hollow), s.told].filter(Boolean).join("\n\n") || null,
+    unblock: unblocked(f, s.status), reblock: reblocked(f, s.status),
+    unbound: s.unbound ?? [], hollow: s.hollow ?? [],
+    closePr: dropping && f.pr ? f.pr.id : null, notice: [f.fixed, notice(f, s), s.told].filter(Boolean).join("\n\n") || null,
     ready: s.status === "検証" && Boolean(f.pr?.draft), assignees: owner(s.status, f, config),
     questionLabel: asking && kind ? questionLabel(kind) : null, body: asking ? withButton(body, config, f.number) : body };
 }
 
-// 前提を外す後の issue: 自分の変更が master に入り、残る約束がユーザーの確かめだけなら、後が依る中身はもう master にあるので、開いた後の
-// issue の前提から自分を外す（確かめを待たせない）。Claude の残り（本番への書き込み・測り等）があれば、後がそれに依りうるので外さない。
+// 確かめの問いに、確かめる条件を残して（NO と答えて）直したい所を書いたら、その文をユーザーの言葉として本文に足し、足した印のコメント（fixed）を
+// 同じ書き込みで置く。足したかは印で読む（fixAdded）。足した言葉は行き先を持たないので、実装担当へ渡り（rows）、担当が言葉を行き先の条件へ結ぶ。
+function withFix(f) {
+  if (!f.fix || !f.remaining.length || need(f, "fixAdded")) return f;
+  const source = `[確かめの答え](${f.fix.url})`;
+  const body = withWord(f.body, `- 「${f.fix.text.replace(/\s+/g, " ").trim()}」（${source}）`);
+  return { ...f, ...bodyFacts(body, f.number), fixed: `${FIXED}（${source}）。` };
+}
+
+// 前提を外す後の issue: 自分の変更が master に入り、残る約束がユーザーの確かめだけで、行き先の無い項目と言葉も無ければ、後が依る中身はもう
+// master にあるので、開いた後の issue の前提から自分を外す（確かめを待たせない）。Claude の残り（本番への書き込み・測り・確かめで足した直し等）が
+// あれば、後がそれに依りうるので外さず、外したあとにできたら、外したままの後の issue（unblockedByGate）へ張り直す。
 // マージより前に済ませる本番への書き込みは、それを持つ対話作業の issue（Pull Request を持たないので、閉じるまで外れない）を前提に張って渡す。
-const unblocked = (f, status) => (status !== "完了" && f.merged && f.remaining.every((c) => c.verify === "ユーザー") ? f.blocking : []);
+const handedOver = (f) => f.merged && f.remaining.every((c) => c.verify === "ユーザー") && !f.unbound.length;
+const unblocked = (f, status) => (status !== "完了" && handedOver(f) ? f.blocking : []);
+const reblocked = (f, status) => (status !== "完了" && f.merged && !handedOver(f)
+  ? f.unblockedByGate.filter((b) => !f.blocking.some((x) => x.number === b.number)) : []);
 
 // 欄「実行の status」: ステータスが指す種類の、動いている実行の status（GitHub の値のまま。無ければ null）。検査は、最も新しい検査の実行の status。
 function runStatus(f, status) {
@@ -80,9 +96,10 @@ function runStatus(f, status) {
 function alive(f, q, config) {
   if (q.form?.by !== "ゲート") return true;
   if (q.form.text && q.text !== q.form.text) return false; // 決まった文が変わった問いは、今の文で問い直す
-  // 確かめの問いは、本文の確かめる条件（文・ユーザーの言葉・見る所と要点）が変わったら、今の条件で問い直す（問いの読み方は空白を詰める）。
+  // 確かめの問いは、本文の確かめる条件（文・ユーザーの言葉・見る所と要点）か最後にマージした Pull Request が変わったら、今の値で問い直す
+  // （問いの読み方は空白を詰める）。
   const rows = (list) => JSON.stringify(list.map((r) => [r.text, ...r.attrs.flat()].map((x) => x.replace(/\s+/g, " ").trim())));
-  if (q.kind === "確かめ" && rows(q.rows) !== rows(confirmRows(confirmConditions(f.body)))) return false;
+  if (q.kind === "確かめ" && rows(q.rows) !== rows(confirmRows(confirmConditions(f.body), f.lastMerged))) return false;
   const dropped = droppedOf(q.text);
   const once = { ...(q.kind === "採否" && { adoptAsked: false }), ...(dropped && { droppedAsked: false }) };
   const s = status({ ...f, ...once, question: null, unread: false, runs: [], status: null }, config);
@@ -90,26 +107,27 @@ function alive(f, q, config) {
 }
 
 // 受け入れなかった書き込みは、黙らずに1つのコメントで知らせる（形に合わない問い・印の間の見知らぬ行・形の合わない着手可能日時・
-// 事実へ戻したユーザーのボードの移動）と、行き先の無い項目で閉じなかった理由と、埋めていない見る所と要点で確かめを問わなかった理由
-// （hollow はその条件）と、親が閉じたので閉じた子の理由。最新のコメントが同じ知らせなら書かない。
-function notice(f, status, hollow) {
+// 事実へ戻したユーザーのボードの移動）と、行き先の無い項目で閉じず・確かめを問わなかった理由（unbound はその項目）と、埋めていない見る所と要点で
+// 確かめを問わなかった理由（hollow はその条件）と、親が閉じたので閉じた子の理由。最新のコメントが同じ知らせなら書かない。
+// unbound・hollow の知らせは実装担当へ渡すと言うので、待つ相手がいて待機になる間は出さない。
+function notice(f, { status, unbound, hollow }) {
   const text = [f.badQuestion.length && `この問いは形が外れているので、回答フォームは回答内容を出さずに、書く欄と次遷移だけで答えを受けます: ${f.badQuestion.join("・")}`,
     splitBody(f.body).foreign.length && "本文の先頭の印の間に、ゲートの書かない行があったので、消さずに印の外へ出しました。",
     // 直るまで続く知らせは、最近のコメントに同じ知らせがあれば重ねない（値が変われば新しく知らせる）。
     f.badStart && !f.comments.some((c) => c.includes(`「${f.badStart}」`)) &&
       `着手可能日時「${f.badStart}」は暦にある日時として読めないので受け付けず、その間は振り出しません（\`YYYY-MM-DD HH:MM\` か \`YYYY-MM-DD\`。日本時間）。`,
     f.moved && f.status && status !== f.status && `ステータスを「${f.status}」にしましたが、事実から「${status}」に戻しました（ユーザーが直接決められるのは、保留と、完了（完了の条件が全部済んだときの完成か、見送り）だけです）。`,
-    status === "実装" && !f.remaining.length && f.unbound.length && !f.comments.some((c) => c.includes(unboundText(f.unbound))) &&
-      `${unboundText(f.unbound)}ので、完了の条件が全部済んでも完成で閉じず、実装担当へ渡します（\`- 行き先: 完了の条件「<条件の文の頭>」\`・\`#<番号>\`・\`見送り（<理由>）\`）。`,
-    hollow?.length && !f.comments.some((c) => c.includes(hollowText(hollow))) &&
-      `${hollowText(hollow)}ので、確かめを問わずに実装担当へ渡します（見る先へのリンクと、何が作られ・何が分かったかで埋める）。`,
+    status === "実装" && unbound?.length && !f.comments.some((c) => c.includes(unboundText(unbound))) &&
+      `${unboundText(unbound)}ので、確かめを問わず、完了の条件が全部済んでも完成で閉じず、実装担当へ渡します（\`- 行き先: 完了の条件「<条件の文の頭>」\`・\`#<番号>\`・\`見送り（<理由>）\`）。`,
+    status === "実装" && hollow?.length && !f.comments.some((c) => c.includes(hollowText(hollow))) &&
+      `${hollowText(hollow)}ので、確かめを問わずに実装担当へ渡します（見る先へのリンクと、何が作られ・何が分かったかで埋める。画像も含めて「- 見る所と要点: 」と同じ1行に書く。下の行へ字下げした続きは、条件の文に読む）。`,
     f.dead && f.open && `親 #${f.parent.number} が閉じたので、見送りで閉じます。`,
   ].filter(Boolean).join("\n\n");
   return text && text !== f.comments.at(-1) ? text : null;
 }
 
-const unboundText = (names) => `本文の ${names.join("・")} が行き先を名指していない`;
-const hollowText = (conds) => `完了の条件 ${conds.map((c) => `「${c.text.slice(0, 20)}」`).join("・")} の見る所と要点に、埋めていない印が残る`;
+export const unboundText = (names) => `本文の ${names.join("・")} が行き先を名指していない`;
+export const hollowText = (conds) => `完了の条件 ${conds.map((c) => `「${c.text.slice(0, 20)}」`).join("・")} の見る所と要点が無いか、埋めていない印が残る`;
 
 // 入口で採否を問う issue: Claude が起こした issue は、例外なく問う。Claude の裁量（分けるか・分割元を付けるか・開発機で持つか）では外れない。
 // 外れるのは、親か分割元でユーザーが「分割」の問いに続けると答え、その問いに並べた題名で起こした子・切り出し（splitApproved）と、
@@ -123,9 +141,12 @@ function status(f, config) {
   // 子は、親の要望が満たされた・やめたら、要らない。持っている実行も取り消す。
   if (f.dead) return { status: "完了", closeAs: "NOT_PLANNED", cancel: f.runs.map((r) => r.id) };
   // 約束が全部果たされたら、どの時点でも完了（PR・前提・子・担当の実行・マージの検査に関係なく）。ユーザーが置いた保留と、Claude がまだ読んで
-  // いないユーザーの文（答えの文・コメント）は待つ。動いている担当の実行は要らないので取り消す。本文の「やること」の項目か
+  // いないユーザーの文（答えの文・コメント）は待つ。動いている担当の実行は要らないので取り消す。ただし最後のチェックを Claude が書いたなら、
+  // 書いたのは動いている担当自身で、終わりの後始末（手番の記録と終わりのコメント）を残すために取り消さない。本文の「やること」の項目か
   // 「ユーザーの言葉」の行に行き先を名指していないものが残る間は、手を付けずに残った項目・言葉が消えないよう閉じない（下の rows で実装担当へ渡す）。
-  if (!f.remaining.length && !f.unbound.length && f.status !== "保留" && !f.unread) return { status: "完了", closeAs: "COMPLETED", cancel: f.runs.map((r) => r.id) };
+  if (!f.remaining.length && !f.unbound.length && f.status !== "保留" && !f.unread) {
+    return { status: "完了", closeAs: "COMPLETED", cancel: f.editedByClaude ? [] : f.runs.map((r) => r.id) };
+  }
   // 持たれている間は決め直さない。ユーザーが保留へ置いたら、持っている実行を取り消す。1つのタスクを触るのは1者だけなので、同じ issue の実行が
   // 2本以上あれば（振り出した直後で一覧にまだ出ていない間に、もう一度振り出した等）、いちばん古いものを残してほかを取り消す。
   if (f.runs.length) return f.status === "保留" ? { status: "保留", cancel: f.runs.map((r) => r.id) }
@@ -164,7 +185,7 @@ const table = (f) => {
 };
 function rows(f) {
   // 約束が全部果たされても閉じなかった（行き先の無い項目か言葉が残る）なら、行き先を書くのは実装担当。
-  if (!f.remaining.length) return { status: "実装" };
+  if (!f.remaining.length) return { status: "実装", unbound: f.unbound };
   const pr = f.pr;
   if (pr) {
     // 検証担当の差し戻しと、master とのぶつかり（取り込むのは実装担当。検証担当はマージの手前で当たって差し戻すだけになる）。
@@ -179,10 +200,12 @@ function rows(f) {
   // 落ちた理由がこの変更の誤りかをゲートは見分けられず、この issue の担当にはできることが無いことが多い（原則9）。
   const deploy = need(f, "deploy");
   if (deploy && !deploy.passed) return { status: "検査" };
-  // 見る所と要点に埋めていない印が残る条件は、ユーザーが本文を開かずに答えられないので問わず、埋めるのは実装担当。
+  // 見る所と要点に埋めていない印が残る条件は、ユーザーが本文を開かずに答えられないので問わず、埋めるのは実装担当。行き先の無い項目か
+  // 言葉が残る間も、全部に YES と答えても閉じないので問わず、行き先を書くのは実装担当。
   // 開発機で持っている間（ラベル「開発機で作業中」）は、結果を issue に書いてラベルを外すまで問わない。
   if (f.remaining.every((c) => c.verify === "ユーザー")) {
     if (f.dev) return { status: "実装" };
+    if (f.unbound.length) return { status: "実装", unbound: f.unbound };
     const hollow = f.remaining.filter(unfilled);
     return hollow.length ? { status: "実装", hollow } : { status: "回答", ask: "確かめ" };
   }

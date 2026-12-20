@@ -2,7 +2,7 @@
 
 import { useState, type PointerEvent } from "react";
 
-import { reorderedIndex } from "@/features/route/useGenerationConditions";
+import { reorderedIndex } from "@/features/route/usePointPlacement";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
 /** 押さえている行（何番目か・押さえた指・押さえた所からの縦の動き・押さえた時の各行の縦の中ほど・ほかの行が空ける幅）。 */

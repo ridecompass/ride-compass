@@ -6,168 +6,143 @@ import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosur
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Badge } from "@/components/ui/Badge/Badge";
-import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
-import { LockedIcon } from "@/components/ui/icons/lucideIcons";
-import { Dot } from "@/components/ui/Dot/Dot";
-import { MarkLegend, MarkLegendItem } from "@/components/ui/MarkLegend/MarkLegend";
-import { textVariants } from "@/components/ui/Text/Text";
+import { Button } from "@/components/ui/Button/Button";
+import { Toggle } from "@/components/ui/Toggle/Toggle";
+import { List } from "@/components/ui/List/List";
+import { groupRuns } from "@/lib/groupRuns";
 import {
   avoidanceLevelOf,
-  isPainted,
+  avoidanceSections,
+  STANDARD_ROAD_AVOIDANCE,
   type AvoidanceLevel,
   type AvoidanceRow,
-  type RoadTabMap,
 } from "@/lib/roadAvoidance";
-import { translate } from "@/i18n/config";
-import { cn } from "@/lib/cn";
-import LevelScale from "./LevelScale";
+import LevelRow, { type ScaleLevel } from "./LevelRow";
 import type { RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
-// 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選び、
-// 選べない行（自転車が通れない道）は既定の段に固定して出す。行は画面の設定が配る見出しごとにまとめる。行・段の名前（倍率）と色は画面の
-// 設定が配る。並びの上の
-// 「地図で見る」は、このタブを出している間に段を地図の道に塗るかを選ぶ。
+// 「ルート設定」区分の「道路」タブ。道の区分の行ごとに、避け方の段を目盛りで選ぶ。行は画面の設定が配る見出しごとにまとめ、
+// 見出しの中は行の小見出しで分け、選べない行（自転車が通れない道）は目盛りを並べず名前だけを並べる。行・見出し・小見出し・段の名前と
+// 色は画面の設定が配る。
+
+/** 避け方を地図の道の色で表示する切り替え。 */
+export interface OnMapToggle {
+  pressed: boolean;
+  onPressedChange: (pressed: boolean) => void;
+}
 
 interface HardFilterPanelProps {
-  /** 行（選べない行を含む）・段と、行をまとめる見出し（画面の設定が配る。届くまでは行も段も無い）。 */
+  /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
   avoidance: RoadAvoidanceView;
-  /** 選んだ段（選んでいない行は無い）。 */
+  /** 選んだ避け方（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
-  /** 「地図で見る」（このタブを出している間、段を地図の道に塗るか）と、塗れない理由。地図の無い所（管理画面のひな形の編集）では
-   * 渡さず、「地図で見る」を出さない。 */
-  roadTabMap?: RoadTabMap;
+  /** 避け方を地図の道の色で表示するか。地図の無い所（管理画面のひな形の編集）では渡さず、切り替えを出さない。 */
+  onMap?: OnMapToggle;
 }
 
 export default function HardFilterPanel({
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
-  roadTabMap,
+  onMap,
 }: HardFilterPanelProps) {
   const t = useTranslations();
   const { levels } = avoidance;
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
-  // 行を見出しごとにまとめる（並びは見出しの並び、その中は行の並び）。
-  const sections = avoidance.sections
-    .map((section) => ({
-      ...section,
-      rows: avoidance.rows.filter((row) => row.heading === section.key),
-    }))
-    .filter(({ rows }) => rows.length > 0);
+  const sections = avoidanceSections(avoidance);
+  const customized = (row: AvoidanceRow) => row.selectable && levelOf(row) !== row.default;
+  const standard = !avoidance.rows.some(customized);
   return (
     <div className="flex flex-col">
-      {/* 「地図で見る」と段の凡例を1行に並べ、収まらない幅でだけ凡例を折り返す。 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
-        {roadTabMap !== undefined && (
-          <label
-            className="flex items-center gap-1.5 text-[length:var(--font-size-sm)]"
-            data-usage={t("route.hardFilter.mapUsage")}
-          >
-            <Checkbox
-              checked={roadTabMap.on}
-              onCheckedChange={roadTabMap.onChange}
-              aria-label={t("route.hardFilter.map")}
-            />
-            {t("route.hardFilter.map")}
-          </label>
-        )}
-        {/* 地図の色が段のどれかを、行と見出しに出る段の名前（倍率）だけで見せる。段の向きの名前は読み上げにだけ渡す。 */}
-        <MarkLegend role="group" aria-label={t("route.hardFilter.legend")}>
-          {levels.filter(isPainted).map(({ key, name, label, color }) => (
-            <MarkLegendItem key={key}>
-              <Dot tone="none" style={{ backgroundColor: color }} />
-              <span className="sr-only">{name}</span>
-              <span className="tabular-nums">{label}</span>
-            </MarkLegendItem>
-          ))}
-        </MarkLegend>
-      </div>
-      {roadTabMap !== undefined && roadTabMap.notice !== null && (
-        <p className={cn(textVariants({ variant: "note" }), "pb-1")} role="status">
-          {roadTabMap.notice}
-        </p>
+      {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、先頭に地図に表示する切り替えを置く。 */}
+      {onMap !== undefined && (
+        <Toggle
+          usage={t("route.hardFilter.showOnMapUsage")}
+          variant="outline"
+          className="self-end"
+          pressed={onMap.pressed}
+          onClick={() => onMap.onPressedChange(!onMap.pressed)}
+        >
+          {t("route.hardFilter.showOnMap")}
+        </Toggle>
       )}
       {sections.map(({ key, label, rows }) => {
-        const selectable = rows.filter((row) => row.selectable);
-        const changed = selectable.filter((row) => levelOf(row) !== row.default).length;
+        const changed = rows.filter(customized).length;
         return (
           <Disclosure
             key={key}
-            className="border-t border-[var(--color-border-muted)] py-0.5"
-            triggerClassName="group flex items-center gap-1.5 py-1 text-[length:var(--font-size-sm)] font-semibold"
-            bodyClassName="flex flex-col gap-1 pb-1.5"
+            className="py-0.5 border-t border-border"
+            triggerClassName="text-body group flex items-center gap-2 py-1 font-bold"
+            bodyClassName="pb-1.5 pl-name"
             usage={t("route.hardFilter.sectionUsage")}
             summary={
               <>
-                <DisclosureChevron />
+                <span className="inline-flex w-mark flex-none justify-center">
+                  <DisclosureChevron />
+                </span>
                 <span>{label}</span>
                 {changed > 0 && (
                   <Badge variant="outline">{t("route.hardFilter.changed", { count: String(changed) })}</Badge>
                 )}
-                <span className="ml-auto truncate font-normal text-[var(--color-muted)]">
-                  {avoidedSummary(levels, selectable.map(levelOf))}
-                </span>
               </>
             }
           >
-            {rows.map((row) =>
-              row.selectable ? (
-                <AvoidanceLevelRow
-                  key={row.key}
-                  label={row.label}
-                  description={row.description}
-                  levels={levels}
-                  level={levelOf(row)}
-                  customized={levelOf(row) !== row.default}
-                  onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
-                />
-              ) : (
-                <FixedRow key={row.key} row={row} levels={levels} />
-              ),
-            )}
+            {groupRuns(rows, (row) => row.group).map((run, index) => (
+              <section key={`${index}:${run.group}`}>
+                {run.group !== null && <h4 className="text-caption pt-1.5 font-bold text-muted">{run.group}</h4>}
+                <List textRows={!run.items.some((row) => row.selectable)}>
+                  {run.items.map((row) =>
+                    row.selectable ? (
+                      <li key={row.key}>
+                        <AvoidanceLevelRow
+                          label={row.label}
+                          description={row.description}
+                          levels={levels}
+                          level={levelOf(row)}
+                          onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                        />
+                      </li>
+                    ) : (
+                      // 選べない行は、いつも既定の段で除くので、目盛りを並べず名前だけを置く。
+                      <li key={row.key} className="flex min-h-6 items-center">
+                        <RowName label={row.label} description={row.description} />
+                      </li>
+                    ),
+                  )}
+                </List>
+              </section>
+            ))}
           </Disclosure>
         );
       })}
+      {/* 負荷のタブと同じ形で、末尾に「標準に戻す」を置く（見出しの行は持たない）。 */}
+      <Button
+        usage={t("route.hardFilter.resetUsage")}
+        variant="text"
+        size="sm"
+        className="self-end"
+        disabled={standard}
+        onClick={() => onRoadAvoidanceChange(STANDARD_ROAD_AVOIDANCE)}
+      >
+        {t("route.settings.reset")}
+      </Button>
     </div>
   );
 }
 
-// 選べない行（0次ハードフィルタ）。いつも既定の段で、段を選ぶ目盛りの代わりに錠の印と段の名前を出す。
-function FixedRow({ row, levels }: { row: AvoidanceRow; levels: RoadAvoidanceView["levels"] }) {
+/** 行の名前。言葉の切れ目で折り返し、押すと説明の小窓を開く。 */
+function RowName({ label, description }: { label: string; description: string }) {
   const t = useTranslations();
   return (
-    <div className="flex items-center justify-between gap-2">
-      <InfoPopover
-        label={row.label}
-        labelClassName="text-[length:var(--font-size-sm)]"
-        triggerAriaLabel={t("common.infoOf", { name: row.label })}
-      >
-        <GuideText text={row.description} />
-      </InfoPopover>
-      <span
-        role="img"
-        aria-label={t("route.hardFilter.fixed", { label: row.label })}
-        data-usage={t("route.hardFilter.fixedUsage")}
-        className="flex flex-shrink-0 items-center gap-1 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
-      >
-        <LockedIcon size={14} />
-        <span aria-hidden="true">{levels.find(({ key }) => key === row.default)?.label}</span>
-      </span>
-    </div>
+    <InfoPopover
+      label={<GuideText text={label} />}
+      labelClassName="text-body"
+      triggerAriaLabel={t("common.infoOf", { name: label })}
+    >
+      <GuideText text={description} />
+    </InfoPopover>
   );
-}
-
-// 畳んだ見出しに、地図に塗る段を選んだ行の数を段ごとに出す（開かずに何を好み・避けているかが分かる）。段の名前は倍率の数字
-// なので、行の数には「件」を付けて見分ける。
-function avoidedSummary(levels: RoadAvoidanceView["levels"], rowLevels: readonly AvoidanceLevel[]): string {
-  return levels
-    .filter(isPainted)
-    .map(({ key: level, label }) => ({ label, count: rowLevels.filter((rowLevel) => rowLevel === level).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ label, count }) => translate("route.hardFilter.summaryItem", { label, count: String(count) }))
-    .join(translate("common.listSeparator"));
 }
 
 function AvoidanceLevelRow({
@@ -175,38 +150,33 @@ function AvoidanceLevelRow({
   description,
   levels,
   level,
-  customized,
   onLevelChange,
 }: {
   label: string;
   description: string;
   levels: RoadAvoidanceView["levels"];
   level: AvoidanceLevel;
-  customized: boolean;
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {
   // 左端の段が色を持てば、指定なしの段（長い目盛り。色の無い段）より左に好む側の段がある。
   const t = useTranslations();
   const prefers = levels[0]?.color != null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-customized={customized}>
-      <InfoPopover
-        label={label}
-        labelClassName={cn("text-[length:var(--font-size-sm)]", customized && "font-semibold")}
-        triggerAriaLabel={t("common.infoOf", { name: label })}
-      >
-        <GuideText text={description} />
-      </InfoPopover>
-      <LevelScale
-        aria-label={t("route.hardFilter.scale", { label })}
-        usage={t("route.hardFilter.scaleUsage", {
-          wording: routeGenerateConfig.avoidance_multiplier_wording,
-          prefers: String(prefers),
-        })}
-        levels={levels}
-        value={level}
-        onChange={onLevelChange}
-      />
-    </div>
+    <LevelRow
+      name={<RowName label={label} description={description} />}
+      aria-label={t("route.hardFilter.scale", { label })}
+      usage={t("route.hardFilter.scaleUsage", {
+        wording: routeGenerateConfig.avoidance_multiplier_wording,
+        prefers: String(prefers),
+      })}
+      levels={levels.map(scaleLevel)}
+      value={level}
+      onChange={onLevelChange}
+    />
   );
+}
+
+/** 段を目盛りの段にする（目盛りと2段目に出す名前は段の名前）。 */
+function scaleLevel({ key, name, color }: RoadAvoidanceView["levels"][number]): ScaleLevel<AvoidanceLevel> {
+  return { key, label: name, color };
 }

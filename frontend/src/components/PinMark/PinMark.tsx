@@ -1,3 +1,5 @@
+import { translate } from "@/i18n/config";
+import type { CSSProperties } from "react";
 import { GoalFlagIcon, StartFlagIcon } from "@/components/ui/icons/icons";
 import palette from "@/types/generated/palette.json";
 import type { PinRole } from "@/types/route";
@@ -26,17 +28,17 @@ export function originMarkColor(located: boolean): string {
 
 /** 地点の呼び名（地図のピンの読み上げ名・地点の一覧の行と小窓の見出し）。経由地は訪問の順の番号を添える（「経由地2」）。 */
 export function pinMarkName(role: PinRole, label?: string): string {
-  if (role === "origin") return "出発地";
-  if (role === "destination") return "目的地";
-  return `経由地${label ?? ""}`;
+  if (role === "origin") return translate("common.pin.origin");
+  if (role === "destination") return translate("common.pin.destination");
+  return translate("common.pin.waypoint", { label: label ?? "" });
 }
 
 interface PinMarkProps {
   role: PinRole;
   /** 経由地の中に出す番号（地図もパネルも訪問の順）。 */
   label?: string;
-  /** 記号の大きさ（px）。 */
-  size: number;
+  /** 記号の大きさ。数は px、文字は CSS の長さ。 */
+  size: number | string;
   /** 出発地の記号の色（位置が取れていない間の灰色を渡す）。ほかの役割は役割の色。 */
   originColor?: string;
 }
@@ -44,18 +46,14 @@ interface PinMarkProps {
 /** 印の中身（丸の中の記号）。パネルの地点と、地図のピン（Markerの要素へportalで差し込む）が使う。 */
 export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin }: PinMarkProps) {
   const color = role === "origin" ? originColor : PIN_MARK_COLOR[role];
+  const length = typeof size === "number" ? `${size}px` : size;
   return (
+    // 印の大きさは印が持つ（押せる所の中でも、記号を字の大きさに合わせる土台に従わない）。
     <span
-      className="inline-flex items-center justify-center leading-none font-bold"
-      style={{ color, fontSize: `${Math.round(size * 0.8)}px` }}
+      className="inline-flex items-center justify-center leading-none font-bold [&_svg]:size-(--pin-size)!"
+      style={{ color, fontSize: `round(calc(${length} * 0.8), 1px)`, "--pin-size": length } as CSSProperties}
     >
-      {role === "origin" ? (
-        <StartFlagIcon size={size} />
-      ) : role === "destination" ? (
-        <GoalFlagIcon size={size} />
-      ) : (
-        label
-      )}
+      {role === "origin" ? <StartFlagIcon /> : role === "destination" ? <GoalFlagIcon /> : label}
     </span>
   );
 }

@@ -7,6 +7,7 @@
  * ここで見ないもの: 時刻一覧の行の読み方・段のつなぎ方・コマの規則（`jmaDelivery.test.ts`・`weatherSources.test.ts`）、
  * タイルの失敗の記録（`jmaTileProtocol.test.ts`）とコマの突き合わせ（`dynamicWeather.test.ts`）。
  */
+import { translate } from "@/i18n/config";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -283,7 +284,10 @@ describe("useDynamicWeatherLayers", () => {
     expect(result.current.dynamicWeatherNotices.windVector).toBeUndefined();
 
     rerender({ at: new Date("2026-10-07T04:00:00Z") });
-    expect(result.current.dynamicWeatherNotices.windVector).toMatch(/^10\/7 13:00から先の.+は、前の予報の値です。$/);
+    // 何の値かは出している層の名前で変わるので、その所だけを除いて比べる。
+    const [head, tail] = translate("common.previousRun.of", { from: "10/7 13:00", what: "\n" }).split("\n");
+    const notice = result.current.dynamicWeatherNotices.windVector ?? "";
+    expect([notice.startsWith(head), notice.endsWith(tail)]).toEqual([true, true]);
   });
 
   it("表示範囲が少し動くだけなら格子点を取り直さず、矢印を描き直さない。大きく動けば取り直す", async () => {

@@ -1,5 +1,28 @@
 import { expect, test, type Page } from "@playwright/test";
-import { KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
+import { translate } from "@/i18n/config";
+import {
+  chooseShape,
+  expandMobileSheet,
+  KEYBOARD_HEIGHT,
+  openMapApp,
+  openMobileApp,
+  openMobileSheet,
+  answerPlaceSearch,
+  choosePlace,
+  doneJobFixture,
+  MOBILE_VIEWPORT,
+  OJI_CANDIDATE,
+  routeGenerateResponseFixture,
+  setDistance,
+} from "./fixtures";
+
+const DESTINATION = translate("common.pin.destination");
+/** 目的地の行のボタンの名前（`name`は置いた地点の名前）。 */
+const destinationRow = (name: string) => translate("route.pointRow.name", { title: DESTINATION, name });
+const UNSET_ROW = destinationRow(translate("route.points.unset"));
+const SEARCH_BOX = translate("route.search.input", { title: DESTINATION });
+const SEARCH_DIALOG = translate("route.search.find", { title: DESTINATION });
+const SEARCH_RESULTS = translate("route.search.candidates");
 
 // 地点を探して置く操作の、実ブラウザでしか出ない挙動（パターン4 観点1・2）。
 
@@ -7,30 +30,15 @@ import { KEYBOARD_HEIGHT, openMapApp, openMobileApp, openMobileSheet } from "./f
 // 単体テストの代役地図はピンの位置もドラッグも持たないため、ここで見る。置いた・動かした位置は、生成の要求に載る目的地で読む
 // ——画面の印とは別の出口で確かめる。
 test("目的地を探して置いた地点は地図のその位置にピンが立ち、ピンを動かすと目的地が動く", async ({ page }) => {
-  const candidate = {
-    kind: "address",
-    level: "aza",
-    name: "東京都北区王子一丁目",
-    area: null,
-    latitude: 35.7536,
-    longitude: 139.7378,
-  };
-  await openMapApp(page, {
-    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates: [candidate] } })),
-  });
+  await openMapApp(page, { routes: answerPlaceSearch([OJI_CANDIDATE]) });
 
-  await page.getByRole("radio", { name: "目的地" }).click();
-  await page.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設で探す" });
-  await searchBox.fill("王子");
-  await searchBox.press("Enter");
-  await page
-    .getByRole("list", { name: "地点の候補" })
-    .getByRole("button", { name: /^東京都北区王子一丁目/ })
-    .click();
+  await chooseShape(page, "destination");
+  await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
+  const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
+  await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
   // ピンの位置（印の要素の中心）が、地図がその地点を描く位置にある。寄せる動きが終わるまで待つ。
-  const pin = page.getByRole("img", { name: "目的地", exact: true });
+  const pin = page.getByRole("img", { name: DESTINATION, exact: true });
   const offset = async () => {
     const box = (await pin.boundingBox())!;
     const at = await page.evaluate(
@@ -40,7 +48,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
         const canvas = map.getCanvas().getBoundingClientRect();
         return { x: canvas.left + projected.x, y: canvas.top + projected.y, moving: map.isMoving() };
       },
-      [candidate.longitude, candidate.latitude],
+      [OJI_CANDIDATE.longitude, OJI_CANDIDATE.latitude],
     );
     return at.moving ? Infinity : Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y);
   };
@@ -62,31 +70,32 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
   await page.mouse.up();
 
   const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/routes/generate"));
-  await page.getByRole("button", { name: "ルート生成" }).click();
+  await page.getByRole("button", { name: translate("route.generate.name") }).click();
   const { destination } = (await request).postDataJSON() as { destination: { latitude: number; longitude: number } };
   // 動かした量に比べて十分小さい差なら、落とした先に動いている。
   const distance = (a: typeof target, b: typeof target) =>
     Math.hypot(a.latitude - b.latitude, a.longitude - b.longitude);
-  expect(distance(destination, target)).toBeLessThan(distance(candidate, target) / 20);
+  expect(distance(destination, target)).toBeLessThan(distance(OJI_CANDIDATE, target) / 20);
 });
 
-// 地点を探す小窓を開いている間は、外の押下をブラウザの当たり判定で止める（地図の canvas に押下が届かない）。単体テストの代役の地図は
-// 当たり判定を持たないので、ここで見る。
-test("小窓を開いたまま地図を押すと小窓を閉じるだけで地点を置かず、閉じてから押すと置く", async ({ page }) => {
+// 地点を探す小窓を開いている間の外の押下は、閉じるだけで地図に届かない。実ブラウザの MapLibre が DOM の押しから地図の押しを作る所まで
+// 止まることを、ここで見る。
+test("探す小窓を開いたまま地図を押すと小窓を閉じるだけで、閉じてから押すと地点の小窓を開く", async ({ page }) => {
   await openMapApp(page);
-  await page.getByRole("radio", { name: "目的地" }).click();
-  await page.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "目的地を探す" });
+  await chooseShape(page, "destination");
+  await page.getByRole("button", { name: UNSET_ROW, exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: SEARCH_DIALOG });
   await expect(dialog).toBeVisible();
   const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
   const at = { x: canvas.x + canvas.width * 0.75, y: canvas.y + canvas.height / 2 };
 
+  const spot = page.locator(".maplibregl-popup");
   await page.mouse.click(at.x, at.y);
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "目的地 未設定", exact: true })).toBeVisible();
+  await expect(spot).toHaveCount(0);
 
   await page.mouse.click(at.x, at.y);
-  await expect(page.getByRole("button", { name: "目的地 地図で選んだ地点", exact: true })).toBeVisible();
+  await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
 });
 
 /**
@@ -103,13 +112,13 @@ async function showKeyboard(page: Page): Promise<number> {
   }, KEYBOARD_HEIGHT);
 }
 
-// 狭い画面では、行を押して開く小窓は欄へ移り（キーボードを出す）、はじめからキーボードのすぐ上に開いて、打っても下端が動かず、候補は
-// 欄の下からキーボードの上までの中で送る。候補が多くてもキーボードに覆われずに末尾まで押せて、押した候補が目的地になることを実ブラウザの
-// 寸法で見る（単体テストはレイアウトの実寸を持たない）。
+// 狭い画面では、行を押すと検索を画面いっぱいに開き（条件の板と重ねない）、欄へ移ってキーボードを出す。画面はキーボードの上までの
+// 見える範囲いっぱいで、欄は頭にあり、候補は欄の下からキーボードの上までの中で送る。候補が多くてもキーボードに覆われずに末尾まで押せて、
+// 押した候補が目的地になることを実ブラウザの寸法で見る（単体テストはレイアウトの実寸を持たない）。
 test("モバイル: 目的地を打つと候補をキーボードに隠れずに選べ、選ぶと地点の行にその名前が出る", async ({ page }) => {
   const candidates = Array.from({ length: 30 }, (_, index) => ({
-    kind: "facility",
-    level: "point",
+    kind: "facility" as const,
+    level: "point" as const,
     name: `浅草寺${index + 1}`,
     area: "台東区浅草二丁目",
     latitude: 35.7148 + index * 0.001,
@@ -118,27 +127,27 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   // 末尾の候補を選ぶ（候補が多いと、隠れうるのは末尾の側）。
   const candidate = candidates[candidates.length - 1];
   await openMobileApp(page, {
-    routes: (p) => p.route("**/api/place-search*", (route) => route.fulfill({ json: { candidates } })),
+    routes: answerPlaceSearch(candidates),
   });
-  const settings = await openMobileSheet(page, "ルート設定");
-  await settings.getByRole("radio", { name: "目的地" }).click();
-  await settings.getByRole("button", { name: "目的地 未設定", exact: true }).click();
-  const searchBox = page.getByRole("searchbox", { name: "目的地を住所・施設で探す" });
+  const settings = await openMobileSheet(page, "settings");
+  await chooseShape(settings, "destination");
+  await expandMobileSheet(settings);
+  await settings.getByRole("button", { name: UNSET_ROW, exact: true }).click();
+  const searchBox = page.getByRole("searchbox", { name: SEARCH_BOX });
   await expect(searchBox).toBeFocused();
   const keyboardTop = await showKeyboard(page);
-  const popup = page.getByRole("dialog", { name: "目的地を探す" });
-  // 小窓の下端が、キーボードの上端のすぐ上（目印からの間の分だけ上）にある。
-  const expectJustAboveKeyboard = () =>
+  const screen = page.getByRole("dialog", { name: SEARCH_DIALOG });
+  // 画面は、キーボードの上までの見える範囲いっぱいに開く（条件の板は覆われて見えない）。
+  const expectFillsAboveKeyboard = () =>
     expect(async () => {
-      const popupBox = (await popup.boundingBox())!;
-      expect(popupBox.y + popupBox.height).toBeLessThanOrEqual(keyboardTop);
-      expect(popupBox.y + popupBox.height).toBeGreaterThan(keyboardTop - 16);
+      const screenBox = (await screen.boundingBox())!;
+      expect(screenBox).toEqual({ x: 0, y: 0, width: page.viewportSize()!.width, height: keyboardTop });
     }).toPass();
-  await expectJustAboveKeyboard();
+  await expectFillsAboveKeyboard();
   await searchBox.fill("浅草寺");
-  const list = page.getByRole("list", { name: "地点の候補" });
+  const list = page.getByRole("list", { name: SEARCH_RESULTS });
   await expect(list).toBeVisible();
-  await expectJustAboveKeyboard();
+  await expectFillsAboveKeyboard();
   const box = (await searchBox.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(keyboardTop);
@@ -150,22 +159,23 @@ test("モバイル: 目的地を打つと候補をキーボードに隠れずに
   expect(choiceBox.y + choiceBox.height).toBeLessThanOrEqual(keyboardTop);
   await choice.click();
 
-  await expect(settings.getByRole("button", { name: `目的地 ${candidate.name}`, exact: true })).toBeVisible();
+  await expect(settings.getByRole("button", { name: destinationRow(candidate.name), exact: true })).toBeVisible();
 });
 
-// 小窓を開いている間のブラウザの「戻る」は、アプリから離れずに小窓だけを閉じ、ルート設定のシートに戻る。閉じたあと（「戻る」でも ✕ でも）の「戻る」は
+// 小窓を開いている間のブラウザの「戻る」は、アプリから離れずに小窓だけを閉じ、ルート設定の板に戻る。閉じたあと（「戻る」でも ✕ でも）の「戻る」は
 // 履歴に余分な項目を残さず、アプリの前の頁へ戻る。履歴の項目の積み・戻しは実ブラウザの履歴でしか見えないので、ここで見る。
-test("モバイル: 小窓を開いている間の「戻る」は小窓だけを閉じてシートに戻り、閉じたあとの「戻る」はアプリから離れる", async ({
+test("モバイル: 小窓を開いている間の「戻る」は小窓だけを閉じて板に戻り、閉じたあとの「戻る」はアプリから離れる", async ({
   page,
 }) => {
   // アプリの前の頁を作る（離れたことを URL で読む）。
   await page.goto("about:blank");
   await openMobileApp(page);
   const appUrl = page.url();
-  const settings = await openMobileSheet(page, "ルート設定");
-  await settings.getByRole("radio", { name: "目的地" }).click();
-  const searchButton = settings.getByRole("button", { name: "目的地 未設定", exact: true });
-  const closeButton = page.getByRole("button", { name: "検索を閉じる" });
+  const settings = await openMobileSheet(page, "settings");
+  await chooseShape(settings, "destination");
+  await expandMobileSheet(settings);
+  const searchButton = settings.getByRole("button", { name: UNSET_ROW, exact: true });
+  const closeButton = page.getByRole("button", { name: translate("route.search.close") });
 
   await searchButton.click();
   await expect(closeButton).toBeVisible();
@@ -180,3 +190,64 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await page.goBack();
   await expect(page).toHaveURL("about:blank");
 });
+
+// 観点1（押せる）: 生成を待つ間に開いた地点の検索（スマホは全面の画面、PC は小窓）があっても、押した「生成」の結果の窓は
+// その前に出て、閉じられる。閉じたあとも、地点の検索は開いたまま残る。
+for (const [layout, viewport] of [
+  ["スマホ", MOBILE_VIEWPORT],
+  ["PC", null],
+] as const) {
+  test(`${layout}: 生成を待つ間に地点の検索を開いても、候補0件の理由の窓がその前に出て閉じられる`, async ({ page }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    let releaseJob: () => void = () => {};
+    const jobReleased = new Promise<void>((resolve) => {
+      releaseJob = resolve;
+    });
+    await openMapApp(page, {
+      routes: (page) =>
+        page.route("**/api/routes/generate/*", async (route) => {
+          await jobReleased;
+          await route.fulfill({
+            json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [], no_candidates_reason: "候補なし" }),
+          });
+        }),
+    });
+    const sheet = await openMobileSheet(page, "settings");
+    await setDistance(sheet, 20);
+    await sheet.getByRole("button", { name: translate("route.generate.name") }).click();
+    const origin = translate("common.pin.origin");
+    await sheet
+      .getByRole("button", { name: new RegExp(`^${translate("route.pointRow.name", { title: origin, name: "" })}`) })
+      .click();
+    const searchBox = page.getByRole("searchbox", { name: translate("route.search.input", { title: origin }) });
+    await searchBox.fill("浅草");
+    // 窓が開くと後ろは読み上げの木から外れて役割で引けないので、開く前に要素をつかんでおく。
+    const searchInput = (await searchBox.elementHandle())!;
+
+    releaseJob();
+    const notice = page.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });
+    const close = notice.getByRole("button", { name: translate("common.close") });
+    await expect(close).toBeVisible();
+    const onTop = await close.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return hit !== null && el.contains(hit);
+    });
+    expect(onTop).toBe(true);
+    // 窓が開いている間は後ろの当たり判定が切られ（`pointer-events: none`）、重ならない所の小窓は当たり判定では見えないので、
+    // 描く順で比べる。body の直下へ出た層どうしは、計算後の`z-index`、同じなら並びの後ろが前に描かれる。
+    const drawOrder = (el: Element) => {
+      let layer = el;
+      while (layer.parentElement !== document.body) layer = layer.parentElement!;
+      return [Number(getComputedStyle(layer).zIndex) || 0, [...document.body.children].indexOf(layer)];
+    };
+    const [noticeOrder, searchOrder] = await Promise.all([notice.evaluate(drawOrder), searchInput.evaluate(drawOrder)]);
+    expect(
+      noticeOrder[0] > searchOrder[0] || (noticeOrder[0] === searchOrder[0] && noticeOrder[1] > searchOrder[1]),
+    ).toBe(true);
+
+    await close.click();
+    await expect(notice).toBeHidden();
+    await expect(searchBox).toHaveValue("浅草");
+  });
+}

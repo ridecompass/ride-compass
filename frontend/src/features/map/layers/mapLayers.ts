@@ -1,4 +1,4 @@
-// 地図レイヤーのカタログ。地図のチップとその▶パネルがこの並びを列挙して描く。種別・情報源・性質・既定の表示・名前・
+// 地図レイヤーのカタログ。地図のチップとその▾パネルがこの並びを列挙して描く。種別・情報源・性質・既定の表示・名前・
 // 説明は源泉（backendの`domain/map_display.py`と、道の線の層は画面の設定の`road_classes.map_layers`）が宣言し、ここは
 // アイコンと表示専用の凡例（`layers/readOnlyLegends.ts`）だけを足す。
 // 地図に描く宣言（`scene/groups/`、絞り込める凡例は`scene/legends.ts`）は別に要る——書き忘れるとチップはONになり
@@ -8,14 +8,14 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { MAP_LAYER_ICONS, roadLayerIcon, type StaticMapLayerId } from "@/components/ui/icons/mapLayerIcons";
 import type { MapCatalog } from "@/features/map/mapCatalog";
-import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
+import { translate } from "@/i18n/config";
 import { READ_ONLY_LEGENDS, type ReadOnlyLegendBlock } from "./readOnlyLegends";
 import { coverageYearsLabel, fillLayerText } from "./layerText";
 
 /** 地図に載るものの名前。静的な一覧は源泉が持ち、道の線の層（鍵は層のデータが決める）とレンズの層は実行時に決まる。 */
 export type MapLayerId = StaticMapLayerId | string;
 
-// 地域に固定のレイヤーの中分類（▶パネルの見出し）。ルートは持たない。
+// 地域に固定のレイヤーの中分類（▾パネルの見出し）。ルートは持たない。
 export type MapLayerCategory = (typeof mapDisplay.layerCategories)[number]["key"];
 
 export const MAP_LAYER_CATEGORY_ORDER: readonly MapLayerCategory[] = mapDisplay.layerCategories.map(
@@ -32,7 +32,7 @@ export type MapLayerDataSource = (typeof mapDisplay.layerDataSources)[number]["k
 /** 地図のチップの最上位のグループ（何についての情報か。例: 道路・環境・スポット）。レンズの層はどれにも属さない。 */
 export type MapOverlayGroup = (typeof mapDisplay.overlayGroups)[number]["key"];
 
-/** 群ごとに、「表示」の一覧へ並びの先頭から最初に並べる項目の数。 */
+/** 群ごとに、「地図に表示する情報」の一覧へ並びの先頭から最初に並べる項目の数。 */
 export const MAP_OVERLAY_GROUP_INITIAL_ITEMS: Readonly<Record<string, number>> = Object.fromEntries(
   mapDisplay.overlayGroups.map((group) => [group.key, group.initialItems]),
 );
@@ -63,7 +63,7 @@ export interface ChipLayerDescriptor {
   icon: MapIconComponent;
   /** 省略できない（書き忘れたレイヤーは取得状態を持たず、チップの状態の印が出ない）。 */
   dataSource: MapLayerDataSource;
-  /** ▶を開いたときの表示専用の凡例。無いレイヤーは絞り込める凡例か、画面の状態から組む凡例を持つ。 */
+  /** ▾を開いたときの表示専用の凡例。無いレイヤーは絞り込める凡例か、画面の状態から組む凡例を持つ。 */
   readOnlyLegend?: readonly ReadOnlyLegendBlock[];
   lensLayer?: never;
   /** 中分類（グループの判定・グループ内の並び・小見出し）。ルートは持たない。 */
@@ -108,11 +108,9 @@ function declaredLayer(spec: {
 
 /** レンズの層が描き始める縮尺（源泉の宣言。押した所の道と同じ縮尺）。 */
 export const LENS_LAYER_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.dedicated).minZoom;
-/** 道の線の層（道路タブの段も同じ路面タイルを塗る）が描き始める縮尺。 */
-export const ROAD_LINE_MIN_ZOOM = declaredLayer(mapDisplay.axisLayers.road).minZoom;
 
 /** レイヤーの一覧を組むのに要る項目。 */
-type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "clientTuning" | "roadLayers">;
+type LayerCatalog = Pick<MapCatalog, "lenses" | "accidentYears" | "roadLayers" | "avoidanceHeadings">;
 
 const CATEGORY_KEYS: ReadonlySet<string> = new Set(MAP_LAYER_CATEGORY_ORDER);
 
@@ -124,15 +122,13 @@ function knownCategory(key: string): MapLayerCategory | null {
 export function buildMapLayers({
   lenses,
   accidentYears,
-  clientTuning,
   roadLayers,
+  avoidanceHeadings,
 }: LayerCatalog): readonly MapLayerDescriptor[] {
   // 取れていないときは年に触れない（既定の年を出すと、それが正しいように見える）。
   const accidentCoverage = coverageYearsLabel(accidentYears);
-  // 取れていないときは帯の幅に触れない（既定の幅を出すと、作り直しに使った幅と食い違いうる）。
-  const landcoverRingOuterM = String(clientTuningValue({ clientTuning }, CLIENT_TUNING_IDS.landcoverRingOuterM) ?? "");
   const staticLayers = mapDisplay.layers.map((layer): ChipLayerDescriptor => {
-    const slots = { accidentYears: accidentCoverage, landcoverRingOuterM };
+    const slots = { accidentYears: accidentCoverage };
     return {
       id: layer.id,
       label: layer.label,
@@ -151,9 +147,13 @@ export function buildMapLayers({
     description: layer.description.join(""),
     panelHint: layer.panel_hint.length > 0 ? layer.panel_hint : undefined,
   }));
+  // 道路タブの見出しになっている層は、見出しの並びで先に置く（ほかの層は宣言の並びのまま後に続く）。一覧と道路タブの並びが揃う。
+  const headingRank = (layer: ChipLayerDescriptor) => {
+    const index = avoidanceHeadings.indexOf(layer.id);
+    return index < 0 ? avoidanceHeadings.length : index;
+  };
   return [
-    ...staticLayers,
-    ...roadLayerChips,
+    ...[...staticLayers, ...roadLayerChips].sort((a, b) => headingRank(a) - headingRank(b)),
     // レンズは費用の軸の一覧から作る。チップには出ないが、地図の組み立てが情報源をここから引く（無いと描く時点で落ちる）。
     ...lenses.map((lens): LensLayerDescriptor => ({
       id: lensMapLayerId(lens.lensId),
@@ -172,10 +172,7 @@ export const INITIAL_LAYER_VISIBILITY: MapLayerVisibility = Object.fromEntries(
 );
 
 /** チップ下に出す、ズーム不足の案内。 */
-export const TILE_ZOOM_TOO_WIDE_NOTICE = "ズームインすると表示されます";
-
-/** 細い道を描かない引いた地図で、道の線の層と道路タブに出す案内。 */
-export const THIN_ROADS_OMITTED_NOTICE = "細い道は、拡大すると色が付きます";
+export const TILE_ZOOM_TOO_WIDE_NOTICE = translate("map.layerNotice.zoomTooWide");
 
 /** そのズームでは描かれず、ONにしても何も出ないレイヤー。軸のレイヤーはチップが無く案内の出し先が無いので含めない。 */
 export function tileZoomTooWideLayerIds(layers: readonly MapLayerDescriptor[], zoom: number): readonly MapLayerId[] {
@@ -184,28 +181,14 @@ export function tileZoomTooWideLayerIds(layers: readonly MapLayerDescriptor[], z
     .map((layer) => layer.id);
 }
 
-/** 情報源`dataSource`の絵が、いまのズーム`zoom`で引いた地図で描かない区分の道を省いているか。`detailClassesMinZoom`は画面の設定の
- * `road_classes.detail_classes_min_zoom`（その道を描き始めるズーム。省く区分が無ければnull）。 */
-export function omitsThinRoads(
-  dataSource: MapLayerDataSource,
-  zoom: number,
-  detailClassesMinZoom: number | null,
-): boolean {
-  return (
-    detailClassesMinZoom !== null &&
-    zoom < detailClassesMinZoom &&
-    mapDisplay.layerDataSources.find((source) => source.key === dataSource)!.leavesOutDetailClasses
-  );
-}
-
 // レイヤーごとの取得の状態。正常なときはキー自体を持たない。
 export type LayerDataStatus = "loading" | "empty" | "error";
 export type LayerDataStatusByLayer = Partial<Record<MapLayerId, LayerDataStatus>>;
 
 export const LAYER_DATA_STATUS_LABELS: Record<LayerDataStatus, string> = {
-  loading: "読み込み中です",
-  empty: "この範囲に表示できるデータがありません",
-  error: "データの取得に失敗しました。しばらくしてから再読み込みしてください",
+  loading: translate("map.layerStatus.loading"),
+  empty: translate("map.layerStatus.empty"),
+  error: translate("map.layerStatus.error"),
 };
 
 /** 開いたパネルへ文として出す状態。待ちは絞り込み・ON/OFFの取り直しのたびに一瞬出ては消え、パネルの中身を

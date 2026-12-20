@@ -13,6 +13,19 @@
   無いかを照らしてから、取得や設計に入る（下の「使わないと決めたソース」の Mapillary は、これを読まずに作り始めた）。
 - **既存のソースの使い方を変える前**（表示だけだったものを評価・ルート計算へ使う、
   取得したものを再配布する等）に、その行の条件がその使い方を許すかを読み直す。
+- **OSM の情報の取り方と使い方は、README.md「大事にしていること」に従う**: 自転車が通れる・走りやすい・走りにくい・
+  通れないことを示しうる情報（道・頂点のタグと関係）は、取り込みの段階で捨てない。どれを取り込みどう使うかは、
+  症状に合わせてそのつど足さず、公開の自転車の経路探索エンジンの設定と OSM wiki の自転車の項が読む情報と照らして決める。
+  通さない（ハードフィルタ）のは、データに禁止と書かれた所（私有地・通行禁止等）だけにし、走りにくい所は重さで比べる。
+- **OSM の値は、生データと材料の層では元の意味のまま持ち、見せ方の層でだけまとめる**（README.md「大事にしていること」の「捨てない」を層ごとに言ったもの）。
+  - **生データと材料**（取り込み・`backend/app/domain/material_catalog.py`）: タグの値をそのまま（小文字にし前後の空白を落とすだけ）区間へ写す。
+    意味の違う値を1つにまとめず（真偽へ畳む・値を選ぶ・数に読めない値を落とすことをしない）、値を捨てず、事実に見込み（別の値から推した値）を混ぜない。
+    例外は止まる点を数える種別（`backend/app/domain/traffic.py: COUNT_KIND_OF`）で、区間ごとの件数の材料は、止まる割合と待ちを違えたい単位でしか列を分けないので、
+    意味の違う種別（譲れと一時停止・車止めと減速の構造等）を1つの数へまとめる。点の種別はノードの種別の表（`node_kinds`）に元のまま分けて持つので、
+    分け直すときは取り込みを変えずに、`COUNT_KIND_OF`を変えて派生を作り直せば済む。
+  - **見せ方**（道の区分・地図の凡例・道路タブ・既定の段。本番 DB の管理データ）: 材料だけから組み、分かりやすさのために値をまとめてよい。
+    好む・避けるの評価と分かりやすさは、ここ（区分の分け方・見出し・既定の段）で決める。混ぜ方を変えるのはコードでなく管理データ
+    （`/api/admin/road-classes`）で、材料が元の値を持つので、混ぜ方を変えても材料と取り込みは変えない。
 - **OSM の値を使う材料・配信を足す・変える前**と、OSM 以外の値を道へ結ぶ前に、下の「OSM から作った値と独自の層」の持ち方に合うかを見る。
   道へ結ぶ OSM 以外のソースは、利用条件の欄に、道ごとの値へ加工して ODbL の派生データベースに含めて配れるかを書く。
 - 表記の要件は画面の出典表記（[static-map-layers.md](../modules/frontend/static-map-layers.md)
@@ -40,12 +53,12 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 
 | ソース | 取りに行く場所（アダプタは取得と取込の両方を持つ） | 利用条件 | 商用 | 表記の要件 | 公式ページ | 確認日 |
 |---|---|---|---|---|---|---|
-| OpenStreetMap（Geofabrikの抽出PBF） | アダプタ`osm_pbf_way`・`osm_pbf_node`・`osm_pbf_restriction` | ODbL 1.0 | 可 | 「© OpenStreetMap contributors」と、ODbLで提供されている旨（`/copyright`へのリンクで可）。DBそのものを配布するなら同じライセンスで出す義務がある | [copyright](https://www.openstreetmap.org/copyright) | 2026-09-23 |
+| OpenStreetMap（Geofabrikの抽出PBF） | アダプタ`osm_pbf_way`・`osm_pbf_node`・`osm_pbf_restriction`・`osm_pbf_route` | ODbL 1.0 | 可 | 「© OpenStreetMap contributors」と、ODbLで提供されている旨（`/copyright`へのリンクで可）。DBそのものを配布するなら同じライセンスで出す義務がある | [copyright](https://www.openstreetmap.org/copyright) | 2026-09-23 |
 | 地理院タイル（標高タイル・色別標高図） | アダプタ`gsi_dem_tile`（取得だけ）、`backend/app/infrastructure/dem_tile_store.py`、`backend/app/infrastructure/gsi_tile_client.py`（標高タイル）、`backend/app/domain/gsi_tiles.py: RELIEF_TILE_URL`（色別標高図。画面が直に読む） | 国土地理院コンテンツ利用規約（公共データ利用規約PDL1.0準拠）。加工したものの利用・再配布を、ライセンスを問わず認める（求めるのは出典と加工した旨・加工した主体の表示）ので、勾配へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 出典（「地理院タイル」＋一覧ページへのリンク）。加工した場合は出典とは別に**加工した旨**。アプリからの実時間読み込みは申請不要 | [利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)・[タイル一覧](https://maps.gsi.go.jp/development/ichiran.html) | 2026-09-23 |
 | 気象庁 予報区等GISデータ（「市町村等（気象警報等）」の区域の境界） | `backend/scripts/fetch_jma_area_boundaries.py`（取得・変換）、`backend/app/infrastructure/jma_area_boundaries.py`（警報・洪水予報の区域を引く） | 配布ページが「気象庁ホームページの利用規約を遵守」と明記し、その規約（PDL1.0準拠）に従う。GISデータについての別段の定めは規約に無い。境界は簡略化して使う（加工に当たる） | 可 | 出典＋**加工した旨**（規約の記載例: 「気象庁『図・写真等の名称』（当該ページのURL）を加工して作成」） | [予報区等GISデータ](https://www.data.jma.go.jp/developer/gis.html)・[利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html) | 2026-09-27 |
 | 交通事故統計オープンデータ（警察庁） | アダプタ`npa_honhyo` | 警察庁ウェブサイト利用規約（PDL1.0準拠）。取り込む年数・量の定めは無い（公開している全年を取り込む）。PDL1.0 のとおり、区間ごとの件数へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 出典＋**加工した旨** | [利用規約](https://www.npa.go.jp/rules/index.html)・[オープンデータ](https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html) | 2026-09-27 |
 | 10m Annual Land Use Land Cover（Impact Observatory・Microsoft・Esri） | アダプタ`io_lulc_tile` | CC BY 4.0。加工したもの（Adapted Material）は、受け取った人が作成者の表示の条件を守るのを妨げないライセンスで出せる（3(a)(4)）ので、区間の周りの割合へ加工して ODbL の派生データベースに含めて配れる（2026-10-19確認） | 可 | 作成者の表示 | [AWS Open Data Registry](https://registry.opendata.aws/io-lulc/)・[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode) | 2026-09-23 |
-| 基礎地図（OpenFreeMap） | `frontend/src/features/map/basemapStyle.ts`（画面が直に読む） | 無料・登録不要・利用回数の制限なし（データはOSM、スキーマはOpenMapTiles）。利用規約（2026-11-24 改定）は、ウェブサイトやアプリへ組み込んで使うことを許し（組み込む者は18歳以上。地図を見るだけの利用者は年齢を問わない）、オフライン保存（1回 3,000枚・50MB・4並びまでで、アプリを名指す一意の User-Agent を付ける）を除いてサービスから自動でデータを集めることを禁じる。このアプリはオフライン保存をしない。SLA は無い | 可 | 「OpenFreeMap © OpenMapTiles Data from OpenStreetMap」（MapLibreは配信元のTileJSONから自動で出す） | [openfreemap.org](https://openfreemap.org/)・[Terms](https://openfreemap.org/tos/) | 2026-11-28 |
+| 基礎地図（OpenFreeMap） | `frontend/src/components/BaseMap/basemapStyle.ts`（画面が直に読む） | 無料・登録不要・利用回数の制限なし（データはOSM、スキーマはOpenMapTiles）。利用規約（2026-11-24 改定）は、ウェブサイトやアプリへ組み込んで使うことを許し（組み込む者は18歳以上。地図を見るだけの利用者は年齢を問わない）、オフライン保存（1回 3,000枚・50MB・4並びまでで、アプリを名指す一意の User-Agent を付ける）を除いてサービスから自動でデータを集めることを禁じる。このアプリはオフライン保存をしない。SLA は無い | 可 | 「OpenFreeMap © OpenMapTiles Data from OpenStreetMap」（MapLibreは配信元のTileJSONから自動で出す） | [openfreemap.org](https://openfreemap.org/)・[Terms](https://openfreemap.org/tos/) | 2026-11-28 |
 | 気象庁MSM（Open-MeteoがAWS Open Dataで公開する前処理済みデータ） | `backend/app/infrastructure/msm_client.py`（`msm_base_url`） | 配布物はCC BY 4.0（Open-Meteo）。Open-Meteoの無料のAPIは非商用に限る（利用規約。購読・広告のあるアプリは商用の例）が、このアプリはAPIでなくAWSの配布物を取る。無料のAPIの規約が配布物に及ぶかは書かれていないので、商用にするときに確かめ直す。元データは気象庁の利用条件（PDL1.0）に従い、**気象業務法の制約**（第17条 予報業務の許可）が別にかかる——格子の値をどう扱えば許可が要るかは下の「気象業務法の予報業務許可」節 | 可（気象業務法の範囲で。格子点の値を最寄りの格子点の値として示すか、値を出さずにルートの計算にだけ使う。格子点に無い地点・時刻の値を出すのは予報業務許可が要る。気象庁の答え、下の「気象業務法の予報業務許可」節） | Open-Meteoへのクレジット（表示箇所の近くにリンク）＋気象庁の出典 | [Open-Meteo licence](https://open-meteo.com/en/licence)・[open-data](https://github.com/open-meteo/open-data)・[気象庁 copyright](https://www.jma.go.jp/jma/en/copyright.html)・[予報業務許可Q&A](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html)・気象庁 情報基盤部 情報利用推進課への照会の答え | 2026-11-15 |
 | 気象庁ホームページの防災情報（アメダス・警報・ナウキャスト・キキクル・洪水予報・推計気象分布等のJSON・タイル） | `backend/app/infrastructure/`の`jma_*`・`flood_client.py` | 気象庁ホームページ利用規約（PDL1.0準拠）。**気象業務法の制約**（第17条 予報業務の許可・第23条 警報の制限）が別にかかる。推計気象分布（天気。実況で予報ではない）の地点の区分を晴れ・くもりに読み替えて観測所の降水と合わせ、天気のアイコンにするのと、降水ナウキャスト・降水短時間予報のタイルの色を、段をそのままにアプリの段の色へ1対1で塗り替えて重ねるのと、雷ナウキャスト・竜巻発生確度・キキクルのタイルの注意の段を薄くして重ねるのは加工に当たり、規約は出典と加工した旨の記載で加工を認める（観測値の加工についての別段の定めは無い）。段と分布をそのままに色や見せる濃さだけを替えるのは、気象業務法の上で予報の意味を変えない描画の処理で、許可は要らない（下の「気象業務法の予報業務許可」節の気象庁の答え、2026-11-24）。観測から今の路面の状態を推定して示すのは予報に当たらず、出発時刻・通過時刻の路面の状態を予報で延ばして示すのは地象の予報業務許可が要る（同じ節の気象庁の答え） | 可（気象業務法の範囲で） | 出典。加工した場合は**加工した旨** | [利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)・[推計気象分布の解説](https://www.jma.go.jp/jma/kishou/know/suikei_kishou/kaisetsu.html)・気象庁 情報基盤部 情報利用推進課への追いの照会の答え | 2026-11-24 |
 | 暑さ指数（WBGT、環境省 熱中症予防情報サイト） | `backend/app/infrastructure/wbgt_client.py`（予測値API・情報提供地点マスタCSV） | サイトの利用規約（PDL1.0準拠）。規約が適用外として挙げるのはメール配信サービスと「電子情報提供サービス」（事業者向けのCSVファイル提供）で、使っている予測値API（`api/v1/getForecastData`）と地点マスタCSVは別の「暑さ指数の実況値・予測値ダウンロード」の側にあり、適用外に挙がっていない。同サイトのよくある質問は、アプリで使うならこのWebAPIを案内している。自動化ツールからの高頻度アクセスは控えるよう求めている | 可 | 出典（例: 「出典：環境省熱中症予防情報サイト（当該ページのURL）」）。加工した場合は出典とは別に加工した旨 | [ご利用にあたって](https://www.wbgt.env.go.jp/tos.php)・[実況値・予測値ダウンロード](https://www.wbgt.env.go.jp/wbgt_data_download.php)・[API仕様書](https://www.wbgt.env.go.jp/man15NH/wbgt_data_api_service_manual.pdf)・[よくある質問](https://www.wbgt.env.go.jp/faq2.php)・[電子情報提供サービス](https://www.wbgt.env.go.jp/data_service.php) | 2026-09-26 |
@@ -54,7 +67,7 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 | 街区レベル位置参照情報（国土交通省） | アダプタ`isj_block` | 位置参照情報利用約款。無償で使え（第3条）、位置参照情報か、編集・加工した成果物を転載・引用するときは出典を明記する（第2条第3項。例「街区レベル位置参照情報　国土交通省」、できる限り整備年・ファイル名・編集・加工の責任者も）。公共測量など高い精度の測量・証明には使えない（第2条第2項）。商用・再配布の定めは無い | 定めなし（禁止は無い） | 出典（「街区レベル位置参照情報」（国土交通省）＋リンク）と加工した旨。`backend/app/domain/place_search.py: ADDRESS_AREA_ATTRIBUTIONS`の行が`ALWAYS_SHOWN_ATTRIBUTIONS`に入って満たす | [利用約款](https://nlftp.mlit.go.jp/isj/agreement.html)・[位置参照情報ダウンロードサービス](https://nlftp.mlit.go.jp/isj/) | 2026-10-09 |
 | Overture Maps places（Overture Maps Foundation。本番に取り込んだ版 2026-11-18.0 の関東の地点の出どころ（`sources[].dataset`）は meta・Foursquare・AllThePlaces・Microsoft・Uberall・PinMeTo・DAC・OpenTravel と、Overture 自身の`Overture`・`Overture-signals`） | アダプタ`overture_places` | テーマは出どころごとに CDLA Permissive 2.0（Meta・Microsoft・BrightQuery 等）・Apache 2.0（Foursquare）・CC0 1.0（AllThePlaces）。OpenStreetMap のデータを含まず、ODbL の共有の義務がかからない。Foursquare の NOTICE は、ライセンスの写しを渡すこと・変えた所を目立つように示すこと・NOTICE の全文を残すことを求め、API の形で配るなら NOTICE の内容を開発者向けの文書に目立つように載せることを勧める | 可（CDLA Permissive 2.0・Apache 2.0・CC0 1.0 のどれも商用の利用を制限しない） | 出どころごとの表示（取り込んだ地点の`sources[].dataset`に現れる出どころを、Overture の出典の文書の文言で。出典の文書に載る前の新しい出どころは、配布の地点が持つ`sources[].license`でライセンスを見る）。Foursquare は著作権の1行・Apache 2.0・Overture の形へ変えた旨・NOTICE。Overture 自身の出どころ（`Overture-signals`は確からしさ等を補う signal で、出典の文書は出どころに挙げない）は頭の Overture Maps Foundation の表示が覆う。出どころの表`backend/app/domain/map_display.py: OVERTURE_PLACE_SOURCES`の全部から組んだ`ALWAYS_SHOWN_ATTRIBUTIONS`の行（取込は表に無い出どころを見たら止まる）と、そこからリンクする`frontend/public/licenses/`の Apache 2.0 の本文・NOTICE の写し（変えた旨を末尾に足したもの）が満たす | [出典](https://docs.overturemaps.org/attribution/)・[places](https://docs.overturemaps.org/guides/places/)・[Foursquare NOTICE](https://opensource.foursquare.com/places-notice-txt/) | 2026-11-28 |
 | 文化遺産オンライン（文化庁・国立情報学研究所）の国の指定・登録の文化財の建造物を、ジャパンサーチ（国立国会図書館）の簡易Web APIで | アダプタ`bunka_heritages` | ジャパンサーチのサイトポリシー「データの利用について」: メタデータはデータベースの紹介ページの条件に従い、書かれていなければ CC0 1.0。文化遺産オンラインの紹介ページの条件は「解説文：CC BY」だけで、使う項目（名称・位置・所有者・指定の別）に条件は無い（解説文は使わない）。文化遺産オンラインのサイト自体は「無断で転用・引用・改変することを禁じます」と書くが、簡易Web APIで取れるのは連携機関が API での提供を許したものだけ（簡易Web APIガイド 1.2）で、その条件がジャパンサーチの紹介ページに付いているので、それに従う。API は間を空けて打つよう求め、上限の目安は示さない（同 1.4） | 可（CC0・CC BY） | 条件は無いが、サイトポリシーの記載例の形（「ジャパンサーチ「文化遺産オンライン（文化庁・国立情報学研究所）」のメタデータを改変して利用」＋紹介ページのURL）で`ALWAYS_SHOWN_ATTRIBUTIONS`に出す | [サイトポリシー](https://jpsearch.go.jp/policy)・[紹介ページ](https://jpsearch.go.jp/database/bunka)・[簡易Web APIガイド](https://jpsearch.go.jp/static/developer/webapi/ja.html)・[文化遺産オンライン](https://online.bunka.go.jp/about) | 2026-10-08 |
-| 交通規制情報（公益財団法人日本道路交通情報センター（JARTIC）。都道府県警察の交通規制データベースを拡張版標準フォーマットにしたもの） | アダプタ`jartic_regulation` | JARTIC のオープンデータの利用規約。商用を含めて使え、CC BY 4.0 と互換。出典の記載を求め、加工したら出典とは別に加工した旨を求める（記載例「（公益財団法人日本道路交通情報センター）（当該ページの URL）「断面交通量情報」を加工して作成」）。加工した情報を JARTIC や国が作ったように見せて公表することを禁じる（第2条(1)イ）。翻案・公衆送信を自由に認め（第2条）、ライセンスを問わないので、区間と曲がる所に掛かる規制と道の通行方向へ加工して ODbL の派生データベースに含めて配れる | 可 | 出典（公益財団法人日本道路交通情報センター＋「各種情報の提供」のページの URL）と加工した旨。規約の記載例の形（`backend/app/domain/map_display.py: TRAFFIC_REGULATION_ATTRIBUTION`）で、地図の層「規制の参考記録」のソースの出典に出す（その層を出している間だけ出る。ルートと所要時間・派生データベースの値には使わないので、常に出す出典と派生データベースの出典には入れない） | [各種情報の提供](https://www.jartic.or.jp/service/opendata/)・[利用規約](https://www.jartic.or.jp/d/opendata/riyou_kiyaku.pdf) | 2026-11-28 |
+| 交通規制情報（公益財団法人日本道路交通情報センター（JARTIC）。都道府県警察の交通規制データベースを拡張版標準フォーマットにしたもの） | アダプタ`jartic_regulation` | JARTIC のオープンデータの利用規約。商用を含めて使え、CC BY 4.0 と互換。出典の記載を求め、加工したら出典とは別に加工した旨を求める（記載例「（公益財団法人日本道路交通情報センター）（当該ページの URL）「断面交通量情報」を加工して作成」）。加工した情報を JARTIC や国が作ったように見せて公表することを禁じる（第2条(1)イ）。翻案・公衆送信を自由に認め（第2条）、ライセンスを問わないので、区間と曲がる所に掛かる規制と道の通行方向へ加工して ODbL の派生データベースに含めて配れる | 可 | 出典（公益財団法人日本道路交通情報センター＋「各種情報の提供」のページの URL）と加工した旨。規約の記載例の形（`backend/app/domain/map_display.py: TRAFFIC_REGULATION_ATTRIBUTION`）で、地図の層「警察の規制情報（参考）」のソースの出典に出す（その層を出している間だけ出る。ルートと所要時間・派生データベースの値には使わないので、常に出す出典と派生データベースの出典には入れない） | [各種情報の提供](https://www.jartic.or.jp/service/opendata/)・[利用規約](https://www.jartic.or.jp/d/opendata/riyou_kiyaku.pdf) | 2026-11-28 |
 
 公共データ利用規約（PDL1.0）は商用利用を認め、CC BY 4.0と互換である
 （[デジタル庁](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)）。
@@ -126,7 +139,7 @@ JARTIC が直すまで残す。
 
 #### ルートと所要時間には使わない
 
-**JARTIC の規制は表に残し、ルートと所要時間は読まない**（ユーザーの判断）。地図には、利用者が選んだときだけ参考の層「規制の参考記録」として、
+**JARTIC の規制は表に残し、ルートと所要時間は読まない**（ユーザーの判断）。地図には、利用者が選んだときだけ参考の層「警察の規制情報（参考）」として、
 ルートが守る規制の層と同じ縞・帯を別の色で道の脇に、自転車にも効く規制だけを描き、警察の台帳の写しで参考であり、ルートには使っていないと
 層の説明と押したときの小窓に書く（`backend/app/domain/regulation_reference.py`）。ルートと所要時間は、誤りを直す道が
 あるデータ（OSM。誤りは誰でも直せる）だけで決める。JARTIC の配布は誤りを直す道が無く（配布元へ知らせても、警察の台帳が直るまで
@@ -235,7 +248,7 @@ MSMの値を画面と公開の口に出すときは、格子点の値を変え�
 そのままに色だけをアプリの降水の段の色へ1対1で塗り替えて重ねる（新しい予想を作らず、どこが何mm/hの段かは気象庁の画像と同じ。
 上の気象庁の答え、2026-11-24: 表示の色だけを替えるのは許可が要らない）。配信元に無いズームのタイルは、1段上のタイルから切り出して
 最も近い画素をそのまま写して広げる（`backend/app/infrastructure/jma_tile_interpolation.py`。表示の拡大で、値を地点の予想値として示さない）。
-時刻はスライダーで気象庁のコマを選ぶだけで、コマの間の時刻を作らない。雷ナウキャスト・竜巻発生確度・キキクルの注意の段を薄くする加工は、
+時刻は目盛りで気象庁のコマを選ぶだけで、コマの間の時刻を作らない。雷ナウキャスト・竜巻発生確度・キキクルの注意の段を薄くする加工は、
 区分と分布を変えずに見せる濃さだけを替えるもので、同じ答えの基準（予報の意味を変えない描画の処理）に入ると読む（照会には入れておらず、
 答えが直接名指したものではない。ユーザーの判断、2026-11-18 に続ける）。その範囲の中に、その点の段と災害の種類を示す印も重ねる（配られた段をそのまま示すだけで、値を補間せず、新しい値を作らない）。
 
@@ -290,6 +303,7 @@ ODbL 1.0 と指針に**書いてあること**（[ODbL 1.0](https://opendatacomm
 | ソース | 理由 | 公式ページ | 確認日 |
 |---|---|---|---|
 | Mapillary（道の写真から見つけた物の点・写真を撮った線） | 利用規約 5.1 が、実時間のナビゲーションやルート案内（機器の位置に同期した turn-by-turn）のアプリと一緒に Mapillary のサービスを使うことを、例外なしに禁じる。このアプリは走行モードでその案内を持つ。ほかに、範囲の全部をタイルで読んで保存する使い方は、5.1 の承認されていない抽出・写しの禁止に当たりうる（公式の SDK も同じ z14 のタイルを1枚ずつ読む。本番の VM から 2.2枚/秒で読むと 8,693枚目で断られた） | [利用規約](https://www.mapillary.com/terms) | 2026-11-15 |
+| Google Maps Platform のストリートビュー（Maps Embed API・Street View Static API 等の Core Services） | 利用規約 3.2.3(e) が、Core Services を Google 以外の地図と一緒に・その近くで使うことを禁じ、例にストリートビューの画像と Google 以外の地図を同じ画面に出すことを挙げる。このアプリの地図は Google 以外の地図なので、地図の上の小窓にも、同じアプリの中の全画面にも出せない。鍵を使わず Google マップそのものを開く Maps URLs のリンクは Core Services の一覧に無く、この条項の対象ではない | [利用規約](https://cloud.google.com/maps-platform/terms/)・[Core Services の一覧](https://cloud.google.com/maps-platform/terms/maps-services/) | 2026-12-19 |
 | 国土数値情報 緊急輸送道路（N10）・重要物流道路（N12） | 使用許諾条件が「非商用」 | [N10](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N10-v2_0.html)・[N12](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N12-2021.html)・[非商用の定義](https://nlftp.mlit.go.jp/ksj/other/agreement_02.html) | 2026-09-23 |
 
 国土数値情報は**データごとに**使用許諾条件が違う（商用可のものもある）。国土数値情報から

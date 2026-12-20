@@ -1,11 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { branch, expectNoOwnFailures, externalErrors, fetchCatalog, openLive, reportExternal } from "./live";
 import { chooseLens, currentLensLabel, lensSourceId, renderedRoads, settleMap } from "./mapReads";
 import { allLayersOn, longPressRoad } from "../e2e/fixtures";
-import materialCatalog from "@/types/generated/material-catalog.json";
-
-/** 道の詳細が必ず持つ行（路面の種類）の項目名。名前は材料カタログが持つ。 */
-const SURFACE_ROW_LABEL = materialCatalog.find((material) => material.material_id === "surface")!.name;
 
 // S1 地図の描画（生成前）。実データが式・部品へ入って初めて壊れるもの（レンズの道ごとの材料が届かず地図に出ない・
 // 巻き添えで消える、取得の失敗が空で返る、道を押すと例外で開かない）を見る。
@@ -67,10 +64,10 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
       const errorsBefore = watch.pageErrors.length;
       await longPressRoad(page);
       await expect(popup).toBeVisible({ timeout: 10_000 });
-      // 開いたのが道の詳細であること（道の詳細は路面の種類の行を必ず持つ。属性は畳んで開くので、開いてから見る）。
+      // 開いたのが道の詳細であること（道の詳細は OSM のタグに`highway`を必ず持つ。タグは畳んで開くので、開いてから見る）。
       // 描画の例外はエラー境界（app/error.tsx）が受けてページの例外にならないので、中身が出たかで見る。
-      await popup.getByText("この道の属性", { exact: true }).click();
-      await expect(popup.getByText(SURFACE_ROW_LABEL, { exact: true })).toBeVisible();
+      await popup.getByText(translate("map.roadInspector.osmTags"), { exact: true }).click();
+      await expect(popup.getByText("highway", { exact: true })).toBeVisible();
       await settleMap(page);
       expect.soft(watch.pageErrors.slice(errorsBefore), "道を押したあとのページの例外").toEqual([]);
       await expect.soft(popup.getByRole("alert")).toHaveCount(0);

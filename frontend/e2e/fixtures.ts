@@ -1,146 +1,37 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { components } from "@/types/generated/api";
-import {
-  amedasObservationFixture,
-  clientConfigFixture,
-  doneJobFixture,
-  E2E_ROAD_LAYERS,
-  gridPointTodayFixture,
-} from "./mockResponses";
+import { E2E_ROAD_LAYERS } from "./mockResponses";
+import { installApiMocks } from "./apiMocks";
 import { installMapFinder } from "./liveMap";
-import { BASEMAP_STYLE_URL } from "@/features/map/basemapStyle";
-import { accountStatus } from "@/testing/accountStatus";
-import { TWO_COST_AXES } from "@/testing/costAxes";
-import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
+import { translate } from "@/i18n/config";
 import { mapDisplay } from "@/types/generated/mapDisplay";
-import regionTileConfig from "@/types/generated/region-tile-config.json";
-import nextConfig from "../next.config";
+import { HOUR_MS } from "@/lib/duration";
+import { toJstLocalValue } from "@/lib/time";
 
-// 応答の雛形と地図を押す段取りは別のファイルが持ち、ここから出し直す（撮影の口 `capture/context.ts` の `fixtures` は
+// 通信の差し替え・応答の雛形・地図を押す段取りは別のファイルが持ち、ここから出し直す（撮影の口 `capture/context.ts` の `fixtures` は
 // このモジュールごと載せるので、脚本はどれもここから呼べる）。
+export * from "./apiMocks";
 export * from "./mockResponses";
 export * from "./liveMap";
 
-// CIのE2Eスモークテストは「実バックエンド＋実外部API（
-// OpenFreeMap・国土地理院）」には依存しない。APIコントラクトの正しさはCIのapi-contractジョブ
-// （OpenAPIドリフト検知）が別途担保しており、E2Eはフロントの画面挙動（生成→表示、
-// レイヤー切替）だけを決定的に検証する。バックエンドプロセスの起動・DB・APIキーが
-// 不要になるぶん、CIが速く安定する。
-
-/** モックを当てるbackendの宛先。試すアプリがビルドに焼き込んだ宛先（`NEXT_PUBLIC_API_URL`）と同じでないと、モックが当たらない。
- * CIは本番の宛先を焼き込んだ像の中身を試すので、その宛先を`E2E_API_BASE`で渡す。 */
-export const API_BASE = process.env.E2E_API_BASE ?? "http://localhost:8000";
-
-/** 基礎地図の配信元。画面はここから直にスタイル・タイル・スプライト・書体を読む。 */
-export const BASEMAP_ORIGIN = new URL(BASEMAP_STYLE_URL).origin;
-
-/** 色別標高図の配信元（国土地理院）。画面はここから直にタイルを読む。 */
-const GSI_RELIEF_ORIGIN = new URL(regionTileConfig.gsi.relief.tile_url).origin;
-
-/**
- * 自分の状態（`GET /api/me`）を、ログインして今の規約の版に同意した人として返す。地図の画面はこの人にだけ開き、ほかの人には
- * 最初の画面を出す（`src/features/account/AccountGate/AccountGate.tsx`）。本物の backend へ向けて開くとき（e2e-live・撮影）も、
- * この応答だけを差し替えて地図の画面まで進める。
- */
-export async function signInAsConsented(page: Page): Promise<void> {
-  await page.route("**/api/me", (route) => route.fulfill({ json: accountStatus({ google_client_id: null }) }));
-}
-
-/**
- * バックエンド・外部APIへの依存を断ち切るネットワークモックを登録する。
- * 各テストの冒頭（page.goto前）で呼ぶ。ここの応答はアプリを起動して画面を進めるための
- * 既定値であり、テストが判定する値を持たせない（.claude/rules/testing-e2e.md パターン4）。
- * テストが自分の値を返すときは、この後に同じURLへ`page.route`を登録する（後から登録した
- * ルートが先に当たる）。
- */
-export async function installApiMocks(page: Page): Promise<void> {
-  // 現在地を渡す。位置が取れない間は出発地が仮の地点のままで、生成が断られる。地点は候補の線の始点。
-  await page.context().grantPermissions(["geolocation"]);
-  await page.context().setGeolocation({ latitude: 35.7597, longitude: 139.7387 });
-
-  // どのモックにも当たらないbackendへの要求は、ブラウザの外へ出さずに接続の拒否で返す（後から登録したルートが先に
-  // 当たるので、最初に置いたこれは残りだけに当たる）。宛先が本番のbackendでも、要求は本番へ届かない。
-  await page.route(`${API_BASE}/**`, (route) => route.abort("connectionrefused"));
-
-  await page.route(`${API_BASE}/health`, (route) => route.fulfill({ json: { status: "ok" } }));
-  await signInAsConsented(page);
-
-  await page.route(`${API_BASE}/api/weather/amedas*`, (route) => route.fulfill({ json: amedasObservationFixture() }));
-  // `*` は `/` を越えないので、`/api/weather/...` の口には当たらない。
-  await page.route(`${API_BASE}/api/weather?*`, (route) => route.fulfill({ json: gridPointTodayFixture() }));
-  // 警告バッジ3種は「警告なし」の成功応答にする。応答しないと取得失敗の印がヘッダーに出る。
-  const noWarnings: components["schemas"]["WeatherWarnings"] = { warnings: [], valid_area: null };
-  const noWbgt: components["schemas"]["WbgtStatus"] = { reading: null, valid_area: null };
-  const noFlood: components["schemas"]["FloodForecasts"] = { forecasts: [], valid_area: null };
-  await page.route(`${API_BASE}/api/weather/warnings*`, (route) => route.fulfill({ json: noWarnings }));
-  await page.route(`${API_BASE}/api/weather/wbgt*`, (route) => route.fulfill({ json: noWbgt }));
-  await page.route(`${API_BASE}/api/weather/flood-forecast*`, (route) => route.fulfill({ json: noFlood }));
-  // ルートを通る時刻の警報級の見込みも、通る区域が無い成功応答にする（選んだ候補があると取りに行く）。
-  const noRouteTimeline: components["schemas"]["RouteWarningTimeline"] = { areas: [] };
-  await page.route(`${API_BASE}/api/weather/route-warning-timeline`, (route) =>
-    route.fulfill({ json: noRouteTimeline }),
-  );
-
-  // ルート生成はジョブで動く。POST（ジョブ投稿）は
-  // 即座にjob_idを返し、GET .../generate/{job_id}（ポーリング）は1回目から
-  // status="done"を返す（e2eはUI操作の疎通確認が目的で、待ち状態の遷移自体は
-  // frontend/src/features/route/routeApi.test.tsが検証するためここでは再現しない）。
-  await page.route(`${API_BASE}/api/routes/generate`, (route) =>
-    route.fulfill({ status: 202, json: { job_id: "e2e-fake-job" } }),
-  );
-  await page.route(`${API_BASE}/api/routes/generate/*`, (route) => route.fulfill({ json: doneJobFixture() }));
-
-  await page.route(`${API_BASE}/api/client-config*`, (route) => route.fulfill({ json: clientConfigFixture() }));
-  // 費用の軸は登坂と振動の2本（`src/testing/costAxes.ts: TWO_COST_AXES`）。
-  await page.route(`${API_BASE}/api/cost-axes*`, (route) => route.fulfill({ json: TWO_COST_AXES }));
-  // 時刻で変わる値のコマ。路面タイルもレンズも、どの出発時刻も1つのコマで覆う。
-  await page.route(`${API_BASE}/api/region/time-frames`, (route) => route.fulfill({ json: WIDE_TIME_FRAMES }));
-
-  // 地点の行が、置いた位置の辺りを引く。辺り無し（境界の外）で答える。
-  await page.route(`${API_BASE}/api/place-area*`, (route) => route.fulfill({ json: { area: null } }));
-
-  // Next.jsのrewritesでbackendへ中継される経路（タイル・時刻一覧等）。モックしないと、E2Eの
-  // サーバーの中継が接続拒否をログへ出し続ける。経路は next.config.ts の宣言から取り、中身無しで
-  // 返す。応答に中身が要る経路は、この後で個別に上書きする（後から登録したルートが先に当たる）。
-  for (const { source } of await rewriteRules()) {
-    await page.route(`**${source.replace("/:path*", "/**")}`, (route) =>
-      route.fulfill({ status: 204, body: Buffer.alloc(0) }),
-    );
-  }
-
-  // 基礎地図の配信元（OpenFreeMap）への要求を、sources/layersの空の自己完結スタイルで応答する
-  // （外部タイル・グリフ・スプライトへの追加リクエストが起きない。地図の見た目は検証対象外）。
-  await page.route(`${BASEMAP_ORIGIN}/**`, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
-  // 色別標高図の配信元（国土地理院）への要求も外へ出さず、中身無しで返す（取り次ぐタイルの口と同じ扱い）。
-  await page.route(`${GSI_RELIEF_ORIGIN}/**`, (route) => route.fulfill({ status: 204, body: Buffer.alloc(0) }));
-
-  // 気象庁の時刻一覧は配列が要る。空の配列（取得できたが時刻が無い）で返す。
-  await page.route(
-    (url) => url.pathname.startsWith("/api/jma-tile/") && url.pathname.includes("/targetTimes"),
-    (route) => route.fulfill({ json: [] }),
-  );
-}
-
-async function rewriteRules(): Promise<{ source: string }[]> {
-  const rules = (await nextConfig.rewrites?.()) ?? [];
-  return Array.isArray(rules)
-    ? rules
-    : [...(rules.beforeFiles ?? []), ...(rules.afterFiles ?? []), ...(rules.fallback ?? [])];
-}
-
-// ここから下は「UIを見たい場所まで進める」導線のヘルパー。テストごとに書き直すと、
-// UIの中身とは無関係な段取り（シートを開く・生成の完了を待つ）で落ちて時間を使うため、
+// 「UIを見たい場所まで進める」導線のヘルパー。テストごとに書き直すと、
+// UIの中身とは無関係な段取り（板の顔を移す・生成の完了を待つ）で落ちて時間を使うため、
 // 1箇所へ集約する。
 
 /** スマホ縦持ち相当。useIsMobile（CSSの`--breakpoint-mobile`より狭い幅で立つ`--is-mobile`の旗）のモバイル分岐に入る幅。 */
 export const MOBILE_VIEWPORT = { width: 390, height: 812 };
 
-/** モバイルの下部タブバーが持つシート。値はタブのラベル兼シートのアクセシブル名。 */
-export type MobileSheetName = "ルート設定" | "ルート結果";
+/** モバイルの地図の下の板の顔ごとの、板のアクセシブル名。 */
+const MOBILE_SHEET_NAMES = {
+  settings: translate("route.settingsTabs.label"),
+  outcome: translate("route.outcome.list"),
+} as const;
+
+/** モバイルの地図の下の板の顔。 */
+export type MobileSheetName = keyof typeof MOBILE_SHEET_NAMES;
 
 /**
  * localStorageの初期値を流し込む（goto前に呼ぶ）。保存される画面状態（レイヤーのON/OFF・
- * シートの高さ・重みづけ等、page.tsxのStorage key定数）は、クリックで作らずここで与える。
+ * 重みづけ等、page.tsxのStorage key定数）は、クリックで作らずここで与える。
  * 値はuseStoredStateのserializeが書く形式そのもの（キーによって生文字列とJSONがある）。
  */
 export async function seedStoredState(page: Page, entries: Record<string, string>): Promise<void> {
@@ -186,7 +77,15 @@ export async function openMapApp(page: Page, { storedState, routes }: OpenOption
   await seedStoredState(page, { ...INTRO_CLOSED, ...storedState });
   await page.addInitScript(installMapFinder);
   await page.goto("/");
-  await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 15_000 });
+  await waitForMapLoaded(page);
+}
+
+/** 開いた画面の地図の読み込み中の札が消えるまで待つ。 */
+export async function waitForMapLoaded(page: Page): Promise<void> {
+  // 入口の門が開くまで地図の画面は読み上げの木の外（`inert`）にあり、札を役割では引けないので、文で待つ。
+  await expect(page.getByText(translate("map.load.loading"))).toBeHidden({
+    timeout: 15_000,
+  });
 }
 
 /** モバイル幅（`MOBILE_VIEWPORT`）で`openMapApp`する。 */
@@ -195,63 +94,146 @@ export async function openMobileApp(page: Page, options: OpenOptions = {}): Prom
   await openMapApp(page, options);
 }
 
+/** 板の顔ごとの、もう一方の顔からその顔へ移るボタン（「条件変更」は後ろに並んでいる候補を作った条件の要約が、
+ * 「候補へ戻る」は候補の件数が続く）。 */
+const MOBILE_FACE_SWITCH: Record<MobileSheetName, RegExp> = {
+  settings: new RegExp(`^${translate("route.panels.changeConditions")}`),
+  outcome: new RegExp(`^${translate("route.panels.backToOutcomeCount", { count: "\\d+" })}`),
+};
+
+/** 条件の列の出発時刻のボタン（名前の後ろに今の値が続く）。 */
+export const DEPARTURE = new RegExp(
+  `^${translate("conditions.bar.withValue", { name: translate("conditions.departure.name"), value: "" })}`,
+);
+
+/** 翌日の日本時間`hour`時（datetime-localの値）。予報の範囲に収まり、実行した時刻に左右されない。 */
+export function tomorrowJst(hour: number): string {
+  const tomorrow = toJstLocalValue(new Date(Date.now() + 24 * HOUR_MS)).slice(0, "YYYY-MM-DD".length);
+  return `${tomorrow}T${String(hour).padStart(2, "0")}:00`;
+}
+
+/** 条件の列で、出発時刻を`value`（datetime-localの値）にする。 */
+export async function setDeparture(page: Page, value: string): Promise<void> {
+  await page.getByRole("button", { name: DEPARTURE }).click();
+  await page.getByLabel(translate("conditions.departure.input")).fill(value);
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel(translate("conditions.departure.input"))).toBeHidden();
+}
+
+/** 作るボタンの名前（条件を変えた印の文が後ろに続くことがあるので頭で合わせる）。 */
+const GENERATE_BUTTON = new RegExp(`^${translate("route.generate.name")}`);
+
 /**
- * 下部シートを開く（既に開いていれば何もしない）。タブの再タップは閉じる操作なので、
- * 開閉状態を見てから押す。ハイドレーション前のクリックは画面に何も起こさないため、
- * 「押して開くまで」を再試行する（固定のwaitForTimeoutを置かない）。
+ * 地図の下の板を`name`の顔にして返す（既にその顔なら何もしない）。もう一方の顔の見出しの行のボタンで移る。
+ * ハイドレーション前のクリックは画面に何も起こさないため、「押して移るまで」を再試行する（固定のwaitForTimeoutを置かない）。
  */
 export async function openMobileSheet(page: Page, name: MobileSheetName) {
-  const sheet = page.getByRole("dialog", { name });
+  const sheet = page.getByRole("region", { name: MOBILE_SHEET_NAMES[name] });
   await expect(async () => {
     if (!(await sheet.isVisible())) {
-      await page.getByRole("button", { name, exact: true }).click();
+      // 操作の待ちに上限を付けないと、押せない間に1回の試みが終わらず、toPass がやり直せない。
+      await page.getByRole("button", { name: MOBILE_FACE_SWITCH[name] }).click({ timeout: 2000 });
     }
     await expect(sheet).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
   return sheet;
 }
 
+/** 出ている地図の下の板を開いた段にする（経由地・行の右の操作・「詳細設定」は開いた段でだけ出る）。 */
+export async function expandMobileSheet(sheet: Locator) {
+  const grip = sheet.getByRole("button", { name: translate("common.bottomSheet.handle") });
+  if ((await grip.getAttribute("aria-expanded")) !== "true") await grip.click();
+  await expect(grip).toHaveAttribute("aria-expanded", "true");
+}
+
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、「詳細設定」を押して、その板を返す。 */
+export async function openMobileDetails(page: Page): Promise<Locator> {
+  const sheet = await openMobileSheet(page, "settings");
+  await expandMobileSheet(sheet);
+  await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")} `) }).click();
+  return sheet;
+}
+
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、`tab`（`route.settingsTabs` の名前）のタブを選んで、その板を返す。タブは、
+ * 開いた段の「詳細設定」から出る。 */
+export async function openMobileSettingsTab(page: Page, tab: string): Promise<Locator> {
+  const sheet = await openMobileSheet(page, "settings");
+  await expandMobileSheet(sheet);
+  const trigger = sheet.getByRole("tab", { name: tab, exact: true });
+  if (!(await trigger.isVisible())) await openMobileDetails(page);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-selected", "true");
+  return sheet;
+}
+
 /**
- * 「ルート設定」シートから距離の目標を指定してルートを生成し、候補が出て移った「ルート結果」シートを返す。
- * @public 撮影の脚本が口（`capture/context.ts`の`fixtures`）越しに呼ぶ。knipは口越しの呼び出しを辿れない。
+ * 「ルート設定」（スマホ幅は地図の下の板、それ以外は横のパネル）で距離の目標を指定してルートを生成し、候補が出た「ルートの候補」の領域を返す。
  */
 export async function generateRoutes(page: Page, { distanceKm = 20 }: { distanceKm?: number } = {}) {
-  const sheet = await openMobileSheet(page, "ルート設定");
+  const sheet = await openMobileSheet(page, "settings");
   await setDistance(sheet, distanceKm);
   return generateInMobileSheet(page, sheet);
 }
 
-/** 開いている「ルート設定」シートの距離の目標のルーラーを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。 */
+/** 「ルート設定」（スマホの板か PC の左の列。`scope`）の「▼周回」を開き、作るルートの形を`shape`にする（選ぶと吹き出しは閉じる）。 */
+export async function chooseShape(scope: Page | Locator, shape: "loop" | "destination") {
+  await scope.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }).click();
+  // 吹き出しはページの直下に描く。
+  const page = "page" in scope ? scope.page() : scope;
+  await page.getByRole("radio", { name: translate(`route.shape.${shape}`) }).click();
+}
+
+/** 開いた地点の検索の欄（`searchBox`）に`query`を打って探し、候補の一覧から名前が`name`で始まる候補を押す。 */
+export async function choosePlace(searchBox: Locator, query: string, name: string) {
+  await searchBox.fill(query);
+  await searchBox.press("Enter");
+  await searchBox
+    .page()
+    .getByRole("list", { name: translate("route.search.candidates") })
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .click();
+}
+
+/** 開いている「ルート設定」（周回）の1周の長さを、キー操作で`distanceKm`（5km刻み）のコマへ合わせる。目盛りが見えていなければ距離の札で
+ * 吹き出しを開き、合わせたら閉じる（吹き出しは板の上の行を覆うので、開いたままだと「ルート生成」が押せない）。初めから見えていれば開け閉めしない。 */
 export async function setDistance(sheet: Locator, distanceKm: number) {
-  const ruler = sheet.getByRole("slider", { name: "距離の目標", exact: true });
+  // 目盛りは板の上の吹き出し（ページの直下に描く）に開く。
+  const ruler = sheet.page().getByRole("slider", { name: translate("route.routeForm.loopLength"), exact: true });
+  const chip = new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`);
+  const opened = !(await ruler.isVisible());
+  if (opened) await sheet.getByRole("button", { name: chip }).click();
   await ruler.focus();
   await ruler.press("Home");
   for (let km = 5; km < distanceKm; km += 5) await ruler.press("ArrowRight");
   await expect(ruler).toHaveAttribute("aria-valuetext", `${distanceKm}km`);
+  if (!opened) return;
+  await ruler.press("Escape");
+  await expect(ruler).toBeHidden();
 }
 
-/** 開いている「ルート設定」シートで「ルート生成」を押し、候補が出て「ルート結果」シートへ移るまで待って、そのシートを返す。
- * 候補が出ない応答では移らないので、候補0件・失敗を見るテストは使わない。 */
+/** 開いている「ルート設定」で「ルート生成」を押し、「ルートの候補」の領域に候補が出るまで（スマホ幅はその板へ移るまで）待って、その領域を返す。
+ * 候補0件・失敗を見るテストと、候補が既に出ている画面は使わない。 */
 export async function generateInMobileSheet(
   page: Page,
   settings: Locator,
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<Locator> {
-  await settings.getByRole("button", { name: "ルート生成" }).click();
-  const outcome = page.getByRole("dialog", { name: "ルート結果" });
-  await expect(outcome, "候補が出ず「ルート結果」へ移らなかった（候補0件・失敗は窓で知らせる）").toBeVisible({
-    timeout,
-  });
+  await settings.getByRole("button", { name: GENERATE_BUTTON }).click();
+  const outcome = page.getByRole("region", { name: MOBILE_SHEET_NAMES.outcome });
+  await expect(
+    outcome.getByRole("listitem").first(),
+    "「ルートの候補」に候補が出なかった（候補0件・失敗は窓で知らせる）",
+  ).toBeVisible({ timeout });
   return outcome;
 }
 
 /** 「ルート生成」を押し、生成が終わってボタンの名前が「ルート生成」へ戻るまで待つ（実行中は進み方の名前になる）。`scope`はボタンを含む範囲
- * （スマホ幅はシート、それ以外は画面）。スマホ幅で候補が出ると「ルート設定」シートを離れるので、そのときは
+ * （スマホ幅は板、それ以外は画面）。スマホ幅で候補が出ると「ルート設定」の板を離れるので、そのときは
  * `generateInMobileSheet`を使う。 */
 export async function runGeneration(
   scope: Page | Locator,
   { timeout = 60_000 }: { timeout?: number } = {},
 ): Promise<void> {
-  await scope.getByRole("button", { name: "ルート生成" }).click();
-  await expect(scope.getByRole("button", { name: "ルート生成" })).toBeVisible({ timeout });
+  await scope.getByRole("button", { name: GENERATE_BUTTON }).click();
+  await expect(scope.getByRole("button", { name: GENERATE_BUTTON })).toBeVisible({ timeout });
 }

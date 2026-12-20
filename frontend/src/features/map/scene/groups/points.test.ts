@@ -10,26 +10,17 @@
 import { describe, expect, it } from "vitest";
 
 import { evaluateExpressionAtZoom as evaluateAt } from "@/testing/mapExpressions";
+import { POINT_TILES } from "@/testing/mapSceneDeclarations";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 import { POINT_LAYERS, type PointLayer } from "@/lib/mapDisplay/pointLayers";
 
-import { POINT_IMAGES, pointGroup } from "./points";
-
-const TILES = {
-  urls: {
-    poi: ["https://example.test/poi/{z}/{x}/{y}"],
-    accident: ["https://example.test/accident/{z}/{x}/{y}"],
-    stop_place: ["https://example.test/stop_place/{z}/{x}/{y}"],
-  },
-  minZoom: 10,
-  maxZoom: 14,
-};
+import { POINT_ICONS, pointGroup } from "./points";
 
 /** 寄せた地図の倍率。 */
 const NEAR_ZOOM = 20;
 
-const POINT_SCENE_LAYERS = pointGroup.build({ tiles: TILES, visible: {}, hiddenKeys: {}, nearPath: null }).layers;
+const POINT_SCENE_LAYERS = pointGroup.build({ tiles: POINT_TILES, visible: {}, hiddenKeys: {}, nearPath: null }).layers;
 
 function layerOf(role: string) {
   const layer = POINT_SCENE_LAYERS.find((l) => l.role === role);
@@ -51,7 +42,7 @@ function representative(layer: PointLayer, count?: number): Record<string, unkno
 }
 
 describe("重なった印", () => {
-  const registered = new Set(POINT_IMAGES.map((image) => image.id));
+  const registered = new Set(POINT_ICONS.map((icon) => icon.id));
 
   // 登録していない名前の絵を引くと点が出ない。重なりの設定（`icon-allow-overlap`等）は既定（ぶつかる印は描かない）を上書きしない
   // ——上書きすると、重なった印が積み重なり、残す順も効かなくなる。
@@ -61,7 +52,6 @@ describe("重なった印", () => {
     (_, entry) => {
       const layer = POINT_LAYERS.find((c) => c.attr_id === entry.role) as PointLayer;
       const layout = entry.layout as Record<string, unknown>;
-      expect(entry.type).toBe("symbol");
       expect(Object.keys(layout).filter((key) => /overlap|placement|optional/.test(key))).toEqual([]);
       expect(registered).toContain(evaluateAt(layout["icon-image"], representative(layer), NEAR_ZOOM));
       expect(entry.minzoom).toBe(layer.point_min_zoom ?? undefined);

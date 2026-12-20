@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import { queryOptions } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/apiClient";
 
@@ -11,7 +12,7 @@ export interface FrontendVersion {
 function getFrontendVersion() {
   return fetchJson<FrontendVersion>("/api/version", {
     category: "api:version",
-    errorLabel: "フロントエンドのバージョン",
+    errorLabel: translate("common.api.version"),
   });
 }
 

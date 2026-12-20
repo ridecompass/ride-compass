@@ -32,9 +32,10 @@ def classification(classes: Mapping[str, list[Condition]]) -> RoadClassification
         description="",
         is_published=True,
         classes={
-            key: RoadClass(label=f"区分{key}", description="", sort_order=position, conditions=conditions)
+            key: RoadClass(label=f"区分{key}", short_label=None, description="", sort_order=position, group_key=None, conditions=conditions)
             for position, (key, conditions) in enumerate(classes.items())
         },
+        groups={},
     )
 
 

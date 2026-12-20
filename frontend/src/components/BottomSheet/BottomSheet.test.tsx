@@ -1,128 +1,71 @@
 /**
- * `components/BottomSheet/BottomSheet.tsx`——スマホの下からせり上がるシートの出し方と閉じ方、高さを範囲へ寄せる`clampSheetHeightVh`。
+ * `components/BottomSheet/BottomSheet.tsx`——地図の下の板。
  *
- * 見るもの: 開いている間だけ見出しを名前に持つダイアログとして出すこと、閉じ方
- * （✕・Esc・下スワイプ）と閉じない操作（閉じないスワイプ・シートの中から開いた窓の上のEsc）、高さを寄せる範囲。
+ * 見るもの: つまみを押すと閉じると開くを切り替えること、引くと引いた向きの段へ動き、引いたあとに届く押す出来事では変わらないこと、
+ * 見出しの行の縦の払いで向きの段へ動き、横の動きの大きい払いでは変わらないこと。
  *
- * ここで見ないもの: 高さを変える帯と決めた高さを覚えること → `BottomSheet.resize.test.tsx`。開いたときに中身へ高さを合わせること →
- * `BottomSheet.fit.test.tsx`。2枚のシートで高さを分け合うこと → `app/page.tsx`。シートの中身・見出しの脇の差し込み——受け取ったものを
- * そのまま置くだけ。ルートを地図へ収めるときにシートを避けること——実寸が要るので`e2e/mobile-route-result.spec.ts`。
+ * ここで見ないもの: 引いている間の高さと、板が覆う高さを地図の隅へ渡すこと（実寸が要る。`e2e/mobile-route-result.spec.ts`）。
+ * 段ごとに何を出すか（中身が決める）→ `app/page.mobile.test.tsx`。
  */
+import { translate } from "@/i18n/config";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
 
-import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
-import { CEILING, FLOOR, handle, renderSheet } from "@/testing/bottomSheet";
-import BottomSheet, { clampSheetHeightVh } from "./BottomSheet";
+import BottomSheet, { type SheetLevel } from "./BottomSheet";
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  window.localStorage.clear();
-});
+function Harness({ initial }: { initial: SheetLevel }) {
+  const [level, setLevel] = useState(initial);
+  return (
+    <BottomSheet title="板" level={level} onLevelChange={setLevel} header={<p>見出し</p>}>
+      中身
+    </BottomSheet>
+  );
+}
 
-describe("clampSheetHeightVh", () => {
-  it("範囲の外の値はどれだけ外でも同じ下限・上限へ寄せ、範囲の中の値はそのまま通し、上限は画面いっぱい（地図を隠し切る高さ）より低い", () => {
-    const inside = (FLOOR + CEILING) / 2 + 0.5;
-
-    expect([-1000, inside, 1000].map(clampSheetHeightVh)).toEqual([FLOOR, inside, CEILING]);
-    expect(FLOOR).toBeGreaterThan(0);
-    expect(CEILING).toBeLessThan(100);
-  });
-});
+const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
+const level = () => screen.getByRole("region", { name: "板" }).getAttribute("data-level");
 
 describe("BottomSheet", () => {
-  it("開いている間は、見出しを名前に持つダイアログを出す", () => {
-    renderSheet();
+  it("つまみを押すと、閉じると開くを切り替える", async () => {
+    render(<Harness initial="closed" />);
 
-    expect(screen.getByRole("dialog", { name: "ルート設定" })).toBeInTheDocument();
+    await userEvent.click(grip());
+    expect(level()).toBe("open");
+    expect(grip()).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(grip());
+    expect(level()).toBe("closed");
   });
 
-  it("閉じている間は何も出さない", () => {
-    const { container } = renderSheet({ open: false });
+  it.each([
+    ["closed", 300, "open"],
+    ["open", 700, "closed"],
+  ] as const)(
+    "%sの段からつまみを y=%d まで引くと引いた向きの段の%sになり、続けて届く押す出来事では変わらない",
+    (initial, toY, after) => {
+      render(<Harness initial={initial} />);
 
-    expect(container).toBeEmptyDOMElement();
-  });
+      fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 500 });
+      fireEvent.pointerMove(grip(), { pointerId: 1, clientY: toY });
+      fireEvent.pointerUp(grip(), { pointerId: 1, clientY: toY });
+      fireEvent.click(grip());
 
-  describe("閉じ方", () => {
-    it("✕を押すと、閉じる操作が上がる", async () => {
-      const { onClose } = renderSheet();
+      expect(level()).toBe(after);
+    },
+  );
 
-      await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  it.each([
+    ["下へ払う", "open", { x: 100, y: 200 }, "closed"],
+    ["上へ払う", "closed", { x: 100, y: 0 }, "open"],
+    ["横の動きの方が大きい", "open", { x: 300, y: 20 }, "open"],
+  ] as const)("見出しの行を%sと（%sの段から）、%sになる", (_, initial, end, after) => {
+    render(<Harness initial={initial} />);
+    const header = screen.getByText("見出し").parentElement!;
 
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
+    fireEvent.touchStart(header, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchEnd(header, { changedTouches: [{ clientX: end.x, clientY: end.y }] });
 
-    it("開いている間はEscで閉じる操作が上がり、ほかのキーでは上がらない", async () => {
-      const { onClose } = renderSheet();
-
-      await userEvent.keyboard("a");
-      expect(onClose).not.toHaveBeenCalled();
-      await userEvent.keyboard("{Escape}");
-
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
-    it("シートの中から開いた窓の上で押したEscは窓だけを閉じ、シートの閉じる操作は上がらない", async () => {
-      const onCancel = vi.fn();
-      const onClose = vi.fn();
-      render(
-        <BottomSheet
-          open
-          title="ルート結果"
-          headerAction={null}
-          chosenHeightVh={50}
-          onClose={onClose}
-          onHeightChoose={vi.fn()}
-        >
-          <ConfirmDialog open title="候補をすべて消します" confirmLabel="消す" onConfirm={vi.fn()} onCancel={onCancel}>
-            消した候補は元に戻せません。
-          </ConfirmDialog>
-        </BottomSheet>,
-      );
-
-      await userEvent.keyboard("{Escape}");
-
-      expect(onCancel).toHaveBeenCalledTimes(1);
-      expect(onClose).not.toHaveBeenCalled();
-    });
-
-    it("閉じたあとはEscで閉じる操作が上がらない", async () => {
-      const { onClose, rerender } = renderSheet();
-      rerender({ open: false });
-
-      await userEvent.keyboard("{Escape}");
-
-      expect(onClose).not.toHaveBeenCalled();
-    });
-
-    function swipe(from: Element, to: Element, start: { x: number; y: number }, end: { x: number; y: number }) {
-      fireEvent.touchStart(from, { touches: [{ clientX: start.x, clientY: start.y }] });
-      fireEvent.touchEnd(to, { changedTouches: [{ clientX: end.x, clientY: end.y }] });
-    }
-
-    it.each([
-      ["61px下へ", { x: 100, y: 361 }, 1],
-      ["60px下へ（ちょうど）", { x: 100, y: 360 }, 0],
-      ["横の動きのほうが大きく下へ", { x: 300, y: 400 }, 0],
-    ])("見出しを%sスワイプすると、閉じる操作が%s回上がる", (_, end, times) => {
-      const { onClose } = renderSheet();
-      const heading = screen.getByRole("heading", { name: "ルート設定" });
-
-      swipe(heading, heading, { x: 100, y: 300 }, end);
-
-      expect(onClose).toHaveBeenCalledTimes(times);
-    });
-
-    it.each([
-      ["中身", () => screen.getByText("中身")],
-      ["高さを変える帯", handle],
-    ])("%sから始めた下スワイプでは閉じない", (_, from) => {
-      const { onClose } = renderSheet();
-
-      swipe(from(), from(), { x: 100, y: 300 }, { x: 100, y: 500 });
-
-      expect(onClose).not.toHaveBeenCalled();
-    });
+    expect(level()).toBe(after);
   });
 });

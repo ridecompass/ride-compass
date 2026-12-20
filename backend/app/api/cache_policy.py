@@ -95,7 +95,7 @@ GSI_TILE_NOT_FOUND = CachePolicy(max_age_seconds=60 * 60)
 TILE_ROUTE_POLICIES: Final[tuple[tuple[str, CachePolicy], ...]] = (
     ("/api/jma-tile/", HANDLER_MANAGED),
     # 国土地理院のDEMタイルを、MapLibreが読めるTerrain-RGBへ変換して返す。
-    # 変換は決定的で、元のタイルと同じく配信元が更新しない。
+    # 変換は決定的で、元のタイルと同じく配信元が更新しない。変換を変えたときはURLの版が変わる。
     ("/api/gsi-terrain-tile/", PERMANENT),
     ("/api/region/road-tiles/", BATCH_TILE),
     ("/api/region/point-tiles/", BATCH_TILE),

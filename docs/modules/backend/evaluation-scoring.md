@@ -48,7 +48,7 @@
 直す前に読み込んだ画面が消えた行の鍵を送りうる。今の行へ揃えるのは`domain/road_avoidance.py: resolve_road_avoidance`で、
 応答には揃えた後の今の行を全部返す。
 
-- 0次フィルタは自転車がいつも通れない道（法の決まりの通行禁止と、OSM で通行止め・私道と書かれた道）を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`）。
+- 0次フィルタは自転車がいつも通れない道（法の決まりの通行禁止と、OSM に自転車は通れないと書かれた道）を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`）。
   走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（交通規制の種類ごとの材料。種類は`domain/traffic_regulation.py: REGULATION_SPECS`）を読むフィルタは、
   ルートは区間を通るころの時間帯の事実へ当て直し（`domain/timed_regulations.py: TimedRegulations`。区分の段と同じ判定の中で）、
   地図は出発時刻のコマの事実へ当てて焼く。
@@ -79,12 +79,20 @@
   「通らない」の行に当たる区間は除き、「なるべく避ける」の行に当たる区間は所要時間に較正値`avoidance.avoid_cost_multiplier`を、
   「好む」の行に当たる区間は較正値`avoidance.prefer_cost_multiplier`を掛けて費用にし、「少し」の段はそれぞれの平方根を掛ける
   （倍率の対数で「通る」との真ん中。`domain/road_avoidance.py: level_multipliers`・`domain/leg_costs.py: LegCostComposer`）。
-  倍率は代償には掛けない。好むと避けるは別の定義で、避ける側の逆数にしない。1つの区間が複数の行に当たれば倍率の大きい段が効く（通るは何も指定していない扱い。
-  `domain/road_avoidance.py: road_avoidance_masks`）。効いた段を決めた行（同じ倍率なら先の行）も区間ごとに残し、ルートの区間の
-  `avoidance_stretches`（倍率を決めた行ごとの長さと、倍率が所要時間から足し引きした秒）として返す。画面はこれを地図のルートの両脇の線の
+  倍率は代償には掛けない。好むと避けるは別の定義で、避ける側の逆数にしない。1つの区間が複数の行に当たれば、分け方の中では
+  「通る」から所要時間を一番大きく変える段（倍率の対数の絶対値。差が浮動小数の誤差に収まる段は同じに見て、好む側と避ける側で同じなら
+  避ける側）を取り、分け方どうしは
+  取った段の数（好む −2〜なるべく避ける +2。`domain/road_avoidance.py: AVOIDANCE_LEVEL_STEPS`）を足して両端で止めた段が効く
+  （通らないは足さずに必ず効き、通るは何も指定していない扱い。`domain/road_avoidance.py: level_strengths`・`domain/road_avoidance.py: road_avoidance_masks`）。
+  道の種類を避けても、同じ道の自転車レーンを好めば和らぎ、分け方の数だけ強くはならない。どの場面でどの行を優先するかを個別に
+  決めない。分け方の中で足さないのは、1つの分け方の2つの区分に当たる道（区分の組）が、区分の数だけ強く効かないため。
+  組んだ段と同じ向きで一番強い行（同じ強さなら先の分け方の行）を、倍率を決めた行の代表として組んだ段と一緒に区間ごとに残し、ルートの区間の
+  `avoidance_stretches`（代表の行と組んだ段ごとの長さと、倍率が所要時間から足し引きした秒）として返す。段は代表の行の段でなく組んだ段で、
+  地図の道の色（避け方ごと）と、秒を出した倍率の段に揃う。画面はこれを地図のルートの両脇の線の
   理由として区間の小窓に出し、どの行が効いたかを自分で推し量らない。管理DBの区分の既定には、通るのほかのどの段も置ける（通るは上書きの行を持たない）。
-  要求に無い行は、管理DBが持つ既定の段を取る。画面に配る段の名前は掛ける倍率そのもの（×0.5・×1・×2・×∞の形。
-  `domain/cost_preference.py: multiplier_label`。費用の軸の倍率の段と同じ書き方）で、較正値から作るので、管理画面で倍率を変えると段の数字も変わる。並びは倍率の順。
+  要求に無い行は、管理DBが持つ既定の段を取る。画面に配る段の名前は向きの言葉（好む・避ける等。`domain/road_avoidance.py: AVOIDANCE_LEVEL_NAMES`）で、倍率の数を出さない。
+  並びは較正値の倍率の順で、管理画面で倍率を変えると並びが変わりうる。段ごとの強さは
+  順位（`domain/road_class_catalog.py: AvoidanceLevelView.strength`）で配り、倍率の数は配らない。
   倍率は物理の外の標準の人の好みの定義で、出典は無い（[設計原則](../../architecture/design-principles.md)構造仕様13）。
 - `motor_vehicle=no`（自転車可の車両通行禁止）はここでは扱わない。自転車は法的に通行
   可能なため0次のハード除外対象にはしない。
@@ -149,10 +157,9 @@
   強さは交換比α・βの較正値が持ち、つまみはそれに掛ける比で、帳簿の較正値の束（`domain/ledger_costs.py: ledger_parameters`）が
   入口の写した較正値で組む——較正値を変えても利用者の値は標準のまま。倍率は書いていない軸を標準とし、条件のエコーへは
   今の費用の軸を全部書いた形（`CostPreference.resolved`）を返す。
-- **費用を述べる文**: 費用の式と難所が何を数えるかを利用者に言う名詞句（`domain/ledger_costs.py: COST_WORDING`・
-  `domain/ledger_costs.py: PENALTY_WORDING`）と、避け方の倍率が何に掛かるかの名詞句（`domain/road_avoidance.py: AVOIDANCE_MULTIPLIER_WORDING`）は
+- **費用を述べる文**: 避け方の倍率が何に掛かるかの名詞句（`domain/road_avoidance.py: AVOIDANCE_MULTIPLIER_WORDING`）は
   式の横に置き、生成物`route-generate-config.json`で配る。式を変えるときは、同じファイルの文を直す。
-- **組み立ての部品**: 走行の模型の入力（転がり抵抗・押して歩く区間・止まる出来事の待ちと漕ぎ出し・断面。`domain/leg_costs.py: travel_inputs`）と
+- **組み立ての部品**: 走行の模型の入力（転がり抵抗・押して歩く区間・担いで運ぶ区間・止まる出来事の待ちと漕ぎ出し・断面。`domain/leg_costs.py: travel_inputs`）と
   道のストレスの1kmあたりの重さ（`domain/leg_costs.py: burden_weights`）は、材料の列（材料id→区間の列）から組む関数で、探索の合成と
   地図のレンズ（[レンズ・フィーチャー値配信](dynamic-way-values.md)「費用の軸のレンズ」）が同じものを呼ぶ。代償の秒は軸ごとの内訳
   （`domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）を持ち、その和が区間の代償の秒（`LedgerCosts.penalty_seconds`）になる。
@@ -170,19 +177,24 @@
   （`services/graph_service.py: network_burden_fills`。軸の名前やレンズの段を直しても求め直さない）。道路網の層は材料ごとの値
   （`domain/road_network.py: network_material_column`）だけを渡し、軸ごとの重さは費用の層が求める。道のストレスを材料の値の平均で
   埋めて折れ線に通すと、折れ線が曲がる所で道の重さの平均と食い違うので、区分の材料も数値の材料も重さにしてから平均する
-  （`domain/cost_axes.py: LinearBurden.weights`等）。数の材料の軸の事実は、材料の値のある区間から選ぶ（材料の無い区間の秒は平均の
-  重さから出て、その区間の値で説明できない。`domain/leg_costs.py: axis_facts`）。
+  （`domain/cost_axes.py: LinearBurden.weights`等）。
   停止要因の密度は所要時間（待ち）と体力（漕ぎ出し）の両方に同じ値を使う。
 
 ## 管理DBの定義（道の区分・費用の軸）
 
-道の分け方と区分（条件）・地図の線の層・転がり抵抗の較正値の割り当て・押して歩く区分・車道に付く区分・引いた地図で描かない区分・道路タブに出す分け方と区分ごとの既定は、管理DBの表
+道の分け方と区分（条件）・地図の線の層・転がり抵抗の較正値の割り当て・押して歩く区分・担いで運ぶ区分・車道に付く区分・引いた地図で描かない区分・道路タブに出す分け方と区分ごとの既定は、管理DBの表
 （`infrastructure/road_class_models.py`）が、費用の軸は上の表`cost_axis_definitions`が正本で、コードは写しも既定も持たない。
 
 - **形の良し悪しは表の制約だけが決める**（[設計原則](../../architecture/design-principles.md)構造仕様15）。鍵の綴り・参照先の実在・
   並びの重なり等は制約が守り、appは読む前・書く前に確かめ直さない。外部キーは取引の終わりまで遅らせるので、全体を消して入れ直す
   書き込みは入れ替えた後の形で確かめられる。制約で表せない良し悪し（条件が重なる・条件の値の綴りが事実の語彙に無い）は判定せず、
-  振り分けの式が1つの答えを出す: 2つ以上の区分に当たる道は区分なし、知らない事実はどの道にも無い事実として扱う。
+  振り分けの式が1つの答えを出す: 2つ以上の区分に当たる道は当たった区分の組（`domain/attributes.py: VALUE_SEPARATOR`でつなぐ）を持ち、避け方は当たった区分の行のうち一番強い段（分け方の中の組み方。`domain/road_avoidance.py: road_avoidance_masks`）で、地図の線・道のりのグラフの帯は道路タブの今の段で一番強い区分の色で描く。知らない事実はどの道にも無い事実として扱う。
+- **道路タブに出す分け方の区分は、道そのものの属性で条件を書く**: ルートの関係（サイクリングルートに入る等）・周りの土地・ほかの
+  道とのつながりから作った材料は、道路タブの区分の条件にしない。一般道でも自転車の道につながるだけで好む段が付き、道の種類として
+  選ぶ人の意図とずれる。分け方どうしは段の数を足すので、ずれた区分はほかの分け方の避け方も打ち消す。材料に「道そのものの属性か」の
+  印は持たせず（材料の作り方とは一致せず、区分を足すのは人が話して決める操作で、止める回数が少ない）、区分を足すときに本番のデータで
+  中身を確かめる。タグが道自身の属性でも、地図を描いた人がほかの道の事情で値を付けたもの（自転車の路線の計画で付けた自転車指定等）は
+  この決まりでも見分けられないので、ほかの物理のタグと組み合わせた条件で避ける。
 - **コードの宣言と費用の軸が名指す値は、入れ替えるときだけ確かめる**。事実・まとめ先・色の段・較正値の名が宣言に無い
   （`domain/road_classes.py: undeclared_references`）か、今の費用の軸が新しい区分で通らない（`domain/cost_axes.py: check_cost_axes`）
   入れ替えは断る。区分と費用の軸の書き込みは直列にしない（管理画面で書くのは1人）ので、2つを同時に書くと、確かめてから
@@ -192,13 +204,20 @@
   503で返す（`api/failure_replies.py: install_failure_replies`）。
 - **画面の設定は解決した形で配る**（`GET /api/client-config`の`road_classes`の欄。`domain/road_class_catalog.py`）。公開した分け方
   だけを出し、色・層の説明のうち区分から組む部分をbackendが決める。区分の説明は意味の文だけで、条件は管理の経路
-  （`/api/admin/road-classes`）でだけ見せる。引いた地図で描かない区分の道を地図が描き始めるズームも同じ欄で配り
-  （`domain/road_class_catalog.py: RoadClassCatalog.detail_classes_min_zoom`）、省く区分が無ければnullにする（引いた地図も全部の道を描く）。
+  （`/api/admin/road-classes`）でだけ見せる。
 - **道路タブの見出しは地図の層から作る**: 管理DBの見出しは除外に出す分け方ごとに1つで、名前は分け方の名前、並びは凡例の層の並び
   （`domain/road_classes.py: published_map_layers`）。見出しの名前・並びを別に持たないので、凡例と道路タブは食い違わない。
   除外に出す分け方は地図の線の層でなければならない（外部キー）——凡例に無い見出しを作らない。法の決まりの行（0次ハードフィルタの
   行）は先頭の1つの見出しにまとめ、見出しは地図の層「自転車の通行規制」（`domain/map_display.py: BICYCLE_RESTRICTION_LAYER_ID`・
   `BICYCLE_RESTRICTION_LABEL`）と同じにする。行の`heading`が見出しを指し、`section`・`class_key`は路面タイルから道を引く鍵のまま。
+- **区分の小見出しは管理DBの小見出しの表が持つ**（表`road_class_groups`。分け方ごとの小見出しの名前と並び）。区分は入る小見出しの鍵
+  （`road_classes.group_key`。Noneは小見出しの無い区分）だけを持ち、名前を区分の行ごとに写さない。区分の並びは小見出しの無い区分が先で、
+  続いて小見出しの並び→その中の区分の`sort_order`（`domain/road_classes.py: RoadClassification.ordered_classes`）。凡例の区分
+  （`RoadClassView.group`）と道路タブの行（`AvoidanceRowView.group`）は同じ並びで小見出しの名前を持つので、どちらも同じ小見出しで並ぶ。
+  小見出しは見せ方だけで、振り分け・段の決め方・行の鍵には効かない。
+- **区分の略名は区分の行が持つ**（`road_classes.short_label`。Noneは略名の無い区分）。狭い所に出す名前で、凡例の区分
+  （`domain/road_class_catalog.py: RoadClassView.short_label`）と道路タブの行（`domain/road_class_catalog.py: AvoidanceRowView.short_label`）に同じ値を配り、
+  どこで略名を使うかは受け取る側が決める。全体の型の欄に既定を持たないので、欄を省いた入れ替えは断る（省いた全体を書くと略名が消える）。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体
@@ -223,6 +242,9 @@
 | `value_sql` | その材料の値をDBから求めるSQL式。出どころが`"db"`の材料だけが持つ。揃わない宣言は登録時に断る。タイルへ焼く材料は必ず持つ |
 | `coverage` | 欠損率の測り方。way単位・区間単位・対象外の3択で、**どれかを必ず持つ**（どちらの一覧にも載っていない材料を型として作れなくする） |
 | `value_labels` | categorical材料の値ごとの日本語ラベル対訳表（生成物`material-catalog.json`が届ける） |
+| `osm_key` | 値をそのまま持つOSMのタグのキー。OSMのタグから材料を引く鍵として配り、受け取る側は材料idやタイルの名前からキーを組み立て直さない |
+| `not_applicable_values` | OSMで「これではない」と明記する値（`bridge=no`等）。押した道の窓は当てはまらない事実として出さない |
+| `road_fact` | 押した道の窓に「この道の事実」として出すか、出す順（`domain/material_catalog.py: RoadFact.order`）と、値が無くても「不明」として出すか。出せるのはタイルの名前を持つ分類か真偽の材料 |
 
 - **費用の式が参照する材料は、正規化された生データ（数値・boolean・単純categorical）に統一する。** 地図表示・API応答向けの
   人間可読な分類ラベル（「この道は自転車レーンあり」のような優先順位付きの多値分類）は道の区分（管理DB）の関心事で、材料にしない。
@@ -238,8 +260,8 @@
 - 土地被覆の割合材料は`edge_landcover.lc_*`（区間単位。
   [静的道路属性・タイル配信](static-road-attributes.md)）が持つクラス別の割合で、
   **どのクラスが割合列を持つかは`landcover.py: LANDCOVER_CLASSES`が単一の正本**で、
-  列指向テーブル・集計SQL・読み出しは、そこからクラス値の昇順で
-  導いた`PERCENT_CLASSES`を読む。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
+  列指向テーブル・集計SQL・読み出しは、そこから導いた`domain/landcover.py: PERCENT_FIELDS`（割合列の名前の順）を読む。
+  配布元のラスタの画素値と割合列の対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が持つ。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
   表示名はクラスの表示名から作る）ため、クラスを足せば材料も揃って増える。列の名前の規則
   （`lc_<鍵>`）は`landcover.py: landcover_key`だけが持つ。
   **材料の値式は`em.lc_*`だけを読み、区間の値が無いときに道1本の値へ落とさない**——区間の値は全区間ぶん
@@ -265,7 +287,7 @@
 | `w` | 生の道（`source_features`の`source='osm_way'`のうち道路網に入れる道［`domain/traffic.py: route_network_way_sql`］を、よく引くタグを列へ出した副問い合わせ。`infrastructure/source_models.py: ways_source_sql`） | `surface`・`lit`・`maxspeed_kmh`・`bridge`・`smoothness`等 |
 | `re` | 区間の行（`road_edges`） | `highway`・距離（密度の分母） |
 | `em` | 区間に付く値（主キーが区間の鍵の派生の表） | 標高・件数の密度・区間単位の土地被覆 |
-| `wm` | 道1本に付く値（主キーが道の鍵の派生の表） | way単位の土地被覆・道の曲がり具合等 |
+| `wm` | 道1本に付く値（主キーが道の鍵の派生の表） | way単位の土地被覆・道の曲がり具合・自転車ルートの関係等 |
 
 `em`・`wm`を与えるJOINは、どの経路でも`material_joins.py: material_from_clause`が組み立てる。式が読む列を
 宣言（`derived_models.py`）から引き、その列を持つ表だけを主キーで外部結合する。宣言に無い列を読む式は組み立てる時点で
@@ -275,7 +297,7 @@
 
 **行の有無と値の有無を分ける。** `w`の行が無い（求めた区間がDBに無い・取込で消えた道を、派生を
 作り直すまでの区間が指す）ときはタグ由来の材料が不明（NULL）になり、行があればタグが無くても非該当（false）として
-確定する（`tag_absent_is_false_sql`。真偽の材料（照明・橋・トンネル・自転車道の有無等）が使う）。探索の配列でも
+確定する（`tag_absent_is_false_sql`。タグから作る真偽の材料が使う）。探索の配列でも
 真偽の材料は数値の行列に1.0/0.0で載り、不明は`NaN`のまま届く（`material_catalog.material_array_columns`）——真偽の行列に
 載せると欠損を持てず、不明が非該当に化ける。件数も同じで、集計行が無ければ不明、行があれば
 載っていないキーは0件。集計前を0件として読むと、全区間が「停止要因ゼロ」と扱われてルート選択が静かに歪む。
@@ -319,7 +341,7 @@
   扱われる）。宣言はタグの不在の意味で、値の式がそれに合わせて`NULL`か`false`を返し、配列では読み替えない
   （真偽の材料はどちらでも数値の行列へ載り、`NULL`を`NaN`で持つ）。地図の不明の帯（`domain/material_catalog.py: display_axis_missing_semantics`）もこの宣言から引く。
 - `CoverageExcluded(reason=...)`: 集計対象外の材料とその理由（NOT NULL列由来の`oneway`、生データの道のCHECK
-  `source_features_way_has_kind`でhighwayを必ず持つ`highway`・`highway_is_cycleway`等）。
+  `source_features_way_has_kind`でhighwayを必ず持つ`highway`等）。
   欠損し得ない材料を集計対象へ置かない——欠損の判定が常に0件を数える式になり、DBが持つ前提を式の側でもう一度持つことになる。
   管理画面はこの理由をそのまま表示する。
 - **どちらか一方を必ず持つことは型が保証する**: `MaterialSpec.coverage`は必須で、
@@ -327,6 +349,6 @@
   「どちらの一覧にも載っていない材料」を作れないため、網羅性を確かめるテストは要らない。
 - `MaterialCoverageService.get_material_coverage`はDB例外を握りつぶさず伝播させ、アプリ共通の例外の扱い
   （`api/failure_replies.py`）が503で返す（診断用APIのため空レポートへ倒して「欠損0件」に見せない）。
-  `api/dependencies.py: get_material_coverage_service`はルート生成用のプールのセッションを渡す（全表走査が
+  `api/dependencies.py: get_material_coverage_service`はタイル配信と分けた長く持つ側のプールのセッションを渡す（全表走査が
   1本の接続を長く持つため、タイル配信の接続と取り合わせない）。
 - 欠損の扱いと母集団の画面の名前（管理画面の欠損率の見出し・説明）は、`domain/material_coverage_spec.py: MISSING_SEMANTICS_DISPLAY`・`domain/material_coverage_spec.py: POPULATION_LABELS`が持ち、生成物`vocabulary.ts`で画面へ届く。

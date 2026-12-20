@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { INTRO_CLOSED, installApiMocks, seedStoredState } from "./fixtures";
+import { translate } from "@/i18n/config";
+import { installApiMocks } from "./apiMocks";
+import { INTRO_CLOSED, seedStoredState } from "./fixtures";
 import { installPageHelpers } from "./pageHelpers";
 import { WIDTHS, openApp } from "./states";
 
@@ -14,7 +16,7 @@ test("使い方の説明のツールチップが出ていても、その面の�
   await seedStoredState(page, INTRO_CLOSED);
   await openApp(page);
 
-  await page.getByRole("button", { name: "走行モード" }).hover();
+  await page.getByRole("button", { name: translate("map.navigation.zoomIn"), exact: true }).hover();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toBeVisible();
   const box = (await tooltip.boundingBox())!;

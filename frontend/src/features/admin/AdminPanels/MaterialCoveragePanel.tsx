@@ -59,9 +59,7 @@ function CoverageTable({ entries }: { entries: readonly CountedEntry[] }) {
           >
             <TableCell>
               {entry.label}
-              <span className={cn(textVariants({ variant: "note" }), "block [overflow-wrap:anywhere]")}>
-                {entry.source}
-              </span>
+              <span className={cn(textVariants({ variant: "note" }), "block wrap-anywhere")}>{entry.source}</span>
             </TableCell>
             <TableCell>{POPULATION_LABELS[entry.population]}</TableCell>
             <TableCell>
@@ -71,7 +69,12 @@ function CoverageTable({ entries }: { entries: readonly CountedEntry[] }) {
                     {formatPercent(entry.missing_ratio)}
                   </span>
                   <span
-                    className="block h-1.5 max-w-full rounded-full bg-[var(--color-accent)] in-data-[affects-evaluation=false]:bg-[var(--color-border-strong)]"
+                    className={cn(
+                      "block h-1.5 max-w-full rounded-full",
+                      GROUP_BY_SEMANTICS[entry.missing_semantics]?.affectsEvaluation === false
+                        ? "bg-border-strong"
+                        : "bg-accent",
+                    )}
                     role="presentation"
                     style={{ width: `${Math.round((entry.missing_ratio ?? 0) * 100)}%` }}
                   />
@@ -158,7 +161,7 @@ function CoverageReport({ report }: { report: MaterialCoverageResponse }) {
                 {t.rich("excludedEntry", {
                   label: entry.label,
                   reason: entry.excluded_reason,
-                  name: (chunks) => <span className="text-[var(--foreground)]">{chunks}</span>,
+                  name: (chunks) => <span className="text-foreground">{chunks}</span>,
                 })}
               </li>
             ))}

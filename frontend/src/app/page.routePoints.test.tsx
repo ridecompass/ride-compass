@@ -1,7 +1,7 @@
 /**
- * `app/page.tsx`——トップページのうち、ルートを選んでいる間に地図へ描く点（「表示」で出した点の層）と、その点の小窓。
+ * `app/page.tsx`——トップページのうち、ルートを選んでいる間に地図へ描く点（「地図に表示する情報」で出した点の層）と、その点の小窓。
  *
- * 見ること: ルートを選んでいる間は「表示」で出した点の層をルートの線から近い点だけに描き（区間を選んでも変えず、「範囲と色」で
+ * 見ること: ルートを選んでいる間は「地図に表示する情報」で出した点の層をルートの線から近い点だけに描き（区間を選んでも変えず、「見た目」で
  * 地図全体を選ぶと地図全体へ戻す）、描いた名前のある点を押すと道からの距離を添えた点の小窓を出して区間へ戻れ、名前の無い点を
  * 押すと種類の名前で点の小窓を開くこと。走行中は点の小窓の位置を現在地からの残りで出し、同じ道を2度通るルートでは現在地から
  * 続く側で数えること。
@@ -19,7 +19,7 @@ import {
   ELSEWHERE,
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -95,7 +95,7 @@ describe("ルートの近くの点", () => {
   }
 
   async function showLayers(user: Parameters<typeof generate>[0], names: readonly string[]) {
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     for (const name of names) await user.click(screen.getByRole("checkbox", { name }));
     await user.keyboard("{Escape}");
   }
@@ -103,7 +103,7 @@ describe("ルートの近くの点", () => {
   async function generateNear(user: Parameters<typeof generate>[0]) {
     jobs.respond([NEAR], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     placeTiles();
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
   }
@@ -114,7 +114,7 @@ describe("ルートの近くの点", () => {
     clickSegment(second, { latitude: 35.7, longitude: 139.715 });
   }
 
-  it("ルートを選んでいる間は、「表示」で出した点の層をルート全体の近くだけに描き、区間を選んでも変えず、「範囲と色」で地図全体を選ぶと地図全体へ戻す", async () => {
+  it("ルートを選んでいる間は、「地図に表示する情報」で出した点の層をルート全体の近くだけに描き、区間を選んでも変えず、「見た目」で地図全体を選ぶと地図全体へ戻す", async () => {
     const { user } = renderHome();
     await showLayers(user, ["補給・休憩"]);
     await generateNear(user);
@@ -131,9 +131,9 @@ describe("ルートの近くの点", () => {
     pressSecondSegment();
     expect(pointsOnMap()).toEqual(nearRoute);
 
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await user.click(screen.getByRole("tab", { name: "範囲と色" }));
-    await user.click(screen.getByRole("radio", { name: "地図全体" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
+    await user.click(screen.getByRole("radio", { name: translate("map.look.wholeMap") }));
     await user.keyboard("{Escape}");
     expect(pointsOnMap()).toEqual({
       [SUPPLY]: [
@@ -146,7 +146,7 @@ describe("ルートの近くの点", () => {
     });
   });
 
-  it("「表示」で出していない層と、内訳で外した行の点は、ルートの近くにも描かない", async () => {
+  it("「地図に表示する情報」で出していない層と、内訳で外した行の点は、ルートの近くにも描かない", async () => {
     const { user } = renderHome();
     await generateNear(user);
     expect(pointsOnMap()).toEqual({});
@@ -155,16 +155,20 @@ describe("ルートの近くの点", () => {
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 16));
     await showLayers(user, ["信号・一時停止", "補給・休憩"]);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(STOP));
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await user.click(screen.getByRole("button", { name: "信号・一時停止の凡例" }));
-    const details = screen.getByRole("region", { name: "信号・一時停止の内訳" });
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(
+      screen.getByRole("button", { name: translate("map.legend.rowDetails", { label: "信号・一時停止" }) }),
+    );
+    const details = screen.getByRole("region", {
+      name: translate("map.legend.rowDetails", { label: "信号・一時停止" }),
+    });
     await user.click(within(details).getByRole("checkbox", { name: /^信号/ }));
 
     await waitFor(() => expect(pointsOnMap()).not.toHaveProperty(STOP));
     expect(pointsOnMap()).toHaveProperty(SUPPLY);
   });
 
-  it("描いた名前のある点を押すと、道からの距離を添えた点の小窓を出して区間へ戻れ、名前の無い点を押すと種類の名前で点の小窓を開く", async () => {
+  it("描いた名前のある点を押すと、道からの距離と、backend に引いた外の地図のリンクを添えた点の小窓を出す", async () => {
     const { user } = renderHome();
     await showLayers(user, ["補給・休憩"]);
     await generateNear(user);
@@ -179,22 +183,15 @@ describe("ルートの近くの点", () => {
     const asked = onBackend("GET", "/api/place-link", () => Response.json({ url: "https://maps.example/familymart" }));
     const familyMart = drawn("ファミリーマート");
     clickMap(ELSEWHERE, [familyMart]);
-    const link = await screen.findByRole("link", { name: "ファミリーマート" });
-    expect(link.closest("li")!.textContent).toBe("ファミリーマート道からの距離 8m");
+    const row = (await screen.findByRole("button", { name: "ファミリーマート" })).closest("li")!;
+    const link = await within(row).findByRole("link", { name: translate("common.mapPopup.openOutside") });
+    expect(row.textContent).toBe(`ファミリーマート${translate("common.mapPopup.offRoadShort", { meters: "8" })}`);
     // 外の地図のリンクは、点の名前と位置で backend に引いた先を開く。
     expect(link).toHaveAttribute("href", "https://maps.example/familymart");
     const [longitude, latitude] = (familyMart.geometry as GeoJSON.Point).coordinates;
     expect(asked.map(({ query }) => [query.name, Number(query.latitude), Number(query.longitude)])).toEqual([
       ["ファミリーマート", latitude, longitude],
     ]);
-    await user.click(
-      within(screen.getByRole("group", { name: "点の小窓の上の帯" })).getByRole("button", { name: "‹ 区間" }),
-    );
-    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-
-    clickMap(ELSEWHERE, [drawn(undefined)]);
-    const popup = screen.getByRole("group", { name: "点の小窓の上の帯" }).parentElement!;
-    expect(within(popup).getByText("トイレ")).toBeInTheDocument();
   });
 
   it("走行中は、点の小窓の位置を現在地からの残りで出し、同じ道を2度通るルートでは現在地から続く側で数える", async () => {
@@ -208,12 +205,12 @@ describe("ルートの近くの点", () => {
     await showLayers(user, ["補給・休憩"]);
     jobs.respond([OUT_AND_BACK], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     mapOnScreen().placeTileFeatures(POINT_TILE_SOURCES.poi.sourceId, [
       point([139.705, 35.7001], { kind: "convenience", name: "ファミリーマート" }),
     ]);
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
-    await user.click(screen.getByRole("button", { name: "走行モード" }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     const rideTo = (longitude: number, timestamp: number) =>
       geolocation.deliver({ latitude: 35.7, longitude, accuracy: 5, timestamp });
     const familyMartPosition = async () => {
@@ -221,19 +218,19 @@ describe("ルートの近くの点", () => {
         .drawnTileFeatures(SUPPLY)
         .find((feature) => feature.properties?.name === "ファミリーマート")!;
       clickMap(ELSEWHERE, [{ layer: SUPPLY, properties: familyMart.properties ?? {}, geometry: familyMart.geometry }]);
-      return (await screen.findByRole("link", { name: "ファミリーマート" })).closest("li")!.textContent;
+      return (await screen.findByRole("button", { name: "ファミリーマート" })).closest("li")!.textContent;
     };
+    const position = (distance: string) =>
+      `ファミリーマート${translate("common.mapPopup.ahead", { distance })}${translate("common.listSeparator")}${translate("common.mapPopup.offRoadShort", { meters: "11" })}`;
 
     // 行きの0.4kmの所。
     rideTo(139.704, 1000);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(SUPPLY));
-    expect(await familyMartPosition()).toBe("ファミリーマート現在地から あと100m道からの距離 11m");
+    expect(await familyMartPosition()).toBe(position("100m"));
 
     // 折り返して帰りの1.3kmの所。
     rideTo(139.71, 2000);
     rideTo(139.707, 3000);
-    await waitFor(async () =>
-      expect(await familyMartPosition()).toBe("ファミリーマート現在地から あと200m道からの距離 11m"),
-    );
+    await waitFor(async () => expect(await familyMartPosition()).toBe(position("200m")));
   });
 });

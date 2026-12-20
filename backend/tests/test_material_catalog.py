@@ -5,7 +5,7 @@
 - カタログから導く一覧: `material_array_columns`（`material_value_sql`を通る）・
   `material_coverage_specs`・`material_coverage_exclusions`
 - `display_axis_missing_semantics`: 地図の表示の軸の値が欠けたときの意味
-- `check_material_catalog`: 材料を2通りに配るカタログを断る
+- `check_material_catalog`: 材料を2通りに配る・押した道の窓の行の順が決まらないカタログを断る
 
 カタログの中身は架空の材料（`num_a` 等）へ差し替えて与える。本番のカタログは、読み込みの時点で`check_material_catalog`を通る。
 
@@ -26,7 +26,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain import material_catalog
-from app.domain.material_catalog import MaterialDType, MaterialSpec
+from app.domain.material_catalog import MaterialDType, MaterialSpec, RoadFact
 from app.domain.material_coverage_spec import CoverageExcluded, EdgeMaterialCoverageSpec, WayMaterialCoverageSpec
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 
@@ -94,6 +94,9 @@ def catalog(monkeypatch):
         {"source": "road_class", "value_sql": None},  # DBに無い値の欠損率を数える
         # 地図の表示の軸は材料を一次属性の宣言そのもので照らすので、同じ`attr_id`の写しは表に無いものとして断る。
         {"primary_attribute": ATTR_A.model_copy()},
+        {"dtype": "boolean", "not_applicable_values": frozenset({"no"})},  # 当てはまらない値は分類の値にだけ付く
+        {"tile_property": "t", "road_fact": RoadFact(order=0)},  # 窓は数値を呼び名にも「あり」にもできない
+        {"dtype": "boolean", "road_fact": RoadFact(order=0)},  # 窓は押した道の答えのタイルの名前の値を読む
     ],
 )
 def test_a_declaration_that_does_not_fit_its_dtype_or_source_is_refused(fields):
@@ -139,6 +142,17 @@ def test_a_display_axis_takes_the_missing_semantics_of_the_material_on_its_tile_
             {"num_a": spec("num_a", tile_property="t"), "num_b": spec("num_b", tile_property="t")},
             True,
             id="同じタイルの列に2つの材料",
+        ),
+        pytest.param(
+            {"cat_a": spec("cat_a", "categorical", osm_key="k"), "cat_b": spec("cat_b", "categorical", osm_key="k")},
+            True,
+            id="同じOSMのキーに2つの材料",
+        ),
+        pytest.param(
+            {"bool_a": spec("bool_a", "boolean", tile_property="t", road_fact=RoadFact(order=0)),
+             "bool_b": spec("bool_b", "boolean", tile_property="u", road_fact=RoadFact(order=0))},
+            True,
+            id="押した道の窓の行の順が同じ2つの材料",
         ),
         pytest.param(
             {"num_a": spec("num_a", tile_property="t"), "num_b": spec("num_b", tile_property="u")},

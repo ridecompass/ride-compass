@@ -1,6 +1,6 @@
 """一次属性の行に塗る色を、軸の宣言（パレット・色相の起点・行数）から作る。
 
-読み方の決まりは`docs/modules/frontend/static-map-layers.md`「地図全体で共有する配色の
+読み方の決まりは`docs/modules/frontend/map-colors.md`「地図全体で共有する配色の
 読み方」。ここはその決まりを実装する1箇所で、**色の表を持たない**。
 
 色はCIELCh（明度・彩度・色相）で作る。明度をそろえると、どの色相も基礎地図の背景に対して
@@ -8,6 +8,7 @@
 """
 
 import math
+from typing import Literal, NamedTuple
 
 from app.domain.registry import PrimaryAttributeSpec
 
@@ -23,8 +24,6 @@ _ORDERED_LIGHTNESS_RANGE = (26.0, 56.0)
 #: 暗い地図の上の範囲。暗い地（`BASEMAP_DARK_LIGHTNESS_RANGE`の上端へ反転した地色）に対してコントラスト比3:1を割らない所から
 #: 始め、行を足しても隣どうしを上の範囲より離す。
 _ORDERED_LIGHTNESS_RANGE_ON_DARK = (46.0, 82.0)
-#: 上の範囲の両端（並びの先頭・末尾の行）の色を、画面で呼ぶ名前。地図の説明の文が差し込む。範囲を変えたら、ここも変える。
-_ORDERED_END_COLOR_NAMES: tuple[str, str] = ("濃い赤紫", "明るい水色")
 #: 目標の彩度。暗い側の色相によってはsRGBに収まらないので、収まるところまで下げる（`_fit_chroma`）。
 _ORDERED_CHROMA = 45.0
 
@@ -90,12 +89,6 @@ def ordered_colors(count: int, on_dark: bool = False) -> list[str]:
     ]
 
 
-def ordered_ends_phrase(first_label: str, last_label: str) -> str:
-    """順序のある分類の、先頭の行と末尾の行の名前から組む色の向きの文。"""
-    dark, light = _ORDERED_END_COLOR_NAMES
-    return f"「{first_label}」が{dark}、「{last_label}」が{light}"
-
-
 def nominal_colors(hue_slot: int, count: int, tone: str | None, on_dark: bool = False) -> list[str]:
     """順序を持たない列挙の1軸ぶん。起点から色相環を行数で等分する。**同じ起点・同じ行数・同じ段なら
     常に同じ色**（行を足すと、その軸の色は配り直される）。`on_dark`は暗い地図の上に塗る色。"""
@@ -120,11 +113,7 @@ SEMANTIC_COLORS: dict[str, str] = {
     "evaluation_mid": "#eab308",
     "evaluation_bad": "#dc2626",
     "evaluation_extreme": "#7f1d1d",
-    # 符号を持つ材料（勾配）の下り側。0を境に別方向へ伸ばし、上り側は評価の配色をそのまま使う。
-    "signed_descent": "#0284c7",
-    # **取得中と対象外は見分けられる明度差を保つ**（同じに見えると「壊れている」と読まれる）。
     "no_data": "#9ca3af",
-    "loading": "#d1d5db",
     "hidden": "rgba(0,0,0,0)",
     # 利用者が作った線。基礎地図の主要道路（暖色系）に溶け込まない寒色を参考線に、
     # 乗り換えと合成には暖色を使う。
@@ -132,10 +121,16 @@ SEMANTIC_COLORS: dict[str, str] = {
     "route_selected_halo": "#1e3a8a",
     "route_casing": "rgba(15, 23, 42, 0.8)",
     "route_splice": "#c2612b",
+    # 区間の入れ替えで、選んでいる入れ替え先へ入れ替えると外れる区間。ルートの線の上へ重ね、残る線より沈ませる。
+    "route_splice_replaced": "#d1d5db",
     "route_arrow": "#ffffff",
     "route_arrow_halo": "#111827",
     # 走行ログで見返す、実際に走った線。予定の線（参考線・乗り換え・合成）と見分ける。
     "ride_track": "#1d4ed8",
+    # 利用者が地図に描いた走りたい所。半透明の太い帯にして下のルートの線を透かし、ルートの線（寒色の灰・暖色）と見分ける紫。
+    # 帯の上の番号の丸と向きの矢印は、同じ色相の濃い紫。
+    "ride_band": "#7f77dd",
+    "ride_band_mark": "#3c3489",
     # 記号の縁取り。天気の印（風の矢印・落雷）は、線の色の外に白い縁（mark_stroke）、その外に暗い細線（mark_halo）を引く。
     "mark_halo": "rgba(31, 41, 55, 0.85)",
     "mark_stroke": "#ffffff",
@@ -149,7 +144,7 @@ SEMANTIC_COLORS: dict[str, str] = {
     # 基礎地図の細い道の縁取りの描き替え。配信元の薄い灰は面を重ねた地に溶けるので濃くし、主要な道より目立たないよう、
     # 雨・土地被覆を重ねた地でも線が見えるコントラスト比を保つ明るさに留める。
     "basemap_minor_road_casing": "#8f8c88",
-    # 大きさだけで意味を示す行（事故の重大度）の見本。地図の点の色はこの行では決まらない
+    # 大きさだけで意味を示す行（事故の「死亡事故か」）の見本。地図の点の色はこの行では決まらない
     # ことを、どの分類色とも違う灰で示す。
     "legend_size_only": "#6b7280",
     # 押せるだけで見えない線。不透明度0で塗るが、値を省くとMapLibreが既定色で描く。
@@ -166,31 +161,33 @@ SEMANTIC_COLORS: dict[str, str] = {
     "pin_waypoint": "#2563eb",
     "pin_destination": "#059669",
     # 道のりのグラフ・地図で選んだ区間の範囲の縁取り。ルートの線の下に敷いても線の色（評価・候補・乗り換え）に溶けない紫にする。
+    # 地図では外を白い縁（`selected_section_edge`）で囲み、周りの道の色分けの紫・青の線から切り離す。
     "selected_section": "#7c3aed",
-    # 道路タブで好む・避けるにした道の両脇の線。難所の塗り（緑→赤）・選んだ区間の紫・乗り換えの橙と重ならない色にする。
+    "selected_section_edge": "#ffffff",
+    # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫・乗り換えの橙と重ならない色にする。
     "avoidance_preferred": "#0d9488",
     "avoidance_avoided": "#db2777",
-    # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。灰色に薄めた基礎地図の上で段を読ませるので、
-    # 好む＝緑・避ける＝橙・通らない＝赤の信号の並びにし、「少し」の段は同じ色相の薄い色にする（通るは塗らない）。詳細を見ている道の強調（`inspected`）の黄みと
-    # 離すため、避けるは赤寄りの橙。
-    "road_avoidance_prefer": "#16a34a",
-    "road_avoidance_slight_prefer": "#86efac",
-    "road_avoidance_slight_avoid": "#fdba74",
-    "road_avoidance_avoid": "#ea580c",
+    # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。基礎地図の道の白・灰の上で段を読ませるので、
+    # 好む＝緑・避ける＝橙・通らない＝赤の信号の並びにし、「少し」の段は同じ色相の明るい色にする（淡い色は地に溶けて見えない）。
+    # 「なるべく避ける」は通らないの赤・いつも通れない道の縞（`legal_stripe`）と離した濃い橙で、詳細を見ている道の強調（`inspected`）の黄みとも
+    # 離れる。色を持たない段（指定なし）の道は、色の付く段より沈む灰（`road_avoidance_unset`）で塗る（tasks#2007）。
+    "road_avoidance_prefer": "#15803d",
+    "road_avoidance_slight_prefer": "#22c55e",
+    "road_avoidance_slight_avoid": "#f97316",
+    "road_avoidance_avoid": "#c2410c",
     "road_avoidance_exclude": "#dc2626",
+    "road_avoidance_unset": "#9ca3af",
     # 自転車がいつも通れない道の縞（赤白。工事の柵と同じ模様で「入るな」と読ませる）と、一方通行の道の走れる向きの帯（一方通行の
-    # 標識と同じ青の帯に白の山形）。どちらも道にかぶせる模様で、ほかの層の線の色（難所の緑〜赤・道の区分の色）と模様で見分ける。
+    # 標識と同じ青の帯に白の山形）。どちらも道にかぶせる模様で、ほかの層の線の色（負荷の緑〜赤・道の区分の色）と模様で見分ける。
     "legal_stripe": "#dc2626",
     "legal_stripe_gap": "#ffffff",
     "one_way_band": "#1d4ed8",
     "one_way_chevron": "#ffffff",
-    # 警察の台帳（JARTIC）の写しの交通規制（参考の層）。ルートが守る法規の赤・青と見分け、難所の緑〜赤・道の区分の色・選んだ区間の
+    # 警察の台帳（JARTIC）の写しの交通規制（参考の層）。ルートが守る法規の赤・青と見分け、負荷の緑〜赤・道の区分の色・選んだ区間の
     # 紫（`selected_section`）・避ける道の桃色（`avoidance_avoided`）とも離した暗い赤紫。
     "regulation_reference": "#86198f",
-    # 地点の検索で探した候補の番号の点。地点のピン（白い台）と見分けるよう塗りの丸にし、選んでいる候補はピンの役割の色・
-    # ルートの線の色のどれとも重ならない色で塗る。
-    "place_candidate": "#334155",
-    "place_candidate_picked": "#be185d",
+    # 歩行者用の道（`domain/footpaths.py`）。背景の地図の道の白・灰と、負荷の緑〜赤・道の区分の色・規制の赤・青・赤紫と離した茶。
+    "footpath": "#8a5a2b",
     # 停止要因の点の絵。日本の道路標識・信号機の色に寄せ、何の点かを形と色で直感的に読ませる（点の区分の色とは別）。
     "sign_regulatory": "#d8262e",
     "sign_regulatory_text": "#1a3c8c",
@@ -215,25 +212,75 @@ BASEMAP_DARK_SATURATION_SCALE = 0.6
 #: 暗い地図の基礎地図の絵の印（道の番号の標識・バス停・施設の印等）の不透明度に掛ける割合。絵は画像で色を変えられないので、
 #: 透かして暗い地へ沈める（1のままだと白い標識が暗い地図の上で光る）。
 BASEMAP_DARK_ICON_OPACITY_SCALE = 0.5
-#: 道路タブを地図で見ている間の、灰色に薄めた基礎地図。地の明るさ（明るい地図・暗い地図）で作った塗りの色の彩度に割合を
-#: 掛け、明るさを地色（`SEMANTIC_COLORS["basemap_ground"]`を同じ地の明るさで作った色）の明るさへ割合だけ寄せる（生成物
-#: `palette.json`の`basemap_muted`で配り、当てるのは画面）。地色へ寄せるので、暗い地図と重ねても暗いまま薄まる。絵の印は色を
-#: 変えられないので、不透明度に割合を掛けて沈める。
-BASEMAP_MUTED_SATURATION_SCALE = 0.1
-BASEMAP_MUTED_GROUND_PULL = 0.5
-BASEMAP_MUTED_ICON_OPACITY_SCALE = 0.4
-
-#: 暗い地図の上の役割の色。暗い地に対してコントラスト比3:1を割る色だけを差し替える。白い縁取りで地から浮く印（点の四角・
-#: 地点の検索の候補）の塗りと、地の上で読ませない色（当たり判定・標識の絵・矢印の縁）は差し替えない。
+#: 暗い地図の上の役割の色。暗い地に対してコントラスト比3:1を割る色だけを差し替える（差し替えない色は`GROUND_CONTRAST_EXEMPTIONS`）。
 SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     **SEMANTIC_COLORS,
     # 暗い地では明るいほど目に立つので、最も悪い側は暗くせず明るいローズへ寄せる。
     "evaluation_extreme": "#fb7185",
     "route_selected_halo": "#93c5fd",
+    # 帯の中の白い山形とも見分けられる明るさに留める。
+    "one_way_band": "#3b82f6",
+    # 縞の隙間の白・曲がる所の白抜きの丸とも見分けられる明るさに留める。
+    "regulation_reference": "#d946ef",
+    "footpath": "#d6a77a",
+    # 暗い地では明るい灰が目に立つので、地に寄せて沈ませる。
+    "route_splice_replaced": "#475569",
+}
+
+MapGround = Literal["light", "dark"]
+_BOTH_GROUNDS: tuple[MapGround, ...] = ("light", "dark")
+
+
+class GroundContrastExemption(NamedTuple):
+    """役割の色を、地図の地に対する下限から外す地（`grounds`）と、その理由（`reason`）。"""
+
+    grounds: tuple[MapGround, ...]
+    reason: str
+
+
+#: 地図の地に対する下限から外す役割。ここに無い役割は、縁取りを持たずに地図の地へ直に塗る色として、明るい地図の地
+#: （`basemap_ground`）に`SEMANTIC_COLORS`の色が、暗い地図の地（`BASEMAP_DARK_*`で作った地色）に`SEMANTIC_COLORS_ON_DARK`の色が、
+#: コントラスト比3:1を割らない。外す理由は、地に直に塗らないか、その地図に描かないか、利用者が選んだ見え方を下限より優先するかの
+#: どれかで、役割を足すときは下限に届く色を選ぶか、ここへ理由を書く。
+GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
+    # 意味を明るさで示す色。濃くして下限に届かせると、黄がからし色・茶色になり、「少し」の段が隣の段の色に寄る。
+    "evaluation_mid": GroundContrastExemption(("light",), "評価の中ほどの黄は、濃くすると良い側・悪い側と見分けにくくなる"),
+    "inspected": GroundContrastExemption(("light",), "詳細を見ている道の黄は、濃くすると道路タブの避けるの橙に寄る"),
+    "road_avoidance_slight_prefer": GroundContrastExemption(("light",), "「少し好む」は好むの濃い緑と見分ける明るい緑で、濃くすると好むと同じに見える"),
+    "road_avoidance_slight_avoid": GroundContrastExemption(("light",), "「少し避ける」はなるべく避けるの濃い橙と見分ける明るい橙で、濃くするとなるべく避けると同じに見える"),
+    "road_avoidance_unset": GroundContrastExemption(("light",), "指定の無い道は、色の付く段より沈ませる"),
+    # 地に直に塗らない色。
+    "no_data": GroundContrastExemption(("light",), "値が無い道は薄く描き、線が見える下限を別に持つ"),
+    "neutral": GroundContrastExemption(("light",), "ルートの線の色で、暗い縁取りの上に描く"),
+    "ride_track": GroundContrastExemption(("dark",), "走行ログの地図は明るい地図だけで描く"),
+    "ride_band_mark": GroundContrastExemption(("dark",), "帯の上に描く番号の丸と矢印で、暗い地との差は帯の紫が持つ"),
+    "hidden": GroundContrastExemption(_BOTH_GROUNDS, "透明で、何も描かない"),
+    "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
+    "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),
+    "route_casing": GroundContrastExemption(_BOTH_GROUNDS, "線の外の縁取りで、地との差は中の線との明暗が持つ"),
+    "route_splice_replaced": GroundContrastExemption(
+        _BOTH_GROUNDS, "入れ替えると外れる区間を沈ませる色で、残る線と入れ替え先より目立たせない"
+    ),
+    "route_arrow_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い矢印の縁取り"),
+    "selected_section_edge": GroundContrastExemption(_BOTH_GROUNDS, "選んだ区間の紫の縁取りの外の白い縁で、地との差は紫が持つ"),
+    "mark_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い縁の外の暗い細線"),
+    "mark_stroke": GroundContrastExemption(_BOTH_GROUNDS, "印の線の外の白い縁で、外に暗い細線を引く"),
+    "mark_ink": GroundContrastExemption(_BOTH_GROUNDS, "白い縁と暗い細線の内側に塗る印の線"),
+    "route_arrow": GroundContrastExemption(_BOTH_GROUNDS, "ルートの線の上に描く矢印"),
+    "mark_glyph": GroundContrastExemption(_BOTH_GROUNDS, "点の角丸四角の上に載る絵記号"),
+    "pin_face": GroundContrastExemption(_BOTH_GROUNDS, "地点のピンの台で、影で地から浮く"),
+    "pin_origin_unresolved": GroundContrastExemption(_BOTH_GROUNDS, "地点のピンの白い台の上の記号"),
+    "legal_stripe_gap": GroundContrastExemption(_BOTH_GROUNDS, "縞の模様の中で、対の色と交互に塗る"),
+    "one_way_chevron": GroundContrastExemption(_BOTH_GROUNDS, "帯の模様の中で、帯の色の上に描く山形"),
+    **{
+        role: GroundContrastExemption(_BOTH_GROUNDS, "点の絵の中で、絵の台の上に載る色")
+        for role in ("sign_regulatory_text", "sign_warning", "sign_ink", "sign_face", "sign_post", "signal_go",
+                     "signal_caution", "crash")
+    },
 }
 
 #: 費用の軸の識別色。費用の軸の一覧の順に当てる。
-#: 地図の難所の塗り（評価の配色の緑→赤）と取り違えないよう赤・緑・黄・橙を使わず、隣り合う2色が色覚の違いでも、明るい地・
+#: 地図の負荷の塗り（評価の配色の緑→赤）と取り違えないよう赤・緑・黄・橙を使わず、隣り合う2色が色覚の違いでも、明るい地・
 #: 暗い地のどちらでも見分けられる並び（データの見せ方の検証の道具で確かめた）。
 COST_SERIES_COLORS: tuple[str, ...] = ("#2a78d6", "#d9669a", "#6a55dc", "#139ab3", "#9c6a2c", "#b956c2")
 #: 軸が上の並びより多いときに作る色。色相は評価の配色（緑〜赤）を避けて青緑→赤紫に限り、並びの順に進める。隣どうしは

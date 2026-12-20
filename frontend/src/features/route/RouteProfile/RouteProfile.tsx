@@ -1,52 +1,55 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
-import { useStoredState } from "@/hooks/useStoredState";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
-import { GuideText } from "@/components/ui/GuideText/GuideText";
-import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
-import { BurdenPaintIcon, LayersStackIcon } from "@/components/ui/icons/lucideIcons";
-import { AxisMark } from "@/components/ui/icons/axisIconPalette";
-import DifficultyProfile from "@/features/route/DifficultyProfile/DifficultyProfile";
-import { profileBoxes } from "@/features/route/DifficultyProfile/profileGeometry";
-import { useProfileScale } from "@/features/route/ProfileChart/profileScale";
-import { factText, formatPenalty, penaltyRows, type PenaltyCatalog } from "@/lib/routePenalty";
-import type {
-  AxisFact,
-  PenaltyBreakdown as PenaltyValues,
-  RouteSegmentDetail,
-  SelectedRouteSegment,
-} from "@/types/route";
-import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
-
-import LayerProfile, { type ShownLayers } from "./LayerProfile";
-import { bandLegendRows, layerBand, layerLine, type BandLayer, type LineLayer } from "./profileLayers";
-import ProfileLayerPicker from "./ProfileLayerPicker";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
+import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
+import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
+import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "@/features/route/ProfileChart/profileScale";
+import { useProfileZoom } from "@/features/route/ProfileChart/useProfileZoom";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
+import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
+import { cn } from "@/lib/cn";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
+import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
+import type { MapTheme } from "@/lib/mapTheme";
+import { routeStretches } from "@/lib/routeDistance";
+import { formatPenalty } from "@/lib/routePenalty";
+import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 
+import { distanceTicks } from "./distanceTicks";
+import { bandLegendRows, layerBand, layerLine, layerValueAtKm, type BandLayer, type LineLayer } from "./profileLayers";
+import ProfileLayerPicker, { ProfilePickerButton } from "./ProfileLayerPicker";
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
 
-const PROFILE_AXES_STORAGE_KEY = "ridecompass:profile-axes";
-/** 選んでいない間に積む軸の数（このルートで難所の大きい順）。全部を積むと色が混ざって、どの軸の難所かが読めない。 */
-const DEFAULT_SHOWN_AXES = 2;
+/** 段ごとの図の高さ。結果の標高の図は2本指で広げる指を置けるよう高くし、走行中の図は地図を広く残すよう低くする。 */
+const ELEVATION_HEIGHT = { result: "7rem", riding: "4.5rem" } as const;
+const BURDEN_HEIGHT = "0.9rem";
+const BAND_HEIGHT = "0.6rem";
+/** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
+const LINE_TOP = 12;
+const LINE_BOTTOM = PROFILE_VIEW_HEIGHT - 8;
 
 interface RouteProfileProps {
   segments: readonly RouteSegmentDetail[];
-  /** 難所を下から積む費用の軸の並び（一覧の順）と色。 */
-  catalog: PenaltyCatalog;
-  /** ルート全体の代償の内訳と、軸ごとの事実（RouteCandidate.penalty・facts.axes）。積む難所の一覧の行に出す。 */
-  penalty: PenaltyValues;
-  facts: Readonly<Record<string, AxisFact>>;
-  /** 横軸の右端の距離。 */
-  scaleKm: number;
+  /** 負荷の帯を塗るレンズ（総合と費用の軸ごと）。 */
+  catalog: CostAxisCatalog;
+  /** ルート全体の代償の内訳（RouteCandidate.penalty）。負荷の段の見出しに出す。 */
+  penalty: PenaltyBreakdown;
+  /** ルートの登りの合計（m）。無ければnull。 */
+  elevationGainM: number | null;
+  /** 地図で選んでいる負荷の色分け。選んでいなければ総合で塗る。 */
+  lens: LensId;
+  /** 地図の地の明るさ。負荷の帯を地図のルートの線と同じ色の組で塗る。 */
+  mapTheme: MapTheme;
   selected: SelectedRouteSegment | null;
   /** なぞる・押して離すと、その地点の区間を選ぶ。無ければ見るだけの図にする。 */
   onSelect?: (selection: SelectedRouteSegment | null) => void;
-  /** 地点を選んでいる間に右上に出す「区間を地図で見る」。無ければ出さない。 */
+  /** 地点を選んでいる間に見出しの右に出す「区間を地図に表示」。無ければ出さない。 */
   segmentOnMap?: SectionOnMap;
   /** 走行中の現在地のルートの上の距離。 */
   progressKm?: number | null;
@@ -56,18 +59,23 @@ interface RouteProfileProps {
   arrivalClock: ((km: number) => number) | null;
   /** グラフに出す情報の選択（結果と走行中の図で1つを共有する）。 */
   layers: ProfileLayerSelection;
-  /** 走行中の地図の下の図。目盛り・図の下の文字を大きくし、「表示」の図に値の目盛りを出す。 */
+  /** 走行中の地図の下の図。文字と標高の図を大きくする。 */
   riding?: boolean;
+  /** 横軸の右端を決める候補の区間と、このルートの終わりの地図のピンの役。無ければ横軸はこのルートの長さ。このルートがその候補より
+   * 短いとき、終わりにピンと縦の線を置き、その先にその候補の標高を点線で描いて、空きが別の候補の長さの分だと分かるようにする。 */
+  longest?: { segments: readonly RouteSegmentDetail[]; endRole: PinRole } | null;
 }
 
-/** 道のりのグラフ。地図の2つの入口と同じ名前のタブで、「難所を色で見る」は区間の1kmあたりの難所を、「表示」は選んだ情報（標高の折れ線・道の区分の帯等）を、
- * 同じ横軸で出す。選んだ地点の中身は地図の区間の小窓が出す。 */
+/** 道のりのグラフ。同じ横軸の段を、見出しの行とその下の図の組で上から並べる: 標高（線と薄い面）、地図で選んでいる負荷の色分けの帯
+ * （地図のルートの線と同じ段の色）、選んだ道の区分の帯、距離の目盛り。選んだ地点の中身は地図の区間の小窓が出す。横軸を広げている間は、
+ * 目盛りの下に全体の帯を出す（広げ方は`features/route/ProfileChart/useProfileZoom.ts: useProfileZoom`）。 */
 export default function RouteProfile({
   segments,
   catalog,
   penalty,
-  facts,
-  scaleKm,
+  elevationGainM,
+  lens: lensId,
+  mapTheme,
   selected,
   onSelect,
   segmentOnMap,
@@ -76,171 +84,309 @@ export default function RouteProfile({
   arrivalClock,
   layers,
   riding = false,
+  longest = null,
 }: RouteProfileProps) {
-  const t = useTranslations("common");
   const tp = useTranslations("route.profile");
-  const [tab, setTab] = useState("lens");
-  const { axes } = catalog;
-  const axisOrder = useMemo(() => axes.map((axis) => axis.axisId), [axes]);
-  const scale = useProfileScale(segments, scaleKm);
-  // 選んでいない間に積む軸は、このルートで塗る区間のある軸から選ぶ。
-  const paintedAxes = useMemo(() => {
-    const byAxis = profileBoxes(scale.columns, axisOrder);
-    return axes.filter((axis) => (byAxis.get(axis.axisId)?.length ?? 0) > 0);
-  }, [scale, axes, axisOrder]);
-  // 積む軸の選び（端末に覚える）。選んでいなければ（null）、このルートで難所の大きい軸から積む。
-  const [chosenAxes, setChosenAxes] = useStoredState<readonly string[] | null>(
-    PROFILE_AXES_STORAGE_KEY,
-    tp("lensPicker"),
-    null,
+  const tf = useTranslations("route.figures");
+  // 横軸の右端は、選んだルートの長さと同じ求め方（区間の点ごとの道のり）で取り、一番長い候補を選んだときに終わりの印を出さない。
+  const longestSegments = longest?.segments ?? null;
+  const longestColumns = useMemo(
+    () => (longestSegments === null ? [] : routeStretches(longestSegments)),
+    [longestSegments],
   );
-  const shownAxes = useMemo(() => {
-    if (chosenAxes !== null) return chosenAxes;
-    const seconds = new Map<string, number>();
-    for (const { startKm, endKm, segment } of scale.columns) {
-      for (const [axisId, perKm] of Object.entries(segment.lens_seconds_per_km ?? {})) {
-        seconds.set(axisId, (seconds.get(axisId) ?? 0) + perKm * (endKm - startKm));
-      }
-    }
-    return [...paintedAxes]
-      .sort((a, b) => (seconds.get(b.axisId) ?? 0) - (seconds.get(a.axisId) ?? 0))
-      .slice(0, DEFAULT_SHOWN_AXES)
-      .map((axis) => axis.axisId);
-  }, [chosenAxes, scale, paintedAxes]);
-  const shownOrder = useMemo(() => axisOrder.filter((axisId) => shownAxes.includes(axisId)), [axisOrder, shownAxes]);
-  const burdenRows = penaltyRows(penalty.axis_seconds, catalog);
-  const { available, chosen } = useChosenProfileLayers(layers.ids);
-  const shownLayers = useMemo(
-    (): ShownLayers => ({
-      lines: chosen
-        .filter((layer): layer is LineLayer => layer.draw.kind === "line")
-        .map((layer) => ({ layer, ...layerLine(scale.columns, layer) })),
-      bands: chosen
+  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(
+    segments,
+    longestColumns.at(-1)?.endKm ?? 0,
+    selected,
+  );
+  const { available, chosen } = useChosenProfileLayers(layers);
+  const elevationLayer = chosen.find((layer): layer is LineLayer => layer.draw.kind === "line");
+  const elevation = useMemo(
+    () => (elevationLayer === undefined ? null : layerLine(scale.columns, elevationLayer)),
+    [scale, elevationLayer],
+  );
+  // 一番長い候補の標高のうち、このルートの終わりより先にかかる区間の分と、終わりより先の値の幅。このルートに標高が無ければ、
+  // 縦の幅が決まらず点線が平らに見えるので描かない。
+  const beyondElevation = useMemo(() => {
+    if (elevationLayer === undefined || elevation?.range == null || scale.routeKm >= scale.widthKm) return null;
+    const { runs } = layerLine(
+      longestColumns.filter((column) => column.endKm > scale.routeKm),
+      elevationLayer,
+    );
+    const values = runs
+      .flat()
+      .filter((point) => point.km >= scale.routeKm)
+      .map((point) => point.value);
+    return { runs, range: values.length === 0 ? null : { min: Math.min(...values), max: Math.max(...values) } };
+  }, [elevation, elevationLayer, longestColumns, scale.routeKm, scale.widthKm]);
+  const beyondClipId = `beyond${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const bands = useMemo(
+    () =>
+      chosen
         .filter((layer): layer is BandLayer => layer.draw.kind === "band")
         .map((layer) => ({ layer, pieces: layerBand(scale.columns, layer) })),
-    }),
     [chosen, scale],
   );
-  const waypoints = waypointKms.map((km) => ({
-    km,
-    arrivalAt: arrivalClock === null ? null : new Date(arrivalClock(km)),
-  }));
-  return (
-    <Tabs value={tab} onValueChange={setTab} className="relative flex flex-col gap-1">
-      {/* 切り替えと見方・出す情報のボタンは右上に重ねる。結果の図では図の上の端の名前の帯に載って中身に掛からず、帯の無い走行中の図では
-          図に重なる（低い高さで図を大きく見せる）。図の左上は値の目盛りに空けておく。重ねた部品の外では、図をなぞって地点を選べる。切り替えは地図の「表示」の
-          ボタンと「難所を色で見る」のピルと同じ絵だけで出し、名前は読み上げに残す。 */}
-      <div className="pointer-events-none absolute top-0.5 right-1 z-10 flex items-start gap-1 [&>*]:pointer-events-auto">
-        <TabsList aria-label={tp("tabs")} variant="overlay">
-          <TabsTrigger value="layer" usage={tp("layerTabUsage")}>
-            <LayersStackIcon size={14} />
-            <span className="sr-only">{t("factDisplay")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="lens" usage={tp("lensTabUsage", { quantity: LENS_QUANTITY_LABEL })}>
-            <BurdenPaintIcon size={14} />
-            <span className="sr-only">{t("burdenPaint")}</span>
-          </TabsTrigger>
-        </TabsList>
-        {tab === "lens" && (
-          <InfoPopover
-            triggerAriaLabel={tp("lensGuide")}
-            triggerClassName="rounded-full bg-[color-mix(in_srgb,var(--background)_85%,transparent)]"
+  const lens =
+    catalog.lenses === null ? null : (catalog.axes.find((axis) => axis.axisId === lensId) ?? catalog.lenses.totalLens);
+  const colorOf = useMemo(() => (lens === null ? null : costLensColorOf(lens, mapTheme)), [lens, mapTheme]);
+  const lensSeconds =
+    lens === null
+      ? undefined
+      : lens === catalog.lenses?.totalLens
+        ? penalty.burden_seconds
+        : penalty.axis_seconds[lens.axisId];
+  const textClass = profileTextClass(riding);
+
+  // 縦の幅は点線で描く先の標高も入るように取り、値の目盛りはこのルートの最高・最低に置く。
+  const ownRange = elevation?.range ?? null;
+  const beyondRange = beyondElevation?.range ?? null;
+  const range =
+    ownRange === null || beyondRange === null
+      ? ownRange
+      : { min: Math.min(ownRange.min, beyondRange.min), max: Math.max(ownRange.max, beyondRange.max) };
+  const yOf = (value: number) =>
+    range === null || range.max <= range.min
+      ? (LINE_TOP + LINE_BOTTOM) / 2
+      : LINE_BOTTOM - ((value - range.min) / (range.max - range.min)) * (LINE_BOTTOM - LINE_TOP);
+  const unit = elevationLayer?.draw.unit ?? "";
+  const valueTicks =
+    ownRange === null
+      ? []
+      : [
+          { y: yOf(ownRange.max), label: `${Math.round(ownRange.max)}${unit}` },
+          { y: yOf(ownRange.min), label: `${Math.round(ownRange.min)}${unit}` },
+        ];
+  const progressValue =
+    progressKm === null || elevation === null ? null : layerValueAtKm(scale.columns, elevation.runs, progressKm);
+  /** 標高の線と薄い面（`xOf`の横座標で描く）。 */
+  const elevationShape = (xOf: (km: number) => number) =>
+    elevation?.runs.map((run, index) => {
+      const points = run.map((point) => `${xOf(point.km)},${yOf(point.value)}`).join(" ");
+      return (
+        <g key={index}>
+          <polygon
+            points={`${xOf(run[0].km)},${PROFILE_VIEW_HEIGHT} ${points} ${xOf(run[run.length - 1].km)},${PROFILE_VIEW_HEIGHT}`}
+            className="fill-current text-muted-strong"
+            opacity={0.2}
+          />
+          <polyline
+            points={points}
+            fill="none"
+            className="stroke-current text-foreground"
+            strokeWidth={1.75}
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </g>
+      );
+    });
+
+  // 目盛りの札は、段の幅と字の大きさから札の幅を見積もって重ならないように置く。幅と字の大きさは描いてから測る。
+  const axisRef = useRef<HTMLDivElement>(null);
+  const [axisBox, setAxisBox] = useState({ widthPx: 0, fontPx: 0 });
+  useIsomorphicLayoutEffect(() => {
+    const row = axisRef.current;
+    if (!row) return;
+    const measure = () => {
+      const next = { widthPx: row.clientWidth, fontPx: parseFloat(getComputedStyle(row).fontSize) || 0 };
+      setAxisBox((prev) => (prev.widthPx === next.widthPx && prev.fontPx === next.fontPx ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [riding]);
+  const axis = distanceTicks(scale.view, axisBox.widthPx, axisBox.fontPx);
+
+  const layerRows = available.map((layer) => {
+    const band = bands.find((shown) => shown.layer.id === layer.id);
+    return (
+      <li key={layer.id} data-usage={tp("layerRowUsage")}>
+        <label className="flex cursor-pointer items-center gap-1.5">
+          <Checkbox
+            checked={layers.ids.includes(layer.id)}
+            onCheckedChange={() => layers.toggle(layer.id)}
+            aria-label={layer.label}
+          />
+          {layer.label}
+        </label>
+        {band !== undefined && band.pieces.length > 0 && (
+          <ul
+            aria-label={tp("legend", { layer: layer.label })}
+            className="text-caption ml-6 flex flex-wrap gap-x-2 text-muted"
           >
-            <p>
-              <GuideText text={tp("lensGuideText", { quantity: LENS_QUANTITY_LABEL })} />
-            </p>
-          </InfoPopover>
+            {bandLegendRows(band.layer, band.pieces).map((legend) => (
+              <li key={legend.key} className="flex items-center gap-1">
+                <Dot tone="none" style={{ backgroundColor: legend.color }} />
+                <ShortLabel label={legend.label} short={legend.shortLabel} />
+              </li>
+            ))}
+          </ul>
         )}
-        {tab === "lens" && (
-          <ProfileLayerPicker title={tp("lensPicker")} usage={tp("lensPickerUsage")} count={shownOrder.length}>
-            {burdenRows.map((row) => {
-              const on = shownAxes.includes(row.id);
-              const fact = facts[row.id];
-              return (
-                <li key={row.id} data-usage={tp("lensRowUsage")}>
-                  <label className="flex cursor-pointer items-center gap-1.5">
-                    <Checkbox
-                      checked={on}
-                      onCheckedChange={() =>
-                        setChosenAxes(on ? shownAxes.filter((id) => id !== row.id) : [...shownAxes, row.id])
-                      }
-                      aria-label={row.label}
-                    />
-                    <AxisMark iconId={row.iconId} color={row.color} />
-                    <span>{row.label}</span>
-                    {fact !== undefined && (
-                      <span className="text-[var(--color-muted-strong)]">{factText(fact, row.label)}</span>
-                    )}
-                    <span className="ml-auto pl-2 whitespace-nowrap tabular-nums">{formatPenalty(row.seconds)}</span>
-                  </label>
-                </li>
-              );
-            })}
-          </ProfileLayerPicker>
-        )}
-        {tab === "layer" && (
+      </li>
+    );
+  });
+
+  const heading = (name: string, summary?: ReactNode, end?: ReactNode) => (
+    <div className={cn("flex items-center gap-2 px-0.5", end !== undefined && "min-h-8", textClass)}>
+      <span className="text-muted-strong">{name}</span>
+      {summary !== undefined && <span className="font-bold whitespace-nowrap tabular-nums">{summary}</span>}
+      {end !== undefined && <span className="ml-auto flex items-center gap-1">{end}</span>}
+    </div>
+  );
+  // 押せる名前のある図は一番上の段の1つにし、下の段はなぞる操作だけを受ける（読み上げは1つの図が持つ）。
+  const chartProps = (decorative: boolean) => ({
+    scale,
+    label: tp("chart"),
+    usage: tp("chartUsage"),
+    decorative,
+    selected,
+    onSelect,
+    progressKm,
+    riding,
+  });
+  const fill = (xOf: (km: number) => number, key: string | number, startKm: number, endKm: number, color: string) => (
+    <rect
+      key={key}
+      x={xOf(startKm)}
+      y={0}
+      width={xOf(endKm) - xOf(startKm)}
+      height={PROFILE_VIEW_HEIGHT}
+      fill={color}
+    />
+  );
+  /** 負荷の色分けの帯（`xOf`の横座標で描く）。 */
+  const burdenShape = (xOf: (km: number) => number) =>
+    colorOf !== null &&
+    scale.columns.map((column) =>
+      fill(
+        xOf,
+        column.startKm,
+        column.startKm,
+        column.endKm,
+        colorOf(lens === null ? null : column.segment.lens_seconds_per_km?.[lens.axisId]),
+      ),
+    );
+  const wholeXOf = (km: number) => (km / scale.widthKm) * PROFILE_VIEW_WIDTH;
+
+  return (
+    <div ref={bindContainer} className="flex flex-col gap-0.5" {...pinchHandlers}>
+      {heading(
+        tp("elevation"),
+        elevationGainM === null ? undefined : tp("ascent", { value: String(Math.round(elevationGainM)) }),
+        <>
+          {selected !== null && segmentOnMap !== undefined && <SectionOnMapButton onMap={segmentOnMap} />}
           <ProfileLayerPicker
             title={tp("layerPicker")}
-            usage={tp("layerPickerUsage")}
-            // 覚えた選択には今は無いレイヤも残るので、数は今重ねているものだけで数える。
-            count={shownLayers.lines.length + shownLayers.bands.length}
+            trigger={
+              <ProfilePickerButton
+                title={tp("layerPicker")}
+                label={tp("layerPickerLabel")}
+                usage={tp("layerPickerUsage")}
+                count={(elevationLayer === undefined ? 0 : 1) + bands.length}
+              />
+            }
           >
-            {available.map((layer) => {
-              const band = shownLayers.bands.find((shown) => shown.layer.id === layer.id);
-              return (
-                <li key={layer.id} data-usage={tp("layerRowUsage")}>
-                  <label className="flex cursor-pointer items-center gap-1.5">
-                    <Checkbox
-                      checked={layers.ids.includes(layer.id)}
-                      onCheckedChange={() => layers.toggle(layer.id)}
-                      aria-label={layer.label}
-                    />
-                    {layer.label}
-                  </label>
-                  {band !== undefined && band.pieces.length > 0 && (
-                    <ul
-                      aria-label={tp("legend", { layer: layer.label })}
-                      className="ml-6 flex flex-wrap gap-x-2 text-[length:var(--font-size-xs)] text-[var(--color-muted)]"
-                    >
-                      {bandLegendRows(band.layer, band.pieces).map((legend) => (
-                        <li key={legend.key} className="flex items-center gap-1">
-                          <Dot tone="none" style={{ backgroundColor: legend.color }} />
-                          <span>{legend.label}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
+            {layerRows}
           </ProfileLayerPicker>
+        </>,
+      )}
+      {elevation !== null && (
+        <ProfileChart
+          {...chartProps(false)}
+          height={riding ? ELEVATION_HEIGHT.riding : ELEVATION_HEIGHT.result}
+          endRole={longest?.endRole ?? null}
+          progressMarkY={progressValue === null ? null : yOf(progressValue)}
+          valueTicks={valueTicks}
+          waypoints={waypointKms.map((km) => ({
+            km,
+            arrivalAt: arrivalClock === null ? null : new Date(arrivalClock(km)),
+          }))}
+        >
+          {axis.ticks.map(({ km }) => (
+            <line
+              key={km}
+              x1={scale.xOf(km)}
+              x2={scale.xOf(km)}
+              y1={0}
+              y2={PROFILE_VIEW_HEIGHT}
+              className="stroke-current text-border"
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+          {elevationShape(scale.xOf)}
+          {beyondElevation !== null && (
+            <g clipPath={`url(#${beyondClipId})`}>
+              <defs>
+                <clipPath id={beyondClipId}>
+                  <rect
+                    x={scale.xOf(scale.routeKm)}
+                    y={0}
+                    width={Math.max(0, PROFILE_VIEW_WIDTH - scale.xOf(scale.routeKm))}
+                    height={PROFILE_VIEW_HEIGHT}
+                  />
+                </clipPath>
+              </defs>
+              {beyondElevation.runs.map((run, index) => (
+                <polyline
+                  key={index}
+                  points={run.map((point) => `${scale.xOf(point.km)},${yOf(point.value)}`).join(" ")}
+                  fill="none"
+                  className="stroke-current text-muted"
+                  strokeWidth={1.25}
+                  strokeDasharray="4 3"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            </g>
+          )}
+        </ProfileChart>
+      )}
+      {heading(
+        tf("burden"),
+        lens === null ? undefined : (
+          <>
+            <span className="font-normal">{lens.label}</span>{" "}
+            {lensSeconds === undefined ? "" : formatPenalty(lensSeconds)}
+          </>
+        ),
+      )}
+      <ProfileChart {...chartProps(elevation !== null)} height={BURDEN_HEIGHT}>
+        {burdenShape(scale.xOf)}
+      </ProfileChart>
+      {bands.map(({ layer, pieces }) => (
+        <div key={layer.id} className="flex flex-col gap-0.5" data-layer={layer.id}>
+          {heading(layer.label)}
+          <ProfileChart {...chartProps(true)} height={BAND_HEIGHT}>
+            {pieces.map((piece) => fill(scale.xOf, piece.startKm, piece.startKm, piece.endKm, piece.row.color))}
+          </ProfileChart>
+        </div>
+      ))}
+      <div
+        ref={axisRef}
+        aria-hidden="true"
+        data-profile-axis
+        className={cn(
+          "relative mx-1 whitespace-nowrap text-muted-strong tabular-nums",
+          riding ? "h-5" : "h-4",
+          textClass,
         )}
-        {/* 選んだ区間の値は地図の区間の小窓が出す。地図は選んでも動かないので、ここから寄せる（区間が地図の外なら目立たせる）。 */}
-        {selected !== null && segmentOnMap !== undefined && <SectionOnMapButton onMap={segmentOnMap} />}
+      >
+        <span className="absolute left-0">{axis.start}</span>
+        {axis.ticks.map(({ km, label, ratio }) => (
+          <span key={km} className="absolute -translate-x-1/2" style={{ left: `${ratio * 100}%` }}>
+            {label}
+          </span>
+        ))}
+        <span className="absolute right-0">{axis.end}</span>
       </div>
-      <TabsContent value="lens" className="flex flex-col gap-1">
-        <DifficultyProfile
-          scale={scale}
-          axisOrder={shownOrder}
-          catalog={catalog}
-          selected={selected}
-          onSelect={onSelect}
-          progressKm={progressKm}
-          waypoints={waypoints}
-          riding={riding}
-        />
-      </TabsContent>
-      <TabsContent value="layer" className="flex flex-col gap-1">
-        <LayerProfile
-          scale={scale}
-          shown={shownLayers}
-          selected={selected}
-          onSelect={onSelect}
-          progressKm={progressKm}
-          waypoints={waypoints}
-          riding={riding}
-        />
-      </TabsContent>
-    </Tabs>
+      {zoomed && (
+        <ProfileOverview widthKm={scale.widthKm} view={scale.view} onView={setView}>
+          {elevation === null ? burdenShape(wholeXOf) : elevationShape(wholeXOf)}
+        </ProfileOverview>
+      )}
+    </div>
   );
 }

@@ -4,16 +4,20 @@
  *
  * 見るもの: タッチの長押しで出ることと、そのあとの押し操作が部品へ届かないこと（キーで押したものは届くこと）、短く押す・動かすと出さず押した扱いのままなこと、
  * 文字を出す部品・つまみは出さないこと（件数の札のように読み上げから隠した文字はアイコンだけに数える）、使い方の文が無ければ名前だけ、
- * タッチで出したものはほかを押すまで残ること、マウスを重ねると出て外す・押すと消えること、出している間に名前が変わると今の名前を出すこと。
+ * タッチで出したものはほかを押すまで残ること、マウスを重ねると出て外す・押すと消えること、出している間に名前が変わると今の名前を出すこと、
+ * (i)には出さず押せば中身が開くこと、説明を見る状態（`UsageGuide.tsx`）の間は出さないこと。
  *
  * ここで見ないもの:
  * - 吹き出しの置き方 → Radixの位置取りに任せている
- * - 説明を見る状態（`UsageGuide.tsx`）の間はこの部品を置かないこと → 置く側（`app/HomeMapPane.tsx`。`app/page.tsx`のテストが見る）
+ * - どのページにも置くこと → 置く側（`app/layout.tsx`。`app/layout.test.tsx`が見る）
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import { Button } from "@/components/ui/Button/Button";
+import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
+import { translate } from "@/i18n/config";
 import UsageTooltip, { LONG_PRESS_MS } from "./UsageTooltip";
 
 function renderScreen() {
@@ -21,10 +25,10 @@ function renderScreen() {
   const onSave = vi.fn();
   render(
     <div>
-      <Button size="panelIcon" aria-label="ルート生成" onClick={onGenerate} usage="いまの条件で候補を作ります。">
+      <Button size="icon" aria-label="ルート生成" onClick={onGenerate} usage="いまの条件で候補を作ります。">
         <svg aria-hidden="true" />
       </Button>
-      <Button size="panelIcon" aria-label="グラフに出す情報" usage="グラフに重ねる情報を選びます。">
+      <Button size="icon" aria-label="グラフに出す情報" usage="グラフに重ねる情報を選びます。">
         <svg aria-hidden="true" />
         <span aria-hidden="true">3</span>
       </Button>
@@ -173,7 +177,7 @@ describe("UsageTooltip", () => {
   it("出している間に部品の名前が変わると、今の名前を出す", async () => {
     const screenWith = (label: string) => (
       <div>
-        <Button size="panelIcon" aria-label={label} usage="いまの条件で候補を作ります。">
+        <Button size="icon" aria-label={label} usage="いまの条件で候補を作ります。">
           <svg aria-hidden="true" />
         </Button>
         <UsageTooltip />
@@ -187,5 +191,56 @@ describe("UsageTooltip", () => {
     await act(async () => rerender(screenWith("ルート生成")));
 
     expect(tooltip()).toHaveTextContent(/^ルート生成いまの条件で候補を作ります。$/);
+  });
+
+  it("(i)は重ねても長押ししても出さず、押すと中身を開く", () => {
+    render(
+      <>
+        <InfoPopover triggerAriaLabel="欠損割合の見方">欠損の割合の説明</InfoPopover>
+        <UsageTooltip />
+      </>,
+    );
+    const info = () => screen.getByRole("button", { name: translate("common.info.show", { name: "欠損割合の見方" }) });
+
+    fireEvent.pointerOver(info(), { pointerType: "mouse" });
+    wait(LONG_PRESS_MS);
+    expect(tooltip()).toBeNull();
+    fireEvent.pointerOut(info(), { pointerType: "mouse", relatedTarget: document.body });
+
+    touchDown(info());
+    wait(LONG_PRESS_MS);
+    expect(tooltip()).toBeNull();
+
+    fireEvent.pointerDown(info(), { pointerType: "mouse", button: 0 });
+    fireEvent.click(info());
+    expect(screen.getByRole("dialog")).toHaveTextContent("欠損の割合の説明");
+  });
+
+  it("説明を見る状態を始めると出しているものを閉じ、その間は重ねても長押ししても出さない", () => {
+    const screenWith = (guide: boolean) => (
+      <>
+        <Button size="icon" aria-label="ルート生成" usage="いまの条件で候補を作ります。">
+          <svg aria-hidden="true" />
+        </Button>
+        {guide && <UsageGuide onEnd={vi.fn()} />}
+        <UsageTooltip />
+      </>
+    );
+    const { rerender } = render(screenWith(false));
+    touchDown(button("ルート生成"));
+    wait(LONG_PRESS_MS);
+    expect(tooltip()).not.toBeNull();
+
+    // キーで始めると、押し始めが無いまま説明を見る状態になる。
+    rerender(screenWith(true));
+    expect(tooltip()).toBeNull();
+
+    fireEvent.pointerOver(button("ルート生成"), { pointerType: "mouse" });
+    wait(LONG_PRESS_MS);
+    expect(tooltip()).toBeNull();
+
+    touchDown(button("ルート生成"));
+    wait(LONG_PRESS_MS);
+    expect(tooltip()).toBeNull();
   });
 });

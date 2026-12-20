@@ -1,21 +1,26 @@
 /**
- * `features/route/RouteProfile/RouteProfile.tsx`——道のりのグラフの「表示」「難所を色で見る」のタブ（名前は地図の2つの入口と同じ辞書の ID）と、
- * 地点を選んでいる間の「区間を地図で見る」。
+ * `features/route/RouteProfile/RouteProfile.tsx`——道のりのグラフの段（標高・負荷・選んだ道の区分）と、「情報」の一覧、
+ * 地点を選んでいる間の「区間を地図に表示」、横軸を広げる操作（2本指・Ctrl とホイール・全体の帯・「全体を表示」）。
  *
- * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。道の区分の層は画面の設定の応答としてテストが組む
+ * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。目盛りの段の幅はテスト環境では0で、刻みの札は
+ * 出ない（置き方は`distanceTicks.test.ts`）。道の区分の層は画面の設定の応答としてテストが組む
  * （本番の層は管理DBが持つ）。
  *
- * ここで見ないもの: 「表示」の図の折れ線・帯・現在地の印・値の目盛りと、出す情報の一覧 → `RouteProfile.layers.test.tsx`。
- * 難所の塗り → `DifficultyProfile.test.tsx`。なぞって地点を選ぶ操作 → `ProfileChart.test.tsx`。地点・選んだ区間の値と行の計算 → `profileLayers.test.ts`。
+ * ここで見ないもの: なぞって地点を選ぶ操作の位置の計算・経由地の線と時刻の札の置き方 → `ProfileChart.test.tsx`。
+ * 折れ線の点・帯の切れ目・地点の値・凡例の行の計算 → `profileLayers.test.ts`。選んだ情報を覚えること → `useProfileLayers.test.ts`。
+ * レンズの段の色そのもの → `lib/mapDisplay/valueScale.test.ts`。
  */
-import { translate } from "@/i18n/config";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pinMarkName } from "@/components/PinMark/PinMark";
+import { translate } from "@/i18n/config";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
+import { makeRouteSegment } from "@/testing/routeFixtures";
 import {
+  CLIMB,
   PAVED,
   PROFILE_COST_CATALOG,
   UNKNOWN,
@@ -23,160 +28,117 @@ import {
   profileElement,
   renderProfile,
   serveProfileCatalog,
+  surfaceColor,
 } from "@/testing/routeProfile";
-import { pinMarkName } from "@/components/PinMark/PinMark";
-import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { SelectedRouteSegment } from "@/types/route";
 
 beforeEach(serveProfileCatalog);
 
-const LENS_CHART = translate("route.difficulty.chart");
-const LAYER_CHART = translate("route.profile.layerChart");
+const ELEVATION = translate("route.profile.elevation");
+const CHART = translate("route.profile.chart");
+const lenses = PROFILE_COST_CATALOG.lenses!;
+const ascentLens = PROFILE_COST_CATALOG.axes.find((axis) => axis.axisId === "ascent")!;
+
+/** 負荷の段の帯の塗り（区間の順）。 */
+const burdenFills = (container: HTMLElement) => {
+  const chart = [...container.querySelectorAll("svg")].find((svg) =>
+    svg.parentElement?.previousElementSibling?.textContent?.startsWith(translate("route.figures.burden")),
+  )!;
+  return [...chart.querySelectorAll("rect")].map((rect) => rect.getAttribute("fill"));
+};
 
 describe("RouteProfile", () => {
-  it.each([{ riding: false }, { riding: true }])(
-    "結果も走行中（$riding）も、はじめは「難所を色で見る」で、難所の大きい2つを積む。右上の「グラフに積む要因」の一覧は軸ごとに事実と難所の分を並べ、チェックで積む軸を足し・外して端末に覚え、避ける道で上乗せした分は行に出さない",
-    async ({ riding }) => {
-      window.localStorage.clear();
-      const catalog = {
-        ...PROFILE_COST_CATALOG,
-        axes: [
-          ...PROFILE_COST_CATALOG.axes,
-          { axisId: "stopping", label: "停止", iconId: "" },
-          { axisId: "friction", label: "路面の抵抗", iconId: "" },
-        ],
-        axisColors: { ...PROFILE_COST_CATALOG.axisColors, stopping: "rgb(1, 2, 3)", friction: "rgb(4, 5, 6)" },
-      };
-      const segment = makeRouteSegment({
-        distance_km: 1,
-        ...penaltyFields({ ascent: 40, vibration: 10, stopping: 25 }, 1),
-      });
-      const element = () =>
-        profileElement({
-          segments: [segment],
-          scaleKm: 1,
-          catalog,
-          penalty: {
-            axis_seconds: { ascent: 300, vibration: 60, stopping: 120 },
-            preferred_seconds: 0,
-            avoided_seconds: 120,
-            turn_penalty_seconds: 0,
-            total_seconds: 600,
-          },
-          // 区分の事実は値を持たず、区分の名前だけを出す。
-          facts: {
-            ascent: { label: "登り", value: 240, unit: "m" },
-            vibration: { label: "砂利", value: null, unit: "" },
-          },
-          riding,
-        });
-      const { unmount } = render(element());
-      expect(screen.getByRole("tab", { name: translate("common.burdenPaint") })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-      const openList = () =>
-        userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
-      const rows = () =>
-        within(screen.getByRole("dialog"))
-          .getAllByRole("listitem")
-          .map((row) => [row.textContent, within(row).queryByRole("checkbox")?.getAttribute("aria-checked") ?? null]);
-      const fills = () =>
-        [...screen.getByRole("img", { name: LENS_CHART }).querySelectorAll("path[fill]")].map((path) =>
-          path.getAttribute("fill"),
-        );
-
-      await openList();
-      expect(rows()).toEqual([
-        ["登坂登り 240m+5分", "true"],
-        ["振動砂利+1分", "false"],
-        ["停止+2分", "true"],
-      ]);
-      expect(fills()).toEqual([catalog.axisColors.ascent, catalog.axisColors.stopping]);
-
-      await userEvent.click(screen.getByRole("checkbox", { name: "振動" }));
-      await userEvent.click(screen.getByRole("checkbox", { name: "登坂" }));
-      expect(fills()).toEqual([catalog.axisColors.vibration, catalog.axisColors.stopping]);
-
-      unmount();
-      render(element());
-      await openList();
-      expect(rows().map(([, checked]) => checked)).toEqual(["false", "true", "true"]);
+  it.each([
+    { lens: "unselected" as const, name: lenses.totalLens.label, paint: lenses.totalLens, key: "total" },
+    { lens: "ascent", name: ascentLens.label, paint: ascentLens, key: "ascent" },
+  ])(
+    "負荷の段は、地図で選んだ色分け（$lens）の名前を見出しに出し、区間ごとに地図と同じ段の色で塗る（値の無い区間は値なしの色）",
+    ({ lens, name, paint, key }) => {
+      const { container } = render(profileElement({ lens }));
+      expect(screen.getByText(name)).toBeInTheDocument();
+      const colorOf = costLensColorOf(paint, "light");
+      expect(burdenFills(container)).toEqual([colorOf(CLIMB.lens_seconds_per_km![key]), colorOf(null)]);
+      // 段の境目を挟む2つの区間は別の色になる（同じ色なら塗り分けを見ていない）。
+      expect(new Set(burdenFills(container)).size).toBe(2);
     },
   );
 
-  it("両方のタブで、経由地を通る所に縦の線と地図のピンと同じ番号の印を出し、走行中は走り終えた経由地を薄める", async () => {
-    renderProfile({ waypointKms: [0.5, 1.5], progressKm: 1 });
-    const marks = () =>
-      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => ({
-        name: mark.getAttribute("aria-label"),
-        number: mark.textContent,
-        left: mark.style.getPropertyValue("--at"),
-        opacity: mark.style.opacity,
-      }));
-    const expected = [
-      {
-        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "1"), km: "0.5" }),
-        number: "1",
-        left: "25%",
-        opacity: String(mapDisplay.route.opacities.travelled),
-      },
-      {
-        name: translate("route.profileChart.waypoint", { name: pinMarkName("waypoint", "2"), km: "1.5" }),
-        number: "2",
-        left: "75%",
-        opacity: "",
-      },
-    ];
-    const lines = (name: string) =>
-      [...screen.getByRole("img", { name }).querySelectorAll("[data-waypoint]")].map((line) => line.getAttribute("x1"));
+  it("標高の段は線と最高・最低の目盛りを出し、「情報」の一覧で標高を外すと、標高の図を消して負荷の帯を名前のある図にする", async () => {
+    const { toggle, rerender } = renderProfile();
+    expect(screen.getByRole("img", { name: CHART }).querySelectorAll("polyline")).toHaveLength(1);
+    // 標高12〜31.6mの最高・最低を、線の上下の余白（12と92）の高さに置く。
+    expect(screen.getByText("32m").style.top).toBe("12%");
+    expect(screen.getByText("12m").style.top).toBe("92%");
 
-    expect(marks()).toEqual(expected);
-    expect(lines(LENS_CHART)).toEqual(["250", "750"]);
     await openLayers();
-    expect(marks()).toEqual(expected);
-    expect(lines(LAYER_CHART)).toEqual(["250", "750"]);
+    const elevation = within(screen.getByRole("dialog")).getByRole("checkbox", { name: ELEVATION });
+    expect(elevation).toBeChecked();
+    await userEvent.click(elevation);
+    expect(toggle).toHaveBeenCalledWith("elevation");
+    await userEvent.keyboard("{Escape}");
+
+    rerender(profileElement({ layers: { ids: [], avoidance: { levels: [], rows: [] }, toggle } }));
+    const chart = screen.getByRole("img", { name: CHART });
+    expect(chart.querySelector("polyline")).toBeNull();
+    expect(chart.querySelectorAll("rect")).toHaveLength(2);
+    expect(screen.queryByText("32m")).toBeNull();
   });
 
-  it.each([
-    { riding: false, large: false },
-    { riding: true, large: true },
-  ])(
-    "タブは結果も走行中（$riding）も絵だけで出して押すと図が替わり、走行中だけ距離の目盛り・図の下の文字を大きくする",
-    async ({ riding, large }) => {
-      renderProfile({ riding, progressKm: riding ? 0.25 : null });
-      for (const name of [translate("common.factDisplay"), translate("common.burdenPaint")]) {
-        const tab = screen.getByRole("tab", { name });
-        expect(tab.querySelector("svg")).not.toBeNull();
-        expect(within(tab).getByText(name)).toHaveClass("sr-only");
-      }
-      await openLayers();
-      expect(screen.getByRole("img", { name: LAYER_CHART })).toBeInTheDocument();
-      expect(screen.queryByRole("img", { name: LENS_CHART })).toBeNull();
-      for (const text of [
-        screen.getByText("2.0km"),
-        screen.getByText(
-          translate("route.profile.range", {
-            layer: translate("route.profile.elevation"),
-            max: "32",
-            min: "12",
-            unit: "m",
-          }),
-        ),
-      ])
-        expect(text.closest(".text-base") !== null).toBe(large);
+  it("選んだ道の区分は1つにつき1段の帯を地図と同じ色で出し、帯に現れた区分の凡例を「情報」の一覧の行に出す", async () => {
+    const paved = {
+      ...CLIMB,
+      road_classes: { surface: [{ distance_km: 1, value: "paved" }], tunnel: [{ distance_km: 1, value: "tunnel" }] },
+    };
+    const gravel = {
+      ...UNKNOWN,
+      road_classes: { surface: [{ distance_km: 1, value: "gravel" }], tunnel: [{ distance_km: 1, value: null }] },
+    };
+    const { container } = render(
+      profileElement({
+        segments: [paved, gravel],
+        layers: { ids: ["surface", "tunnel"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() },
+      }),
+    );
+    // 道の層は画面の設定が届いてから出る。
+    const surfaceBand = await waitFor(() => {
+      const band = container.querySelector('[data-layer="surface"]');
+      expect(band).not.toBeNull();
+      return band!;
+    });
+    expect([...surfaceBand.querySelectorAll("rect")].map((rect) => rect.getAttribute("fill"))).toEqual([
+      surfaceColor("paved"),
+      surfaceColor("gravel"),
+    ]);
+    expect(container.querySelectorAll('[data-layer="tunnel"] rect')).toHaveLength(2);
 
-      await userEvent.click(screen.getByRole("tab", { name: translate("common.burdenPaint") }));
-      expect(screen.getByRole("img", { name: LENS_CHART })).toBeInTheDocument();
-    },
-  );
+    await openLayers();
+    expect(
+      within(screen.getByRole("list", { name: translate("route.profile.legend", { layer: "路面の種類" }) }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["舗装", "砂利・未舗装"]);
+  });
 
-  it.each([
-    { riding: true, tab: translate("common.burdenPaint") },
-    { riding: false, tab: translate("common.factDisplay") },
-  ])(
-    "走行中（$riding）の「$tab」の図をなぞって地点を選ぶと、右上に「区間を地図で見る」を出す",
-    async ({ riding, tab }) => {
+  it("走行中の現在地の印は、標高の線のその地点の高さに置き、その地点に標高が無ければ出さない", () => {
+    const { rerender } = renderProfile({ riding: true, progressKm: 0.25 });
+    const mark = () => screen.queryByRole("img", { name: translate("common.here") });
+    // 標高12〜31.6mの1/4の高さ（線の上下の余白12・92の間の80の1/4だけ下端から上がる）。
+    expect(mark()!.style.top).toBe("72%");
+
+    rerender(profileElement({ riding: true, progressKm: 1.5 }));
+    expect(mark()).toBeNull();
+  });
+
+  it("置いた経由地を、標高の図の番号の印に出す", () => {
+    renderProfile({ waypointKms: [0.5, 1.5] });
+    expect(
+      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => mark.textContent),
+    ).toEqual(["1", "2"]);
+  });
+
+  it.each([{ riding: false }, { riding: true }])(
+    "走行中（$riding）の図をなぞって地点を選ぶと、標高の見出しの右に「区間を地図に表示」を出す",
+    ({ riding }) => {
       // 選択はページが持つので、選んだ地点を図へ戻す。
       function Profile() {
         const [selected, setSelected] = useState<SelectedRouteSegment | null>(null);
@@ -190,7 +152,6 @@ describe("RouteProfile", () => {
         });
       }
       render(<Profile />);
-      await userEvent.click(screen.getByRole("tab", { name: tab }));
       expect(screen.queryByRole("button", { name: translate("route.segment.showOnMap") })).toBeNull();
       const slider = screen.getByRole("slider");
       vi.spyOn(slider, "getBoundingClientRect").mockReturnValue({ left: 0, width: 200 } as DOMRect);
@@ -201,4 +162,133 @@ describe("RouteProfile", () => {
       expect(screen.getByRole("button", { name: translate("route.segment.showOnMap") })).toBeInTheDocument();
     },
   );
+});
+
+describe("RouteProfile の横軸を広げる操作", () => {
+  // 東へ1kmずつ進む10区間（10km）。グラフも全体の帯も横幅200pxで、1pxが全体の表示で50m。
+  const TEN = Array.from({ length: 10 }, (_, index) =>
+    makeRouteSegment({
+      distance_km: 1,
+      start_latitude: 35,
+      start_longitude: 139 + index * 0.01,
+      end_latitude: 35,
+      end_longitude: 139 + (index + 1) * 0.01,
+    }),
+  );
+  const SHOW_WHOLE = translate("route.profile.showWhole");
+
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 50));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** 距離の目盛りの左端と右端の札。 */
+  const axisEnds = (container: HTMLElement) => {
+    const labels = [...container.querySelector("[data-profile-axis]")!.children].map((label) => label.textContent);
+    return [labels[0], labels[labels.length - 1]];
+  };
+  const overview = (container: HTMLElement) => container.querySelector<SVGSVGElement>("[data-profile-overview]");
+
+  /** 図の上で、2本の指を`from`の位置に置いて`to`まで動かし、離す。 */
+  function pinch(target: Element, from: [number, number], to: [number, number]) {
+    from.forEach((clientX, index) =>
+      fireEvent.pointerDown(target, { pointerId: index + 1, pointerType: "touch", clientX, buttons: 1 }),
+    );
+    to.forEach((clientX, index) =>
+      fireEvent.pointerMove(target, { pointerId: index + 1, pointerType: "touch", clientX, buttons: 1 }),
+    );
+    to.forEach((clientX, index) =>
+      fireEvent.pointerUp(target, { pointerId: index + 1, pointerType: "touch", clientX }),
+    );
+  }
+
+  it("図の上の2本指で広げると、指の下の距離を保って範囲を広げ、範囲の外の経由地を出さず、地点は選ばない。「全体を表示」を1回押すと全体へ戻す", async () => {
+    const onSelect = vi.fn();
+    const { container } = render(profileElement({ segments: TEN, waypointKms: [1, 5], onSelect }));
+    expect(axisEnds(container)).toEqual(["0", "10.0km"]);
+    expect(overview(container)).toBeNull();
+
+    // 4km（80px）と6km（120px）に置いた指を、図の両端まで開く。
+    pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
+    expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
+    expect(overview(container)).not.toBeNull();
+    expect(
+      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => mark.textContent),
+    ).toEqual(["2"]);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: SHOW_WHOLE }));
+    expect(axisEnds(container)).toEqual(["0", "10.0km"]);
+    expect(overview(container)).toBeNull();
+  });
+
+  it.each([
+    { name: "現在地が範囲より手前", progressKm: 1, travelled: [0, 0], ahead: [0, 1000] },
+    { name: "現在地が範囲より先", progressKm: 9, travelled: [0, 1000], ahead: [1000, 1000] },
+  ])(
+    "走行中に広げても、走り終えた所と残りの切り抜きで見ている範囲の全体を描く（$name）",
+    ({ progressKm, travelled, ahead }) => {
+      const { container } = render(profileElement({ segments: TEN, progressKm, riding: true, onSelect: vi.fn() }));
+      pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
+      expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
+
+      // 図ごとの、切り抜きの横の範囲（描画の横座標 0〜1000 の中）。
+      const clipSpan = (group: Element) => {
+        const id = group.getAttribute("clip-path")!.match(/#([^)]+)/)![1];
+        const rect = container.querySelector(`[id="${id}"] rect`)!;
+        const x = Number(rect.getAttribute("x"));
+        return [x, x + Number(rect.getAttribute("width"))];
+      };
+      const charts = [...container.querySelectorAll("svg[data-pickable]")];
+      expect(charts.length).toBeGreaterThan(0);
+      for (const chart of charts) {
+        expect(clipSpan(chart.querySelector('[data-progress="travelled"]')!)).toEqual(travelled);
+        expect(clipSpan(chart.querySelector('[data-progress="ahead"]')!)).toEqual(ahead);
+      }
+    },
+  );
+
+  it("広げた図を押して離すと、広げた範囲の中の距離の地点を選ぶ", () => {
+    const onSelect = vi.fn();
+    render(profileElement({ segments: TEN, onSelect }));
+    const slider = screen.getByRole("slider");
+    pinch(slider, [80, 120], [0, 200]);
+
+    // 4〜6kmの範囲の左から1/4（50px）は4.5km。
+    fireEvent.pointerDown(slider, { pointerId: 9, clientX: 50, buttons: 1 });
+    fireEvent.pointerUp(slider, { pointerId: 9, clientX: 50 });
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ segment: TEN[4] }));
+  });
+
+  it("地図で選んだ地点が広げた範囲の外なら、範囲の長さを変えずにその地点を真ん中へ送る", () => {
+    const { container, rerender } = render(profileElement({ segments: TEN, onSelect: vi.fn() }));
+    pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
+
+    // 9区間目の真ん中（8.5km）。
+    rerender(
+      profileElement({
+        segments: TEN,
+        onSelect: vi.fn(),
+        selected: { segment: TEN[8], latitude: 35, longitude: 139.085 },
+      }),
+    );
+    expect(axisEnds(container)).toEqual(["7.5", "9.5km"]);
+  });
+
+  it("Ctrl を押しながらホイールを回すとその位置を中心に広げ、全体の帯をなぞると範囲の長さを変えずに送る", () => {
+    const { container } = render(profileElement({ segments: TEN }));
+    // 縮める向きのホイールで範囲の長さを約1/5（`Math.exp(-805 × 0.002)`）にする。
+    // happy-dom の`WheelEvent`は`ctrlKey`・`clientX`の初期値を受けないので、作った出来事に値を据える。
+    const wheel = new WheelEvent("wheel", { deltaY: -805, bubbles: true, cancelable: true });
+    Object.defineProperties(wheel, { ctrlKey: { value: true }, clientX: { value: 100 } });
+    fireEvent(container.firstElementChild!, wheel);
+    expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
+
+    // 全体の帯の5km（100px。枠の中）をつかんで7km（140px）まで動かす。
+    const band = overview(container)!;
+    fireEvent.pointerDown(band, { pointerId: 1, clientX: 100, buttons: 1 });
+    fireEvent.pointerMove(band, { pointerId: 1, clientX: 140, buttons: 1 });
+    fireEvent.pointerUp(band, { pointerId: 1, clientX: 140 });
+    expect(axisEnds(container)).toEqual(["6.0", "8.0km"]);
+  });
 });

@@ -1,7 +1,7 @@
 """`api/routers/region.py`——地域の配信（路面・点・土地被覆のタイル、道の窓、押した所に近い道）のHTTPの入口。
 
 確かめるのは、経路ごとの受け渡し（要求のどの値がサービスへ渡り、サービスの結果が応答のどこへ出るか）と、この口が
-使う判断: 量ごとの値の範囲（タイル座標・走行方位・想定速度。範囲そのものは domain の型と`domain/region.py:
+使う判断: 量ごとの値の範囲（タイル座標・走行方位・巡航速度。範囲そのものは domain の型と`domain/region.py:
 check_tile_index`が持ち、ここでは入口ごとにそれを使っていることを見る。土地被覆は自分のズーム範囲）、一時的に取れなかった
 タイルをキャッシュさせないこと（`_tile_http.py: tile_response`）、宣言に無い点のレイヤーの404、種類ごとに別に数えるレート制限、
 要求に載ったコマの印をサービスへ渡すこと。
@@ -24,7 +24,7 @@ from app.api import dependencies
 from app.api.cache_policy import BATCH_TILE
 from app.api.dependencies import get_region_service, get_road_inspector_service
 from app.config import settings
-from app.domain.lens_values import LensInspection, RoadInspection
+from app.domain.road_features import RoadInspection
 from app.domain.region import (
     ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,
@@ -34,9 +34,8 @@ from app.domain.region import (
 )
 from app.infrastructure import rate_limiter
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
-from app.domain.cost_preference import CostPreference
 from app.main import app
-from app.services.region_service import ROAD_TILE_LAYERS
+from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.domain.landcover import LANDCOVER_TILE_MAX_ZOOM
 from tests.bound_fake import bound
 
@@ -56,13 +55,9 @@ class FakeRegionService:
         # 頼まれた近い道（経度、緯度、z、拾う距離）
         self.roads_request = None
 
-    async def get_road_surface_tile(self, layer, z, x, y, frame, time_frames):
+    async def get_road_tile(self, layer, z, x, y, frame, time_frames):
         self.tile_request = (layer.name, z, x, y)
         self.tile_frame = frame
-        return self._tile_bytes
-
-    async def get_regulation_reference_tile(self, layer, z, x, y):
-        self.tile_request = (layer.name, z, x, y)
         return self._tile_bytes
 
     async def get_point_tile(self, layer, z, x, y):
@@ -80,14 +75,13 @@ class FakeRoadInspector:
         self._result = result
         self.request = None
 
-    async def inspect(self, feature_key, bearing_deg, lens_id, frame, road_surface_frame, wind, speed_kmh, cost_preference,
-                      settings):
-        self.request = (feature_key, bearing_deg, lens_id, frame, road_surface_frame, wind, speed_kmh, cost_preference)
+    async def inspect(self, feature_key):
+        self.request = feature_key
         return self._result
 
 
-#: 道の窓の要求が必ず運ぶもの（押したフィーチャー・走行方位・想定速度）。
-INSPECTED = {"feature_key": "12345-0", "bearing_deg": 90.0, "speed_kmh": 20.0}
+#: 道の窓の要求（押したフィーチャー）。
+INSPECTED = {"feature_key": "12345-0"}
 #: 押した所に近い道の要求。
 PRESSED = {"longitude": 139.70, "latitude": 35.68, "z": 14, "radius_m": 30.0, "frame": "road"}
 
@@ -130,8 +124,6 @@ def test_region_tiles_hand_the_services_mvt_over(override_dependency, path, requ
         (f"/api/region/point-tiles/{POINT_LAYER}/14/{2**14}/6447.pbf", None),
         (f"/api/region/landcover-tiles/{LANDCOVER_TILE_MAX_ZOOM + 1}/1/1.png", None),
         (f"/api/region/landcover-tiles/10/{2**10}/403.png", None),
-        ("/api/region/road-inspector", {**INSPECTED, "bearing_deg": 360.0}),
-        ("/api/region/road-inspector", {**INSPECTED, "speed_kmh": 0.0}),
         ("/api/region/roads-at", {**PRESSED, "z": ROAD_TILE_MIN_ZOOM - 1}),
         ("/api/region/roads-at", {**PRESSED, "radius_m": ROADS_AT_MAX_RADIUS_M + 1}),
         ("/api/region/roads-at", {**PRESSED, "latitude": 91.0}),
@@ -195,29 +187,17 @@ def test_the_road_tile_hands_the_frame_of_the_departure_over(override_dependency
     assert fake.tile_frame == "7-abc"
 
 
-def test_region_road_inspector_hands_the_pressed_feature_and_the_maps_conditions_over(override_dependency):
-    """押したフィーチャーと、地図が指定している走行方位・塗っているレンズ・時刻・路面のコマ・風を読むか・想定速度・利用者の値が
-    サービスへ渡り、その結果が応答になる。
-
-    条件が届かないと、1本の道が往復2方向で違う値を持つレンズを地図と同じ値で出せない。フィーチャーが届かないと、押した物とは
-    別の物の値が出る。
-    """
-    result = RoadInspection(highway="primary", tags={},
-                            lens=LensInspection(painted="along", along=None, against=None))
+def test_region_road_inspector_hands_the_pressed_feature_over(override_dependency):
+    """押したフィーチャーがサービスへ渡り、その結果が応答になる（届かないと、押した物とは別の物の値が出る）。"""
+    result = RoadInspection(highway="primary", tags={}, section=None)
     fake = FakeRoadInspector(result)
     override_dependency(get_road_inspector_service, lambda: fake)
-    response = client.post(
-        "/api/region/road-inspector",
-        json={**INSPECTED, "lens_id": "stopping", "frame": "v1-2026092109", "road_surface_frame": "7-abc", "wind": False,
-              "cost_preference": {"strength": 2.0}},
-    )
+
+    response = client.post("/api/region/road-inspector", json=INSPECTED)
 
     assert response.status_code == 200
     assert response.json() == result.model_dump()
-    assert fake.request == (
-        "12345-0", 90.0, "stopping", "v1-2026092109", "7-abc", False, 20.0,
-        CostPreference(strength=2.0),
-    )
+    assert fake.request == "12345-0"
 
 
 def test_region_roads_at_hands_the_pressed_place_over(override_dependency):

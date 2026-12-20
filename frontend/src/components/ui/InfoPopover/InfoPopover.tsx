@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { useContext, useId, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { Button } from "@/components/ui/Button/Button";
+import { textVariants } from "@/components/ui/Text/Text";
+import { InsideFloating } from "@/components/ui/windowLayers";
+import { cn } from "@/lib/cn";
 
 interface InfoPopoverProps {
   /** 置き場に合わせた余白・大きさ（見た目の土台は(i)のボタン）。 */
@@ -22,7 +27,8 @@ interface InfoPopoverProps {
   children: ReactNode;
 }
 
-/** 見出し脇の(i)を押すと、言葉・数値の意味を短い説明で開く。 */
+/** 見出し脇の(i)を押すと、言葉・数値の意味を短い説明で開く。浮く窓（吹き出し・地図の小窓）の中では吹き出しを重ねず、
+ * 窓の中身の後ろの置き場に説明を展開する。 */
 export default function InfoPopover({
   triggerClassName,
   triggerAriaLabel,
@@ -31,30 +37,57 @@ export default function InfoPopover({
   triggerContent,
   children,
 }: InfoPopoverProps) {
+  const t = useTranslations("common");
   const [open, setOpen] = useState(false);
-  const trigger = (
-    <PopoverTrigger asChild>
-      <Button
-        variant="info"
-        size="bare"
-        className={triggerClassName}
-        aria-label={`${triggerAriaLabel}を${open ? "隠す" : "表示"}`}
-        usage="隣の言葉・数値の意味を表示します。"
-      >
-        {triggerContent ?? <InfoIcon />}
-      </Button>
-    </PopoverTrigger>
+  const inside = useContext(InsideFloating);
+  const noteId = useId();
+  const button = (props: Partial<React.ComponentProps<typeof Button>>) => (
+    <Button
+      variant="info"
+      size="bare"
+      className={triggerClassName}
+      aria-label={t(open ? "info.hide" : "info.show", { name: triggerAriaLabel })}
+      usage={t("info.usage")}
+      {...props}
+    >
+      {triggerContent ?? <InfoIcon />}
+    </Button>
   );
+  const labelled = (trigger: ReactNode) =>
+    label === undefined ? (
+      trigger
+    ) : (
+      <span className={labelClassName}>
+        {label}
+        {trigger}
+      </span>
+    );
+
+  if (inside !== null) {
+    return (
+      <>
+        {labelled(
+          button({
+            "aria-expanded": open,
+            "aria-controls": open ? noteId : undefined,
+            onClick: () => setOpen((current) => !current),
+          }),
+        )}
+        {open &&
+          inside.notes !== null &&
+          // 説明は窓の今の幅で折り返し、窓の幅を押し広げない（幅0から窓の幅いっぱいへ伸ばす）。
+          createPortal(
+            <p id={noteId} className={cn(textVariants({ variant: "hint" }), "m-0 w-0 min-w-full whitespace-normal")}>
+              {children}
+            </p>,
+            inside.notes,
+          )}
+      </>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {label === undefined ? (
-        trigger
-      ) : (
-        <span className={labelClassName}>
-          {label}
-          {trigger}
-        </span>
-      )}
+      {labelled(<PopoverTrigger asChild>{button({})}</PopoverTrigger>)}
       <PopoverContent tone="note" side="bottom" align="start">
         {children}
       </PopoverContent>

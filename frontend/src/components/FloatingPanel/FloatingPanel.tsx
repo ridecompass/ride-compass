@@ -1,10 +1,14 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Rnd } from "react-rnd";
-import { Button } from "@/components/ui/Button/Button";
+import { CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { cn } from "@/lib/cn";
+import { mapOverlays } from "@/lib/mapOverlayEdges";
+import { ReorderHandleIcon } from "@/components/ui/icons/lucideIcons";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
 
 interface FloatingPanelProps {
   open: boolean;
@@ -16,19 +20,27 @@ interface FloatingPanelProps {
   children?: ReactNode;
   /** 開いたときの上端（rem）。 */
   topRem: number;
-  widthRem: number;
+  /** 幅（rem）。無ければ中身の幅に合わせる（見出しを切らない）。どちらも画面の幅を超えない。 */
+  widthRem?: number;
   /** 本文の最大の高さ（px）。超えたぶんは本文の中でスクロールする。 */
   maxHeightPx?: number;
-  /** 閉じるボタンの文字。無ければ✕（名前は見出しから作る）。 */
-  closeLabel?: string;
+  /** 開くときの上端を、`topRem`より下でも、地図の上の段の部品（`hooks/useMapOverlayEdge.ts: useMapOverlayEdge`の上の辺の印）の下にするか。 */
+  belowMapTop?: boolean;
   /** 重なり順（globals.cssの--z-*）。`guide`は使い方の説明の案内で、開いているほかの浮きパネルより上に出す。 */
   layer?: "panel" | "guide";
 }
 
+/** 地図の上の段の下へ置くとき、段との間に空ける幅（rem）。 */
+const BELOW_MAP_TOP_GAP_REM = 0.5;
+
+/** 画面の端に空ける幅を除いた、板の幅の上限。 */
+const PANEL_MAX_WIDTH = "calc(100vw - 2 * var(--space-3))";
+
 const LAYER_Z_INDEX = { panel: "var(--z-floating-panel)", guide: "var(--z-usage-guide)" } as const;
 
 /** 画面に浮かべ、見出しのつまみで動かせる（画面の外へは出ない）パネルの共通の殻。開発者向けのパネル（デバッグログ・
- * システム状況）と使い方の説明の案内が使う。幅はCSSで画面幅に追従させる（Rndの固定pxにしない）。 */
+ * システム状況）と使い方の説明の案内が使う。幅はCSSで画面幅に追従させる（Rndの固定pxにしない）。×と Esc で閉じる
+ * （Esc の順は`components/ui/windowLayers.ts`が持つ）。ほかの窓を開いても閉じない（開いたまま、アプリを触って様子を見る板）。 */
 export default function FloatingPanel({
   open,
   onClose,
@@ -38,11 +50,13 @@ export default function FloatingPanel({
   topRem,
   widthRem,
   maxHeightPx,
-  closeLabel,
+  belowMapTop = false,
   layer = "panel",
 }: FloatingPanelProps) {
+  const t = useTranslations("common");
   const panelRef = useRef<HTMLDivElement>(null);
   const rndRef = useRef<Rnd>(null);
+  useEscapeToClose(open, onClose);
 
   // Rndは左上の絶対pxでしか置けないので、描いた幅を測って中央へ置く（描画の前に走るのでずれた位置は見えない）。
   // 閉じるとアンマウントするので、開き直すたびに中央へ戻る（動かした位置は覚えない）。
@@ -52,8 +66,21 @@ export default function FloatingPanel({
     const el = panelRef.current;
     if (!rnd || !el) return;
     const rootFontSizePx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const width = el.getBoundingClientRect().width;
-    rnd.updatePosition({ x: Math.max(0, (window.innerWidth - width) / 2), y: topRem * rootFontSizePx });
+    const { width, height } = el.getBoundingClientRect();
+    const top = topRem * rootFontSizePx;
+    const y = belowMapTop
+      ? Math.max(
+          top,
+          ...mapOverlays().flatMap(({ edge, rect }) =>
+            edge === "top" ? [rect.bottom + BELOW_MAP_TOP_GAP_REM * rootFontSizePx] : [],
+          ),
+        )
+      : top;
+    // 低い画面でも、×まで画面の中に置く。
+    rnd.updatePosition({
+      x: Math.max(0, (window.innerWidth - width) / 2),
+      y: Math.max(0, Math.min(y, window.innerHeight - height)),
+    });
     // `bounds`はドラッグの間しか効かないので、画面の大きさが変わったら（端末の回転等）画面の中へ寄せ直す。
     const keepInside = () => {
       const { x, y } = rnd.getDraggablePosition();
@@ -65,7 +92,7 @@ export default function FloatingPanel({
     };
     window.addEventListener("resize", keepInside);
     return () => window.removeEventListener("resize", keepInside);
-  }, [open, topRem]);
+  }, [open, topRem, belowMapTop]);
 
   if (!open) return null;
 
@@ -81,47 +108,35 @@ export default function FloatingPanel({
     >
       <div
         ref={panelRef}
-        className={cn(
-          cardVariants({ variant: "float" }),
-          "flex flex-col text-[length:var(--font-size-xs)] text-[var(--foreground)]",
-        )}
+        className={cn(cardVariants({ variant: "float" }), "text-caption flex flex-col text-foreground")}
         style={{
-          width: `min(${widthRem}rem, calc(100vw - 2 * var(--space-3)))`,
+          width: widthRem === undefined ? "max-content" : `min(${widthRem}rem, ${PANEL_MAX_WIDTH})`,
+          maxWidth: PANEL_MAX_WIDTH,
           maxHeight: maxHeightPx,
         }}
       >
         <div
           className={cn(
             "flex flex-shrink-0 items-center gap-1.5 px-2 py-1",
-            children !== undefined && "border-b border-[var(--color-border)]",
+            children !== undefined && "border-b border-border",
           )}
         >
           <div
-            className="floating-panel-drag-handle cursor-grab touch-none px-1 text-[var(--color-muted)]"
+            className="floating-panel-drag-handle flex cursor-grab touch-none px-1 text-muted"
             role="separator"
-            aria-label="ドラッグしてパネルを移動"
-            title="ドラッグして移動"
+            aria-label={t("floatingPanel.drag")}
+            title={t("floatingPanel.dragTitle")}
           >
-            ⠿
+            <ReorderHandleIcon size={16} />
           </div>
           <strong className="min-w-0 flex-1 truncate">{title}</strong>
           <div className="flex items-center gap-2">
             {headerButtons}
-            {closeLabel ? (
-              <Button usage="このパネルを閉じます。" size="xs" onClick={onClose}>
-                {closeLabel}
-              </Button>
-            ) : (
-              <Button
-                usage="このパネルを閉じます。"
-                variant="ghost"
-                size="close"
-                onClick={onClose}
-                aria-label={`${title}を閉じる`}
-              >
-                ✕
-              </Button>
-            )}
+            <CloseButton
+              usage={t("floatingPanel.closeUsage")}
+              onClick={onClose}
+              aria-label={t("floatingPanel.closeOf", { title })}
+            />
           </div>
         </div>
         {children !== undefined && <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>}

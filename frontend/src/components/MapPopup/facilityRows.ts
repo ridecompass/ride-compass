@@ -1,5 +1,6 @@
 // 地図の点（施設・事故）を1つ1行で見せるための、行の中身。地図の点の層・区間の小窓の区分の一覧が
 // 同じ行を読む。区分の名前・色・絵記号は地図の点と同じ宣言から引く。
+import { translate } from "@/i18n/config";
 import type { PointGlyph } from "@/lib/mapDisplay/legendFilter";
 import { pointCategoryOf, type PointAxis, type PointMember } from "@/lib/mapDisplay/pointLayers";
 import { formatAlongDistance } from "@/lib/geoDistance";
@@ -8,7 +9,6 @@ import palette from "@/types/generated/palette.json";
 type FacilityLayer = {
   attr_id: string;
   display_axes: readonly PointAxis[];
-  point_facts: readonly { property: string; label: string }[];
   point_name_property: string | null;
 };
 
@@ -25,42 +25,43 @@ export type Facility = {
   readonly name: string | null;
   /** 点の位置（経度・緯度）。外の地図のリンクを引くときに名前と一緒に渡す。 */
   readonly lngLat: readonly [number, number];
-  /** 宣言が点に添える事実（「<名前> <値>」）。値の無い事実は持たない。数か所をまとめた行は、事実の代わりに数（「3か所」）を持つ。 */
-  readonly facts: readonly string[];
+  /** この行がまとめた点の数（1つの点なら1）。 */
+  readonly count: number;
   /** ルートの上の位置（候補の始点からの道のりkm。画面には走行中の現在地から見た前後で出す）と、道からの距離（m）。
    * ルートを選んでいる間だけ持つ。 */
   readonly km: number | null;
   readonly offsetM: number | null;
+  /** 地点の情報（名前・ルートから見た位置・数）を見せる点か。名前を持ちうる層（補給・立ち寄り先）の点だけが見せる。 */
+  readonly informative: boolean;
+  /** 元データの鍵（元の表記のまま）。数か所をまとめた行は null。 */
+  readonly sourceKey: string | null;
 };
 
-/** 点の中身`member`の行。区分と事実は点の属性`properties`から、区分の名前は凡例と同じ宣言から引く（値は分類器が付ける
- * 内部名で、そのまま画面へ出さない）。数か所をまとめた中身は、代表点の事実がほかの点に当たらないので、事実を添えない。 */
+/** 点の中身`member`の行。区分は点の属性`properties`から、区分の名前は凡例と同じ宣言から引く（値は分類器が付ける
+ * 内部名で、そのまま画面へ出さない）。 */
 export function facilityOf(
   layer: FacilityLayer,
   properties: Readonly<Record<string, unknown>>,
   member: PointMember,
   along: { km: number; offsetM: number } | null = null,
 ): Facility {
-  const { name, at: lngLat, count } = member;
+  const { name, at: lngLat, count, sourceKey } = member;
   const first = pointCategoryOf(layer.display_axes[0], properties);
-  const kindLabel = layer.display_axes.map((axis) => pointCategoryOf(axis, properties)?.label ?? "不明").join("・");
-  const facts =
-    count > 1
-      ? [`${count}か所`]
-      : layer.point_facts.flatMap((fact) => {
-          const value = properties[fact.property];
-          return value == null ? [] : [`${fact.label} ${String(value)}`];
-        });
+  const kindLabel = layer.display_axes
+    .map((axis) => pointCategoryOf(axis, properties)?.label ?? translate("common.unknown"))
+    .join(translate("common.listSeparator"));
   return {
-    key: [layer.attr_id, kindLabel, name ?? "", ...facts, lngLat[0].toFixed(6), lngLat[1].toFixed(6)].join("|"),
+    key: [layer.attr_id, kindLabel, name ?? "", String(count), lngLat[0].toFixed(6), lngLat[1].toFixed(6)].join("|"),
     color: first !== undefined && "color" in first ? first.color : palette.semantic.no_data,
     glyph: first !== undefined && "glyph" in first ? first.glyph : "question",
     kindLabel,
     name,
     lngLat,
-    facts,
+    count,
     km: along?.km ?? null,
     offsetM: along?.offsetM ?? null,
+    informative: layer.point_name_property !== null,
+    sourceKey,
   };
 }
 
@@ -77,5 +78,5 @@ export function distinctFacilities(facilities: readonly Facility[]): Facility[] 
 export function facilityPosition(km: number, travelledKm: number): string {
   const aheadKm = km - travelledKm;
   const distance = formatAlongDistance(Math.abs(aheadKm) * 1000);
-  return aheadKm < 0 ? `${distance}手前` : `あと${distance}`;
+  return translate(aheadKm < 0 ? "common.mapPopup.behind" : "common.mapPopup.ahead", { distance });
 }

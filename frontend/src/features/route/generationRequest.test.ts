@@ -1,17 +1,16 @@
 // @vitest-environment node
 /**
- * `features/route/generationRequest.ts`——生成の入力から、backendへ送る値と「生成条件が変わったか」の比較キーを作る。
- * - `buildGenerateRequest`: 決まった項目（つまみと倍率を含む）は常に送り、目標距離・経由地・目的地は値があるときだけ送る
- * - `generationConditionsKey`: 送る値のうち、利用者が選んでいない出発時刻を除いたものが同じなら同じキー。
- *   倍率・除外の項目の並びは比べない
+ * `features/route/generationRequest.ts`——生成の入力から、backendへ送る値と、前に作ったときから条件を変えたかを決める。
+ * - `buildGenerateRequest`: 決まった項目（つまみと倍率を含む）は常に送り、目標距離・経由地・目的地・描いた帯は値があるときだけ送る
+ * - `changedConditions`: 送る値のうち、利用者が選んでいない出発時刻を除いて変わった欄。倍率・除外の項目の並びは比べない
  *
  * ここで見ないもの:
- * - 画面の状態から入力を組み立てること・キーの違いを印にすること → `useRouteGeneration.test.ts`
+ * - 画面の状態から入力を組み立てること・変えたことを作るボタンの印で出すこと → `useRouteGeneration.test.ts`・`page.mobile.test.tsx`
  * - 乗り換えの評価に生成の入力を使い回すこと → `useSpliceSession.preview.test.ts`
  */
 import { describe, expect, it } from "vitest";
 
-import { buildGenerateRequest, generationConditionsKey, type GenerationInput } from "./generationRequest";
+import { buildGenerateRequest, changedConditions, type ComparedField, type GenerationInput } from "./generationRequest";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 const START = new Date("2026-10-04T01:30:00Z");
@@ -26,6 +25,7 @@ const LOOP: GenerationInput = {
   costPreference: STANDARD_COST_PREFERENCE,
   waypoints: [],
   destination: null,
+  rideBands: [],
   startTimePinned: false,
 };
 
@@ -58,33 +58,48 @@ describe("buildGenerateRequest", () => {
     expect(request.waypoints).toEqual(waypoints);
     expect(request.destination).toEqual({ latitude: 35.75, longitude: 139.85 });
   });
+
+  it("描いた帯を、描いた向きの線と幅のまま地図の印として送る", () => {
+    const path = [
+      { latitude: 35.7, longitude: 139.8 },
+      { latitude: 35.71, longitude: 139.81 },
+    ];
+    expect(buildGenerateRequest({ ...LOOP, rideBands: [{ path, widthM: 120 }] }).map_marks).toEqual([
+      { kind: "ride_band", path, width_m: 120 },
+    ]);
+  });
 });
 
-describe("generationConditionsKey", () => {
-  const key = (overrides: Partial<GenerationInput>) => generationConditionsKey({ ...LOOP, ...overrides });
+describe("changedConditions", () => {
+  const changed = (overrides: Partial<GenerationInput>, before: Partial<GenerationInput> = {}) =>
+    changedConditions({ ...LOOP, ...before }, { ...LOOP, ...overrides });
+  const A = { latitude: 35.7, longitude: 139.8 };
+  const B = { latitude: 35.71, longitude: 139.81 };
 
-  it("送る値（避け方）が変われば、キーが変わる", () => {
-    expect(key({ roadAvoidance: { "layer.row_a": "exclude", "layer.row_b": "pass" } })).not.toBe(key({}));
+  it.each<[string, Partial<GenerationInput>, Partial<GenerationInput>, ComparedField[]]>([
+    ["何も変えなければ、変えていない", {}, {}, []],
+    ["変えた欄だけを返す", { distanceKm: 30, assumedSpeedKmh: 25 }, {}, ["distanceKm", "assumedSpeedKmh"]],
+    ["目的地を置き直したら、変えた", { destination: B }, { destination: A }, ["destination"]],
+    ["経由地の順番が違えば、変えた", { waypoints: [B, A] }, { waypoints: [A, B] }, ["waypoints"]],
+    [
+      "避け方・倍率の項目の並びが違うだけなら、変えていない",
+      {
+        roadAvoidance: { "layer.row_b": "pass", "layer.row_a": "avoid" },
+        costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2, ascent: 0.5 } },
+      },
+      {
+        roadAvoidance: { "layer.row_a": "avoid", "layer.row_b": "pass" },
+        costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 0.5, vibration: 2 } },
+      },
+      [],
+    ],
+  ])("%s", (_, after, before, expected) => {
+    expect(changed(after, before)).toEqual(expected);
   });
 
   it("出発時刻は、利用者が選んだときだけ比べる", () => {
     const later = new Date(START.getTime() + 5 * 60 * 1000);
-    expect(key({ startTime: later })).toBe(key({}));
-    expect(key({ startTime: later, startTimePinned: true })).not.toBe(key({ startTimePinned: true }));
-  });
-
-  it("避け方・倍率の項目の並びが違うだけなら、キーは変わらない", () => {
-    expect(
-      key({
-        roadAvoidance: { "layer.row_b": "pass", "layer.row_a": "avoid" },
-        costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { vibration: 2, ascent: 0.5 } },
-      }),
-    ).toBe(key({ costPreference: { ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 0.5, vibration: 2 } } }));
-  });
-
-  it("経由地の順番が違えば、キーが変わる", () => {
-    const a = { latitude: 35.7, longitude: 139.8 };
-    const b = { latitude: 35.71, longitude: 139.81 };
-    expect(key({ waypoints: [a, b] })).not.toBe(key({ waypoints: [b, a] }));
+    expect(changed({ startTime: later })).toEqual([]);
+    expect(changed({ startTime: later, startTimePinned: true }, { startTimePinned: true })).toEqual(["startTime"]);
   });
 });

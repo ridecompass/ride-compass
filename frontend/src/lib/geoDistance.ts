@@ -17,7 +17,7 @@ export function haversineKm(a: Coordinates, b: Coordinates): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
 }
 
-/** ルートに沿った道のり（m）の書き方。1km未満は10m単位、1km以上は0.1km単位（走りながら読む桁に丸める）。 */
+/** 道のり・直線の距離（m）の書き方。1km未満は10m単位、1km以上は0.1km単位（走りながら・一覧で読む桁に丸める）。 */
 export function formatAlongDistance(distanceM: number): string {
   // 単位は丸めたあとの値で選ぶ（丸める前の値で選ぶと、995m以上が「1000m」になる）。
   const roundedM = Math.round(distanceM / 10) * 10;

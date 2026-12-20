@@ -1,3 +1,4 @@
+import { translate } from "@/i18n/config";
 import { backendApi, requestApi } from "@/lib/apiClient";
 import type { components } from "@/types/generated/api";
 
@@ -6,13 +7,18 @@ export type AccountStatus = components["schemas"]["AccountStatus"];
 
 // ログインの札は backend の名前に付く cookie で、fetch は別のオリジンへの要求に頼まないと cookie を付けないので、自分の口と
 // 走りを受ける口への要求で頼む。
+/** 失敗も解析の失敗も、利用者には同じ文で知らせる。 */
+function sameMessages(message: string) {
+  return { failure: message, parseFailure: message };
+}
+
 export const WITH_SESSION = { credentials: "include" } as const satisfies RequestInit;
 
 /** 自分の状態を読む（`GET /api/me`）。 */
 export function getAccountStatus(): Promise<AccountStatus> {
   return requestApi((init) => backendApi.GET("/api/me", { ...init, ...WITH_SESSION }), {
     category: "api:account",
-    messages: { failure: "ログインの状態を読めませんでした", parseFailure: "ログインの状態を読めませんでした" },
+    messages: sameMessages(translate("account.api.status")),
   });
 }
 
@@ -22,7 +28,7 @@ export function signInWithGoogle(credential: string): Promise<AccountStatus> {
     (init) => backendApi.POST("/api/me/google-login", { ...init, ...WITH_SESSION, body: { credential } }),
     {
       category: "api:account",
-      messages: { failure: "ログインできませんでした", parseFailure: "ログインできませんでした" },
+      messages: sameMessages(translate("account.api.signIn")),
     },
   );
 }
@@ -33,7 +39,7 @@ export async function consentToTerms(termsVersion: number): Promise<void> {
     (init) => backendApi.PUT("/api/me/consent", { ...init, ...WITH_SESSION, body: { terms_version: termsVersion } }),
     {
       category: "api:account",
-      messages: { failure: "同意を残せませんでした", parseFailure: "同意を残せませんでした" },
+      messages: sameMessages(translate("account.api.consent")),
     },
   );
 }
@@ -42,7 +48,7 @@ export async function consentToTerms(termsVersion: number): Promise<void> {
 export async function withdrawConsent(): Promise<void> {
   await requestApi((init) => backendApi.DELETE("/api/me/consent", { ...init, ...WITH_SESSION }), {
     category: "api:account",
-    messages: { failure: "記録をやめられませんでした", parseFailure: "記録をやめられませんでした" },
+    messages: sameMessages(translate("account.api.withdraw")),
   });
 }
 
@@ -50,7 +56,7 @@ export async function withdrawConsent(): Promise<void> {
 export async function signOut(): Promise<void> {
   await requestApi((init) => backendApi.POST("/api/me/logout", { ...init, ...WITH_SESSION }), {
     category: "api:account",
-    messages: { failure: "ログアウトできませんでした", parseFailure: "ログアウトできませんでした" },
+    messages: sameMessages(translate("account.api.signOut")),
   });
 }
 
@@ -63,7 +69,7 @@ export type RideDetail = components["schemas"]["RideDetail"];
 export function listMyRides(): Promise<RideSummary[]> {
   return requestApi((init) => backendApi.GET("/api/me/rides", { ...init, ...WITH_SESSION }), {
     category: "api:account",
-    messages: { failure: "走行ログを読めませんでした", parseFailure: "走行ログを読めませんでした" },
+    messages: sameMessages(translate("account.api.rides")),
   });
 }
 
@@ -74,7 +80,7 @@ export function getMyRide(rideId: string): Promise<RideDetail> {
       backendApi.GET("/api/me/rides/{ride_id}", { ...init, ...WITH_SESSION, params: { path: { ride_id: rideId } } }),
     {
       category: "api:account",
-      messages: { failure: "走りを読めませんでした", parseFailure: "走りを読めませんでした" },
+      messages: sameMessages(translate("account.api.ride")),
     },
   );
 }
@@ -90,7 +96,7 @@ export async function deleteMyRide(rideId: string): Promise<void> {
       }),
     {
       category: "api:account",
-      messages: { failure: "走りを消せませんでした", parseFailure: "走りを消せませんでした" },
+      messages: sameMessages(translate("account.api.deleteRide")),
     },
   );
 }

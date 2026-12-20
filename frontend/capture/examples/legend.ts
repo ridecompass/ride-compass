@@ -5,9 +5,9 @@ import type { CaptureScript } from "../context";
 
 const script: CaptureScript = async ({ open, openLegend, shot }) => {
   await open({ layers: ["surface"] });
-  const legend = await openLegend("路面");
+  const legend = await openLegend("路面の種類");
   await shot("路面の内訳");
-  await openLegend("路面", "その他");
+  await openLegend("路面の種類", "その他");
   await shot("路面の内訳の説明", legend);
 };
 

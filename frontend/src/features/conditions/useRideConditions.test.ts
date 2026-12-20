@@ -1,5 +1,5 @@
 /**
- * 走行条件（`useRideConditions`）——出発時刻・想定速度を1つの値にまとめ、想定速度だけを保存する。
+ * 走行条件（`useRideConditions`）——出発時刻・巡航速度を1つの値にまとめ、巡航速度だけを保存する。
  *
  * 出発時刻の追従（5分刻みの「今」・選んだ時刻の固定）は`useDepartureTime`が持つ（`useDepartureTime.test.ts`）。
  */
@@ -14,7 +14,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe("想定速度の保存", () => {
+describe("巡航速度の保存", () => {
   it("変えた速度は開き直しても同じ値で、走行条件にも同じ値が乗る", () => {
     const first = renderHook(() => useRideConditions());
     const speed = routeGenerateConfig.min_assumed_speed_kmh + 1;

@@ -16,27 +16,26 @@
 | `lib/mapDisplay/routeStyleModes.ts` | ルート確定後の色分けモードの形（`lib/mapDisplay/routeStyleModes.ts: RouteStyleMode`）と、段で塗るモードの組み立て（`lib/mapDisplay/routeStyleModes.ts: buildRangeSteppedMode`）・未選択のレンズのid・区間の地物が1kmあたりの代償の秒を持つ欄の名前（下記「routeStyleModes.ts」） |
 | `features/map/costLens.ts` | 費用の軸の一覧から、地図のレンズ（`features/map/costLens.ts: costLenses`）・レンズの選択肢（`features/map/costLens.ts: costLensOptions`）・ルートの線のレンズのモード（`features/map/costLens.ts: costRouteStyleModes`。区間の1kmあたりの代償の秒を地図と同じ段で塗り、レンズを選んでいないときは総合で塗る）を導く |
 | `features/map/mapCatalog.ts`・`features/map/useMapCatalog.ts` | 画面の設定と費用の軸の一覧のうち、地図だけが読むもの（`features/map/mapCatalog.ts: MapCatalog`。レンズ・ルートの線のモード・事故の収録年・較正値・道の線の層・地図に載るものの一覧）。届くまで・失敗の間はどれも無い |
-| `lib/mapDisplay/costLensPaint.ts` | 費用のレンズの段の塗りの宣言（`lib/mapDisplay/costLensPaint.ts: costLensPaint`）と、レンズの値と事実の数の書き方。地図の道・ルートの線・候補の帯・道の窓が同じ段と同じ書き方にする |
+| `lib/mapDisplay/costLensPaint.ts` | 費用のレンズの段の塗りの宣言（`lib/mapDisplay/costLensPaint.ts: costLensPaint`）と、レンズの値と事実の数の書き方。地図の道・ルートの線・道の窓が同じ段と同じ書き方にする |
 | `hooks/useCostAxisCatalog.ts` | 費用の軸の一覧（`GET /api/cost-axes`）を画面が読む形で共有する取得（`services/costAxisCatalogApi.ts: getCostAxisCatalog`） |
-| `lib/mapDisplay/valueScale.ts` | 地図が値を塗る宣言（`lib/mapDisplay/valueScale.ts: MapPaintDeclaration`）・段の並び（`lib/mapDisplay/valueScale.ts: valueBands`）・値が段に入るかの式（`lib/mapDisplay/valueScale.ts: bandCondition`・`lib/mapDisplay/valueScale.ts: bandStep`）・数の値が入る段（`lib/mapDisplay/valueScale.ts: bandAt`）。ルート前の道の線・ルート後の色分け・凡例・候補の帯が共有する（下記「valueScale.ts」） |
+| `lib/mapDisplay/valueScale.ts` | 地図が値を塗る宣言（`lib/mapDisplay/valueScale.ts: MapPaintDeclaration`）・段の並び（`lib/mapDisplay/valueScale.ts: valueBands`）・値が段に入るかの式（`lib/mapDisplay/valueScale.ts: bandCondition`・`lib/mapDisplay/valueScale.ts: bandStep`）。ルート前の道の線・ルート後の色分け・凡例が共有する（下記「valueScale.ts」） |
 | `features/map/scene/groups/axisLines.ts` | ルート確定前にレンズの値で道を塗る線の宣言。塗っているレンズのタイルのソースと、値のある道の段の色の実線・値の無い道の破線（下記「レンズの線」） |
 | `features/map/scene/wayValueFormula.ts` | 式の木をMapLibreの式へ置き換える唯一の所（下記「レンズの線」）。木の中身は持たず、節の種類ごとの置き換え方だけを持つ |
 | `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）が同じ式を通る |
 | `lib/mapDisplay/mapColorLegend.ts` | 地図上の色分け凡例（`lib/mapDisplay/mapColorLegend.ts: MapColorLegendBand`型・`lib/mapDisplay/mapColorLegend.ts: buildRangeLegendBands`・`lib/mapDisplay/mapColorLegend.ts: rangeStepLabel`）の共通ロジックと、値が無い行（`lib/mapDisplay/mapColorLegend.ts: NO_DATA_LEGEND_BAND`）。凡例を作る関数（`features/map/view/lens.ts`）・道の属性の凡例（`features/map/scene/legends.ts`）が使う |
 | `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
-| `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「難所を色で見る」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「難所を色で見る」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の帯（段の数に依らない固定の幅）と、帯の右に一番濃い段の名前（その値から一番濃い色）を示し、タップで縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「表示」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を外す」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの帯と右端の値で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
-| `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「表示」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を、▶（選んでいる行だけ）で凡例を行のすぐ下に開く |
-| `lib/lensLink.ts` | 走る条件のボタン（地図の向きの方位磁針・出発時刻・想定速度）に付ける、いまの周りの道の塗りがその条件で決まっている印（輪と読み上げ）。下記「周りの道の色が拠る走る条件」 |
+| `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の帯（段の数に依らない固定の幅）を示し（帯に数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）、タップで縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの帯の色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
+| `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「地図に表示する情報」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を行のすぐ下に開く |
+| `lib/lensLink.ts` | 走る条件のボタン（地図の向きの方位磁針・出発時刻・巡航速度）に付ける、いまの周りの道の塗りがその条件で決まっている印（輪と読み上げ）。下記「周りの道の色が拠る走る条件」 |
 | `features/map/layers/mapLayers.ts` | レンズの層（`features/map/layers/mapLayers.ts: isLensLayer`。記述子の印で判定。地図上チップの一覧`overlayChips`が除くのに使う） |
 | `features/map/MapView/MapView.tsx`（レンズの線の箇所のみ） | 画面の状態を宣言の入力へ渡すだけの配線（下記「MapView.tsx側の配線」）。レンズごとの処理は持たない |
 | `features/map/scene/groups/routes.ts` | 色分け線そのものを引く側。レンズの配色式と「値が無い」の式を受け取ってMapLibreの線レイヤーへ流す |
 | `features/map/lensTiles.ts` | 塗っているレンズのタイルのURL（レンズが依る条件と利用者の値を載せる。下記「lensTiles.ts」） |
 | `features/map/useTimeFrames.ts` | 時刻で変わる値のコマの一覧（backend `GET /api/region/time-frames`）を読み直しながら持ち、出発時刻を含むコマの印を値の種類（路面タイル・レンズ）ごとに選ぶ。要求には時刻ではなくこの印を載せる |
 | `features/map/regionApi.ts`（`features/map/regionApi.ts: lensTileUrl`・`features/map/regionApi.ts: fetchRoadInspection`） | backend APIラッパーとタイルのURL |
-| `features/map/MapView/RoadInspectorPopup.tsx` | 道を押したときの窓。開いたら道の難所を取りに行き、地図が塗っている向きの区間の合計と難所のある軸ごとの秒を、区間の小窓と同じ1行（`components/MapPopup/PenaltyBreakdown.tsx`）で並べる。「秒／換算前」の切り替えで、軸ごとの秒の元の事実（backendが名前と単位を付けたもの。区分の事実は区分の名前だけ）に替える。向きは地図が塗っているレンズの塗り方で選ばせ、出発時刻の路面タイルのコマの印も送る。走行の条件は開いたときのものに留め、開いている間にコマが切れて断られたときだけ、読み直したコマの今の条件で取り直す。出発時刻の風のコマが無ければ、今の風で求めずに風を読まないで取らせ、風に依らない難所だけを合計なしで出し、風に依る難所と合計を出せないことを1行で言う。属性は畳む |
 
 **`MapView.tsx`は路面タイル・動的気象（降水/雷/竜巻）・POI等のロジックも持つ
-ファイルで、それらは[地図: 静的レイヤー・道路表示](static-map-layers.md)・
+ファイルで、それらは[地図: 静的レイヤー・道路表示](static-map-layers.md)・[地図: 宣言と地図への当て方](map-scene.md)・
 [地図: 動的気象レイヤー](dynamic-weather-layers.md)の管轄。本ドキュメントはレンズの線と
 ルート確定後の色分け（DETAIL_LAYER_ID）に関わる箇所のみを扱う。**
 
@@ -52,8 +51,8 @@
               1kmあたりの代償の秒
 ```
 
-どのレンズも1kmあたりの代償の秒で塗り、段の境目はその軸（総合はその総合のレンズ）の`lens`（`thresholds`と`band_labels`）。
-塗る宣言は`lib/mapDisplay/costLensPaint.ts: costLensPaint`だけが作り、ルート前の線・ルート後のモード・凡例・候補の帯が
+どのレンズも1kmあたりの代償の秒で塗り、段の境目はその軸（総合はその総合のレンズ）の`lens`（`thresholds`）。
+塗る宣言は`lib/mapDisplay/costLensPaint.ts: costLensPaint`だけが作り、ルート前の線・ルート後のモード・凡例が
 同じ宣言を`valueBands`へ渡す。
 
 - **同じ塗りの部品を通す**: レンズは費用の軸の一覧から`features/map/costLens.ts: costLenses`が組み、地図の一覧
@@ -73,10 +72,10 @@
 選択肢に無く、凡例も出さない（`features/map/view/useLensControl.ts: totalCounted`）。軸を数えるかは利用者の値だけで決め、生成の側
 （`backend/app/domain/cost_preference.py: CostPreference.counts`）も同じ値から同じ答えを出すので、較正値を画面へ配らない。
 **レンズを選んでいない状態は`UNSELECTED_LENS_ID`で表す**: ルート前は道を塗らず（ピルは画面の名前の短い形（辞書`frontend/messages/ja.json`の`common.burdenPaintShort`）を出し、読み上げは画面の名前（辞書の`common.burdenPaint`））、ルート後はルートの
-線を総合のレンズで塗る（ピルは費用の軸の一覧の総合の名前）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「表示」で消せる。
+線を総合のレンズで塗る（ピルは費用の軸の一覧の総合の名前）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「地図に表示する情報」で消せる。
 
 **周りの道の色が拠る走る条件は、その条件を決めるボタンに印を付けて見せる**（`features/map/view/useLensControl.ts: lensConditions`を`useMapView`から
-`app/HomeMapPane.tsx`が地図の右の列の方位磁針・出発時刻・想定速度のボタンへ渡し、ボタンは`lib/lensLink.ts`の輪と読み上げを付ける）。
+`app/HomeMapPane.tsx`が地図の右の列の方位磁針へ、`app/page.tsx`が旅程の出発時刻・巡航速度の札へ渡し、ボタンは`lib/lensLink.ts`の輪と読み上げを付ける）。
 周りの道を塗っている間、そのレンズが変わる条件（`MapLens.conditions`。材料の要求へ載せる条件と、式の木の条件の節が読む条件）の
 ボタンにだけ付ける。走る向きは走行中の進む向きだけを木へ渡すので、方位磁針の印も走行中だけ付く（ルートの前は木がどの道も
 両向きのきつい向きで塗り、地図を回しても色は変わらない）。走行中の進む向きは保存されない——印が無いと、見えない条件で同じ道の
@@ -86,9 +85,9 @@
 `UNSELECTED_LENS_ID`へ戻す——費用の軸の一覧が届いてから読み直す）。ルート前は全道路、ルート後はルート線をこの1つの値から
 導く——地図へはレンズと周りを出すか（`surroundingsShown`）を渡し、どのレンズの線を出すかは地図側（`scene/sceneInputs.ts`）が
 導く。道ごとの材料は塗っているレンズの分だけ取り（`useLensControl`）、塗っていないレンズの材料は取らない。ルート後も全道路の塗りを
-残すかは「表示」の「範囲と色」の表示する範囲（既定はルート沿い。点の層も同じ切り替えに従う）。ルートの線はいつも出す。
+残すかは「地図に表示する情報」の「見た目」の表示する範囲（既定はルート沿い。点の層も同じ切り替えに従う）。ルートの線はいつも出す。
 レンズは生成リクエストに載らず、切り替えてもルートを作り直さない。
-**レンズは代償の秒で塗り、場所の事実（点・面）は「表示」の一覧が出す**（レンズは「表示」の一覧のレイヤーの入切を変えない
+**レンズは代償の秒で塗り、場所の事実（点・面）は「地図に表示する情報」の一覧が出す**（レンズは「地図に表示する情報」の一覧のレイヤーの入切を変えない
 ——片方を選んだ副作用でもう片方の状態を残さない）。
 
 **タイルへ焼くのは材料タグ（生の属性）までで、代償の秒は別の口で取って実行時にブラウザの式へ組む。** 最終値をタイルへ焼くと、
@@ -96,19 +95,15 @@
 
 ## valueScale.ts（ルート前後で共有する葉モジュール）
 
-- `MapPaintDeclaration`: 地図が値を塗る宣言（`{ground, boundaries, unit, bandLabels}`）。`costLensPaint`だけが作る。
-- `valueBands(paint)`: 塗る宣言から求める段の並び（低い段から、段ごとに鍵・下限・範囲の文字・色）。体感ラベルは件数が段の数と
-  合うときだけ範囲の前に添える（`mapColorLegend.ts: bandLabelsForBandCount`）。**件数が段階数と合わないラベルは添えずに捨てる**
-  ——ずらして添えると最上位の段階のラベルが実際より狭い範囲を指す嘘になる。
-  **ルート前の道の線（`scene/sceneInputs.ts`）・ルート後のルート線（`routeStyleModes.ts`）・凡例（`features/map/view/lens.ts`）・候補の帯
-  （`bandAt`）がすべてこの1つの関数を通る**ため、同じレンズの同じ段はどこでも同じ鍵・色になる。
+- `MapPaintDeclaration`: 地図が値を塗る宣言（`{ground, boundaries, unit}`）。`costLensPaint`だけが作る。
+- `valueBands(paint)`: 塗る宣言から求める段の並び（低い段から、段ごとに鍵・下限・範囲の文字・色）。
+  **ルート前の道の線（`scene/sceneInputs.ts`）・ルート後のルート線（`routeStyleModes.ts`）・凡例（`features/map/view/lens.ts`）が
+  すべてこの1つの関数を通る**ため、同じレンズの同じ段はどこでも同じ鍵・色になる。
 - `bandCondition(bands, index, value)`: 値（MapLibreの式）が段に入るときに真になる式（`>= 下限`・`< 次の下限`）。
   ルート後のルート線の色はこれで段を引き、ルート前の道の線の色は下の`bandStep`で引く。どれも
   `>= 下限`で分けるので、**境界ちょうどの値はどこでも上の段に入る**。値が無い場合は呼ぶ側が先に分ける（欠損との大小比較は評価時エラーになる）。
 - `bandStep(bands, value, output)`: 値が入る段の出力を、値を1回だけ読む`step`で選ぶ式。ルート前の道の値の式は木を
   置き換えた大きな式で、MapLibre は式を読む所ごとに写して運ぶため、段ごとに値を読む`bandCondition`を使わない。
-- `bandAt(bands, value)`: 数の値が入る段。地図の外の部品（「ルート結果」の候補のカードの帯）が地図と同じ段の色を引く口で、
-  判定は`bandCondition`と同じ`>= 下限`・`< 次の下限`。
 - **配色**: 段の色は評価の配色（緑→黄→赤→暗赤。中継点の色はbackendの`SEMANTIC_COLORS`の`evaluation_*`）の上にHSL色空間で
   置く。固定の色配列を持たないため、しきい値の個数が変わっても色が自動追従する。**緑は一番下の段だけ**——2段目から上は緑と黄の
   中間から暗赤までを均等に分ける。全部の段を均等に置くと、段が細かいほど下の数段がどれも緑に見え、「楽」に見える道が増える。
@@ -124,7 +119,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ズームで取るタイルの段が変わるたびに地図が止まる。
 
 - **木が読む走る条件は、式へ値として埋め込む。** 条件を変えても材料を取り直さず、式が変わるので、地図がそのソースのタイルを
-  描画の裏の処理で読み直して塗り直す。材料の要求へ載せる条件（時刻・想定速度）が変わると、タイルのURLが変わって取り直す。
+  描画の裏の処理で読み直して塗り直す。材料の要求へ載せる条件（時刻・巡航速度）が変わると、タイルのURLが変わって取り直す。
 - **走る条件は段に丸めてから置く。** 走る向き（走行中の進む向き。走っていなければ置かない）を[0, 360)の
   `features/map/mapHeading.ts: WAY_BEARING_STEP_DEG`刻みへ、走行中の速さは`features/ride/useRideWayConditions.ts: RIDING_SPEED_STEP_KMH`
   刻みへ丸める。丸めないと、向き・速さが揺れるたびに塗り直し・取り直しになる。
@@ -148,7 +143,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ## routeStyleModes.ts（ルート確定後）
 
 - `buildRangeSteppedMode`: 塗る宣言の境界の**長さがそのまま段階数を決める**汎用関数。ラベルは`valueBands`が凡例の目盛りの
-  境界の数字から機械的に生成し、体感ラベルを持つ段ではその前に添える（ルート前の凡例と同じ規則）。モードは
+  境界の数字から機械的に生成する（ルート前の凡例と同じ規則）。モードは
   `features/map/costLens.ts: costRouteStyleModes`が、未選択（総合で塗る）・総合・軸ごとに組む。
 
 **ルート確定の前と後は同じ段で塗る**（どちらも同じレンズの`lens`の境界）。同じ理由で段の識別子も前後で共通
@@ -180,7 +175,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
   MapLibreは上のレイヤーから順にシンボルを配置するため、衝突判定を有効にすると主層の矢印と
   同位置・大きめのハロー層が全て落ち、色分け線が紺系の段では同色の矢印が線に沈む。
 - **選んだ区間の範囲の縁取り**（役割`selectedSection`）は、ルートの段のいちばん後ろに置く。選んでいる候補の縁取り
-  （役割`selectedHalo`）より太い半透明の線で、どのルートの線にも隠されない外側へはみ出た所で範囲を示す（中身は
+  （役割`selectedHalo`）より太い不透明の紫の線で、どのルートの線にも隠されない外側へはみ出た所で範囲を示し、そのさらに後ろに
+  一回り太い白い縁（役割`selectedSectionEdge`）を敷く。半透明の帯だけでは、下に透ける道の色分けの紫・青の線に紛れる（中身は
   [ルート設定・結果パネル](route-settings-and-results.md)「区間クリック詳細（selectedRouteSegment）」）。
 - **走り終えた所は薄める**: 走行モードの間、選択中候補の区間を走り終えた地点（刻みへ切り下げる）で分け、手前の色分け線と縁取りを
   `mapDisplay.route.opacities.travelled`の濃さにする（区間の属性`travelled`で見分ける）。距離の決め方はpage-composition.md「走行モード」。
@@ -196,7 +192,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 
 ## lensTiles.ts（レンズのタイルのURL）
 
-塗っているレンズ1つのタイルのURLを、走る条件（時刻のコマ・路面タイルのコマ・想定速度）と利用者の値をそれぞれデバウンス（500ms）してから組む（`features/map/lensTiles.ts: useLensTileUrl`）。
+塗っているレンズ1つのタイルのURLを、走る条件（時刻のコマ・路面タイルのコマ・巡航速度）と利用者の値をそれぞれデバウンス（500ms）してから組む（`features/map/lensTiles.ts: useLensTileUrl`）。
 コマの一覧が届く前から初めてコマの印が決まったときは待たない。要求には、レンズの材料の要求へ載せる条件（`MapLens.materialConditions`）と、
 出発時刻の路面タイルのコマの印（どのレンズも。backend は、そのコマで路面タイルが通れない道として描く区間に値を載せない）と、
 利用者の値（つまみと倍率。総合のレンズは全部の軸の倍率、軸のレンズはその軸の倍率だけ。`lib/costPreference.ts: lensPreferenceQuery`）
@@ -212,10 +208,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 （`MapView/useMapLifecycle.ts`）。
 
 - 出発時刻のレンズのコマが前に出た予報の風の素性（`GET /api/region/time-frames`の`lens`のコマごとの`wind_previous_run_from`）を
-  持てば、風に依るレンズでは、前に出た予報の風で塗っているとして、選んでいる行の ▶ の中に但し書きを出す。前の予報かは
+  持てば、風に依るレンズでは、前に出た予報の風で塗っているとして、一覧の頭の但し書きに出す。前の予報かは
   backend が決め、画面は時刻を丸め直さない。
-- 軸のレンズは、利用者の値のつまみかその軸の倍率が、段の名前の事実を求めた値（`GET /api/cost-axes`の`lens_facts_preference`）と
-  違う間、凡例の事実と違う割合で塗っていることを但し書きに出す。比べる値は backend が配り、画面は標準の値を持たない。
 - 古い印（409）で断られたタイルは、路面タイルと同じくコマの一覧を読み直す（`MapView/useMapLifecycle.ts`）。新しい印で
   URLが変わり、取り直す。
 
@@ -227,8 +221,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ```
 features/map/view/useMapView.ts → useLensControl.ts
   ├─ 塗っているレンズ（周りを出す間の lens）
-  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）, speed_kmh: 想定速度}
-  ├─ useLensTileUrl(塗っているレンズ, 出発時刻と想定速度, 利用者の値, 総合のレンズのid) → タイルのURL
+  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）, speed_kmh: 巡航速度}
+  ├─ useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, 利用者の値, 総合のレンズのid) → タイルのURL
   ▼
 <MapView look={{ …, lens, surroundingsShown, lensTileUrl, wayConditions: 走る条件 }} .../>
   │   （レンズの一覧は MapView が地図の一覧の共有ストアから読む）

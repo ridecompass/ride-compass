@@ -1,7 +1,7 @@
 import { test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { captureContext, type CaptureScript } from "./context";
-import { routeToWorktreeBackend, type WorktreeBackend } from "./worktreeBackend";
+import { routeToBackend, type WorktreeBackend } from "./worktreeBackend";
 
 // 脚本で進めた画面を撮る段。入口は scripts/capture.mjs で、引数はそこが CAPTURE_OPTIONS に詰めて渡す。
 
@@ -10,6 +10,8 @@ interface CaptureOptions {
   out: string;
   mocked: boolean;
   worktreeBackend: WorktreeBackend | null;
+  /** 本物の backend のオリジン（モックの応答なら null）。 */
+  api: string | null;
   viewport: { width: number; height: number };
   theme: "light" | "dark" | null;
 }
@@ -20,8 +22,8 @@ test("画面を撮る", async ({ page }) => {
   test.skip(!options, "CAPTURE_OPTIONS が無い（scripts/capture.mjs から起こす）");
   await page.setViewportSize(options.viewport);
   if (options.theme) await page.emulateMedia({ colorScheme: options.theme });
-  if (options.worktreeBackend) await routeToWorktreeBackend(page, options.worktreeBackend);
-  const context = captureContext(page, {
+  if (options.api) await routeToBackend(page, options.api, options.worktreeBackend);
+  const context = await captureContext(page, {
     out: options.out,
     mocked: options.mocked,
     worktreeBackend: options.worktreeBackend,

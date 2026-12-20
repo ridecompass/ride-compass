@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import "./globals.css";
+import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { CONSENT_MARK_SCRIPT } from "@/lib/consentMark";
 import { paletteCssText } from "@/lib/paletteCssVariables";
 import { translate } from "@/i18n/config";
@@ -18,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: translate("common.appName"),
-  description: "ロードバイク向け周回ルート生成アプリ[プロトタイプ]",
+  description: translate("common.appDescription"),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -30,7 +31,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <style>{paletteCssText()}</style>
       </head>
       <body>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          {children}
+          <UsageTooltip />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

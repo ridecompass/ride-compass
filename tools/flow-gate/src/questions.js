@@ -109,9 +109,17 @@ export const withValues = (body, q, yes) => (q.header !== "### 確かめるこ�
 // 次遷移はいつも要り、案は問いの案のどれかか、選ばない（選ばずに次遷移だけでも受ける）。YES の行は問いの YES／NO で答える行のどれか。
 export function answerProblem(q, { next, plan, yes = [] }) {
   if (!Object.hasOwn(NEXT, next ?? "")) return `この issue をどうするか（${Object.values(NEXT).join("・")}）を選んでください。`;
-  if (plan && !plansOf(q).includes(plan)) return `案にない答えです（案: ${plansOf(q).join(" / ")}）。`;
+  if (plan && !plansOf(q).includes(plan)) return plansOf(q).length ? `案にない答えです（案: ${plansOf(q).join(" / ")}）。` : "この問いに案はありません。";
   const rows = valued(q) ? q.rows.map((r) => r.text) : [];
-  return yes.some((c) => !rows.includes(c)) ? `問いにない行です（${rows.join(" / ") || "YES／NO で答える行はありません"}）。` : null;
+  return yes.some((c) => !rows.includes(c)) ? `問いにない行です（文の頭がちょうど1つに当たる行: ${rows.join(" / ") || "YES／NO で答える行はありません"}）。` : null;
+}
+// 文の頭で指した YES の行と案を、問いの行のちょうど1つへ当てて全文にする。当たらないか2つ以上に当たる頭は全文として残し、answerProblem が断る。
+export function byHeads(q, { plan, yes = [] }) {
+  const full = (head) => {
+    const hits = q.rows.map((r) => r.text).filter((t) => t.startsWith(head.trim()));
+    return hits.length === 1 ? hits[0] : head;
+  };
+  return { plan: plan && full(plan), yes: yes.map(full) };
 }
 // 答えのコメント（.claude/skills/ask/SKILL.md「答え」の形）。次遷移・選んだ案・コメントの3つの欄を、空でも省かずに置く。済ませることは、行ごとに値を
 // 「- YES: <行>」「- NO: <行>」で並べる。コメントは「コメント:」の行のあとに形を付けずにそのまま置き、ゲートは読まない。
@@ -120,6 +128,8 @@ export function answerBody(q, { next, plan, yes = [], labels = "", text = "" }) 
     ...(q.header === "### 済ませること" ? ["済ませること:", ...q.rows.map((r) => `- ${yes.includes(r.text) ? "YES" : "NO"}: ${r.text}`)] : []), ...(labels ? [`ラベル: ${labels}`] : []), text ? `コメント:\n${text}` : "コメント: なし"].join("\n");
 }
 export const APPLIED = "答えに書いた文を Claude が読んだので、答えを当てました"; // 書いた文のある答えを当てた印（二度は当てない）
+// 確かめの答えの直したい所を本文に足した印（あとに答えの URL を添える）。足したかは本文の字面でなくこの印で読む（担当が行き先へ結ぶときに行を書き換えてよい）。
+export const FIXED = "確かめの答えに書いた直したい所を、本文の「ユーザーの言葉」に足しました";
 export const isAnswer = (t) => /^## 回答\n/.test(norm(t));
 // 答えのコメントを読む: 決定（次遷移）・コメント（回答内容の欄は遷移先が読み、ゲートは読まない）。決まった欄は最初の「コメント:」の行より前にだけあり、そのあとは全部コメント
 // （コメントの中に欄に似た行があっても、欄として読まない）。コメントが無いのは「コメント: なし」の1行のときだけ。次遷移が無いか、決まった値で
@@ -171,10 +181,14 @@ function looseQuestion(text) {
 
 // ゲートが出す問い（形の「出す者」がゲートのもの）。形の決まった値をそのまま使い、問いの文は text（続行の相手の番号）、確かめることはユーザーが
 // 確かめる条件（conds。src/body.js: confirmConditions）の文と、その条件を行き先にしたユーザーの言葉と、見る所と要点（書かれていない条件も
-// 隠さずにそう出す）で埋める。
+// 隠さずにそう出す）と、最後にマージした Pull Request（pr。src/facts.js: readFacts の lastMerged）とそのコメントに貼った画像で埋める。
+// 見る所と要点の画像は書いた時点のもので、直したあとの画面は最後にマージした Pull Request にある。
 const NO_LOOK = "書かれていません";
-export const confirmRows = (conds) => conds.map((c) => ({ text: c.text, attrs: [...(c.words ?? []).map((w) => ["ユーザーの言葉", w]), ["見る所と要点", c.look ?? NO_LOOK]] }));
-export const askText = (kind, forms, conds = [], text = forms[kind].text) => render(kind, text, forms[kind].header, confirmRows(conds), forms[kind].sections);
+export const confirmRows = (conds, pr = null) => conds.map((c) => ({ text: c.text, attrs: [...(c.words ?? []).map((w) => ["ユーザーの言葉", w]),
+  ["見る所と要点", c.look ?? NO_LOOK],
+  ...(pr ? [["最後にマージした Pull Request", [`[#${pr.number}](${pr.url})`, ...pr.images.map((u, k) => `[画像${k + 1}](${u})`)].join(" ")]] : [])] }));
+export const askText = (kind, forms, { conds = [], pr = null, text = forms[kind].text } = {}) =>
+  render(kind, text, forms[kind].header, confirmRows(conds, pr), forms[kind].sections);
 
 // 待つ相手（前提・子）が見送りで閉じたときの続行の問いの文。相手の番号を入れ、同じ文の問いが既にあれば二度は問わない
 // （答えで「続ける」を選んだあとも、相手は見送りのまま残るため）。

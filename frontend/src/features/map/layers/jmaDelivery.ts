@@ -2,6 +2,7 @@
 // 地点のURLと、タイルのURLの読み戻し。どの配信要素を・どのパスの形で・どの時刻一覧から・どう読むかは
 // 源泉の宣言（`mapDisplay.weatherElements`の`jmaElements`）が持ち、ここは宣言を受け取って組み立てるだけ。
 
+import { translate } from "@/i18n/config";
 import { fetchJson } from "@/lib/apiClient";
 import { apiPath } from "@/lib/apiPath";
 import { fillTemplate, TEMPLATE_PLACEHOLDER } from "@/lib/urlTemplate";
@@ -148,9 +149,9 @@ interface RawTargetTime {
 export async function fetchJmaTargetTimesFile(path: string, label: string): Promise<unknown[]> {
   const data = await fetchJson<unknown>(jmaProxyUrl(path), {
     category: "api:jma-nowcast-times",
-    errorLabel: `${label}の時刻一覧`,
+    errorLabel: translate("map.api.timeList", { label }),
   });
-  if (!Array.isArray(data)) throw new Error(`${label}の時刻一覧の形式が想定と異なります`);
+  if (!Array.isArray(data)) throw new Error(translate("map.api.timeListFormat", { label }));
   return data;
 }
 

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
+import { routeListEntries } from "@/features/route/routeTabLabel";
 
 const NO_SELECTION = { routeId: null, reused: false };
 
@@ -14,13 +15,13 @@ export interface EditedRoute {
   route: RouteCandidate;
   /** 元にしたルートのid（生成した候補か、先に作った編集）。 */
   originId: string;
-  /** 作った順の番号（1から）。画面の名前「合成N」に使う。 */
+  /** 作った順の番号（1から）。画面の名前「組み合わせN」に使う。 */
   number: number;
 }
 
 /**
- * 「ルート結果」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
- * 生成と区間の乗り換えが結果を入れ、「ルート結果」の部品と地図が読む。
+ * 「ルートの候補」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
+ * 生成と区間の乗り換えが結果を入れ、「ルートの候補」の部品と地図が読む。
  */
 export function useRouteResults() {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
@@ -35,8 +36,9 @@ export function useRouteResults() {
   // 作り直す・消すと外す（別の候補の区間を指したまま残らない）。
   const [selectedRouteSegment, setSelectedRouteSegment] = useState<SelectedRouteSegment | null>(null);
   // 選んだルートの全体へ地図を収める頼み（生成した・カードを押した・乗り換えで作ったたびに新しい値。地図の線を押して選んだときは
-  // 利用者がもうその範囲を見ているので頼まない）。
-  const [routeFocus, setRouteFocus] = useState<object | null>(null);
+  // 利用者がもうその範囲を見ているので頼まない）。生成したときだけ、今より寄ってでも全体を見えている所いっぱいに出す（`fill`）——
+  // カードを押すたびに倍率が変わると、利用者が合わせた倍率が操作のたびに崩れる。
+  const [routeFocus, setRouteFocus] = useState<{ fill: boolean } | null>(null);
   // 押した区間へ地図を寄せる頼み（押すたびに新しい値）と、押した区間が地図の見えている所の外にあるか（地図が知らせる）。
   // 区間を選んでも地図は動かさず、寄せるのは頼まれたときだけ。
   const [segmentFocus, setSegmentFocus] = useState<object | null>(null);
@@ -52,7 +54,7 @@ export function useRouteResults() {
     setEdits([]);
     nextEditNumber.current = 1;
     setSelection({ routeId: generated[0]?.id ?? null, reused: false });
-    setRouteFocus({});
+    setRouteFocus({ fill: true });
     // 候補が入れ替わると、押していた区間も意味を失う。
     setSelectedRouteSegment(null);
   }, []);
@@ -64,7 +66,7 @@ export function useRouteResults() {
   }, []);
 
   /** 選んでいるルートの全体へ地図を収める。 */
-  const focusRoute = useCallback(() => setRouteFocus({}), []);
+  const focusRoute = useCallback(() => setRouteFocus({ fill: false }), []);
 
   const selectAndFocus = useCallback(
     (routeId: string, reused: boolean) => {
@@ -98,6 +100,11 @@ export function useRouteResults() {
   const selectReused = useCallback((routeId: string) => selectAndFocus(routeId, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
+  const entries = useMemo(() => routeListEntries(generated, edits), [generated, edits]);
+  const nameOf = useCallback(
+    (routeId: string) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
+    [entries],
+  );
   const selectedCandidate = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedEdit = useMemo(() => {
     const edit = edits.find((item) => item.route.id === selectedRouteId);
@@ -107,12 +114,20 @@ export function useRouteResults() {
   return {
     /** 生成した候補と編集で作ったルートの全部（どちらも選べ、乗り換えの相手にもなる）。 */
     routes,
+    /** 候補が1本でもあるか。 */
+    hasRoutes: routes.length > 0,
     generated,
     edits,
+    /** 一覧の並び・群・名前（`routeListEntries`）。 */
+    entries,
+    /** そのルートを指す名前。カード・地図の札・「元のルートとの違い」が同じ名前を出す。 */
+    nameOf,
     selectedRouteId,
     /** 選んだ候補が、乗り換えで作った経路と同じ道だったために選んだものならそのid。 */
     reusedRouteId: selection.reused ? selectedRouteId : null,
     selectedCandidate,
+    /** 一覧で選んだ形に出す候補: 選んだ候補、まだ選んでいなければ先頭。候補が無ければ null。 */
+    shownCandidate: selectedCandidate ?? routes[0] ?? null,
     /** 選んだルートが編集で作ったものなら、その編集と元のルート。 */
     selectedEdit,
     /** 選んだ候補が区間の内訳を持つか（区間まで確定したか）。 */
@@ -125,7 +140,7 @@ export function useRouteResults() {
     segmentFocus,
     /** 地図が、押した区間が見えている所の外にあるかを知らせる口。 */
     setSegmentOutsideMap,
-    /** 区間の詳しくの「区間を地図で見る」へ渡す値。 */
+    /** 区間の詳しくの「区間を地図に表示」へ渡す値。 */
     segmentOnMap,
     replaceWithGenerated,
     addEdit,

@@ -1,6 +1,6 @@
 ---
 name: run-checks
-description: "検査とテストを手元・作業ブランチのCI・masterのCIのどこでどう回すか、CIの結論の読み方、開発機でのbackendテスト、変異テスト、E2Eと画面の撮影の走らせ方、テストDBの準備。検査やテストを回す前・CIの結果を読む前に使う。"
+description: "検査とテストを手元・作業ブランチのCI・masterのCIのどこでどう回すか、CIの結論の読み方、開発機でのbackendテスト、E2Eと画面の撮影の走らせ方、テストDBの準備。検査やテストを回す前・CIの結果を読む前に使う。"
 ---
 
 # テストと検査の回し方
@@ -61,6 +61,12 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 **masterの結論は、masterの最新コミットに対するものを読む。** masterが赤いままの間は、「CIが通った」を完了の根拠にしない。
 実行中の実行は赤に数えない。打ち切り・時間切れで終わった実行は「通った」に数えない。
 
+**masterへのpushで実行が作られなかったら**（`gh run list -R ridecompass/ride-compass -w ci.yml --commit <完全なsha>`が15分たっても0件で、
+GitHubの稼働状況が正常）、手動で`ci.yml`を起こしても検査しか走らない（デプロイとゲートの公開のジョブはpushの実行でだけ走る）。
+次のmasterへのpushの実行が、そのコミットを含めて検査して出すので、急がなければそれを待つ。急ぐなら`gh workflow run ci.yml -R ridecompass/ride-compass --ref master`
+で検査を回し、`ci-ok`が通ってから`deploy-backend.yml`・`deploy-frontend.yml`を同じ形で起こす（backendの実行が終わってからfrontend。
+`ci.yml`の`deploy-frontend`が`deploy-backend`を待つのと同じ順。手動の起動はCIを待たずに先端を出す。[tech-stack.md](../../../docs/architecture/tech-stack.md)「デプロイの反映確認（backend/frontendで注入元が異なる）」）。
+
 `gh`が入っていない環境では、ActionsのREST APIを直接読む。そのとき:
 
 - `git credential fill`で取れるトークンを`Authorization: Bearer`で付ける（認証なしは接続元のIPごとに1時間60回までで、
@@ -90,26 +96,18 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 - **`mypy.ini`はASCIIだけで書く**（OSの既定の文字コードで読むので、日本語のWindows（cp932）では非ASCIIの1文字で起動に失敗する）。
 - 解析結果は`backend/.mypy_cache/`に残り、2回目以降は変わったファイルだけを見直す（開発機で、作業ツリーごとの初回は40〜70秒、2回目以降は2〜4秒）。
 
-### 層の向き（import-linter）
+### 宣言していない依存と使われない export（knip）
 
-backendの層（[directory-layout.md](../../../docs/architecture/directory-layout.md)「backend」）の向きを、
-下の層が上の層を読んだ時点で止める。設定は`backend/.importlinter`、実行は`backend/`で`lint-imports`
-（引数なし）。同じ設定に、`domain/`が外部の書式を読む道具を読んだら止める`forbidden`契約も置く
-（`include_external_packages = True`なので、禁じる先に標準ライブラリの`io`も書ける。禁じられるのは最上位の名前だけ）。
+frontendで、`package.json`に宣言せずに読んでいる依存（別の依存が偶然入れているもの。それが外れると本番のビルドが壊れる）と、
+どこからも読まれない export・型（読み手を消したあとの取り残し）を止める。使われないファイルは見ない。設定は`frontend/knip.json`、
+実行は`frontend/`で`npm run knip`。
 
-- **契約を緩める指定（`ignore_imports`）を足さない**。越境は、読む側を正しい層へ移すか、共有したいものを下の層へ下ろして解く。
-- **`.importlinter`はASCIIだけで書く**（`mypy.ini`と同じく、OSの既定の文字コードで読む）。
-- 解析結果は`backend/.import_linter_cache/`に残る（中に自分を無視する`.gitignore`を置くので、コミットには入らない）。
+### 読み手の無い辞書の鍵
 
-### 使われないコード（knip）
-
-frontendで、入口（Next.jsのファイル規約・vitestとPlaywrightの設定・`package.json`のスクリプト）から辿れない
-ファイル・export・依存と、宣言せずに読んでいる依存（別の依存が偶然入れているもの）を止める。設定は`frontend/knip.json`、実行は`frontend/`で`npm run knip`。
-
-- **入口を足すのは、knipが既定で見つけない設定と手動の道具だけ**（例: `-c`で指定して使う
-  `playwright.live.config.ts`）。**無視の指定（`ignore`系）を足さない**——指摘は、消すか、入口として宣言するかの
-  どちらかで解く。
-- 同じファイルの中だけで使う名前も`export`を外す対象にする（既定のまま）。
+frontendで、`messages/ja.json`の鍵のうち製品のコードのどこからも引かれないもの（読み手を消したあとの取り残し）と、引く鍵が型から
+決まらない呼び出しを止める。実行は`frontend/`で`npm run messages:unused`（数え方は`frontend/scripts/unused-messages.mjs`の先頭）。
+開発機で`Array buffer allocation failed`で落ちたら`KNIP_DISABLE_RAW_TRANSFER=1`を付ける（構文解析器が約6GBを一度に取ろうとし、
+OSが約束できる空きを超える）。
 
 ## 開発機でのbackendテストの回し方
 
@@ -145,8 +143,9 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 
 入っているだけで働き、モジュールの並びと、モジュールの中の並びを混ぜ、各テストの前に`random`（とnumpyの旧い乱数）の種を決まった値へ戻す
 （違うモジュールのテストを交ぜ合わせはしないので、ファイル単位でエンジンを共有する[testing-backend.md](../../rules/testing-backend.md)パターン2の前提は崩れない）。
-**並びが変わった回にだけ落ちる失敗は、実装の欠陥ではなく、テストの隠れた順序依存として直す**（直す向きは
-[testing-review.md](../../rules/testing-review.md)「テストを変異テストで見直す」の隔離）。
+**並びが変わった回にだけ落ちる失敗は、実装の欠陥ではなく、テストの隠れた順序依存として直す**。落ちたテスト（汚される側）を消したり、
+その前に同じプロセスで走って状態を残したテスト（汚す側）を戻したりして隠さず、汚す側を状態を残さない形（フィクスチャの片付け・
+プロセスに残る記録を使わない）に直す。
 
 - CIで落ちた並びは、手元で`--randomly-seed=<runのID>`を付けると同じ並びになる（CIはrunのIDを種に渡す。
   `.github/workflows/ci.yml`）。`-n`を付けずに流すと、ワーカーの中の順まではCIと揃わない。
@@ -195,52 +194,6 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 作れない環境では共有のDB（`backend/tests/database_names.py: SHARED_TEST_DATABASE`）へ退避するため、並行セッションと衝突しうる
 （変更と無関係なテストが落ち、そのファイルを単独で回すと通る形で出る）。
 
-## 変異テストでテストの効きを測る
-
-今のテストが、実装の1か所の書き換え（`<` を `<=` に・`+` を `-` に等）を見つけられるかを測り、テストを消す・足す判断の
-材料にする（結果から何を足す・消す・直すかは [testing-review.md](../../rules/testing-review.md)「テストを変異テストで見直す」）。台本は `backend/scripts/mutation/`（各ファイルの先頭に使い方）、回すのは
-`.github/workflows/mutation.yml`（毎月1日 02:23（日本時間）の定時と手で起きる形で、全部の測り・当て直し・見直しを1回の起こしでつなぐ。段の中身は先頭のコメント。定時の起こしも手の起こしも、ワークフローを無効にして止めてある。回すときは先に `gh workflow enable <ワークフロー> -R ridecompass/ride-compass` で戻す）。
-3つの層（backend・frontend の単体テストと e2e）でテストを見直す1回の進め方（起こす・待つ・読む・候補を問う・行き先を決める）は [test-review/SKILL.md](../test-review/SKILL.md)。
-
-```bash
-gh workflow run mutation.yml -R ridecompass/ride-compass --ref master -f ref=<測る版> -f issue=<測りを持つ issue の番号> -f count=0 -f stop_after=120
-```
-
-- **測る版と台本は `ref` から読む**。台本を直した作業ブランチを `ref` に渡せば、ワークフローを変えずに直した台本で回る。
-  最初のジョブ（`version`）が `ref` をコミットの SHA に1度だけ決め、全部の段がその SHA を測る（途中で `ref` が進んでも段どうしの版がずれない）。
-  `count` は1本あたりの件数（`0` で全部。通しで動くかの試しは `5`）。
-- **定時の測り**（今は止めてある）: 入力を持たず、master の最新を全部の件数で測る。どの issue にも属さない専用のレーン（鍵 `mutation`。
-  [tech-stack.md](../../../docs/architecture/tech-stack.md)「CIの実行枠」）で回り、全部を測り終えて重なりの候補があれば、
-  消すタスク（種類は保守）を起こす（[test-review/SKILL.md](../test-review/SKILL.md)「定期の測りから起きた消すタスク」）。
-- **一覧の口**: 測る版の `backend/scripts/mutation/` に一覧を置くと、その変異だけを回す（当て直しはせず、見直しの段は走らない）。
-  - `only.txt`: 記録のテスト（その関数を通るテスト）で回す。テストを消したあと、消したテストが見つけていた変異を残る側が
-    落とすかを確かめるときに使う。
-  - `recheck.txt`: テスト全体を当てる（読み込みのときに呼ばれる関数の変異は、mutmut の記録からテストが漏れて生き残りに見えるため）。全部の測りでは本体の各ランナーが回し終えたあとに `importtime.py` で拾って自分で書くので、手で置くのは
-    決まった変異だけを当て直したいときだけ。
-  - `baseline.txt`: 変異を入れずに、関数ごとに同じテストの組み合わせを同じ並びで2回回す（基準。行は関数の名前か、全部なら `*`）。
-    基準で落ちるテストは、テストどうしの依存や揺れで落ちていて、変異の回で落ちても見つけたとは言えない。全部の測りでは
-    基準を変異と一緒に回す（`plan.py` の `MUT_WITH_BASELINE`）ので、手で置くのは基準だけを回したいときだけ。
-  - どれも master へ入れない。
-- **結果は成果物**: 見直しの `mutation-review`（90日。`summary.md`・`candidates.md`・`review.json`・`report.json`。読み方は test-review スキルの3）と、
-  元の記録の `mutation-<番号>`・`recheck-<番号>`（14日）。元の記録から表と候補を出し直すときは、`gh run download <実行の id> -R ridecompass/ride-compass -D <場所>` で取り、
-  測った版のチェックアウトの `backend/` で `python scripts/mutation/report.py <場所> <当て直しの成果物の場所> <表のファイル>` と
-  `python scripts/mutation/review.py <表のファイル> <前回の見直しの場所> <書き出す場所>` を打つ。残したい数字は issue に書く。
-- **1本のランナーが「The runner has received a shutdown signal」で止まったら**、`gh run rerun <実行の id> -R ridecompass/ride-compass --failed`
-  で、その本と続く段だけを同じ入力でやり直す。同じ所で止まり続けるなら、ジョブの記録の「始め」の行で走っていた変異を見る。
-- **frontend の単体テスト**: `.github/workflows/mutation-frontend.yml`（毎月2日 02:23（日本時間）の定時と手で起きる形。版の決め方と定時の測り・止めてあることは backend と同じ。段の中身は先頭のコメント）が Stryker で測り、
-  backend と同じ表の形にして同じ `review.py` で候補を出す（成果物 `mutation-frontend-review`）。台本は `frontend/scripts/mutation/`
-  （Stryker の版と vitest の口の直しは `install.sh` の1か所。クラス名の値にしか届かない書き換えは `ignore-class-names.mjs` が外す）。
-  範囲を絞って測るときは `-f mutate=<frontend からのパス,...>`（1本で回し、見直しは次の前回に残さない）。
-  口の直しを外す・版を上げるときは、`-f compare=<frontend からのファイルのパス>` で、書き換えごとにテスト全体を回す口と判定が合うかを見る。
-
-  ```bash
-  gh workflow run mutation-frontend.yml -R ridecompass/ride-compass --ref master -f ref=<測る版> -f issue=<記録する issue の番号>
-  ```
-- **開発機では回さない**（mutmut 3.8.0 は Windows を断り、回せても1件あたり約9秒で、Actions の約1.1秒の8倍かかる）。
-- **測れない形**: 関数の外（モジュールの直下の表・定数・既定値）、JITを持つ探索のファイル（`app/domain/routing.py`等）とログ・警告の行（`setup.cfg`で外している）、
-  部分どうしのつなぎの食い違い（1つの関数の中の書き換えではないもの）。そこを確かめるテストは、変異を見つけないように
-  見えても要らないとは言えない。
-
 ## E2E・画面の撮影の走らせ方
 
 何をE2Eで見るか・書き方は[testing-e2e.md](../../rules/testing-e2e.md)パターン4が持つ。
@@ -250,15 +203,15 @@ gh workflow run mutation.yml -R ridecompass/ride-compass --ref master -f ref=<�
   （本番のimageの`npm run build`は型を検査する）。
 - **CIの`e2e`はビルドしない。** `frontend-image`が本番と同じ引数で作った像の中のアプリを受け取り、`E2E_APP_DIR`に
   広げて`playwright test`で起こす（`playwright.config.ts: webServer`）。像は本番のbackendの宛先を焼き込むので、モックの宛先は
-  `E2E_API_BASE`で渡り（`e2e/fixtures.ts: API_BASE`）、モックの無い要求は`e2e/fixtures.ts: installApiMocks`が接続の拒否で返す。
+  `E2E_API_BASE`で渡り（`e2e/apiMocks.ts: API_BASE`）、モックの無い要求は`e2e/apiMocks.ts: installApiMocks`が接続の拒否で返す。
   手元で同じ形を試すときは、`NEXT_PUBLIC_API_URL`・`NEXT_PUBLIC_TILE_BASE_URL`・`BACKEND_INTERNAL_URL`に同じ宛先を入れて
   ビルドし、`E2E_API_BASE`にその宛先を入れて`playwright test`を回す。
 - **CIの`e2e`は、段1（静的検査・単体のテスト・像の確かめ）が全部通ってから始まる。** 段1で落ちた版では始まらず、
   ジョブはスキップになる（[tech-stack.md](../../../docs/architecture/tech-stack.md)「CIの実行枠（リポジトリがpublicである間の前提）」）。
 - **CIの`e2e`は、ブラウザとspecの組ごとに matrix の別のジョブで走る（`ci.yml`の`e2e`の上）。** 全状態の走査
-  （`e2e/all-states.spec.ts`）は幅 × 段階ごとに1本で、幅ごとに1つのジョブの中で段階を workers で並べる。
+  （`e2e/all-states.spec.ts`）は土台（幅 × 段階と、スマホ幅の板の顔）ごとに1本で、幅ごとに1つのジョブの中で土台を workers で並べる。
   masterへのpushとPull Requestのどちらでも走る。CIで落ちた走査を手元で再現するときは
-  `./node_modules/.bin/playwright test e2e/all-states.spec.ts -g "全状態の走査: <幅> / <段階>"`を回す。
+  `./node_modules/.bin/playwright test e2e/all-states.spec.ts -g "全状態の走査: <幅> / <段階>"`（板の顔の土台は後ろに` / <顔>`が付き、この形にも当たる）を回す。
 - `playwright.config.ts`はChromiumとWebKitの2つのprojectを持ち、`npm run test:e2e`は両方で回す。片方だけなら`--project=chromium`か
   `--project=webkit`を付ける。CIは、全状態の走査をChromiumだけで走らせる。
   開発機でWebKitを初めて回すときは`npx playwright install --with-deps webkit`で入れる。
@@ -276,7 +229,7 @@ gh workflow run mutation.yml -R ridecompass/ride-compass --ref master -f ref=<�
 - 開発機ではworkers=1で走る（`playwright.config.ts`。1つのサーバーへ複数のChromiumが同時に地図を読みに行くと、ページ遷移とフックが30秒の枠を超える）。
 - **実データ・実backendで見る系統は、`frontend/e2e-live/`に置き、`playwright.live.config.ts`で
   走らせる。CIには載せない。** モックで決定的に回す`frontend/e2e/`と同じ場所に混ぜない。
-  - **見るもの**: モック（`e2e/fixtures.ts: installApiMocks`）が本物の代わりに返しているもの——
+  - **見るもの**: モック（`e2e/apiMocks.ts: installApiMocks`）が本物の代わりに返しているもの——
     基礎地図・タイル・費用の軸の一覧・ルート生成・気象——に本物が来たときにだけ起きる壊れ方（描かれない・
     値が来ない・押すと例外で開かない）。1シナリオ＝1枚のページ＝1本の幹で、重い段取り（開く・生成）を
     1回だけ払い、その先の枝をまとめて見る。枝は見終えたら戻し、戻ったかは`e2e/pageHelpers.ts`の指紋で
@@ -313,13 +266,13 @@ gh workflow run mutation.yml -R ridecompass/ride-compass --ref master -f ref=<�
 - **画面を撮る道具は`frontend/capture/`に置き、`playwright.capture.config.ts`で走らせる。テストではなく、CIに載せない**
   （判定を持たず、画像を出すだけ。Pull Requestの修正後のキャプチャと、見た目を変えない変更の前後の一致に使う）。入口は`node scripts/capture.mjs`の1つで、引数と使い方は
   スクリプトの先頭にある。撮影は「開く版」（`--app`: 本番・作業ツリー・git の版）×「応答」（`--api`: e2e のモック
-  `frontend/e2e/fixtures.ts: installApiMocks`・本物の backend。`--backend` で選んだパスの頭だけを作業ツリーの backend が返す）×「脚本」
+  `frontend/e2e/apiMocks.ts: installApiMocks`・本物の backend。`--backend` で選んだパスの頭だけを作業ツリーの backend が返す）×「脚本」
   （`frontend/capture/context.ts: CaptureScript`）に分かれ、手元で起動する版には本番と同じ組の環境変数を渡す（渡していなければ撮る前に止まる）。
   見せたい状態（位置・レイヤー・レンズ・凡例・応答の差し替え等）は引数でなく脚本で書く。脚本は受け取る口だけを使い何も読み込まない（だから作業ツリーの外に置ける）。
   地図を開く・レンズを選ぶ・読み終わりを待つ段取りは`e2e-live/mapReads.ts`、画面を進める段取りは
   `e2e/fixtures.ts`・`e2e/states.ts`を使い、書き直さない。地図に描かれた、押すと開くもの（点・ルートの区間・乗り換えの帯等）は、
   経度・緯度を渡さずに`e2e/liveMap.ts: clickFeature`で押し、道は`e2e/liveMap.ts: longPressRoad`で長押しする。撮れる対象・呼べる段取りを増やすときは口を変えず、地図の当たり判定の
-  宣言（scene の`hitTargets`）か、e2e の段取りと応答の雛形（`e2e/fixtures.ts`・`e2e/mockResponses.ts`・`e2e/states.ts`・`src/testing/costAxes.ts`・`src/testing/clientConfig.ts`）へ足す。
+  宣言（scene の`hitTargets`）か、e2e の段取りと応答の雛形（`e2e/fixtures.ts`・`e2e/apiMocks.ts`・`e2e/mockResponses.ts`・`e2e/states.ts`・`src/testing/costAxes.ts`・`src/testing/clientConfig.ts`）へ足す。
 
 ## 付録
 

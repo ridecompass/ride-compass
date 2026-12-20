@@ -3,7 +3,7 @@
 // 「共有タイムラインのラベル」節が持つ。
 import { translate } from "@/i18n/config";
 import { HOUR_MS, MINUTE_MS, MINUTE_UNIT } from "@/lib/duration";
-import { formatJstDateTime, formatJstHourMinute, formatJstMinute, jstParts } from "@/lib/time";
+import { formatJstDateTime, formatJstHourMinute, jstParts } from "@/lib/time";
 import type { RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { DEPARTURE_STEP_MS, floorToDepartureStep } from "@/features/conditions/rideConditions";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -35,7 +35,10 @@ const FINE_WINDOW_MS = HOUR_MS;
 // 出発時刻を選べる先は、MSMの予報を読む先まで。
 const HORIZON_MS = mapDisplay.weather.msmForecastHours * HOUR_MS;
 
-/** anchor（ポップオーバーを開いた時点の時刻）を5分刻みへ切り下げた「今」を先頭にした目盛りを生成する。
+/** 目盛りの「今」のコマ。それより前（過去）は無い。 */
+export const NOW_INDEX = 0;
+
+/** anchor（ポップオーバーを開いた時点の時刻）を5分刻みへ切り下げた「今」を`NOW_INDEX`に置いた目盛りを生成する。
  * 5分刻みは「今」から60分先までを5分ずつ、1時間刻みは「今」の後の正時だけをMSMの予報を読む先まで並べる。 */
 export function buildDepartureTimeline(anchor: Date, step: DepartureStep): Date[] {
   const nowMs = floorToDepartureStep(anchor.getTime());
@@ -53,24 +56,21 @@ export function buildDepartureTimeline(anchor: Date, step: DepartureStep): Date[
   return times;
 }
 
-/** DynamicLayerTimeSlider向けのラベル列。コマの幅は刻みの中で揃える（ルーラーは大きい目盛りのコマを広げるので、
- * 1時間刻みは全部を大きい目盛りに、5分刻みは全部を小さい目盛りにする）。5分刻みの目盛りには分を、
- * 正時には時刻を書き、1時間刻みは日本時間の偶数時だけ時刻を書く。 */
+/** 線の間隔（px）。1時間刻みは1コマの時間が長いので、5分刻みより広げて1時間ずつ狙えるようにする。 */
+export const DEPARTURE_TICK_SPACING_PX: Record<DepartureStep, number> = { "5min": 30, hour: 40 };
+
+/** 長い線と時刻を置く周期。5分刻みは毎時0・15・30・45分に、1時間刻みは日本時間の2時間ごとに置く（線の間隔に合わせ、
+ * 時刻の文字どうしを重ねず離しすぎない）。 */
+export const DEPARTURE_MAJOR_TICK_EVERY: Record<DepartureStep, number> = { "5min": 15, hour: 2 };
+
+/** 目盛りのコマ。目盛りの上の位置は、5分刻みは分、1時間刻みは日本時間の時で、正時でない先頭の「今」は位置を持たない（短い線）。 */
 export function buildDepartureFrames(timeline: readonly Date[], step: DepartureStep): RulerFrame[] {
   return timeline.map((time) => {
     const { hour, minute } = jstParts(time);
-    const isHour = minute === 0;
     return {
       label: formatJstDateTime(time),
-      major: step === "hour",
-      tickLabel:
-        step === "5min"
-          ? isHour
-            ? formatJstHourMinute(time)
-            : formatJstMinute(time)
-          : isHour && hour % 2 === 0
-            ? formatJstHourMinute(time)
-            : undefined,
+      tickPosition: step === "5min" ? minute : minute === 0 ? hour : undefined,
+      tickLabel: formatJstHourMinute(time),
     };
   });
 }

@@ -28,24 +28,17 @@ export type MapPopup =
       shape: Shape;
       segment: SelectedRouteSegment | null;
     }
-  /** 押した道。`track`は押した道の線が入る凡例の行（地図の道の色と道の種類の名前）。 */
+  /** 押した道。`tracks`は押した道の線が入る凡例の行の全部（地図の道の色と道の種類の名前。先頭が地図の線の色）。 */
   | {
       kind: "road";
       lngLat: [number, number];
       properties: RoadAtProperties;
-      track: RoadTrackRow | null;
+      tracks: readonly RoadTrackRow[];
       shape: Shape;
       segment: null;
     }
-  /** 押した所に描かれている、道に規制を描く層（`layerId`）の規制。`texts`は規制1件ずつの条件の文（重なりを除いた）。 */
-  | {
-      kind: "regulation";
-      layerId: string;
-      lngLat: [number, number];
-      texts: readonly string[];
-      shape: Shape;
-      segment: null;
-    }
+  /** 押した所（何も無い所・道）。 */
+  | { kind: "spot"; lngLat: [number, number]; shape: Shape; segment: null }
   /** 選んでいる区間（中身はページが描く）。 */
   | { kind: "segment"; segment: SelectedRouteSegment };
 
@@ -57,11 +50,9 @@ export interface MapPopupControls {
   /** 点を開く。区間を選んでいれば、区間の選びを残し、区間の中身へ戻れる。 */
   openPoint: (lngLat: [number, number], facilities: readonly Facility[], shape: Shape) => void;
   /** 道を開き、区間の選びを外す。 */
-  openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "track" | "shape">) => void;
-  /** 押した規制の層（`layerId`）の規制を開き、区間の選びを外す。 */
-  openRegulation: (
-    regulation: Pick<Extract<MapPopup, { kind: "regulation" }>, "layerId" | "lngLat" | "texts" | "shape">,
-  ) => void;
+  openRoad: (road: Pick<Extract<MapPopup, { kind: "road" }>, "lngLat" | "properties" | "tracks" | "shape">) => void;
+  /** 押した所（何も無い所・道）の地点の小窓を開き、区間の選びを外す。 */
+  openSpot: (lngLat: [number, number]) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
 }
@@ -105,8 +96,8 @@ export function useMapPopups(
         setOpened({ kind: "road", ...road, segment: null });
         deselect();
       },
-      openRegulation: (regulation) => {
-        setOpened({ kind: "regulation", ...regulation, segment: null });
+      openSpot: (lngLat) => {
+        setOpened({ kind: "spot", lngLat, shape: [lngLat], segment: null });
         deselect();
       },
       close: () => {

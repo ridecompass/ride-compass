@@ -6,6 +6,7 @@
 // （配信元のタイル・配信元の地物・MSMの格子点）ごとに1つずつの実装で描画内容を作る。
 import { useQueries } from "@tanstack/react-query";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { translate } from "@/i18n/config";
 import { deriveFetchLayerStatus, type LayerDataStatus, type MapLayerVisibility } from "@/features/map/layers/mapLayers";
 import {
   fetchJmaGeojson,
@@ -63,7 +64,7 @@ interface UseDynamicWeatherLayersOptions {
    * 変わらない**（`MapView`が受け取る`look.layerVisibility`と同じ形、
    * docs/modules/frontend/static-map-layers.md「表示状態の渡し方」）。 */
   visibility: MapLayerVisibility;
-  /** チップ配下で非表示に選ばれている名前付きソース（▶パネルの「表示する情報」）。面同士が重なると
+  /** チップ配下で非表示に選ばれている名前付きソース（▾の中の「表示する情報」）。面同士が重なると
    * 混色して危険度を読み取れないため、要素単位で間引けるようにしている。非表示のソースが読む配信は、
    * 同じ配信を読む表示中のソースが無ければ取りに行かない（「表示中のものだけ叩く」方針）。 */
   hiddenSources: Partial<Record<DynamicWeatherLayerId, readonly string[]>>;
@@ -270,7 +271,8 @@ export function useDynamicWeatherLayers({
           return ref?.origin === "grid" && isPreviousRunTime(parseJstLocalValue(ref.time), latestRunEnd);
         })
         .map((source) => source.label);
-      if (labels.length > 0) notices[group] = previousRunNotice(latestRunEnd, labels.join("・"));
+      if (labels.length > 0)
+        notices[group] = previousRunNotice(latestRunEnd, labels.join(translate("common.listSeparator")));
     }
     return notices;
   }, [shownSources, selected, grid.grid]);

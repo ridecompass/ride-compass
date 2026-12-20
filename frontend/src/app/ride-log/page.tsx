@@ -5,11 +5,13 @@ import { translate } from "@/i18n/config";
 
 import RideLogWithMap from "./RideLogWithMap";
 
-export const metadata: Metadata = { title: `走行ログ | ${translate("common.appName")}` };
+export const metadata: Metadata = {
+  title: translate("common.pageTitle", { page: translate("ride.log.title"), appName: translate("common.appName") }),
+};
 
 export default function RideLogPage() {
   return (
-    <AppPage title="走行ログ">
+    <AppPage title={translate("ride.log.title")}>
       <RideLogWithMap />
     </AppPage>
   );

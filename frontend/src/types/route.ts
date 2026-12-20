@@ -12,22 +12,33 @@ export type Coordinates = Schemas["Coordinates"];
 
 /** 地点（出発地・経由地・目的地）の役割。 */
 export type PinRole = "origin" | "waypoint" | "destination";
+/** 地図の小窓から置く先。役のどれか・この端末に保存。 */
+export type SpotPlacement = PinRole | "save";
+/** 地図の小窓のボタンが要る、押した所の状態: この端末に保存しているか（「保存」は、保存済みなら押すと保存をやめる）・
+ * 経由地が生成の受け付ける数に達しているか（「経由」を押せない）。 */
+export type SpotState = { saved: boolean; waypointsFull: boolean };
 
 /** 選んでいる地点。地図のタップはこの地点を置く。経由地の`index`がnullなのは、新しく足す経由地。 */
 export type PointTarget = { role: "origin" } | { role: "destination" } | { role: "waypoint"; index: number | null };
+
+/** 走りたい所として地図に描いた帯。線は描いた向き（描き始めが始まり）で、幅は描いたときの指の太さを地上の長さにしたもの。 */
+export interface RideBand {
+  readonly path: readonly Coordinates[];
+  readonly widthM: number;
+}
 
 /** 位置情報の出所。"manual"は地図のタップで出発地点を置いたもの。 */
 export type LocationSource = "geolocation" | "default" | "manual";
 
 export type RouteSegmentDetail = Schemas["RouteSegmentDetail"];
+/** 道の並び（ルートの区間か、地図で押した道）の、どう走るかによらない事実。`RouteSegmentDetail`はこれにルートで決まるものを足したもの。 */
+export type SectionFacts = Schemas["SectionFacts"];
 
 export type RouteCandidate = Schemas["RouteCandidate"];
 export type RouteTurn = Schemas["RouteTurn"];
 /** 住所の検索で当たった地点の候補。 */
 export type PlaceCandidate = Schemas["PlaceCandidate"];
 export type PenaltyBreakdown = Schemas["PenaltyBreakdown"];
-/** 費用の軸1つの損の元になった事実（名前と単位つき。ルートの事実と道の窓の事実が同じ形）。 */
-export type AxisFact = Schemas["AxisFact"];
 
 /** 地図上で押された区間と、押された地点（マーカーを置く位置）。区間は地図のfeatureのpropertiesから
  * 組み直すので、`segment.geometry`はnull。 */

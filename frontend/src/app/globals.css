@@ -1,28 +1,90 @@
 @import "tailwindcss";
 
-/* staticにして、ユーティリティを使わずvar()で読む部品のための値もroot要素へ必ず出す(colorトークンを
-   含めない理由はdocs/modules/frontend/frontend-design-system.md「Design Token」)。
+/* staticにして、ユーティリティを使わずvar()で読む部品のための値もroot要素へ必ず出す(色は下の別の@theme inlineが名前を付ける)。
    このコメントで「コロン」の直後にroot要素のセレクタ名を書くと、Lightning CSSが@theme直前の
    コメントの境界を誤認してビルドが落ちるので、「root要素」のように文字だけで書く。 */
 @theme static {
   /* スマホ幅の境目。**この値を持つのはここだけ**——メディアクエリはカスタム
    * プロパティを条件に使えないので、各ファイルは`theme()`で引く（ビルド時に
    * 実値へ置き換わる）。JS側は値を持たず、`--is-mobile`の旗を読む。
-   * 値はデスクトップの配置が始まる幅で、これより狭ければスマホ幅（640pxまで）。Tailwindの`max-mobile:`も
+   * 値はデスクトップの配置が始まる幅で、これより狭ければスマホ幅（839pxまで）。PCは左の列と詳細設定の板の2枚を並べても地図が残る幅から。Tailwindの`max-mobile:`も
    * 同じ「これより狭い」で判定するので、メディアクエリも`width <`で書く（`max-width`は境目を含んで割れる）。 */
-  --breakpoint-mobile: 641px;
+  --breakpoint-mobile: 840px;
 
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
+  /* 行の印の列の幅（`w-mark`）と、板の端から名前の列までの幅（印＋間。`pl-name`）。板の中の文字は、板の端か名前の列から始める
+   * （docs/modules/frontend/frontend-design-system.md「5-0. 全体の姿」の「左端は2本にそろえる」）。 */
+  --spacing-mark: 22px;
+  --spacing-name: calc(var(--spacing-mark) + 8px);
+  /* 地点の行の枠（内の余白`px-row-pad`と縁`--spacing-row-border`）と、縁を含めた行の高さ（`min-h-row`）。一覧の縦の線と、
+   * 印を板の端にそろえる一覧のずらし（`-ml-row-edge`）は、ここから導く。 */
+  --spacing-row-pad: var(--space-2);
+  --spacing-row-border: 1px;
+  --spacing-row-edge: calc(var(--spacing-row-pad) + var(--spacing-row-border));
+  --spacing-row: 2.25rem;
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
+  /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
+  --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
+
+  /* 文字の役割と大きさ。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   * Tailwindの既定の段は消し、画面は`text-caption`等の役割の名前で選ぶ。名前は lib/cn.ts の THEME_TEXT にも書く（tailwind-merge が
+   * 文字の大きさと知る名前）。caption: 小（目盛り・件数）、hint: 従と補、body: 本、heading: 板と小窓の見出しと主、input: 入力欄（16px未満だと
+   * iOS Safariが入れるときに拡大する）、title: 板の外のページの見出し、glance-*: 走行中に離れて読む字。 */
+  --text-*: initial;
+  --text-caption: 0.75rem;
+  --text-hint: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-heading: 0.9375rem;
+  --text-input: 1rem;
+  --text-title: 1.375rem;
+  --text-glance-sm: 1.5rem;
+  --text-glance: 2rem;
+  --text-glance-lg: 2.75rem;
 }
 
+/* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。
+   inlineにして、ユーティリティ（`text-muted`等）が`var(--color-*)`をそのまま読むようにする。テーマの層より
+   レイヤーの外の宣言が勝つので、ダークの再定義・配信の色（route-splice）に従う（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   Tailwindの既定の色は消し、ここに無い色のクラスは作られない。綴り違いは structure/classNames.test.ts が落とす。 */
+@theme inline {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+  /* 地図のボタンの縁（1pxの線を影で描き、`shadow-none`で消せるようにする）。色を読むのでここに置く。 */
+  --shadow-edge: 0 0 0 1px var(--color-muted);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-surface: var(--color-surface);
+  --color-danger: var(--color-danger);
+  --color-danger-muted: var(--color-danger-muted);
+  --color-warning: var(--color-warning);
+  --color-warning-strong: var(--color-warning-strong);
+  --color-warning-soft: var(--color-warning-soft);
+  --color-accent: var(--color-accent);
+  --color-accent-bg: var(--color-accent-bg);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-best-soft: var(--color-best-soft);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-muted: var(--color-muted);
+  --color-muted-strong: var(--color-muted-strong);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-border-muted: var(--color-border-muted);
+  --color-neutral: var(--color-neutral);
+  --color-surface-2: var(--color-surface-2);
+  --color-accent-strong: var(--color-accent-strong);
+  --color-accent-text: var(--color-accent-text);
+  --color-danger-text: var(--color-danger-text);
+  --color-route-splice: var(--color-route-splice);
+}
 :root {
   --background: #ffffff;
   --foreground: #171717;
 
-  /* 共通デザイントークン。部品はTailwindの任意値（`bg-[var(--color-surface)]`等）で読む。 */
+  /* 共通デザイントークン。クラスでは上の@theme inlineの名前（`bg-surface`等）で読み、styleでは`var(--color-surface)`で読む。 */
   --color-surface: #ffffff;
   --color-danger: #dc2626;
   /* 危険の面（エラー行の下敷き）。--color-dangerの薄い版。 */
@@ -35,6 +97,8 @@
   --color-accent-bg: #eff6ff;
   /* 選択中の行の面（不透明な--color-accent-bgと違い、下の面へ重ねて使う）。 */
   --color-accent-soft: rgba(37, 99, 235, 0.12);
+  /* 候補どうしで比べて、いちばん良い値の下敷き（候補のカード）。 */
+  --color-best-soft: rgba(22, 163, 74, 0.16);
   /* ホバー中の面。地の色に依存せず「少し沈む」を表す。 */
   --color-surface-hover: rgba(0, 0, 0, 0.05);
   --color-muted: #666666;
@@ -51,22 +115,9 @@
   --color-accent-text: #1d4ed8;
   --color-danger-text: #dc2626;
 
-  /* 「表示」の一覧で、群（道路・環境・スポット）の見出しを見分ける色。ONのチェックの青（--color-accent）と
-   * 別の意味で使うので、それと被らない色相にする。 */
-  --color-group-road: #0d9488;
-  --color-group-environment: #b45309;
-  --color-group-spot: #db2777;
-
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
-
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.8rem;
-  --font-size-md: 0.85rem;
-
-  /* モバイルの下部タブバーの高さ。下部シートはこの高さぶん上に置き、タブバーの上に乗せる。 */
-  --mobile-tabbar-height: 3.5rem;
 
   /* 重なり順の共通スケール。**画面全体で重なり合う層はここにあるものだけ**——部品ごとに素の数値を
    * 持つと、新しい層がどれより上か下かを確かめる手立てが無くなる（Radix Portalでbody直下へ出る
@@ -79,23 +130,31 @@
   --z-header-popover: 46;
   --z-floating-panel: 50;
   --z-top-popover: 60;
+  --z-confirm-dialog: 62;
   --z-ride-dark: 65;
   --z-usage-guide: 70;
 
   /* 地図の右上の列のボタン（components/ui/ButtonのmapCtrl）の実寸。拡大・縮小と方位磁針も、その下に積むボタンも
-   * これに揃えて1本の列に見せる。 */
-  --map-ctrl-button-size: 29px;
+   * これに揃えて1本の列に見せる。高さは主な選択の段（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。 */
+  --map-ctrl-button-size: 36px;
   --map-ctrl-margin: 10px;
   --map-ctrl-stack-gap: 4px;
   /* 右上の列（拡大・縮小と方位磁針と、その下に積むボタン）の共通の幅。
-   * 値を中に出すボタン（走行条件）が「9/24」「20km/h」を収められる幅にそろえる。 */
-  --map-ctrl-column-width: 40px;
-  --map-ctrl-icon-size: 18px;
-  /* 走行条件のボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
+   * アイコンの下に添える名前（3文字）を収められる幅にそろえる。 */
+  --map-ctrl-column-width: 44px;
+  --map-ctrl-icon-size: 16px;
+  /* 拡大・縮小と方位磁針の下に積むボタンを積み始める位置。拡大・縮小・方位磁針の3つを1まとまりに縦へ並べた
    * （features/map/MapNavigationControl/MapNavigationControl.tsx）下端から、同じ間隔で続ける。走行モードの間は、
    * 拡大・縮小の代わりの倍率のボタンと方位磁針の2つの下端から続ける。 */
   --map-ctrl-stack-top: calc(var(--map-ctrl-margin) + 3 * var(--map-ctrl-button-size) + var(--map-ctrl-stack-gap));
   --map-ctrl-ride-stack-top: calc(var(--map-ctrl-margin) + 2 * var(--map-ctrl-button-size) + var(--map-ctrl-stack-gap));
+  /* 地図の左上の列（1段目が「地図に表示する情報」のボタン）の、地図の端からの間と段の間。2段目の位置より下に置く板は、
+   * 1段目のボタンを覆わない。 */
+  --map-top-left-inset: var(--space-3);
+  --map-top-left-gap: var(--space-2);
+  --map-top-left-second: calc(var(--map-top-left-inset) + var(--map-ctrl-button-size) + var(--map-top-left-gap));
+  /* 上端の中央の段（「負荷の色分け」）の左右の余白。右の縦の列を両側で避ける。 */
+  --map-top-center-side: calc(var(--map-ctrl-margin) + var(--map-ctrl-column-width) + var(--space-2));
 
   /* スマホ幅かどうか。**幅の分岐を書けるのはメディアクエリだけ**なので、
    * この判定はCSSが持ち、JS（hooks/useIsMobile.ts）はこの旗を読むだけにする。
@@ -120,6 +179,7 @@
     --color-warning-strong: #fbbf24;
     --color-warning-soft: rgba(251, 191, 36, 0.18);
     --color-accent-soft: rgba(96, 165, 250, 0.18);
+    --color-best-soft: rgba(74, 222, 128, 0.2);
     --color-danger-muted: #4a1d1d;
     /* 暗い面の上では「沈む」ではなく「浮く」方向でホバーを表す。 */
     --color-surface-hover: rgba(255, 255, 255, 0.07);
@@ -129,25 +189,12 @@
     --color-neutral: #98989d;
     --color-accent-text: #60a5fa;
     --color-danger-text: #f87171;
-    --color-group-road: #2dd4bf;
-    --color-group-environment: #fbbf24;
-    --color-group-spot: #f472b6;
   }
 }
 
-/* スマホ幅では共通トークンの余白・文字の大きさを全体に詰める。タップ領域（チェックボックスの1.4rem・
-   主要な導線の44px）とiOSの自動ズーム防止（入力欄の16px）はトークンを読まない値なので、ここを
-   詰めても変わらない。 */
 @media (width < theme(--breakpoint-mobile)) {
   :root {
     --is-mobile: 1;
-    --space-1: 0.2rem;
-    --space-2: 0.4rem;
-    --space-3: 0.55rem;
-
-    --font-size-xs: 0.7rem;
-    --font-size-sm: 0.75rem;
-    --font-size-md: 0.8rem;
   }
 }
 
@@ -208,19 +255,20 @@ html[data-consented] [data-account-gate="loading"] {
 
   /* ボタンの見た目はcomponents/ui/の部品（Button・Toggle・ToggleGroup・Tabs）だけが決める。ここに
      全ボタン共通の見た目を置くと、部品の側で打ち消し忘れたプロパティがそのまま素通しされる。
-     キーボードのフォーカスの輪だけは、どの押せる要素にも同じものを出す。 */
+     キーボードのフォーカスの輪だけは、どの押せる要素（`tabindex`で押せるようにした図・ダイヤルを含む）にも同じものを出す。 */
   button:focus-visible,
-  input:focus-visible {
+  input:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
-  /* 余白はトークンで持ち、スマホ幅の詰めに追従させる。下部シートの中の入力欄は、下の規則が
-     文字の大きさを16pxへ上書きする（iOSの自動ズーム防止）。 */
+  /* 入力欄は、文字を入力欄の段（16px。iOS Safariが入れるときに拡大しない大きさ）にし、行の段の高さ（36px）を持つ。 */
   input[type="text"],
   input[type="number"] {
+    min-height: 36px;
     font-family: inherit;
-    font-size: var(--font-size-md);
+    font-size: var(--text-input);
     border-radius: var(--radius-sm);
     border: 1px solid var(--color-border-strong);
     background: var(--color-surface);
@@ -238,16 +286,19 @@ html[data-consented] [data-account-gate="loading"] {
 /* ページの骨組み（page.tsx）。.app-shellは常設の天候ヘッダの下の行で、画面の高さは外側が確保し、
    ここはflex:1で残りを埋める。 */
 .app-shell {
+  /* 左の列と、その右の地図の上に開く詳細設定の板（DesktopRoutePanels.tsx）が同じ幅を使う。 */
+  --app-sidebar-width: 400px;
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0; /* flexアイテム内のoverflow-y:autoを効かせるため */
 }
 
 .app-sidebar {
-  /* デスクトップ専用（スマホ幅は下部タブバー＋下部シート）。ルート結果が「左に候補一覧・右に
-     その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート設定」の見出しの行（題・タブ・
-     操作）も1行に収まる幅が要り、狭くすると題が折れて操作が縁を越える。 */
-  width: 400px;
+  /* デスクトップ専用（スマホ幅は地図の下の板）。ルートの候補が「左に候補一覧・右に
+     その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート生成」の行（詳細設定・候補数・生成）と、
+     同じ幅で開く詳細設定の板のタブ列も、1行に収まる幅が要る。 */
+  width: var(--app-sidebar-width);
   flex-shrink: 0;
   overflow-y: auto;
   border-right: 1px solid var(--color-border);
@@ -281,9 +332,9 @@ html[data-consented] [data-account-gate="loading"] {
   -webkit-backdrop-filter: blur(6px);
   color: var(--foreground);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
   box-shadow: var(--shadow-float);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-2);
 }
 
 /* 既定は個別のz-index指定が無くDOM順で積み重なるため、地図上の操作系
@@ -293,16 +344,27 @@ html[data-consented] [data-account-gate="loading"] {
   z-index: var(--z-map-popup);
 }
 
-/* 地図ポップアップの×に、高さ44pxの押す所を持たせる（セレクタの詳細度の理由は上と同じ）。幅は左に並ぶ寄せるアイコンと
-   同じに詰め、上の帯のつまめる所を広く残す。MapLibreは×を本文の器（.maplibregl-popup-content）の中の右上に置くので、
-   本文の上の帯は×の幅だけ右を空ける。 */
+/* 地図ポップアップの×に、脇の操作の段（28px四方）の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。MapLibreは×を
+   本文の器（.maplibregl-popup-content）の中の右上に置くので、本文の上の帯は×の幅だけ右を空ける。 */
 .maplibregl-popup-content > .maplibregl-popup-close-button {
-  width: 2rem;
-  height: 2.75rem;
+  width: 1.75rem;
+  height: 1.75rem;
   padding: 0;
-  color: var(--foreground);
-  font-size: 1.375rem;
-  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  font-size: 0;
+}
+
+/* MapLibreは×を文字で描き字の大きさに縛られるので、文字を隠し、閉じる印の形（20px）を線で描く（docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。 */
+.maplibregl-popup-content > .maplibregl-popup-close-button::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  background-color: var(--foreground);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.92' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 /* tip（吹き出しの三角形）はborder-colorで塗る単色の図形でbackdrop-filterが効かないため
@@ -335,40 +397,16 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 .maplibregl-popup.map-popup-free > .maplibregl-popup-content {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
 }
 
-@media (width < theme(--breakpoint-mobile)) {
-  /* 全<button>へ一律に44pxを掛けない（部品が意図して持つ大きさを詳細度で潰す）。44pxが要る主要な導線は、
-     その部品自身が持つ（docs/modules/frontend/frontend-design-system.md 8節）。 */
-
-  /* 下部シートの中のチェックボックスは見た目の四角を1.4rem角にする（ラベルを含む行全体がタップ領域になる。下の
-     labelの規則）。押す所の大きさ・余白と最小の高さはCheckbox自身が持つので、ここは中の四角の大きさだけを持つ。 */
-  .app-bottom-sheet input[type="checkbox"],
-  .app-bottom-sheet [role="checkbox"] > span {
-    width: 1.4rem;
-    height: 1.4rem;
-  }
-
-  .app-bottom-sheet input[type="text"],
-  .app-bottom-sheet input[type="number"] {
-    min-height: 44px;
-    font-size: 16px; /* iOS Safariでフォーカス時に自動ズームされるのを防ぐ */
-  }
-
-  .app-bottom-sheet label {
-    min-height: 44px;
-    align-items: center;
-  }
-}
-
-/* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では下部タブバーに
-   隠れる。重なり順で競わせず、タブバーの高さぶん底上げする。`.app-map-pane`は地図の外の同名の要素を
-   巻き込まないための限定子。 */
+/* MapLibreの帰属表示（ライセンス上必須）は地図の下の隅に絶対配置され、スマホ幅では地図の下の板に
+   隠れる。重なり順で競わせず、板の高さ（`components/BottomSheet/BottomSheet.tsx`が`--mobile-sheet-height`に置く）ぶん底上げする。
+   `.app-map-pane`は地図の外の同名の要素を巻き込まないための限定子。 */
 @media (width < theme(--breakpoint-mobile)) {
   .app-map-pane .maplibregl-ctrl-bottom-left,
   .app-map-pane .maplibregl-ctrl-bottom-right {
-    margin-bottom: var(--mobile-tabbar-height);
+    margin-bottom: var(--mobile-sheet-height, 0px);
   }
 }
 

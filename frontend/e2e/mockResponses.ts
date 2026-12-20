@@ -17,7 +17,7 @@ import {
 } from "@/testing/routeFixtures";
 import type { AmedasObservation } from "@/types/weather";
 
-// e2e/fixtures.ts: installApiMocks が返す既定の応答の雛形。テストが自分の応答を組むときも使う。
+// e2e/apiMocks.ts: installApiMocks が返す既定の応答の雛形。テストが自分の応答を組むときも使う。
 
 // backend/app/domain/route.py RouteCandidate相当の最小フィクスチャ（1候補）。
 // 区間へ入る時刻（到達予想）は本物の生成が必ず付ける（無いと走行モードの到着予想が出ない）。区間は所要時間を等分する。
@@ -122,7 +122,7 @@ export function amedasObservationFixture(): AmedasObservation {
   };
 }
 
-// 最寄りの格子点の今日の値のフィクスチャ。天気のパネルの表が横に並ぶ幅を出すため、0時から23時までの24時間を持つ。
+// 今日の近くの格子点の値のフィクスチャ。天気のパネルの表が横に並ぶ幅を出すため、0時から23時までの24時間を持つ。
 export function gridPointTodayFixture(): components["schemas"]["GridPointToday"] {
   const hours = Array.from({ length: 24 }, (_, hour) => hour);
   return {
@@ -174,3 +174,13 @@ export function clientConfigFixture(
 ): components["schemas"]["ClientConfigResponse"] {
   return clientConfigResponse({ road_classes: E2E_ROAD_CLASSES, ...overrides });
 }
+
+/** 地点の検索が返す候補1件（町字）。 */
+export const OJI_CANDIDATE: components["schemas"]["PlaceCandidate"] = {
+  kind: "address",
+  level: "aza",
+  name: "東京都北区王子一丁目",
+  area: null,
+  latitude: 35.7536,
+  longitude: 139.7378,
+};

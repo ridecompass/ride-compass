@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { PERMISSION_DENIED } from "@/lib/geolocationError";
 import { debugLog } from "@/lib/debugLog";
 import type { LiveValue } from "@/lib/liveValue";
 import { trueHeadingDeg } from "@/lib/magneticDeclination";
@@ -45,9 +46,9 @@ interface RideOnMap {
   onResume: () => void;
   /** 進む向きを上にするかを選んだ。 */
   onHeadingUpChange: (headingUp: boolean) => void;
-  /** 追っている間の倍率。この走行でまだ選んでいなければnull（地図が最初の段を使う）。 */
+  /** 追っている間の倍率。この走行でまだ決まっていなければnull（地図が走り始めのそのときの倍率を知らせる）。 */
   zoomBase: number | null;
-  /** 利用者が基準の倍率を選んだ（倍率のボタン・つまむ）。 */
+  /** 基準の倍率が決まった（走り始めのそのときの倍率・倍率のボタン・つまむ）。 */
   onZoomBaseChange: (zoom: number) => void;
   /** 地図への触れを受け付けないロックの間か（雨粒を指の操作と取らないため）。 */
   locked: boolean;
@@ -55,8 +56,9 @@ interface RideOnMap {
 
 interface UseRideModeResult {
   status: RideStatus;
-  /** 走行モードを始められなかった・止めた理由。次に始めると消える。 */
+  /** 走行モードを始められなかった・止めた理由。時間では消えず、`dismissError`か、次に始めると消える。 */
   error: string | null;
+  dismissError: () => void;
   /** 今の速さ（時速km）。位置が速さを持たない・走行モードでない間はnull。 */
   speedKmh: number | null;
   /** 最後に受けた位置を測った時刻（エポックからのms）。位置をまだ受けていない・走行モードでない間はnull。 */
@@ -85,8 +87,6 @@ interface UseRideModeResult {
 
 // 自転車の走行を追うので、端末が出せるいちばん細かい位置を、待たずに受け取る。
 const WATCH_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0 };
-// `GeolocationPositionError.PERMISSION_DENIED`。
-const PERMISSION_DENIED = 1;
 
 /**
  * 走行モード: 休んでいる間を除いて現在地を受け取り続け、地図に追わせる。`plausibleMaxKmh`は走りとしてありえる速さの上限（時速km）で、受けた位置から
@@ -285,6 +285,7 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   return {
     status,
     error,
+    dismissError: useCallback(() => setError(null), []),
     speedKmh,
     fixedAtMs: fix?.fixedAtMs ?? null,
     accuracyM: fix?.accuracyM ?? null,

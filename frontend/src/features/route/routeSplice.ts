@@ -7,7 +7,7 @@
  *
  * `edge_ids`を持つ候補は、`edge_point_offsets`・`node_ids`もEdgeの数より1件多く持つ前提で、欠けを見ない。
  */
-import { routeEdgeKms } from "@/lib/routeDistance";
+import { routeEdgeKms, routeStretches } from "@/lib/routeDistance";
 import type { RouteCandidate } from "@/types/route";
 
 /** 表示中の候補が、比較相手と別の道を通る区間。`edge_ids`における`[start, end)`。 */
@@ -166,4 +166,66 @@ export function buildSplicedShape(
     };
   }
   return current;
+}
+
+/** 作っている途中のルートの区間1つ: 継いだ候補の区間と、作っている途中のルートがその区間で通る形。 */
+export type SplicedSegment = { segment: RouteCandidate["segments"][number]; path: GeoJSON.Position[] };
+
+/** 道のりの比べの誤差（km）。継ぎ目の道のりは差し引きで求めるので、浮動小数の端数だけずれうる。 */
+const KM_EPSILON = 1e-6;
+
+/**
+ * 元ルート（`baseId`）へ乗り換えを順に当てた経路を、継いだ候補の区間で描けるように区間の並びにする（区間の負荷の色は候補にしか無い）。
+ * 区間は、継いだ候補の道のりの範囲で切り出す。区間の境目は乗り換えの継ぎ目（共有地点）と合わないので、区間の途中でも切る。
+ */
+export function splicedSegments(
+  baseId: string,
+  applied: readonly StretchAlternative[],
+  shapeOf: (candidateId: string) => SplicedRouteShape | undefined,
+  routeOf: (candidateId: string) => RouteCandidate | undefined,
+): SplicedSegment[] {
+  const base = shapeOf(baseId);
+  if (!base) return [];
+  // 継いだ1片: 候補`candidateId`の道のり`[fromKm, toKm]`を、作っている途中のルートの道のり`atKm`から通る。
+  type Piece = { candidateId: string; fromKm: number; toKm: number; atKm: number };
+  const first = base.edgeKms[0];
+  let pieces: Piece[] = [
+    { candidateId: baseId, fromKm: first, toKm: base.edgeKms[base.edgeKms.length - 1], atKm: first },
+  ];
+  let current = base;
+  for (const alternative of applied) {
+    const target = shapeOf(alternative.candidateId);
+    if (!target) continue;
+    const [from, to] = [current.edgeKms[alternative.stretch.start], current.edgeKms[alternative.stretch.end]];
+    const [targetFrom, targetTo] = [
+      target.edgeKms[alternative.targetStretch.start],
+      target.edgeKms[alternative.targetStretch.end],
+    ];
+    const cut = (lo: number, hi: number, shift = 0) =>
+      pieces.flatMap((piece) => {
+        const start = Math.max(lo, piece.atKm);
+        const end = Math.min(hi, piece.atKm + (piece.toKm - piece.fromKm));
+        if (end <= start) return [];
+        const fromKm = piece.fromKm + (start - piece.atKm);
+        return [{ ...piece, fromKm, toKm: fromKm + (end - start), atKm: start + shift }];
+      });
+    pieces = [
+      ...cut(-Infinity, from),
+      { candidateId: alternative.candidateId, fromKm: targetFrom, toKm: targetTo, atKm: from },
+      ...cut(to, Infinity, targetTo - targetFrom - (to - from)),
+    ];
+    current = buildSplicedShape(current, [alternative], shapeOf);
+  }
+  return pieces.flatMap((piece) => {
+    const route = routeOf(piece.candidateId);
+    if (!route) return [];
+    const kms = route.point_distances_m.map((m) => m / 1000);
+    return routeStretches(route.segments).flatMap(({ segment, startKm, endKm }) => {
+      const lo = Math.max(startKm, piece.fromKm);
+      const hi = Math.min(endKm, piece.toKm);
+      if (hi - lo <= KM_EPSILON) return [];
+      const path = route.geometry.coordinates.filter((_, i) => kms[i] >= lo - KM_EPSILON && kms[i] <= hi + KM_EPSILON);
+      return path.length < 2 ? [] : [{ segment, path }];
+    });
+  });
 }

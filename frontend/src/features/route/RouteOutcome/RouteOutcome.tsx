@@ -1,32 +1,31 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 
-import { SHEET_FIT_END_ATTRIBUTE } from "@/components/BottomSheet/BottomSheet";
+import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
-import { BurdenIcon, FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
+import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
+import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
-import { costLensPaint, LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
-import type { MapTheme } from "@/lib/mapTheme";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
-import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
+import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
+import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
-import { formatPenaltyMinutes } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
-import { CandidateFiguresInfo, MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
+import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import type { RouteListGroup } from "@/features/route/routeTabLabel";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
-import { formatDurationShort, MINUTE_UNIT } from "@/lib/duration";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
-import { routeListEntries, type RouteListGroup } from "@/features/route/routeTabLabel";
-import { CONDITIONS_DIRTY_TEXT, type useRouteGeneration } from "@/features/route/useRouteGeneration";
+import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteCandidate } from "@/types/route";
@@ -39,38 +38,46 @@ const GROUP_MARKS = {
 
 const hasMark = (group: RouteListGroup): group is keyof typeof GROUP_MARKS => group in GROUP_MARKS;
 
-/** カードの下の帯の色。候補を並べるのと同じ、ルート全体の1kmあたりの難所（曲がる所と、好む道・避ける道の増減を含む）を、総合のレンズの段で
- * 示す。値が無ければ値なしの色。 */
-function penaltyColor(route: RouteCandidate, catalog: CostAxisCatalog, ground: MapTheme): string {
-  if (catalog.lenses === null || route.penalty_seconds_per_km === null) return NO_DATA_LEGEND_BAND.color;
-  return bandAt(valueBands(costLensPaint(catalog.lenses.totalLens, ground)), route.penalty_seconds_per_km).color;
-}
-
 type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・条件のずれ。 */
-  generation: Pick<RouteGeneration, "running" | "progressLabel" | "conditionsDirty" | "destinationCorrected">;
+  /** 生成の進み方・目的地の補正。 */
+  generation: Pick<RouteGeneration, "destinationCorrected" | "running" | "progressLabel">;
   splice: Pick<SpliceSessionView, "panel">;
   /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
   profileLayers: ProfileLayerSelection;
-  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
+  /** 地図の地の明るさ。カードの帯と道のりのグラフの負荷の帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
+  /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
+  lens: LensId;
+}
+
+/** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。値が無ければ値なしの色。 */
+function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
+  const colorOf = catalog.lenses === null ? null : costLensColorOf(catalog.lenses.totalLens, ground);
+  return (route) => (colorOf === null ? NO_DATA_LEGEND_BAND.color : colorOf(route.penalty_seconds_per_km));
 }
 
 /**
- * 「ルート結果」の中身（デスクトップの区分・モバイルのシートの両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
- * 選んだ候補の中身・地図で押した区間の詳細、編集中は区間の乗り換えの編集面。候補1本への操作は見出しの行が持つ
+ * 「ルートの候補」の中身（デスクトップの区分・モバイルの板の両方）: 生成前・生成中の案内、候補の一覧（横に並ぶカード）と
+ * 選んだ候補の中身・地図で押した区間の詳細、デスクトップの編集中は区間の入れ替えの面（モバイルは専用の画面を出し、ここを通らない）。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
-export default function RouteOutcome({ results, generation, splice, profileLayers, mapTheme }: RouteOutcomeProps) {
+export default function RouteOutcome({
+  results,
+  generation,
+  splice,
+  profileLayers,
+  mapTheme,
+  lens,
+}: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
-  const { routes, selectedRouteId, selectedRouteSegment, reusedRouteId } = results;
-  // 選んだカードを一覧の見える範囲へ送る（地図や「元を見る」で選び直したとき・乗り換えで作った経路と同じ道だったので
-  // 選んだとき）。送るのは一覧の横だけで、シートやパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
-  const listRef = useRef<HTMLDivElement>(null);
+  const { routes, selectedRouteId, reusedRouteId } = results;
+  // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
+  // 選んだとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
+  const listRef = useRef<HTMLUListElement>(null);
   const selectedCardRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -93,179 +100,147 @@ export default function RouteOutcome({ results, generation, splice, profileLayer
     return (
       progress || (
         <p className={textVariants({ variant: "hint" })}>
-          <GuideText text={t("outcome.empty")} />
+          <GuideText text={t("outcome.empty", { settings: t("settingsTabs.label"), generate: t("generate.name") })} />
         </p>
       )
     );
   }
 
-  const entries = routeListEntries(results.generated, results.edits);
-  const nameOf = (routeId: string) => entries.find((entry) => entry.route.id === routeId)?.name ?? "";
+  const { entries, nameOf } = results;
+  const selectedRoute = results.shownCandidate;
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
   if (splice.panel) {
-    const { sameRouteId, ...panel } = splice.panel;
     return (
       <>
         {progress}
-        <RouteSplicePanel
-          {...panel}
-          catalog={costCatalog}
-          sameRouteName={sameRouteId === null ? null : nameOf(sameRouteId)}
-        />
+        <RouteSplicePanel {...splice.panel} catalog={costCatalog} nameOf={nameOf} />
       </>
     );
   }
 
-  // 編集で作ったルートの中身に、元との違いを出す。
-  function renderEditDifference(route: RouteCandidate) {
-    const edit = results.edits.find((item) => item.route.id === route.id);
-    const origin = edit && routes.find((candidate) => candidate.id === edit.originId);
-    if (!edit || !origin) return null;
-    return (
-      <EditDifference
-        originName={nameOf(origin.id)}
-        origin={origin}
-        edited={route}
-        onShowOrigin={() => results.showRoute(origin.id)}
-      />
-    );
-  }
-
-  // 候補ごとのタブの1段で、タブの切り替えが候補の切り替えを兼ねる。中身は上から、候補の一覧（所要と難所はカードが出す）・
-  // 推定の注意・道のりのグラフ・元との違いの順で、狭い高さでも候補の切り替えと所要・難所が先に見える。
-  // 道のりのグラフの横軸の右端。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
-  const longestDistanceKm = Math.max(0, ...routes.map((route) => route.distance_km));
-  const selectedValue = selectedRouteId ?? routes[0].id;
-  const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks"), lens: LENS_QUANTITY_LABEL });
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
+  // 選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
+  const best = bestCardValues(routes);
+  const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
+  const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
 
   return (
     <>
+      {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
       {progress}
-      {generation.conditionsDirty && !generation.running && <WarningText>{CONDITIONS_DIRTY_TEXT}</WarningText>}
-      {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
-      {windNotice !== null && <WarningText>{windNotice}</WarningText>}
-      {reusedRouteId !== null && (
-        <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
-          {t("outcome.reused", { name: nameOf(reusedRouteId) })}
-        </p>
-      )}
-      <Tabs className="flex flex-col gap-2" value={selectedValue} onValueChange={results.selectRoute}>
+      <SheetOpenContent>
+        {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
+        {windNotice !== null && <WarningText>{windNotice}</WarningText>}
+        {reusedRouteId !== null && (
+          <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
+            {t("outcome.reused", { name: nameOf(reusedRouteId) })}
+          </p>
+        )}
+      </SheetOpenContent>
+      <div className="flex flex-col gap-2">
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
-            シート・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-        <TabsList ref={listRef} variant="cards" aria-label={t("outcome.list")}>
-          {/* カードの数字の見方の見本。カードの中に語を足すとカードが広がるので、並びの先頭に同じ高さで置き、枠を点線にして
-              候補と見分ける。タブではないので押しても候補は選ばれない。印の意味は、カードの印の名前と(i)の説明が持つ。 */}
-          <div
-            role="group"
-            aria-label={t("outcome.figuresSample")}
-            className="flex min-w-[5.25rem] flex-none flex-col whitespace-nowrap justify-start gap-0.5 rounded-sm border border-dashed border-[var(--color-border)] px-1.5 pt-1 text-[length:var(--font-size-xs)] text-[var(--color-muted-strong)]"
-          >
-            <span className="flex items-center justify-between gap-1">
-              <CandidateFiguresInfo />
-              <span>{t("figures.distance")}</span>
-            </span>
-            <span className="flex items-center justify-between gap-1">
-              <span>{t("figures.duration")}</span>
-              <span className="inline-flex items-center gap-0.5">
-                <BurdenIcon size={11} />
-                {t("figures.burden")}
-              </span>
-            </span>
-          </div>
-          {entries.map(({ route, group, label }, index) => {
+            板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
+        <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
+          {entries.map(({ route, group, name }, index) => {
             const mark = hasMark(group) ? { Icon: GROUP_MARKS[group], meaning: t(`outcome.group.${group}`) } : null;
+            const selected = route.id === selectedRoute?.id;
             return (
               <Fragment key={route.id}>
-                {index > 0 && group !== entries[index - 1].group && (
-                  <hr className="m-0 w-0 flex-none self-stretch border-0 border-l border-[var(--color-border)]" />
-                )}
+                {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
                 {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
-                <TabsTrigger
-                  ref={route.id === selectedValue ? selectedCardRef : undefined}
-                  value={route.id}
+                <ChoiceCard
+                  ref={selected ? selectedCardRef : undefined}
+                  selected={selected}
                   usage={tabUsage}
-                  // 選びはタブが（変わったときだけ）知らせ、押したら選んでいたカードでも全体へ収める。
-                  onClick={results.focusRoute}
+                  // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
+                  onClick={() => {
+                    if (route.id !== selectedRouteId) results.selectRoute(route.id);
+                    results.focusRoute();
+                  }}
+                  bandColor={penaltyColor(route)}
                 >
-                  <span className="flex items-baseline justify-between gap-1">
-                    <span className="inline-flex items-center gap-0.5">
+                  {/* 1段目の左に名前、右に所要時間、2段目に距離と負荷を置き、名前の右の空きを詰める。 */}
+                  <span className="grid grid-cols-[auto_auto] items-baseline gap-x-2 whitespace-nowrap">
+                    <span className="text-caption inline-flex items-center gap-1 font-normal">
                       {mark && (
                         <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                          <mark.Icon size={12} />
+                          <mark.Icon />
                         </span>
                       )}
-                      {label}
+                      {name}
                     </span>{" "}
-                    <span>
-                      {route.distance_km.toFixed(1)}
-                      <span className="text-[length:var(--font-size-xs)] font-normal">km</span>
-                    </span>
-                  </span>{" "}
-                  <span className="flex items-center justify-between gap-1 font-normal text-[var(--color-muted-strong)]">
-                    <span>
-                      {route.estimated_duration_seconds === null
-                        ? "—"
-                        : formatDurationShort(route.estimated_duration_seconds)}
-                    </span>{" "}
-                    <span className="inline-flex items-center gap-0.5">
-                      <span
-                        aria-hidden="true"
-                        title={t("figures.burden")}
-                        className="inline-flex text-[var(--color-muted)]"
-                      >
-                        <BurdenIcon size={11} />
-                      </span>
-                      <span className="sr-only">{t("figures.burden")}</span>
-                      {formatPenaltyMinutes(route.penalty.total_seconds)}
-                      <span className="sr-only">{MINUTE_UNIT}</span>
-                    </span>
+                    <CandidateCardFigures route={route} best={best} />
                   </span>
-                  <span
-                    aria-hidden
-                    className="-mx-1.5 mt-1 h-[3px]"
-                    style={{ backgroundColor: penaltyColor(route, costCatalog, mapTheme) }}
-                  />
-                </TabsTrigger>
+                </ChoiceCard>
               </Fragment>
             );
           })}
-        </TabsList>
-        {routes.map((route) => (
-          <TabsContent
-            key={route.id}
-            // 結果の中の道のりのグラフ（図の名前の帯の下に描く高さ）は、シートを低く保つため走行中の地図の下の図より低くする。
-            className="flex flex-col gap-2 data-[state=inactive]:hidden"
-            style={{ "--profile-chart-height": "4.25rem" } as CSSProperties}
-            value={route.id}
-          >
-            <MissingTravelDataNotice share={route.missing_travel_data_share} />
-            {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。選んでいる間は、その地点の
-                詳しくをグラフが自分の下に出す。シートは、高さを決めていなければ、開いたときにここの下端までの高さに合わせる。 */}
-            {route.segments.length > 0 && (
-              <div {...{ [SHEET_FIT_END_ATTRIBUTE]: "" }}>
-                <RouteProfile
-                  segments={route.segments}
-                  catalog={costCatalog}
-                  penalty={route.penalty}
-                  facts={route.facts.axes}
-                  scaleKm={longestDistanceKm}
-                  waypointKms={route.waypoint_distances_km}
-                  arrivalClock={routeClock(route)}
-                  selected={selectedRouteSegment}
-                  onSelect={results.selectSegment}
-                  segmentOnMap={results.segmentOnMap}
-                  layers={profileLayers}
-                />
-              </div>
-            )}
-            {renderEditDifference(route)}
-          </TabsContent>
-        ))}
-      </Tabs>
+        </ChoiceCards>
+        <SheetOpenContent>
+          <RouteOutcomeDetail results={results} profileLayers={profileLayers} lens={lens} mapTheme={mapTheme} />
+        </SheetOpenContent>
+      </div>
     </>
+  );
+}
+
+/**
+ * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
+ * 区間を出し、地図で押した区間をグラフで選ぶ）。
+ */
+function RouteOutcomeDetail({
+  results,
+  profileLayers,
+  lens,
+  mapTheme,
+}: Pick<RouteOutcomeProps, "results" | "profileLayers" | "lens" | "mapTheme">) {
+  const costCatalog = useCostAxisCatalog();
+  const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
+  if (!selectedRoute) return null;
+  // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
+  const origin = selectedEdit?.origin;
+  // 道のりのグラフの横軸の右端は一番長い候補。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
+  const longest = routes.reduce((a, b) => (b.distance_km > a.distance_km ? b : a), selectedRoute);
+  // 1回の生成の候補は全部が周回か全部が目的地までで、組み合わせたルートも元の形のまま終わる。
+  const endRole = routes.some((route) => route.kind === "destination") ? "destination" : "origin";
+  return (
+    <div
+      // 候補を選び直したら、中身を新しく組む（前の候補のグラフの状態を持ち越さない）。
+      key={selectedRoute.id}
+      className="flex flex-col gap-2"
+    >
+      <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
+      <RideBandNote kms={selectedRoute.ride_band_km} />
+      {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
+      {selectedRoute.segments.length > 0 && (
+        <RouteProfile
+          segments={selectedRoute.segments}
+          catalog={costCatalog}
+          penalty={selectedRoute.penalty}
+          elevationGainM={selectedRoute.elevation_gain_m}
+          lens={lens}
+          mapTheme={mapTheme}
+          longest={{ segments: longest.segments, endRole }}
+          waypointKms={selectedRoute.waypoint_distances_km}
+          arrivalClock={routeClock(selectedRoute)}
+          selected={selectedRouteSegment}
+          onSelect={results.selectSegment}
+          segmentOnMap={results.segmentOnMap}
+          layers={profileLayers}
+        />
+      )}
+      {origin && (
+        <EditDifference
+          originName={nameOf(origin.id)}
+          origin={origin}
+          edited={selectedRoute}
+          onShowOrigin={() => results.showRoute(origin.id)}
+        />
+      )}
+    </div>
   );
 }

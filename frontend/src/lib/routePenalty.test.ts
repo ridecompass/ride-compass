@@ -1,7 +1,7 @@
 /**
- * `lib/routePenalty.ts`——内訳の行と難所の書き方。
+ * `lib/routePenalty.ts`——内訳の行と負荷の書き方。
  *
- * 見るもの: 一覧が届くまで・取れない間の行の名前と軸の色。好む道で下げた分が上回った難所を「−」で書くこと。
+ * 見るもの: 一覧が届くまで・取れない間の行の名前と軸の色。好む道で下げた分が上回った負荷を「−」で書くこと。
  *
  * ここで見ないもの: 軸の行の並びと事実 → `features/route/RouteProfile/RouteProfile.test.tsx`。
  */
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import palette from "@/types/generated/palette.json";
 
-import { costAxisColor, formatPenalty, formatPenaltyMinutes, penaltyRows, type PenaltyCatalog } from "./routePenalty";
+import { costAxisColor, formatPenalty, penaltyRows, type PenaltyCatalog } from "./routePenalty";
 
 const AXIS_SECONDS = { stopping: 30 };
 const NOT_LOADED: Omit<PenaltyCatalog, "failed"> = {
@@ -26,14 +26,15 @@ describe("penaltyRows", () => {
     expect(penaltyRows(AXIS_SECONDS, { ...NOT_LOADED, failed }).map((row) => row.label)).toEqual([label]);
   });
 
-  it("好む道で下げた分が上乗せを上回った難所は「−」で書く", () => {
-    expect([formatPenalty(-180), formatPenaltyMinutes(-180)]).toEqual(["−3分", "−3"]);
+  it("好む道で下げた分が上乗せを上回った負荷は「−」で書く", () => {
+    expect([formatPenalty(-180), formatPenalty(660), formatPenalty(0)]).toEqual(["−3分", "+11分", "+0分"]);
   });
 });
 
 describe("costAxisColor", () => {
-  it("一覧が届くまでは中立の色で、届いた一覧に無い軸は既定の色で塗らずに投げる", () => {
+  it("一覧が届くまでは中立の色、届いたら一覧が配るその軸の色で、届いた一覧に無い軸は既定の色で塗らずに投げる", () => {
     expect(costAxisColor(NOT_LOADED, "stopping")).toBe(palette.semantic.neutral);
+    expect(costAxisColor({ axisColors: { stopping: "#000007" }, loaded: true }, "stopping")).toBe("#000007");
     expect(() => costAxisColor({ axisColors: { other: "red" }, loaded: true }, "stopping")).toThrow();
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `features/route/routeEditDiff.ts`——編集で作ったルートが元から何を変えたか。
- * - `editDifference`: 距離・所要（分）・難所（内訳の和の分）の元・編集後と差（編集後 − 元。どちらかに値が無ければnull）と、
+ * - `editDifference`: 距離・所要（分）・負荷（内訳の和の分）の元・編集後と差（編集後 − 元。どちらかに値が無ければnull）と、
  *   2本のEdgeの差から求めた変えた区間（元の始点からの位置と、長さの差）。指標は編集面と同じ1つの表（`metricDifferences`）から作る
  * - `formatDelta`: 差を表示の桁で丸めて符号付きで書く。丸めて0なら「±0」
  * - `deltaTone`: 差の増減の印。表示する桁で丸めた差で決める
@@ -18,7 +18,7 @@ import { routeStretches } from "@/lib/routeDistance";
 import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
-import { deltaTone, editDifference, formatDelta, type MetricDifference } from "./routeEditDiff";
+import { deltaTone, editDifference, formatDelta } from "./routeEditDiff";
 
 // 東西に並ぶ元の道（A〜F）と、その北の地点（P〜R）。
 const PLACES: Places = {
@@ -38,12 +38,12 @@ function route(names: string, overrides: Partial<RouteCandidate> = {}, segmentKm
 }
 
 /** 指標の名前 → 差。 */
-function deltasOf(metrics: MetricDifference[]): Record<string, number | null> {
+function deltasOf(metrics: ReturnType<typeof editDifference>["metrics"]): Record<string, number | null> {
   return Object.fromEntries(metrics.map((metric) => [metric.figure, metric.delta]));
 }
 
 describe("editDifference", () => {
-  it("距離・所要時間・難所（避ける道で上乗せした秒を含む内訳の和）の差を、編集後から元を引いて出す", () => {
+  it("距離・所要時間・負荷（道の負担の秒。避ける道で上乗せした秒は入れない）の差を、編集後から元を引いて出す", () => {
     const origin = route("ABCDEF", {
       distance_km: 20,
       estimated_duration_seconds: 3600,
@@ -51,8 +51,10 @@ describe("editDifference", () => {
         axis_seconds: { ascent: 300, vibration: 60 },
         preferred_seconds: 0,
         avoided_seconds: 60,
+        ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 420,
+        burden_seconds: 360,
       },
     });
     const edited = route("ABQDEF", {
@@ -62,11 +64,13 @@ describe("editDifference", () => {
         axis_seconds: { ascent: 120, vibration: 60 },
         preferred_seconds: 0,
         avoided_seconds: 0,
+        ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 180,
+        burden_seconds: 180,
       },
     });
-    expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ distance: 1.5, duration: -5, burden: -4 });
+    expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ distance: 1.5, duration: -5, burden: -3 });
   });
 
   it("どちらかに所要時間が無ければ、その差はnull", () => {
@@ -76,8 +80,10 @@ describe("editDifference", () => {
         axis_seconds: { ascent: 300 },
         preferred_seconds: 0,
         avoided_seconds: 0,
+        ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 300,
+        burden_seconds: 300,
       },
     });
     const withoutValues = route("ABQDEF", { estimated_duration_seconds: null });

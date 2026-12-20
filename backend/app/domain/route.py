@@ -2,19 +2,20 @@ from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
 
-from typing import Annotated, Any, Callable, Iterable, Literal, Protocol, Sequence
+from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
 
 import numpy as np
-from pydantic import WithJsonSchema, computed_field
+from pydantic import ConfigDict, WithJsonSchema, computed_field
 
 from app.domain.attributes import ElevationAttribute
-from app.domain.lens_total import lens_values_with_total
+from app.domain.lens_total import lens_values_with_total, round_lens_values
 from app.domain.msm_grid import ForecastTime
 from app.domain.geo import Latitude, Longitude, haversine_distance_km_pairs, length_weighted_mean
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.strict_model import StrictModel
+from app.domain.traffic_regulation import RegulationPlace
 
 #: 応答の距離（km）の桁。区間・ビン・候補の距離をこの桁へ丸める。
 DISTANCE_KM_DECIMALS = 2
@@ -23,7 +24,6 @@ ELEVATION_M_DECIMALS = 1
 #: 応答の秒（費用・代償の内訳）の桁。
 COST_SECONDS_DECIMALS = 1
 #: 応答の止まる回数の見込みの桁。
-STOP_COUNT_DECIMALS = 1
 #: 応答の道の向き（度）の桁。
 ROAD_BEARING_DEG_DECIMALS = 0
 
@@ -74,17 +74,26 @@ class PenaltyBreakdown(StrictModel):
     # 上乗せした秒（0以上）。
     preferred_seconds: float
     avoided_seconds: float
-    # 曲がる所の罰（選ばせないために置く秒。Uターン）の和（0以上）。実際に失う時間ではないので所要時間に入らず、道の難所でも
+    # 地図に描いた走りたい帯の倍率が、区間の費用（避け方の倍率を掛けた所要時間と代償の和）から下げた秒（0以下）。
+    ride_band_seconds: float
+    # 曲がる所の罰（選ばせないために置く秒。Uターン）の和（0以上）。実際に失う時間ではないので所要時間に入らず、道の負荷でも
     # ないので1kmあたりの代償にも入らない。区間（道1本の分）は曲がる所を持たないので0。
     turn_penalty_seconds: float
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def total_seconds(self) -> float:
-        """代償の秒の和（軸ごとの秒と避け方の秒と曲がる所の罰の秒）。所要時間に足すと、候補を並べた費用になる。好む道を通ると負に
-        なりうる。"""
-        return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds + self.turn_penalty_seconds),
-                     COST_SECONDS_DECIMALS)
+        """代償の秒の和（軸ごとの秒と避け方の秒と帯の秒と曲がる所の罰の秒）。所要時間に足すと、候補を並べた費用になる。好む道や
+        帯に沿う道を通ると負になりうる。"""
+        return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds + self.ride_band_seconds
+                         + self.turn_penalty_seconds), COST_SECONDS_DECIMALS)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def burden_seconds(self) -> float:
+        """負担の秒（軸ごとの代償の秒の和）。好む・避ける・走りたい帯・曲がる所の罰の秒は、候補を選ぶための補正で道の負担ではない
+        ので入れない（帯を描く・好みを変えるで、同じ道の負担が変わらない）。画面の「負荷」はこれを出す。"""
+        return round(sum(self.axis_seconds.values(), 0.0), COST_SECONDS_DECIMALS)
 
 
 def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) -> np.ndarray:
@@ -94,13 +103,23 @@ def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) ->
     return np.where(np.isfinite(per_km), per_km, 0.0)
 
 
-def lens_seconds_per_km(penalty: PenaltyBreakdown, distance_km: float) -> dict[str, float] | None:
-    """区間の、地図のレンズと同じ量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）。避け方の秒は軸の値ではないので
+def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> dict[str, float] | None:
+    """区間の、地図のレンズと同じ量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
+    長さ（m）から求めて1回だけ丸める（丸めた秒と距離から求めると、短い区間ほどずれる）。避け方の秒は軸の値ではないので
     入れない（ルートの線と周りの道を同じ量で塗る）。長さが0ならNone。"""
-    if not distance_km > 0:
+    if not length_m > 0:
         return None
-    per_km = lens_values_with_total({axis_id: seconds / distance_km for axis_id, seconds in penalty.axis_seconds.items()}, 0.0)
-    return {lens_id: round(value, COST_SECONDS_DECIMALS) for lens_id, value in per_km.items()}
+    per_km = lens_values_with_total(
+        {axis_id: float(seconds_per_km(seconds, length_m)) for axis_id, seconds in axis_seconds.items()}, 0.0)
+    return dict(zip(per_km, round_lens_values(list(per_km.values())).tolist(), strict=True))
+
+
+def penalty_seconds_per_km(burden_seconds: float, duration_seconds: float | None, length_m: float) -> float | None:
+    """候補全体の1kmあたりの負担の秒（`EvaluatedRoute.penalty_seconds_per_km`）を、負担の秒（`PenaltyBreakdown.burden_seconds`）と
+    長さ（m）から求めて1回だけ丸める。所要時間か長さが無ければNone。"""
+    if duration_seconds is None or not length_m > 0:
+        return None
+    return float(round_lens_values(seconds_per_km(burden_seconds, length_m)))
 
 
 class PenaltyParts(Protocol):
@@ -112,44 +131,35 @@ class PenaltyParts(Protocol):
     def preferred_seconds(self) -> float: ...
     @property
     def avoided_seconds(self) -> float: ...
+    @property
+    def ride_band_seconds(self) -> float: ...
+
+
+def _summed_axis_seconds(parts: Iterable[PenaltyParts]) -> dict[str, float]:
+    """軸ごとの秒の和（丸めない）。"""
+    totals: dict[str, float] = defaultdict(float)
+    for part in parts:
+        for axis_id, seconds in part.axis_seconds.items():
+            totals[axis_id] += seconds
+    return totals
 
 
 def merge_penalty_breakdowns(parts: Iterable[PenaltyParts], turn_penalty_seconds: float) -> PenaltyBreakdown:
     """内訳を足し合わせる（秒は足せる）。`turn_penalty_seconds`は、足し合わせる範囲の曲がる所の罰の秒。"""
     present = list(parts)
-    totals: dict[str, float] = defaultdict(float)
-    for part in present:
-        for axis_id, seconds in part.axis_seconds.items():
-            totals[axis_id] += seconds
     return PenaltyBreakdown.model_construct(
-        axis_seconds={axis_id: round(seconds, COST_SECONDS_DECIMALS) for axis_id, seconds in totals.items()},
+        axis_seconds={axis_id: round(seconds, COST_SECONDS_DECIMALS) for axis_id, seconds in _summed_axis_seconds(present).items()},
         preferred_seconds=round(sum(part.preferred_seconds for part in present), COST_SECONDS_DECIMALS),
         avoided_seconds=round(sum(part.avoided_seconds for part in present), COST_SECONDS_DECIMALS),
+        ride_band_seconds=round(sum(part.ride_band_seconds for part in present), COST_SECONDS_DECIMALS),
         turn_penalty_seconds=round(turn_penalty_seconds, COST_SECONDS_DECIMALS),
     )
-
-
-class AxisFact(StrictModel):
-    """費用の軸1つの秒の元になった事実（`domain/leg_costs.py: axis_facts`）。名前と単位は求める側が付け、画面は軸idで出し分けずに
-    そのまま出す。"""
-
-    label: str
-    # 区分の事実（路面の区分等）はNoneで、`label`が区分の名前。
-    value: float | None
-    unit: str
-
-
-class RouteFacts(StrictModel):
-    """ルートの事実（費用の式にも利用者の倍率にも依らない）。"""
-
-    # 費用の軸id→その軸の事実。数える軸のうち、事実を求められたものだけ。
-    axes: dict[str, AxisFact]
 
 
 class AvoidanceStretch(StrictModel):
     """区間の中で、避け方の倍率を決めた行が同じ道をまとめたもの。"""
 
-    # 道の区分の行の鍵（要求の`road_avoidance`の鍵）と、使った段。
+    # 道の区分の行の鍵（要求の`road_avoidance`の鍵）と、使った段（当たる行の段を組んだ段。その行の段とは限らない）。
     row_key: str
     level: AvoidanceLevel
     distance_km: float
@@ -157,11 +167,34 @@ class AvoidanceStretch(StrictModel):
     seconds: float
 
 
-class RouteSegmentDetail(StrictModel):
-    """ルートの1区間（Edge、応答では`SEGMENT_BIN_DISTANCE_KM`ごとのビン）の詳細。地図のルートの線の塗りと区間の小窓が読む。
+class RegulationNote(StrictModel):
+    """道の並びに当たった、警察の台帳の写しの規制1件（`domain/regulation_reference.py: reference_note`）。ルートは読まない参考。
+    同じ規制でも当たる所（区間・交差点）が違えば別の1件。"""
 
-    geometryはこの区間が実際に通る道なり形状（GeoJSON LineString、ルート全体geometryの
-    部分列）。フロントはこれがnullの場合のみ始点・終点の直線で代替描画する。
+    model_config = ConfigDict(frozen=True)
+
+    # 規制の種類の名前（例: 「通行止め」）。
+    label: str
+    # 普通自転車も対象の組の効く時（例: 「月〜金 7:30〜9:00」「いつも」）。
+    when: str
+    place: RegulationPlace
+    # 地図で規制を指す所: 区間を通る間の向きのある規制（一方通行）は区間の真ん中、区間の終わり・曲がる所は交差点。向きを持たない
+    # 区間の規制は道の全体に効くので、指す所を持たない（None）。
+    latitude: Latitude | None
+    longitude: Longitude | None
+    # 指す所での規制の向き（北から時計回りの度）。一方通行は走れる向き、区間の終わり・曲がる所は交差点へ入る向き。指す所が無いか、
+    # 向きが決まらなければNone。
+    bearing_deg: float | None
+    # 曲がる所の規制の、曲がってはいけない出る向き（度）。曲がる所でないか、出る区間を持たない当たりはNone。
+    exit_bearing_deg: float | None
+
+
+class SectionFacts(StrictModel):
+    """道の並び（ルートの1区間か、地図で押した道）の、どう走るかによらない事実: 形と標高・勾配・道の区分。ルートの区間の小窓と
+    道の小窓は同じ事実を読む（同じ`facts_of_edges`と`merge_section_facts`で作る）。勾配は道を並べた向き（ルートなら走る向き）の符号つき。
+
+    geometryは道の並びの道なり形状（GeoJSON LineString。ルートの区間ならルート全体geometryの部分列）。
+    フロントはこれがnullの場合のみ始点・終点の直線で代替描画する。
     """
 
     geometry: LineStringGeometry | None = None
@@ -179,18 +212,22 @@ class RouteSegmentDetail(StrictModel):
     # 区間の平均勾配（%、走る向きの符号つき）。道の平均勾配（区間の標高の表）を、ビンへは`_merge_average_gradients`で
     # 値のある道の距離で重みづけて畳む。値が無ければNone。
     average_gradient_percent: float | None = None
+    # 分け方（地図の道の線の層のid）と「公園・水辺」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
+    road_classes: dict[str, list[RoadClassStretch]]
+    # 道の並びに当たった警察の台帳の写しの規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
+    # 曲がる所のものだけ（`domain/road_network.py: reference_notes_along`）。
+    regulations: list[RegulationNote]
+
+
+class RouteSegmentDetail(SectionFacts):
+    """ルートの1区間（Edge、応答では`SEGMENT_BIN_DISTANCE_KM`ごとのビン）の詳細。道の事実に、ルートで決まるもの（到着予定・代償・
+    好む・避ける道・規制の見込み）を足したもの。地図のルートの線の塗りと区間の小窓が読む。"""
+
     estimated_arrival_time: str | None = None
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def lens_seconds_per_km(self) -> dict[str, float] | None:
-        """区間の、地図のレンズと同じ量（`lens_seconds_per_km`）。ルートの線は地図のレンズと同じ段でこれを塗る。"""
-        return lens_seconds_per_km(self.penalty, self.distance_km)
-
-    # 分け方（地図の道の線の層のid）と「緑と水」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
-    road_classes: dict[str, list[RoadClassStretch]]
+    # 区間の、地図のレンズと同じ量（`lens_seconds_per_km`）。ルートの線は地図のレンズと同じ段でこれを塗る。
+    lens_seconds_per_km: dict[str, float] | None
     # 避け方の倍率が所要時間から足し引きした道を、倍率を決めた行ごとに（区間の中で最初に通る順）。秒の和は`penalty`の
     # `preferred_seconds`と`avoided_seconds`の和。地図のルートの両脇の線の理由として、区間の小窓が出す。
     avoidance_stretches: list[AvoidanceStretch]
@@ -201,10 +238,9 @@ class RouteSegmentDetail(StrictModel):
 
 
 @dataclass(frozen=True, slots=True)
-class EdgeSegment:
-    """ビンへ畳む前の、道（Edge）1本の区間。応答へは`aggregate_segments_into_bins`がビンの`RouteSegmentDetail`にして出す。
-    経路の道の数だけ作るので、pydantic のモデルにせず素の値で持ち、検証はビンでだけ行う。同じ名前のフィールドの意味は
-    `RouteSegmentDetail`が書き、ここには名前か形が違うものだけを書く。"""
+class EdgeFacts:
+    """畳む前の、道（Edge）1本の事実（`facts_of_edges`）。道の並びの数だけ作るので、pydantic のモデルにせず素の値で持ち、検証は畳んだ
+    `SectionFacts`でだけ行う。同じ名前のフィールドの意味は`SectionFacts`が書き、ここには名前か形が違うものだけを書く。"""
 
     geometry: dict | None
     point_distances_m: list[float] | None
@@ -213,17 +249,29 @@ class EdgeSegment:
     end_latitude: float
     end_longitude: float
     distance_km: float
+    # 道の長さ（m、丸めない）。ビンの1kmあたりの値はこれで割る。
+    length_m: float
     sustained_gradient_percent: float | None
     average_gradient_percent: float | None
+    # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
+    road_classes: dict[str, str | None]
+    # この道の規制（`domain/road_network.py: reference_notes_along`）。
+    regulations: tuple[RegulationNote, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class EdgeSegment(EdgeFacts):
+    """ビンへ畳む前の、ルートの道（Edge）1本の区間。道の事実に、ルートで決まるものを足したもの。応答へは
+    `aggregate_segments_into_bins`がビンの`RouteSegmentDetail`にして出す。"""
+
     estimated_arrival_time: str
     # 代償の秒の内訳（`PenaltyBreakdown`の同じ名前の値）。
     axis_seconds: dict[str, float]
     preferred_seconds: float
     avoided_seconds: float
-    # 避け方の倍率を決めた行の鍵と段（どの行にも当たらなければNone）。ビンへは`_merge_avoidance_stretches`で畳む。
+    ride_band_seconds: float
+    # 避け方の倍率を決めた行の代表の鍵と、組んだ段（どの行にも当たらなければNone）。ビンへは`_merge_avoidance_stretches`で畳む。
     deciding_row: tuple[str, AvoidanceLevel] | None
-    # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
-    road_classes: dict[str, str | None]
     # 通ったレグの判定が、この道で時刻で変わる交通規制の組を効くとみなしたか（`domain/timed_regulations.py`）。
     regulation_margin: bool
 
@@ -250,6 +298,8 @@ class RouteTurn(StrictModel):
     # その交差点に集まる道のうち、経路が入る道と出る道でないものの、交差点から離れる向き（真北から時計回りの度。昇順）。
     # 交差点から進めない道も入る。曲がる所の絵に、入らない道として描くための値。
     other_road_bearings_deg: list[float]
+    # 曲がった先の区間が、自転車を降りて進む（押して歩く・担いで運ぶ）区分か。
+    on_foot: bool
 
 
 class EvaluatedRoute(StrictModel):
@@ -275,25 +325,11 @@ class EvaluatedRoute(StrictModel):
     cost_seconds: float
     # 候補全体の代償の秒の内訳。
     penalty: PenaltyBreakdown
+    # 候補全体の1kmあたりの負担の秒（曲がる所の漕ぎ出しを含むルート全体の負担。`penalty_seconds_per_km`）。好む・避ける・走りたい帯・
+    # 曲がる所の罰の秒は道の負担でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の負担とずれる。候補の帯はこれで塗る。
+    # 所要時間か長さが無ければNone。
+    penalty_seconds_per_km: float | None
 
-    def penalty_per_km(self) -> float | None:
-        """候補全体の1kmあたりの代償の秒（曲がる所の漕ぎ出しと避け方の秒を含むルート全体の損）。曲がる所の
-        罰は道の難所でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の難所とずれる。
-        候補の帯は応答の`penalty_seconds_per_km`で塗る。所要時間か
-        長さが無ければNone。"""
-        if self.estimated_duration_seconds is None or not self.distance_km > 0:
-            return None
-        return float(seconds_per_km(
-            self.cost_seconds - self.penalty.turn_penalty_seconds - self.estimated_duration_seconds, self.distance_km * 1000.0))
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def penalty_seconds_per_km(self) -> float | None:
-        """`penalty_per_km`を応答の秒の桁へ丸めたもの。候補の帯はこれで塗る。"""
-        per_km = self.penalty_per_km()
-        return None if per_km is None else round(per_km, COST_SECONDS_DECIMALS)
-
-    facts: RouteFacts
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は
     # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。区間が無ければNone。
     missing_travel_data_share: float | None
@@ -319,6 +355,8 @@ class EvaluatedRoute(StrictModel):
     # 置いた経由地を通る所の始点からの道のり（km）を、置いた順に。線の点ごとの道のり（`point_distances_m`）と同じ物差し。
     # 区間の乗り換えで組んだ経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
     waypoint_distances_km: list[float]
+    # 要求の地図に描いた走りたい帯ごとの、帯の近くを描いた向きに沿って通った長さ（km、帯の並び。帯が無ければ空）。
+    ride_band_km: list[float]
 
 
 class RouteCandidate(EvaluatedRoute):
@@ -391,7 +429,7 @@ def _merge_shared_point(coordinates: list[list[float]], points: list[list[float]
     return 1
 
 
-def _concat_segment_lines(segments: list[EdgeSegment]) -> tuple[list[list[float]], list[float]]:
+def _concat_segment_lines(segments: Sequence[EdgeFacts]) -> tuple[list[list[float]], list[float]]:
     """区間の線の点と点ごとの道のりを、境界の点を重ねずにつなぐ。"""
     coordinates: list[list[float]] = []
     distances: list[float] = []
@@ -404,12 +442,12 @@ def _concat_segment_lines(segments: list[EdgeSegment]) -> tuple[list[list[float]
     return coordinates, distances
 
 
-def _concat_segment_geometries(segments: list[EdgeSegment]) -> dict | None:
+def _concat_segment_geometries(segments: Sequence[EdgeFacts]) -> dict | None:
     coordinates, _ = _concat_segment_lines(segments)
     return {"type": "LineString", "coordinates": coordinates} if len(coordinates) >= 2 else None
 
 
-def _concat_segment_point_distances(segments: list[EdgeSegment]) -> list[float] | None:
+def _concat_segment_point_distances(segments: Sequence[EdgeFacts]) -> list[float] | None:
     coordinates, distances = _concat_segment_lines(segments)
     return distances if len(coordinates) >= 2 else None
 
@@ -420,7 +458,7 @@ def _summed_km(distances: Iterable[float]) -> float:
     return round(sum(distances), DISTANCE_KM_DECIMALS)
 
 
-def _merge_road_classes(segments: list[EdgeSegment]) -> dict[str, list[RoadClassStretch]]:
+def _merge_road_classes(segments: Sequence[EdgeFacts]) -> dict[str, list[RoadClassStretch]]:
     """区間の並びの道の区分を、レイヤごとにつなぐ。距離0の区間を落とし、隣どうしで値が同じ区間は1つにまとめる。"""
     merged: dict[str, list[RoadClassStretch]] = {}
     for layer in segments[0].road_classes:
@@ -448,6 +486,14 @@ def steepest_signed_percent(elevation: ElevationAttribute | None) -> float | Non
     return 0.0
 
 
+def steepest_grade_percent(elevation: ElevationAttribute | None) -> float | None:
+    """道1本の続く坂の斜度の大きさ（%）。走る向きの決まらない道では、登りと下りのうち急なほう（どちら向きに走っても出会う坂）。
+    値が無ければNone。"""
+    if elevation is None or elevation.steepest_gain_percent is None or elevation.steepest_loss_percent is None:
+        return None
+    return round(max(elevation.steepest_gain_percent, elevation.steepest_loss_percent), GRADIENT_VALUE_DECIMALS)
+
+
 def _merge_avoidance_stretches(segments: Sequence[EdgeSegment]) -> list[AvoidanceStretch]:
     """区間の並びの、避け方の倍率が秒を足し引きした道を、倍率を決めた行ごとに長さと秒を足して畳む（区間で最初に通る順）。"""
     merged: dict[tuple[str, AvoidanceLevel], tuple[list[float], list[float]]] = {}
@@ -463,7 +509,7 @@ def _merge_avoidance_stretches(segments: Sequence[EdgeSegment]) -> list[Avoidanc
             for (key, level), (distances, parts) in merged.items()]
 
 
-def _merge_sustained_gradients(segments: Sequence[EdgeSegment]) -> float | None:
+def _merge_sustained_gradients(segments: Sequence[EdgeFacts]) -> float | None:
     """区間の続く坂の斜度をビンへ畳む。登りの区間があれば登りの最大、無ければ一番急な下り（最も負の値）。
     区間の値は「登りがあれば登り」で作ってあるので、区間の値だけから道全体で同じ決まりの値になる。値が無ければNone。"""
     values = [segment.sustained_gradient_percent for segment in segments if segment.sustained_gradient_percent is not None]
@@ -473,7 +519,7 @@ def _merge_sustained_gradients(segments: Sequence[EdgeSegment]) -> float | None:
     return steepest_climb if steepest_climb > 0 else min(values)
 
 
-def _merge_average_gradients(segments: Sequence[EdgeSegment]) -> float | None:
+def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
     """区間の平均勾配をビンへ畳む。値のある区間の平均勾配を、その区間の距離で重みづけた平均（-0にしない）。
     値のある区間が無ければNone。"""
     mean = length_weighted_mean(
@@ -482,8 +528,36 @@ def _merge_average_gradients(segments: Sequence[EdgeSegment]) -> float | None:
     return None if mean is None else round(mean, GRADIENT_VALUE_DECIMALS) + 0.0
 
 
-#: ビンのフィールドと、ビンに入る区間の並びからその値を作る畳み方。`_merge_segment_bin`はこの表だけからビンを組み立てる。
-BIN_FIELD_MERGERS: dict[str, Callable[[list[EdgeSegment]], object]] = {
+def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
+    """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の指す所のある規制（一方通行）は続く区間ごとに当たり、区間ごとに
+    指す所が違うので、種類と効く時が同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
+    当たれば別の塊。"""
+    runs: list[list[RegulationNote]] = []
+    seen: set[RegulationNote] = set()
+    open_runs: dict[tuple[str, str], list[RegulationNote]] = {}
+    for segment in segments:
+        continued: dict[tuple[str, str], list[RegulationNote]] = {}
+        for note in segment.regulations:
+            if note.place is not RegulationPlace.EDGE or note.latitude is None:
+                if note not in seen:
+                    seen.add(note)
+                    runs.append([note])
+                continue
+            key = (note.label, note.when)
+            if key in continued:
+                continue
+            run = open_runs.get(key)
+            if run is None:
+                run = []
+                runs.append(run)
+            run.append(note)
+            continued[key] = run
+        open_runs = continued
+    return [run[len(run) // 2] for run in runs]
+
+
+#: 道の事実のフィールドと、道の並びからその値を作る畳み方。`merge_section_facts`はこの表だけから道の事実を組み立てる。
+FACT_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeFacts]], object]] = {
     "geometry": _concat_segment_geometries,
     "point_distances_m": _concat_segment_point_distances,
     "start_latitude": lambda segments: segments[0].start_latitude,
@@ -493,32 +567,72 @@ BIN_FIELD_MERGERS: dict[str, Callable[[list[EdgeSegment]], object]] = {
     "distance_km": lambda segments: _summed_km(segment.distance_km for segment in segments),
     "sustained_gradient_percent": _merge_sustained_gradients,
     "average_gradient_percent": _merge_average_gradients,
-    "estimated_arrival_time": lambda segments: segments[0].estimated_arrival_time,
     "road_classes": _merge_road_classes,
+    "regulations": _merge_regulations,
+}
+
+#: ビンのフィールドと、ビンに入る区間の並びからその値を作る畳み方。`_merge_segment_bin`はこの表だけからビンを組み立てる。
+BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
+    **FACT_FIELD_MERGERS,
+    "estimated_arrival_time": lambda segments: segments[0].estimated_arrival_time,
     "avoidance_stretches": _merge_avoidance_stretches,
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
     # 区間は道の分で、曲がる所の罰を持たない。
     "penalty": lambda segments: merge_penalty_breakdowns(segments, 0.0),
+    "lens_seconds_per_km": lambda segments: lens_seconds_per_km(
+        _summed_axis_seconds(segments), sum(segment.length_m for segment in segments)),
 }
 
 
 
-def _undeclared_fields() -> list[str]:
-    """`RouteSegmentDetail`のフィールドのうち、ビンへの畳み方が宣言されていないもの。"""
-    return sorted(set(RouteSegmentDetail.model_fields) - set(BIN_FIELD_MERGERS))
-
-
-if undeclared := _undeclared_fields():
-    # 宣言し忘れたフィールドはビンで既定値になるだけで、型でも例外でも現れない
-    # （道の窓から値が消える）。読み込みの時点で止める。
-    raise RuntimeError(
-        f"RouteSegmentDetail のフィールド {undeclared} は、BIN_FIELD_MERGERS（ビンへの畳み方）で宣言すること"
-    )
+# 宣言し忘れたフィールドは畳んだ値で既定値になるだけで、型でも例外でも現れない（小窓から値が消える）。読み込みの時点で止める。
+for _model, _mergers in ((SectionFacts, FACT_FIELD_MERGERS), (RouteSegmentDetail, BIN_FIELD_MERGERS)):
+    if undeclared := sorted(set(_model.model_fields) - set(_mergers)):
+        raise RuntimeError(f"{_model.__name__} のフィールド {undeclared} は、畳み方の表で宣言すること")
 
 
 def _merge_segment_bin(segments: list[EdgeSegment]) -> RouteSegmentDetail:
     """ビンを組み立てて検証する。"""
     return RouteSegmentDetail.model_validate({name: merge(segments) for name, merge in BIN_FIELD_MERGERS.items()})
+
+
+def merge_section_facts(edges: Sequence[EdgeFacts]) -> SectionFacts:
+    """道の並びの事実を1つに畳んで検証する。"""
+    return SectionFacts.model_validate({name: merge(edges) for name, merge in FACT_FIELD_MERGERS.items()})
+
+
+def facts_of_edges(
+    edges: list[LeanEdge],
+    line: tuple[list[list[float]], list[float], list[int]],
+    elevation: Sequence[ElevationAttribute | None],
+    road_classes: Sequence[dict[str, str | None]],
+    regulations: Sequence[tuple[RegulationNote, ...]],
+) -> list[EdgeFacts]:
+    """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のりは、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
+    道の境界の位置）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
+    （層のid→区分）と`regulations`（`domain/road_network.py: reference_notes_along`）は道の並びと同じ並び。"""
+    coordinates, point_distances_m, offsets = line
+    facts = []
+    for index, edge in enumerate(edges):
+        # 2点未満の道は形状にならないためNone（フロントは始点・終点の直線で代替描画する）。
+        cut = slice(offsets[index], offsets[index + 1] + 1)
+        points = coordinates[cut]
+        attribute = elevation[index]
+        facts.append(EdgeFacts(
+            geometry={"type": "LineString", "coordinates": points} if len(points) >= 2 else None,
+            point_distances_m=point_distances_m[cut] if len(points) >= 2 else None,
+            start_latitude=edge.geometry[0][0],
+            start_longitude=edge.geometry[0][1],
+            end_latitude=edge.geometry[-1][0],
+            end_longitude=edge.geometry[-1][1],
+            distance_km=round(edge.distance_m / 1000, DISTANCE_KM_DECIMALS),
+            length_m=edge.distance_m,
+            sustained_gradient_percent=steepest_signed_percent(attribute),
+            average_gradient_percent=attribute.average_grade if attribute else None,
+            road_classes=road_classes[index],
+            regulations=regulations[index],
+        ))
+    return facts
 
 
 #: 線の点ごとの道のり（m）の桁。
@@ -645,6 +759,6 @@ def reverse_elevation_by_edge(
 
 def elevation_gain(gains: np.ndarray) -> float | None:
     """区間ごとの登り（m、NaNは標高が無い）の和（`ELEVATION_M_DECIMALS`の桁）。値が1つも無ければNone（0mと「標高が取れなかった」
-    を分ける）。経路の獲得標高と、道の窓の押した区間の登りが読む。"""
+    を分ける）。"""
     known = gains[~np.isnan(gains)]
     return round(float(known.sum()), ELEVATION_M_DECIMALS) if len(known) else None

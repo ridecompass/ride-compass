@@ -54,37 +54,18 @@ from app.domain.primary_attributes import (
 )
 
 from app.domain.material_sql import (
-    BICYCLE_NORMALIZED_SQL,
-    BRIDGE_STRUCTURE_VALUES,
-    CYCLEWAY_HIGHWAY,
-    CYCLEWAY_LANE_VALUES,
-    CYCLEWAY_SHARED_VALUES,
-    CYCLEWAY_TRACK_VALUES,
-    SHARED_PEDESTRIAN_PATH_NOTE,
-    SHARED_PEDESTRIAN_PATH_SQL,
-    TUNNEL_STRUCTURE_VALUES,
     LANES_COUNT_CASE_SQL,
     MAXSPEED_KMH_CASE_SQL,
     SMOOTHNESS_NORMALIZED_SQL,
     SURFACE_NORMALIZED_SQL,
     TRACKTYPE_NORMALIZED_SQL,
-    cycleway_has_value_sql,
     landcover_value_sql,
     poi_count_value_sql,
-    BRIDGE_NORMALIZED_SQL,
-    CYCLEWAY_TAG_NAMES,
     HIGHWAY_SQL,
-    IS_BRIDGE_SQL,
-    IS_TUNNEL_SQL,
-    LIT_NORMALIZED_SQL,
-    MOTOR_VEHICLE_NORMALIZED_SQL,
-    TUNNEL_NORMALIZED_SQL,
-    tag_is_value_sql,
     normalized_tag_sql,
-    tag_absent_is_false_sql,
-    tag_note,
 )
 from app.domain.traffic import (
+    BARRIER_VALUES,
     INTERSECTION_DEGREE_THRESHOLD,
     POI_COUNT_KINDS,
     poi_density_material_id,
@@ -100,15 +81,25 @@ from app.domain.material_coverage_spec import (
 )
 from app.domain.material_value_labels import (
     ACCESS_VALUE_LABELS,
+    BICYCLE_ROAD_VALUE_LABELS,
+    BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
+    BRIDGE_VALUE_LABELS,
+    CLASS_BICYCLE_VALUE_LABELS,
     CYCLEWAY_VALUE_LABELS,
     FOOTWAY_VALUE_LABELS,
     HIGHWAY_VALUE_LABELS,
+    LIT_VALUE_LABELS,
     MOTORROAD_VALUE_LABELS,
+    RAMP_BICYCLE_VALUE_LABELS,
+    RAMP_STROLLER_VALUE_LABELS,
+    RAMP_VALUE_LABELS,
     SEGREGATED_VALUE_LABELS,
     SERVICE_VALUE_LABELS,
+    SIDEWALK_VALUE_LABELS,
     SMOOTHNESS_VALUE_LABELS,
     SURFACE_VALUE_LABELS,
     TRACKTYPE_VALUE_LABELS,
+    TUNNEL_VALUE_LABELS,
 )
 
 
@@ -135,14 +126,6 @@ def _tag_coverage(value_sql: str, source: str, missing_semantics: MissingSemanti
     )
 
 
-_CYCLEWAY_TAGS_COVERAGE = WayMaterialCoverageSpec(
-    missing_condition=" AND ".join(f"tags->>'{tag}' IS NULL" for tag in CYCLEWAY_TAG_NAMES),
-    source=f"OSM wayのタグ {' / '.join(CYCLEWAY_TAG_NAMES)}（いずれも無い場合に欠損）",
-    missing_semantics="definite",
-)
-#: 街灯・自動車の通行止めを判定するタグと値。判定の式と説明の文が同じ組を引く。
-_LIT_YES = ("lit", "yes")
-_MOTOR_VEHICLE_NO = ("motor_vehicle", "no")
 #: 生データの道は親の表のCHECK（`infrastructure/source_models.py: source_features_way_has_kind`）でhighwayを必ず持つ。
 _HIGHWAY_ALWAYS_PRESENT = "生データの道はDBの制約でhighwayタグを必ず持ち、欠損が無い"
 _EDGE_COUNTS_COVERAGE = EdgeMaterialCoverageSpec(
@@ -161,6 +144,17 @@ MaterialDType = Literal["numeric", "boolean", "categorical"]
 _MaterialSource = Literal["db", "road_class", "profile", "regulation"]
 
 
+class RoadFact(StrictModel):
+    """押した道の窓に「この道の事実」として材料を出すときの、並びと値が無いときの扱い。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    # 窓の行の順（小さいほど上）。
+    order: int
+    # 値が無くても「不明」として出すか。行ごと消すと「当てはまらない」と読める項目に付ける。
+    shown_when_missing: bool = False
+
+
 class MaterialSpec(StrictModel):
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
@@ -177,7 +171,7 @@ class MaterialSpec(StrictModel):
     tile_property: str | None
     # この材料の由来となる一次属性。`domain/primary_attributes.py: PRIMARY_ATTRIBUTES`の要素そのものを、表の中で付けた名前で指す
     # （表の外の宣言は`_check_primary_attribute_is_declared`が断る）。
-    # 材料id（例: highway_is_cycleway・maxspeed_kmh・intersection_count_per_km）と一次属性id
+    # 材料id（例: class_bicycle・maxspeed_kmh・intersection_count_per_km）と一次属性id
     # （例: cycleway・maxspeed・intersection）は名前が異なる別の名前空間のため、対応が
     # 自明でない材料には明示的にここへ書く。Noneは「対応する一次属性が無い」（一次属性未登録の
     # bridge/smoothness等）。
@@ -194,13 +188,19 @@ class MaterialSpec(StrictModel):
     per_km: bool = False
     # 欠損率の測り方（`/admin`の材料タブ）。`CoverageExcluded`を含む3択で、**どれかを必ず
     # 持つ**——「どちらの一覧にも載っていない材料」を型として作れなくする。中身は
-    # `value_sql`から導けない（「値がいくつか」と「元データがあるか」は別の問い。
-    # 例: `lit`の値は欠損をfalseへ畳むが、欠損率はタグの有無を数える）。
+    # `value_sql`から導けない（「値がいくつか」と「元データがあるか」は別の問い）。
     coverage: MaterialCoverage
     # 材料の値（OSMタグ生値）ごとの日本語ラベル対訳表（タグ値→ラベル）。
     # highway/surface/smoothnessのようなオープンエンドな多値材料だけが持つ（他は空dict）。
     # 値ごとの表示ラベルの単一ソース。
     value_labels: dict[str, str] = {}
+    # 値をそのまま持つ OSM のタグのキー（例: `sidewalk:left`）。OSM のタグからこの材料を引く鍵として配る。Noneは
+    # タグの値をそのまま持たない材料。
+    osm_key: str | None = None
+    # OSM で「これではない」と明記する値（`bridge=no`等）。当てはまらない事実なので、押した道の窓に出さない。
+    not_applicable_values: frozenset[str] = frozenset()
+    # 押した道の窓に事実として出すか・どう出すか。Noneは出さない。
+    road_fact: RoadFact | None = None
 
     def full_label(self) -> str:
         """材料名を「論理名 - 物理名」形式の表示用ラベルにする（例: "道路種別 - highway"）。"""
@@ -224,6 +224,10 @@ class MaterialSpec(StrictModel):
         if self.tile_property is not None and self.source == "road_class":
             # タイルの名前で出す値は、道路網の配列の列から読む。道の区分から作る材料は配列に列が無い。
             raise ValueError(f"{self.material_id}: 道の区分から作る材料はタイルの名前を持たない")
+        if self.not_applicable_values and self.dtype != "categorical":
+            raise ValueError(f"{self.material_id}: not_applicable_valuesはcategorical材料の値にだけ付く")
+        if self.road_fact is not None and (self.dtype == "numeric" or self.tile_property is None):
+            raise ValueError(f"{self.material_id}: 窓に出す材料は、タイルの名前を持つ分類か真偽の材料")
         return self
 
     @model_validator(mode="after")
@@ -240,22 +244,16 @@ class MaterialSpec(StrictModel):
         return self
 
 
-#: cyclewayの各タグが道のどちら側を指すか（材料の説明に添える）。タグを足して書き漏らすとimport時に落ちる。
-_CYCLEWAY_SIDE_NOTES: dict[str, str] = {
-    "cycleway": "",
-    "cycleway:left": "のうち、道の形の向きの左側のもの",
-    "cycleway:right": "のうち、道の形の向きの右側のもの",
-    "cycleway:both": "のうち、両側のもの",
-}
-
-
 def _tag_fact_material(
     tag: str,
     label: str,
     meaning: str,
     value_labels: dict[str, str],
-    primary_attribute: PrimaryAttributeSpec,
+    primary_attribute: PrimaryAttributeSpec | None,
     missing_semantics: MissingSemantics,
+    *,
+    not_applicable_values: frozenset[str] = frozenset(),
+    road_fact: RoadFact | None = None,
 ) -> MaterialSpec:
     """道の区分を決める事実として、タグの値を区分へ束ねずに持つ材料。タイルにも道路網にも載せ、
     束ね方を変えてもタイルと道路網を作り直さずに済むようにする。"""
@@ -271,7 +269,40 @@ def _tag_fact_material(
         value_labels=value_labels,
         value_sql=value_sql,
         coverage=_tag_coverage(value_sql, tag, missing_semantics),
+        osm_key=tag,
+        not_applicable_values=not_applicable_values,
+        road_fact=road_fact,
     )
+
+
+#: 道の側ごとに書くタグ（`cycleway:left`等）の接尾辞→材料の説明に添える、どちら側か。
+_SIDE_NOTES: dict[str, str] = {
+    "": "",
+    ":left": "のうち、道の形の向きの左側のもの",
+    ":right": "のうち、道の形の向きの右側のもの",
+    ":both": "のうち、両側のもの",
+}
+
+
+def _side_tag_materials(
+    key: str,
+    label: str,
+    meaning: str,
+    value_labels: dict[str, str],
+    primary_attribute: PrimaryAttributeSpec | None,
+    missing_semantics: MissingSemantics,
+) -> dict[str, MaterialSpec]:
+    """キー`key`と、その側ごとのキー（`key:left`等）の値をそれぞれ持つ材料。"""
+    materials = (
+        _tag_fact_material(f"{key}{suffix}", f"{label}[{key}{suffix}]", f"{meaning}{note}。", value_labels,
+                           primary_attribute, missing_semantics)
+        for suffix, note in _SIDE_NOTES.items()
+    )
+    return {material.material_id: material for material in materials}
+
+
+#: 橋・トンネルのように「これではない」を`no`で明記するタグの、当てはまらない値。
+_NOT_THIS = frozenset({"no"})
 
 
 #: 帯の幅は作り直しで変わるので、説明は値ではなく較正値の名前で帯を指す。
@@ -368,45 +399,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         per_km=True,
         coverage=_EDGE_COUNTS_COVERAGE,
     ),
-    "lit": MaterialSpec(
-        material_id="lit",
-        label="街灯あり",
-        description=f"OSMの街灯タグ({tag_note(*_LIT_YES)})に該当する区間はtrue。タグ不在はfalse（街灯なし扱い）。",
-        dtype="boolean",
-        tile_property=None,
-        primary_attribute=ATTR_LIT,
-        value_sql=tag_is_value_sql(*_LIT_YES),
-        coverage=_tag_coverage(LIT_NORMALIZED_SQL, "lit（タグ不在は街灯なし扱い）", "definite"),
-    ),
-    "has_tunnel": MaterialSpec(
-        material_id="has_tunnel",
-        label="トンネル",
-        description=f"OSMのトンネルタグが地中を通るもの({tag_note('tunnel', *TUNNEL_STRUCTURE_VALUES)})に該当する区間はtrue。",
-        dtype="boolean",
-        tile_property="tunnel",
-        primary_attribute=ATTR_TUNNEL,
-        value_sql=IS_TUNNEL_SQL,
-        coverage=_tag_coverage(TUNNEL_NORMALIZED_SQL, "tunnel（タグ不在は非該当扱い）", "definite"),
-    ),
-    "bridge": MaterialSpec(
-        material_id="bridge",
-        label="橋・高架",
-        description=f"OSMの橋・高架タグが地面から浮いたもの({tag_note('bridge', *BRIDGE_STRUCTURE_VALUES)})に該当する区間はtrue。",
-        dtype="boolean",
-        tile_property="bridge",
-        value_sql=IS_BRIDGE_SQL,
-        coverage=_tag_coverage(BRIDGE_NORMALIZED_SQL, "bridge（タグ不在は非該当扱い）", "definite"),
-    ),
-    "motor_vehicle_no": MaterialSpec(
-        material_id="motor_vehicle_no",
-        label="自動車通行不可",
-        description=f"OSMのタグ({tag_note(*_MOTOR_VEHICLE_NO)})から判定した、自動車が通行できない区間かどうか。",
-        dtype="boolean",
-        tile_property=None,
-        primary_attribute=ATTR_MOTOR_VEHICLE_ACCESS,
-        value_sql=tag_is_value_sql(*_MOTOR_VEHICLE_NO),
-        coverage=_tag_coverage(MOTOR_VEHICLE_NORMALIZED_SQL, "motor_vehicle（タグ不在は通行可扱い）", "definite"),
-    ),
     ONEWAY: MaterialSpec(
         material_id=ONEWAY,
         label="一方通行",
@@ -422,6 +414,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
             reason="way_directions.directionはNOT NULL列で、タグ不在は双方向(both)に解決済み（欠損の概念が無い）",
             missing_semantics="definite",
         ),
+        road_fact=RoadFact(order=5),
     ),
     "maxspeed_kmh": MaterialSpec(
         material_id="maxspeed_kmh",
@@ -455,6 +448,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=HIGHWAY_VALUE_LABELS,
         value_sql=HIGHWAY_SQL,
         coverage=CoverageExcluded(reason=_HIGHWAY_ALWAYS_PRESENT, missing_semantics="unknown"),
+        osm_key="highway",
     ),
     "surface": MaterialSpec(
         material_id="surface",
@@ -467,65 +461,48 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=SURFACE_VALUE_LABELS,
         value_sql=SURFACE_NORMALIZED_SQL,
         coverage=_tag_coverage(SURFACE_NORMALIZED_SQL, "surface", "unknown"),
+        osm_key="surface",
+        # どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める。
+        road_fact=RoadFact(order=0, shown_when_missing=True),
     ),
-    # 自転車インフラの分類を、材料の側で正規化したフラグ群。読む側はタグの読み方を知らない。
-    "highway_is_cycleway": MaterialSpec(
-        material_id="highway_is_cycleway",
-        label="道路種別が自転車専用道",
-        description=f"道路種別(highway)自体が自転車専用道({tag_note('highway', CYCLEWAY_HIGHWAY)})かどうか。",
+    # --- 自転車ルートの関係（道が入っている関係から求めた値。`way_bicycle_routes`） ---
+    "bicycle_route": MaterialSpec(
+        material_id="bicycle_route",
+        label="サイクリングルートに入る",
+        description="OSMのサイクリングルート（route=bicycle の関係。荒川サイクリングロード等の、名前の付いた自転車の道の連なり）に入っている道かどうか。"
+                    "車と同じ一般道を通る区間も含みます。",
         dtype="boolean",
         tile_property=None,
-        # 判定式はhighway生タグを見るが、意味的にはこの群の他の材料と同じ「自転車走行環境の
-        # 分類」という1つのまとまりのため、cycleway_has_track等と同じ一次属性へ寄せる。
-        primary_attribute=ATTR_CYCLEWAY,
-        value_sql=f"{HIGHWAY_SQL} = '{CYCLEWAY_HIGHWAY}'",
-        coverage=CoverageExcluded(reason=_HIGHWAY_ALWAYS_PRESENT, missing_semantics="definite"),
-    ),
-    "cycleway_has_track": MaterialSpec(
-        material_id="cycleway_has_track",
-        label="自転車道(track)を併設",
-        description=f"車道と分離された自転車道({tag_note('cycleway', *CYCLEWAY_TRACK_VALUES)})を併設しているかどうか。",
-        dtype="boolean",
-        tile_property=None,
-        primary_attribute=ATTR_CYCLEWAY,
-        value_sql=cycleway_has_value_sql(*CYCLEWAY_TRACK_VALUES),
-        coverage=_CYCLEWAY_TAGS_COVERAGE,
-    ),
-    "cycleway_has_lane": MaterialSpec(
-        material_id="cycleway_has_lane",
-        label="自転車レーン(lane)を併設",
-        description=f"車道上に線で区切られた自転車レーン({tag_note('cycleway', *CYCLEWAY_LANE_VALUES)})を併設しているかどうか。",
-        dtype="boolean",
-        tile_property=None,
-        primary_attribute=ATTR_CYCLEWAY,
-        value_sql=cycleway_has_value_sql(*CYCLEWAY_LANE_VALUES),
-        coverage=_CYCLEWAY_TAGS_COVERAGE,
-    ),
-    "cycleway_has_shared": MaterialSpec(
-        material_id="cycleway_has_shared",
-        label="バス共用等の自転車レーンを併設",
-        description=(
-            "バス専用レーン共用など、簡易な自転車レーン"
-            f"({tag_note('cycleway', *CYCLEWAY_SHARED_VALUES)})を併設しているかどうか。"
+        value_sql="coalesce(wm.in_bicycle_route, false)",
+        coverage=CoverageExcluded(
+            reason="サイクリングルートに入っていない道は偽で、値が欠けることが無い",
+            missing_semantics="definite",
         ),
-        dtype="boolean",
-        tile_property=None,
-        primary_attribute=ATTR_CYCLEWAY,
-        value_sql=cycleway_has_value_sql(*CYCLEWAY_SHARED_VALUES),
-        coverage=_CYCLEWAY_TAGS_COVERAGE,
     ),
-    "shared_pedestrian_path": MaterialSpec(
-        material_id="shared_pedestrian_path",
-        label="歩行者自転車共用道",
-        description=(
-            "車道と分離された歩行者道のうち、自転車の通行が認められている区間"
-            f"（河川敷サイクリングロード等、{SHARED_PEDESTRIAN_PATH_NOTE}）かどうか。"
-        ),
+    "mtb_route": MaterialSpec(
+        material_id="mtb_route",
+        label="MTBのルートに入る",
+        description="OSMのMTB（マウンテンバイク）のルートの関係に入っている道かどうか。",
         dtype="boolean",
         tile_property=None,
-        primary_attribute=ATTR_CYCLEWAY,
-        value_sql=tag_absent_is_false_sql(SHARED_PEDESTRIAN_PATH_SQL),
-        coverage=_tag_coverage(BICYCLE_NORMALIZED_SQL, f"bicycle（{SHARED_PEDESTRIAN_PATH_NOTE}で判定、タグ不在は非該当扱い）", "definite"),
+        value_sql="coalesce(wm.in_mtb_route, false)",
+        coverage=CoverageExcluded(
+            reason="MTBのルートの関係に入っていない道は偽で、値が欠けることが無い",
+            missing_semantics="definite",
+        ),
+    ),
+    "bicycle_route_network": MaterialSpec(
+        material_id="bicycle_route_network",
+        label="サイクリングルートの種類",
+        description="道が入っているサイクリングルート・MTBのルートと、それを束ねる親のルートの種類（OSMの関係のタグnetwork）。2つ以上の種類に入る道は全部の種類を持ちます。",
+        dtype="categorical",
+        tile_property=None,
+        value_labels=BICYCLE_ROUTE_NETWORK_VALUE_LABELS,
+        value_sql="wm.route_network",
+        coverage=CoverageExcluded(
+            reason="値が無いのは、サイクリングルートに入っていないか、入っている関係と束ねる親のどれも種類（network）のタグを持たないこと",
+            missing_semantics="definite",
+        ),
     ),
     # --- 道の区分を決める事実（タグの値を束ねずに持つ）。道の区分の条件はこれらを読む ---
     **{
@@ -544,6 +521,21 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         )
         for kind, spec in REGULATION_SPECS.items() if kind in EDGE_REGULATION_KINDS
     },
+    "lit": _tag_fact_material("lit", "街灯", "道に街灯があるか・いつ点くか。", LIT_VALUE_LABELS, ATTR_LIT, "unknown"),
+    "tunnel": _tag_fact_material(
+        "tunnel", "トンネル", "道が地中・覆いの下・建物の下を通るか、その種類。", TUNNEL_VALUE_LABELS, ATTR_TUNNEL, "definite",
+        not_applicable_values=_NOT_THIS, road_fact=RoadFact(order=3),
+    ),
+    "bridge": _tag_fact_material("bridge", "橋・高架", "道が橋・高架の上を通るか、その種類。", BRIDGE_VALUE_LABELS, None, "definite",
+                                 not_applicable_values=_NOT_THIS, road_fact=RoadFact(order=4)),
+    "maxspeed": _tag_fact_material(
+        "maxspeed", "制限速度[タグの値]", "制限速度（数の値のほか、単位付きの値・記号の値も含む）。", {}, ATTR_MAXSPEED, "unknown",
+    ),
+    "width": _tag_fact_material("width", "道幅", "道の幅（単位の無い値はメートル）。", {}, None, "unknown"),
+    "motor_vehicle": _tag_fact_material(
+        "motor_vehicle", "自動車の通行", "自動車が通ってよいか（禁止・指定・許可等）。",
+        ACCESS_VALUE_LABELS, ATTR_MOTOR_VEHICLE_ACCESS, "unknown",
+    ),
     "bicycle": _tag_fact_material(
         "bicycle", "自転車の通行", "自転車が通ってよいか（禁止・指定・許可等）。",
         ACCESS_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
@@ -568,14 +560,44 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         "service", "施設内通路の種類", "施設内通路（highway=service）の種類（路地・駐車場の通路・私道の出入り等）。",
         SERVICE_VALUE_LABELS, ATTR_HIGHWAY, "definite",
     ),
-    **{
-        tag.replace(":", "_"): _tag_fact_material(
-            tag, f"自転車の通り道[{tag}]",
-            f"道に沿う自転車の通り道（レーン・分離した自転車道・共用の帯等）{_CYCLEWAY_SIDE_NOTES[tag]}。",
-            CYCLEWAY_VALUE_LABELS, ATTR_CYCLEWAY, "definite",
-        )
-        for tag in CYCLEWAY_TAG_NAMES
-    },
+    "ramp": _tag_fact_material(
+        "ramp", "階段の斜面", "階段（highway=steps）に、自転車・ベビーカー・車椅子等を担がずに通せる斜面があるか。",
+        RAMP_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "ramp_bicycle": _tag_fact_material(
+        "ramp:bicycle", "階段の自転車の溝", "階段（highway=steps）に、自転車を担がずに押して上り下りできる溝があるか。",
+        RAMP_BICYCLE_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "ramp_stroller": _tag_fact_material(
+        "ramp:stroller", "階段のベビーカーの溝", "階段（highway=steps）に、ベビーカーや自転車を押して上がれる溝があるか。",
+        RAMP_STROLLER_VALUE_LABELS, ATTR_HIGHWAY, "definite",
+    ),
+    "class_bicycle": _tag_fact_material(
+        "class:bicycle", "自転車での走りやすさの評価",
+        "地図を描いた人が付けた、ふつうの自転車乗りにとってその道を選びたいかの主観の評価（-3〜3。大きいほど選びたい）。",
+        CLASS_BICYCLE_VALUE_LABELS, ATTR_CYCLEWAY, "unknown",
+    ),
+    "barrier": MaterialSpec(
+        material_id="barrier",
+        label="道の上の柵・車止め等",
+        description="区間の上（途中と両端）の点に置かれた柵・車止め・門・段等の種類（OSMの点のタグbarrierの値）。"
+                    "止まる回数に数えないもの（縁石・料金所等）も含み、2つ以上の種類がある区間は全部の種類を持ちます。"
+                    "道の分かれ目の点は含みません。",
+        dtype="categorical",
+        tile_property=None,
+        primary_attribute=ATTR_STOP_POI,
+        value_labels={value: spec.label for value, spec in BARRIER_VALUES.items()},
+        value_sql="em.barrier",
+        coverage=_EDGE_COUNTS_COVERAGE,
+    ),
+    **_side_tag_materials(
+        "cycleway", "自転車レーン・帯", "道に沿って自転車の走る所（レーン・分離した自転車道・共用の帯等）",
+        CYCLEWAY_VALUE_LABELS, ATTR_CYCLEWAY, "definite",
+    ),
+    "bicycle_road": _tag_fact_material(
+        "bicycle_road", "自転車のための道", "自転車のために指定した道か。", BICYCLE_ROAD_VALUE_LABELS, ATTR_CYCLEWAY, "definite",
+    ),
+    **_side_tag_materials("sidewalk", "歩道", "道に沿う歩道", SIDEWALK_VALUE_LABELS, None, "unknown"),
     "smoothness": MaterialSpec(
         material_id="smoothness",
         label="路面の状態",
@@ -590,10 +612,12 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=SMOOTHNESS_VALUE_LABELS,
         value_sql=SMOOTHNESS_NORMALIZED_SQL,
         coverage=_tag_coverage(SMOOTHNESS_NORMALIZED_SQL, "smoothness", "unknown"),
+        osm_key="smoothness",
+        road_fact=RoadFact(order=2),
     ),
     "tracktype": MaterialSpec(
         material_id="tracktype",
-        label="農道・林道の等級",
+        label="農道・林道の荒れ具合",
         description=(
             "OSMの農道・林道の路面等級タグ(tracktype)の値"
             f"（{next(iter(TRACKTYPE_VALUE_LABELS))}={next(iter(TRACKTYPE_VALUE_LABELS.values()))}〜"
@@ -606,6 +630,8 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=TRACKTYPE_VALUE_LABELS,
         value_sql=TRACKTYPE_NORMALIZED_SQL,
         coverage=_tag_coverage(TRACKTYPE_NORMALIZED_SQL, "tracktype", "unknown"),
+        osm_key="tracktype",
+        road_fact=RoadFact(order=1),
     ),
     # --- 停止要因POIの種別別密度。`domain/traffic.py: POI_COUNT_KINDS`から生成する ---
     **{
@@ -628,10 +654,10 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
 
 
 def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
-    """カタログが材料を1つの名前・1つのタイルの列で配ることを確かめ、外れれば`ValueError`。
+    """カタログが材料を1つの名前・1つのタイルの列・1つの OSM のキーで配り、押した道の窓の行の順が決まることを確かめ、外れれば`ValueError`。
 
-    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列に
-    2つの材料が焼かれると、地図はどちらか一方の値で塗る。"""
+    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列・同じキーに
+    2つの材料が当たると、地図と窓はどちらか一方の値で出す。"""
     misfiled = sorted(key for key, material in catalog.items() if key != material.material_id)
     if misfiled:
         raise ValueError(f"鍵と材料のidが食い違う: {misfiled}")
@@ -639,6 +665,14 @@ def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
     shared = sorted(prop for prop, n in properties.items() if n > 1)
     if shared:
         raise ValueError(f"2つ以上の材料が同じタイルの列に焼かれる: {shared}")
+    orders = Counter(material.road_fact.order for material in catalog.values() if material.road_fact)
+    tied = sorted(order for order, n in orders.items() if n > 1)
+    if tied:
+        raise ValueError(f"押した道の窓の行の順が2つ以上の材料で同じ: {tied}")
+    keys = Counter(material.osm_key for material in catalog.values() if material.osm_key)
+    shared_keys = sorted(key for key, n in keys.items() if n > 1)
+    if shared_keys:
+        raise ValueError(f"2つ以上の材料が同じ OSM のタグのキーを持つ: {shared_keys}")
 
 
 check_material_catalog(MATERIAL_CATALOG)

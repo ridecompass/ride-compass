@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `lib/mapDisplay/mapColorLegend.ts`——地図の色分けの凡例の段（鍵・範囲の文字・体感ラベル・色）の組み立て。入口は
- * `buildRangeLegendBands`と`bandLabelsForBandCount`で、確かめるのは戻り値。
+ * `buildRangeLegendBands`で、確かめるのは戻り値。
  *
  * ここで見ないもの:
  * - 段の色の決め方と、段の下限 → `valueScale.test.ts`
@@ -10,44 +10,32 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { bandLabelsForBandCount, buildRangeLegendBands } from "./mapColorLegend";
+import { buildRangeLegendBands } from "./mapColorLegend";
 
 const COLORS = ["#000001", "#000002", "#000003"];
 
 describe("buildRangeLegendBands", () => {
   it("色1つにつき段を1つ作り、境界を「未満」「〜」「以上」（境界ちょうどは上の段）の範囲にする", () => {
-    expect(buildRangeLegendBands([-2, 2], COLORS, "%", undefined)).toEqual([
+    expect(buildRangeLegendBands([-2, 2], COLORS, "%")).toEqual([
       { key: "step-0", label: "-2%未満", color: "#000001" },
       { key: "step-1", label: "-2〜2%", color: "#000002" },
       { key: "step-2", label: "2%以上", color: "#000003" },
     ]);
   });
 
-  it("体感ラベルを渡すと、範囲の前に添える", () => {
-    const bands = buildRangeLegendBands([2, 6], COLORS, "m/s", ["弱い", "中くらい", "強い"]);
+  it("体感ラベルを渡すと範囲の前に添え、名前の無い段は範囲だけにする", () => {
+    const bands = buildRangeLegendBands([2, 6], COLORS, "m/s", { labels: ["弱い", null, "強い"] });
 
-    expect(bands.map((band) => band.label)).toEqual(["弱い[2m/s未満]", "中くらい[2〜6m/s]", "強い[6m/s以上]"]);
+    expect(bands.map((band) => band.label)).toEqual(["弱い[2m/s未満]", "2〜6m/s", "強い[6m/s以上]"]);
   });
 
   it("最初の段の下限を渡すと、最初の段もその下限からの範囲にする（それより下を塗らない段の並び）", () => {
-    const bands = buildRangeLegendBands([5], COLORS.slice(0, 2), "mm/h", undefined, 1);
+    const bands = buildRangeLegendBands([5], COLORS.slice(0, 2), "mm/h", { lowest: 1 });
 
     expect(bands.map((band) => band.label)).toEqual(["1〜5mm/h", "5mm/h以上"]);
   });
 
   it("境界が無く段が1つなら、範囲の文字を空にする", () => {
-    expect(buildRangeLegendBands([], ["#000001"], "%", undefined)).toEqual([
-      { key: "step-0", label: "", color: "#000001" },
-    ]);
-  });
-});
-
-describe("bandLabelsForBandCount", () => {
-  it("体感ラベルは段の数と同じ件数のときだけ使い、件数が違う・持たない（null）ならラベル無しで返す", () => {
-    const labels = ["低", "中", "高"];
-
-    expect(bandLabelsForBandCount(labels, 3)).toEqual(labels);
-    expect(bandLabelsForBandCount(labels, 2)).toBeUndefined();
-    expect(bandLabelsForBandCount(null, 3)).toBeUndefined();
+    expect(buildRangeLegendBands([], ["#000001"], "%")).toEqual([{ key: "step-0", label: "", color: "#000001" }]);
   });
 });

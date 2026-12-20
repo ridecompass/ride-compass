@@ -5,6 +5,7 @@
 
 import io
 
+import numpy as np
 from PIL import Image, ImageColor
 
 from app.infrastructure.gsi_dem_png import read_gsi_dem_png, terrain_rgb_png
@@ -20,6 +21,15 @@ def encode(image: Image.Image, **options) -> bytes:
 def terrain_rgb(png: bytes) -> bytes:
     """地理院の標高タイル1枚をTerrain-RGBのPNGにする。"""
     return terrain_rgb_png(*read_gsi_dem_png(png))
+
+
+def terrain_rgb_meters(png: bytes) -> np.ndarray:
+    """Terrain-RGBのPNGを標高（m）の格子へ戻す。式はMapLibreの`raster-dem`の`mapbox`の書式の公開の仕様
+    （−10000 + (R·256·256 + G·256 + B)·0.1m）から書き、実装の定数を使わない。"""
+    with Image.open(io.BytesIO(png)) as image:
+        assert image.mode == "RGB"
+        rgb = np.asarray(image, dtype=np.int64)
+    return -10000 + (rgb[:, :, 0] * 256 * 256 + rgb[:, :, 1] * 256 + rgb[:, :, 2]) * 0.1
 
 
 def palette_tile(colors: list[str]) -> bytes:

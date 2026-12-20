@@ -12,10 +12,11 @@
  *   （`services/*Api.test.ts`等）
  * - デバッグモードがオフのとき記録しないこと → `lib/debugLog.test.ts`
  */
+import { translate } from "@/i18n/config";
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { adminApiClient, backendApi, fetchJson, requestApi } from "@/lib/apiClient";
+import { adminApiClient, backendApi, fetchJson, getOptions, requestApi } from "@/lib/apiClient";
 import { clearDebugLog, getDebugLogEntries, setDebugEnabled } from "@/lib/debugLog";
 import { onBackend, onUrl } from "@/testing/backendServer";
 
@@ -127,7 +128,12 @@ describe("HTTPの失敗", () => {
 
     const error = await rejection(fetchJson(URL_A, OPTIONS));
 
-    expect(error.message).toBe("資料Aの取得に失敗しました[HTTP 503]");
+    expect(error.message).toBe(
+      translate("common.api.httpFailure", {
+        message: translate("common.api.getFailure", { label: "資料A" }),
+        status: "503",
+      }),
+    );
   });
 });
 
@@ -137,7 +143,9 @@ describe("応答が届く前の失敗", () => {
 
     const error = await rejection(fetchJson(URL_A, OPTIONS));
 
-    expect(error.message).toBe("資料Aの取得に失敗しました[通信エラー]");
+    expect(error.message).toBe(
+      translate("common.api.transportFailure", { message: translate("common.api.getFailure", { label: "資料A" }) }),
+    );
     expect(String(error.cause)).toBe("TypeError: fetch failed");
     expect(logged().at(-1)).toEqual({
       category: "api:a",
@@ -153,13 +161,35 @@ describe("応答が届く前の失敗", () => {
   });
 });
 
+describe("やめた要求", () => {
+  it("呼び出し側がやめた要求は、失敗として記録も包み直しもせずに投げる", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const error = await rejection(
+      requestApi(
+        (init) =>
+          backendApi.GET("/api/routes/generate/{job_id}", {
+            params: { path: { job_id: "job" } },
+            ...init,
+            signal: controller.signal,
+          }),
+        getOptions(OPTIONS),
+      ),
+    );
+
+    expect(error.name).toBe("AbortError");
+    expect(logged().filter(({ level }) => level === "error")).toEqual([]);
+  });
+});
+
 describe("成功の応答の解析の失敗", () => {
   it("本文がJSONとして読めなければ、解析の失敗の文言で投げ、記録する", async () => {
     onUrl(URL_A, () => new Response("<html>", { status: 200 }));
 
     const error = await rejection(fetchJson(URL_A, OPTIONS));
 
-    expect(error.message).toBe("資料Aの解析に失敗しました");
+    expect(error.message).toBe(translate("common.api.getParseFailure", { label: "資料A" }));
     expect(error.cause).toBeInstanceOf(SyntaxError);
     expect(logged().at(-1)).toEqual({
       category: "api:a",

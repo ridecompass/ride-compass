@@ -1,75 +1,73 @@
 {
   "max_distance_km": 100,
-  "busy_safe_distance_km": 60,
   "min_routes": 1,
   "max_routes": 15,
   "default_max_routes": 8,
   "default_assumed_speed_kmh": 20.0,
   "max_waypoints": 8,
+  "max_map_marks": 8,
+  "max_ride_band_points": 1000,
+  "min_ride_band_width_m": 40.0,
+  "max_ride_band_width_m": 1000.0,
   "place_prediction_min_length": 1,
   "place_prediction_delay_seconds": 0.4,
   "standard_cost_factor": 1.0,
   "cost_strength_levels": [
     {
       "value": 0.0,
-      "label": "無効",
+      "label": "含めない",
       "color": null
     },
     {
       "value": 0.5,
-      "label": "50%",
+      "label": "弱め",
       "color": "#94a3b8"
     },
     {
       "value": 1.0,
-      "label": "100%",
+      "label": "標準",
       "color": null
     },
     {
       "value": 1.5,
-      "label": "150%",
-      "color": "#ea580c"
+      "label": "強め",
+      "color": "#c2410c"
     },
     {
       "value": 2.0,
-      "label": "200%",
-      "color": "#ea580c"
+      "label": "とても強め",
+      "color": "#c2410c"
     }
   ],
   "cost_multiplier_levels": [
     {
       "value": 0.5,
-      "label": "50%",
-      "color": "#16a34a"
+      "label": "軽く見る",
+      "color": "#15803d"
     },
     {
       "value": 1.0,
-      "label": "100%",
+      "label": "標準",
       "color": null
     },
     {
       "value": 2.0,
-      "label": "200%",
-      "color": "#ea580c"
+      "label": "重く見る",
+      "color": "#c2410c"
     }
   ],
-  "disabled_label": "無効",
+  "disabled_label": "含めない",
   "min_assumed_speed_kmh": 5.0,
   "max_assumed_speed_kmh": 60.0,
   "job_wait_seconds": 10,
   "cruise_speed_label": "平地・無風で巡航する速さ",
-  "travel_model_wording": "所要時間は、区間ごとの坂・風・気温・標高・路面に合わせて速度を変えて計算します。",
-  "duration_estimate_wording": "走る時間に、信号などで止まる時間と曲がる時間を足した見積もりです。",
-  "candidate_order_wording": "所要時間と難所の和が小さい順[周回は1kmあたりの和が小さい順]",
-  "penalty_wording": "平地を走るより余分に踏む力と、避けたい道を通る道のりを、時間に直したもの",
-  "cost_wording": "所要時間と難所の和",
+  "travel_model_wording": "坂や風の分は所要時間で見込みます。",
   "avoidance_multiplier_wording": "所要時間に掛けて費用にする倍率",
   "missing_travel_data_heading": "道のりはデータが欠けていて、代わりの値で計算しています",
-  "missing_travel_data_wording": "データが欠けた所は、次の値で計算しています。\n・坂を測れない所[標高が無いか乱れている]: 地域の道の坂の分布どおりの坂\n・信号などの止まる所の数や、周りの建物・林の様子が分からない区間: 地域の平均の値\n・標高の無い区間の空気の濃さ: 海面の高さのもの",
-  "lens_quantity_label": "1kmあたりの難所",
+  "missing_travel_data_wording": "坂・止まる所・周りの様子が分からない所は、地域の平均的な値で計算しています。",
+  "lens_quantity_label": "1kmあたりの負荷",
   "lens_unit": "秒/km",
   "client_tuning": {
-    "landcover.ring_outer_m": null,
     "speed.max_descent_kmh": null,
     "search.distance_tolerance_ratio": null,
     "splice.min_stretch_km": null

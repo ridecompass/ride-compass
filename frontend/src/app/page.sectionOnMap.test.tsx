@@ -1,7 +1,7 @@
 /**
- * `app/page.tsx`——トップページのうち、選んだ区間を地図で見ること。
+ * `app/page.tsx`——トップページのうち、選んだ区間を地図に表示こと。
  *
- * 見ること: 区間を選んでも（地図の線で押しても、グラフで選んでも）地図は動かず、区間の詳しくの「区間を地図で見る」を押したときだけ
+ * 見ること: 区間を選んでも（地図の線で押しても、グラフで選んでも）地図は動かず、区間の詳しくの「区間を地図に表示」を押したときだけ
  * その区間へ寄せること。区間が地図の見えている所の外にある間だけ、そのボタンが外にあることを知らせること。
  *
  * ここで見ないもの: 走行中に寄せるときに追うのを休むことは`app/page.rideControl.test.tsx`、区間の小窓の中身は
@@ -15,9 +15,10 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  FAR_VIEW,
   HERE,
   LOOP_CONDITIONS,
-  candidateTabs,
+  candidateCards,
   clickMap,
   clickSegment,
   generate,
@@ -44,12 +45,13 @@ const EASTWARD = route("eastward", {
 
 const showOnMap = () => screen.getByRole("button", { name: translate("route.segment.showOnMap") });
 
-describe("選んだ区間を地図で見る", () => {
-  it("区間を地図の線で押してもグラフで選んでも地図は動かず、「区間を地図で見る」を押したときだけその区間へ寄せる", async () => {
+describe("選んだ区間を地図に表示", () => {
+  it("区間を地図の線で押してもグラフで選んでも地図は動かず、「区間を地図に表示」を押したときだけその区間へ寄せる", async () => {
     const { user } = renderHome();
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     const fitsBefore = mapOnScreen().fits().length;
 
     const [, second] = mapOnScreen().sourceFeatures("route-segments");
@@ -61,12 +63,12 @@ describe("選んだ区間を地図で見る", () => {
         [139.71, 35.7],
         [139.72, 35.7],
       ],
-      maxZoom: 16,
+      maxZoom: 14,
     });
 
     // 何も無い所を押して選びを外し、グラフで選び直す。グラフで選んでも地図は動かず、地図にその区間の小窓が出る。
     clickMap(HERE);
-    fireEvent.keyDown(screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) }), {
+    fireEvent.keyDown(screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }), {
       key: "Home",
     });
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1);
@@ -77,15 +79,15 @@ describe("選んだ区間を地図で見る", () => {
         [139.7, 35.7],
         [139.71, 35.7],
       ],
-      maxZoom: 16,
+      maxZoom: 14,
     });
   });
 
-  it("選んだ区間が地図の見えている所の外にある間だけ、「区間を地図で見る」が外にあることを知らせる", async () => {
+  it("選んだ区間が地図の見えている所の外にある間だけ、「区間を地図に表示」が外にあることを知らせる", async () => {
     const { user } = renderHome();
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
-    await waitFor(() => expect(candidateTabs()).toHaveLength(1));
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
     act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.73, north: 35.71 }, 14));
 
     const [, second] = mapOnScreen().sourceFeatures("route-segments");

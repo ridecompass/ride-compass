@@ -1,10 +1,14 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import LegendCheckboxList from "@/features/map/LegendCheckboxList/LegendCheckboxList";
 import LegendRow from "@/features/map/LegendCheckboxList/LegendRow";
 import { cn } from "@/lib/cn";
+import { List } from "@/components/ui/List/List";
 import { badgeVariants } from "@/components/ui/Badge/Badge";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
 import {
   hazardBadgeParts,
@@ -66,24 +70,25 @@ function renderSwatch(entry: LegendEntry) {
   );
 }
 
-// 「不明・他」等の受け皿は他の項目と同列の判定値ではないため区切る。
-const FALLBACK_ROW_CLASS = "mt-1 border-t border-dashed border-[var(--color-border)] pt-1";
+// 「不明・他」等の受け皿は他の項目と同列の判定値ではないため、上の行との間の線を破線にして見分ける。
+const FALLBACK_ROW_CLASS = "border-dashed";
 
-/** ▶の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
+/** ▾の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
 export default function LegendDetails({
   axes,
   onEntryToggle,
   onAxisSetHidden,
+  onZoomToShow,
 }: {
   axes: readonly LegendFilterSummaryAxis[];
+  /** 今の拡大率では地図に描かない間だけ渡す。絞り込みのチェックを、押すとこれで地図を拡大する拡大の印にする。 */
+  onZoomToShow?: () => void;
   onEntryToggle: (axisId: string, key: string) => void;
   onAxisSetHidden: (axisId: string, hiddenKeys: string[]) => void;
 }) {
+  const t = useTranslations("map.legend");
   return (
-    <div
-      className="flex flex-col gap-2"
-      data-usage="チェックを外した段階は地図から隠れます。見出しのチェックで、その全部をまとめて切り替えます。"
-    >
+    <div className="flex flex-col gap-2" data-usage={t("detailsUsage")}>
       {axes.map(({ axisId, ...axis }, axisIndex) => (
         <div key={axisId ?? axisIndex} className="flex flex-col gap-1">
           {axisId ? (
@@ -95,35 +100,27 @@ export default function LegendDetails({
               heading={axis.label}
               rowFallbackClassName={FALLBACK_ROW_CLASS}
               renderSwatch={renderSwatch}
+              onZoomToShow={onZoomToShow}
             />
           ) : (
             <>
-              {axis.label && (
-                <div className="text-[length:var(--font-size-xs)] font-bold text-[var(--color-neutral)]">
-                  {axis.label}
-                </div>
-              )}
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {axis.label && <div className="text-caption font-bold text-muted">{axis.label}</div>}
+              <List textRows>
                 {axis.legend.map((entry) => {
                   const hidden = axis.hiddenKeys.includes(entry.key);
                   return (
                     <li key={entry.key} className={cn(entry.isFallback && FALLBACK_ROW_CLASS)}>
                       <LegendRow entry={entry}>
-                        <div
-                          className={cn(
-                            "flex items-center gap-1.5 text-[length:var(--font-size-sm)]",
-                            hidden && "opacity-50",
-                          )}
-                        >
+                        <div className={cn("text-caption flex items-center gap-1.5", hidden && "opacity-50")}>
                           {renderSwatch(entry)}
-                          <span className="min-w-0 flex-1">{entry.label}</span>
-                          {hidden && <span className={badgeVariants({ variant: "outline" })}>非表示</span>}
+                          <ShortLabel className="min-w-0 flex-1" label={entry.label} short={entry.shortLabel} />
+                          {hidden && <span className={badgeVariants({ variant: "outline" })}>{t("hidden")}</span>}
                         </div>
                       </LegendRow>
                     </li>
                   );
                 })}
-              </ul>
+              </List>
             </>
           )}
         </div>

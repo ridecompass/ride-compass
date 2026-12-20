@@ -1,15 +1,13 @@
 import { TurnArrow, turnLabel } from "@/components/TurnArrow/TurnArrow";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
-import { Button } from "@/components/ui/Button/Button";
+import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { GoalFlagIcon, OffRouteIcon } from "@/components/ui/icons/icons";
-import { DarkScreenIcon, VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
+import { DarkScreenIcon, FootpathIcon, VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
 import { formatAlongDistance } from "@/lib/geoDistance";
 import { useTranslations } from "next-intl";
+import { useEscapeToClose } from "@/components/ui/windowLayers";
 
 import type { UpcomingTurn } from "../nextTurn";
-
-// 黒の地に置く文字と縁の暗い灰色。光る所を小さくしたまま、ちらっと見て読める明るさにする。
-const DIM = "text-[#666] border-[#444]";
 
 /** 音声案内を入れている間、地図の右の列に置く、黒の画面へ入るボタン。 */
 export function RideDarkScreenButton({ onEnter }: { onEnter: () => void }) {
@@ -17,6 +15,7 @@ export function RideDarkScreenButton({ onEnter }: { onEnter: () => void }) {
   return (
     <Button variant="mapCtrl" size="mapCtrl" onClick={onEnter} aria-label={t("label")} usage={t("enterUsage")}>
       <DarkScreenIcon />
+      <MapCtrlLabel>{t("label")}</MapCtrlLabel>
     </Button>
   );
 }
@@ -46,12 +45,13 @@ export default function RideDarkScreen({
   onExit,
 }: RideDarkScreenProps) {
   const t = useTranslations("ride");
+  useEscapeToClose(true, onExit);
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={t("darkScreen.label")}
-      className="fixed inset-0 z-[var(--z-ride-dark)] bg-black"
+      className="fixed inset-0 z-(--z-ride-dark) bg-black"
     >
       <Button
         variant="ghost"
@@ -59,26 +59,31 @@ export default function RideDarkScreen({
         onClick={onExit}
         aria-label={t("darkScreen.exit")}
         usage={t("darkScreen.exitUsage")}
-        className="absolute inset-0 rounded-none border-0 bg-black hover:enabled:bg-black"
+        className="absolute inset-0 border-0 bg-black hover:enabled:bg-black rounded-none"
       />
-      <div className={`pointer-events-none relative flex h-full flex-col items-center justify-center gap-4 ${DIM}`}>
+      <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-4 text-white/40">
         {offRoute ? (
           <>
             <OffRouteIcon size={120} />
-            <p className="px-4 text-center text-[2rem] leading-tight font-bold">{t("offRoute")}</p>
+            <p className="text-glance px-4 text-center leading-tight font-bold">{t("offRoute")}</p>
           </>
         ) : turn !== null ? (
           <>
             <TurnArrow shape={turn.shape} size={120} />
-            <p className="text-[2.75rem] leading-none font-bold tabular-nums">
+            <p className="text-glance-lg tabular-nums leading-none font-bold">
               {formatAlongDistance(turn.distanceM)} {turnLabel(turn.direction)}
             </p>
+            {turn.onFoot && (
+              <span role="img" aria-label={t("onFoot")}>
+                <FootpathIcon size={64} />
+              </span>
+            )}
           </>
         ) : (
           remainingKm !== null && (
             <>
               <GoalFlagIcon size={120} />
-              <p className="text-[2.75rem] leading-none font-bold tabular-nums">
+              <p className="text-glance-lg tabular-nums leading-none font-bold">
                 {t("darkScreen.remaining", { distance: formatAlongDistance(remainingKm * 1000) })}
               </p>
             </>
@@ -91,7 +96,7 @@ export default function RideDarkScreen({
           aria-label={t("voice.label")}
           aria-pressed={voiceOn}
           usage={t("darkScreen.voiceUsage")}
-          className={`pointer-events-auto mt-12 gap-2 rounded-full border-2 bg-black px-7 py-3.5 text-[1.375rem] font-bold hover:enabled:bg-black hover:enabled:text-[#666] ${DIM}`}
+          className="pointer-events-auto mt-12 gap-2 border-2 px-7 py-3.5 text-title bg-black hover:enabled:bg-black text-white/40 border-white/27 hover:enabled:text-white/40 rounded-full font-bold"
         >
           {voiceOn ? <VoiceOnIcon size={24} /> : <VoiceOffIcon size={24} />}
           {t("darkScreen.voiceState", { on: String(voiceOn) })}

@@ -5,8 +5,10 @@ import { useMemo } from "react";
 import {
   buildSplicedShape,
   routeShape,
+  splicedSegments as composeSplicedSegments,
   stretchCoordinateRange,
   type SplicedRouteShape,
+  type SplicedSegment,
   type StretchAlternative,
 } from "@/features/route/routeSplice";
 import { stretchAlternativeGroups } from "@/features/route/stretchAlternatives";
@@ -48,18 +50,31 @@ export function useSpliceOptions(
         : NO_OPTIONS,
     [splicedShape, candidateShapes, editingRouteId, minStretchKm],
   );
-  // 地図の帯は相手側の形（適用した道はいまの経路の一部なので出ない）。
+  // 地図の帯は相手側の形（適用した道はいまの経路の一部なので出ない）。`replaced`は、その帯へ入れ替えると外れる、いまの組み合わせの区間。
   const spliceStretchFeatures = useMemo(
     () =>
       spliceOptions.flatMap((option, index) => {
         const target = candidateShapes.get(option.candidateId);
-        if (!target) return [];
+        if (!target || !splicedShape) return [];
         const range = stretchCoordinateRange(target.edgePointOffsets, option.targetStretch);
         const coordinates = target.coordinates.slice(range.start, range.end + 1);
         if (coordinates.length < 2) return [];
-        return [{ index, coordinates }];
+        const own = stretchCoordinateRange(splicedShape.edgePointOffsets, option.stretch);
+        const replaced = splicedShape.coordinates.slice(own.start, own.end + 1);
+        return [{ index, coordinates, replaced }];
       }),
-    [spliceOptions, candidateShapes],
+    [spliceOptions, candidateShapes, splicedShape],
   );
-  return { splicedShape, spliceOptions, spliceStretchFeatures };
+  // 作っている途中のルートを、継いだ候補の区間の並びにする（区間ごとの値は候補にしか無い）。
+  const splicedSegments = useMemo((): SplicedSegment[] | null => {
+    if (editingRouteId === null) return null;
+    const byId = new Map(routes.map((route) => [route.id, route]));
+    return composeSplicedSegments(
+      editingRouteId,
+      appliedAlternatives,
+      (id) => candidateShapes.get(id),
+      (id) => byId.get(id),
+    );
+  }, [routes, editingRouteId, appliedAlternatives, candidateShapes]);
+  return { splicedShape, spliceOptions, spliceStretchFeatures, splicedSegments };
 }

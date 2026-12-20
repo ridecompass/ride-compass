@@ -1,108 +1,103 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useChosenSheetHeight } from "@/components/BottomSheet/BottomSheet";
+import { useTranslations } from "next-intl";
+import { useCallback, useState } from "react";
+import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
+import type { SpliceSessionView } from "@/features/route/useSpliceSession";
 import type { RouteOutcomeKind } from "@/features/route/useRouteGeneration";
 
 /** 区分の中に置いても、押して区分の操作に数えない部品に付ける印（`touchPanel`が見る）。 */
 export const PANEL_NEUTRAL_ATTRIBUTE = "data-panel-neutral";
 
-const GENERATE_OPEN_STORAGE_KEY = "ridecompass:generate-open";
-const OUTCOME_OPEN_STORAGE_KEY = "ridecompass:outcome-open";
+const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-open";
 
-export type MobileSheet = "routeSettings" | "routeOutcome" | null;
-/** パネルの区分（モバイルはシート、デスクトップは左のパネルの区分）。 */
-export type Panel = Exclude<MobileSheet, null>;
+/** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
+export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 「ルート設定」の条件タブは地点、編集中は乗り換える区間、ほかは押した物を開く（走行中も同じ）。
+ * 区間の入れ替えの編集中は、パネルを出している間だけ乗り換える区間を選び、出していない間はルートの線を受けない。ほかは開く
+ * （走行中も同じ）。
  */
-export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
-  if (editing) return "splice";
-  return panel === "routeSettings" && settingsTab === "generate" ? "points" : "open";
+export function mapTapModeOf(panel: Panel | null, editing: boolean): MapTapMode {
+  if (editing) return panel === null ? "none" : "splice";
+  return "open";
 }
 
 /**
- * 画面の枠: デスクトップの区分とモバイルのシートの開閉・シートの高さ・地図で効いているパネル・まだ見ていない結果。
- * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。
+ * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル。
+ * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。`splicePanel` は区間の入れ替えの面（入れ替えていなければ null）。
  */
-export function usePagePanels({ navigating, isMobile }: { navigating: boolean; isMobile: boolean }) {
-  // 生成の結果が出て、まだ「ルート結果」を開いていない（モバイルのタブの合図）。失敗と候補0件は形を変えて見分けられるようにする。
-  const [unseenOutcome, setUnseenOutcome] = useState<RouteOutcomeKind | null>(null);
-  // デスクトップの区分の開閉（モバイルはシートの開閉がこれに当たる）。
-  const [generateOpen, setGenerateOpen] = useStoredState(GENERATE_OPEN_STORAGE_KEY, "ルート設定の開閉", true);
-  const [outcomeOpen, setOutcomeOpen] = useStoredState(OUTCOME_OPEN_STORAGE_KEY, "ルート結果の開閉", true);
+export function usePagePanels({
+  navigating,
+  isMobile,
+  hasRoutes,
+  splicePanel,
+}: {
+  navigating: boolean;
+  isMobile: boolean;
+  hasRoutes: boolean;
+  splicePanel: SpliceSessionView["panel"];
+}) {
+  const t = useTranslations("route");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  // デスクトップで2つの区分を開いているとき、地図で効く区分（最後に触った区分。結果が届いたら「ルート結果」）。
-  const [lastTouchedPanel, setLastTouchedPanel] = useState<Panel>("routeSettings");
-  // モバイルで開いている下部シート（1つだけ。無ければ地図だけ）。
-  const [mobileSheet, setMobileSheet] = useState<MobileSheet>(null);
-  const [chosenSheetHeightVh, chooseSheetHeight] = useChosenSheetHeight();
-  // 走行中に帯の「ルート」でパネルを出しているか（デスクトップ。モバイルはシートを開いていること）。
+  // 走る前に地図で効く区分。幅によらず1つで、モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。候補が出たら「ルートの候補」。
+  const [chosenPanel, setChosenPanel] = useState<Panel>("routeSettings");
+  // モバイルの板の段は最後に使ったものを覚え、開き直したときもその段で出す。
+  const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
+    SHEET_LEVEL_STORAGE_KEY,
+    t("panels.stored.sheetLevel"),
+    "open",
+  );
+  // 走行中に帯の「ルート」で出すパネルの区分と板の段は、走り始める前のものと別に持つ（走り終えたら、走り始めたときの区分と段へ戻る）。
+  const [ridePanel, setRidePanel] = useState<Panel>("routeOutcome");
+  const [rideLevel, setRideLevel] = useState<SheetLevel>("open");
+  // 走行中に帯の「ルート」でパネルを出しているか。走り始めと止めたときに閉じる。
   const [ridePanelOpen, setRidePanelOpen] = useState(false);
-  // 走り始めたときの作業台（モバイルで開いていたシート）。走り始めたらシートを閉じて覚え、止めたら（どの止まり方でも）戻す。
-  const [workbenchBeforeRide, setWorkbenchBeforeRide] = useState<{ sheet: MobileSheet } | null>(null);
-  if (navigating && workbenchBeforeRide === null) {
-    setWorkbenchBeforeRide({ sheet: mobileSheet });
-    setMobileSheet(null);
-    setRidePanelOpen(false);
-  } else if (!navigating && workbenchBeforeRide !== null) {
-    setMobileSheet(workbenchBeforeRide.sheet);
-    setWorkbenchBeforeRide(null);
+  const [wasNavigating, setWasNavigating] = useState(navigating);
+  if (navigating !== wasNavigating) {
+    setWasNavigating(navigating);
     setRidePanelOpen(false);
   }
+  const choosePanel = navigating ? setRidePanel : setChosenPanel;
+  const setSheetLevel = navigating ? setRideLevel : setChosenLevel;
+  const sheetLevel = navigating ? rideLevel : chosenLevel;
+  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補を選んでいても「ルート設定」を効かせる。
+  const shownPanel: Panel = hasRoutes ? (navigating ? ridePanel : chosenPanel) : "routeSettings";
 
-  // 結果は生成を待つ間にシートを閉じ・切り替えたあとで届くので、どのシートから移るかは届いた時点の値で決める。
-  const mobileSheetRef = useRef(mobileSheet);
-  useEffect(() => {
-    mobileSheetRef.current = mobileSheet;
-  }, [mobileSheet]);
+  // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔で開いて見せる。
+  const showOutcome = useCallback(() => {
+    choosePanel("routeOutcome");
+    setSheetLevel("open");
+  }, [choosePanel, setSheetLevel]);
 
-  // 生成と乗り換えの結果（候補も失敗も）は「ルート結果」でしか中身が見えないので知らせる。デスクトップは区分を開き、
-  // モバイルはタブのドットで知らせる。ただしモバイルで「ルート設定」のシートを開いたまま候補が出たら、候補と全消去を
-  // 並べた「ルート結果」のシートへ移る（開いて見せたので点は点けない）。候補0件と失敗は窓で知らせるので、シートは移らない。
+  // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では効く区分を変えない（「生成」を
+  // 押した「ルート設定」が効いたまま、直す条件を見せて地図で地点を置き直せる）。
   const notifyRouteOutcome = useCallback(
     (outcome: RouteOutcomeKind) => {
-      setOutcomeOpen(true);
-      setLastTouchedPanel("routeOutcome");
-      if (outcome === "fresh" && mobileSheetRef.current === "routeSettings") {
-        setMobileSheet("routeOutcome");
-        setUnseenOutcome(null);
-        return;
-      }
-      setUnseenOutcome(outcome);
+      if (outcome === "fresh") showOutcome();
     },
-    [setOutcomeOpen],
+    [showOutcome],
   );
 
-  // パネルを出しているか。走行モードの間は、帯の「ルート」で開いている間だけ（モバイルはシートを開いている間）。
-  const panelsShown = !navigating || (isMobile ? mobileSheet !== null : ridePanelOpen);
-  // 地図で効いているパネル（いつも1つ）。モバイルは開いているシート。デスクトップは出していて畳んでいない左のパネルの、
-  // 開いている区分で、2つとも開いていれば最後に触った区分（畳むと区分の開閉は保ったまま中身が見えなくなる）。走行中に
-  // 帯の「ルート」で出したパネルは畳めない。
+  // パネルを出しているか。走行モードの間は、帯の「ルート」で開いている間だけ。
+  const panelsShown = !navigating || ridePanelOpen;
+  // 地図で効いているパネル（いつも1つ）。モバイルは板を出している間、デスクトップは左の列を出していて畳んでいない間だけ効く。
+  // 走行中に帯の「ルート」で出した列は畳めない。
   const desktopPanels = !isMobile && panelsShown && (navigating || !sidebarCollapsed);
-  const activePanel: Panel | null = isMobile
-    ? mobileSheet
-    : !desktopPanels
-      ? null
-      : generateOpen && outcomeOpen
-        ? lastTouchedPanel
-        : generateOpen
-          ? "routeSettings"
-          : outcomeOpen
-            ? "routeOutcome"
-            : null;
+  const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
+  // 地図にルート設定の印（地点のピン・走りたい所の帯）を出すか。ルート設定を出している間で、畳んでも出す（設定しながら地図を
+  // 広げても、置いた所が見える）。候補を見ている間と、走行中にパネルを閉じている間は出さない。
+  const routeMarksShown = panelsShown && shownPanel === "routeSettings";
   // 区分の中を押す・中へ移ると、その区分が地図で効く。効いているかは包む要素の印で見せ、区分のクラスは変えない（変えると中の
   // 部品の見た目の見分けが、押すたびに変わる）。
   // 区分の中に置いても区分の操作に数えない部品（`PANEL_NEUTRAL_ATTRIBUTE`。パネル全体を畳む✕等）は、効いている区分を移さない
   // （移すと、前の区分で地図に出した選択を外してしまう）。
   const touch = (panel: Panel) => (event: { target: EventTarget }) => {
     if (event.target instanceof Element && event.target.closest(`[${PANEL_NEUTRAL_ATTRIBUTE}]`)) return;
-    setLastTouchedPanel(panel);
+    choosePanel(panel);
   };
   const touchPanel = (panel: Panel) => ({
     className: "group/panel",
@@ -111,68 +106,36 @@ export function usePagePanels({ navigating, isMobile }: { navigating: boolean; i
     onFocusCapture: touch(panel),
   });
 
-  // モバイルのタブ。同じタブをもう一度押したら閉じる。
-  const toggleMobileSheet = (sheet: Panel) => {
-    setMobileSheet((prev) => (prev === sheet ? null : sheet));
-    // 「ルート結果」タブを開いたら、新着結果の合図は役目を終える。
-    if (sheet === "routeOutcome") setUnseenOutcome(null);
-  };
-
-  // 走りの帯の「ルート」。走行モードのまま、モバイルは「ルート結果」のシート（タブで「ルート設定」へ移れる）、デスクトップは
-  // 左のパネルを出し入れする。
+  // 走りの帯の「ルート」。走行モードのまま、パネルを出し入れする。出すときは「ルートの候補」を効かせる。
   const toggleRidePanel = () => {
-    if (!isMobile) {
-      setRidePanelOpen((open) => !open);
-      return;
-    }
-    if (mobileSheet !== null) {
-      setMobileSheet(null);
-      return;
-    }
-    setMobileSheet("routeOutcome");
-    setUnseenOutcome(null);
+    if (!ridePanelOpen) showOutcome();
+    setRidePanelOpen((open) => !open);
   };
 
-  // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中のデスクトップは帯の
-  // 「ルート」で出す左のパネルを出す。
+  // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
+  // パネルを出す。
   const showRouteSettings = () => {
-    if (isMobile) {
-      setMobileSheet("routeSettings");
-      return;
-    }
-    setGenerateOpen(true);
-    setLastTouchedPanel("routeSettings");
+    choosePanel("routeSettings");
+    setSheetLevel("open");
     setSidebarCollapsed(false);
     if (navigating) setRidePanelOpen(true);
   };
 
-  // 2枚のシートが共有する開閉と高さ。
-  const sharedSheetProps = {
-    onClose: () => setMobileSheet(null),
-    chosenHeightVh: chosenSheetHeightVh,
-    onHeightChoose: chooseSheetHeight,
-  };
-
   return {
-    unseenOutcome,
     notifyRouteOutcome,
-    generateOpen,
-    setGenerateOpen,
-    outcomeOpen,
-    setOutcomeOpen,
     sidebarCollapsed,
     toggleSidebar: () => setSidebarCollapsed((v) => !v),
-    mobileSheet,
-    toggleMobileSheet,
+    shownPanel,
+    choosePanel,
+    sheetLevel,
+    setSheetLevel,
     toggleRidePanel,
     showRouteSettings,
-    sharedSheetProps,
     panelsShown,
     desktopPanels,
-    // 「ルート設定」が画面に見えているか（モバイルはそのシートを開いている、デスクトップは出していて畳んでいない左のパネルで
-    // その区分を開いている）。地図で効いている区分（`activePanel`）と違い、もう一方の区分を触っても変わらない。
-    routeSettingsShown: isMobile ? mobileSheet === "routeSettings" : desktopPanels && generateOpen,
+    spliceScreen: isMobile && panelsShown ? splicePanel : null,
     activePanel,
+    routeMarksShown,
     touchPanel,
   };
 }

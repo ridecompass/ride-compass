@@ -1,20 +1,23 @@
 import type { Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 
 declare global {
   interface Window {
     __liveMap(): import("maplibre-gl").Map;
-    __liveScene(): import("@/features/map/scene/mapScene").MapScene;
+    __liveMapProps(): {
+      scene: import("@/features/map/scene/mapScene").MapScene;
+    };
   }
 }
 
-/** 本体の地図の要素。左下の俯瞰図（MapOverview.tsx）も MapLibre の地図で、DOM では本体より前に並ぶので、その中のものを除く。 */
-export const MAIN_MAP = '.maplibregl-map:not([aria-label="俯瞰図"] *)';
+/** 本体の地図の要素。左下の全体図（MapOverview.tsx）も MapLibre の地図で、DOM では本体より前に並ぶので、その中のものを除く。 */
+export const MAIN_MAP = `.maplibregl-map:not([aria-label="${translate("map.overview.name")}"] *)`;
 /** 本体の地図の描画面。 */
 export const MAIN_MAP_CANVAS = `${MAIN_MAP} canvas.maplibregl-canvas`;
 
 /**
- * 地図のインスタンスと、地図に載っているべきものの宣言（scene）を、描画しているReactの部品の参照（useRef）から探す関数を
+ * 地図のインスタンスと、地図の部品のいまのprops（地図に載っているべきものの宣言（scene））を、描画しているReactの部品の参照（useRef）から探す関数を
  * ページへ入れる。アプリは地図を外へ公開していないので、テストのために入口を足さず、Reactが要素へ付ける内部の印
  * （`__reactFiber$`）から祖先の部品のフックを辿る。Reactの内部の形が変わると見つからず、そのときは例外で止まる（黙って空を返さない）。
  */
@@ -37,9 +40,9 @@ function defineMapFinder(mainMap: string): void {
   };
   window.__liveMap = () =>
     findRef("地図のインスタンス", (current) => typeof current.queryRenderedFeatures === "function") as never;
-  // 地図の部品は、いまのpropsの参照（MapView.tsx: latest）に scene を持つ。
-  window.__liveScene = () =>
-    findRef("地図の scene", (current) => Array.isArray((current.scene as { layers?: unknown })?.layers)).scene as never;
+  // 地図の部品は、いまのpropsの参照（src/features/map/MapView/MapView.tsx: latest）に scene を持つ。
+  window.__liveMapProps = () =>
+    findRef("地図の部品のprops", (current) => Array.isArray((current.scene as { layers?: unknown })?.layers)) as never;
 }
 
 /** `page.addInitScript(installMapFinder)`で入れる。ページへは関数の文だけが渡るので、本体の地図の選び方を文に埋めて渡す。 */
@@ -56,7 +59,7 @@ async function pressPoint(
 ): Promise<{ point: { x: number; y: number } } | { error: string }> {
   return page.evaluate((wanted) => {
     const map = window.__liveMap();
-    const layers = window.__liveScene().layers;
+    const layers = window.__liveMapProps().scene.layers;
     let carrying: typeof layers;
     if ("target" in wanted) {
       const targets = [...new Set(layers.flatMap((layer) => layer.hitTargets))];
@@ -78,6 +81,8 @@ async function pressPoint(
     const canvas = map.getCanvas();
     const box = canvas.getBoundingClientRect();
     const features = map.queryRenderedFeatures({ layers: [...own] });
+    // 押せなかった点ごとの理由（押せる点が無いときに出す）。
+    const misses: string[] = [];
     for (const feature of features) {
       const geometry = feature.geometry;
       const vertices: number[][] =
@@ -88,26 +93,46 @@ async function pressPoint(
             : geometry.type === "MultiLineString"
               ? geometry.coordinates.flat()
               : [];
-      // 線の端は別の道と接するので、真ん中の頂点から外へ向かって試す。
-      const middle = Math.floor(vertices.length / 2);
-      const order = vertices.map((_, i) => middle + (i % 2 === 0 ? i / 2 : -(i + 1) / 2));
+      // 寄せると頂点が画面の外へ出て、残る所も印に覆われうるので、辺を4つに分けた点も線の上の点として試す（道のりの順に並べる）。
+      const along = vertices.flatMap((vertex, i) =>
+        i === 0
+          ? [vertex]
+          : [1, 2, 3]
+              .map((quarter) =>
+                [0, 1].map((axis) => vertices[i - 1][axis] + ((vertex[axis] - vertices[i - 1][axis]) * quarter) / 4),
+              )
+              .concat([vertex]),
+      );
+      // 線の端は別の道と接するので、真ん中の点から外へ向かって試す。
+      const middle = Math.floor(along.length / 2);
+      const order = along.map((_, i) => middle + (i % 2 === 0 ? i / 2 : -(i + 1) / 2));
       for (const index of order) {
-        const vertex = vertices[index];
+        const vertex = along[index];
         if (!vertex) continue;
         const { x, y } = map.project([vertex[0], vertex[1]]);
         const client = { x: box.left + x, y: box.top + y };
-        if (client.x < 0 || client.y < 0 || client.x >= window.innerWidth || client.y >= window.innerHeight) continue;
-        if (document.elementFromPoint(client.x, client.y) !== canvas) continue;
+        const at = `(${Math.round(client.x)},${Math.round(client.y)})`;
+        if (client.x < 0 || client.y < 0 || client.x >= window.innerWidth || client.y >= window.innerHeight) {
+          misses.push(`${at} 画面の外`);
+          continue;
+        }
+        const cover = document.elementFromPoint(client.x, client.y);
+        if (cover !== canvas) {
+          const name = cover?.getAttribute("aria-label") ?? cover?.textContent?.slice(0, 20) ?? "";
+          misses.push(`${at} ${cover?.tagName.toLowerCase() ?? "何も無い"}「${name}」に覆われる`);
+          continue;
+        }
         const top =
           interactive.length === 0 ? undefined : map.queryRenderedFeatures([x, y], { layers: interactive })[0];
         if ("target" in wanted ? top && own.has(top.layer.id) : top === undefined) return { point: client };
+        misses.push(`${at} 一番上は ${top?.layer.id ?? "押せる地物が無い"}`);
       }
     }
     return {
       error:
         features.length === 0
           ? "画面に描かれていない（位置・倍率を変える）"
-          : `描かれた ${features.length} 件のどれも、地図の見えている所で押せる所に無い（位置・倍率を変える）`,
+          : `描かれた ${features.length} 件のどれも、地図の見えている所で押せる所に無い（位置・倍率を変える）: ${misses.slice(0, 6).join(" / ")}`,
     };
   }, wanted);
 }

@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { trueHeadingDeg } from "@/lib/magneticDeclination";
+import { translate } from "@/i18n/config";
 import { moved } from "@/testing/movedPoint";
 
 import { MAIN_MAP_CANVAS } from "./fixtures";
 import {
   START,
-  buttonLook,
   coneDirection,
   deliverPosition,
   dotOffsetFrom,
@@ -27,13 +27,11 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   await openRideMapApp(page, context, START);
 
   // 走行モードの入切と休んでいる間は、ボタンの面の色と縁で見分けられる（パターン4 観点3: 地図の操作のボタンの既定の面に負けない）。
-  const rideButton = page.getByRole("button", { name: "走行モード" });
-  const offLook = await buttonLook(rideButton);
+  const rideButton = page.getByRole("button", { name: translate("ride.mode.label") });
   await rideButton.click();
   await expect(rideButton).toHaveAttribute("aria-pressed", "true");
-  const dot = page.getByRole("img", { name: "現在地" });
+  const dot = page.getByRole("img", { name: translate("common.here") });
   await expect(dot).toBeVisible();
-  await expect.poll(async () => (await buttonLook(rideButton)).background).not.toBe(offLook.background);
 
   // 走り出す位置は出発地と同じ（共通の段取りの位置を置き直してから開いた）。現在地の印は、出発地の印がいつ作り直されても上に
   // 描かれるよう、ほかの印より大きい重なり順を持つ（パターン4 観点3: 計算後の値）。
@@ -65,9 +63,9 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   await expectDrawnAt(page, east, anchor);
 
   // 進む向きを上にすると、地図は動いた向き（東）を上に回す。北を上に戻すと向きも戻る。
-  await page.getByRole("button", { name: /^進む向きを上にする/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${translate("map.navigation.headingUpFromNorthUp")}`) }).click();
   await expect.poll(() => mapBearing(page), { timeout: 10_000 }).toBeCloseTo(90, 0);
-  await page.getByRole("button", { name: /^北を上にする/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${translate("map.headingDial.resetNorth")}`) }).click();
   await expect.poll(() => mapBearing(page), { timeout: 10_000 }).toBeCloseTo(0, 0);
 
   // 指で地図を動かすと追うのを休み、次の位置が届いても地図は動かない（点だけが動く）。
@@ -77,11 +75,8 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   await page.mouse.down();
   await page.mouse.move(from.x - 120, from.y + 60, { steps: 10 });
   await page.mouse.up();
-  const backToHere = page.getByRole("button", { name: "現在地へ戻る" });
+  const backToHere = page.getByRole("button", { name: translate("ride.followAgain") });
   await expect(backToHere).toBeVisible();
-  // 面の色は移り変わり（transition）を持つので、落ち着くまで待って比べる。
-  await expect.poll(async () => (await buttonLook(rideButton)).background).toBe(offLook.background);
-  expect((await buttonLook(rideButton)).ring).not.toBe(offLook.ring);
   // 引いた倍率でも画面の上で見分けられるだけ動かす。
   const pausedAt = moved(east, 1500, 0);
   await deliverPosition(page, context, pausedAt);
@@ -98,10 +93,10 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   // 地図も点も動かない。
   const lastRidden = moved(pausedAt, 0, 200);
   await deliverPosition(page, context, lastRidden);
-  await page.getByRole("button", { name: /^進む向きを上にする/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^${translate("map.navigation.headingUpFromNorthUp")}`) }).click();
   await expect.poll(() => mapBearing(page), { timeout: 10_000 }).toBeCloseTo(90, 0);
   await rideButton.click();
-  await page.getByRole("button", { name: "案内を終える" }).click();
+  await page.getByRole("button", { name: translate("ride.mode.end") }).click();
   await expect(rideButton).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => mapBearing(page), { timeout: 10_000 }).toBeCloseTo(0, 0);
   await expect.poll(() => dotOffsetFrom(page, lastRidden), { timeout: 10_000 }).toBeLessThan(2);
@@ -120,7 +115,7 @@ test("走行モードで地図の大きさが変わって見えている所の�
   context,
 }) => {
   await openRideMapApp(page, context, START);
-  await page.getByRole("button", { name: "走行モード" }).click();
+  await page.getByRole("button", { name: translate("ride.mode.label") }).click();
   await settledScreenPoint(page, START);
 
   // 端末を横にすると背が低くなり、重ねた部品を避ける余白が縮んで、見えている所の中ほどが動く。

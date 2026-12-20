@@ -41,6 +41,7 @@ function parseLogLevel(line: string): LogLevelName | null {
 // プロセス内スナップショットのためポーリング不要）。
 export default function BackendLogsPanel() {
   const t = useTranslations("admin.logs");
+  const tDeveloper = useTranslations("admin.developer");
   const [contains, setContains] = useState("");
   const [minLevel, setMinLevel] = useState<LogLevelName | "">("WARNING");
   const [limit, setLimit] = useState(String(DEFAULT_LIMIT));
@@ -62,7 +63,7 @@ export default function BackendLogsPanel() {
   return (
     <Card className="flex flex-col gap-2">
       <div className={textVariants({ variant: "heading" })}>{t("title")}</div>
-      <p className={textVariants({ variant: "hint" })}>{t("hint")}</p>
+      <p className={textVariants({ variant: "hint" })}>{t("hint", { debugLog: tDeveloper("debugLog") })}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           value={minLevel}
@@ -102,13 +103,13 @@ export default function BackendLogsPanel() {
               まとめてクリップボードへコピーするボタンを用意する。 */}
           <div className="flex justify-end">
             <Button usage={null} variant="secondary" onClick={() => copy(lines.join("\n"))}>
-              <CopyIcon size={14} />
+              <CopyIcon />
               {copied ? t("copied") : t("copy")}
             </Button>
           </div>
           {/* ログ取得の失敗（error）とは原因も対処も別なので、同じ行へ混ぜない。 */}
           {copyError && <p className={textVariants({ variant: "error" })}>{copyError}</p>}
-          <div className="max-h-96 overflow-auto rounded-sm border border-[var(--color-border-muted)] bg-[var(--color-surface)] p-2">
+          <div className="max-h-96 overflow-auto p-2 rounded-sm border border-border bg-surface">
             {lines.map((line, i) => (
               <LogLine key={i} tone={logTone(levels[i])} data-level={levels[i]}>
                 {line}

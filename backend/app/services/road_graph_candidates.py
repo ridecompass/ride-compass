@@ -4,7 +4,7 @@
 - **標高・風は探索フェーズで読んだ材料の中にある。** 経路確定後に外部へ取りに行かない。
 """
 
-import asyncio
+import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -12,18 +12,20 @@ from typing import TypeVar, cast
 
 import numpy as np
 
+from app.services.generation_slots import run_step
 from app.domain.attributes import ElevationAttribute
 from app.domain.leg_costs import LegValues
 from app.domain.geo import compass_label
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
-from app.domain.road_network import elevation_attribute
+from app.domain.road_network import elevation_attribute, reference_notes_along
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
     COST_SECONDS_DECIMALS,
     PenaltyBreakdown,
-    RouteFacts,
     merge_penalty_breakdowns,
+    penalty_seconds_per_km,
+    EdgeFacts,
     EdgeSegment,
     EvaluatedRoute,
     RouteTurn,
@@ -31,7 +33,7 @@ from app.domain.route import (
     ROAD_BEARING_DEG_DECIMALS,
     aggregate_segments_into_bins,
     route_bin_slices,
-    steepest_signed_percent,
+    facts_of_edges,
     along_route_km,
     concat_edge_geometries,
     reverse_elevation_by_edge,
@@ -72,7 +74,7 @@ async def evaluate_routes(
     edges = {index: lean_edge(context, index) for index in dict.fromkeys(index for t in traced for index in t.data)}
     edges_by_candidate: list[list[LeanEdge]] = [[edges[index] for index in t.data] for t in traced]
     add_elapsed_ms(context.evaluate_steps_ms, "hydrate", hydrate_started)
-    return await asyncio.to_thread(
+    return await run_step(
         lambda: [
             _build_best_candidate(context, t, edges_in_path, start_time)
             for t, edges_in_path in zip(traced, edges_by_candidate)
@@ -159,7 +161,16 @@ def _trace(
     leg_of_edge: list[int],
     waypoint_offsets: list[int],
 ) -> _Traced:
+    entries, turn_kickoffs, penalties, passages, cost = _path_cost(context, path, leg_of_edge)
     rows = [slice_row_of(context, index) for index in path]
+    return _Traced(edges_in_path, path, leg_of_edge, waypoint_offsets, rows, entries, turn_kickoffs,
+                   sum(penalties), passages, cost)
+
+
+def _path_cost(
+    context: RoadGraphContext, path: list[int], leg_of_edge: list[int],
+) -> tuple[list[int | None], list[float], list[float], list[EdgePassage], float]:
+    """経路の遷移の位置・漕ぎ出し・曲がる所の罰・区間の通過と、経路の費用（`domain/route_search.py: route_cost`）。"""
     entries = context.turn_structure.entries_along(path)
     # 経路を探索と同じ規則でたどった区間ごとの時刻。区間の到達予想と候補の所要時間が同じ時計を使う。
     turn_waits = transition_values_along(context.turn_structure.turn_seconds, entries)
@@ -167,9 +178,12 @@ def _trace(
     turn_kickoffs = transition_values_along(context.turn_structure.turn_kickoffs, entries)
     passages = route_passages(context.legs, turn_waits, path, leg_of_edge)
     turn_search = [wait + penalty for wait, penalty in zip(turn_waits, penalties, strict=True)]
-    cost = route_cost(passages, turn_search, turn_kickoffs, context.composer)
-    return _Traced(edges_in_path, path, leg_of_edge, waypoint_offsets, rows, entries, turn_kickoffs,
-                   sum(penalties), passages, cost)
+    return entries, turn_kickoffs, penalties, passages, route_cost(passages, turn_search, turn_kickoffs, context.composer)
+
+
+def traced_cost_seconds(context: RoadGraphContext, traced: TracedLoop) -> float:
+    """探索が組み立てた経路の、組み立てた向きの費用（秒）。評価で逆回りを比べる前の値で、候補を評価する前に並べるのに使う。"""
+    return _path_cost(context, traced.data, traced.leg_of_edge)[-1]
 
 
 def _orientation(context: RoadGraphContext, traced: _Traced) -> _Orientation:
@@ -256,16 +270,15 @@ def _build_candidate(
     elevation_gain_m = elevation_gain(np.array([
         attribute.elevation_gain_m if (attribute := elevation_by_edge.get(edge.edge_id)) is not None else np.nan
         for edge in edges_in_path]))
-    turns = _route_turns(context.turn_structure, orientation.path, orientation.entries, edges_in_path, along_km)
+    turns = _route_turns(context.turn_structure, orientation, along_km, context.composer.on_foot)
     turn_kickoffs = float(sum(orientation.turn_kickoffs))
-    facts = _route_facts(orientation, context, elevation_gain_m, turn_kickoffs)
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
     # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。区間は通った道の分なので、通る道筋で
     # 決まる曲がる所の漕ぎ出しを、その費目を持つ軸の秒として足し、曲がる所の罰を罰の欄に入れる。
     turn_kickoff = PenaltyBreakdown.model_construct(
         axis_seconds=context.composer.turn_penalty_by_axis(turn_kickoffs), preferred_seconds=0.0, avoided_seconds=0.0,
-        turn_penalty_seconds=0.0)
+        ride_band_seconds=0.0, turn_penalty_seconds=0.0)
     penalty = merge_penalty_breakdowns([*segments, turn_kickoff], orientation.turn_penalty_seconds)
     # 返すsegmentsは集約する。Edge単位のままだとペイロードとフロントの描画費用が嵩む。
     bins = aggregate_segments_into_bins(segments, orientation.bin_slices)
@@ -289,7 +302,8 @@ def _build_candidate(
         segments=bins,
         cost_seconds=round(orientation.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
-        facts=facts,
+        penalty_seconds_per_km=penalty_seconds_per_km(
+            penalty.burden_seconds, duration_seconds, sum(edge.distance_m for edge in edges_in_path)),
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
         wind_previous_run_from=context.composer.previous_run_from((duration_seconds or 0.0) / 3600),
@@ -298,10 +312,12 @@ def _build_candidate(
             if orientation.rows else None
         ),
         elevation_gain_m=elevation_gain_m,
+        ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
+                      for km in context.composer.ride_bands.km_on(orientation.rows, context.composer.distance_m)],
     )
 
-#: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・避け方の倍率を決めた行。
-_SegmentPenalty = tuple[dict[str, float], float, float, tuple[str, AvoidanceLevel] | None]
+#: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・帯で下げた秒・避け方の倍率を決めた行。
+_SegmentPenalty = tuple[dict[str, float], float, float, float, tuple[str, AvoidanceLevel] | None]
 
 
 def _build_segment_details(
@@ -317,96 +333,69 @@ def _build_segment_details(
     代償の秒は値の組（`_Orientation.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """
     penalties = _segment_penalties(orientation)
-
-    segments = []
     road_classes = SegmentClassReader.of(context.road)
-    coordinates, point_distances_m, offsets = line
-    for index, (edge, row) in enumerate(zip(orientation.edges, orientation.rows)):
-        elevation_attr = elevation_by_edge.get(edge.edge_id)
-        axis_seconds, preferred_seconds, avoided_seconds, deciding_row = penalties[index]
-        start_lat, start_lon = edge.geometry[0]
-        end_lat, end_lon = edge.geometry[-1]
-        # 2点未満のEdgeは形状にならないためNone（フロントは始点・終点の直線で代替描画する）。
-        cut = slice(offsets[index], offsets[index + 1] + 1)
-        segment_coordinates = coordinates[cut]
-
-        segments.append(
-            EdgeSegment(
-                geometry=(
-                    {"type": "LineString", "coordinates": segment_coordinates}
-                    if len(segment_coordinates) >= 2
-                    else None
-                ),
-                point_distances_m=point_distances_m[cut] if len(segment_coordinates) >= 2 else None,
-                start_latitude=start_lat,
-                start_longitude=start_lon,
-                end_latitude=end_lat,
-                end_longitude=end_lon,
-                distance_km=orientation.distances_km[index],
-                sustained_gradient_percent=steepest_signed_percent(elevation_attr),
-                average_gradient_percent=elevation_attr.average_grade if elevation_attr else None,
-                estimated_arrival_time=(
-                    start_time + timedelta(seconds=orientation.passages[index].elapsed_seconds)).isoformat(),
-                axis_seconds=axis_seconds,
-                preferred_seconds=preferred_seconds,
-                avoided_seconds=avoided_seconds,
-                deciding_row=deciding_row,
-                road_classes=road_classes.values_at(row, judgement := context.legs[orientation.leg_of_edge[index]].judgement),
-                regulation_margin=judgement is not None and judgement.timed_at(row),
-            )
-        )
-
+    judgements = [context.legs[leg].judgement for leg in orientation.leg_of_edge]
+    facts = facts_of_edges(
+        orientation.edges, line,
+        [elevation_by_edge.get(edge.edge_id) for edge in orientation.edges],
+        [road_classes.values_at(row, judgement) for row, judgement in zip(orientation.rows, judgements, strict=True)],
+        reference_notes_along(context.road.network, context.road.rows[orientation.rows].tolist(), directed=True),
+    )
+    segments = []
+    for index, fact in enumerate(facts):
+        axis_seconds, preferred_seconds, avoided_seconds, ride_band_seconds, deciding_row = penalties[index]
+        judgement = judgements[index]
+        segments.append(EdgeSegment(
+            **{field.name: getattr(fact, field.name) for field in dataclasses.fields(EdgeFacts)},
+            estimated_arrival_time=(start_time + timedelta(seconds=orientation.passages[index].elapsed_seconds)).isoformat(),
+            axis_seconds=axis_seconds,
+            preferred_seconds=preferred_seconds,
+            avoided_seconds=avoided_seconds,
+            ride_band_seconds=ride_band_seconds,
+            deciding_row=deciding_row,
+            regulation_margin=judgement is not None and judgement.timed_at(orientation.rows[index]),
+        ))
     return segments
 
 
 def _segment_penalties(orientation: _Orientation) -> list[_SegmentPenalty]:
-    """区間ごとの代償の秒の内訳（通った道の分。`LegValues.penalty_by_axis`）。軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒と、
-    避け方の倍率を決めた行の組。"""
+    """区間ごとの代償の秒の内訳（通った道の分。`LegValues.penalty_by_axis`）。軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・
+    帯で下げた秒と、避け方の倍率を決めた行の組。"""
 
     def of(read: _RowRead) -> list[_SegmentPenalty]:
         values = read.values
         axis_lists = {axis_id: seconds.tolist() for axis_id, seconds in values.penalty_by_axis.items()}
         preferred, avoided = values.preferred_seconds.tolist(), values.avoided_seconds.tolist()
+        bands = values.ride_band_seconds.tolist()
         return [
             ({axis_id: seconds[position] for axis_id, seconds in axis_lists.items()}, preferred[position], avoided[position],
-             values.deciding_rows[position])
+             bands[position], values.deciding_rows[position])
             for position in range(len(read.indices))
         ]
 
     return _per_segment(orientation.reads, len(orientation.edges), of)
 
 
-def _route_facts(orientation: _Orientation, context: RoadGraphContext, elevation_gain_m: float | None,
-                 turn_kickoffs: float) -> RouteFacts:
-    """経路の事実（`domain/leg_costs.py: LegCostComposer.axis_facts`）。軸ごとの秒は区間を通る時刻の値で、止まる回数には
-    曲がる所の漕ぎ出し`turn_kickoffs`回を足す。"""
-    rows = np.asarray(orientation.rows, dtype=np.int64)
-    penalty_by_axis = {axis_id: np.empty(len(rows)) for axis_id in orientation.reads[0].values.penalty_by_axis}
-    for read in orientation.reads:
-        for axis_id, seconds in penalty_by_axis.items():
-            seconds[read.indices] = read.values.penalty_by_axis[axis_id]
-    return RouteFacts(axes=context.composer.axis_facts(rows, penalty_by_axis, elevation_gain_m, turn_kickoffs))
-
-
 _TURN_DIRECTION = {TurnKind.LEFT: "left", TurnKind.RIGHT: "right", TurnKind.UTURN: "uturn"}
 
 
 def _route_turns(
-    structure: TurnExpandedStructure, path: list[int], entries: list[int | None], edges_in_path: list[LeanEdge],
-    along_km: list[float],
+    structure: TurnExpandedStructure, orientation: _Orientation, along_km: list[float], on_foot: np.ndarray,
 ) -> list[RouteTurn]:
-    """経路が分かれ道で曲がる所を、応答の形にする。距離は曲がった先の区間の始まりの道のり（`along_km`）、地点はその区間の始点。"""
-    path_turns = turns_along(structure, entries)
-    other_roads = other_roads_at_turns(structure, path, path_turns)
+    """経路が分かれ道で曲がる所を、応答の形にする。距離は曲がった先の区間の始まりの道のり（`along_km`）、地点はその区間の始点。
+    `on_foot`は切り出した区間の行ごとの、自転車を降りて進むか。"""
+    path_turns = turns_along(structure, orientation.entries)
+    other_roads = other_roads_at_turns(structure, orientation.path, path_turns)
     turns = []
     for turn, bearings in zip(path_turns, other_roads):
-        latitude, longitude = edges_in_path[turn.index].geometry[0]
+        latitude, longitude = orientation.edges[turn.index].geometry[0]
         turns.append(RouteTurn(
             distance_km=along_km[turn.index],
             direction=_TURN_DIRECTION[turn.kind],
             latitude=latitude,
             longitude=longitude,
             other_road_bearings_deg=[round(bearing, ROAD_BEARING_DEG_DECIMALS) for bearing in bearings],
+            on_foot=bool(on_foot[orientation.rows[turn.index]]),
         ))
     return turns
 

@@ -1,0 +1,66 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import { ValueChip } from "@/components/ValueChip/ValueChip";
+import {
+  CRUISE_SPEED_LABEL,
+  DepartureSetting,
+  type RideConditionBarProps,
+  SpeedSetting,
+  speedText,
+  useDepartureLabel,
+} from "./RideConditionBar";
+
+/** 出発時刻の札（旅程の出発地の行）。押すと出発時刻の部品だけを開く。 */
+export function DepartureChip({ ride }: { ride: RideConditionBarProps }) {
+  const t = useTranslations("conditions");
+  const parts = useDepartureLabel(ride.departureTime);
+  return (
+    <ValueChip
+      name={parts ? t("bar.withValue", { name: t("departure.name"), value: parts.join(" ") }) : t("departure.name")}
+      usage={t("departure.usage")}
+      caption={t("departure.name")}
+      linked={ride.linkedDeparture}
+      label={
+        // 別の日は日付も付くので、日付を時刻の上に小さく2段で入れ、札の幅を時刻だけのときと揃える。
+        <span className="flex flex-col items-center leading-none">
+          {parts === null
+            ? t("departure.name")
+            : parts.map((part, i) =>
+                i === parts.length - 1 ? (
+                  <span key={part}>{part}</span>
+                ) : (
+                  <span key={part} className="text-caption">
+                    {part}
+                  </span>
+                ),
+              )}
+        </span>
+      }
+    >
+      <DepartureSetting
+        departureTime={ride.departureTime}
+        onDepartureTimeChange={ride.onDepartureTimeChange}
+        onDepartureNow={ride.onDepartureNow}
+      />
+    </ValueChip>
+  );
+}
+
+/** 巡航速度の札（旅程の出発地の行）。押すと巡航速度の部品だけを開く。 */
+export function SpeedChip({ ride }: { ride: RideConditionBarProps }) {
+  const t = useTranslations("conditions");
+  const value = speedText(ride.speedKmh);
+  return (
+    <ValueChip
+      name={t("bar.withValue", { name: t("speed.name"), value })}
+      usage={t("speed.usage", { cruise: CRUISE_SPEED_LABEL })}
+      caption={t("speed.name")}
+      linked={ride.linkedSpeed}
+      label={value}
+    >
+      <SpeedSetting speedKmh={ride.speedKmh} onSpeedKmhChange={ride.onSpeedKmhChange} />
+    </ValueChip>
+  );
+}

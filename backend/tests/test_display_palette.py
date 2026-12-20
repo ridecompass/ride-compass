@@ -3,7 +3,7 @@
 入口は`resolved_display_axes`（行の色を解決した表示定義。画面へ配る形）と、その色を作る`ordered_colors`・
 `nominal_colors`、役割ごとの色`SEMANTIC_COLORS`、費用の軸の識別色`cost_series_colors`。前半は架空の属性で色の配り方を、後半は本番の一次属性の宣言
 （`domain/primary_attributes.py: PRIMARY_ATTRIBUTES`）に配った色が地図の上で読めること
-（`docs/modules/frontend/static-map-layers.md`の配色の読み方）を確かめる。
+（`docs/modules/frontend/map-colors.md`の配色の読み方）を確かめる。
 
 コントラスト比はWCAG 2.xの相対輝度の比、色の離れ具合はCIE76のΔE（CIELab・D65）。どちらも公開の定義から
 このファイルで計算し、実装の換算式を使わない。
@@ -26,6 +26,7 @@ from app.domain import display_palette
 from app.domain.display_palette import (
     BASEMAP_DARK_LIGHTNESS_RANGE,
     BASEMAP_DARK_SATURATION_SCALE,
+    GROUND_CONTRAST_EXEMPTIONS,
     SEMANTIC_COLORS,
     SEMANTIC_COLORS_ON_DARK,
     cost_series_colors,
@@ -126,7 +127,7 @@ def axis(key: str, count: int, glyphs: bool = False, **fields) -> DisplayAxisSpe
 
 
 def test_only_the_first_axis_with_a_palette_gets_colors_and_only_declared_glyphs_reach_the_screen():
-    """2本目の軸（大きさで示す重大度等）に色を配ると、地図のどこにも塗られない色が凡例にだけ並ぶ。画面は行が`glyph`の
+    """2本目の軸（大きさで示す事故の「死亡事故か」等）に色を配ると、地図のどこにも塗られない色が凡例にだけ並ぶ。画面は行が`glyph`の
     鍵を持つかで凡例の見本を絵にするかを分けるので、持たない行に空の値を配ると、大きさだけを示す行まで絵の見本になる。"""
     attribute = PrimaryAttributeSpec(
         attr_id="attr_a",
@@ -185,7 +186,7 @@ EVALUATION_COLORS = [SEMANTIC_COLORS[k] for k in ("evaluation_good", "evaluation
 @given(st.integers(min_value=1, max_value=200))
 @example(len(display_palette.COST_SERIES_COLORS) + 1)
 def test_cost_axis_colors_keep_neighbours_apart_however_many_axes(count):
-    """軸を管理APIで足しても、どの軸も色を持ち、積み上げのグラフと差の棒で隣り合う軸が見分けられ、地図の難所の塗り
+    """軸を管理APIで足しても、どの軸も色を持ち、隣り合う軸が見分けられ、地図の負荷の塗り
     （緑→赤）と取り違えない。灰色で埋めると、増えた軸どうしと値の無い所が見分けられない。"""
     colors = cost_series_colors(count)
 
@@ -196,10 +197,35 @@ def test_cost_axis_colors_keep_neighbours_apart_however_many_axes(count):
         assert min(delta_e(color, e) for e in EVALUATION_COLORS) >= NOMINAL_DELTA_E, (count, color)
 
 
-@pytest.mark.parametrize("key", ["evaluation_good", "evaluation_mid", "evaluation_bad", "evaluation_extreme"])
-def test_evaluation_colors_stand_out_from_the_dark_ground(key):
-    """評価の配色は道とルートの線を地の上で塗る。暗い地図で最も悪い側が地へ沈むと、悪い道ほど見えなくなる。"""
-    assert contrast(SEMANTIC_COLORS_ON_DARK[key], DARK_GROUND) >= CLASS_COLOR_CONTRAST
+def on_ground(color: str, ground: str) -> str:
+    """`rgba(...)`の色は地に重ねた色にする。"""
+    if not color.startswith("rgba("):
+        return color
+    *channels, alpha = (float(v) for v in color[5:-1].split(","))
+    return "#" + "".join(
+        f"{round(alpha * c + (1 - alpha) * g * 255):02x}" for c, g in zip(channels, rgb(ground), strict=True)
+    )
+
+
+@pytest.mark.parametrize(("ground", "on_dark"), GROUNDS)
+def test_role_colors_painted_on_the_ground_stand_out_from_it(ground, on_dark):
+    """縁取りを持たずに地へ直に塗る役割の色が地へ沈むと、暗い地図の参考の交通規制の点のように、出ているのに見つからない。
+    下限から外す役割は宣言が理由つきで持ち、ここでは役割を名指さない（足した役割は、外す理由を書かない限り下限を当てられる）。"""
+    colors, ground_name = (SEMANTIC_COLORS_ON_DARK, "dark") if on_dark else (SEMANTIC_COLORS, "light")
+    held = [
+        role
+        for role in colors
+        if ground_name not in getattr(GROUND_CONTRAST_EXEMPTIONS.get(role), "grounds", ())
+    ]
+
+    sunk = {
+        role: round(ratio, 2)
+        for role in held
+        if (ratio := contrast(on_ground(colors[role], ground), ground)) < CLASS_COLOR_CONTRAST
+    }
+
+    assert sunk == {}
+    assert set(GROUND_CONTRAST_EXEMPTIONS) <= set(SEMANTIC_COLORS)
 
 
 # --- 本番の宣言 -------------------------------------------------------------------

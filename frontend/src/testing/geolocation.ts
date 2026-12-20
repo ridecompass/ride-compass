@@ -7,7 +7,8 @@ import type { Coordinates } from "@/types/route";
 /** 決着を待つ取得の要求。 */
 export interface PendingRequest {
   succeed: (point: Coordinates) => void;
-  fail: () => void;
+  /** 失敗で返す（`code`は`GeolocationPositionError`の種類。既定は断られた）。 */
+  fail: (code?: number) => void;
 }
 
 /** 受け取りへ届ける1回の測位。省いた項目は、標高・向き・速さが分からず、誤差10m・時刻0で測ったものとする。 */
@@ -39,7 +40,7 @@ export function installGeolocation(current?: Coordinates | null) {
           act(() =>
             onSuccess({ coords: { latitude: point.latitude, longitude: point.longitude } } as GeolocationPosition),
           ),
-        fail: () => act(() => onError({ code: 1, message: "denied" } as GeolocationPositionError)),
+        fail: (code = 1) => act(() => onError({ code, message: "x" } as GeolocationPositionError)),
       };
       if (current === undefined) requests.push(request);
       else if (current) onSuccess({ coords: current } as GeolocationPosition);

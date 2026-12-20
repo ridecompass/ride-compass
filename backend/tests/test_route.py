@@ -1,12 +1,15 @@
 """`domain/route.py`——区間（交差点の間）を`SEGMENT_BIN_DISTANCE_KM`ごとのビンへ束ねる`aggregate_segments_into_bins`と、
 区間の続く坂の斜度と平均勾配。
 
-入口は`aggregate_segments_into_bins`・`steepest_signed_percent`。
+入口は`aggregate_segments_into_bins`（ビンの地図のレンズと同じ量も）・`steepest_signed_percent`。
 応答の型（`RouteCandidate`等）の検証はPydanticが持つ。
 
 ここで見ないもの:
 - 区間の値をコスト配列から読んで区間を組み立てること、区間とビンと候補の代償の秒の内訳 → `test_route_generation_segments.py`
 """
+
+from bisect import bisect_right
+from functools import partial
 
 import pytest
 from hypothesis import given
@@ -14,6 +17,7 @@ from hypothesis import strategies as st
 
 from app.domain import route
 from app.domain.attributes import ElevationAttribute
+from app.domain.lens_total import lens_band_edges
 from app.domain.route import EdgeSegment, RouteSegmentDetail
 
 WIDTH = route.SEGMENT_BIN_DISTANCE_KM
@@ -27,10 +31,11 @@ def _segments(distances: list[float], **fields_per_segment) -> list[EdgeSegment]
             start_latitude=35.0, start_longitude=139.0 + i * 0.01,
             end_latitude=35.0, end_longitude=139.0 + (i + 1) * 0.01,
             distance_km=distance,
-            **({"geometry": None, "point_distances_m": None, "sustained_gradient_percent": None,
+            **({"length_m": distance * 1000, "geometry": None, "point_distances_m": None, "sustained_gradient_percent": None,
                 "average_gradient_percent": None, "estimated_arrival_time": "2026-09-22T08:10:00+09:00",
-                "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0, "deciding_row": None,
-                "road_classes": {}, "regulation_margin": False}
+                "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0, "ride_band_seconds": 0.0,
+                "deciding_row": None,
+                "road_classes": {}, "regulations": (), "regulation_margin": False}
                | {name: values[i] for name, values in fields_per_segment.items()}),
         ))
     return segments
@@ -56,6 +61,17 @@ def test_a_bin_sums_the_length_and_the_seconds_of_the_roads_whose_avoidance_chan
         ("highway.primary", "slight_avoid", 0.2, 15.0),
         ("highway.cycleway", "slight_prefer", 0.1, -3.0),
     ]
+
+
+def test_a_short_road_is_painted_from_its_seconds_and_length_before_rounding():
+    """50mの道の線の値（地図のレンズと同じ量）は、丸める前の秒と長さから求める。丸めた秒（0.1秒）と距離（10m）から求めると
+    1kmあたり1秒近くずれ、本当の値が境目ちょうどの道が1つ下の色になる。"""
+    seconds, length_m = 0.307, 49.6
+    [bin_] = _binned(_segments([0.05], length_m=[length_m], axis_seconds=[{"axis_a": seconds}]))
+
+    assert bin_.lens_seconds_per_km is not None
+    edges = lens_band_edges([seconds / (length_m / 1000)]).tolist()
+    assert bisect_right(edges, bin_.lens_seconds_per_km["axis_a"]) == 1, (bin_.lens_seconds_per_km, edges)
 
 
 def test_a_bin_closes_as_soon_as_it_reaches_the_width_and_the_rest_stays():
@@ -162,3 +178,18 @@ def test_a_bin_lists_the_road_classes_of_its_segments_joining_equal_neighbours_a
     assert [b.road_classes for b in bins] == [
         {"surface": [stretch(distance_km=0.3, value="paved"), stretch(distance_km=0.3, value=None)]}]
 
+
+
+def test_a_bin_shows_a_one_way_along_its_roads_once_and_each_crossing_regulation_by_its_place():
+    """一方通行の道は区間ごとに当たるので、区間の数だけ並べると規制のタブも地図の番号の印も同じ規制で埋まる。間を置いて
+    また当たる一方通行は別の道で、まとめるとその道に印も向きも出ない。交差点の規制は、同じ種類でも交差点ごとに地図の別の所を
+    指すので別に出す。指す所の無い区間の規制は道の全体に効くので、間を置いてまた当たっても1行（2行並ぶと同じ行が2つ出る）。"""
+    note = partial(route.RegulationNote, when="いつも", bearing_deg=90.0, exit_bearing_deg=None)
+    one_ways = [note(label="一方通行", place="edge", latitude=35.0, longitude=139.005 + i * 0.01) for i in range(5)]
+    stops = [note(label="一時停止", place="edge_end", latitude=35.0, longitude=139.01 + i * 0.01) for i in range(2)]
+    closed = route.RegulationNote(label="通行止め", when="いつも", place="edge", latitude=None, longitude=None, bearing_deg=None,
+                                  exit_bearing_deg=None)
+    bins = _binned(_segments([0.1] * 5, regulations=[
+        (one_ways[0], stops[0], closed), (one_ways[1], stops[1]), (one_ways[2], closed), (), (one_ways[4],)]))
+
+    assert bins[0].regulations == [one_ways[1], stops[0], closed, stops[1], one_ways[4]]

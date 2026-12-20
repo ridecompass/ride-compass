@@ -1,5 +1,5 @@
 // トップページ（`app/page.tsx`）を描いて操る足場。backend の応答と位置情報を置き、ページを描いて地図を読み込ませ、
-// 地図と「ルート設定」「ルート結果」の操作をまとめる。地図は`maplibre-gl`を`@/testing/maplibre`の代役へ差し替えた
+// 地図と「ルート設定」「ルートの候補」の操作をまとめる。地図は`maplibre-gl`を`@/testing/maplibre`の代役へ差し替えた
 // テストの中で使う（差し替えはテストのファイルが`vi.mock`で宣言する）。
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,6 +7,7 @@ import { expect, onTestFinished, vi } from "vitest";
 
 import Home from "@/app/page";
 import { ACCOUNT_KEY } from "@/hooks/useAccountStatus";
+import { translate } from "@/i18n/config";
 import { getQueryClient } from "@/lib/queryClient";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { accountStatus } from "@/testing/accountStatus";
@@ -23,12 +24,14 @@ import { installGeolocation } from "@/testing/geolocation";
 import { TAP_CONFIRM_MS } from "@/features/map/MapView/mapTaps";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteCandidate, makeRouteSegment } from "@/testing/routeFixtures";
-import type { Coordinates, RouteCandidate } from "@/types/route";
+import type { Coordinates, RouteCandidate, SpotPlacement } from "@/types/route";
 import type { AmedasObservation, GridPointToday } from "@/types/weather";
 
 export const HERE: Coordinates = { latitude: 35.7, longitude: 139.7 };
 export const DESTINATION: Coordinates = { latitude: 35.6, longitude: 139.73 };
 export const ELSEWHERE: Coordinates = { latitude: 35.65, longitude: 139.72 };
+/** 上の地点もテストのルートも入らない、地図の見えている範囲（`moveTo`で置く）。 */
+export const FAR_VIEW = { west: 140, south: 36, east: 140.1, north: 36.1 } as const;
 
 /** 路面の層の唯一の区分の、明るい地図と暗い地図の上の色。 */
 export const ROAD_CLASS_COLOR = { light: "#123456", dark: "#abcdef" } as const;
@@ -259,45 +262,93 @@ export function renderHome() {
   const user = userEvent.setup();
   signedInAndConsented();
   const rendered = render(<Home />);
-  act(() => mapOnScreen().emit("load"));
+  act(() => {
+    mapOnScreen().emit("style.load");
+    mapOnScreen().emit("load");
+  });
   return Object.assign(rendered, { user });
 }
 
 export type User = ReturnType<typeof userEvent.setup>;
 
-/** 「目的地」に切り替え、地点の一覧で目的地の行を押して開いた小窓の「地図で置く」で閉じる（「ルート設定」が効いている間、小窓を
- * 閉じていれば地図を押すと選んでいる地点を置く。何も押していなければ出発地。既定の周回の間は目的地を選べない）。 */
-export async function selectDestination(user: User) {
-  await user.click(screen.getByRole("radio", { name: "目的地" }));
-  await user.click(screen.getByRole("button", { name: "目的地 未設定" }));
-  await user.click(screen.getByRole("button", { name: "地図で置く" }));
+/** 地点の一覧の行の名前（地点の呼び名と、置いた地点の名前）。 */
+export function pointRowName(title: string, name: string) {
+  return translate("route.pointRow.name", { title, name });
 }
 
-/** 「地図に出す情報」の一覧で道路のレイヤー（路面の種類）を出す。 */
+/** ルートの種類を選ぶ（スマホは「ルート生成」の左の ▼ を開いてから選ぶ）。 */
+export async function chooseShape(user: User, shape: "loop" | "destination") {
+  if (screen.queryByRole("radio", { name: translate(`route.shape.${shape}`) }) === null) {
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }));
+  }
+  await user.click(screen.getByRole("radio", { name: translate(`route.shape.${shape}`) }));
+}
+
+const SPOT_LABELS = {
+  origin: "map.popup.spotOrigin",
+  waypoint: "map.popup.spotWaypoint",
+  destination: "map.popup.spotDestination",
+  save: "map.popup.spotSave",
+} as const;
+
+/** 開いている地図の小窓の、出発・経由・目的・保存のボタン。 */
+export function spotButton(as: SpotPlacement) {
+  return within(screen.getByRole("group", { name: translate("map.popup.spotActions") })).getByRole("button", {
+    name: translate(SPOT_LABELS[as]),
+  });
+}
+
+/** 地図の何も無い所`at`を押して地点の小窓を開き、ボタン`as`でそこを置く・保存する（目的地は、周回なら目的地へ向かう形に替えて置く）。 */
+export async function placeOnMap(user: User, at: Coordinates, as: SpotPlacement) {
+  clickMap(at);
+  await user.click(spotButton(as));
+}
+
+/** 地図に表示する情報の一覧で道路のレイヤー（路面の種類）を出す。 */
 export async function showRoadSurface(user: User) {
-  await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+  await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
   await user.click(screen.getByRole("checkbox", { name: "路面の種類" }));
   await user.keyboard("{Escape}");
 }
 
-/** 「ルート生成」を押し、出した要求を返す。条件を変えた後は名前に変えた印の文が続くので、頭で当てる。 */
+/** 作るボタン「ルート生成」（PC は見出し、スマホは板の下）を押し、出した要求を返す。条件を変えた後は名前に変えた印の文が続くので、頭で当てる。 */
 export async function generate(user: User) {
   const before = jobs.submitted.length;
-  await user.click(screen.getByRole("button", { name: /^ルート生成/ }));
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }));
   await waitFor(() => expect(jobs.submitted).toHaveLength(before + 1));
   return jobs.submitted[before].body as Record<string, unknown>;
 }
 
-export function candidateTabs() {
-  return within(screen.getByRole("tablist", { name: "ルート結果" })).getAllByRole("tab");
+/** 「ルートの候補」の候補のカードの選ぶボタン（並び順）。 */
+export function candidateCards() {
+  return within(screen.getByRole("list", { name: translate("route.outcome.list") }))
+    .getAllByRole("button")
+    .filter((button) => button.hasAttribute("aria-pressed"));
 }
 
-/** 全消去の確認の窓で「消す」を押す。 */
-export async function confirmClear(user: User) {
-  const dialog = screen.getByRole("dialog", { name: "候補をすべて消します" });
-  await user.click(within(dialog).getByRole("button", { name: "消す" }));
+/** 「その他（⋮）」を開き、その奥の項目を押す。`scope`はその他のボタンを探す所（いくつも出ている画面で絞る）。 */
+export async function chooseMore(user: User, name: string, scope: HTMLElement = document.body) {
+  await user.click(within(scope).getByRole("button", { name: translate("common.moreMenu") }));
+  await user.click(await screen.findByRole("button", { name }));
 }
 
-export function section(name: "ルート設定" | "ルート結果") {
-  return screen.getByRole("button", { name });
+/** 候補の見出しの「クリア」を押し、確認の窓で「クリア」を押す。 */
+export async function clearAll(user: User, scope: HTMLElement = document.body) {
+  await user.click(within(scope).getByRole("button", { name: translate("route.outcome.clear") }));
+  const dialog = screen.getByRole("dialog", { name: translate("route.outcome.clearTitle") });
+  await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
+}
+
+/** 条件の帯の「詳細設定」の区画（読み上げの名前は値まで含むので、頭で当てる）。 */
+export const DETAILS_TILE_NAME = new RegExp(`^${translate("route.routeForm.details")} `);
+
+/** 「詳細設定」の区画を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
+export async function openDetails(user: User, tab: string) {
+  await user.click(screen.getByRole("button", { name: DETAILS_TILE_NAME }));
+  await user.click(screen.getByRole("tab", { name: tab }));
+}
+
+/** 2枚目の板の「条件へ戻る」を押す。 */
+export async function backToConditions(user: User) {
+  await user.click(screen.getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }));
 }

@@ -12,11 +12,11 @@ import httpx
 import pytest
 import pytest_asyncio
 
-from app.domain.cost_axes import EFFORT_AXES
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS
+from tests.cost_axes_fixture import cost_axes, rolling_road_classes
 from tests.road_class_fixture import classification, map_layer, road_classes
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -27,25 +27,22 @@ COST_AXES_PATH = "/api/admin/cost-axes"
 
 
 def _surface(unpaved_selectable: bool) -> dict:
-    """道路タブに分け方「surface」の行を出す区分。`unpaved_selectable`が偽なら、行「surface.unpaved」は選べない（行が消える）。"""
-    return road_classes(
+    """道路タブに分け方「surface」の行を出す区分。`unpaved_selectable`が偽なら、行「surface.unpaved」は選べない（行が消える）。
+    区分「paved」を路面の抵抗の軸の物差しの端にする。"""
+    return rolling_road_classes(road_classes(
         {"surface": classification({"paved": [], "unpaved": []})},
         map_layers={"surface": map_layer().model_copy(update={"group_key": MAP_LAYER_CATEGORIES[0].key})},
         avoidance_classifications={"surface": AvoidanceClassification(
             overrides={} if unpaved_selectable else {"unpaved": AvoidanceOverride(default_level=None, selectable=False)})},
-    ).model_dump(mode="json")
+    ), "surface", "paved").model_dump(mode="json")
 
 
-LENS = {"thresholds": [1.0], "band_labels": ["少ない", "多い"]}
-PRESENTATION = {"label": "軸", "description": "", "icon_id": "icon", "lens": LENS}
-VIBRATION = {**PRESENTATION, "burden": {"kind": "categorical", "material": "class:surface",
-                                        "per_km": {"paved": 0.0, "unpaved": 0.6}}}
+VIBRATION = {"kind": "categorical", "material": "class:surface", "per_km": {"paved": 0.0, "unpaved": 0.6}}
 
 
 def _cost_axes(*, vibration: bool) -> dict:
     """体力の軸と、`vibration`なら道のストレスの軸「vibration」。"""
-    return {"effort": {axis_id: PRESENTATION for axis_id in EFFORT_AXES},
-            "burden": {"vibration": VIBRATION} if vibration else {}, "total_lens": PRESENTATION}
+    return cost_axes(rolling_class="paved", burden={"vibration": VIBRATION} if vibration else None).model_dump(mode="json")
 
 
 def _profile(name: str, *, published: bool, multipliers: dict | None = None, road_avoidance: dict | None = None) -> dict:

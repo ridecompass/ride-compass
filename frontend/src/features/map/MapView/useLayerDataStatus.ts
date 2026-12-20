@@ -13,22 +13,49 @@ export interface LayerDataSourceEntry {
 interface DataStatusMapLike {
   getSource(id: string): unknown;
   isSourceLoaded(id: string): boolean;
-  querySourceFeatures(id: string, options: { sourceLayer: string }): unknown[];
+  style: { tileManagers: Record<string, TileManagerLike | undefined> };
+}
+
+// MapLibre の文書に無い内部の値（描くタイルと、その地物の索引）。形は MapLibre の型定義と照らされる。
+interface TileManagerLike {
+  getRenderableIds(): string[];
+  getTileByID(id: string):
+    | {
+        latestFeatureIndex?: {
+          rawTileData?: unknown;
+          loadVTLayers(): Record<string, { length: number } | undefined>;
+        } | null;
+      }
+    | undefined;
+}
+
+// ベクタタイルのソースで、描くタイルのどれかに source-layer の地物が1つでもあるか。地物をほどかずに層の見出しの件数だけを読み、
+// 1つ見つけたら止める（`querySourceFeatures`は全タイルの地物を主スレッドでほどき、道のタイルでは地図が止まるたびに重い）。
+function sourceLayerHasFeatures(map: DataStatusMapLike, sourceId: string, sourceLayer: string): boolean {
+  const tileManager = map.style.tileManagers[sourceId];
+  if (!tileManager) return false;
+  return tileManager.getRenderableIds().some((id) => {
+    const featureIndex = tileManager.getTileByID(id)?.latestFeatureIndex;
+    return !!featureIndex?.rawTileData && (featureIndex.loadVTLayers()[sourceLayer]?.length ?? 0) > 0;
+  });
 }
 
 // 表示ON中のレイヤーだけを対象に、(source, source-layer)ごとの現在状態から
 // loading/empty/errorを判定する純粋関数。判定順序: エラー中 > 未読込(loading) > 読込済みだが0件(empty)。
 // 正常時（既知件数のデータが描画できている状態）はキー自体を持たない。
+// 0件かは`countFeatures`のときだけ数えて`emptyBySourceLayer`へ書き、そうでないときは前に数えた値を使う。
+// sourcedataはタイル1枚ごとに来るので、そのたびに数えると地図をずらす・項目を切り替えるたびに数える回数が増える。
 function computeLayerDataStatus(
   map: DataStatusMapLike,
   erroredSourceIds: ReadonlySet<string>,
   visibility: Partial<Record<MapLayerId, boolean>>,
   layerDataSources: readonly LayerDataSourceEntry[],
+  emptyBySourceLayer: Map<string, boolean>,
+  countFeatures: boolean,
 ): LayerDataStatusByLayer {
   const status: LayerDataStatusByLayer = {};
-  // 複数レイヤーが同じ(sourceId, sourceLayer)を共有する。querySourceFeaturesは実タイルの地物を走査して軽くなく、
-  // この関数はsourcedata等の高頻度イベントのたびに呼ばれるので、同じ引数の結果をこの1回の呼び出しの中で使い回す。
-  const emptyBySourceLayer = new Map<string, boolean>();
+  // 複数レイヤーが同じ(sourceId, sourceLayer)を共有するので、数えるのはこの1回の呼び出しの中で1組につき1回にする。
+  const counted = new Set<string>();
   for (const { key, sourceId, sourceLayer } of layerDataSources) {
     if (!visibility[key]) continue;
     if (!map.getSource(sourceId)) continue;
@@ -42,12 +69,11 @@ function computeLayerDataStatus(
     }
     if (!sourceLayer) continue;
     const cacheKey = `${sourceId} ${sourceLayer}`;
-    let isEmpty = emptyBySourceLayer.get(cacheKey);
-    if (isEmpty === undefined) {
-      isEmpty = map.querySourceFeatures(sourceId, { sourceLayer }).length === 0;
-      emptyBySourceLayer.set(cacheKey, isEmpty);
+    if (countFeatures && !counted.has(cacheKey)) {
+      emptyBySourceLayer.set(cacheKey, !sourceLayerHasFeatures(map, sourceId, sourceLayer));
+      counted.add(cacheKey);
     }
-    if (isEmpty) status[key] = "empty";
+    if (emptyBySourceLayer.get(cacheKey)) status[key] = "empty";
   }
   return status;
 }
@@ -90,26 +116,41 @@ interface UseLayerDataStatusArgs {
 export function useLayerDataStatus({ mapRef, layerDataSources, getVisibility, onChange }: UseLayerDataStatusArgs) {
   const erroredSourceIdsRef = useRef<Set<string>>(new Set());
   const lastStatusRef = useRef<LayerDataStatusByLayer>({});
+  const emptyBySourceLayerRef = useRef(new Map<string, boolean>());
   const trackedSourceIds = useMemo(() => new Set(layerDataSources.map((entry) => entry.sourceId)), [layerDataSources]);
 
   // 値が変わらなければonChangeを呼ばない（呼び出し元の再描画を起こさない）。
-  const recompute = useCallback(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const status = computeLayerDataStatus(map, erroredSourceIdsRef.current, getVisibility(), layerDataSources);
-    if (layerDataStatusEqual(status, lastStatusRef.current)) return;
-    lastStatusRef.current = status;
-    onChange(status);
-  }, [mapRef, getVisibility, onChange, layerDataSources]);
+  const update = useCallback(
+    (countFeatures: boolean) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const status = computeLayerDataStatus(
+        map,
+        erroredSourceIdsRef.current,
+        getVisibility(),
+        layerDataSources,
+        emptyBySourceLayerRef.current,
+        countFeatures,
+      );
+      if (layerDataStatusEqual(status, lastStatusRef.current)) return;
+      lastStatusRef.current = status;
+      onChange(status);
+    },
+    [mapRef, getVisibility, onChange, layerDataSources],
+  );
+
+  // 地物を数え直して判定する（地図が落ち着いたとき・表示を切り替えたとき用）。タイルが届くたびの下の3つは数えず、
+  // 取得中・取得失敗だけを今の状態で出し、0件かは前に数えた値のまま。
+  const recompute = useCallback(() => update(true), [update]);
 
   // 'error'イベント用。追跡対象外のsourceId（ルート系・ハロー等）は無視する。
   const markSourceErrored = useCallback(
     (sourceId: string) => {
       if (!trackedSourceIds.has(sourceId)) return;
       erroredSourceIdsRef.current.add(sourceId);
-      recompute();
+      update(false);
     },
-    [trackedSourceIds, recompute],
+    [trackedSourceIds, update],
   );
 
   // 'sourcedataloading'（新しい取得サイクルの開始）用。直前のエラー状態をクリアする。
@@ -117,18 +158,18 @@ export function useLayerDataStatus({ mapRef, layerDataSources, getVisibility, on
     (sourceId: string) => {
       if (!trackedSourceIds.has(sourceId)) return;
       erroredSourceIdsRef.current.delete(sourceId);
-      recompute();
+      update(false);
     },
-    [trackedSourceIds, recompute],
+    [trackedSourceIds, update],
   );
 
   // 'sourcedata'（取得の進行・完了）用。
   const notifySourceData = useCallback(
     (sourceId: string) => {
       if (!trackedSourceIds.has(sourceId)) return;
-      recompute();
+      update(false);
     },
-    [trackedSourceIds, recompute],
+    [trackedSourceIds, update],
   );
 
   // moveend/resize用（"idle"から呼ばない理由は`clearStaleTrackedSourceErrors`）。

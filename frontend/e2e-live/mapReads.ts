@@ -1,28 +1,36 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import type { LiveCatalog } from "./live";
 import { ROUTE_HIT_TARGET_SEGMENT } from "@/features/map/scene/groups/routes";
 
 // 実backendへ向けて開いた地図の読み終わりを待ち、描かれたもの（路面・ルートの区間・レンズ）を読む。
 
+/** `settleMap`が既定で待つ上限（ms）。 */
+export const SETTLE_MAP_TIMEOUT_MS = 45_000;
+
 /**
- * 地図の全ソースのタイルが読み終わるまで待つ。MapLibreの`idle`は、動き続けるレイヤー（時刻で進む気象の表示等）が
- * あると来ないので使わない。読み終わらないソースは名前を出して落とす。
+ * 地図のカメラが止まり、全ソースのタイルが読み終わるまで待つ。MapLibreの`idle`は、動き続けるレイヤー（時刻で進む気象の表示等）が
+ * あると来ないので使わない。`timeout`（ms）たっても読み終わらないソースは名前を出して落とす。
  */
-export async function settleMap(page: Page): Promise<void> {
-  const pending = await page.evaluate(async () => {
+export async function settleMap(
+  page: Page,
+  { timeout = SETTLE_MAP_TIMEOUT_MS }: { timeout?: number } = {},
+): Promise<void> {
+  const pending = await page.evaluate(async (limit) => {
     const map = window.__liveMap();
     const unloaded = () => Object.keys(map.getStyle().sources).filter((id) => !map.isSourceLoaded(id));
-    const deadline = performance.now() + 45_000;
+    const deadline = performance.now() + limit;
     let streak = 0;
     while (performance.now() < deadline) {
-      streak = unloaded().length === 0 ? streak + 1 : 0;
+      // 動いている間は、止まる先のタイルをまだ要求していない。
+      streak = !map.isMoving() && unloaded().length === 0 ? streak + 1 : 0;
       if (streak >= 3) return [];
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
     return unloaded();
-  });
-  expect(pending, "45秒たっても読み終わらない地図のソース").toEqual([]);
+  }, timeout);
+  expect(pending, `${timeout / 1000}秒たっても読み終わらない地図のソース`).toEqual([]);
   await page.evaluate(() => window.__e2e.settle());
 }
 
@@ -54,15 +62,15 @@ export async function renderedRoads(page: Page, sourceId: string): Promise<Recor
   );
 }
 
-/** 「難所を色で見る」のピル（押すとレンズの一覧を開く）。 */
-function lensPill(page: Page) {
-  return page.getByRole("button", { name: /^難所を色で見る/ });
+/** 負荷の色分けのピル（押すとレンズの一覧を開く）。 */
+export function lensPill(page: Page) {
+  return page.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) });
 }
 
 /** レンズの一覧を開いて`read`を当て、Escape で閉じる。 */
 async function inLensList<T>(page: Page, read: (group: Locator) => Promise<T>): Promise<T> {
   await lensPill(page).click();
-  const group = page.getByRole("radiogroup", { name: "難所を色で見る" });
+  const group = page.getByRole("radiogroup", { name: translate("common.burdenPaint") });
   await expect(group).toBeVisible();
   const result = await read(group);
   await page.keyboard.press("Escape");
@@ -75,7 +83,7 @@ async function inLensList<T>(page: Page, read: (group: Locator) => Promise<T>): 
 export async function chooseLens(page: Page, label: string | null): Promise<void> {
   await inLensList(page, async (group) => {
     if (label === null) {
-      const clear = page.getByRole("button", { name: "選択を外す" });
+      const clear = page.getByRole("button", { name: translate("map.lens.clear") });
       if (await clear.isEnabled()) await clear.click();
     } else {
       const row = group.getByRole("radio").filter({ has: page.getByText(label, { exact: true }) });
@@ -106,7 +114,7 @@ export async function currentLensLabel(page: Page, catalog: LiveCatalog): Promis
 export async function routeSegmentsPainted(page: Page): Promise<{ drawn: number; withValue: number }> {
   const { missing, drawn, segments } = await page.evaluate(async (target) => {
     const map = window.__liveMap();
-    const layers = window.__liveScene().layers.map((layer) => ({
+    const layers = window.__liveMapProps().scene.layers.map((layer) => ({
       ...layer,
       spec: layer.spec as { id: string; source?: string; paint?: Record<string, unknown> },
     }));

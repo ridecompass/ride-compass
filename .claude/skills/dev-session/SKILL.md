@@ -16,6 +16,7 @@ description: "開発機の対話のセッションでタスクを進める決ま
 | 依存 | 担当のワークフローが入れてある | 要る道具を動かすときだけ、作業ツリーごとに `npm ci --prefix frontend` から入れる（docs/architecture/setup.md「作業ツリーどうしで node_modules を共有しない」）。backend は .claude/skills/run-checks/SKILL.md「開発機でのbackendテストの回し方」 |
 | 本番 | 接続情報を持たない（`docs/conventions/flow.md`「自動で進めないもの」） | 読める（`run_probe.py`）。書くのは下の「本番へ書く」 |
 | マージ | 検証担当がマージする | 検証担当と同じ確かめ（.claude/skills/task-work/SKILL.md「検証担当」の1〜5）を自分でして、満たしていれば聞かずにマージする |
+| code-review | 作る担当と確かめる担当が、それぞれ差分の全体へ当てる（別の目なので2回になる） | 作るのと確かめるのが同じ目なので、Pull Request の差分の全体へは1回だけ当てる。マージの前（検証担当の1）には、前に当てたあとに足したコミットの差分にだけ当てる（下の「指摘を直して止める」） |
 | 答え | 回答フォーム | ユーザーがチャットで決めたことを、Claude が issue に記録する（.claude/skills/ask/SKILL.md「答え」。答えを待つ問いがあれば `answer.mjs` で） |
 
 - **決まりの出どころ**: どちらも CLAUDE.md と、そこから指す docs/・`.claude/` の rules・skills・commands と `.claude/settings.json` のフックを読む。
@@ -24,15 +25,31 @@ description: "開発機の対話のセッションでタスクを進める決ま
   （`tools/flow-gate/flow.config.json: devLabel`）を `node .claude/skills/dev-session/scripts/hold.mjs <番号>` で付ける（付いている間は振り出されず、担当者は Claude）。
   道具は、その issue の担当の実行が動いていれば付けずに断るので、終わってから打ち直す。自分で起こして持つ issue は、起こすときに `new-issue.mjs --hold` で付ける。
   触り終えたら、やったことをそのタスクの issue に書き、`hold.mjs <番号> --release` でラベルを外す（外し忘れると、タスクは振り出されないまま残る）。
+  道具は、外したあとにゲートが確かめを問わず・閉じずに実装担当へ戻す本文（行き先の無い項目・言葉、見る所と要点の無い・埋めていない確かめる条件。ただし作る前のタスクの見る所と要点は、作った担当が埋めるので断らない）なら外さずに断り、
+  外したらゲートが決めるステータスを出す（前提が開いていれば待機で、確かめは前提が閉じてから問われる）。
   対話作業の issue（開発機でしかできない約束のある作業）も同じに持ち、果たした条件にチェックを付ける（条件が全部済めばゲートが閉じる）。
+  持っている issue の本文を直すときは `body.mjs` で書く（.claude/skills/file-issue/SKILL.md「issue の形」の「本文を書き直す」）。
+- **指摘を直して止める**: code-review の指摘の直しは、直す前に落ちて直したあとに通る入口のテスト（.claude/rules/testing.md「挙動を変えたら、
+  入口で確かめる」）で確かめ、レビューは当て直さない（直すたびに当て直すと、直しに付く指摘で終わりが決まらない）。直しで設計
+  （持ち主・形・流れ）が変わったときだけ、その直しのコミットの差分にだけ1回当てる。そこで新しく出た指摘が nit だけなら、直さずに
+  タスクの issue へ書いて止める。
 - **待ちを見張る**: Pull Request の CI・マージのコミットの master の CI・担当の実行・本番への反映を待つときは、止まって待たずに裏で見張り
-  （`gh pr checks <番号> -R ridecompass/ride-compass --watch`、`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は
+  （`gh pr checks <番号> -R ridecompass/ride-compass --watch`。push の直後は検査がまだ登録されておらず `no checks reported` ですぐ抜けるので、
+  `--watch` を付けずに打って行が出てから付ける。`gh run watch <id> -R ridecompass/ride-compass --exit-status`、担当の実行は
   `gh run list -R ridecompass/ride-compass -w claude-task.yml` を終わるまで繰り返す）、通れば次の手（マージ・確かめ）へ進み、区切りごとに知らせる。
   デスクトップアプリの CI の見張りは、CI が通っても会話を起こさない。
 - **止める**: 起こした issue・担当の実行が誤っていると気づいたら、その場で `node .claude/skills/dev-session/scripts/stop.mjs <番号>`
   （`GH_TOKEN=$FLOW_BOT_TOKEN` を付ける）で保留にする。保留を見たゲートが担当の実行を取り消す。止めたことと理由を issue に書き、保留を解くのは
   ユーザーに任せる。
 - **裏の作業役に任せる**: その場で手順を書き起こさず、task-work の担当の手順で進めるよう渡し、対話作業の issue を閉じない・問いを書かない、とだけ足す。
+  - 作業役を立てる前に、同じ作業を持つ作業役が動いていないかを確かめる。止まったように見える作業役も、続きを頼めば続きから動くので、
+    新しく立てずにその作業役へ頼む（新しく立てると、同じ作業が2つ並ぶ）。
+  - 組み合わせで振る舞いが決まる対象（入れ子の関係・丸めと境目等）で、直しのたびに別の形の指摘が出たら、指摘1件ずつ直しを頼まない
+    （塞いだ所の隣が開く）。満たす約束を場合ごとの表にして渡し、テストを表の行ごとに並べさせる。
+- **広く複雑な作り直しは手元で通す**: 1つの親の下で部品と画面をまたいで作り直すもの（部品を作り、その部品で画面を組む子が多いもの）は、
+  子を担当へ振り出さず、全部の子を持って（上の「持つ」）止まらずに進める——子ごとに担当へ渡すと、部品の持ち主と使い方が子ごとにずれ、
+  問いのたびに流れが止まる。子ごとに Pull Request を出し、出す前に .claude/skills/simplify/SKILL.md・code-review・親で決めた持ち主から
+  外れていないかの確かめを済ませる。止まるのはユーザーの判断が要るときだけで、問いはまとめて出す。
 - **本番へ書く**: 打つスクリプトは開発機の `C:\Users\h7g4b\ride-compass-ops\`（コミットしない）へ置く。
   - 書く・作り直す・設定を変える: タスクの issue のやること・完了の条件が求めるものは、聞かずに Claude が打つ（書くことはその issue で決まっている）。
     打つ前に、前の値（`run_probe.py` の読み取り・管理APIの `GET` の全体等）を issue に書く。

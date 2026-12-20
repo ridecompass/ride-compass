@@ -1,15 +1,15 @@
 /**
- * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルート結果」の中身のうち、選んだ候補の中身。
+ * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
- * 見るもの: 編集で作ったルートの「元との違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
- * データが欠けた道のりの注意、候補の内訳、編集中は編集面だけを出し、
+ * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
+ * データが欠けた道のりの注意、走りたい所を通った長さ、編集中は編集面だけを出し、
  * 同じ道の候補を一覧の名前で渡すこと。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。選んだ区間の中身
  * （地図の区間の小窓）→ `app/page.segmentPopup.test.tsx`、区間の値の計算 → `features/route/RouteProfile/profileLayers.test.ts`。子の部品（道のりのグラフ・
  * 内訳・元との違い・編集面）は本物を描き、ここでは受け渡し（親の値が子のどこに出るか・子の操作で親の
  * 何が変わるか）だけを見る。子が値をどう描くか（書式・並び・空のときの案内）は各部品のテストが見る。道のりのグラフの塗り
- * （積む軸の並び・色）は読み上げに出ないので見ない。
+ * （負荷の帯の色）は読み上げに出ないので見ない。
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("選んだ候補の中身", () => {
-  it("編集で作ったルートには、元とその一覧での名前で「元との違い」を出し、「元を見る」で元のタブを選ぶ", async () => {
+  it("編集で作ったルートには、元とその一覧での名前で「元のルートとの違い」を出し、「元のルートを表示」で元のタブを選ぶ", async () => {
     const edited = route("spliced-1", { distance_km: 12 });
     const { results } = renderOutcome({
       results: resultsOf({
@@ -44,13 +44,18 @@ describe("選んだ候補の中身", () => {
       }),
     });
     const difference = screen.getByRole("region", { name: translate("route.editDiff.title") });
-    expect(difference).toHaveTextContent(translate("route.editDiff.origin", { name: "2", distance: "20.0" }));
+    expect(difference).toHaveTextContent(
+      translate("route.editDiff.origin", {
+        name: translate("route.tabLabel.generated", { number: "2" }),
+        distance: "20.0km",
+      }),
+    );
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
     await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
     expect(results.showRoute).toHaveBeenCalledWith("slow");
   });
 
-  it("生成した候補・元が一覧に無い編集には「元との違い」を出さない", () => {
+  it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {
     const orphan = route("spliced-1");
     renderOutcome({
       results: resultsOf({
@@ -67,16 +72,44 @@ describe("選んだ候補の中身", () => {
     const second = makeRouteSegment({ distance_km: 1 });
     const { results } = renderOutcome({
       results: resultsOf({
-        generated: [route("fast", { distance_km: 2, segments: [first, second] }), SLOW],
+        generated: [
+          route("fast", { distance_km: 2, segments: [first, second] }),
+          route("slow", { distance_km: 20, segments: [makeRouteSegment({ distance_km: 20 })] }),
+        ],
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
-    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.difficulty.chart")}`) });
+    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
-    expect(screen.getByText("20.0km")).toBeInTheDocument();
+    // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
+    const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("ul"));
+    expect(axisEnd).toHaveLength(1);
     graph.focus();
     await userEvent.keyboard("{Home}");
     expect(results.selectSegment).toHaveBeenCalledWith(expect.objectContaining({ segment: first }));
+  });
+
+  it.each([
+    ["周回の短い候補", "origin", "loop", "fast"],
+    ["目的地までの短い候補", "destination", "destination", "fast"],
+    ["横軸の右端まで続く一番長い候補", null, "loop", "slow"],
+  ] as const)("%sを選ぶと、道のりのグラフの終わりに地図のピン（%s）を置く", (_, endRole, kind, selectedRouteId) => {
+    const segments = (km: number) => [makeRouteSegment({ distance_km: km })];
+    renderOutcome({
+      results: resultsOf({
+        generated: [
+          route("fast", { kind, distance_km: 2, segments: segments(2) }),
+          // 応答の距離は丸めた値で、区間の点ごとの道のりより少し長いことがある。
+          route("slow", { kind, distance_km: 5.004, segments: segments(5) }),
+        ],
+        selectedRouteId,
+      }),
+    });
+    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
+    const pins = (["origin", "destination"] as const).filter((role) =>
+      within(graph.parentElement!).queryByRole("img", { name: pinMarkName(role) }),
+    );
+    expect(pins).toEqual(endRole === null ? [] : [endRole]);
   });
 
   it("道のりのグラフの経由地の印に、選んだ候補の区間の到着予想と所要時間から読んだ、着く見込みの時刻を添える", () => {
@@ -110,28 +143,20 @@ describe("選んだ候補の中身", () => {
   });
 
   it.each([
-    [null, null],
-    [0.004, null],
-    [
-      0.012,
-      translate("route.outcome.missingTravelData", {
-        percent: "1",
-        heading: routeGenerateConfig.missing_travel_data_heading,
-      }),
-    ],
+    [null, false],
+    [0.004, false],
+    [0.012, true],
   ])(
-    "選んだ候補の値の無い区間の割合が%sなら、注意は%s（百分率へ丸めて1以上のときだけ出し、どう推定したかは(i)の中に開く）",
-    async (share, expected) => {
+    "選んだ候補の値の無い区間の割合が%sなら、注意を出すか: %s（百分率へ丸めて1以上のときだけ出し、どう推定したかは(i)の中に開く）",
+    async (share, shown) => {
       const candidate = route("fast", { missing_travel_data_share: share });
       renderOutcome({ results: resultsOf({ generated: [candidate, SLOW], selectedRouteId: "fast" }) });
-      if (expected === null) {
-        expect(
-          screen.queryByText(routeGenerateConfig.missing_travel_data_heading, { exact: false }),
-        ).not.toBeInTheDocument();
+      if (!shown) {
+        expect(screen.queryByRole("status")).not.toBeInTheDocument();
         return;
       }
       const [wordingHead] = routeGenerateConfig.missing_travel_data_wording.split("\n");
-      expect(screen.getByText(expected)).not.toHaveTextContent(wordingHead);
+      expect(screen.getByRole("status")).not.toHaveTextContent(wordingHead);
       await userEvent.click(
         screen.getByRole("button", { name: new RegExp(`^${translate("route.outcome.missingTravelDataInfo")}`) }),
       );
@@ -139,22 +164,14 @@ describe("選んだ候補の中身", () => {
     },
   );
 
-  it("道のりのグラフの「グラフに積む要因」の一覧に軸の名前（費用の軸の一覧）の付いた内訳と事実を出す", async () => {
-    const candidate = route("fast", {
-      segments: [makeRouteSegment({ distance_km: 1 })],
-      penalty: {
-        axis_seconds: { ascent: 240 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 240,
-      },
-      facts: { axes: { ascent: { label: "登り", value: 120, unit: "m" } } },
-    });
-    renderOutcome({ results: resultsOf({ generated: [candidate] }) });
-    await userEvent.click(screen.getByRole("button", { name: translate("route.profile.lensPicker") }));
-    expect(await within(screen.getByRole("dialog")).findByText("登坂")).toBeInTheDocument();
-    expect(screen.getByText("登り 120m")).toBeInTheDocument();
+  it("走りたい所を描いて作った候補は、描いた所ごとに通った長さを並べ、通らなかった所はそう書く（描いていなければ出さない）", () => {
+    const candidate = route("fast", { ride_band_km: [2.04, 0] });
+    renderOutcome({ results: resultsOf({ generated: [candidate, SLOW], selectedRouteId: "fast" }) });
+    const passed = translate("route.outcome.rideBand", { number: "1", passed: "true", km: "2.0" });
+    const skipped = translate("route.outcome.rideBand", { number: "2", passed: "false", km: "0.0" });
+    expect(
+      screen.getByText(translate("route.outcome.rideBands", { list: `${passed}・${skipped}` }), { exact: false }),
+    ).toBeVisible();
   });
 
   it("編集している間は、一覧の代わりに編集面だけを出し、同じ道の候補は一覧の名前で渡す", () => {
@@ -162,6 +179,10 @@ describe("選んだ候補の中身", () => {
       displayed: { ...FAST, edge_ids: ["e1"] },
       appliedCount: 0,
       hasAlternatives: true,
+      focusedIndex: null,
+      swapCount: 0,
+      onFocus: vi.fn(),
+      onSwap: vi.fn(),
       onUndo: vi.fn(),
       onReset: vi.fn(),
       preview: null,
@@ -179,6 +200,10 @@ describe("選んだ候補の中身", () => {
     });
     expect(screen.getByRole("region", { name: translate("route.splice.heading") })).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.getByText(translate("route.splice.sameRoute", { name: "2" }))).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        translate("route.splice.sameRoute", { name: translate("route.tabLabel.generated", { number: "2" }) }),
+      ),
+    ).toBeInTheDocument();
   });
 });

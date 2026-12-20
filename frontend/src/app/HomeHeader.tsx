@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import DebugConsole from "@/components/DebugConsole/DebugConsole";
 import HeaderMenu from "@/components/HeaderMenu/HeaderMenu";
@@ -52,6 +53,7 @@ export default function HomeHeader({
   panelsShown,
   onToggleRidePanel,
 }: HomeHeaderProps) {
+  const t = useTranslations();
   const debugEnabled = useDebugEnabled();
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
   // デバッグモードの間は、画面を止めた長いコマをデバッグログへ出す（重さの原因を利用者の端末で測る）。
@@ -74,7 +76,7 @@ export default function HomeHeader({
 
   return (
     <>
-      <header className="flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <header className="flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-border bg-surface">
         {ride !== null ? (
           <RideBar
             remaining={ride.remaining}
@@ -85,7 +87,7 @@ export default function HomeHeader({
           />
         ) : (
           // 観測のバーは左端に固定して常に見せる。入り切らないときに隠れるのは警報の側。
-          <div className="left-0 flex flex-shrink-0 items-center gap-2 sticky z-1 bg-[var(--color-surface)]">
+          <div className="left-0 flex flex-shrink-0 items-center gap-2 sticky z-1 bg-surface">
             <WeatherPanel
               amedas={amedas}
               error={amedasError}
@@ -99,18 +101,19 @@ export default function HomeHeader({
           <WarningBadgeList items={warningBadgeItems} failures={headerFetchFailures} />
           {ride !== null ? (
             <Button
-              size="panelIcon"
+              size="sm"
               onClick={onToggleRidePanel}
-              aria-label="ルート"
               aria-expanded={panelsShown}
-              usage={
-                "走行モードのまま「ルート設定」と「ルート結果」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
-              }
+              usage={t("ride.routePanelsUsage", {
+                settings: t("route.settingsTabs.label"),
+                outcome: t("route.outcome.list"),
+              })}
             >
-              <RouteIcon size={18} />
+              <RouteIcon />
+              {t("ride.routePanels")}
             </Button>
           ) : (
-            <div className="right-0 flex items-center sticky z-1 bg-[var(--color-surface)]">
+            <div className="right-0 flex items-center sticky z-1 bg-surface">
               <HeaderMenu
                 debugEnabled={debugEnabled}
                 debugConsoleOpen={debugConsoleOpen}

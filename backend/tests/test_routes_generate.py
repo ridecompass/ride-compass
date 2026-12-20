@@ -19,6 +19,8 @@
 
 import asyncio
 import re
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -28,14 +30,15 @@ import pytest
 import pytest_asyncio
 
 from app.api import dependencies
-from app.services.generation_slots import GenerationSlots
+from app.services.generation_slots import GenerationSlots, run_step
 from app.config import settings
 from app.domain.cost_axes import EFFORT_AXES
-from app.domain.errors import GENERATION_BUSY_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_avoidance import avoidance_rows
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification
+from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_SPLICED_EDGES, MAX_WAYPOINTS
 from app.infrastructure import rate_limiter, road_network_store
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
@@ -67,6 +70,8 @@ from tests.route_world import (
 CLIENT_HOST = "127.0.0.1"
 BEYOND_REACH = {"latitude": 37.0, "longitude": 139.8}  # 格子から100km超
 JAPANESE = re.compile(r"[぀-ヿ一-鿿]")  # かな・漢字
+#: 天気の代役が段で待つ上限（秒）。
+GATE_SECONDS = 60
 #: 画面がいつも送る欄（値は画面の既定）。
 ALWAYS_SENT = {
     "road_avoidance": {},
@@ -81,6 +86,10 @@ def _point(osm_node_id):
     return {"latitude": coordinates.latitude, "longitude": coordinates.longitude}
 
 
+#: 地図に描いた走りたい帯（格子の真ん中から北東へ、幅100m）。
+RIDE_BAND = {"kind": "ride_band", "path": [_point(CENTER), _point(NORTH_EAST)], "width_m": 100.0}
+
+
 class World:
     """道路網の置き場と天気の代役。`serve`で置いた道路網（Noneなら置き場が空）が次の生成から効く。"""
 
@@ -93,15 +102,19 @@ class World:
 
 
 class GatedWeather(Weather):
-    """開くまで生成を止めておく天気の代役（同時実行の上限を観るため）。"""
+    """開くまで生成を天気の読み込みの段（スレッド）で止めておく天気の代役（同時実行の上限と、やめた生成が段の終わりまで枠を
+    返さないことを観るため）。段に入ると`reached`が立つ。"""
 
     def __init__(self):
         super().__init__()
-        self.gate = asyncio.Event()
+        self.reached = threading.Event()
+        self.gate = threading.Event()
 
-    async def get_weather_forecast_lattice(self, bbox):
-        await self.gate.wait()
-        return await super().get_weather_forecast_lattice(bbox)
+    def get_weather_forecast_lattice(self, bbox):
+        self.reached.set()
+        # 開かないまま落ちたテストでも、イベントループの後片付けがスレッドを待ち続けない。
+        self.gate.wait(GATE_SECONDS)
+        return super().get_weather_forecast_lattice(bbox)
 
 
 @pytest_asyncio.fixture
@@ -150,7 +163,9 @@ async def _post_as(rider, **body):
 
 
 async def _wait(client, job_id):
-    for _ in range(1000):
+    # 回数でなく時刻で切る（遅い機械では、問い合わせ1回の重さで回数の上限が先に尽きる）。
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
         status = (await client.get(f"/api/routes/generate/{job_id}")).json()
         if status["status"] in ("done", "failed"):
             return status
@@ -287,7 +302,7 @@ async def test_the_defaults_that_were_applied_are_echoed(client):
 
 async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     """保存したレスポンスの条件をそのまま送り直せば、同じ条件で生成し直せる。書いていない軸の倍率は標準で、無効にした軸は
-    倍率でなく無効の側に返る。"""
+    倍率でなく無効の側に返る。地図に描いた印は送ったまま返る。"""
     definitions = road_classes(
         {"kind": classification({"local": [fact_is(HIGHWAY, "residential")]})},
         map_layers={"kind": map_layer()},
@@ -296,7 +311,7 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     with replaced_road_classes(definitions):
         conditions = (await _generate(
             client, cost_preference={"strength": 2.0, "multipliers": {BAD_AXIS: 0.5}, "disabled_axes": ["headwind"]},
-            road_avoidance={"kind.local": "avoid"}, assumed_speed_kmh=25.0,
+            road_avoidance={"kind.local": "avoid"}, assumed_speed_kmh=25.0, map_marks=[RIDE_BAND],
         ))["result"]["conditions"]
 
     assert conditions["cost_preference"] == {
@@ -307,6 +322,7 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     assert {key: level for key, level in conditions["road_avoidance"].items()
             if key not in code_rows} == {"kind.local": "avoid"}
     assert conditions["assumed_speed_kmh"] == 25.0
+    assert conditions["map_marks"] == [RIDE_BAND]
 
 
 # --- つまみと倍率 ---
@@ -332,7 +348,7 @@ async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(clie
 
 
 async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_axis):
-    """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたり・事実のどこにも出ない。停止を無効にすると、
+    """無効にした軸（道のストレスの軸と停止）は、候補の内訳・区間の内訳と1kmあたりのどこにも出ない。停止を無効にすると、
     曲がる所の漕ぎ出しも数えないので、内訳の和は費用に合ったまま。"""
     await world.serve(grid_network(bad_ways={100, 101}, stop_density_of={101: 3.0}))
     disabled = {BAD_AXIS, "stopping"}
@@ -344,7 +360,7 @@ async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_
 
     assert routes
     for route in routes:
-        shown = {*route["penalty"]["axis_seconds"], *route["facts"]["axes"]}
+        shown = set(route["penalty"]["axis_seconds"])
         for segment in route["segments"]:
             shown |= {*segment["penalty"]["axis_seconds"], *(segment["lens_seconds_per_km"] or {})}
         assert not shown & disabled
@@ -406,6 +422,8 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"waypoints": [_point(CENTER)] * (MAX_WAYPOINTS + 1)},
     {"destination": BEYOND_REACH},
     {"destination": _point(NORTH_EAST), "spliced_edge_ids": ["way-100-seg0-fwd"] * (MAX_SPLICED_EDGES + 1)},
+    {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
+    {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])
 async def test_a_request_the_screen_can_send_is_refused_in_words_the_rider_reads(client, body):
     """画面は誤りの文をそのまま結果欄へ出す。前置き（「Value error, 」）の付かない日本語の文だけが返る。"""
@@ -484,6 +502,54 @@ async def test_a_job_that_cannot_get_a_slot_in_time_fails_as_busy(client, world,
     world.weather.gate.set()
     for response in running:
         assert (await _wait(client, response.json()["job_id"]))["status"] == "done"
+
+
+async def test_a_cancelled_job_leaves_the_queue_at_once_and_a_running_one_gives_back_its_slot(
+    client, world, override_dependency,
+):
+    """やめた生成は、待ちに並んでいればその場で抜け（待てる数が空く）、作っている途中なら走っている段（スレッド）が終わってから
+    止まって枠を返す（枠が1つでも、待っていた生成が走り出す）。やめたことは失敗の文として残り、終わった・知らないジョブを
+    やめても断らない。"""
+    slots = GenerationSlots(1, 1)
+    override_dependency(dependencies.get_generation_slots, lambda: slots)
+    world.weather = GatedWeather()
+    running, waiting = [(await _post_as(rider)).json()["job_id"] for rider in range(2)]
+    cancelled = {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE}
+
+    assert (await client.delete(f"/api/routes/generate/{waiting}")).status_code == 204
+    assert await _wait(client, waiting) == cancelled
+    after = (await _post_as(2)).json()["job_id"]
+    assert await asyncio.to_thread(world.weather.reached.wait, GATE_SECONDS)
+    assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
+    await asyncio.sleep(0.1)
+    assert (await client.get(f"/api/routes/generate/{after}")).json() == {"status": "queued"}
+
+    world.weather.gate.set()
+    assert await _wait(client, running) == cancelled
+    assert (await _wait(client, after))["status"] == "done"
+    assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
+    assert (await client.delete("/api/routes/generate/unknown")).status_code == 204
+
+
+async def test_a_cancelled_job_stops_only_after_the_step_running_in_a_thread_ends():
+    """段の計算はスレッドで走るので途中では止められない。取り消しは段が終わってから効き、それまで枠を返さない。"""
+    started, release = threading.Event(), threading.Event()
+
+    def step():
+        started.set()
+        release.wait(5)
+        return "end"
+
+    job = asyncio.create_task(run_step(step))
+    await asyncio.to_thread(started.wait, 5)
+    for _ in range(2):  # 重ねて取り消されても待ち続ける
+        job.cancel()
+        await asyncio.sleep(0.05)
+        assert not job.done()
+
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await job
 
 
 async def test_too_many_requests_from_one_client_are_refused(client):

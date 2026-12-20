@@ -3,6 +3,7 @@
  * 出発地がまだ分からなければそれを出発地にする。「現在地に移動」は現在地だけを取り直し、「出発地を現在地に戻す」は出発地も
  * 置き直す。走行モードの間は、走行モードが受けた位置を現在地にし、出発地を戻すときもその位置を使う。出発地は手でも決められる。
  * 並走する要求は最後に出したものだけを反映する。位置が分からないことの印の項目は、最初の取得が決着するまで出さない。
+ * 取れなかった文と印の説明は、断られたときだけ位置情報の許可を案内する。
  *
  * ここで見ないもの:
  * - 位置が分からない間に天候・警報を取らないこと、印の項目をヘッダーに並べること、取り直した現在地へ地図を寄せること
@@ -11,6 +12,7 @@
  * 差し替えたもの: 位置情報の取得（`navigator.geolocation`。テスト環境に無いブラウザの機能）。要求ごとに、
  * テストが決めた時に成功か失敗で返す。
  */
+import { translate } from "@/i18n/config";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +25,7 @@ const HERE: Coordinates = { latitude: 35.6812, longitude: 139.7671 };
 const THERE: Coordinates = { latitude: 34.7025, longitude: 135.4959 };
 const PICKED: Coordinates = { latitude: 43.0687, longitude: 141.3508 };
 
-const FAILED = "現在地を取得できませんでした。位置情報の利用が許可されているかご確認ください。";
+const DENIED = translate("common.location.denied");
 
 let requests: PendingRequest[];
 
@@ -78,6 +80,22 @@ describe("マウント時の自動取得", () => {
   });
 });
 
+// 許可していても、電波の届かない所（地下街等）や時間切れで取れないので、許可を案内するのは断られたときだけ。
+describe("取れなかった理由で案内を分ける", () => {
+  it.each([
+    { reason: "断られた", code: 1, text: "common.location.denied" },
+    { reason: "位置が分からない", code: 2, text: "common.location.failed" },
+    { reason: "時間切れ", code: 3, text: "common.location.failed" },
+  ] as const)("$reason（$code）", ({ code, text }) => {
+    const { result } = renderHook(() => useLocation(null, true));
+    requests[0].fail(code);
+
+    act(() => result.current.locateMe());
+    requests[1].fail(code);
+    expect(result.current.locateError).toBe(translate(text));
+  });
+});
+
 describe("「現在地に移動」の取り直し", () => {
   it("現在地だけを取り直して取れた位置を知らせ、分かっている出発地は動かさない", () => {
     const { result } = renderHook(() => useLocation(null, true));
@@ -103,11 +121,30 @@ describe("「現在地に移動」の取り直し", () => {
     requests[1].fail();
 
     expect(result.current.locating).toBe(false);
-    expect(result.current.locateError).toBe(FAILED);
+    expect(result.current.locateError).toBe(DENIED);
 
     act(() => result.current.locateMe());
     expect(result.current.locateError).toBeNull();
     expect(result.current.locating).toBe(true);
+  });
+
+  it("失敗の文は時間では消えず、現在地が取れると消える", () => {
+    vi.useFakeTimers();
+    try {
+      const { result, rerender } = renderHook(({ ridingAt }) => useLocation(ridingAt, true), {
+        initialProps: { ridingAt: null as typeof HERE | null },
+      });
+      requests[0].succeed(HERE);
+      act(() => result.current.locateMe());
+      requests[1].fail();
+
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(result.current.locateError).toBe(DENIED);
+      rerender({ ridingAt: THERE });
+      expect(result.current.locateError).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("位置情報の無い端末では、取得中にせず文を出す", () => {

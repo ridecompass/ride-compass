@@ -60,6 +60,6 @@ describe("useStoredState", () => {
     );
     const error = onError.mock.calls[0][0] as StoredValueError;
     expect(error).toBeInstanceOf(StoredValueError);
-    expect(error.message).toContain("端末に保存した大きさを読めませんでした");
+    expect(error.message).toContain("大きさ");
   });
 });

@@ -1,6 +1,6 @@
 // 費用の軸の一覧（`GET /api/cost-axes`）を、テストが自分で組むための雛形。型はbackendの契約から生成したもの。
 // 網の層（msw）を読まないので、e2e の模擬応答も同じ雛形を使う。網の層で返すのは`testing/backendServer.ts: serveCostAxisCatalog`。
-import { STANDARD_COST_FACTOR } from "@/lib/costPreference";
+import type { CostLevel } from "@/features/route/costPreference";
 import type { CostAxisCatalogResponse } from "@/types/route";
 
 type CostAxisEntry = CostAxisCatalogResponse["axes"][number];
@@ -20,7 +20,7 @@ export function costAxisEntry(axisId: string, overrides: Partial<CostAxisEntry> 
     description: `${axisId}の説明`,
     icon_id: "",
     color: axisIdColor(axisId),
-    lens: { thresholds: [], band_labels: ["段"] },
+    lens: { thresholds: [] },
     map_lens: ALL_CONDITIONS_LENS,
     ...overrides,
   };
@@ -39,7 +39,7 @@ export const BEARING_FORMULA: CostAxisEntry["map_lens"]["formula"] = {
     otherwise: { op: "feature", name: "lens_against" },
   },
 };
-/** 出発時刻と想定速度を材料の要求へ載せるレンズの塗る決まり（雛形の既定）。 */
+/** 出発時刻と巡航速度を材料の要求へ載せるレンズの塗る決まり（雛形の既定）。 */
 const ALL_CONDITIONS_LENS: CostAxisEntry["map_lens"] = {
   formula: ALONG_FORMULA,
   material_conditions: ["at", "speed_kmh"],
@@ -50,16 +50,11 @@ export function costAxisCatalog(...axes: CostAxisEntry[]): CostAxisCatalogRespon
     axes,
     total_lens: {
       lens_id: "total",
-      label: "総合の難所",
-      description: "難所の秒の和",
+      label: "総合の負荷",
+      description: "負荷の秒の和",
       icon_id: "",
-      lens: { thresholds: [10], band_labels: ["軽い", "重い"] },
+      lens: { thresholds: [10] },
       map_lens: ALL_CONDITIONS_LENS,
-    },
-    lens_facts_preference: {
-      strength: STANDARD_COST_FACTOR,
-      multipliers: Object.fromEntries(axes.map((axis) => [axis.axis_id, STANDARD_COST_FACTOR])),
-      disabled_axes: [],
     },
   };
 }
@@ -69,3 +64,8 @@ export const TWO_COST_AXES = costAxisCatalog(
   costAxisEntry("ascent", { label: "登坂" }),
   costAxisEntry("vibration", { ledger: "burden", label: "振動" }),
 );
+
+/** つまみ・倍率の段`levels`のうち値`value`の段の名前（画面の目盛りと段の言葉に出る。backendの宣言）。 */
+export function costLevelLabel(levels: readonly CostLevel[], value: number): string {
+  return levels.find((level) => level.value === value)!.label;
+}

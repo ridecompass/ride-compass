@@ -17,6 +17,6 @@
     "*.mjs": 300
   },
   "thresholds": {
-    "docs/modules/backend/routing-engine.md": 1200
+    "docs/modules/backend/routing-engine.md": 1100
   }
 }

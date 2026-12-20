@@ -1,23 +1,24 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { translate } from "@/i18n/config";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import * as costAxes from "@/testing/costAxes";
 import * as fixtures from "../e2e/fixtures";
 import * as states from "../e2e/states";
 import { installPageHelpers } from "../e2e/pageHelpers";
 import { LIVE_POINT } from "../e2e-live/live";
-import { chooseLens, settleMap } from "../e2e-live/mapReads";
+import { chooseLens, lensPill, SETTLE_MAP_TIMEOUT_MS, settleMap } from "../e2e-live/mapReads";
 import { fileName } from "./fileName.mjs";
 import { composeKeyboard } from "./keyboard";
-import { upstream, type WorktreeBackend } from "./worktreeBackend";
+import { RATE_LIMITED_PATIENCE_MS, upstream, type WorktreeBackend } from "./worktreeBackend";
 
 // 脚本（scripts/capture.mjs の --script）が受け取る口。脚本はこの口だけを使い、何も読み込まない（型の読み込みは実行時に
 // 消えるのでよい）。そのため作業ツリーの外に置いても、読み込みの解決に頼らずに動く。e2e の段取りと応答の雛形はモジュールごと
 // 口に載せるので、そこへ足した関数は口を変えずに脚本から呼べる。
 
 interface OpenOptions {
-  /** 現在地（出発地）。既定は、モックなら e2e/fixtures.ts: installApiMocks の地点、本物の backend なら e2e-live/live.ts: LIVE_POINT。 */
+  /** 現在地（出発地）。既定は、モックなら e2e/apiMocks.ts: installApiMocks の地点、本物の backend なら e2e-live/live.ts: LIVE_POINT。 */
   point?: { latitude: number; longitude: number };
   /** 開いたあとに寄せる地図の倍率。 */
   zoom?: number;
@@ -46,6 +47,8 @@ export interface CaptureContext {
   /** src/testing/costAxes.ts の費用の軸の一覧の雛形（costAxisCatalog・costAxisEntry 等）。モックの一覧を組むときに使う（画面の設定は
    * fixtures.clientConfigFixture）。 */
   costAxes: typeof costAxes;
+  /** 画面の文の辞書（frontend/messages/ja.json）を ID で引く。部品を名前で探すときに使い、画面の文を脚本へ写さない。 */
+  translate: typeof translate;
   /** アプリを開き、地図の全ソースの読み終わりまで待つ。初回の案内は閉じた状態で開く。 */
   open(options?: OpenOptions): Promise<void>;
   /**
@@ -58,7 +61,7 @@ export interface CaptureContext {
   /** 「難所を色で見る」のレンズを名前で選び（null は選んでいない状態へ戻す）、読み終わりまで待つ。選べなければ、選べる名前を並べて止まる。 */
   chooseLens(label: string | null): Promise<void>;
   /**
-   * 「表示」の一覧の行の名前で凡例の内訳を開き、その内訳を返す。一覧が閉じていれば開く。`row` を渡せば、その行の説明も開く。
+   * 「地図に表示する情報」の一覧の行の名前で凡例の内訳を開き、その内訳を返す。一覧が閉じていれば開く。`row` を渡せば、その行の説明も開く。
    * 開けなければ、選べる名前を並べて止まる。
    */
   openLegend(layer: string, row?: string): Promise<Locator>;
@@ -72,7 +75,8 @@ export interface CaptureContext {
    * 非表示・画面に描かれていないときも止まるので、open の layers・位置・倍率で描かれる状態にしてから呼ぶ。
    */
   clickFeature(target: string): Promise<void>;
-  /** 地図に描かれた道を経度・緯度を渡さずに1本長押しし、道の詳細を開く。open の layers で道の層を出してから呼ぶ（例は examples/road-detail.ts）。 */
+  /** 地図に描かれた道を経度・緯度を渡さずに1本長押しし、道の詳細を開く。open の layers で道の層を出してから呼ぶ。押せる道が無ければ
+   * 理由を出して止まる（例は examples/road-detail.ts）。 */
   longPressRoad(): Promise<void>;
   /**
    * URL が glob に当たる応答の本文を `transform` の返した JSON に替える。本物の応答を取ってから本文だけを替えるので、CORS 等の
@@ -87,7 +91,7 @@ export interface CaptureContext {
    * 経路の応答は、scripts/capture.mjs の --backend で作業ツリーの backend に返させる（例は examples/jma-precipitation.ts）。
    */
   patch(glob: string, transform: (json: unknown) => unknown): Promise<void>;
-  /** 地図の全ソースの読み終わりまで待つ。 */
+  /** 画面が落ち着くまで待つ。地図があれば、カメラが止まり全ソースが読み終わるまでも待つ。 */
   settle(): Promise<void>;
   /** 今の画面（`target` を渡せばその要素だけ）を撮り、書いたファイルを返す。 */
   shot(name: string, target?: Locator): Promise<string>;
@@ -104,17 +108,32 @@ export type CaptureScript = (context: CaptureContext) => Promise<void>;
 
 /**
  * 撮るときの描画の止め方。CSS のアニメーション・遷移は終わりの姿へ進めて撮る（Playwright の `animations: "disabled"`）。
- * 前後の画像を画素で比べて同じかを決めるので、遷移の途中を撮ると、変えていない画面でも一致しない。
+ * 地図の上の部品（MapLibre の Marker）は `will-change: transform` で、Chromium は地図が動いていた間に描いた姿を止まった後も使い回すので、
+ * 撮る間だけ外して描き直させる。前後の画像を画素で比べて同じかを決めるので、遷移の途中や動いていた間の姿を撮ると、変えていない画面でも一致しない。
  */
-const STILL = { animations: "disabled" } as const;
+const STILL = { animations: "disabled", style: ".maplibregl-marker { will-change: auto !important; }" } as const;
 
-/** 「表示」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
-const OVERLAY_LIST_NAME = "地図に出す情報";
+/** モックの応答で撮るときに止める時刻。出発時刻の札等の今の時刻から作る文が、撮るたびに変わらないようにする。 */
+const MOCKED_NOW = new Date("2026-12-11T10:00:00+09:00");
+
+/**
+ * 撮るときに止める時刻。本物の backend の応答（天気・時刻のコマ）は今の時刻のものなので、本物へ向けたときは、その時の正時に
+ * 止める（同じ1時間のうちに撮った前後は一致し、応答と画面の時刻も1時間より離れない）。
+ */
+function captureNow(mocked: boolean): Date {
+  if (mocked) return MOCKED_NOW;
+  const now = new Date();
+  now.setMinutes(0, 0, 0);
+  return now;
+}
+
+/** 「情報」のボタンと、押すと開く一覧の名前（`MapOverlayControls`）。 */
+const OVERLAY_LIST_NAME = translate("map.overlay.listName");
 
 /** レンズの一覧の行の名前。選び損ねた直後にも呼ぶので、一覧が開いていても閉じていても読み、閉じて返す。 */
 async function lensLabels(page: Page): Promise<string[]> {
-  const group = page.getByRole("radiogroup", { name: "難所を色で見る" });
-  if (!(await group.isVisible())) await page.getByRole("button", { name: /^難所を色で見る/ }).click();
+  const group = page.getByRole("radiogroup", { name: translate("common.burdenPaint") });
+  if (!(await group.isVisible())) await lensPill(page).click();
   // 行の文から、読み上げだけの文（.sr-only）と隠した絵を除き、chooseLens が当てる見えている名前だけにする。
   const labels = await group.getByRole("radio").evaluateAll((radios) =>
     radios.map((radio) => {
@@ -135,22 +154,35 @@ async function ariaLabels(scope: Page | Locator, suffix: string): Promise<string
   return labels.filter((label) => label.endsWith(suffix)).map((label) => label.slice(0, -suffix.length));
 }
 
-export function captureContext(
+/** 地図の読み終わりを待つ上限（ms）。回数の上限で断られたタイルを upstream が待って取り直す間のぶん長く待つ。 */
+const MAP_SETTLE_TIMEOUT = SETTLE_MAP_TIMEOUT_MS + RATE_LIMITED_PATIENCE_MS;
+
+export async function captureContext(
   page: Page,
   { out, mocked, worktreeBackend }: { out: string; mocked: boolean; worktreeBackend: WorktreeBackend | null },
-): CaptureContext {
+): Promise<CaptureContext> {
   let count = 0;
   const nextFile = (name: string) => {
     count += 1;
     return path.join(out, `${count}-${fileName(name)}.png`);
   };
-  const settle = () => settleMap(page);
+  // Date.now と new Date() だけを止め、タイマーと地図の動きは進める（Playwright の clock.setFixedTime）。開く前に止め、脚本が
+  // open を使わずに開いたページにも効かせる。時刻の進みに頼る脚本は page.clock.setSystemTime で流し直す。
+  await page.clock.setFixedTime(captureNow(mocked));
+  // 脚本が open を使わずに開いたページ（管理画面・地図の無いページ）でも settle を使えるように、どのページにも入れる。
+  await page.addInitScript(installPageHelpers);
+  await page.addInitScript(fixtures.installMapFinder);
+  const settle = async () => {
+    if ((await page.locator(fixtures.MAIN_MAP).count()) > 0) await settleMap(page, { timeout: MAP_SETTLE_TIMEOUT });
+    else await page.evaluate(() => window.__e2e.settle());
+  };
   return {
     page,
     expect,
     fixtures,
     states,
     costAxes,
+    translate,
     settle,
     async open({ point, zoom, layers = [], storedState, routes } = {}) {
       // 道の線の層は画面の設定が配るので、前もって照らせるのはモックの層だけ（本物の backend の層は開いた画面が決める）。
@@ -166,8 +198,6 @@ export function captureContext(
         await page.context().setGeolocation(point ?? LIVE_POINT);
       }
       if (routes) await routes(page);
-      await page.addInitScript(installPageHelpers);
-      await page.addInitScript(fixtures.installMapFinder);
       await fixtures.seedStoredState(page, {
         ...fixtures.INTRO_CLOSED,
         ...(layers.length > 0
@@ -177,7 +207,7 @@ export function captureContext(
       });
       await page.goto("/");
       await expect(page.locator(fixtures.MAIN_MAP)).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText("地図を読み込み中…")).toBeHidden({ timeout: 60_000 });
+      await expect(page.getByText(translate("map.load.loading"))).toBeHidden({ timeout: 60_000 });
       await settle();
       if (zoom !== undefined) {
         await page.evaluate((z) => window.__liveMap().jumpTo({ zoom: z }), zoom);
@@ -222,22 +252,28 @@ export function captureContext(
       await settle();
     },
     async openLegend(layer, row) {
-      const trigger = page.getByRole("button", { name: `${layer}の凡例`, exact: true });
-      // ▶は「表示」の一覧の行にある。
+      const details = translate("map.legend.rowDetails", { label: layer });
+      const trigger = page.getByRole("button", { name: details, exact: true });
+      // 行の ▾ は「地図に表示する情報」の一覧にある。
       const list = page.getByRole("dialog", { name: OVERLAY_LIST_NAME, exact: true });
       if (!(await list.isVisible())) await page.getByRole("button", { name: OVERLAY_LIST_NAME, exact: true }).click();
       await expect(list).toBeVisible();
       if (!(await trigger.isVisible())) {
-        throw new Error(`凡例「${layer}」を開けない。選べる凡例: ${(await ariaLabels(list, "の凡例")).join(" / ")}`);
+        throw new Error(
+          `凡例「${layer}」を開けない。選べる凡例: ${(await ariaLabels(list, translate("map.legend.rowDetails", { label: "" }))).join(" / ")}`,
+        );
       }
       // 内訳は一覧の行のすぐ下に開く。
-      const panel = page.getByRole("region", { name: `${layer}の内訳` });
+      const panel = page.getByRole("region", { name: details });
       if (!(await panel.isVisible())) await trigger.click();
       await expect(panel).toBeVisible();
       if (row !== undefined) {
-        const info = panel.getByRole("button", { name: `${row}の説明を表示`, exact: true });
+        const info = panel.getByRole("button", {
+          name: translate("map.legend.descriptionToggle", { label: row, open: "false" }),
+          exact: true,
+        });
         if (!(await info.isVisible())) {
-          const rows = await ariaLabels(panel, "の説明を表示");
+          const rows = await ariaLabels(panel, translate("map.legend.descriptionToggle", { label: "", open: "false" }));
           // 行が1つも無ければ、内訳が出している文を添えて、止まった原因を読めるようにする。
           const shown = rows.length > 0 ? rows.join(" / ") : `（無い。内訳の文: ${(await panel.innerText()).trim()}）`;
           throw new Error(`凡例「${layer}」の行「${row}」の説明を開けない。説明のある行: ${shown}`);

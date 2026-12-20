@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { translate } from "@/i18n/config";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import {
   branch,
@@ -11,24 +12,11 @@ import {
   type Watch,
 } from "./live";
 import { chooseLens, settleMap } from "./mapReads";
-import { allLayersOn } from "../e2e/fixtures";
+import { allLayersOn, DEPARTURE, setDeparture, tomorrowJst } from "../e2e/fixtures";
 
 // S3 時刻で変わる入力。実行した時刻に任せず、欠陥の境界から代表点を選ぶ: 日本時間とUTCで日付が異なる時間帯
 // （日本時間0〜8時台）と同じ時間帯の1点ずつ、気象庁のタイルは偶数ズームと奇数ズームの1段ずつ。
 // 幹: 全レイヤーONで開き、時刻を入力に取る軸のレンズを選ぶ。枝: 下のC〜E→F。
-
-/** 翌日の日本時間`hour`時（datetime-localの値）。予報の範囲に収まり、実行した時刻に左右されない。 */
-function tomorrowJst(hour: number): string {
-  const jst = new Date(Date.now() + 9 * 3600_000 + 24 * 3600_000);
-  return `${jst.toISOString().slice(0, 10)}T${String(hour).padStart(2, "0")}:00`;
-}
-
-async function setDeparture(page: Page, value: string): Promise<void> {
-  await page.getByRole("button", { name: /^出発時刻: / }).click();
-  await page.getByLabel("出発日時を直接指定").fill(value);
-  await page.keyboard.press("Escape");
-  await expect(page.getByLabel("出発日時を直接指定")).toBeHidden();
-}
 
 /** PNGの画像のうち、透明でない画素を1つでも持つものの数（ページのcanvasで復号する）。 */
 async function imagesWithData(page: Page, bodies: Buffer[]): Promise<number> {
@@ -97,8 +85,8 @@ test("S3 時刻で変わる入力", async ({ page }) => {
   for (const lens of timed) {
     await chooseLens(page, lens.label);
     await settleMap(page);
-    await page.getByRole("button", { name: /^出発時刻: / }).click();
-    const original = await page.getByLabel("出発日時を直接指定").inputValue();
+    await page.getByRole("button", { name: DEPARTURE }).click();
+    const original = await page.getByLabel(translate("conditions.departure.input")).inputValue();
     await page.keyboard.press("Escape");
     for (const [name, hour] of [
       ["C 日本時間の深夜（UTCと日付が異なる）", 3],

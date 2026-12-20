@@ -13,14 +13,11 @@ from app.domain.landcover import LANDCOVER_TILE_MIN_ZOOM
 from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.place_search import ADDRESS_AREA_ATTRIBUTIONS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
-from app.domain.registry import DisplayAxisSpec
-from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
+from app.domain.registry import DisplayAxisSpec, TileKind
+from app.domain.region import FOOTPATH_TILE_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
-    WEATHER_ELEMENTS,
     WEATHER_LAYER_GROUPS,
-    FrameRuleKind,
-    forecast_reach,
     reach_text,
 )
 
@@ -28,7 +25,7 @@ from app.domain.weather_elements import (
 class OverlayGroup(NamedTuple):
     key: str
     label: str
-    #: 「表示」の一覧に、並びの先頭から最初に並べる項目の数。残りは利用者がこの群で選んで足す。
+    #: 地図に重ねる情報の一覧に、並びの先頭から最初に並べる項目の数。残りは利用者がこの群で選んで足す。
     initial_items: int
 
 
@@ -39,9 +36,9 @@ class LayerCategory(NamedTuple):
 
 
 #: 道路のまとまり。
-ROAD_OVERLAY_GROUP = OverlayGroup("road", "道路", initial_items=3)
+ROAD_OVERLAY_GROUP = OverlayGroup("road", "道路", initial_items=4)
 
-#: 並びがそのまま「表示」の一覧の群の並び順になる。
+#: 並びがそのまま地図に重ねる情報の一覧の群の並び順になる。
 MAP_OVERLAY_GROUPS: tuple[OverlayGroup, ...] = (
     ROAD_OVERLAY_GROUP,
     OverlayGroup("environment", "天気と地形", initial_items=2),
@@ -68,7 +65,7 @@ LEGEND_SHARED_ROWS: dict[str, _LegendSharedRow] = {
     ),
     "noData": _LegendSharedRow(
         "データなし",
-        "元にする地図のデータに値が無く、どの行にも分けられない道。道が無いのではなく、値が分からない。",
+        "地図のデータに値が無い道です[道が無いのではありません]。",
     ),
 }
 
@@ -76,30 +73,45 @@ class MapLayerDataSource(NamedTuple):
     key: str
     #: このズーム未満では配信されない（ONにしても地図には何も出ない）。無いものはNone。
     min_zoom: int | None = None
-    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、路面タイルと同じズームまで省くか。
-    leaves_out_detail_classes: bool = False
 
 
-#: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`_ROAD_LAYER_DATA_SOURCE`。
+class RoadTileSource(NamedTuple):
+    """道の線のタイル（`/api/region/road-tiles/{layer}`）1つの絵の出所。名前が配信のパスとタイルのキャッシュの系統を兼ね、
+    配信の宣言（`infrastructure/road_tile_layers.py: ROAD_TILE_LAYERS`）は名前と最小ズームをここから読む。"""
+
+    name: TileKind
+    #: 配る一番引いたズーム。
+    min_zoom: int
+
+    @property
+    def data_source(self) -> MapLayerDataSource:
+        return MapLayerDataSource(self.name, self.min_zoom)
+
+
+#: 道の線の層（管理DBの区分を描く）の絵の出所。
+ROAD_SURFACE_TILE = RoadTileSource("road_surface", ROAD_SURFACE_TILE_MIN_ZOOM)
+#: 参考の層（警察の台帳の交通規制）の絵の出所。
+REGULATION_REFERENCE_TILE = RoadTileSource("regulation_reference", ROAD_TILE_MIN_ZOOM)
+#: 歩行者用の道の層の絵の出所。
+FOOTPATH_TILE = RoadTileSource("footpath", FOOTPATH_TILE_MIN_ZOOM)
+
+#: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`ROAD_SURFACE_TILE`。
 #: 情報源の名前にそのまま使う。
 _TILE_KINDS: tuple[str, ...] = tuple(
     dict.fromkeys(attr.tile_kind for attr in PRIMARY_ATTRIBUTES if attr.tile_kind is not None)
 )
 
-#: 道の線の層（管理DBの区分を描く）の絵の出所。
-_ROAD_LAYER_DATA_SOURCE = "road_surface"
 #: 費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
 _LENS_DATA_SOURCE = "lens"
-#: 参考の層（警察の台帳の交通規制）の絵の出所（`/api/region/road-tiles/{layer}`の`regulation_reference`）。
-_REFERENCE_DATA_SOURCE = "regulation_reference"
 
 #: レイヤーの絵がどこから来るか。取得状態（読み込み中・空・失敗）の判定はここから導く。
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
 #: 読むレイヤーの1つだけ書き忘れても型が通り、その行だけ案内が出ない。
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
-    MapLayerDataSource(_ROAD_LAYER_DATA_SOURCE, ROAD_SURFACE_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
-    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
-    MapLayerDataSource(_REFERENCE_DATA_SOURCE, ROAD_TILE_MIN_ZOOM, leaves_out_detail_classes=True),
+    ROAD_SURFACE_TILE.data_source,
+    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
+    REGULATION_REFERENCE_TILE.data_source,
+    FOOTPATH_TILE.data_source,
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
     MapLayerDataSource("gsiRelief"),
     MapLayerDataSource("landcoverRaster", LANDCOVER_TILE_MIN_ZOOM),
@@ -249,18 +261,20 @@ def _static_layer_ids() -> tuple[str, ...]:
 BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
 BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
-#: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
+#: 警察の交通規制情報（JARTIC）を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
 #: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
+#: 道路網に入れていない、歩いて通る道（歩道・階段・歩道橋・地下道等。`domain/footpaths.py`）を描く層。
+FOOTPATH_LAYER_ID = "footpath"
 
 #: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, *_static_layer_ids(),
-                                   *WEATHER_LAYER_GROUPS)
+_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, FOOTPATH_LAYER_ID,
+                                   *_static_layer_ids(), *WEATHER_LAYER_GROUPS)
 
 
 #: 説明の文の差し込み口の名前。どれも実行時の応答（画面の設定・費用の軸の一覧）から来る値で、画面が埋める。
-#: `accidentYears`は事故の収録年、`landcoverRingOuterM`は土地被覆の割合を数えた帯の外の幅（m。作り直しに使った値）。
-LayerTextSlotName = Literal["accidentYears", "landcoverRingOuterM"]
+#: `accidentYears`は事故の収録年。
+LayerTextSlotName = Literal["accidentYears"]
 
 
 class LayerTextSlot(NamedTuple):
@@ -332,21 +346,6 @@ def _tile_layer(
     )
 
 
-def _first_axis(attr_id: str) -> DisplayAxisSpec:
-    """一次属性の先頭の見方（色を決める軸）。"""
-    return PRIMARY_ATTRIBUTES_BY_ID[attr_id].display_axes[0]
-
-
-def _point_kind_list(attr_id: str) -> str:
-    """説明へ差し込む点の種別名の並び（凡例と同じ、先頭の軸の行）。区切りが読点なのは、名前が中黒を含むため。"""
-    return "、".join(category.label for category in _first_axis(attr_id).categories)
-
-
-def _row_label(attr_id: str, key: str) -> str:
-    """説明へ差し込む凡例の行の名前（先頭の軸の行）。"""
-    return next(category.label for category in _first_axis(attr_id).categories if category.key == key)
-
-
 def _size_text(attr_id: str) -> str:
     """大きさで示す見方の文。半径を宣言した軸の、半径の最も大きい行の名前から組む。"""
     attribute = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
@@ -365,75 +364,35 @@ def size_sentence(axis: DisplayAxisSpec) -> str:
     return f"{largest.label}は円を大きく表示します。"
 
 
-
-def _source_jma_elements(source: str) -> tuple[str, ...]:
-    """名前付きソースが段に並べる配信要素（同じソースを名乗る要素をすべて合わせる）。"""
-    return tuple(e for element in WEATHER_ELEMENTS if element.source == source for e in element.jma_elements)
-
-
-#: 降水の段の境目（配信の宣言の、予測が届く先）。降水は近い段から高解像度降水ナウキャスト・降水短時間予報と継ぐ。
-_NOWCAST_REACH, _SHORT_RANGE_REACH = (forecast_reach(e) for e in _source_jma_elements("main"))
 #: MSMの格子点の値を描く先（読み出しが予報を切る長さ）。
 _MSM_REACH = reach_text(MSM_FORECAST_HOURS * 60)
-
-
-def _label_list(labels: list[str]) -> str:
-    """名前の並び。同じ名前を名乗る要素（描き方違いの同じ名前付きソース）は1つにする。"""
-    return "・".join(dict.fromkeys(labels))
-
-
-#: 災害の要素を、描くコマの規則ごとに言う語。並びが説明の並びになる。
-_DISASTER_FRAME_RULE_WORDING: dict[FrameRuleKind, str] = {
-    "nearest": "は{reach}先まで時刻スライダーで切り替えられます。",
-    "latestObservation": "は最新の観測だけを出します。",
-    "current": "は現在の危険度で、時刻に連動しません。",
-}
-
-def _disaster_by_frame_rule() -> list[tuple[str, str]]:
-    """災害の要素の名前を、描くコマの規則ごとにまとめた並び（要素の無い規則は出さない）。説明の`{reach}`には、
-    その規則の要素の予測が届く先を入れる。"""
-    disaster = [element for element in WEATHER_ELEMENTS if element.group == "disaster"]
-    if unworded := sorted({element.frame_rule.kind for element in disaster} - set(_DISASTER_FRAME_RULE_WORDING)):
-        raise ValueError(f"災害の要素のコマの規則に、説明の語が無い: {unworded}")
-    # 災害の凡例は名前付きソースごとの行が（i）から説明を開く。要素の説明は省ける欄なので、ここで断る。
-    if undescribed := sorted(element.label for element in disaster if not (element.description or "").strip()):
-        raise ValueError(f"災害の要素に、凡例の行が開く説明が無い: {undescribed}")
-    rows = []
-    for kind, detail in _DISASTER_FRAME_RULE_WORDING.items():
-        elements = [element for element in disaster if element.frame_rule.kind == kind]
-        if not elements:
-            continue
-        if "{reach}" in detail:
-            detail = detail.format(reach=forecast_reach(*(e for element in elements for e in element.jma_elements)))
-        rows.append((_label_list([element.label for element in elements]), detail))
-    return rows
-
-
-_DISASTER_BY_FRAME_RULE = _disaster_by_frame_rule()
 
 
 #: `_MAP_LAYER_IDS`の1つずつの宣言。並びが一覧の行の並び（種別の中の順）になる。**過不足は生成の時点で落ちる**（`MAP_LAYERS`）。
 _LAYER_SPECS: dict[str, MapLayerSpec] = {
     # いつも通れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
     BICYCLE_RESTRICTION_LAYER_ID: MapLayerSpec(
-        _ROAD_LAYER_DATA_SOURCE,
+        ROAD_SURFACE_TILE.name,
         "roadCondition",
         initially_shown=True,
         label=BICYCLE_RESTRICTION_LABEL,
-        description=("自転車が通れない道と、一方通行の道で走れる向きと、交差点で曲がれる向きを示します",),
-        panel_hint=(
-            "・時間を決めて通れなくなる道は、出発時刻の時点で通れなければ縞になります。\n"
-            "・上下線が分かれた道の片側には、帯を出しません。\n"
-            "・曲がれる向きの標識は、地図を寄せたときに、出発時刻の時点で効くものだけを出します。",
-        ),
+        description=("自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]",),
     ),
-    # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
+    # 警察の交通規制情報は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
-        _REFERENCE_DATA_SOURCE,
+        REGULATION_REFERENCE_TILE.name,
         "roadCondition",
         initially_shown=False,
-        label="規制の参考記録",
-        description=("警察の交通規制の台帳（JARTIC の配布）に載る、自転車にも効く規制の参考記録です。ルートと所要時間には使っていません",),
+        label="警察の規制情報（参考）",
+        description=("警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません",),
+    ),
+    # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
+    FOOTPATH_LAYER_ID: MapLayerSpec(
+        FOOTPATH_TILE.name,
+        "roadCondition",
+        initially_shown=True,
+        label="歩行者用の道",
+        description=("ルートに使っていない、歩く人のための道です",),
     ),
     "elevation": MapLayerSpec(
         "gsiRelief",
@@ -448,38 +407,26 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         initially_shown=False,
         segment_series="landcoverClass",
         description=("畑・草地・林・水辺など、土地の使われ方を色で見られます",),
-        panel_hint=(
-            f"・ルートの結果の「{PRIMARY_ATTRIBUTES_BY_ID['landcover'].label}」は道の周り",
-            LayerTextSlot("landcoverRingOuterM", after="m"),
-            "の割合で、この塗りとは別です。",
-        ),
     ),
     "stop_poi": _tile_layer(
         "stop_poi",
         "trafficSafety",
         initially_shown=False,
-        description=(f"止まったり減速したりする所[{_point_kind_list('stop_poi')}]です",),
+        description=("信号・一時停止・踏切など、止まったり減速したりする所です",),
     ),
     "supply_poi": _tile_layer(
         "supply_poi",
         "amenity",
         initially_shown=False,
-        description=(f"{_point_kind_list('supply_poi')}の場所です",),
-        panel_hint=(
-            f"・「{_row_label('supply_poi', 'vending_drinks')}」は飲み物を売るもの、"
-            f"「{_row_label('supply_poi', 'vending_unknown')}」は売るものが分からないものです。\n"
-            f"・{_row_label('supply_poi', 'convenience')}はチェーンの店だけです。\n・閉店・撤去が反映されていないことがあります。",
-        ),
+        description=("コンビニ・自販機・トイレ・給水などの場所です",),
+        panel_hint=("・コンビニはチェーンの店だけです。",),
     ),
     "stop_place": _tile_layer(
         "stop_place",
         "amenity",
         initially_shown=False,
-        description=(f"{_point_kind_list('stop_place')}の場所です",),
-        panel_hint=(
-            "・寺社は国の文化財の建物を持つものです。\n"
-            "・閉店にデータが追いついていないことがあり、現地と違う場合があります。",
-        ),
+        description=("飲食店・銭湯・景色などの場所です",),
+        panel_hint=("・寺社は国の文化財の建物を持つものです。",),
     ),
     "accident_point": _tile_layer(
         "accident_point",
@@ -494,40 +441,29 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         initially_shown=False,
         data_nature="dynamic",
         label="雨雲",
-        description=("雨の降っている所と、この先の雨雲を、時刻を動かして見られます",),
-        panel_hint=(
-            f"・{_NOWCAST_REACH}先までは実況に近い予測、{_SHORT_RANGE_REACH}先までは短時間予報、"
-            f"{_MSM_REACH}先までは数値予報モデルの値です。\n・{MODEL_VALUE_DISCLAIMER}\n"
-            "・取得に失敗することがあります。",
-        ),
+        description=(f"雨雲を{_MSM_REACH}先まで見られます",),
+        panel_hint=(f"・{MODEL_VALUE_DISCLAIMER}",),
     ),
-    # 「難所を色で見る」の道路の塗り（向かい風・追い風）と見分けられる名前にする。
+    # 「負荷を色で見る」の道路の塗り（向かい風・追い風）と見分けられる名前にする。
     "windVector": MapLayerSpec(
         "msmGrid",
         "weather",
         initially_shown=False,
         data_nature="dynamic",
         label="風",
-        description=("風の向きと強さを、矢印で見られます",),
-        panel_hint=(
-            "・矢印は風の吹いていく向きで、長く太いほど強い風です。\n"
-            f"・{_MSM_REACH}先まで時刻で切り替えられます。\n・{MODEL_VALUE_DISCLAIMER}",
-        ),
+        description=(f"{_MSM_REACH}先までの風の向きと強さです",),
+        panel_hint=(f"・{MODEL_VALUE_DISCLAIMER}",),
     ),
     # 回避するしかない危険なので、費用には入れず表示だけにする。
-    # 要素の名前と、時刻に対する振る舞いは要素の宣言から組み立てる。段の数と名前は凡例に並ぶので文に書かない。
+    # 要素の名前と段は凡例に並ぶので文に書かない。
     "disaster": MapLayerSpec(
         "ownFetch",
         "disaster",
         initially_shown=False,
         data_nature="dynamic",
         label="災害の危険度",
-        description=("気象庁の防災情報の危険度を地図に出します",),
-        panel_hint=(
-            "・危険の無いときは何も出ません。\n"
-            + "".join(f"・{labels}{detail}\n" for labels, detail in _DISASTER_BY_FRAME_RULE)
-            + "・取得に失敗することがあります。",
-        ),
+        description=("気象庁の防災情報の危険度です",),
+        panel_hint=("・危険の無いときは何も出ません。",),
     ),
 }
 
@@ -573,7 +509,7 @@ def segment_series_layer(series: SegmentSeries) -> str:
 AXIS_LAYER_SPECS: dict[str, MapLayerSpec] = {
     # レンズのタイルは、押した所の道と同じ縮尺から配る。
     "dedicated": MapLayerSpec(_LENS_DATA_SOURCE, None, data_nature="dynamic", draw_min_zoom=ROAD_TILE_MIN_ZOOM),
-    "road": MapLayerSpec(_ROAD_LAYER_DATA_SOURCE, None, initially_shown=False),
+    "road": MapLayerSpec(ROAD_SURFACE_TILE.name, None, initially_shown=False),
 }
 
 
@@ -623,6 +559,8 @@ def zoom_curve(*stops: tuple[float, float]) -> tuple[tuple[float, float], ...]:
     return stops
 
 
+_SELECTED_SECTION_WIDTH_PX = 18
+
 #: 利用者が作った線の太さ（px）。役割ごとに違うのは、同じ道の上へ重ねたときに
 #: どれが手前かを太さで読ませるため。
 ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
@@ -632,7 +570,9 @@ ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
     "composite": 7,
     "detail": 6,
     # 選んだ区間の範囲の縁取り。選んだ候補の縁取り（`selectedHalo`）の外へはみ出す太さにする。
-    "selectedSection": 18,
+    "selectedSection": _SELECTED_SECTION_WIDTH_PX,
+    # その外を一回り囲む白い縁。道の色分けの紫・青の線と、縁取りの紫を切り離す。
+    "selectedSectionEdge": _SELECTED_SECTION_WIDTH_PX + 6,
 }
 
 #: 縁取りは線の両側へ一定を足す。**個別に書かない**——線の太さを変えたときに縁取りだけ
@@ -643,18 +583,24 @@ ROUTE_CASING_WIDTHS_PX: dict[str, float] = {
 }
 
 #: 線の濃さ（役割ごと）。候補の参考線は選んだ候補より薄くする。`travelled`は走行中に走り終えた区間で、
-#: 残りの道と見分けられるだけ薄くし、ルートの線と道のりの難所のグラフの両方に当てる。
+#: 残りの道と見分けられるだけ薄くし、ルートの線と道のりのグラフの両方に当てる。
 ROUTE_LINE_OPACITIES: dict[str, float] = {
     "selectedHalo": 0.25,
     "splice": 0.75,
     "candidate": 0.65,
     "arrowHalo": 0.95,
     "travelled": 0.35,
-    "selectedSection": 0.45,
 }
 
 #: 破線の刻み。実線との違いが読める最小の組み合わせ。
 ROUTE_SPLICE_DASH: tuple[float, ...] = (2, 1.5)
+
+#: 区間の入れ替えで、選んでいる入れ替え先が分かれる所と戻る所の印（px）。点はルートの線の上に置く。輪は地点のピンと
+#: 重なる端に置く——ピンは地図の上に重なる部品でどの層より前に出るので、輪の半径はピンより大きくし、ピンの外へはみ出して見せる。
+#: ピンと重なるかは、地図の上で端とピンの間が輪の半径以内かで決める。
+ROUTE_SPLICE_END_PX: dict[str, float] = {"dotRadius": 6, "dotStroke": 2, "ringRadius": 24, "ringStroke": 4}
+#: 区間の入れ替えで、選んでいる入れ替え先と外れる区間へ寄せるときの倍率の上限。短い区間で寄りすぎて、周りの道が分からなくならない所。
+ROUTE_SPLICE_FIT_MAX_ZOOM = 17
 
 #: 進行方向の矢印。大きさはズームに追従させる——固定ピクセルだと、拡大するほど
 #: 周囲の道路だけが太くなり矢印が相対的に小さく見える。
@@ -741,8 +687,11 @@ POINT_CLUSTER_CELLS_PER_TILE = 16
 #: 代表点が束ねた点の数を持つタイルのプロパティ。
 POINT_COUNT_PROPERTY = "count"
 #: 代表点が束ねた名前のある点（代表点そのものも入る）を持つタイルのプロパティ。2点以上を束ねたときだけ持ち、
-#: 値は`[名前, 経度, 緯度]`の並びのJSONの文字列（MVTの属性は配列を持てない）。
+#: 値は`[名前, 経度, 緯度, 元データの鍵]`の並びのJSONの文字列（MVTの属性は配列を持てない）。
 POINT_MEMBERS_PROPERTY = "members"
+#: 点を作った元データの鍵（OpenStreetMap の点は`node/<id>`、ほかは`<ソース>/<そのソースの鍵>`。いくつかの元データを1点にまとめた
+#: 点は、空白で区切って全部）。点の情報が違うとき、元データの側で同じ点を引くためのもので、1点だけの代表点だけが持つ。
+POINT_SOURCE_KEY_PROPERTY = "source_key"
 #: 区間を選んでいる間、地図の点のうち区間の近くに数える、区間の線からの地上の距離（m）。
 SEGMENT_NEARBY_POINT_MAX_DISTANCE_M = 100.0
 
@@ -752,10 +701,12 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
                       preference: str, place: Callable[[str], str]) -> str:
     """タイルの中の点を、凡例の行ごと・升目ごとに1つの代表点へ束ねた行を返すSQL。
 
-    `points`はタイルの中の点の行を返すSQLで、列`geom`（経度・緯度の点）・`name`（名前。無ければNULL）と、`rows`
+    `points`はタイルの中の点の行を返すSQLで、列`geom`（経度・緯度の点）・`name`（名前。無ければNULL）・`source_key`
+    （元データの鍵。`POINT_SOURCE_KEY_PROPERTY`の形）と、`rows`
     （凡例の行を決める列）・`properties`（代表点が出す列）・`preference`（代表点の選び順の式。列は`celled.`で読む）が読む列を持つ。
     升目はタイル`envelope`（EPSG:3857の矩形の式）の一辺を`cells`（式）等分したもの。返す行は、列`geom`（代表点の EPSG:3857 の
-    点の式を`place`へ通したもの）・`properties`・`name`と、束ねた点の数`POINT_COUNT_PROPERTY`・束ねた点`POINT_MEMBERS_PROPERTY`を持つ。
+    点の式を`place`へ通したもの）・`properties`・`name`と、束ねた点の数`POINT_COUNT_PROPERTY`・束ねた点`POINT_MEMBERS_PROPERTY`・
+    1点だけなら元データの鍵`POINT_SOURCE_KEY_PROPERTY`を持つ。
 
     行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
     重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。
@@ -782,9 +733,11 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
             {selected},
             celled.name AS name,
             count(*) OVER cell AS {POINT_COUNT_PROPERTY},
+            CASE WHEN count(*) OVER cell = 1 THEN celled.source_key END AS {POINT_SOURCE_KEY_PROPERTY},
             CASE WHEN count(*) OVER cell > 1 THEN
                 (json_agg(json_build_array(celled.name, round(ST_X(celled.geom)::numeric, {COORDINATE_DECIMALS}),
-                                           round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS})))
+                                           round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS}),
+                                           celled.source_key))
                      FILTER (WHERE celled.name IS NOT NULL) OVER members)::text
             END AS {POINT_MEMBERS_PROPERTY}
         FROM celled

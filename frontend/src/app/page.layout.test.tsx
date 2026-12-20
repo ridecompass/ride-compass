@@ -1,12 +1,12 @@
 /**
  * `app/page.tsx`——トップページの画面の枠（地図の上の操作・ヘッダー・メニュー）。
  *
- * 見ること: 地図の表示をまとめて戻す操作（「表示」の一覧の末尾と右上のメニュー）、地図を読み込み中の札が基礎地図の描けたときに外れること（俯瞰図も）、
- * 層の取得状態の数え直しと再描画の失敗の案内、「表示」の「範囲と色」で地図を暗くすること（基礎地図の色を暗くし、描き直しても保ち、
- * 覚え、開き直すと本体の地図も俯瞰図も基礎地図が描ける前から暗い）、区分の開閉の保存、左下の俯瞰図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
+ * 見ること: 地図の表示をまとめて戻す操作（「地図に表示する情報」の一覧の末尾と右上のメニュー）、地図を読み込み中の札が基礎地図の描けたときに外れること（全体図も）、
+ * 層の取得状態の数え直しと再描画の失敗の案内、「地図に表示する情報」の「見た目」で地図を暗くすること（基礎地図の色を暗くし、描き直しても保ち、
+ * 覚え、開き直すと本体の地図も全体図も基礎地図が描ける前から暗い）、PC の左の列の並びと「詳細設定」の2枚目の板（閉じても中身を外さない）、左下の全体図（気象の層を出して寄せると、はじめは畳んだボタンが出て、開くと道路を消した下地に同じ気象の層を描き、
  * 引くと消え、開け閉めを覚える）。
  *
- * ここで見ないもの: スマホの下部タブとシートは`app/page.mobile.test.tsx`が、右上の方位磁針と拡大・縮小は
+ * ここで見ないもの: スマホの地図の下の板は`app/page.mobile.test.tsx`が、右上の方位磁針と拡大・縮小は
  * `app/page.compass.test.tsx`が、ヘッダーとメニューは`app/page.header.test.tsx`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
@@ -18,15 +18,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HOUR_MS } from "@/lib/duration";
 import { onBackend } from "@/testing/backendServer";
 import {
+  FIRST,
+  LOOP_CONDITIONS,
   ROAD_CLASS_COLOR,
+  backToConditions,
+  candidateCards,
+  generate,
+  openDetails,
   renderHome,
-  section,
   serveHome,
   showRoadSurface,
   signedInAndConsented,
 } from "@/testing/homePage";
 import { themedPaint } from "@/features/map/basemapTheme";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { LAYER_DATA_STATUS_LABELS } from "@/features/map/layers/mapLayers";
 import { LOADING_STATUS_DELAY_MS } from "@/features/map/useShownDataStatus";
 import { LIBERTY_POI_LAYERS } from "@/testing/libertyPoiLayers";
@@ -36,11 +42,13 @@ import Home from "./page";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
+let jobs: ReturnType<typeof serveHome>;
+
 beforeEach(() => {
-  serveHome();
+  jobs = serveHome();
 });
 
-/** 俯瞰図を出す範囲（寄せた本体の地図）と、そこへ吹く風の予報を配る。 */
+/** 全体図を出す範囲（寄せた本体の地図）と、そこへ吹く風の予報を配る。 */
 const NEAR = { west: 139.68, south: 35.69, east: 139.72, north: 35.71 };
 
 function serveWind() {
@@ -68,21 +76,21 @@ function serveWind() {
 }
 
 describe("画面の枠", () => {
-  it("地図の表示をまとめて戻す: 「表示」の一覧で行を全部消すと、一覧の外のもの（ルートの線・起伏の陰影）のほかの地図のレイヤーが消える", async () => {
+  it("地図の表示をまとめて戻す: 「地図に表示する情報」の一覧で行を全部消すと、一覧の外のもの（ルートの線・起伏の陰影）のほかの地図のレイヤーが消える", async () => {
     const { user } = renderHome();
     const fromList = async <T,>(name: string, inspect: (button: HTMLButtonElement) => Promise<T> | T) => {
-      await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+      await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
       const result = await inspect(screen.getByRole("button", { name }) as HTMLButtonElement);
       await user.keyboard("{Escape}");
       return result;
     };
     const run = (name: string) => fromList(name, (button) => user.click(button));
     // 一覧の外のもの（ルートの線・起伏の陰影）は、まとめて消す操作では消さない（最初から出る一覧の層は消す）。
-    await run("表示中の情報をすべて非表示");
+    await run(translate("map.overlay.hideAll"));
     const outsideList = mapOnScreen().visibleLayerIds();
     await showRoadSurface(user);
     expect(mapOnScreen().visibleLayerIds()).not.toEqual(outsideList);
-    await run("表示中の情報をすべて非表示");
+    await run(translate("map.overlay.hideAll"));
     expect(mapOnScreen().visibleLayerIds()).toEqual(outsideList);
   });
 
@@ -93,7 +101,7 @@ describe("画面の枠", () => {
       render(<Home />);
       act(() => vi.runOnlyPendingTimers());
       act(() => mapOnScreen().emit("load"));
-      expect(screen.queryByText("地図を読み込み中…")).toBeNull();
+      expect(screen.queryByText(translate("map.load.loading"))).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -105,7 +113,7 @@ describe("画面の枠", () => {
     act(() => mapOnScreen().emit("idle"));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      fireEvent.click(screen.getByRole("button", { name: "地図に出す情報" }));
+      fireEvent.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
       act(() => vi.advanceTimersByTime(LOADING_STATUS_DELAY_MS));
       const row = screen.getByRole("checkbox", { name: "路面の種類" }).closest("label");
       expect(row?.getAttribute("title")).toContain(LAYER_DATA_STATUS_LABELS.loading);
@@ -116,10 +124,10 @@ describe("画面の枠", () => {
 
   it("再描画でスタイルが取れなかったら読み込みの失敗を出し、もう一度押すと取り直し、取れたら消す。取り直しの間のタイル1枚の失敗では出さない", async () => {
     const { user } = renderHome();
-    const failure = () => screen.queryByText(/地図の読み込みに失敗しました/);
+    const failure = () => screen.queryByText(translate("map.load.failed"));
     const redraw = async () => {
-      await user.click(screen.getByRole("button", { name: "メニュー" }));
-      await user.click(screen.getByRole("button", { name: "地図を描き直す" }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
     };
     const before = mapOnScreen().styles.length;
     await redraw();
@@ -135,7 +143,7 @@ describe("画面の枠", () => {
     expect(failure()).toBeNull();
   });
 
-  it("「表示」の「範囲と色」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻り、次に開いたときも選んだ色のまま", async () => {
+  it("「地図に表示する情報」の「見た目」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻り、次に開いたときも選んだ色のまま", async () => {
     const { user, unmount } = renderHome();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
     const ground = () => mapOnScreen().layerPaint("background")?.["background-color"];
@@ -144,18 +152,18 @@ describe("画面の枠", () => {
         .visibleLayerIds()
         .some((id) => JSON.stringify(mapOnScreen().layerPaint(id) ?? {}).includes(color));
     const fromMenu = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: "メニュー" }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
       await user.click(screen.getByRole("button", { name }));
       await user.keyboard("{Escape}");
     };
     const chooseMapColor = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-      await user.click(screen.getByRole("tab", { name: "範囲と色" }));
+      await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+      await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
       await user.click(screen.getByRole("radio", { name }));
       await user.keyboard("{Escape}");
     };
     const redraw = async () => {
-      await fromMenu("地図を描き直す");
+      await fromMenu(translate("common.headerMenu.redrawMap"));
       act(() => {
         mapOnScreen().loadStyle(basemap);
         mapOnScreen().emit("style.load");
@@ -166,38 +174,38 @@ describe("画面の枠", () => {
     expect(ground()).toBe("#f8f4f0");
     expect(painted(ROAD_CLASS_COLOR.light)).toBe(true);
 
-    await chooseMapColor("暗い");
-    const dark = themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"];
+    await chooseMapColor(translate("map.look.dark"));
+    const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     expect(ground()).toBe(dark);
     expect([painted(ROAD_CLASS_COLOR.dark), painted(ROAD_CLASS_COLOR.light)]).toEqual([true, false]);
     await redraw();
     expect(ground()).toBe(dark);
     expect(painted(ROAD_CLASS_COLOR.dark)).toBe(true);
 
-    await chooseMapColor("明るい");
+    await chooseMapColor(translate("map.look.light"));
     expect(ground()).toBe("#f8f4f0");
     expect([painted(ROAD_CLASS_COLOR.light), painted(ROAD_CLASS_COLOR.dark)]).toEqual([true, false]);
-    await chooseMapColor("暗い");
+    await chooseMapColor(translate("map.look.dark"));
     unmount();
 
     const again = renderHome();
-    await again.user.click(screen.getByRole("button", { name: "地図に出す情報" }));
-    await again.user.click(screen.getByRole("tab", { name: "範囲と色" }));
-    expect(screen.getByRole("radio", { name: "暗い" })).toBeChecked();
+    await again.user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await again.user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
+    expect(screen.getByRole("radio", { name: translate("map.look.dark") })).toBeChecked();
   });
 
-  it("地図の色を暗いにして開き直すと、基礎地図が描ける（`load`）前のスタイルが読めた時点で、本体の地図も俯瞰図も基礎地図が暗い", async () => {
+  it("地図の色を暗いにして開き直すと、基礎地図が描ける（`load`）前のスタイルが読めた時点で、本体の地図も全体図も基礎地図が暗い", async () => {
     serveWind();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
-    const dark = themedPaint({ theme: "dark", muted: false }, basemap[0].paint)["background-color"];
+    const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     const { user, unmount } = renderHome();
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
-    await user.click(screen.getByRole("tab", { name: "範囲と色" }));
-    await user.click(screen.getByRole("radio", { name: "暗い" }));
+    await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
+    await user.click(screen.getByRole("radio", { name: translate("map.look.dark") }));
     await user.keyboard("{Escape}");
     act(() => mapOnScreen().moveTo(NEAR, 12));
-    await user.click(await screen.findByRole("button", { name: "俯瞰図を開く" }));
+    await user.click(await screen.findByRole("button", { name: translate("map.overview.open") }));
     unmount();
 
     render(<Home />);
@@ -208,7 +216,7 @@ describe("画面の枠", () => {
     expect(mapOnScreen().layerPaint("background")?.["background-color"]).toBe(dark);
     act(() => mapOnScreen().emit("load"));
     act(() => mapOnScreen().moveTo(NEAR, 12));
-    await screen.findByRole("region", { name: "俯瞰図" });
+    await screen.findByRole("region", { name: translate("map.overview.name") });
     const inset = insetMapOnScreen()!;
     act(() => {
       inset.loadStyle(basemap);
@@ -217,31 +225,55 @@ describe("画面の枠", () => {
     expect(inset.layerPaint("background")?.["background-color"]).toBe(dark);
   });
 
-  it("区分の開閉は、次に開いたときも同じになる。「ルート設定」を畳んでもタブと生成の行は残る", async () => {
-    const { user, unmount } = renderHome();
-    await user.click(section("ルート設定"));
-    expect(screen.getByRole("tab", { name: translate("route.settingsTabs.weights") })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^ルート生成/ })).toBeInTheDocument();
-    unmount();
+  it("PC の左の列は上から条件（距離の札）・「ルート生成」・候補の見出しの「走行開始」・カード・道のりのグラフの順に並び、負荷・道路は「詳細設定」で地図の上の2枚目の板に開き、「条件へ戻る」で閉じる", async () => {
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    const { user } = renderHome();
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
 
-    renderHome();
-    expect(section("ルート設定")).toHaveAttribute("aria-expanded", "false");
-    expect(section("ルート結果")).toHaveAttribute("aria-expanded", "true");
+    const column = within(screen.getByRole("complementary"));
+    const topToBottom = [
+      column.getByRole("button", {
+        name: new RegExp(`^${translate("route.routeForm.distanceChip", { loop: "true", value: "" })}`),
+      }),
+      column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
+      column.getByRole("button", { name: translate("route.candidate.ride") }),
+      column.getByRole("list", { name: translate("route.outcome.list") }),
+      column.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
+    ];
+    topToBottom.slice(1).forEach((below, i) => {
+      expect(topToBottom[i].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    const detailsBoard = () => screen.queryByRole("region", { name: translate("route.routeForm.details") });
+    expect(detailsBoard()).toBeNull();
+    for (const tab of [translate("route.settingsTabs.weights"), MAP_OVERLAY_GROUP_LABELS.road]) {
+      await openDetails(user, tab);
+      expect(within(detailsBoard()!).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+      expect(column.queryByRole("tab", { name: tab })).toBeNull();
+    }
+    await backToConditions(user);
+    expect(detailsBoard()).toBeNull();
   });
 
-  it("気象の層を出して寄せると、左下に道路を消した俯瞰図が出て同じ気象の層を描き、引くと消える。俯瞰図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {
+  it("気象の層を出して寄せると、左下に道路を消した全体図が出て同じ気象の層を描き、引くと消える。全体図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {
     serveWind();
     const { user, unmount } = renderHome();
-    await user.click(screen.getByRole("button", { name: "地図に出す情報" }));
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.keyboard("{Escape}");
     act(() => mapOnScreen().moveTo(NEAR, 12));
-    await user.click(await screen.findByRole("button", { name: "俯瞰図を開く" }));
+    await user.click(await screen.findByRole("button", { name: translate("map.overview.open") }));
     const inset = insetMapOnScreen()!;
     const insetLoading = () =>
-      within(screen.getByRole("region", { name: "俯瞰図" })).queryByText("俯瞰図を読み込み中…");
+      within(screen.getByRole("region", { name: translate("map.overview.name") })).queryByText(
+        translate("map.overview.loading"),
+      );
     expect(insetLoading()).toBeInTheDocument();
-    act(() => inset.loadStyle(LIBERTY_POI_LAYERS));
+    act(() => {
+      inset.loadStyle(LIBERTY_POI_LAYERS);
+      inset.emit("style.load");
+    });
     act(() => inset.emit("load"));
     expect(insetLoading()).toBeNull();
     const weatherOnMain = () =>
@@ -249,21 +281,21 @@ describe("画面の枠", () => {
         .visibleLayerIds()
         .filter((id) => inset.visibleLayerIds().includes(id));
     await waitFor(() => expect(weatherOnMain()).not.toEqual([]));
-    // 俯瞰図に描くのは基礎地図の道路・店を除いたものと、本体の地図と同じ気象の層だけ。
+    // 全体図に描くのは基礎地図の道路・店を除いたものと、本体の地図と同じ気象の層だけ。
     expect(inset.visibleLayerIds()).toEqual(weatherOnMain());
 
     act(() => mapOnScreen().moveTo(NEAR, 10));
-    expect(screen.queryByRole("region", { name: "俯瞰図" })).toBeNull();
+    expect(screen.queryByRole("region", { name: translate("map.overview.name") })).toBeNull();
     act(() => mapOnScreen().moveTo(NEAR, 12));
-    expect(await screen.findByRole("region", { name: "俯瞰図" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
     unmount();
 
     const again = renderHome();
     act(() => mapOnScreen().moveTo(NEAR, 12));
     act(() => insetMapOnScreen()!.emit("error", { error: new Error("スタイルが取れない") }));
     expect(insetLoading()).toBeNull();
-    await again.user.click(await screen.findByRole("button", { name: "俯瞰図を畳む" }));
-    expect(screen.queryByRole("region", { name: "俯瞰図" })).toBeNull();
-    expect(screen.getByRole("button", { name: "俯瞰図を開く" })).toBeInTheDocument();
+    await again.user.click(await screen.findByRole("button", { name: translate("map.overview.close") }));
+    expect(screen.queryByRole("region", { name: translate("map.overview.name") })).toBeNull();
+    expect(screen.getByRole("button", { name: translate("map.overview.open") })).toBeInTheDocument();
   });
 });

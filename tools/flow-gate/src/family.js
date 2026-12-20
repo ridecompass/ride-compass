@@ -1,3 +1,5 @@
+import { prose } from "./body.js";
+
 // 子と切り出しの決まり（.claude/skills/file-issue/SKILL.md「分ける」）と、その文言・本文の行の形。ゲートは張られたあと・決め直すときに、
 // 起票のスクリプト（.claude/skills/file-issue/scripts/new-issue.mjs）は作る前に、同じ決まりを当てて同じ文言で知らせる。
 
@@ -8,5 +10,5 @@ export const CHILD_FIELDS = "子は優先度・着手可能日時を持ちませ
 
 // 要望ごとの切り出しの本文の行「分割元: #N」。
 const ORIGIN = /^分割元: #(\d+)\s*$/m;
-export const originOf = (body) => Number(ORIGIN.exec(body)?.[1]) || null;
+export const originOf = (body) => Number(ORIGIN.exec(prose(body))?.[1]) || null;
 export const originLine = (origin) => `分割元: #${origin}`;

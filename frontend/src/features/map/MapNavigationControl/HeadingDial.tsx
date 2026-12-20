@@ -9,6 +9,8 @@ import { CompassNeedleIcon } from "@/components/ui/icons/icons";
 import { normalizeDeg } from "@/lib/cardinalLabel";
 
 import { HEADING_LABELS } from "../mapHeading";
+import { cn } from "@/lib/cn";
+import { textVariants } from "@/components/ui/Text/Text";
 
 const DIAL_SIZE_PX = 176;
 const KEY_STEP_DEG = 5;
@@ -41,7 +43,8 @@ interface HeadingDialProps {
 
 /** 地図と一緒に回る方位の輪。輪をなぞると地図が回り、真ん中の針を押すと北が上に戻る。 */
 export default function HeadingDial({ bearing, heading, onBearingChange, onResetNorth }: HeadingDialProps) {
-  const t = useTranslations("common");
+  const t = useTranslations("map.headingDial");
+  const tNavigation = useTranslations("map.navigation");
   const dialRef = useRef<HTMLDivElement>(null);
   // なぞっている間にwindowへ付けた受け手を外す。なぞる途中でダイヤルを閉じても（Escape等）外す。
   const endDragRef = useRef<(() => void) | null>(null);
@@ -89,30 +92,26 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
   return (
     <div className="flex flex-col gap-1" style={{ width: DIAL_SIZE_PX }}>
       <div className="flex items-center justify-between">
-        <InfoPopover triggerAriaLabel="地図の向きの使い方">
-          <GuideText
-            text={`輪をなぞると地図が回ります。真ん中の針を押すと、北が上に戻ります。\n・「${t("burdenPaint")}」の周りの道の色と道の小窓は、地図を回しても変わりません。坂や風のように向きで変わる難所は、きつい向きの値で示します[走行中は進む向きの値]。\n・ルートの難所は、実際に走る向きで決まります。`}
-          />
+        <InfoPopover triggerAriaLabel={t("guide")}>
+          <GuideText text={t("guideText")} />
         </InfoPopover>
         <span className="tabular-nums">
-          <span className="text-[length:var(--font-size-md)] font-semibold text-[var(--color-accent-text)]">
-            {heading.label}
-          </span>{" "}
-          <span className="text-[length:var(--font-size-sm)] text-[var(--color-muted)]">{heading.degrees}°</span>
+          <span className={cn(textVariants({ variant: "heading" }), "text-accent-text")}>{heading.label}</span>{" "}
+          <span className="text-body text-muted">{t("degrees", { degrees: String(heading.degrees) })}</span>
         </span>
       </div>
       <div
         ref={dialRef}
-        className="relative cursor-grab touch-none rounded-full active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+        className="relative cursor-grab touch-none active:cursor-grabbing rounded-full"
         style={{ width: DIAL_SIZE_PX, height: DIAL_SIZE_PX }}
         role="slider"
-        aria-label="地図の向き"
+        aria-label={tNavigation("compass")}
         aria-valuemin={0}
         aria-valuemax={360}
         aria-valuenow={heading.degrees}
-        aria-valuetext={`${heading.label} ${heading.degrees}°`}
+        aria-valuetext={t("value", { label: heading.label, degrees: String(heading.degrees) })}
         tabIndex={0}
-        data-usage="輪をなぞると地図が回ります。"
+        data-usage={t("dialUsage")}
         onPointerDown={startDrag}
         onKeyDown={turnByKey}
       >
@@ -148,8 +147,7 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
                   transform={`rotate(${bearing} ${x} ${y})`}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize={cardinal ? 22 : 13}
-                  fontWeight={cardinal ? 600 : 400}
+                  className={cardinal ? textVariants({ variant: "heading" }) : "text-caption"}
                   fill={label === "N" ? "var(--color-danger)" : cardinal ? "var(--foreground)" : "var(--color-muted)"}
                 >
                   {label}
@@ -162,10 +160,9 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
         <Button
           variant="float"
           size="bare"
-          shape="pill"
-          className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2"
-          aria-label="北を上にする"
-          usage="押すと北が上に戻ります。"
+          className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          aria-label={t("resetNorth")}
+          usage={t("resetNorthUsage")}
           onClick={onResetNorth}
         >
           <Needle bearing={bearing} size={28} />

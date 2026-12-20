@@ -4,7 +4,6 @@ export const primaryAttributes = [
     "attr_id": "highway",
     "label": "道路の種類",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -16,7 +15,6 @@ export const primaryAttributes = [
     "attr_id": "lanes",
     "label": "車線数",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -28,7 +26,6 @@ export const primaryAttributes = [
     "attr_id": "maxspeed",
     "label": "制限速度",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -38,9 +35,8 @@ export const primaryAttributes = [
   },
   {
     "attr_id": "cycleway",
-    "label": "自転車インフラ",
+    "label": "自転車の走る所",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -52,7 +48,6 @@ export const primaryAttributes = [
     "attr_id": "surface",
     "label": "路面の種類",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -62,9 +57,8 @@ export const primaryAttributes = [
   },
   {
     "attr_id": "tracktype",
-    "label": "農道・林道の等級",
+    "label": "農道・林道の荒れ具合",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -74,9 +68,8 @@ export const primaryAttributes = [
   },
   {
     "attr_id": "motor_vehicle_access",
-    "label": "自動車通行可否",
+    "label": "車が通れるか",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -88,7 +81,6 @@ export const primaryAttributes = [
     "attr_id": "lit",
     "label": "街灯",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -100,7 +92,6 @@ export const primaryAttributes = [
     "attr_id": "tunnel",
     "label": "トンネル",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -112,7 +103,6 @@ export const primaryAttributes = [
     "attr_id": "oneway",
     "label": "一方通行",
     "geometry": "line",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -124,7 +114,6 @@ export const primaryAttributes = [
     "attr_id": "elevation",
     "label": "標高",
     "geometry": "area",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -136,7 +125,6 @@ export const primaryAttributes = [
     "attr_id": "stop_poi",
     "label": "信号・一時停止",
     "geometry": "point",
-    "point_facts": [],
     "tile_kind": "poi",
     "point_name_property": null,
     "point_min_zoom": 15,
@@ -228,12 +216,6 @@ export const primaryAttributes = [
     "attr_id": "accident_point",
     "label": "事故の地点",
     "geometry": "point",
-    "point_facts": [
-      {
-        "property": "occurred_year",
-        "label": "発生年"
-      }
-    ],
     "tile_kind": "accident",
     "point_name_property": null,
     "point_min_zoom": 15,
@@ -245,7 +227,7 @@ export const primaryAttributes = [
     "display_axes": [
       {
         "key": "party",
-        "label": "当事者",
+        "label": "事故の相手",
         "property": "involves_bicycle",
         "categories": [
           {
@@ -254,7 +236,7 @@ export const primaryAttributes = [
             "values": [
               true
             ],
-            "description": "当事者に自転車が含まれる事故。",
+            "description": "関わった人・車に自転車が含まれる事故。",
             "glyph": "bicycle_crash",
             "color": "#5791ba"
           },
@@ -264,7 +246,7 @@ export const primaryAttributes = [
             "values": [
               false
             ],
-            "description": "当事者に自転車が含まれない事故[車どうし・車と歩行者など]。",
+            "description": "関わった人・車に自転車が含まれない事故[車どうし・車と歩行者など]。",
             "glyph": "crash",
             "color": "#a7865c"
           }
@@ -273,7 +255,7 @@ export const primaryAttributes = [
       },
       {
         "key": "severity",
-        "label": "重大度",
+        "label": "死亡事故か",
         "property": "fatal",
         "categories": [
           {
@@ -303,7 +285,6 @@ export const primaryAttributes = [
     "attr_id": "intersection",
     "label": "交差点",
     "geometry": "point",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -313,9 +294,8 @@ export const primaryAttributes = [
   },
   {
     "attr_id": "landcover",
-    "label": "緑と水",
+    "label": "公園・水辺",
     "geometry": "area",
-    "point_facts": [],
     "tile_kind": null,
     "point_name_property": null,
     "point_min_zoom": null,
@@ -327,7 +307,6 @@ export const primaryAttributes = [
     "attr_id": "supply_poi",
     "label": "補給・休憩",
     "geometry": "point",
-    "point_facts": [],
     "tile_kind": "poi",
     "point_name_property": "name",
     "point_min_zoom": null,
@@ -363,7 +342,7 @@ export const primaryAttributes = [
           },
           {
             "key": "vending_unknown",
-            "label": "自販機(中身不明)",
+            "label": "自販機（種類不明）",
             "values": [
               "vending_unknown"
             ],
@@ -410,7 +389,6 @@ export const primaryAttributes = [
     "attr_id": "stop_place",
     "label": "立ち寄り先",
     "geometry": "point",
-    "point_facts": [],
     "tile_kind": "stop_place",
     "point_name_property": "name",
     "point_min_zoom": null,

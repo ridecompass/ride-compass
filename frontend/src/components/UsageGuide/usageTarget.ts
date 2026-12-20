@@ -1,18 +1,8 @@
 import { useEffect, useState } from "react";
+import { NO_NAME_TOOLTIP_ATTRIBUTE, USAGE_OPENS_ATTRIBUTE } from "@/components/ui/usageMarks";
 
 /** 使い方の文を持たせる印。共有部品は`usage`の値をここへ書き、素の要素は置く箇所でこの属性を直に付ける。 */
 const USAGE_ATTRIBUTE = "data-usage";
-
-/** 説明を見る状態の自分の部品（案内・説明の面）に付ける印。ここを押した操作は止めない。 */
-export const USAGE_GUIDE_ATTRIBUTE = "data-usage-guide";
-
-/** 説明を見る状態の自分の部品（案内・説明の面）の中か。 */
-export function isInUsageGuide(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(`[${USAGE_GUIDE_ATTRIBUTE}]`) !== null;
-}
-
-/** 押すと浮きパネルを開く部品の印（`components/ui/Popover/Popover.tsx: PopoverTrigger`が付ける）。 */
-export const USAGE_OPENS_ATTRIBUTE = "data-usage-opens";
 
 /** 選ばれていないタブか。Radix のタブは click でなく mousedown で切り替わる。 */
 export function isUnselectedTab(element: Element): boolean {
@@ -20,7 +10,7 @@ export function isUnselectedTab(element: Element): boolean {
 }
 
 /**
- * 押すと中を展開する、閉じた部品か（`aria-expanded="false"`。浮きパネル・折りたたみ・下部シートのタブ等）か、選ばれていない
+ * 押すと中を展開する、閉じた部品か（`aria-expanded="false"`。浮きパネル・折りたたみ等）か、選ばれていない
  * タブ（押すと中身へ切り替わる）か。浮きパネルのほかの、別の面を開く部品（`aria-haspopup`。消す前の確かめのダイアログ等）は、
  * 開くと画面を塞ぐので除く。押せない（disabled）部品も、押しても開かないので除く。
  */
@@ -108,10 +98,14 @@ function isVisibleText(node: Node, part: Element): boolean {
   return true;
 }
 
-/** 押された要素から、アイコンだけで見えている部品を引く。文字を出す部品・アイコンの無い部品（つまみ等）ならnull。 */
+/**
+ * 押された要素から、アイコンだけで見えている部品を引く。文字を出す部品・アイコンの無い部品（つまみ等）・
+ * 吹き出しを出さない印の部品ならnull。
+ */
 export function iconTargetOf(pressed: Element): UsageTarget | null {
   const target = usageTargetOf(pressed);
   if (target === null || target.element.querySelector("svg") === null) return null;
+  if (target.element.hasAttribute(NO_NAME_TOOLTIP_ATTRIBUTE)) return null;
   const texts = target.element.ownerDocument.createTreeWalker(target.element, NodeFilter.SHOW_TEXT);
   for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
     if (isVisibleText(node, target.element)) return null;

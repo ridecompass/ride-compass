@@ -1,14 +1,15 @@
 /**
  * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返す。
- * 保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、今の軸のものだけを送る。
+ * 保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
+ * 今の軸のものだけを送る。名前を付けて端末に保存していたコースの値は、読み込みのときに消す。
  *
  * ここで見ないもの:
  * - 地点（出発地以外）の置き方・動かし方・消し方と、検索・名前のある点で置いた地点の候補と、周回の間に覚えておく目的地 →
- *   `useGenerationConditions.points.test.ts`
+ *   `usePointPlacement.test.ts`
  * - 一覧が届かない間に倍率を送らないこと → `useRouteGeneration.result.test.ts`
  * - 保存の読み書きそのもの → `hooks/useStoredState.test.tsx`
- * - 地図で置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
- * - 地図のタップが選んだ地点を置く場面（「ルート設定」の「基本」タブが効いている間だけ） → `app/page.map.test.tsx`
+ * - 置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
+ * - 地図の小窓から置く場面 → `app/page.map.test.tsx`
  * - 条件を生成へ送る形 → `useRouteGeneration.test.ts`
  *
  * 差し替えたもの: 費用の軸の一覧の応答（網の層）。保存はテスト環境の`localStorage`を
@@ -17,7 +18,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend } from "@/testing/backendServer";
+import { holdCostAxisCatalog } from "@/testing/backendServer";
 
 import { useGenerationConditions } from "./useGenerationConditions";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
@@ -37,20 +38,22 @@ function reopen(rendered: { unmount: () => void }) {
 beforeEach(() => {
   window.localStorage.clear();
   // 既定は届かないまま（倍率を見るテストだけが届ける）。
-  onBackend("GET", "/api/cost-axes", heldReplies().reply);
+  holdCostAxisCatalog();
 });
 
 describe("周回と距離の目標", () => {
   it.each([
-    { label: "周回", read: "loop", set: "setLoop" },
-    { label: "距離の目標", read: "distanceTargeted", set: "setDistanceTargeted" },
-  ] as const)("$labelは既定で入っていて、外したことは開き直しても残る", ({ read, set }) => {
+    { label: "周回", initial: true, read: "loop", set: "switchShape" },
+    { label: "距離の目標", initial: false, read: "distanceTargeted", set: "setDistanceTargeted" },
+  ] as const)("$labelは既定で $initial で、変えたことは開き直しても残る", ({ initial, read, set }) => {
     const first = renderConditions();
-    expect(first.result.current[read]).toBe(true);
+    // 周回の間は距離の目標をいつも送るので、目的地へ向かう形で見る（周回の行は既定を見てから切り替える）。
+    if (read === "distanceTargeted") act(() => first.result.current.switchShape(false));
+    expect(first.result.current[read]).toBe(initial);
 
-    act(() => first.result.current[set](false));
+    act(() => first.result.current[set](!initial));
 
-    expect(reopen(first).result.current[read]).toBe(false);
+    expect(reopen(first).result.current[read]).toBe(!initial);
   });
 });
 

@@ -2,7 +2,7 @@
 
 配るのは公開した分け方だけで、管理用の欄（公開か・条件）は配らない
 （条件は管理の経路でだけ見せ、区分の説明は意味の文だけにする）。色・層の説明のうち区分から組む部分は
-ここで決め、受け取る側は組み直さない。並びは`sort_order`の順で、振り分けには使わない。
+ここで決め、受け取る側は組み直さない。区分の並びは`domain/road_classes.py: RoadClassification.ordered_classes`で、振り分けには使わない。
 """
 
 
@@ -11,23 +11,21 @@ from app.domain.display_palette import (
     SEMANTIC_COLORS_ON_DARK,
     nominal_colors,
     ordered_colors,
-    ordered_ends_phrase,
 )
-from app.domain.cost_preference import multiplier_label
 from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.road_avoidance import (
     AVOIDANCE_LEVEL_NAMES,
+    AVOIDANCE_LEVEL_STEPS,
     AVOIDANCE_LEVELS,
     AvoidanceLevel,
     avoidance_rows,
     level_multipliers,
+    level_strengths,
 )
 from app.domain.tuning import Tuning
 from app.domain.map_display import BICYCLE_RESTRICTION_LABEL, BICYCLE_RESTRICTION_LAYER_ID
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM
 from app.domain.road_classes import (
     RoadClassDefinitions,
-    by_sort_order,
     published_map_layers,
 )
 from app.domain.strict_model import StrictModel
@@ -36,10 +34,14 @@ from app.domain.strict_model import StrictModel
 class RoadClassView(StrictModel):
     key: str
     label: str
+    #: 狭い所に出す短い名前。Noneは`label`をそのまま出す。
+    short_label: str | None
     description: str
     color: str
     #: 暗い地図の上に塗る色。
     color_on_dark: str
+    #: 凡例で区分を束ねる小見出しの名前（無い区分はNone）。同じ小見出しの区分は続けて並ぶ。
+    group: str | None
 
 
 class RoadMapLayerView(StrictModel):
@@ -59,13 +61,17 @@ class RoadMapLayerView(StrictModel):
 
 class AvoidanceLevelView(StrictModel):
     key: AvoidanceLevel
-    #: 掛ける倍率そのもの（`domain/cost_preference.py: multiplier_label`）。
-    label: str
-    #: 段の向きの名前（好む・避ける等）。
+    #: 段の画面の名前（好む・避ける等）。
     name: str
-    #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱いで、塗らない。
+    #: この段の行に当たる道を地図に塗る色と、暗い地図の上に塗る色。無い段は何も指定していない扱い。
     color: str | None
     color_on_dark: str | None
+    #: 段の強さの順位（大きいほど強い。`domain/road_avoidance.py: level_strengths`）。区間が1つの分け方の2つ以上の行に当たれば、
+    #: 一番強い段を取る。倍率の数は配らない。
+    strength: int
+    #: 段の数（`domain/road_avoidance.py: AVOIDANCE_LEVEL_STEPS`）。分け方ごとに取った段の数を足し、配った段の数の両端で止めた段が
+    #: 区間に効く。無い段（通らない）は足さずに必ず効く。
+    step: int | None
 
 
 class AvoidanceSectionView(StrictModel):
@@ -86,7 +92,11 @@ class AvoidanceRowView(StrictModel):
     class_key: str
     #: 行をまとめる見出し（`AvoidanceSectionView`の鍵）。
     heading: str
+    #: 見出しの中で行を束ねる小見出しの名前（無い行はNone）。同じ小見出しの行は続けて並ぶ。
+    group: str | None
     label: str
+    #: 狭い所に出す短い名前（区分の略名）。Noneは`label`をそのまま出す。
+    short_label: str | None
     description: str
     default: AvoidanceLevel
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
@@ -94,7 +104,7 @@ class AvoidanceRowView(StrictModel):
 
 
 class RoadAvoidanceView(StrictModel):
-    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たれば、後ろの段が効く。
+    #: 並びは倍率の小さい順。1つの道がいくつもの行に当たったときの組み方は`AvoidanceLevelView`の`strength`と`step`。
     levels: list[AvoidanceLevelView]
     #: 行の見出し。並びは行の並び（法の決まりの行が先で、管理DBの分け方は地図の線の層の並び）。行の無い見出しは出さない。
     sections: list[AvoidanceSectionView]
@@ -105,32 +115,25 @@ class RoadAvoidanceView(StrictModel):
 class RoadClassCatalog(StrictModel):
     map_layers: list[RoadMapLayerView]
     avoidance: RoadAvoidanceView
-    #: 引いた地図で描かない区分（`domain/road_classes.py: RoadClassDefinitions.detail_classes`）の道を、地図のタイル・レンズ・
-    #: 押した道の小窓が描き始めるズーム。これより引いた地図はその道を省く。省く区分が無ければNone。
-    detail_classes_min_zoom: int | None
 
 
 def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> RoadClassCatalog:
     layers = []
     for key, layer in published_map_layers(definitions):
         classification = definitions.classifications[key]
-        classes = by_sort_order(classification.classes)
-        labels = [road_class.label for _, road_class in classes]
+        classes = classification.ordered_classes()
         if layer.palette == "ordered":
             colors, colors_on_dark = ordered_colors(len(classes)), ordered_colors(len(classes), on_dark=True)
-            part = ordered_ends_phrase(labels[0], labels[-1]) if labels else ""
         else:
             colors = nominal_colors(layer.hue_slot, len(classes), layer.tone)
             colors_on_dark = nominal_colors(layer.hue_slot, len(classes), layer.tone, on_dark=True)
-            # 区分が1つだけなら、見分けるものが無く、名前は要約の言い直しになるので並べない。
-            part = "・".join(labels) if len(labels) > 1 else ""
         layers.append(
             RoadMapLayerView(
                 id=key,
                 label=classification.label,
                 category=layer.group_key,
                 icon=layer.icon_key,
-                description=[f"{layer.summary}[{part}]" if part else layer.summary],
+                description=[layer.summary],
                 panel_hint=layer.panel_hint,
                 hide_missing_rows=layer.hides_unclassified,
                 has_no_data=layer.no_data_fact_key is not None,
@@ -138,9 +141,11 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                     RoadClassView(
                         key=class_key,
                         label=road_class.label,
+                        short_label=road_class.short_label,
                         description=road_class.description,
                         color=color,
                         color_on_dark=color_on_dark,
+                        group=classification.group_label(road_class),
                     )
                     for (class_key, road_class), color, color_on_dark in zip(classes, colors, colors_on_dark, strict=True)
                 ],
@@ -148,6 +153,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
         )
     avoidance = avoidance_rows(definitions)
     multipliers = level_multipliers(tuning)
+    strengths = level_strengths(multipliers)
     # 0次ハードフィルタの行（向きの通行禁止も、いつも探索から除く）。
     fixed = [
         AvoidanceRowView(
@@ -155,7 +161,9 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             section=HARD_FILTER_PROPERTY,
             class_key=name,
             heading=BICYCLE_RESTRICTION_LAYER_ID,
+            group=None,
             label=spec.label,
+            short_label=None,
             description=spec.description,
             default="exclude",
             selectable=False,
@@ -168,7 +176,9 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             section=row.classification_key,
             class_key=row.class_key,
             heading=row.classification_key,
+            group=definitions.classifications[row.classification_key].group_label(row.road_class),
             label=row.road_class.label,
+            short_label=row.road_class.short_label,
             description=row.road_class.description,
             default=row.default_level,
             selectable=True,
@@ -181,11 +191,12 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             levels=[
                 AvoidanceLevelView(
                     key=level,
-                    label=multiplier_label(multipliers[level]),
                     name=AVOIDANCE_LEVEL_NAMES[level],
-                    # 色の役割は`road_avoidance_<段>`。役割の無い段（通る）は塗らない。
+                    # 色の役割は`road_avoidance_<段>`。役割の無い段（通る）は色を持たない。
                     color=SEMANTIC_COLORS.get(f"road_avoidance_{level}"),
                     color_on_dark=SEMANTIC_COLORS_ON_DARK.get(f"road_avoidance_{level}"),
+                    strength=strengths[level],
+                    step=AVOIDANCE_LEVEL_STEPS.get(level),
                 )
                 for level in sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__)
             ],
@@ -196,5 +207,4 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             ],
             rows=rows,
         ),
-        detail_classes_min_zoom=ROAD_SURFACE_ALL_WAYS_MIN_ZOOM if definitions.detail_classes else None,
     )

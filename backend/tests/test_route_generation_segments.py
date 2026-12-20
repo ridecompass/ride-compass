@@ -18,10 +18,9 @@ from app.domain.cost_axes import EFFORT_AXES
 from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
-from app.domain.route import AxisFact, Coordinates
+from app.domain.route import Coordinates
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
@@ -158,6 +157,25 @@ async def test_a_turn_lists_the_other_roads_of_its_crossing_by_the_direction_the
         (pytest.approx(crossing), "right", away)]
 
 
+@pytest.mark.parametrize(("walking_ways", "on_foot"), [((), False), ((2,), True)], ids=["ridden", "walked"])
+async def test_a_turn_says_whether_the_road_after_it_is_walked(engine_over, walking_ways, on_foot):
+    """曲がる所は、曲がった先の道が押して歩く区分かを持つ——画面はこれで、階段等へ曲がる案内に印を出す。南から来て東へ曲がる
+    十字路で、東の道（道2）を押して歩く区分（ここではトンネルの事実で分ける）に入れる。"""
+    south, crossing, east = (BASE_LAT, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON + LON_STEP)
+    west = (BASE_LAT + LAT_STEP, BASE_LON - LON_STEP)
+    points = {1: south, 2: crossing, 3: east, 4: west}
+    ways = {1: (1, 2), 2: (2, 3), 3: (4, 2)}
+    definitions = road_classes(
+        {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]})}, walking_classes={"tunnel": ["yes"]})
+    with replaced_road_classes(definitions):
+        generator = await engine_over(road_network(ways, points, tunnel_ways=walking_ways))
+        (candidate, *_) = (await generator.generate_via_waypoints(
+            Coordinates(latitude=south[0], longitude=south[1]), [],
+            destination=Coordinates(latitude=east[0], longitude=east[1]), max_routes=1, start_time=DEPARTURE)).candidates
+
+    assert [(turn.direction, turn.on_foot) for turn in candidate.turns] == [("right", on_foot)]
+
+
 async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
     """曲がる所の道のりは、その地点の線の点の道のり（`point_distances_m`）に載る——別の物差しだと、同じ地点の距離が
     「km地点」・道のりのグラフ・曲がる所までの残りで食い違う。格子の1辺は区間のまとめる幅より長いので、区間は辺ごとに分かれ、
@@ -214,13 +232,13 @@ async def test_each_segment_line_carries_the_elevation_of_its_road_in_the_direct
 
 async def test_each_segment_carries_its_road_classes(engine_over):
     """道のりのグラフは区間の区分を、地図の線の層ごとに層の値で受ける（呼び名と色は画面の設定の区分から引く）。どの区分にも入らない
-    道は値なし。緑と水は、区間の最も多いクラスで塗る（同率は宣言の並びの先）。
+    道は値なし。公園・水辺は、区間の最も多いクラスで塗る（同率は宣言の並びの先）。
     南西→南東の最速は、林と水辺が同じ割合の生活道路の道100と、土地被覆の値の無いトンネルの道101。"""
     landcover = {100: {"built_percent": 20.0, "trees_percent": 40.0, "water_percent": 40.0}}
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
-            "tunnel": classification({"yes": [fact_is(TUNNEL, TRUE_FACT_VALUE)]}),
+            "tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
         },
         map_layers={"kind": map_layer(0), "tunnel": map_layer(1)},
     )
@@ -275,11 +293,11 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
 ):
     """候補の費用（並べ方の値）は、所要時間と、軸ごとの代償の秒と、好む道で下げた秒と、なるべく避ける道で上乗せした秒の和に
     なる。合わないと、画面の内訳を見ても候補がなぜその順に並んだのかが分からない。道100だけが振動の材料を持ってなるべく避け、
-    道101を好む。軸ごとの事実は、その軸の秒の元を1つ出す。"""
+    道101を好む。"""
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
-            "tunnel": classification({"yes": [fact_is(TUNNEL, TRUE_FACT_VALUE)]}),
+            "tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
             "bad": classification({"yes": [fact_is(BAD_MATERIAL, TRUE_FACT_VALUE)]}),
         },
         map_layers={"kind": map_layer(0), "tunnel": map_layer(1), "bad": map_layer(2)},
@@ -310,13 +328,6 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
     assert ways_of(fastest) == [100, 101]
     assert fastest.penalty.preferred_seconds < 0 < fastest.penalty.avoided_seconds
     assert fastest.penalty.axis_seconds[BAD_AXIS] > 0
-    # 事実は軸ごとに、名前と単位を付けて返す（画面が軸idで出し分けない）。数の材料の軸は、その軸の秒に一番効いた区間（道100）の
-    # 材料の値を材料の宣言の名前と単位で、路面の抵抗は一番効いた路面の区分の名前を出す。
-    facts = fastest.facts.axes
-    bad = MATERIAL_CATALOG[BAD_MATERIAL]
-    assert facts[BAD_AXIS] == AxisFact(label=bad.label, value=1.0, unit=bad.unit)
-    assert facts["friction"] == AxisFact(label=definitions.classifications["kind"].classes["local"].label, value=None, unit="")
-    assert facts["stopping"].value > 0
 
 
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
@@ -326,7 +337,7 @@ DEAD_END_WAY, DEAD_END_NODE = 400, 95
 async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_the_duration_or_the_penalty_per_km(
     engine_over,
 ):
-    """行き止まりに置いた経由地では折り返すほかに道が無い。Uターンの秒は選ばせないための罰で、実際に失う時間でも道の難所でもない
+    """行き止まりに置いた経由地では折り返すほかに道が無い。Uターンの秒は選ばせないための罰で、実際に失う時間でも道の負荷でもない
     ので、費用と内訳の罰の欄にだけ入り、所要時間と到着の予想にも、避ける道の秒にも、1kmあたりの代償（候補の帯の色と周回の並び）
     にも入らない。内訳の和と所要時間で費用になるので、所要時間に罰が入っていれば費用より罰の分だけ多くなる。"""
     end_lat, end_lon = COORDINATES[SOUTH_EAST]
@@ -344,5 +355,4 @@ async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_
         assert (penalty.turn_penalty_seconds, penalty.avoided_seconds) == pytest.approx(
             (TUNING["turn.uturn_share"] * TUNING["turn.uturn_seconds"], 0.0))
         assert candidate.estimated_duration_seconds + penalty.total_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
-        road_penalty = penalty.total_seconds - penalty.turn_penalty_seconds
-        assert candidate.penalty_seconds_per_km == pytest.approx(road_penalty / candidate.distance_km, abs=0.1)
+        assert candidate.penalty_seconds_per_km == pytest.approx(penalty.burden_seconds / candidate.distance_km, abs=0.1)
