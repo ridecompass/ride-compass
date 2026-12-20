@@ -140,9 +140,9 @@ export default function RouteOutcome({
         )}
       </SheetOpenContent>
       <div className="flex flex-col gap-2">
-        {/* 比べる相手がいる間だけ、並べ方のボタンと印の凡例を1行に置く。 */}
+        {/* 比べる相手がいる間だけ、並べ方のボタンと印の凡例を出す。 */}
         {results.generated.length > 1 && (
-          <div className="-mb-2 flex items-center justify-between gap-2">
+          <div className="-mb-2 flex flex-wrap items-center justify-between gap-x-2">
             <CandidateSortMenu sort={sort} onSort={results.setSort} distanceGoalKm={distanceGoalKm} />
             <CandidateMarkLegend distanceGoalKm={distanceGoalKm} />
           </div>
