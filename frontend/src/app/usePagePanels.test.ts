@@ -29,7 +29,15 @@ describe("usePagePanels", () => {
       const initialRide = panels().screen.ride;
       act(() => {
         panels().placeAim({ lngLat: [139.7, 35.7], headingDeg: 0, road: null });
-        panels().updateRide({ panel: "routeSettings", level: "closed", open: true, voice: true, dark: true });
+        panels().updateRide({
+          panel: "routeSettings",
+          level: "closed",
+          open: true,
+          voice: true,
+          dark: true,
+          menu: true,
+          wakeNoticeClosed: true,
+        });
       });
       act(() => operate(panels()));
       hook.rerender(navigating);
