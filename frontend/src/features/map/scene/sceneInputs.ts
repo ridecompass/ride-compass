@@ -133,6 +133,8 @@ type SceneWiringProps = {
   readonly bands: readonly RideBand[];
   /** 地図で選んだ帯（0から数えた番号）。選んでいなければnull。 */
   readonly selectedBand: number | null;
+  /** 小窓が警察の台帳の規制を出しているか。 */
+  readonly regulationCited: boolean;
 };
 
 function routeStateFrom(props: SceneWiringProps): RouteState {
@@ -265,6 +267,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       hiddenKeys,
       roadWidth: props.basemapRoadWidth,
       theme: props.look.mapTheme,
+      cited: props.regulationCited,
     },
     footpath: {
       tiles: roadTiles[FOOTPATH.roadLayer],

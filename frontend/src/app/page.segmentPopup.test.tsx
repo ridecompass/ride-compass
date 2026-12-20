@@ -2,7 +2,8 @@
  * `app/page.tsx`——トップページのうち、地図で押した区間の小窓の中身。
  *
  * 見ること: 区間の小窓が上の帯に到着予定と周りの様子を、その下の「標高・負荷・道路」のタブにそれぞれの中身を出し、寄せるアイコンで区間へ
- * 寄せること。選んだタブは次に押した区間でも開いたままのこと。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
+ * 寄せること。選んだタブは次に押した区間でも開いたままのこと。規制のタブを開いている間は、警察の規制の層を出していなくても地図の
+ * 出典にその出典が出ること。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
  *
  * ここで見ないもの: 小窓がいつも1つで最後に押した物の中身を出すことは`app/page.popups.test.tsx`が、
  * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図に表示」で寄せることは`app/page.sectionOnMap.test.tsx`が、
@@ -36,6 +37,7 @@ import {
 import { mapOnScreen } from "@/testing/maplibre";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -206,7 +208,7 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出す", async () => {
+  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出し、開いている間は警察の規制の出典を地図に出す", async () => {
     const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
     const regulated = makeRouteSegment({
       regulations: [
@@ -246,6 +248,10 @@ describe("区間の小窓", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     const markersBefore = mapOnScreen().markers().length;
+    // 警察の規制の層は出していないので、出典はまだ無い。
+    const policeAttribution = regionTileConfig.road_layers.regulation_reference.attribution;
+    const cited = () => mapOnScreen().sourceAttributions().includes(policeAttribution);
+    expect(cited()).toBe(false);
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.regulation") }));
@@ -285,10 +291,12 @@ describe("区間の小窓", () => {
         ["3", { latitude: 35.03, longitude: 139.04 }],
       ]),
     );
+    expect(cited()).toBe(true);
 
     // 別のタブへ移ると印を外し、次に押した区間も同じタブで開く。
     await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.elevation") }));
     await waitFor(() => expect(marks()).toEqual([]));
+    expect(cited()).toBe(false);
     await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.regulation") }));
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
     await waitFor(() =>

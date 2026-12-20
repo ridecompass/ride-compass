@@ -28,6 +28,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
     basemapRoadWidth: null,
     bands: [],
     selectedBand: null,
+    regulationCited: false,
     ...rest,
     look: {
       dynamicWeather: {},

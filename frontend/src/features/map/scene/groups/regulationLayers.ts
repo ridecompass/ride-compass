@@ -17,8 +17,8 @@ import type { MapTheme } from "@/lib/mapTheme";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { regulationPatterns } from "@/features/map/layers/regulationPatterns";
 import { DENSE_POINT_MIN_ZOOM, type RoadTileLayer } from "@/features/map/regionApi";
-import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
-import { valueInExpression } from "@/features/map/scene/sceneBuilders";
+import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
 import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadLines";
 import {
   REGULATION,
@@ -42,6 +42,8 @@ export type RegulationState = {
   readonly roadWidth: BasemapRoadWidth | null;
   /** 地図の地の明るさ。縞・帯・点を、その地から浮く色で描く。 */
   readonly theme: MapTheme;
+  /** 小窓が警察の台帳の規制を出しているか。出している間は、層を出していなくても出典を持つ層の出典を地図に出す。 */
+  readonly cited: boolean;
 };
 
 /** 線で描く絵と、点で描く絵。 */
@@ -167,17 +169,35 @@ function regulationParts({ layer, patterns }: Layered, state: RegulationState) {
           visible: turnShown,
         },
   );
+  const cited = citation(layer, tiles.attribution, state.cited);
+  if (cited !== null) layers.push(cited.layer);
   return {
-    source: roadTileSource(layer.roadLayer, tiles),
+    sources: [roadTileSource(layer.roadLayer, tiles), ...(cited === null ? [] : [cited.source])],
     layers: layers.map((entry) => ({ ...entry, role: `${layer.id}-${entry.role}` })),
     images: patterns.images,
+  };
+}
+
+/** 層`layer`の出典`attribution`を、小窓が規制を出している間（`cited`）も地図の出典の欄に出すソースとレイヤー。地図の出典の欄は
+ * 表示しているレイヤーが読むソースの出典だけを出すので、何も描かない空のソースを、それを読むレイヤーごと出している間だけ表示する
+ * （道のタイルのソースを読むレイヤーで出すと、層を出していない間もタイルを引く）。出典が無ければ null。 */
+function citation(
+  layer: RegulationLayer,
+  attribution: string | undefined,
+  cited: boolean,
+): { readonly source: SceneSourceEntry; readonly layer: SceneLayerEntry } | null {
+  if (attribution === undefined) return null;
+  const id = sceneSourceId(`${layer.id}-citation`);
+  return {
+    source: { id, spec: { type: "geojson", attribution }, data: { type: "FeatureCollection", features: [] } },
+    layer: { tier: "restriction", source: id, role: "citation", type: "circle", paint: {}, visible: cited },
   };
 }
 
 export const regulationGroup = declareGroup<RegulationState>((state) => {
   const parts = LAYERS_ON[state.theme].map((entry) => regulationParts(entry, state));
   return {
-    sources: parts.map((part) => part.source),
+    sources: parts.flatMap((part) => part.sources),
     layers: parts.flatMap((part) => part.layers),
     images: parts.flatMap((part) => part.images),
   };

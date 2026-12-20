@@ -135,6 +135,7 @@ interface MapViewProps {
 /** ルートの線を薄める境目の刻み（m）。走った距離が変わるたびに薄める所を動かすと、走っている間ずっと地図の中身を組み直して
  * ルートの線を入れ直す（電池を食う）ので、この刻みをまたいだときだけ動かす。刻みは寄せた倍率で現在地の印に隠れる程度の長さ。 */
 const TRAVELLED_SHADE_STEP_M = 25;
+const NO_MARKS: readonly PopupMapMark[] = [];
 
 /** 線の辺ごとの長さ（km）。 */
 function edgeKms(path: readonly GeoJSON.Position[]): number[] {
@@ -285,6 +286,8 @@ export default function MapView({
   }, [spliceStretches, routeMarksShown, location, waypoints, destination]);
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
+  // 小窓の中身（規制のタブ）が頼んだ番号の印。null なら規制を出していない。
+  const [popupMarks, setPopupMarks] = useState<readonly PopupMapMark[] | null>(null);
   const { scene, interactiveLayerIds } = useMapScene({
     look,
     basemapRoadWidth,
@@ -301,6 +304,7 @@ export default function MapView({
     routePath: side?.path ?? null,
     bands: routeMarksShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,
+    regulationCited: popupMarks !== null,
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
@@ -377,9 +381,7 @@ export default function MapView({
 
   const rideControls = useRideFollow(mapRef, ride, here);
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
-  // 小窓の中身（規制のタブ）が頼んだ番号の印。
-  const [popupMarks, setPopupMarks] = useState<readonly PopupMapMark[]>([]);
-  const popupMarkContents = usePopupMapMarks(mapRef, popupMarks);
+  const popupMarkContents = usePopupMapMarks(mapRef, popupMarks ?? NO_MARKS);
   const spliceTagAt = useMemo(
     () =>
       splicedRoute === null
@@ -417,7 +419,7 @@ export default function MapView({
     },
     spotState,
     placing: routeMarksShown,
-    mapMarks: popupMarks,
+    mapMarks: popupMarks ?? NO_MARKS,
     onMapMarks: setPopupMarks,
     tappedSegment,
     onMakeRoom: focus,
