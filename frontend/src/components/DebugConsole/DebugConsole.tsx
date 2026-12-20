@@ -68,7 +68,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           <Select
             value={minLevel}
             onChange={(e) => setMinLevel(e.target.value as DebugLogLevel)}
-            className="text-caption px-1 py-0.5"
+            className="text-caption min-h-7 px-1 py-0.5"
             aria-label={t("level")}
             data-usage={t("levelUsage")}
           >
@@ -79,6 +79,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
             ))}
           </Select>
           <Button
+            size="iconSm"
             usage={t("copyUsage")}
             // コピーするのは絞り込んで画面に出ている行だけ（絞って見つけた数行を渡せるように）。
             onClick={() => copy(visibleEntries.map(entryText).join("\n"))}
@@ -87,7 +88,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           >
             <CopyIcon />
           </Button>
-          <Button usage={t("clearUsage")} onClick={clearDebugLog}>
+          <Button size="xs" usage={t("clearUsage")} onClick={clearDebugLog}>
             {t("clear")}
           </Button>
         </>
