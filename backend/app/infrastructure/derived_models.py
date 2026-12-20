@@ -196,20 +196,11 @@ class RoadNodeRow(Base):
     __table_args__ = ({"info": DERIVED},)
 
     osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
-
-
-class NodeBranchRow(Base):
-    """頂点1つに集まる道の本数。頂点ごとに1行。
-
-    本数は頂点を端に持つ区間の端の数。グラフの位相としての次数（隣接する頂点の数）とは別物で、2本の枝が同じ次の交差点へ
-    向かうと次数は1つに潰れる。交差点の密度と、曲がりの待ち・案内を足す分かれ道の判定に要るのは枝の本数のほう。
-    """
-
-    __tablename__ = "node_branches"
-    __table_args__ = ({"info": DERIVED},)
-
-    osm_node_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("road_nodes.osm_node_id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    #: 位置。区間の形の端の点から取る——生データのノードは取込範囲の外の点を持たないが、範囲の縁をまたぐ道の区間は
+    #: 範囲の外にも端点を持つ。
+    geom: Mapped[object] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
+    #: 頂点に集まる道の本数。頂点を端に持つ区間の端の数で、グラフの位相としての次数（隣接する頂点の数）とは別物——2本の枝が
+    #: 同じ次の交差点へ向かうと次数は1つに潰れる。交差点の密度と、曲がりの待ち・案内を足す分かれ道の判定に要るのは枝の本数のほう。
     branch_count: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
 

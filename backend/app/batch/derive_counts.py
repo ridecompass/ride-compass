@@ -58,7 +58,7 @@ def _touches_sql(points: str, carried: str) -> str:
     """点の関係`points`（別名`s`。`osm_node_id`・`geom`・`skips_junction`を持ち、点1つが1行）の点が乗る区間を、点の列`carried`と
     並べて返す文。点は、その id を構成ノードに持つ道の区間のうち、点と交わるものに乗る（区間の形は道の構成ノードの座標をそのまま頂点に
     持つ）。交わるだけでは、点を構成に持たない道（点の上を跨ぐ橋等）にも付く。道を空間で絞ってから、その区間を主キーで引く。点が区間の
-    端点なら`at_end`。`skips_junction`の点は、道路網の分かれ目（`node_branches`の道の本数が`$1`以上の頂点）ならどの区間にも乗せない。
+    端点なら`at_end`。`skips_junction`の点は、道路網の分かれ目（`road_nodes`の道の本数が`$1`以上の頂点）ならどの区間にも乗せない。
     """
     return f"""
 SELECT {carried}, s.osm_node_id, e.osm_way_id, e.segment_index,
@@ -69,7 +69,7 @@ JOIN road_edges e ON e.osm_way_id = w.osm_way_id AND ST_Intersects(e.geom, s.geo
 WHERE EXISTS (SELECT FROM generate_series(0, {way_node_count_sql("w.payload")} - 1) AS i
               WHERE {way_node_id_sql("w.payload", "i")} = s.osm_node_id)
   AND NOT (s.skips_junction AND EXISTS (
-      SELECT FROM node_branches b WHERE b.osm_node_id = s.osm_node_id AND b.branch_count >= $1))
+      SELECT FROM road_nodes b WHERE b.osm_node_id = s.osm_node_id AND b.branch_count >= $1))
 """
 
 
@@ -156,7 +156,7 @@ UPDATE edge_counts m SET intersection_count = c.n
 FROM (
     SELECT e.osm_way_id, e.segment_index,
            count(*) FILTER (WHERE nm.branch_count >= $1) * {PLACE_SHARE_PER_END} AS n
-    FROM ends e JOIN node_branches nm ON nm.osm_node_id = e.node_id
+    FROM ends e JOIN road_nodes nm ON nm.osm_node_id = e.node_id
     GROUP BY e.osm_way_id, e.segment_index
 ) c
 WHERE c.osm_way_id = m.osm_way_id AND c.segment_index = m.segment_index

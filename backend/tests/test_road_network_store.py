@@ -22,7 +22,6 @@ DBから組むテストは、道とノードを取込の入口から入れ、派
 
 import importlib
 import inspect
-import logging
 import math
 import os
 import shutil
@@ -213,7 +212,7 @@ def test_batches_fill_consecutive_rows_and_share_one_vocabulary():
 
 # --- DBから組む ---------------------------------------------------------------------
 
-#: ノード → (経度, 緯度)。ノード9は道が参照するのに取り込まれていない。
+#: ノード → (経度, 緯度)。ノード9は道が参照するのに取り込まれていない（取込範囲の外の端点）。
 _NODES = {n: zigzag_point(n) for n in (1, 2, 3, 4, 5, 6, 9)}
 _INGESTED_NODES = (1, 2, 3, 4, 5, 6)
 _SIGNAL_NODE = 3
@@ -249,12 +248,11 @@ async def _derive(ways=_WAYS, regulations=()) -> None:
 
 @on_test_db
 async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_drivable_direction(
-        road_graph_engine, caplog):
+        road_graph_engine):
     await _derive()
     session_factory = async_sessionmaker(road_graph_engine)
 
-    with caplog.at_level(logging.INFO, logger="ridecompass.road_network"):
-        placed = await road_network_store.ensure_current(session_factory)
+    placed = await road_network_store.ensure_current(session_factory)
     network = road_network_store.current()
 
     async with session_factory() as session:
@@ -263,13 +261,13 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert placed.name == road_network_store.directory_name(revision)
         assert network.revision == revision
 
-        # ノードは取り込まれた座標を持つものだけ、番号の昇順。座標は取込の精度（1e-7度）の整数で、丸めの誤差を持たない。
-        assert network.node_osm_id.tolist() == list(_INGESTED_NODES)
-        assert network.node_lon_e7.tolist() == [_units(_NODES[n][0]) for n in _INGESTED_NODES]
-        assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in _INGESTED_NODES]
-        assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in _INGESTED_NODES]
+        # ノードは区間の端の全部（取り込まれていないノード9も）、番号の昇順。座標は取込の精度（1e-7度）の整数で、丸めの誤差を持たない。
+        assert network.node_osm_id.tolist() == sorted(_NODES)
+        assert network.node_lon_e7.tolist() == [_units(_NODES[n][0]) for n in sorted(_NODES)]
+        assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in sorted(_NODES)]
+        assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in sorted(_NODES)]
 
-        # 区間ごとに走れる向きだけ。端点のノードが無い道400・600の区間は落ちる。
+        # 区間ごとに走れる向きだけ。取り込まれていないノード9を端に持つ道400・600の区間も入る。
         osm = network.node_osm_id
         directed = [
             (int(w), int(s), bool(f), int(osm[a]), int(osm[b]))
@@ -281,18 +279,20 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
             (100, 1, True, 2, 3), (100, 1, False, 3, 2),
             (200, 0, True, 3, 4),
             (300, 0, False, 5, 4),
+            (400, 0, True, 5, 9), (400, 0, False, 9, 5),
             (500, 0, True, 2, 6), (500, 0, False, 6, 2),
+            (600, 0, True, 9, 1), (600, 0, False, 1, 9),
             (700, 0, True, 6, 1), (700, 0, False, 1, 6),
         ]
-        assert "端点のノードが無く落とした有向の区間=4" in caplog.text
 
         # 区間の階級は道の種別の階級、頂点の階級は集まる区間の一番高い階級（入る区間も出る区間も数える）。
         assert dict(zip(network.edge_way_id.tolist(), network.edge_rank.tolist())) == {
             100: highway_rank("residential"), 200: highway_rank("primary_link"), 300: highway_rank("secondary_link"),
-            500: highway_rank("tertiary"), 700: highway_rank("residential")}
+            400: highway_rank("residential"), 600: highway_rank("residential"), 500: highway_rank("tertiary"), 700: highway_rank("residential")}
         assert dict(zip(network.node_osm_id.tolist(), network.node_max_rank.tolist())) == {
             1: highway_rank("residential"), 2: highway_rank("tertiary"), 3: highway_rank("primary_link"),
-            4: highway_rank("primary_link"), 5: highway_rank("secondary_link"), 6: highway_rank("tertiary")}
+            4: highway_rank("primary_link"), 5: highway_rank("secondary_link"), 6: highway_rank("tertiary"),
+            9: highway_rank("residential")}
 
         # 区間の形は区間の両端を結び、外接矩形は形を囲む。
         for row, (_, _, _, a, b) in enumerate(directed):

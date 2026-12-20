@@ -22,7 +22,7 @@ from app.domain.stop_events import (
 )
 from app.domain.tuning import Tuning
 
-#: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`node_branches.branch_count`）の下限。
+#: 交差点（分かれ道）とみなす、ノードに集まる道の本数（`road_nodes.branch_count`）の下限。
 INTERSECTION_DEGREE_THRESHOLD = 3
 
 _StopPoiKind = Literal[
@@ -328,11 +328,10 @@ def normalized_text_sql(value: str) -> str:
 
 
 def route_network_way_sql(tags: str) -> str:
-    """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。タグが無いときは偽
-    （NULLにすると、否定した式も偽になり、入れない道を読む側から漏れる）。"""
-    return (f"COALESCE(({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_ROAD_HIGHWAYS)))})"
-            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{_quote(key)}, {_quote("no")})')} = 'no'" for key in NOT_ROAD_TAGS)
-            + ", false)")
+    """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。`tags`は`highway`を
+    持つ道の行のタグに限る（`infrastructure/source_models.py: source_features_way_has_kind`が保証する）——持たない行ではNULLになる。"""
+    return (f"({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_ROAD_HIGHWAYS)))})"
+            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{_quote(key)}, {_quote("no")})')} = 'no'" for key in NOT_ROAD_TAGS))
 
 
 # OSMのoneway値のうち「逆方向への通行不可」を意味するもの。
@@ -457,9 +456,14 @@ def physical_direction_sql(tagged: str, highway: str, junction: str, divided: st
             f" ELSE {_quote(DIRECTION_BOTH)} END)")
 
 
+_TRAVEL_ALLOWED: dict[str, tuple[bool, bool]] = {
+    DIRECTION_FORWARD: (True, False), DIRECTION_BACKWARD: (False, True), DIRECTION_BOTH: (True, True)}
+
+
 def travel_allowed(direction: str) -> tuple[bool, bool]:
-    """通行方向`direction`の道を、道の形の向き（始点→終点）に通れるか・逆に通れるか。"""
-    return direction != DIRECTION_BACKWARD, direction != DIRECTION_FORWARD
+    """通行方向`direction`の道を、道の形の向き（始点→終点）に通れるか・逆に通れるか。語彙に無い値（`None`も）は
+    `KeyError`——どちらかの向きに読み替えると、一方通行を逆に走るルートが出うる。"""
+    return _TRAVEL_ALLOWED[direction]
 
 
 #: 信号の読み替え。信号の交差点に入る（`signal_place_nodes`）これらの種別の点は、利用者から

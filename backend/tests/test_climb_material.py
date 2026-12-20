@@ -12,7 +12,7 @@
 import numpy as np
 import pytest
 
-from app.batch import derive_topology
+from app.batch import derive_topology, derive_way_directions
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.region import BoundingBox
@@ -21,8 +21,8 @@ from app.infrastructure.road_graph_repository import NETWORK_TUNING, RoadGraphRe
 from tests.conftest import raw_connection
 from tests.road_network_fixture import MemoryColumns
 from tests.source_ingest import (
-    derive_elevation_at_default_step, derive_nodes_at_default_radius, ingest_records, point_record, store_dem_tiles,
-    way_record,
+    derive_elevation_at_default_step, derive_nodes_at_default_radius, ingest_records, point_record, stage_tuning,
+    store_dem_tiles, way_record,
 )
 from tests.tuning_fixture import TUNING
 
@@ -61,6 +61,7 @@ async def _derive(*, cut_at_the_peak: bool) -> None:
     store_dem_tiles(PRODUCT_PRIORITY[0], 15, AREA, _elevation)
     async with raw_connection() as conn:
         await derive_topology.derive(conn, road_classes=EMPTY_ROAD_CLASSES)
+        await derive_way_directions.derive(conn, **stage_tuning("directions"))
         await derive_nodes_at_default_radius(conn)
         await derive_elevation_at_default_step(conn, profile_step_m=PROFILE_STEP_M)
         await derived_data_meta.replace_tuning(conn, {param_id: TUNING[param_id] for param_id in NETWORK_TUNING})
