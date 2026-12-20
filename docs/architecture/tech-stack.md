@@ -236,8 +236,8 @@ importすると、その変更だけが本番へ届かなくなる**（エラー
 導いてこれを検査する。
 
 **frontendのデプロイも、masterのCIが通ったコミットを出す。** `ci.yml`の`deploy-frontend`が、
-`deploy-backend`と同じ条件で、`deploy-backend`が終わってから（結果は問わない）`deploy-frontend.yml`を呼ぶ——最後の確かめが管理画面から
-backendの口を叩くので、同じコミットで足した口はbackendが先に出ていなければ404になる。像は同じCIの実行の`frontend-image`が`frontend/Dockerfile`で本番と同じ引数で
+`deploy-backend`と同じ条件で、`deploy-backend`が終わってから（結果は問わない）`deploy-frontend.yml`を呼ぶ——最後の確かめが管理画面の読む口が
+backendにあるかを見るので、同じコミットで足した口はbackendが先に出ていなければ無いと出る。像は同じCIの実行の`frontend-image`が`frontend/Dockerfile`で本番と同じ引数で
 作り、e2eと全状態の走査がその中のアプリを試し、GitHubのコンテナの置き場（`ghcr.io/<リポジトリの持ち主>/ride-compass-frontend:<コミット>`）へ
 置いたもの——**本番に出る中身は、CIが試した中身と同じ**。呼ばれた側は作り直さず、VMにその像を置き場から取らせて入れ替える。
 

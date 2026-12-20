@@ -577,8 +577,8 @@ jobs:
     if: "!cancelled() && github.event_name == 'push' && needs.ci-ok.result == 'success' && fromJSON(needs.changes.outputs.run)['deploy-backend']"
     uses: ./.github/workflows/deploy-backend.yml
     secrets: inherit
-  # deploy-frontend は deploy-backend の終わりを待つ。frontend の最後の確かめは管理画面から backend の口を叩くので、同じコミットで
-  # 足した口は backend が先に出ていないと 404 になる。deploy-backend の結果は問わない（飛ばされても落ちても frontend は出す）。
+  # deploy-frontend は deploy-backend の終わりを待つ。frontend の最後の確かめは管理画面が読む口が backend にあるかを見るので、同じ
+  # コミットで足した口は backend が先に出ていないと無いと出る。deploy-backend の結果は問わない（飛ばされても落ちても frontend は出す）。
   deploy-frontend:
     needs: [changes, ci-ok, deploy-backend]
     if: "!cancelled() && github.event_name == 'push' && needs.ci-ok.result == 'success' && fromJSON(needs.changes.outputs.run)['deploy-frontend']"
