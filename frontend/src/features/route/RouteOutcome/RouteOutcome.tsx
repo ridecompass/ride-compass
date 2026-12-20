@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
+import { Button } from "@/components/ui/Button/Button";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
@@ -18,6 +20,7 @@ import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
+import { formatPenalty } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
@@ -200,6 +203,10 @@ function RouteOutcomeDetail({
   mapTheme,
 }: Pick<RouteOutcomeProps, "results" | "profileLayers" | "lens" | "mapTheme">) {
   const costCatalog = useCostAxisCatalog();
+  const tp = useTranslations("route.profile");
+  // 道のりのグラフは既定で畳み、開いたら候補を選び直しても開いたままにする（候補ごとの中身の組み直しより外に持つ）。
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileId = useId();
   const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
   if (!selectedRoute) return null;
   // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
@@ -219,21 +226,43 @@ function RouteOutcomeDetail({
       <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
-        <RouteProfile
-          segments={selectedRoute.segments}
-          catalog={costCatalog}
-          penalty={selectedRoute.penalty}
-          elevationGainM={selectedRoute.elevation_gain_m}
-          lens={lens}
-          mapTheme={mapTheme}
-          longest={{ km: longestKm, endRole }}
-          waypointKms={selectedRoute.waypoint_distances_km}
-          arrivalClock={routeClock(selectedRoute)}
-          selected={selectedRouteSegment}
-          onSelect={results.selectSegment}
-          segmentOnMap={results.segmentOnMap}
-          layers={profileLayers}
-        />
+        <Button
+          variant="ghost"
+          size="sm"
+          className="group w-full justify-start gap-2"
+          aria-expanded={profileOpen}
+          aria-controls={profileOpen ? profileId : undefined}
+          onClick={() => setProfileOpen((open) => !open)}
+          usage={tp("toggleUsage")}
+        >
+          <span className="text-muted-strong">{tp("toggle")}</span>
+          <span className="font-normal tabular-nums">
+            {selectedRoute.elevation_gain_m !== null &&
+              tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
+            {" ・ "}
+            {tp("burden", { value: formatPenalty(selectedRoute.penalty.burden_seconds) })}
+          </span>
+          <DisclosureMark className="ml-auto transition-transform duration-150 group-aria-expanded:rotate-180" />
+        </Button>
+      )}
+      {profileOpen && selectedRoute.segments.length > 0 && (
+        <div id={profileId}>
+          <RouteProfile
+            segments={selectedRoute.segments}
+            catalog={costCatalog}
+            penalty={selectedRoute.penalty}
+            elevationGainM={selectedRoute.elevation_gain_m}
+            lens={lens}
+            mapTheme={mapTheme}
+            longest={{ km: longestKm, endRole }}
+            waypointKms={selectedRoute.waypoint_distances_km}
+            arrivalClock={routeClock(selectedRoute)}
+            selected={selectedRouteSegment}
+            onSelect={results.selectSegment}
+            segmentOnMap={results.segmentOnMap}
+            layers={profileLayers}
+          />
+        </div>
       )}
       {origin && (
         <EditDifference
