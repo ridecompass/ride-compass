@@ -2527,6 +2527,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -2557,6 +2568,7 @@
           "heading",
           "group",
           "label",
+          "short_label",
           "description",
           "default",
           "selectable"
@@ -5606,6 +5618,18 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5640,6 +5664,7 @@
         "type": "object",
         "required": [
           "label",
+          "short_label",
           "description",
           "sort_order",
           "group_key",
@@ -5764,6 +5789,17 @@
             "type": "object",
             "title": "Detail Classes"
           },
+          "assumed_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Assumed Classes"
+          },
           "avoidance_classifications": {
             "additionalProperties": {
               "$ref": "#/components/schemas/AvoidanceClassification"
@@ -5783,6 +5819,7 @@
           "carrying_classes",
           "attached_classes",
           "detail_classes",
+          "assumed_classes",
           "avoidance_classifications"
         ],
         "title": "RoadClassDefinitions"
@@ -5842,6 +5879,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5864,6 +5912,10 @@
               }
             ],
             "title": "Group"
+          },
+          "assumed": {
+            "type": "boolean",
+            "title": "Assumed"
           }
         },
         "additionalProperties": false,
@@ -5871,10 +5923,12 @@
         "required": [
           "key",
           "label",
+          "short_label",
           "description",
           "color",
           "color_on_dark",
-          "group"
+          "group",
+          "assumed"
         ],
         "title": "RoadClassView"
       },

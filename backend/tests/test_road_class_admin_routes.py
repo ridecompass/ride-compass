@@ -52,6 +52,7 @@ DEFINITIONS = road_classes(
     carrying_classes={"surface": ["paved"]},
     attached_classes={"surface": ["paved"]},
     detail_classes={"surface": ["unpaved"]},
+    assumed_classes={"surface": ["paved"]},
     avoidance_classifications={
         "surface": AvoidanceClassification(
             # 既定は「通る」のほかのどの段にも置ける（好む側も）。

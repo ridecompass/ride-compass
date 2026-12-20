@@ -97,8 +97,11 @@ export function useRoadAvoidanceColoring({
     );
   }, [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden, roadLayers]);
   const footpath = useMemo(
-    () => (byAvoidance ? (levelPaintOf(avoidance, FOOTPATH.avoidanceLevel, mapTheme) ?? null) : null),
-    [byAvoidance, avoidance, mapTheme],
+    () =>
+      byAvoidance && !hiddenLevelsOf(debouncedHidden).includes(FOOTPATH.avoidanceLevel)
+        ? (levelPaintOf(avoidance, FOOTPATH.avoidanceLevel, mapTheme) ?? null)
+        : null,
+    [byAvoidance, avoidance, mapTheme, debouncedHidden],
   );
   const levelChecks = levelChecksOf(avoidance, mapTheme, hidden);
 
@@ -111,7 +114,7 @@ export function useRoadAvoidanceColoring({
     shown: choice.rows.some((row) => row.shown) && choice.levels.some((level) => level.shown),
     /** 段のチェックで塗らない段があるか（避け方ごとの間だけ）。 */
     levelsFiltered: byAvoidance && levelChecks.all !== true,
-    /** 歩行者用の道に塗る段。避け方ごとでなければ null。 */
+    /** 歩行者用の道に塗る段。避け方ごとでないか、段のチェックでその段を外していれば null。 */
     footpath,
     /** 一覧の凡例に添える避け方。避け方ごとでなければ無い。 */
     legend: byAvoidance

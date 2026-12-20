@@ -804,6 +804,8 @@ export interface components {
             group: string | null;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /**
@@ -1713,6 +1715,8 @@ export interface components {
         RoadClass: {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Sort Order */
@@ -1764,6 +1768,10 @@ export interface components {
             detail_classes: {
                 [key: string]: string[];
             };
+            /** Assumed Classes */
+            assumed_classes: {
+                [key: string]: string[];
+            };
             /** Avoidance Classifications */
             avoidance_classifications: {
                 [key: string]: components["schemas"]["AvoidanceClassification"];
@@ -1789,6 +1797,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Color */
@@ -1797,6 +1807,8 @@ export interface components {
             color_on_dark: string;
             /** Group */
             group: string | null;
+            /** Assumed */
+            assumed: boolean;
         };
         /** RoadClassification */
         RoadClassification: {

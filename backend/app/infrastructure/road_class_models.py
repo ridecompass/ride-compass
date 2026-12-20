@@ -108,6 +108,8 @@ class RoadClassRow(Base):
     classification_key: Mapped[str] = mapped_column(String, _classification_fk(ondelete="CASCADE"), primary_key=True)
     class_key: Mapped[str] = mapped_column(String, primary_key=True)
     label: Mapped[str] = mapped_column(String, nullable=False)
+    #: 狭い所に出す短い名前。Noneは名前をそのまま出す。
+    short_label: Mapped[str | None] = mapped_column(String, nullable=True)
     #: 意味の文だけ。
     description: Mapped[str] = mapped_column(String, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -205,7 +207,7 @@ class RoadRollingResistanceClassRow(Base):
 
 
 #: 区分の役割。役割`<role>`の区分は`domain/road_classes.py: RoadClassDefinitions`の欄`<role>_classes`へ読む。
-ROAD_CLASS_ROLES = ("walking", "carrying", "attached", "detail")
+ROAD_CLASS_ROLES = ("walking", "carrying", "attached", "detail", "assumed")
 
 
 class RoadClassRoleRow(Base):

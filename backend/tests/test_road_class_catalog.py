@@ -146,3 +146,19 @@ def test_legal_rows_lead_under_the_bicycle_restriction_heading() -> None:
         (name, "exclude", False) for name in [*PROHIBITED_RULES, *DIRECTED_PROHIBITED_RULES]}
     assert [row.heading for row in rows] == [*([BICYCLE_RESTRICTION_LAYER_ID] * (len(rows) - 1)), "k"]
     assert [section.key for section in catalog.avoidance.sections] == [BICYCLE_RESTRICTION_LAYER_ID, "k"]
+
+
+def test_classes_carry_whether_the_segment_popup_leaves_them_unsaid() -> None:
+    """区間の小窓で言わない区分の印は、その分け方の区分にだけ付く（同じ鍵の区分が別の分け方にあっても付かない）。付け違えると、
+    区間の小窓が区間の様子を伝える区分を黙って出さないか、前提の区分（舗装等）を出す。"""
+    kinds = classification({"a": [], "b": []})
+    catalog = road_class_catalog(
+        road_classes(
+            {"k": kinds, "other": kinds},
+            map_layers={"k": map_layer(0), "other": map_layer(1)},
+            assumed_classes={"k": ["a"]},
+        ), TUNED)
+    assert {layer.id: [(c.key, c.assumed) for c in layer.classes] for layer in catalog.map_layers} == {
+        "k": [("a", True), ("b", False)],
+        "other": [("a", False), ("b", False)],
+    }

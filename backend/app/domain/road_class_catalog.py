@@ -34,12 +34,16 @@ from app.domain.strict_model import StrictModel
 class RoadClassView(StrictModel):
     key: str
     label: str
+    #: 狭い所に出す短い名前。Noneは`label`をそのまま出す。
+    short_label: str | None
     description: str
     color: str
     #: 暗い地図の上に塗る色。
     color_on_dark: str
     #: 凡例で区分を束ねる小見出しの名前（無い区分はNone）。同じ小見出しの区分は続けて並ぶ。
     group: str | None
+    #: 区間の小窓で言わない区分か（`domain/road_classes.py: RoadClassDefinitions.assumed_classes`）。
+    assumed: bool
 
 
 class RoadMapLayerView(StrictModel):
@@ -93,6 +97,8 @@ class AvoidanceRowView(StrictModel):
     #: 見出しの中で行を束ねる小見出しの名前（無い行はNone）。同じ小見出しの行は続けて並ぶ。
     group: str | None
     label: str
+    #: 狭い所に出す短い名前（区分の略名）。Noneは`label`をそのまま出す。
+    short_label: str | None
     description: str
     default: AvoidanceLevel
     #: 選べない行（0次ハードフィルタ。いつも`default`の段で、要求の段を読まない）か。
@@ -118,6 +124,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
     for key, layer in published_map_layers(definitions):
         classification = definitions.classifications[key]
         classes = classification.ordered_classes()
+        assumed = definitions.assumed_classes.get(key, [])
         if layer.palette == "ordered":
             colors, colors_on_dark = ordered_colors(len(classes)), ordered_colors(len(classes), on_dark=True)
         else:
@@ -137,10 +144,12 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                     RoadClassView(
                         key=class_key,
                         label=road_class.label,
+                        short_label=road_class.short_label,
                         description=road_class.description,
                         color=color,
                         color_on_dark=color_on_dark,
                         group=classification.group_label(road_class),
+                        assumed=class_key in assumed,
                     )
                     for (class_key, road_class), color, color_on_dark in zip(classes, colors, colors_on_dark, strict=True)
                 ],
@@ -158,6 +167,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             heading=BICYCLE_RESTRICTION_LAYER_ID,
             group=None,
             label=spec.label,
+            short_label=None,
             description=spec.description,
             default="exclude",
             selectable=False,
@@ -172,6 +182,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
             heading=row.classification_key,
             group=definitions.classifications[row.classification_key].group_label(row.road_class),
             label=row.road_class.label,
+            short_label=row.road_class.short_label,
             description=row.road_class.description,
             default=row.default_level,
             selectable=True,

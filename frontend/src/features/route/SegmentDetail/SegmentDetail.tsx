@@ -11,6 +11,7 @@ import { ShowSectionOnMapIcon } from "@/components/ui/icons/lucideIcons";
 import { roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { textVariants } from "@/components/ui/Text/Text";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -148,7 +149,7 @@ function RoadRows({ rows }: { rows: readonly SegmentRoadRow[] }) {
             </span>
             <span className="flex min-w-0 items-center gap-1">
               {level?.color && <Dot tone="none" style={{ backgroundColor: level.color }} />}
-              <span className="truncate">{row.label}</span>
+              <ShortLabel className="truncate" label={row.label} short={row.shortLabel} />
               {level && <span className="sr-only">{t("roadLevel", { level: level.name })}</span>}
             </span>
             {row.share !== null && (
