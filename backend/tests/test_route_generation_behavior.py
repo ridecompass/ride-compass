@@ -15,6 +15,7 @@
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
 
+import dataclasses
 import logging
 import math
 from contextlib import ExitStack
@@ -200,6 +201,18 @@ async def test_motorway_is_never_used_even_when_short(engine_over):
 
 
 # --- 候補の選び方 ---
+
+
+async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_have(engine_over):
+    """基準線は代償を一切使わない（対価として比べる相手のため）。避けたい道の重みを変えても、基準線の道と所要時間は変わらない。"""
+    async def fastest(weight: float):
+        generator = await engine_over(grid_network(bad_ways={100}), avoid_weight=weight)
+        return fastest_of((await generator.generate_via_waypoints(
+            at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates)
+
+    light, heavy = await fastest(1.0), await fastest(5.0)
+
+    assert (heavy.edge_ids, heavy.estimated_duration_seconds) == (light.edge_ids, light.estimated_duration_seconds)
 
 
 async def test_destination_candidates_never_ride_a_road_there_and_back(engine_over):
@@ -541,6 +554,49 @@ RING_COORDINATES = {
 RING = road_network(
     {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
 )
+
+
+#: 北東の角（ノード4）で、道4から道3へ曲がるのを禁じた交通規制。輪を逆に回る（O→南西→W→A→O）と、ここを通る。
+_NORTH_EAST_TURN_PROHIBITED = dataclasses.replace(
+    NetworkRegulations.none(), regulation_count=1,
+    regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+    slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
+    turns=np.array([[4, 0, 0, 3, 0, 0]]))
+
+
+async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_it_goes(engine_over):
+    """逆回りは曲がる向きも逆になる。逆に回ったほうが易しい輪で、逆回りだけが通る曲がりを禁じても、どの候補もその曲がりを
+    通らない——順回りの曲がりだけを照らすと、禁止の曲がりを通る周回を出す。"""
+    ring = road_network(
+        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
+        regulations=_NORTH_EAST_TURN_PROHIBITED,
+    )
+    generator = await engine_over(ring, avoid_weight=1.0)
+
+    candidates = (await generator.generate_via_waypoints(
+        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        ways = ways_of(candidate)
+        assert (4, 3) not in set(zip(ways, ways[1:]))
+
+
+async def test_every_point_of_a_loop_line_carries_its_elevation_whichever_way_round_it_goes(engine_over):
+    """線の点は標高を持つ（RFC 7946 の3つ目）。逆に回る周回は、引いた向きと逆に走る区間を通り、その区間は引いた断面を
+    反転して読む——読み損ねると、逆回りの候補だけ標高のグラフと GPX の標高が消える。どの道も標高を持ち、逆に回ったほうが易しい輪で確かめる。"""
+    ring = road_network(
+        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
+        elevation_of={way: (10.0 + way, 11.0 + way) for way in range(1, 7)},
+    )
+    generator = await engine_over(ring, avoid_weight=1.0)
+
+    candidates = (await generator.generate_via_waypoints(
+        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        assert all(len(point) == 3 for point in candidate.geometry["coordinates"])
 
 
 def _made_alike(candidates) -> list[tuple]:
