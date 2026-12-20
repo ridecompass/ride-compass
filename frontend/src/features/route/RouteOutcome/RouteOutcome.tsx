@@ -20,6 +20,7 @@ import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
+import { SectionOnMapButton } from "@/features/route/SegmentDetail/SegmentDetail";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
@@ -226,13 +227,13 @@ function RouteOutcomeDetail({
         <Disclosure
           open={profileOpen}
           onOpenChange={setProfileOpen}
-          triggerClassName="text-body group flex items-center gap-2 font-bold"
+          headerClassName="flex items-center gap-2"
+          triggerClassName="text-body group flex min-w-0 flex-1 items-center gap-2 font-bold"
           usage={tp("toggleUsage")}
           summary={
             <>
               <DisclosureChevron />
-              {tp("chart")}
-              {/* 畳んでいる間だけ、図の代わりに獲得標高を添える。 */}
+              {tp("chart")} {/* 畳んでいる間だけ、図の代わりに獲得標高を添える。 */}
               {!profileOpen && selectedRoute.elevation_gain_m !== null && (
                 <span className="font-normal text-muted-strong tabular-nums">
                   {tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
@@ -240,6 +241,8 @@ function RouteOutcomeDetail({
               )}
             </>
           }
+          // 畳んでいても地図で選んだ区間へ寄せられるよう、開け閉めの行に置く。
+          trailing={selectedRouteSegment !== null && <SectionOnMapButton onMap={results.segmentOnMap} />}
         >
           <RouteProfile
             segments={selectedRoute.segments}
@@ -253,7 +256,6 @@ function RouteOutcomeDetail({
             arrivalClock={routeClock(selectedRoute)}
             selected={selectedRouteSegment}
             onSelect={results.selectSegment}
-            segmentOnMap={results.segmentOnMap}
             layers={profileLayers}
           />
         </Disclosure>
