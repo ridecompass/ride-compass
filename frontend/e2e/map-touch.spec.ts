@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { MAIN_MAP_CANVAS, MOBILE_VIEWPORT, openMobileApp } from "./fixtures";
+import { MAIN_MAP_CANVAS, MOBILE_VIEWPORT, featurePoint, generateRoutes, openMobileApp } from "./fixtures";
 import { pinchOpen } from "./componentScans";
+import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 
 // 地図の上で始めたピンチは、ページではなく地図を拡大する（パターン4 観点2）。地図のcanvas以外の部品から
 // 始めたピンチがページを拡大しないことは、全状態の走査（all-states.spec.ts）がモバイル幅の全部品で見る。
@@ -32,6 +33,37 @@ test.describe("タッチ端末", () => {
     await pinchOpen(client, point.x, point.y);
     await expect.poll(zoom, { timeout: 5000 }).toBeGreaterThan(zoomBefore);
     expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+  });
+
+  // 押せる物の上のダブルタップは、1回目で小窓を開いたり地図を寄せたりすると、MapLibre がタップの数えを捨てて拡大にならない
+  // （パターン4 観点2）。拡大を MapLibre のタップの数えだけで見るため、ブラウザが指のタップから互換で出す dblclick は止める
+  // （止めないと、数えを捨てても dblclick の拡大が通ってしまう）。
+  test("選んだルートの区間の上でダブルタップすると、小窓を開かずに地図を拡大する", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "指のタッチはCDP（Chromiumだけの口）でしか送れない");
+    await openMobileApp(page);
+    await generateRoutes(page);
+    await expect
+      .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+    await page.evaluate(() =>
+      window.addEventListener("dblclick", (event) => event.stopImmediatePropagation(), { capture: true }),
+    );
+    const point = await featurePoint(page, "routeSegment");
+    const zoomBefore = await page.evaluate(() => window.__liveMap().getZoom());
+    const client = await page.context().newCDPSession(page);
+    for (let tap = 0; tap < 2; tap++) {
+      await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(100);
+    }
+    await expect
+      .poll(() => page.evaluate(() => window.__liveMap().getZoom()), { timeout: 5000 })
+      .toBeGreaterThan(zoomBefore + 0.5);
+    // 1回目のタップを受ける時が過ぎてから、小窓が無いことを見る。
+    await page.waitForTimeout(TAP_CONFIRM_MS);
+    await expect(page.locator(".maplibregl-popup")).toHaveCount(0);
   });
 });
 

@@ -1,7 +1,7 @@
 /**
  * 地図に触れた操作が、小窓を開く「タップ」か「長押し」か、地図を動かす操作（ずらす・2本の指・流れている地図を止める）かの判断（決まりは
- * `docs/modules/frontend/map-popups.md`「地図を押したときと地図の小窓」の「押したとき」）。押せる物に当たったタップは待たずに
- * 受け、何も無い所のタップは、ダブルタップの1回目でないと確かめてから受けるよう呼ぶ側に待たせる。長押しは MapLibre の`contextmenu`
+ * `docs/modules/frontend/map-popups.md`「地図を押したときと地図の小窓」の「押したとき」）。マウスで押せる物に当たったタップは待たずに
+ * 受け、指のタップと何も無い所のタップは、ダブルタップの1回目でないと確かめてから受けるよう呼ぶ側に待たせる。長押しは MapLibre の`contextmenu`
  * （マウスの右ボタンと、指1本を置き続けた押し）で受ける。
  *
  * 地図にもブラウザにも時計にも触れず、MapLibre の地図の出来事を受けて、呼ぶ側がすることを返す。出来事の並びは W3C の仕様が決めるものを
@@ -32,6 +32,8 @@ export type MapGestureAction = "tap" | "waitTap" | "longPress";
 
 interface Press {
   readonly start: Point;
+  /** 指の押しか（マウスでないか）。 */
+  readonly byFinger: boolean;
   /** 指を置いている間（指の押しだけ）。 */
   held: boolean;
   /** 地図の絵の上で押し始めたか。 */
@@ -81,7 +83,9 @@ export class MapGestures {
         return null;
       case "click":
         if (press?.spent === true) return null;
-        return event.hitsTarget ? "tap" : "waitTap";
+        // 指のタップは押せる物の上でも待つ。すぐ開くと、開いた小窓が2回目の指の下へ入るか、小窓のための地図の寄せで
+        // MapLibre がタップの数えを捨て、ダブルタップが拡大にならない。
+        return event.hitsTarget && press?.byFinger !== true ? "tap" : "waitTap";
       case "contextmenu":
         // 長押しになった押しは、離したあとのクリックをタップにしない。地図の上に置いた部品で始めた押しは、地図の長押しにしない
         // （MapLibre は、部品から地図の器へ伝わった指の押しも、置き続ければ`contextmenu`にする）。
@@ -93,7 +97,7 @@ export class MapGestures {
 
   /** 押しを始める。押し始めに地図が流れていたら、流れを止めた触れで、タップにも長押しにもならない。 */
   private startPress(at: Point, held: boolean, onMap: boolean) {
-    this.press = { start: at, held, onMap, spent: this.userMoving };
+    this.press = { start: at, byFinger: held, held, onMap, spent: this.userMoving };
   }
 
   private spend() {
