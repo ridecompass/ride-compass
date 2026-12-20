@@ -117,7 +117,8 @@ export default function FloatingPanel({
       >
         <div
           className={cn(
-            "flex flex-shrink-0 items-center gap-1.5 px-2 py-1",
+            // 見出しを切ってまで並べず、入らないときはボタンを次の段の右へ回す（見出しの基準の幅は字の幅）。
+            "flex flex-shrink-0 flex-wrap items-center gap-1.5 px-2 py-1",
             children !== undefined && "border-b border-border",
           )}
         >
@@ -129,8 +130,8 @@ export default function FloatingPanel({
           >
             <ReorderHandleIcon size={16} />
           </div>
-          <strong className="min-w-0 flex-1 truncate">{title}</strong>
-          <div className="flex items-center gap-2">
+          <strong className="min-w-0 flex-auto truncate">{title}</strong>
+          <div className="ml-auto flex items-center gap-2">
             {headerButtons}
             <CloseButton
               usage={t("floatingPanel.closeUsage")}
