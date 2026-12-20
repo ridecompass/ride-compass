@@ -209,7 +209,7 @@ def _build_best_candidate(
     組み立てる（両方向を別候補として並べない）。逆走は勾配・風で評点が変わるため常に意味がある。
     一方通行Edgeが1つでもあれば成立しないので、その場合は順方向のみ。
 
-    逆に回ると置いた順が崩れる経路・出発地へ戻らない経路（`TracedLoop.reversible`が偽）は逆回りを作らない。
+    逆回りを作ってよいと印の無い経路（`TracedLoop.reversible`が偽）は逆回りを作らない。
     """
     orient_started = start_timer()
     path: list[int] = traced.data

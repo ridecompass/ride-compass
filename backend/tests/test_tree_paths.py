@@ -1,6 +1,6 @@
 """`app/domain/tree_paths.py`——一対全の木から経路を取り出す・測る・繋ぐ。
 
-見るもの: 前向き木の経路の復元、木の経路どうしの重複率、前向き木と後ろ向き木の繋ぎ目とそこで継いだ経路の選定。
+見るもの: 前向き木・後ろ向き木の経路の復元、木の経路どうしの重複率、前向き木と後ろ向き木の繋ぎ目とそこで継いだ経路の選定。
 
 ここで見ないもの:
 - 木そのものの費用・時刻ビン → `test_routing.py`
@@ -45,6 +45,19 @@ def test_forward_path_runs_from_the_tree_source_to_the_state():
     assert tree_paths.turn_expanded_path_edge_indices(tree, lazy.node_id_to_index["C"]) == [
         states["AB"], states["BC"],
     ]
+
+
+def test_backward_path_runs_from_the_node_to_the_tree_destination_in_riding_order():
+    graph = make_graph(LINE_NODES, LINE_EDGES)
+    lazy, statics, structure = build_all(graph)
+    states = state_index(lazy)
+    tree = routing.build_turn_expanded_tree(
+        structure, np.ones(structure.state_count), statics.edge_length_m,
+        np.array([states["BC"]], dtype=np.int64), lazy.node_count, reverse=True,
+        edge_seconds=np.ones(structure.state_count), transition_cost=structure.turn_seconds
+    )
+    assert tree_paths.backward_path_edge_indices(tree, lazy.node_id_to_index["A"]) == [states["AB"], states["BC"]]
+    assert tree_paths.backward_path_edge_indices(tree, lazy.node_id_to_index["Z"]) is None
 
 
 # --- 木の経路どうしの重複率 ---

@@ -556,12 +556,18 @@ RING = road_network(
 )
 
 
+def _turns_prohibited_between(pairs: list[tuple[int, int]]) -> NetworkRegulations:
+    """道の組（入る道, 出る道）ごとに、どちらの向きから入っても曲がるのを禁じた交通規制（道は1区間）。"""
+    rows = [[way, 0, forward, exit_way, 0, 0] for way, exit_way in pairs for forward in (0, 1)]
+    return dataclasses.replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
+        turns=np.array(rows))
+
+
 #: 北東の角（ノード4）で、道4から道3へ曲がるのを禁じた交通規制。輪を逆に回る（O→南西→W→A→O）と、ここを通る。
-_NORTH_EAST_TURN_PROHIBITED = dataclasses.replace(
-    NetworkRegulations.none(), regulation_count=1,
-    regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-    slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
-    turns=np.array([[4, 0, 0, 3, 0, 0]]))
+_NORTH_EAST_TURN_PROHIBITED = _turns_prohibited_between([(4, 3)])
 
 
 async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_it_goes(engine_over):
@@ -580,6 +586,24 @@ async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_i
     for candidate in candidates:
         ways = ways_of(candidate)
         assert (4, 3) not in set(zip(ways, ways[1:]))
+
+
+async def test_no_distance_loop_rides_a_prohibited_turn_where_its_two_parts_meet(engine_over):
+    """距離ありの周回は、行きか帰りを先に決めてから残りを探して継ぐので、継ぎ目の曲がりは探索の外で決まる。曲がりの3つに
+    1つを禁じた格子で作っても、どの候補も禁じた曲がりを通らない——継ぎ目を照らさないと、禁じた曲がりを通る周回を出す。"""
+    ways = lattice_ways(6)
+    meeting = [(a, b) for a, ends_a in ways.items() for b, ends_b in ways.items() if a != b and set(ends_a) & set(ends_b)]
+    prohibited = {(a, b) for a, b in meeting if (a + 2 * b) % 3 == 0}
+    network = lattice_network(6, regulations=_turns_prohibited_between(sorted(prohibited)))
+    generator = await engine_over(network)
+
+    candidates = (await generator.generate_loops(
+        node_point(network, lattice_node(2, 2)), 8.0, 2.0, max_routes=8, start_time=DEPARTURE, points=NO_POINTS)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        ridden = ways_of(candidate)
+        assert not prohibited & set(zip(ridden, ridden[1:]))
 
 
 async def test_every_point_of_a_loop_line_carries_its_elevation_whichever_way_round_it_goes(engine_over):

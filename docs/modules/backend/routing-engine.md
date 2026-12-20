@@ -281,7 +281,7 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 グラフ構造自体は必要になった時点でEdgeを実体化するlazy構築のままで、「lazy」が指すのは
 グラフ構築であってコスト計算ではない）。置いた経由地は`trace_fixed_points`（前段）が順にA*で結び、
 距離ありの仕上げは`select_loop_turnarounds`（最後の固定点からの一対全最短経路木で中継点を選ぶ）＋
-`trace_loop_from_turnaround`（往路＋帰りのA*）、距離なしの仕上げは`select_via_nodes`（via-node）と
+`trace_loops_from_turnaround`（行きを先に決める組み立てと帰りを先に決める組み立て）、距離なしの仕上げは`select_via_nodes`（via-node）と
 `select_fastest_route`（基準線）が担う。
 
 ### `prepare(origin, points, radius_km)`
@@ -492,9 +492,21 @@ Nodeごとのコストは、そのNodeへ入る区間の最小を採る（木を
 周回の名前の方位は、2つの中継点の真ん中の方位にする。組み立てた周回の1kmあたりの費用（候補を評価する前に並べる値）は
 `loop_cost_per_km`が、組み立てた向きの費用（`services/road_graph_candidates.py: traced_cost_seconds`）を全長で割って出す。
 
-### `trace_loop_from_turnaround`（帰りの探索）
+### `trace_loops_from_turnaround`（2通りの組み立て）
 
-往路は一対全木上の経路そのもの（`turn_expanded_path_edge_indices`で復元、A*での再探索はしない
+中継点ごとに2通りに組み、組めたものを返す（どれを採るかは戦略層が、全長が目標±許容に入るものの1kmあたりの費用で決める。
+[戦略層](route-strategy.md)「距離あり」）。どちらも実際に走る向きで探すので、一方通行・曲がれない所・走りたい帯の向きは探索の中で
+効き、経由地の無い周回の回る向きは組む段で選ばれるので、評価の段で逆回りを作らない（`TracedLoop.reversible`が偽。下の
+`_build_best_candidate`）。経由地を置いた周回は、どちらの組み立ても置いた区間を先に走るので、逆に回るかは評価の段に任せる。
+
+**帰りを先に決める**: 帰りは終点への逆向きの木の上の経路そのもの（`tree_paths.py: backward_path_edge_indices`。帰りのレグの
+代表のビンの費用で選んだ道）。その手前の行き（最後の固定点→中継点、往路のレグ）を、前段の道と帰りに下と同じ罰を置いたA*で探す。
+中継点が2つなら2つを逆の順に通り、2つ目→1つ目（帰りのレグ）、最後の固定点→2つ目（往路のレグ）の順に探す。どちらも向かう先が
+候補ごとに違うので、下の2つ目の中継点への下界と同じく、下界を候補ごとに求めて持たない。行きは帰りが決まってから探すので、
+継ぎ目の曲がり（探した道の最後の区間から、決まっていた道の最初の区間）は探索の外で決まる。遷移が無いか、どちらかのレグが
+禁止した曲がりなら、その組み立ては組めない。
+
+**行きを先に決める**: 往路は一対全木上の経路そのもの（`turn_expanded_path_edge_indices`で復元、A*での再探索はしない
 ——同じコスト配列でA*をかけ直しても同じ経路になるため）。帰りの探索の間だけ、走った区間（前段＋往路）＋
 同一Node対の逆方向Edgeのコストに、その区間の所要時間 ×（較正値の倍率−1）を足した写し（`road_graph_context.py: avoiding_traveled`。
 罰は`domain/route_search.py: retrace_penalized`）でA*を探す。罰を費用でなく所要時間に掛けるのは、費用に掛けると避け方の倍率で
@@ -544,7 +556,7 @@ A*のままで最小の経路を返す。一対全の木（Dijkstra）と木の�
    `domain/route_search.py: corridor_overlap_ratios`。埋まらなければ緩めた上限へ）を超える
    ものを飛ばして`max_routes`件採る。
 
-`trace_loop_from_turnaround`と違い、選ばれたNodeの経路（前向き＋後ろ向きの経路復元の
+`trace_loops_from_turnaround`と違い、選ばれたNodeの経路（前向き＋後ろ向きの経路復元の
 連結）がそのまま最終候補になる（`domain/tree_paths.py: JunctionPaths`が木から取り出すだけで、候補ごとに失敗しうる探索が無い）ため、戻り値の`TracedLoop`一覧が
 距離なしの仕上げ（`route_generator.py: _NoDistanceFinish`）にとってそのまま`evaluate_loops`への入力になる。
 
@@ -592,14 +604,16 @@ segments構築はEdge単位の軽量な計算のため並行化してよい）�
 
 ### `_build_best_candidate`（逆回りループ候補の代数的合成）
 
-出発地へ戻る候補のうち、逆に回っても置いた経由地を置いた順に通るもの（経由地が1つ以下。`TracedLoop.reversible`）は、
+組む段で回る向きを選んでいない候補のうち、出発地へ戻り、逆に回っても置いた経由地を置いた順に通るもの（経由地が1つ以下。
+`TracedLoop.reversible`）は、
 順方向の探索結果から逆方向候補を
 **追加のDB/API呼び出し無しに代数的に導出**する: 標高の獲得/喪失を入れ替え、勾配の符号を
 反転し、既にhydrate済みのgeometryを再利用する（`_reverse_traced_edges`/
 `domain/attributes.py: ElevationAttribute.reversed_as`・`reverse_elevation_by_edge`）。向きは、両方向の経路の費用（区間の費用と曲がる所の費用の和、`domain/route_search.py: route_cost`）を
 先に求め、小さい方を採る（`domain/route_search.py: prefers_reverse`。曲がる所の右左折の違いも費用に入る）。
 逆回りは曲がる向きも逆になるので、通れない区間か、レグの時間帯に効く禁止の曲がり（`services/road_graph_context.py: prohibited_turns_along`）を含む逆回りは作らない。
-区間の形・材料・ビンの組み立ては、採った向きでだけ行う。経由地が2つ以上の経路・出発地と違う所で終わる経路ではこの逆回り合成をスキップする
+区間の形・材料・ビンの組み立ては、採った向きでだけ行う。経由地の無い距離ありの周回（組む段で両方の向きを試す。上の
+`trace_loops_from_turnaround`）・経由地が2つ以上の経路・出発地と違う所で終わる経路ではこの逆回り合成をスキップする
 ——置いた順は利用者の意図（夕食のあと銭湯）なので崩さない。
 
 ## domain層
