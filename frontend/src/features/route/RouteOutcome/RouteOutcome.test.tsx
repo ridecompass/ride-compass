@@ -182,13 +182,13 @@ describe("候補の一覧", () => {
     expect(results.setSort).toHaveBeenCalledWith("distance");
   });
 
-  it("合成で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前の前の印に意味を持つ", () => {
+  it("合成で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前の前の印に意味を持ち、並べ替えの値を強めない", () => {
     const edit: EditedRoute = {
       route: route("spliced-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",
       number: 1,
     };
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits: [edit] }) });
+    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits: [edit], sort: "duration" }) });
     expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
       `${nameOf(1)} 30分`,
       `${nameOf(2)} 42分`,
@@ -197,6 +197,7 @@ describe("候補の一覧", () => {
     ]);
     const spliced = translate("route.outcome.group.spliced");
     expect(within(cards()[2]).getByRole("img", { name: spliced })).toHaveAttribute("title", spliced);
+    expect(sortedValues()).toEqual([["30分"], ["42分"], []]);
   });
 
   it.each([

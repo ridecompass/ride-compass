@@ -71,9 +71,9 @@ export default function RouteOutcome({
 }: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
-  const { routes, selectedRouteId, reusedRouteId } = results;
+  const { routes, selectedRouteId, reusedRouteId, sort } = results;
   // 選んだカードを一覧の見える範囲へ送る（地図や「元のルートを表示」で選び直したとき・乗り換えで作った経路と同じ道だったので
-  // 選んだとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
+  // 選んだとき・並べ替えたとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
   const listRef = useRef<HTMLUListElement>(null);
   const selectedCardRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -86,7 +86,7 @@ export default function RouteOutcome({
     const visibleRight = listBox.right - parseFloat(getComputedStyle(list).paddingRight || "0");
     if (cardBox.left < listBox.left) list.scrollLeft -= listBox.left - cardBox.left;
     else if (cardBox.right > visibleRight) list.scrollLeft += cardBox.right - visibleRight;
-  }, [selectedRouteId, reusedRouteId]);
+  }, [selectedRouteId, reusedRouteId, sort]);
 
   // 作っている間の進み方。候補が無い間も、並んだ候補を作り直している間も、編集の間も出す（押した手応えを結果の側でも見せる）。
   const progress = generation.running && (
@@ -143,7 +143,7 @@ export default function RouteOutcome({
         {/* 比べる相手がいる間だけ、並べ方のボタンと印の凡例を1行に置く。 */}
         {results.generated.length > 1 && (
           <div className="-mb-2 flex items-center justify-between gap-2">
-            <CandidateSortMenu sort={results.sort} onSort={results.setSort} distanceGoalKm={distanceGoalKm} />
+            <CandidateSortMenu sort={sort} onSort={results.setSort} distanceGoalKm={distanceGoalKm} />
             <CandidateMarkLegend distanceGoalKm={distanceGoalKm} />
           </div>
         )}
@@ -181,7 +181,8 @@ export default function RouteOutcome({
                       )}
                       {name}
                     </span>{" "}
-                    <CandidateCardFigures route={route} sort={results.sort} />
+                    {/* 並べ替えるのは生成した候補だけなので、組み合わせたルートの値は強めない。 */}
+                    <CandidateCardFigures route={route} sort={group === "generated" ? sort : "recommended"} />
                   </span>
                 </ChoiceCard>
               </Fragment>
