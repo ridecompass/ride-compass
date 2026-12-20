@@ -196,12 +196,10 @@
       "backToOrigin": "出発地へ戻る"
     },
     "profile": {
-      "toggle": "道のりのグラフ",
-      "toggleUsage": "標高と負荷を道のりに沿って並べたグラフを開け閉めします。",
-      "burden": "負荷 {value}",
+      "toggleUsage": "標高・負荷・選んだ情報を距離に沿って並べたグラフを表示します。もう一度押すと閉じます。",
       "chart": "標高グラフ",
       "chartUsage": "横は道のりです。上から標高、負荷、選んだ情報の色分けを並べます。2本指で広げるか、Ctrlキーを押しながらホイールを回すと拡大します。",
-      "ascent": "登り {value}m",
+      "ascent": "獲得標高 {value}m",
       "layerPicker": "グラフに表示する情報",
       "layerPickerLabel": "情報",
       "layerPickerUsage": "グラフに出す情報[標高・道路の種類等]を選ぶ一覧を開きます。数字は今出している数です。",

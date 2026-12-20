@@ -71,7 +71,8 @@ test("モバイル: 標高グラフの図は見出しのボタンに隠れず、
   const rideBox = (await ride.boundingBox())!;
   expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
-  // スマホのグラフは、候補の顔の開いた段のカードの下にある。
+  // スマホのグラフは、候補の顔の開いた段のカードの下にあり、既定で畳んである。
+  await sheet.getByRole("button", { name: STARTS_WITH_PROFILE_CHART }).click();
   const resultGraph = (await sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART }).boundingBox())!;
   const picker = (await sheet.getByRole("button", { name: translate("route.profile.layerPicker") }).boundingBox())!;
   // 見出しのボタンは図の上の段にあり、板の右端からはみ出さない。
@@ -102,6 +103,7 @@ test.describe("タッチ端末", () => {
     await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 320 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
+    await sheet.getByRole("button", { name: STARTS_WITH_PROFILE_CHART }).click();
     const graph = sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART });
 
     const scrollBody = (to?: number) =>

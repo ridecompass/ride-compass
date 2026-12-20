@@ -1,11 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 
 import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
-import { Button } from "@/components/ui/Button/Button";
-import { DisclosureMark } from "@/components/ui/icons/marks";
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
@@ -20,7 +19,6 @@ import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
-import { formatPenalty } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
@@ -193,7 +191,7 @@ export default function RouteOutcome({
 }
 
 /**
- * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
+ * 選んだ候補の詳細: 推定の注意・道のりのグラフ（既定で畳む）・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
  * 区間を出し、地図で押した区間をグラフで選ぶ）。
  */
 function RouteOutcomeDetail({
@@ -204,9 +202,8 @@ function RouteOutcomeDetail({
 }: Pick<RouteOutcomeProps, "results" | "profileLayers" | "lens" | "mapTheme">) {
   const costCatalog = useCostAxisCatalog();
   const tp = useTranslations("route.profile");
-  // 道のりのグラフは既定で畳み、開いたら候補を選び直しても開いたままにする（候補ごとの中身の組み直しより外に持つ）。
+  // 標高グラフは既定で畳み、開いたら候補を選び直しても開いたままにする（候補ごとに組み直す中身の外に持つ）。
   const [profileOpen, setProfileOpen] = useState(false);
-  const profileId = useId();
   const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
   if (!selectedRoute) return null;
   // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
@@ -226,27 +223,24 @@ function RouteOutcomeDetail({
       <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="group w-full justify-start gap-2"
-          aria-expanded={profileOpen}
-          aria-controls={profileOpen ? profileId : undefined}
-          onClick={() => setProfileOpen((open) => !open)}
+        <Disclosure
+          open={profileOpen}
+          onOpenChange={setProfileOpen}
+          triggerClassName="text-body group flex items-center gap-2 font-bold"
           usage={tp("toggleUsage")}
+          summary={
+            <>
+              <DisclosureChevron />
+              {tp("chart")}
+              {/* 畳んでいる間だけ、図の代わりに獲得標高を添える。 */}
+              {!profileOpen && selectedRoute.elevation_gain_m !== null && (
+                <span className="font-normal text-muted-strong tabular-nums">
+                  {tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
+                </span>
+              )}
+            </>
+          }
         >
-          <span className="text-muted-strong">{tp("toggle")}</span>
-          <span className="font-normal tabular-nums">
-            {selectedRoute.elevation_gain_m !== null &&
-              tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
-            {" ・ "}
-            {tp("burden", { value: formatPenalty(selectedRoute.penalty.burden_seconds) })}
-          </span>
-          <DisclosureMark className="ml-auto transition-transform duration-150 group-aria-expanded:rotate-180" />
-        </Button>
-      )}
-      {profileOpen && selectedRoute.segments.length > 0 && (
-        <div id={profileId}>
           <RouteProfile
             segments={selectedRoute.segments}
             catalog={costCatalog}
@@ -262,7 +256,7 @@ function RouteOutcomeDetail({
             segmentOnMap={results.segmentOnMap}
             layers={profileLayers}
           />
-        </div>
+        </Disclosure>
       )}
       {origin && (
         <EditDifference

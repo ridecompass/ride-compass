@@ -239,7 +239,7 @@ describe("画面の枠", () => {
       column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
       column.getByRole("button", { name: translate("route.candidate.ride") }),
       column.getByRole("list", { name: translate("route.outcome.list") }),
-      column.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
+      column.getByRole("button", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
     ];
     topToBottom.slice(1).forEach((below, i) => {
       expect(topToBottom[i].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

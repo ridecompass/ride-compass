@@ -25,8 +25,8 @@ import { bandLegendRows, layerBand, layerLine, layerValueAtKm, type BandLayer, t
 import ProfileLayerPicker, { ProfilePickerButton } from "./ProfileLayerPicker";
 import { useChosenProfileLayers, type ProfileLayerSelection } from "./useProfileLayers";
 
-/** 段ごとの図の高さ。結果の標高の図は、走行中の図と同じく低くして詳細を詰める。 */
-const ELEVATION_HEIGHT = { result: "4.5rem", riding: "4.5rem" } as const;
+/** 標高の図の高さ。結果の詳細と走行中の地図の下のどちらでも、地図と候補を広く残すよう低くする。 */
+const ELEVATION_HEIGHT = "4.5rem";
 const BURDEN_HEIGHT = "0.9rem";
 const BAND_HEIGHT = "0.6rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
@@ -263,7 +263,7 @@ export default function RouteProfile({
       {elevation !== null && (
         <ProfileChart
           {...chartProps(false)}
-          height={riding ? ELEVATION_HEIGHT.riding : ELEVATION_HEIGHT.result}
+          height={ELEVATION_HEIGHT}
           endRole={longest?.endRole ?? null}
           progressMarkY={progressValue === null ? null : yOf(progressValue)}
           valueTicks={valueTicks}
