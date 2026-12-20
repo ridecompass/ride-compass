@@ -83,6 +83,11 @@ def grid_network(*, island=False, **attributes) -> RoadNetwork:
     return road_network(ways, ALL_COORDINATES, **attributes)
 
 
+def covered_by(field: str) -> dict[str, float]:
+    """土地被覆の割合で、クラス`field`だけが100%の道（`road_network`の`landcover_of`の値）。"""
+    return {c.percent_field: 100.0 if c.percent_field == field else 0.0 for c in LANDCOVER_CLASSES}
+
+
 def lattice_node(row: int, col: int) -> int:
     """`lattice_network`の格子のノード（行, 列）→ osm_node_id。行は南から北、列は西から東。"""
     return 1000 + row * 100 + col

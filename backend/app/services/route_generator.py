@@ -184,8 +184,8 @@ class _Finish(Protocol):
 
 @dataclass(frozen=True)
 class _DistanceFinish:
-    """距離ありの仕上げ: 最後の固定点から中継点を往路の良さの順に選び、それまでに走った道を避けた帰りで終点
-    （目的地、無ければ出発地）へ結び、全長が目標±許容に入る候補を作る。"""
+    """距離ありの仕上げ: 最後の固定点から中継点を往路の良さの順に選び、中継点を通って終点（目的地、無ければ出発地）へ
+    結ぶ道を、行きを先に決める組み立てと帰りを先に決める組み立てで組み、全長が目標±許容に入る候補を作る。"""
 
     distance_km: float
     distance_tolerance_km: float
@@ -235,24 +235,31 @@ class _DistanceFinish:
         tally = _TraceTally()
 
         async def assemble(turnaround: LoopTurnaround) -> tuple[float, TracedLoop] | None:
-            """組み立てて距離フィルタに通ったものを、組み立てた1kmあたりの費用と組にする。"""
+            """中継点を通る組み立てのうち、距離フィルタに通ったものの組み立てた1kmあたりの費用が最も安いもの（同じなら
+            先に組んだもの）を、その費用と組にする。"""
             tally.examined += 1
             try:
-                loop = await engine.trace_loop_from_turnaround(context, fixed, turnaround)
+                loops = await engine.trace_loops_from_turnaround(context, fixed, turnaround)
             except RoutingError as exc:
                 # 個々の候補の失敗は準正常(道路網次第で起きる)。件数はINFOサマリに含め、
                 # 理由はDEBUGで補足する。全滅した場合のみ後段でWARNINGになる。
                 tally.failed += 1
                 logger.debug("trace turnaround bearing=%d failed: %s", turnaround.bearing, exc)
                 return None
-            if not fits_loop_distance(loop.distance_km, self.distance_km, self.distance_tolerance_km):
+            fitting = [
+                loop for loop in loops
+                if fits_loop_distance(loop.distance_km, self.distance_km, self.distance_tolerance_km)
+            ]
+            if not fitting:
                 tally.filtered_out += 1
                 logger.debug(
-                    "distance filter rejected bearing=%d distance_km=%.1f (target=%.1f±%.1f)",
-                    loop.bearing, loop.distance_km, self.distance_km, self.distance_tolerance_km,
+                    "distance filter rejected bearing=%d distance_km=%s (target=%.1f±%.1f)",
+                    turnaround.bearing, [round(loop.distance_km, 1) for loop in loops],
+                    self.distance_km, self.distance_tolerance_km,
                 )
                 return None
-            return await run_step(engine.loop_cost_per_km, context, loop), loop
+            priced = [(await run_step(engine.loop_cost_per_km, context, loop), loop) for loop in fitting]
+            return min(priced, key=lambda assembled: assembled[0])
 
         # 中継点1つの候補は見込みの順に逐次処理し、合格が`max_routes`件に達した時点で停止する（並べると、止めたあとの
         # 候補の探索が無駄になる）。

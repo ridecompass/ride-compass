@@ -65,6 +65,9 @@ export interface MapOnScreen {
   visibleLayerIds(): string[];
   /** いま地図に載っているソースの id。 */
   sourceIds(): string[];
+  /** 出典の欄がソースから足す出典: いまの倍率で表示しているレイヤーが読むソースの`attribution`（MapLibre の出典の欄は、
+   * 使っているソースの出典を地図の作成時の出典に足して出す）。 */
+  sourceAttributions(): string[];
   /** GeoJSON のソースへ最後に渡された地物。ソースが無ければ空。 */
   sourceFeatures(sourceId: string): GeoJSON.Feature[];
   /** 地図に置いた印。`screenRotationDeg`は画面で印を回している角度（上から時計回りの度）、`offset`は地点から画面でずらす量（右と下へのピクセル）。 */
@@ -122,6 +125,24 @@ function onScreen(map: StandInMap): MapOnScreen {
     drawnTileFeatures: (layerId) => map.drawnTileFeatures(layerId),
     visibleLayerIds: () => map.content.layerOrder().filter((id) => map.content.layer(id)?.visibility !== "none"),
     sourceIds: () => map.content.sources(),
+    sourceAttributions: () => {
+      const zoom = map.getZoom();
+      const used = new Set(
+        map.content.layerOrder().flatMap((id) => {
+          const layer = map.content.layer(id);
+          const shown =
+            layer !== undefined &&
+            layer.visibility !== "none" &&
+            (layer.minzoom ?? 0) <= zoom &&
+            zoom < (layer.maxzoom ?? Infinity);
+          return shown && layer.source !== undefined ? [layer.source] : [];
+        }),
+      );
+      return [...used].flatMap((source) => {
+        const attribution = (map.content.sourceSpec(source) as { attribution?: string } | undefined)?.attribution;
+        return attribution === undefined ? [] : [attribution];
+      });
+    },
     sourceFeatures: (sourceId) =>
       (map.content.sourceContent(sourceId)?.data as GeoJSON.FeatureCollection | undefined)?.features ?? [],
     markers: () =>

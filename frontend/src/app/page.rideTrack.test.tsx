@@ -1,6 +1,6 @@
 /**
  * `app/page.tsx`——トップページの走行モードのうち、走りの記録。走行モードの間の位置・候補と生成の条件・見せた予報・休むが1つの走りとして
- * 溜まり、案内を終了と何も聞かずに送られ、送れなければ端末に残して次に一緒に送ること。送った結果のカードと初回の案内の出し分け。地図の画面はログインして同意した人にだけ開くので、
+ * 溜まり、案内を終了と何も聞かず・知らせずに送られ、送れなければ端末に残して次に一緒に送ること。地図の画面はログインして同意した人にだけ開くので、
  * ログインして同意した人として開く（最初の画面は`app/page.account.test.tsx`が見る）。
  *
  * ここで見ないもの: 読み込み直したときに走りの記録が同じ走りを続けること——記録中の走りはモジュールが持ち、テストの中で描き直してもモジュールは
@@ -31,6 +31,9 @@ vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
 let jobs: ReturnType<typeof serveHome>;
 
+// 走行ログのページへ移るリンク（ヘッダーのメニューの項目は、メニューを開くまで描かない）。
+const rideLogLink = () => document.querySelector('a[href="/ride-log"]');
+
 beforeEach(() => {
   jobs = serveHome();
 });
@@ -42,7 +45,7 @@ afterEach(() => {
 });
 
 describe("走りの記録", () => {
-  it("走行モードの間の位置・候補と生成の条件・見せた予報・休むを1つの走りとして溜め、案内を終了と何も聞かずにその走りを送り「走行ログを保存しました」と「表示」を出す。送れなければ端末に残して次に案内を終えたときに一緒に送り、送れたら端末から消す", async () => {
+  it("走行モードの間の位置・候補と生成の条件・見せた予報・休むを1つの走りとして溜め、案内を終了と何も聞かずにその走りを送る。送れなければ知らせずに端末に残して次に案内を終えたときに一緒に送り、送れたら端末から消す", async () => {
     onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
     const sent = onUrl(
       "*/api/rides",
@@ -83,16 +86,15 @@ describe("走りの記録", () => {
     expect((ride.forecasts as { kind: string }[]).map(({ kind }) => kind)).toContain("gridPointToday");
     expect(ride.app_version).toBe("abc1234");
     expect(pendingRideUploads().length).toBe(1);
-    expect(await screen.findByRole("heading", { name: translate("ride.keepCard.title.failed") })).toBeInTheDocument();
+    expect(rideLogLink()).toBeNull();
 
     await user.click(rideButton());
     await user.click(rideButton());
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
-    expect(await screen.findByRole("heading", { name: translate("ride.keepCard.title.kept") })).toBeInTheDocument();
   });
-  it("初回の案内は走り始めても出たままで、走りの記録のカードが出ている間は出ず、メニューから出し直すとカードを閉じて出し、送り終えてもカードは戻らない", async () => {
+  it("案内を終えて走りを送っている間も送り終えても、地図の上にカードも走行ログへ移るリンクも出さず、初回の案内は出たまま", async () => {
     onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
     const upload = heldReplies();
     onUrl("*/api/rides", upload.reply);
@@ -102,13 +104,7 @@ describe("走りの記録", () => {
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const intro = () => screen.queryByRole("region", { name: translate("common.appName") });
-    const keepCard = (step: "sending" | "kept") =>
-      screen.queryByRole("heading", { name: translate(`ride.keepCard.title.${step}`) });
     const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
-    const showIntroFromMenu = async () => {
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.intro") }));
-    };
     expect(intro()).toBeInTheDocument();
 
     await user.click(rideButton());
@@ -116,16 +112,13 @@ describe("走りの記録", () => {
 
     await user.click(rideButton());
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
-    await waitFor(() => expect(keepCard("sending")).toBeInTheDocument());
-    expect(intro()).not.toBeInTheDocument();
-    await showIntroFromMenu();
+    await waitFor(() => expect(upload.arrived()).toBe(1));
+    expect(rideLogLink()).toBeNull();
     expect(intro()).toBeInTheDocument();
-    expect(keepCard("sending")).not.toBeInTheDocument();
 
-    // 送り終えても、閉じたカードは戻らず、出し直した案内を隠さない。
     await upload.answer(0, new Response(null, { status: 204 }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
-    expect(keepCard("kept")).not.toBeInTheDocument();
+    expect(rideLogLink()).toBeNull();
     expect(intro()).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-"""生成した候補が運ぶ区間の表示（到達予想・曲がる所・道のり・標高・道の区分）と費用の内訳を、公開の入口（`RouteGenerator`）だけから確かめる。
+"""生成した候補が運ぶ区間の表示（到達予想・曲がる所・道のり・標高）と費用の内訳を、公開の入口（`RouteGenerator`）だけから確かめる。
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ。
 
@@ -17,38 +17,37 @@ import pytest
 from app.domain.cost_axes import EFFORT_AXES
 from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
-from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
+from app.domain.road_network import RoadNetwork
 from app.domain.route import Coordinates
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from tests.route_world import (
+    covered_by,
     BAD_MATERIAL,
     BASE_LAT,
     BASE_LON,
     CALM,
-    CENTER,
     COORDINATES,
     DEPARTURE,
     HIGHWAY,
     LAT_STEP,
     LON_STEP,
-    NODE_OF,
     NORTH_EAST,
     SOUTH_EAST,
     SOUTH_WEST,
     TUNNEL,
     WAYS,
     at,
+    edges_of,
     fastest_of,
     generator_for,
     grid_network,
     node_point,
     nodes_of,
     road_network,
-    ways_of,
 )
 from tests.tuning_fixture import TUNING
 
@@ -71,25 +70,6 @@ async def test_a_route_ridden_on_the_wind_of_a_previous_run_is_marked(engine_ove
 
     assert candidates
     assert {candidate.wind_previous_run_from for candidate in candidates} == {latest_run_end if expected else None}
-
-
-async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_roughness_around_the_road(engine_over):
-    """予報は地上10mの風で、乗り手の高さでは道の周りが粗いほど弱い。北風6m/sに向かって北へ1km走る道は、同じ道・同じ予報でも
-    森の中のほうが水辺より速く着く（倍率の値は`test_wind_height.py`が見る）。"""
-    wind = replace(CALM, speed_ms=np.full_like(CALM.speed_ms, 6.0))
-
-    async def ride_north(cover: str):
-        landcover = {cls.percent_field: 100.0 if cls.percent_field == cover else 0.0 for cls in LANDCOVER_CLASSES}
-        network = grid_network(landcover_of=dict.fromkeys(WAYS, landcover))
-        candidates = (await (await engine_over(network, wind=wind)).generate_via_waypoints(
-            at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=1, start_time=DEPARTURE)).candidates
-        fastest = fastest_of(candidates)
-        assert ways_of(fastest) == [201]
-        return fastest
-
-    forest, waterside = await ride_north("trees_percent"), await ride_north("water_percent")
-
-    assert forest.estimated_duration_seconds < waterside.estimated_duration_seconds
 
 
 async def test_segment_arrival_times_run_from_the_departure_within_the_duration(engine_over):
@@ -230,10 +210,42 @@ async def test_each_segment_line_carries_the_elevation_of_its_road_in_the_direct
     assert second.average_gradient_percent == round(-2.0 / road_m * 100, GRADIENT_VALUE_DECIMALS)
 
 
-async def test_each_segment_carries_its_road_classes(engine_over):
+#: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
+DEAD_END_WAY, DEAD_END_NODE = 400, 95
+
+
+def _km_on(candidate, network: RoadNetwork, ways) -> float:
+    """候補が道`ways`（どれも1区間の道）を走った距離（km）。"""
+    total_m = 0.0
+    for way, _, forward in edges_of(candidate):
+        if way in ways:
+            (row,) = np.flatnonzero((network.edge_way_id == way) & (network.edge_forward == forward))
+            total_m += float(network.distance_m[row])
+    return total_m / 1000
+
+
+async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_roughness_around_the_road(engine_over):
+    """予報は地上10mの風で、乗り手の高さでは道の周りが粗いほど弱い。北風6m/sに向かって北へ1km走る1本道は、同じ予報でも、
+    森の中のほうが水辺より速く着く（倍率の値は`test_wind_height.py`が見る）。"""
+    wind = replace(CALM, speed_ms=np.full_like(CALM.speed_ms, 6.0))
+    south, north = (BASE_LAT, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON)
+
+    async def ride_north(cover: str):
+        network = road_network({1: (1, 2)}, {1: south, 2: north}, landcover_of={1: covered_by(cover)})
+        (candidate, *_) = (await (await engine_over(network, wind=wind)).generate_via_waypoints(
+            Coordinates(latitude=south[0], longitude=south[1]), [],
+            destination=Coordinates(latitude=north[0], longitude=north[1]), max_routes=1, start_time=DEPARTURE)).candidates
+        return candidate
+
+    forest, waterside = await ride_north("trees_percent"), await ride_north("water_percent")
+
+    assert forest.estimated_duration_seconds < waterside.estimated_duration_seconds
+
+
+async def test_each_segment_carries_the_road_classes_of_the_roads_it_rides(engine_over):
     """道のりのグラフは区間の区分を、地図の線の層ごとに層の値で受ける（呼び名と色は画面の設定の区分から引く）。どの区分にも入らない
-    道は値なし。公園・水辺は、区間の最も多いクラスで塗る（同率は宣言の並びの先）。
-    南西→南東の最速は、林と水辺が同じ割合の生活道路の道100と、土地被覆の値の無いトンネルの道101。"""
+    道は値なし。公園・水辺は、区間の最も多いクラスで塗る（同率は宣言の並びの先）。どの候補も、区分ごとの区間の距離の和が、その区分の
+    道を走った距離と合う。道100は林と水辺が同じ割合、道101はトンネルで、ほかの道は土地被覆の値を持たない。"""
     landcover = {100: {"built_percent": 20.0, "trees_percent": 40.0, "water_percent": 40.0}}
     definitions = road_classes(
         {
@@ -242,28 +254,27 @@ async def test_each_segment_carries_its_road_classes(engine_over):
         },
         map_layers={"kind": map_layer(0), "tunnel": map_layer(1)},
     )
+    network = grid_network(tunnel_ways={101}, landcover_of=landcover)
     with replaced_road_classes(definitions):
-        generator = await engine_over(grid_network(tunnel_ways={101}, landcover_of=landcover))
+        generator = await engine_over(network)
         candidates = (await generator.generate_via_waypoints(
             at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest) == [100, 101]
-    first, second = fastest.segments
-    assert [
-        {key: [(s.distance_km, s.value) for s in stretches] for key, stretches in segment.road_classes.items()}
-        for segment in fastest.segments
-    ] == [
-        {"kind": [(first.distance_km, "local")], "tunnel": [(first.distance_km, None)],
-         "landcover": [(first.distance_km, "trees_percent")]},
-        {"kind": [(second.distance_km, "local")], "tunnel": [(second.distance_km, "yes")],
-         "landcover": [(second.distance_km, None)]},
-    ]
+    assert candidates
+    for candidate in candidates:
+        def km_of(layer: str, value: str | None) -> float:
+            return sum(s.distance_km for segment in candidate.segments for s in segment.road_classes[layer] if s.value == value)
+
+        rounding = 0.01 * len(candidate.segments)
+        assert {key for segment in candidate.segments for key in segment.road_classes} == {"kind", "tunnel", "landcover"}
+        assert km_of("kind", "local") == pytest.approx(candidate.distance_km, abs=rounding)
+        assert km_of("tunnel", "yes") == pytest.approx(_km_on(candidate, network, {101}), abs=rounding)
+        assert km_of("landcover", "trees_percent") == pytest.approx(_km_on(candidate, network, {100}), abs=rounding)
+        assert km_of("landcover", None) == pytest.approx(candidate.distance_km - _km_on(candidate, network, {100}), abs=rounding)
 
 
 #: どの道も土地被覆の割合を持つ（試験の道路網の既定は持たない）。
-_COVERED = {way: {c.percent_field: 100.0 if c.percent_field == "built_percent" else 0.0 for c in LANDCOVER_CLASSES}
-            for way in WAYS}
+_COVERED = {way: covered_by("built_percent") for way in WAYS}
 
 
 @pytest.mark.parametrize("missing", [
@@ -273,27 +284,28 @@ _COVERED = {way: {c.percent_field: 100.0 if c.percent_field == "built_percent" e
     {"landcover_of": {way: cover for way, cover in _COVERED.items() if way != 100}},
 ])
 async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over, missing):
-    """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。南西→南東の最速は同じ長さの
-    2本の道で、1本目だけ値が無い。"""
-    generator = await engine_over(grid_network(**missing))
-
-    candidates = (await generator.generate_via_waypoints(
+    """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。どの候補も、値の無い道（道100）を走った
+    距離の割合を持ち、値の欠けない道路網ではどの候補も0。"""
+    network = grid_network(**missing)
+    candidates = (await (await engine_over(network)).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest)[0] == 100
-    assert fastest.missing_travel_data_share == pytest.approx(0.5, abs=0.01)
     complete = (await (await engine_over(grid_network(landcover_of=_COVERED))).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-    assert fastest_of(complete).missing_travel_data_share == 0.0
+
+    assert candidates and complete
+    for candidate in candidates:
+        assert candidate.missing_travel_data_share == pytest.approx(
+            _km_on(candidate, network, {100}) / candidate.distance_km, abs=0.01)
+    assert {candidate.missing_travel_data_share for candidate in complete} == {0.0}
 
 
 async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_and_avoided_roads_add_up_to_the_cost(
     engine_over,
 ):
     """候補の費用（並べ方の値）は、所要時間と、軸ごとの代償の秒と、好む道で下げた秒と、なるべく避ける道で上乗せした秒の和に
-    なる。合わないと、画面の内訳を見ても候補がなぜその順に並んだのかが分からない。道100だけが振動の材料を持ってなるべく避け、
-    道101を好む。"""
+    なる。合わないと、画面の内訳を見ても候補がなぜその順に並んだのかが分からない。区間（ビン）の内訳を足すと候補の内訳になり、
+    好む区分だけの区間は秒を下げ、避ける区分だけの区間は秒を上乗せし、どちらも通らない区間は0。東西の一本道で、道1は振動の材料を持って
+    なるべく避け、道2を好み、道3はどちらでもない（一本道なので、どの候補も3本とも走る）。"""
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
@@ -308,30 +320,33 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
         rolling_resistance_classes={"kind": {"local": BASE_CRR_ID}},
     )
     with replaced_road_classes(definitions), cost_axes_declared(cost_axes(BAD_MATERIAL)):
+        corridor = road_network({1: (1, 2), 2: (2, 3), 3: (3, 4)},
+                                {node: (BASE_LAT, BASE_LON + (node - 1) * LON_STEP) for node in range(1, 5)},
+                                bad_ways={1}, stop_density_of={2: 3.0}, tunnel_ways={2})
         candidates = (await (await engine_over(
-            grid_network(bad_ways={100}, stop_density_of={101: 3.0}, tunnel_ways={101}),
-            road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
-        )).generate_via_waypoints(at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+            corridor, road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
+        )).generate_via_waypoints(node_point(corridor, 1), [], destination=node_point(corridor, 4), max_routes=3,
+                                  start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
         penalty = candidate.penalty
         assert penalty is not None
         assert set(penalty.axis_seconds) == {*EFFORT_AXES, BAD_AXIS}
-        assert candidate.estimated_duration_seconds + sum(penalty.axis_seconds.values()) + penalty.preferred_seconds \
-            + penalty.avoided_seconds + penalty.turn_penalty_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
-        # 区間（ビン）の内訳を足すと候補の内訳になる（道のりのグラフと結果の内訳が同じ秒を見せる）。
+        assert candidate.estimated_duration_seconds + penalty.total_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
         for part in ("preferred_seconds", "avoided_seconds"):
             segments_sum = sum(getattr(segment.penalty, part) for segment in candidate.segments)
             assert segments_sum == pytest.approx(getattr(penalty, part), abs=0.5)
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest) == [100, 101]
-    assert fastest.penalty.preferred_seconds < 0 < fastest.penalty.avoided_seconds
-    assert fastest.penalty.axis_seconds[BAD_AXIS] > 0
-
-
-#: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
-DEAD_END_WAY, DEAD_END_NODE = 400, 95
+    segments = [segment for candidate in candidates for segment in candidate.segments]
+    for layer, part, sign in (("tunnel", "preferred_seconds", -1), ("bad", "avoided_seconds", 1)):
+        only_yes = [s for s in segments if {c.value for c in s.road_classes[layer]} == {"yes"}]
+        without_yes = [s for s in segments if "yes" not in {c.value for c in s.road_classes[layer]}]
+        assert only_yes, layer
+        assert without_yes, layer
+        for segment in only_yes:
+            assert getattr(segment.penalty, part) * sign > 0
+        for segment in without_yes:
+            assert getattr(segment.penalty, part) == 0
 
 
 async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_the_duration_or_the_penalty_per_km(

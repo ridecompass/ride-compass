@@ -97,9 +97,11 @@ RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_ro
         │  中継点候補を、周回の見込みの1kmあたりの費用の順に最大pool_size件（互いに似た往路は
         │  間引き済み）返す。経由地の無い周回は、中継点2つの組を段ごとに引き出す計画も返す。どちらも空なら候補0件
         ▼
-  見込みの順に逐次: engine.trace_loop_from_turnaround(context, fixed, turnaround)
-        │  前段＋往路（木の経路そのもの）＋走った道を避けた帰り（A*。中継点2つなら2回）で1本組み立てる。
-        │  RoutingErrorはその候補だけスキップ、距離フィルタ不合格も同様にスキップ。
+  見込みの順に逐次: engine.trace_loops_from_turnaround(context, fixed, turnaround)
+        │  前段＋往路（木の経路そのもの）＋走った道を避けた帰り（A*。中継点2つなら2回）の組み立てと、
+        │  前段＋帰りを避けた行き（A*。中継点2つなら2つを逆の順に通って2回）＋帰り（逆向きの木の経路そのもの）の組み立てを返す。
+        │  距離フィルタに合格した組み立てのうち、engine.loop_cost_per_kmの最も安いもの（同じなら先に組んだもの）を採る。
+        │  RoutingError（どれも組めない）はその候補だけスキップ、どれも距離フィルタ不合格も同様にスキップ。
         │  中継点1つは、engine.is_loop_too_similar(context, fixed, candidate, accepted)が採用済み候補と
         │  前段のあとの道（往路＋帰り、進行方向無視）で重複しすぎると判定した候補を飛ばし（「同じ周回の逆回り」等を弾く）、
         │  合格がmax_routes件に達した時点で打ち切る
@@ -130,8 +132,7 @@ RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_ro
   `default=DEFAULT_MAX_ROUTES`[8]）。経由地・目的地の有無によらず同じに効く。折返し点候補プールのサイズは
   `turnaround_pool_size(max_routes)`（`min(40, max(12, max_routes*3))`）。
 - `LoopTurnaround`: `bearing`（起点から見た折返し点の方位、表示ラベル用のみ）・`data`
-  （エンジン固有、復路探索に使う。road_graphエンジンでは往路の実距離[m]も
-  `data.outbound_length_m`として持つ）。
+  （エンジン固有、組み立てに使う）。
 - `TracedLoop.bearing`は出発地から見た中継点の方位で、名前（`direction_label`）にだけ使う。出発地と違う所で終わる候補・
   距離なしの代わりの道はNone。逆回りを作るかは`TracedLoop.reversible`（[ルート生成エンジン](routing-engine.md)「`_build_best_candidate`」）。
 - 候補0件になった理由と目的地を寄せ直した座標は、生成の入口の戻り値が候補と一緒に運び（可変の欄に残さない）、

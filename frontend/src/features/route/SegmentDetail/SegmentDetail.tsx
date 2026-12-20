@@ -200,7 +200,7 @@ function RegulationTab({ segment }: { segment: SectionFacts }) {
             ],
       ),
     );
-    return () => showMarks([]);
+    return () => showMarks(null);
   }, [rows, showMarks]);
   if (rows.length === 0) return <p className="text-muted">{t("regulationNone")}</p>;
   return (

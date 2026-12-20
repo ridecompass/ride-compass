@@ -34,15 +34,13 @@
 | `lib/rideMetricsFormat.ts` | 走行の計測の記録を、写す形（1分1行の CSV。下記「走行の計測」）にする | `HeaderMenu`の「走行中の動作ログをコピー」 |
 | `lib/rideTrack.ts` | 走りの記録: 走行モードの間の位置と出来事・推したルート・生成の条件・見せた予報を走りごとに溜める（下記「走りの記録」） | 位置・出来事（`features/ride/rideRecording.ts`）・候補と条件と読み込み直し（`app/useRideGuidance.ts`）・予報（`features/conditions/useWeatherConditions.ts`）が記録の口を呼ぶ |
 | `lib/rideTrackStore.ts` | 走りの記録の端末の置き場: 走りを一覧・見出し・変わったときだけ書くもの・点の区切りの鍵に分けて読み書きし、書けなければ古い走りを消して書き直し、走り終えたものを送る形で組み立てる | `lib/rideTrack.ts`が書き、`services/rideTrackApi.ts`が送るものを読んで送れたものを消し、`features/account/AccountGate/AccountGate.tsx`が同意する前に記録した走りを消し、`app/error.tsx`が鍵の頭で残す |
-| `services/rideTrackApi.ts` | 走り終えて送っていない走りを、ログインの札（cookie）を付けて`POST /api/rides`へ古い順に送り、書けたものを端末で消し、全部を書けたかを返す。本文は本番の nginx の要求の大きさの上限（既定の 1MB）に長い走りも収めるため、gzip で縮めて送る | 案内を終えたとき（`features/ride/useRideKeep.ts`） |
+| `services/rideTrackApi.ts` | 走り終えて送っていない走りを、ログインの札（cookie）を付けて`POST /api/rides`へ古い順に送り、書けたものを端末で消し、全部を書けたかを返す。本文は本番の nginx の要求の大きさの上限（既定の 1MB）に長い走りも収めるため、gzip で縮めて送る | 案内を終えたとき（`useRideMode.ts`の終えたときの知らせに`app/page.tsx`が渡す） |
 | `services/accountApi.ts` | 自分の状態（ログイン・同意・ログインのボタンに使うクライアント ID）を読む・Google の ID トークンでログインする・ログアウトする・規約の版に同意する・同意をやめる口と、自分の走りの一覧・1件（走った線つき）を読む・1件を消す口。どれもログインの札（cookie）を付けて送る | `hooks/useAccountStatus.ts`・`features/account/AccountGate/AccountGate.tsx`・`features/ride/RideLog/RideLog.tsx` |
 | `hooks/useAccountStatus.ts` | 自分の状態の取得と Google でのログインを、画面の取得のキャッシュの1つの鍵（`hooks/useAccountStatus.ts: ACCOUNT_KEY`）で持つ。ログインの応答をそのまま今の状態として置く | `features/account/AccountGate/AccountGate.tsx`・`features/ride/RideLog/RideLog.tsx` |
 | `features/account/AccountGate/AccountGate.tsx` | 地図の画面の門: ログインして今の規約の版に同意するまで、地図の画面の上に最初の画面（アプリの説明・Google でログイン・規約へのリンク）を重ね、後ろの地図を触れなくし、地図には済んだかを渡す。ログインが同意を兼ね、同意のカードはログインのあとに規約の版が上がった人にだけ出す。同意を見せている間に版が上がっていた（409）なら今の版を読み直す（下記「走りの記録」） | `app/page.tsx`が地図の画面を包む |
 | `lib/consentMark.ts` | この端末でログインと今の規約の版への同意を確かめた覚え。開き直したとき、自分の状態を読み終わるまでの間も最初の画面を出さないために、最初の HTML の`<head>`で動くスクリプト（`lib/consentMark.ts: CONSENT_MARK_SCRIPT`）が覚えを見て`<html>`に印を付け、CSS が読み込み中の最初の画面を隠す。覚えは`lib/consentMark.ts: rememberConsent`が自分の状態を読み終えたときに書き直す | `app/layout.tsx`がスクリプトを置き、`features/account/AccountGate/AccountGate.tsx`が覚えを書く |
-| `features/ride/useRideKeep.ts` | 案内を終えた走りを、聞かずに送る（送っていない走りがあるときだけ）。送っている・送れた・送れなかったを結果のカードへ渡す（下記「走りの記録」） | 案内を終えたとき（`useRideMode.ts`の終えたときの知らせを`app/page.tsx`が渡す） |
-| `features/ride/RideKeepCard/RideKeepCard.tsx` | 送った結果の地図の上のカード（残している・残した〔走行ログを「表示」〕・残せなかった） | `app/HomeMapPane.tsx`が、走行モードでない間に初回の案内と同じ所へ出す |
 | `components/GoogleSignInButton/GoogleSignInButton.tsx` | Google Identity Services の公式のログインのボタン（スクリプトを1回だけ読み、初期化を1回だけ呼ぶ） | 最初の画面（`features/account/AccountGate/AccountGate.tsx`）と走行ログ（`features/ride/RideLog/RideLog.tsx`） |
-| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ、走行ログの行の薄い見本の下に Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。走りがまだ無い間は、空いた枠の中に地図の「走行モード」のボタンと同じ形の入口（押すと地図の画面へ戻る）を置く。どちらも文は読み上げにだけ持たせる。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」と、残したときのカードの「表示」が開く |
+| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ、走行ログの行の薄い見本の下に Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。走りがまだ無い間は、空いた枠の中に地図の「走行モード」のボタンと同じ形の入口（押すと地図の画面へ戻る）を置く。どちらも文は読み上げにだけ持たせる。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」が開く |
 | `features/map/RideTrackMap/RideTrackMap.tsx`・`features/map/scene/groups/rideTrack.ts` | 走行ログで1件の走った線を描く地図（線の範囲へ寄せる）と、その場面の群（休むごとに分かれた線を、つながずに予定の線と違う色で描く） | `app/ride-log/RideLogWithMap.tsx` |
 | `app/terms/page.tsx`・`app/privacy/page.tsx`・`components/LegalPage/LegalPage.tsx` | 利用規約とプライバシーポリシーのページと、その骨組み・運営者と問い合わせの節 | ログインしなくても開ける。最初の画面・同意のカード・ヘッダーのメニューと規約のページどうしがリンクする |
 | `components/AppPage/AppPage.tsx` | 地図の画面の外に開くページ（規約のページ・走行ログ）の骨組み: トップへ戻るリンクと見出し | `components/LegalPage/LegalPage.tsx`・`app/ride-log/page.tsx` |
@@ -138,7 +136,7 @@ Chrome にだけある口で、無い端末ではその項目を null・0 のま
   ことをボタンの前に書く）。ログインせずに使うボタンや、同意せずに使うボタンは置かない。ログインのあとに規約の版が上がった人には、同意のカードで聞き直す。止めるのは画面だけで、backend の口はログインを求めない（走りを受ける口だけが、もとからログインして同意した人の走りに限って受ける）。
   最初の画面は読み込み中もアプリの説明とプライバシーポリシーへのリンクを出す（ログインしなくても見えるホームページに置く、Google のブランドの確認の条件）。
   同意したとき、同意する前に記録して端末に置いたままの走りは送らずに消す。
-- 案内を終えると聞かずに送り、地図の上のカードに「走行ログを保存しました」と走行ログを開く「表示」を出す。
+- 案内を終えると聞かずに送り、送っている・送れた・送れなかったを画面で知らせない（走行ログのページで見返す）。
 - 送るのは案内を終えたときで、溜まっている走りを古い順に全部送る。送れなかった走りは（どの断りでも）端末に残し、後ろの走りは
   続けて送り、次に案内を終えたときに一緒に送る（断りの理由で消すと、frontend と backend の版がずれる間の断りで、あとなら受けられた走りも
   失う）。送るまで消さないので、溜まりきったら一番古い走りを捨てて新しい走りを記録する。終える前に閉じた走りは、次に（読み込み直しの戻しでなく）始めたときに
