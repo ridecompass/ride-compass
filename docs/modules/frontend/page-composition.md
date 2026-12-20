@@ -286,7 +286,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 | 地図本体 | `features/map/MapView/MapView`（全静的/動的レイヤーのMapLibre実装本体） |
 | 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル） |
 | ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札と「詳細設定」の帯・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
-| ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる2行の値と、今の並べ方の値の強め）・`RouteOutcome/CandidateSortControl.tsx: CandidateSortMenu`（候補の並べ方を選ぶ小窓）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意）・`RouteOutcome/CandidateFigureNotes.tsx: RecommendationReason`（選んだ候補のおすすめの理由） |
+| ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる2行の値と、今の並べ方の値の強め）・`RouteOutcome/CandidateSortControl.tsx: CandidateSortMenu`（候補の並べ方を選ぶ小窓）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意） |
 | レイアウト | `BottomSheet`（モバイルの地図の下の板） |
 
 ## page.tsxの状態管理
@@ -665,8 +665,10 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 1本なら印も並べ方のボタンも出さない。印は意味を`title`の吹き出しと読み上げの名前に持ち、(i)の説明も印の意味を言う。
 群の間に細い区切りの線を引き、組み合わせたルートは名前の前の組み合わせの印で示す。合成の無い一覧は線を出さない。名前は一覧の組み立てが
 決めて結果（`useRouteResults.ts: nameOf`）が持ち、カード・地図の名前の札・「元のルートとの違い」が同じ名前を出す。
-カードは**候補ごと**の2行で、1行目に名前と所要時間、2行目に並べ方に合わせた値（距離で並べたときは距離、ほかは「負荷 +○分」）を持ち、
-幅は中身に合わせる——スマホの幅でも候補をほぼ並べて見比べるため。今の並べ方の値は太いアクセントの色で強め、おすすめ順ではどれも強めない。
+カードは**候補ごと**の2行で、1行目に名前と所要時間、2行目に並べ方に合わせた値（距離で並べたときは距離、おすすめ順ではおすすめの順を
+決めた費用［周回は1kmあたり、目的地へ行く経路は合計］、ほかは「負荷 +○分」）を持ち、幅は中身に合わせる——スマホの幅でも候補をほぼ並べて
+見比べるため。今の並べ方の値は太いアクセントの色で強める——並べた値をカードに出せば、並びの根拠がカードで読めるため。組み合わせたルートと、
+比べる相手の無い1本は並べ方の値を出さず、負荷を強めずに出す。
 「走行開始」はカードを選んだあとに押せる所（「ルートの候補」の見出しの行の右。右端は「その他」）に置く——どれで走るかを選んでから押すため（`features/route/RouteCandidateActions/RouteCandidateActions.tsx: RideRouteButton`）。選んだカードは枠を消して地の色と文字の色で分ける（枠の太さを変えると、選ぶたびに中身が動く）。カードのいちばん下には、1kmあたりの負荷を
 地図の総合のレンズと同じ段の色で塗る細い帯を引き（値の無い候補は値なしの色）、地図の線の色とカードを結びつける。経由地を通る候補も、ほかの生成した候補と同じく番号を振る。
 時間はどのカードもその候補の所要時間で、カードごとに数字の意味を変えない（所要時間の無い候補は「—」）——候補を見比べる
