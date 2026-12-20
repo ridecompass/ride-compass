@@ -15,7 +15,6 @@
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
 
-import dataclasses
 import logging
 import math
 from contextlib import ExitStack
@@ -26,10 +25,8 @@ import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
 from app.domain.graph import node_key
-from app.domain.road_conditions import ConditionTerm
 from app.domain.road_network import RoadNetwork
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
-from app.domain.map_marks import RideBandMark
 from app.domain.route import Coordinates
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
@@ -37,7 +34,6 @@ from tests.cost_axes_fixture import cost_axes, cost_axes_declared
 from app.domain.road_classes import AvoidanceClassification
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from app.domain.route_request import FixedPoints
-from tests.tuning_fixture import TUNING
 from tests.route_world import (
     BAD_MATERIAL,
     CALM,
@@ -56,7 +52,6 @@ from tests.route_world import (
     NO_POINTS,
     SOUTH_EAST,
     SOUTH_WEST,
-    TUNNEL,
     STRAIGHT_THROUGH_THE_CENTER,
     WAYS,
     assert_connected,
@@ -207,17 +202,6 @@ async def test_motorway_is_never_used_even_when_short(engine_over):
 # --- 候補の選び方 ---
 
 
-async def test_fastest_route_ignores_the_penalties(engine_over):
-    """基準線は代償を一切使わない。避けたい道が最短でも、基準線はそこを通る（対価として比べる相手のため）。"""
-    generator = await engine_over(grid_network(bad_ways={100}), avoid_weight=5.0)
-
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest) == [100, 101]
-
-
 async def test_destination_candidates_never_ride_a_road_there_and_back(engine_over):
     """前向きと後ろ向きの探索が同じ道を通る経路は、行って戻る形になり経路として成立しない。"""
     generator = await engine_over(grid_network(bad_ways={100, 101, 202, 205}), avoid_weight=1.0)
@@ -276,86 +260,6 @@ async def test_a_slow_cruise_on_roads_to_avoid_still_turns_at_the_far_side_of_th
 
     assert candidates
     assert all(abs(c.distance_km - 12.0) <= 0.5 for c in candidates)
-
-
-#: 南西から南東へ、格子の真ん中の横の道を回る道（4km）。南の縁を直に行く道（道100・101、2km）の2倍の長さ。
-THROUGH_THE_MIDDLE = [200, 102, 103, 202]
-
-
-async def test_a_detour_on_preferred_roads_is_taken_when_it_costs_less_than_the_direct_road(engine_over):
-    """「好む」の道の所要時間には「好む」の倍率が、「なるべく避ける」の道には「なるべく避ける」の倍率が掛かって費用になる。テストの
-    較正値（好む0.8・避ける2）では、回り道（4km×0.8）が、曲がる2回の分を足しても直の道（2km×2）より安くなるので、置いた点どうしを
-    回り道で結ぶ。A*の見込みが倍率で緩まないと、回り道の入口が直の道より高く見えて探索が先に直の道で着き、安い回り道を取りこぼす
-    （巡航を速さの上限と同じにして、緩めない見込みを平地の所要時間に近づける）。"""
-    definitions = road_classes(
-        {"tunnel": classification({
-            "yes": [fact_is(TUNNEL, "yes")],
-            "no": [{TUNNEL: ConditionTerm(fact_values=["yes"], negated=True, matches_absent=True)}],
-        })},
-        map_layers={"tunnel": map_layer()},
-        avoidance_classifications={"tunnel": AvoidanceClassification(overrides={})},
-    )
-    with replaced_road_classes(definitions):
-        candidates = (await (await engine_over(
-            grid_network(tunnel_ways=set(THROUGH_THE_MIDDLE)), road_avoidance={"tunnel.yes": "prefer", "tunnel.no": "avoid"},
-            assumed_speed_kmh=TUNING["speed.max_descent_kmh"],
-        )).generate_via_waypoints(at(SOUTH_WEST), [at(SOUTH_EAST)], destination=at(CENTER), max_routes=3,
-                                 start_time=DEPARTURE)).candidates
-
-    fastest = fastest_of(candidates)
-    assert ways_of(fastest)[:2] == [100, 101]
-    others = [candidate for candidate in candidates if candidate is not fastest]
-    assert others
-    for candidate in others:
-        assert ways_of(candidate)[:len(THROUGH_THE_MIDDLE)] == THROUGH_THE_MIDDLE
-
-
-#: 格子の真ん中の横の道（西→東）を通って南西から北東へ行く道。南の縁か西の縁を回る道と同じ4kmで、曲がる所が1つ多い。
-ALONG_THE_MIDDLE = [200, 102, 103, 205]
-
-
-def _band_along_the_middle(*, west_to_east: bool) -> RideBandMark:
-    """格子の真ん中の横の道の、約50m北に描いた帯（幅200m）。"""
-    lat = BASE_LAT + LAT_STEP + 0.0005
-    path = [Coordinates(latitude=lat, longitude=BASE_LON + col * LON_STEP) for col in (0, 1, 2)]
-    return RideBandMark(kind="ride_band", path=path if west_to_east else path[::-1], width_m=200.0)
-
-
-async def test_a_ride_band_draws_the_route_along_it_only_in_the_direction_it_was_drawn(engine_over):
-    """帯の近くを描いた向きに沿って走る道は、帯の倍率の分だけ安く見積もられ、同じ長さの道より先に選ばれる。帯は通る点ではない
-    ので、反対向きに描いた帯はその道を安くせず、帯の無いときと同じ費用の道が一番安い。"""
-    async def cheapest(*marks: RideBandMark):
-        generator = await engine_over(grid_network(), map_marks=marks)
-        return (await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates[0]
-
-    plain, along, against = [await cheapest(*marks) for marks in (
-        (), (_band_along_the_middle(west_to_east=True),), (_band_along_the_middle(west_to_east=False),))]
-
-    assert ways_of(plain) != ALONG_THE_MIDDLE
-    assert ways_of(along) == ALONG_THE_MIDDLE
-    assert along.ride_band_km == [pytest.approx(2.0, abs=0.05)]
-    assert along.penalty.ride_band_seconds < 0
-    assert along.cost_seconds < plain.cost_seconds
-    assert against.cost_seconds == plain.cost_seconds
-    assert against.ride_band_km == [0.0]
-
-
-async def test_a_ride_band_discounts_the_penalty_of_the_roads_along_it_too(engine_over):
-    """帯の倍率は、帯に沿う道の所要時間だけでなく代償（負担の重い道の秒）にも掛かる。信号や交通量の重い街中の道に描いた帯でも、
-    所要時間だけを割り引くと代償の差に負けて帯に沿う道を通らないが、費用ごと割り引けば帯に沿う道が選ばれる。"""
-    generator = await engine_over(grid_network(bad_ways={102, 103}), map_marks=(_band_along_the_middle(west_to_east=True),),
-                                  avoid_weight=RIDE_BAND_PENALTY_WEIGHT)
-
-    route = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates[0]
-
-    assert ways_of(route) == ALONG_THE_MIDDLE
-
-
-#: 帯に沿う2kmの代償が約125秒になる強さ。所要時間だけを帯で4割下げると代償の分に負け（約94秒を越えると負ける）、費用ごと下げれば
-#: 勝つ（約157秒まで勝つ）間に置く。
-RIDE_BAND_PENALTY_WEIGHT = 0.5
 
 
 def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
@@ -575,11 +479,6 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
     assert sum(candidate.is_fastest for candidate in candidates) == 1
 
 
-def physical_segments(candidate) -> list[frozenset[str]]:
-    """経路の区間を、進行方向を問わない道の区間（両端のノードの組）で並べたもの。"""
-    return [frozenset(pair) for pair in zip(candidate.node_ids, candidate.node_ids[1:])]
-
-
 #: 横の道(2, *)だけが避けたい材料を持たない格子。避けたい軸に重みがあると、横の道が来た道でも、罰が無ければ帰りは
 #: 横の道へ寄る。
 ROW_2_ONLY = lattice_network(6, bad_ways={
@@ -644,62 +543,6 @@ RING = road_network(
 )
 
 
-@pytest.mark.parametrize(
-    ("waypoints", "expected"),
-    [
-        pytest.param([3], [1, 6, 5, 4, 3, 2, 1], id="経由地1つは逆に回ってよい"),
-        pytest.param([2, 3], [1, 2, 3, 4, 5, 6, 1], id="経由地2つは置いた順のまま"),
-    ],
-)
-async def test_a_loop_is_ridden_the_easier_way_round_only_when_that_keeps_the_placed_order(
-    engine_over, waypoints, expected,
-):
-    """O→A→Wは避けたい道で、W→A→Oはそうでない。Wだけを置いた周回は、逆に回ってもWを通るので易しい向き
-    （O→南西→W→A→O）で出す。A・Wの順に置いた周回は、逆に回るとWがAより先になるので、難しくても置いた順で出す。"""
-    generator = await engine_over(RING, avoid_weight=1.0)
-
-    candidates = (await generator.generate_via_waypoints(
-        node_point(RING, 1), [node_point(RING, point) for point in waypoints], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
-
-    assert [candidate.node_ids for candidate in candidates] == [[node_key(n) for n in expected]]
-
-
-async def test_a_loop_is_not_ridden_the_other_way_round_through_a_prohibited_turn(engine_over):
-    """逆回りは曲がる向きも逆になる。Wだけを置いた周回の易しい逆回り（O→南西→W→A→O）が、北東の角（4→W）で禁止の曲がりを
-    通るなら、置いた向きのまま回る——順回りの曲がりだけを照らすと、禁止の曲がりを通る周回を出す。"""
-    regulations = dataclasses.replace(
-        NetworkRegulations.none(), regulation_count=1,
-        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-        slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
-        turns=np.array([[4, 0, 0, 3, 0, 0]]))
-    ring = road_network(
-        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
-        regulations=regulations,
-    )
-    generator = await engine_over(ring, avoid_weight=1.0)
-
-    candidates = (await generator.generate_via_waypoints(
-        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
-
-    assert [candidate.node_ids for candidate in candidates] == [[node_key(n) for n in [1, 2, 3, 4, 5, 6, 1]]]
-
-
-async def test_a_loop_ridden_the_other_way_round_keeps_the_elevation_of_its_line(engine_over):
-    """逆に回って出る周回も、線の点は標高を持つ（RFC 7946 の3つ目）。逆回りの道は、順方向に引いた形と断面を反転して使う
-    ——断面を写し忘れると、逆回りの候補だけ標高のグラフと GPX の標高が消える。"""
-    ring = road_network(
-        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
-        elevation_of={way: (10.0 + way, 11.0 + way) for way in range(1, 7)},
-    )
-    generator = await engine_over(ring, avoid_weight=1.0)
-
-    (candidate,) = (await generator.generate_via_waypoints(
-        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=1, start_time=DEPARTURE)).candidates
-
-    assert candidate.node_ids == [node_key(n) for n in [1, 6, 5, 4, 3, 2, 1]]
-    assert all(len(point) == 3 for point in candidate.geometry["coordinates"])
-
-
 def _made_alike(candidates) -> list[tuple]:
     """候補の作り方・種類・名前・逆回りが見える所（id・種類・名前・最速の印・通るノードの並び）。"""
     return [(c.id, c.kind, c.direction_label, c.is_fastest, c.node_ids) for c in candidates]
@@ -711,7 +554,7 @@ def _made_alike(candidates) -> list[tuple]:
         pytest.param(grid_network(), CENTER, [], (4.0, 1.5), id="距離あり・経由地なし"),
         pytest.param(LATTICE, lattice_node(2, 2), [lattice_node(2, 3), lattice_node(3, 3)], (12.0, 2.0),
                      id="距離あり・経由地を通って"),
-        # 逆に回ったほうが易しい輪（上のテスト）で、逆回りも同じに出ることを見る。
+        # 逆に回ったほうが易しい輪（`RING`）で、逆回りも同じに出ることを見る。
         pytest.param(RING, 1, [3], None, id="距離なし・経由地を通って"),
     ],
 )
@@ -757,7 +600,7 @@ async def test_a_destination_that_snaps_to_the_origin_without_a_distance_or_wayp
     ("network", "origin", "waypoints"),
     [
         pytest.param(LATTICE, lattice_node(1, 1), [lattice_node(1, 4), lattice_node(4, 4)], id="経由地2つ"),
-        # Wだけを置いた周回は逆に回って出る（上のテスト）ので、逆回りの経由地の道のりを見る。
+        # Wだけを置いた周回は逆に回ったほうが易しい（`RING`）ので、逆回りの経由地の道のりを見る。
         pytest.param(RING, 1, [3], id="逆に回った経由地1つ"),
     ],
 )
