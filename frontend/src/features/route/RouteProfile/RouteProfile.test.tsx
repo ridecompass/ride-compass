@@ -1,6 +1,6 @@
 /**
  * `features/route/RouteProfile/RouteProfile.tsx`——標高と負荷のグラフ: 負荷の札の行と「ほか」、標高の図に塗る坂と坂の札、登坂以外の
- * 軸の濃淡の帯、地点を選んでいる間の「区間を地図に表示」、横軸を広げる操作（2本指・Ctrl とホイール・全体の帯・「全体を表示」）。
+ * 軸の濃淡の帯、地点を選んでいる間の「区間へ移動」、横軸を広げる操作（2本指・Ctrl とホイール・全体の帯・「全体を表示」）。
  *
  * 差し替えたもの: グラフの実寸（`getBoundingClientRect`。テスト環境は実寸を返さない）。札の幅と目盛りの段の幅はテスト環境では0で、
  * 札はみな1行に入り、刻みの札は出ない（札の振り分けは`burdenProfile.test.ts`、刻みの置き方は`distanceTicks.test.ts`）。
@@ -125,7 +125,7 @@ describe("RouteProfile", () => {
     ).toEqual(["1", "2"]);
   });
 
-  it("走行中の図をなぞって地点を選ぶと、見出しの右に「区間を地図に表示」を出す", () => {
+  it("走行中の図をなぞって地点を選ぶと、見出しの右に「区間へ移動」を出す", () => {
     // 選択はページが持つので、選んだ地点を図へ戻す。
     function Profile() {
       const [selected, setSelected] = useState<SelectedRouteSegment | null>(null);

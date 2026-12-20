@@ -6,7 +6,7 @@
  * 出典にその出典が出ること。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
  *
  * ここで見ないもの: 小窓がいつも1つで最後に押した物の中身を出すことは`app/page.popups.test.tsx`が、
- * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図に表示」で寄せることは`app/page.sectionOnMap.test.tsx`が、
+ * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間へ移動」で寄せることは`app/page.sectionOnMap.test.tsx`が、
  * 小窓の×の大きさと区間に重ならない置き方は実寸が要るので`e2e/segment-popup.spec.ts`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。

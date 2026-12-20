@@ -319,7 +319,7 @@ describe("スマホの板", () => {
     expect(boardLevel(settingsBoard())).toBe("closed");
   });
 
-  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「地図に表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
+  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const detailsName = translate("route.routeForm.details");

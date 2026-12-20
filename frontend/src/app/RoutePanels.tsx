@@ -11,7 +11,7 @@ import type { GenerationConditionsState } from "@/features/route/useGenerationCo
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import type { usePagePanels } from "./usePagePanels";
 
-/** 詳細設定の開け閉め。`map` はスマホで、道路の「地図に表示」で窓を閉じ、地図の上の札から開き直せる間。 */
+/** 詳細設定の開け閉め。`map` はスマホで、道路の「避け方の色で表示」で窓を閉じ、地図の上の札から開き直せる間。 */
 export type DetailsShown = "closed" | "open" | "map";
 
 export interface RoutePanelsProps {

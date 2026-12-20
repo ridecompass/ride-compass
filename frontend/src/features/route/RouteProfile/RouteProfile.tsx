@@ -46,7 +46,7 @@ interface RouteProfileProps {
   selected: SelectedRouteSegment | null;
   /** なぞる・押して離すと、その地点の区間を選ぶ。無ければ見るだけの図にする。 */
   onSelect?: (selection: SelectedRouteSegment | null) => void;
-  /** 地点を選んでいる間に見出しの右に出す「区間を地図に表示」。無ければ出さない。 */
+  /** 地点を選んでいる間に見出しの右に出す「区間へ移動」。無ければ出さない。 */
   segmentOnMap?: SectionOnMap;
   /** 走行中の現在地のルートの上の距離。 */
   progressKm?: number | null;

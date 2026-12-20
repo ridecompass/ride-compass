@@ -1,6 +1,6 @@
 "use client";
 
-/** 道路の色を避け方ごとにするか（一覧の切り替えと、避け方を選ぶ所の「地図に表示」）と、している間に地図の道へ塗る避け方・層の表示・
+/** 道路の色を避け方ごとにするか（一覧の切り替えと、避け方を選ぶ所の「避け方の色で表示」）と、している間に地図の道へ塗る避け方・層の表示・
  * 段ごとのチェック。 */
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -32,7 +32,7 @@ interface RoadAvoidanceColoringInputs {
   /** 道の区分ごとの今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。 */
   roadAvoidance: RoadAvoidanceOverride;
   mapTheme: MapTheme;
-  /** 避け方を選ぶ所を出しているか。「地図に表示」は、出している間だけ効く。 */
+  /** 避け方を選ぶ所を出しているか。「避け方の色で表示」は、出している間だけ効く。 */
   detailsShown: boolean;
   /** 凡例で隠した鍵。段のチェックはこれを読み書きし、地図へは遅らせた`debouncedHidden`で塗る道を絞る。 */
   hidden: HiddenLegendKeys;
@@ -52,7 +52,7 @@ export function useRoadAvoidanceColoring({
 }: RoadAvoidanceColoringInputs) {
   const t = useTranslations("map");
   const avoidance = useClientConfig().roadClasses.avoidance;
-  // 「地図に表示」を押しているか。端末に覚えず、避け方を選ぶ所を閉じたら外す。
+  // 「避け方の色で表示」を押しているか。端末に覚えず、避け方を選ぶ所を閉じたら外す。
   const [roadsOnMap, setRoadsOnMap] = useState(false);
   if (roadsOnMap && !detailsShown) setRoadsOnMap(false);
   // 避け方の行を持つ道の層（道路の色の切り替えが効く層）。
@@ -60,7 +60,7 @@ export function useRoadAvoidanceColoring({
     () => roadLayers.map((layer) => layer.id).filter((id) => avoidance.rows.some((row) => row.section === id)),
     [roadLayers, avoidance.rows],
   );
-  // 「地図に表示」を押している間、避け方の層を1つも出していなければ、指定のある段（色を持つ段）の行のある層を出す（出さないと何も
+  // 「避け方の色で表示」を押している間、避け方の層を1つも出していなければ、指定のある段（色を持つ段）の行のある層を出す（出さないと何も
   // 塗られない）。出すのは地図だけで、保存した層の表示は変えない。
   const layerVisibility = useMemo(() => {
     if (!roadsOnMap || layerIds.some((id) => shownLayers[id] === true)) return shownLayers;
@@ -106,7 +106,7 @@ export function useRoadAvoidanceColoring({
   const levelChecks = levelChecksOf(avoidance, mapTheme, hidden);
 
   return {
-    /** 地図に出す層（「地図に表示」が出した層を足したもの）。 */
+    /** 地図に出す層（「避け方の色で表示」が出した層を足したもの）。 */
     layerVisibility,
     byAvoidance,
     choice,
@@ -122,7 +122,7 @@ export function useRoadAvoidanceColoring({
       : undefined,
     control: {
       value: byAvoidance ? ("avoidance" as const) : ("class" as const),
-      // 一覧で選んだ分け方は、「地図に表示」より先に効かせる。
+      // 一覧で選んだ分け方は、「避け方の色で表示」より先に効かせる。
       onChange: (coloring: RoadColoring) => {
         setRoadColoring(coloring);
         setRoadsOnMap(false);
@@ -134,7 +134,7 @@ export function useRoadAvoidanceColoring({
         setHidden((prev) => hiddenAfterLevelCheck(avoidance, prev, level, on)),
     },
     roadsOnMap: { pressed: roadsOnMap, onPressedChange: setRoadsOnMap },
-    /** 「地図に表示」を外す（一覧で層を出し入れしたとき。外さないと、地図にだけ出した層を一覧で隠せない）。 */
+    /** 「避け方の色で表示」を外す（一覧で層を出し入れしたとき。外さないと、地図にだけ出した層を一覧で隠せない）。 */
     releaseRoadsOnMap: () => setRoadsOnMap(false),
   };
 }

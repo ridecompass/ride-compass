@@ -71,7 +71,7 @@ interface HomeMapPaneProps {
   spotState: (at: Coordinates) => SpotState;
   /** ピンをつかんで動かしたあと。 */
   onPointMove: () => void;
-  /** 地図の左上の段に積む札（スマホで、詳細設定の道路の「地図に表示」で地図へ出た間）。 */
+  /** 地図の左上の段に積む札（スマホで、詳細設定の道路の「避け方の色で表示」で地図へ出た間）。 */
   mapNotice: ReactNode;
 }
 
