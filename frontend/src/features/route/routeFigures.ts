@@ -19,3 +19,13 @@ export const DISTANCE_SHOWN = { digits: 1, unit: "km" } as const;
 export function formatMetric(shown: { digits: number; unit: string }, value: number): string {
   return `${value.toFixed(shown.digits)}${shown.unit}`;
 }
+
+/** 区間が避ける側の段で通した道（`avoidance_stretches`のうち秒を足した行。地図のルートの両脇の破線と同じ道）。 */
+export function avoidedStretches(segment: RouteCandidate["segments"][number]) {
+  return segment.avoidance_stretches.filter((stretch) => stretch.seconds > 0);
+}
+
+/** 候補が避ける側の段で通した道の長さの和（km）。 */
+export function avoidedRoadKm(route: RouteCandidate): number {
+  return route.segments.flatMap(avoidedStretches).reduce((sum, stretch) => sum + stretch.distance_km, 0);
+}

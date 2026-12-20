@@ -2,7 +2,14 @@
 
 import { useTranslations } from "next-intl";
 
-import { DISTANCE_SHOWN, formatMetric, ROUTE_FIGURES, type RouteFigure } from "@/features/route/routeFigures";
+import { textVariants } from "@/components/ui/Text/Text";
+import {
+  avoidedRoadKm,
+  DISTANCE_SHOWN,
+  formatMetric,
+  ROUTE_FIGURES,
+  type RouteFigure,
+} from "@/features/route/routeFigures";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { formatPenalty } from "@/lib/routePenalty";
@@ -55,6 +62,8 @@ export function CandidateCardFigures({ route, best }: { route: RouteCandidate; b
   const t = useTranslations("route");
   const tCommon = useTranslations("common");
   const textOf = (column: RouteFigure) => cardFigure(column, route)?.text ?? "—";
+  const avoided = formatMetric(DISTANCE_SHOWN, avoidedRoadKm(route));
+  const passesAvoided = avoided !== formatMetric(DISTANCE_SHOWN, 0);
   return (
     <>
       <span className="justify-self-end">
@@ -67,6 +76,12 @@ export function CandidateCardFigures({ route, best }: { route: RouteCandidate; b
           amount: () => <CardValue text={textOf("burden")} best={best.burden.has(route.id)} />,
         })}
       </span>
+      {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。 */}
+      {passesAvoided && (
+        <span className={cn(textVariants({ variant: "warning" }), "text-caption col-span-2 font-normal")}>
+          {t("outcome.avoidedRoad", { km: avoided })}
+        </span>
+      )}
     </>
   );
 }

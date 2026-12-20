@@ -228,6 +228,7 @@
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
       "best": "（候補で最小）",
+      "avoidedRoad": "避けたい道 {km}",
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n{marks}",
       "marks": "・稲妻の印: 最速ルート\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート\n・印なし: 生成した候補",
       "group": {
@@ -325,6 +326,7 @@
       "slopeFlat": "ほぼ平坦",
       "slopeUnknown": "勾配の情報なし",
       "burdenAvoidance": "好む・避ける道",
+      "burdenAvoided": "{label}（{level}）",
       "burdenRest": "ほか{count, number}種類",
       "burdenNone": "1分以上の負荷なし",
       "regulationNone": "規制の記録なし",

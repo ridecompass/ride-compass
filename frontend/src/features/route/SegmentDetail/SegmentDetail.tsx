@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useContext, useEffect, useMemo, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { PopupHeader, PopupMapMarks, PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/T
 import { textVariants } from "@/components/ui/Text/Text";
 import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
+import { avoidedStretches, DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useStoredState } from "@/hooks/useStoredState";
@@ -253,6 +254,16 @@ function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
   const t = useTranslations("route.segment");
   const costCatalog = useCostAxisCatalog();
   const { preferred_seconds, avoided_seconds } = segment.penalty;
+  const { avoidance } = useClientConfig().roadClasses;
+  // 避ける側の段で通した道（地図の両脇の破線の理由）を、区分と組んだ段と長さで「好む・避ける道」の行の下に添える。
+  const avoided = avoidedStretches(segment).map((stretch) => ({
+    key: `${stretch.row_key}.${stretch.level}`,
+    label: t("burdenAvoided", {
+      label: avoidance.rows.find((row) => row.key === stretch.row_key)?.label ?? stretch.row_key,
+      level: avoidance.levels.find((level) => level.key === stretch.level)?.name ?? stretch.level,
+    }),
+    km: formatMetric(DISTANCE_SHOWN, stretch.distance_km),
+  }));
   const rows = [
     ...penaltyRows(segment.penalty.axis_seconds, costCatalog).map((row) => ({
       key: row.id,
@@ -270,11 +281,21 @@ function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
   return (
     <ul className="flex flex-col gap-1">
       {shown.map((row) => (
-        <li key={row.key} className="flex items-center gap-1">
-          <span className="inline-flex w-4 justify-center">{row.mark}</span>
-          <span className="truncate">{row.label}</span>
-          <span className="ml-auto pl-2 font-bold whitespace-nowrap">{formatPenalty(row.seconds)}</span>
-        </li>
+        <Fragment key={row.key}>
+          <li className="flex items-center gap-1">
+            <span className="inline-flex w-4 justify-center">{row.mark}</span>
+            <span className="truncate">{row.label}</span>
+            <span className="ml-auto pl-2 font-bold whitespace-nowrap">{formatPenalty(row.seconds)}</span>
+          </li>
+          {row.key === "avoidance" &&
+            avoided.map((stretch) => (
+              <li key={stretch.key} className={cn(textVariants({ variant: "warning" }), "flex items-center gap-1")}>
+                <span className="w-4" />
+                <span className="truncate">{stretch.label}</span>
+                <span className="ml-auto pl-2 whitespace-nowrap">{stretch.km}</span>
+              </li>
+            ))}
+        </Fragment>
       ))}
       {rest.length > 0 && (
         <li className="flex items-center gap-1 text-muted">
