@@ -16,7 +16,6 @@ import { cn } from "@/lib/cn";
 import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
-import { routeStretches } from "@/lib/routeDistance";
 import { formatPenalty } from "@/lib/routePenalty";
 import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 
@@ -60,9 +59,9 @@ interface RouteProfileProps {
   layers: ProfileLayerSelection;
   /** 走行中の地図の下の図。文字と標高の図を大きくする。 */
   riding?: boolean;
-  /** 横軸の右端を決める候補の区間と、このルートの終わりの地図のピンの役。無ければ横軸はこのルートの長さ。このルートがその候補より
-   * 短いとき、終わりにピンと縦の線を置き、その先の地を切って、空きをデータの欠けに見せない。 */
-  longest?: { segments: readonly RouteSegmentDetail[]; endRole: PinRole } | null;
+  /** 横軸の右端の距離（区間の点ごとの道のりで測った、一番長い候補の長さ）と、このルートの終わりの地図のピンの役。無ければ横軸は
+   * このルートの長さ。このルートがそれより短いとき、終わりにピンと縦の線を置き、その先の地を切って、空きをデータの欠けに見せない。 */
+  longest?: { km: number; endRole: PinRole } | null;
 }
 
 /** 道のりのグラフ。同じ横軸の段を、見出しの行とその下の図の組で上から並べる: 標高（線と薄い面）、地図で選んでいる負荷の色分けの帯
@@ -87,17 +86,7 @@ export default function RouteProfile({
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const tf = useTranslations("route.figures");
-  // 横軸の右端は、選んだルートの長さと同じ求め方（区間の点ごとの道のり）で取り、一番長い候補を選んだときに終わりの印を出さない。
-  const longestSegments = longest?.segments ?? null;
-  const longestColumns = useMemo(
-    () => (longestSegments === null ? [] : routeStretches(longestSegments)),
-    [longestSegments],
-  );
-  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(
-    segments,
-    longestColumns.at(-1)?.endKm ?? 0,
-    selected,
-  );
+  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, longest?.km ?? 0, selected);
   const { available, chosen } = useChosenProfileLayers(layers);
   const elevationLayer = chosen.find((layer): layer is LineLayer => layer.draw.kind === "line");
   const elevation = useMemo(
