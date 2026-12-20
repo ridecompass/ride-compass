@@ -162,15 +162,23 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     return openableFeatureAmong(latest.current.scene, latest.current.tapMode, features);
   }
 
-  // その意味が開ける地物を開く。開ける物の無い所を押すと、描く間は帯の選びを外し、小窓を開いている間は閉じるだけにし、開いていなければ
-  // 地点の意味の間は押した所へ選んでいる地点を置く（道の上を目的地にしたいこともある）。
+  // その意味が開ける地物を開く。開ける物の無い所を押すと、描く間は帯の選びを外して描く前に開いた小窓を閉じ、ほかは小窓を開いている間は
+  // 閉じるだけにし、開いていなければ地点の意味の間は押した所へ選んでいる地点を置く（道の上を目的地にしたいこともある）。
   /** タップですることと、それが開ける地物に当たったか。 */
   function tapAt(e: PointedAt): { hitsTarget: boolean; run: () => void } {
     const features = interactiveFeaturesAt(e.point);
     const hit = openableAt(features);
     if (hit !== null) return { hitsTarget: true, run: () => openHit(hit, e, features) };
     const { popupShown, tapMode } = latest.current;
-    if (tapMode === "band") return { hitsTarget: false, run: () => latest.current.onBandSelect(null) };
+    if (tapMode === "band") {
+      return {
+        hitsTarget: false,
+        run: () => {
+          popups.close();
+          latest.current.onBandSelect(null);
+        },
+      };
+    }
     if (popupShown || tapMode !== "open") return { hitsTarget: false, run: popups.close };
     return { hitsTarget: false, run: () => popups.openSpot([e.lngLat.lng, e.lngLat.lat]) };
   }

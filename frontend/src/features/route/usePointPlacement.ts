@@ -71,7 +71,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
   );
   const removeBand = useCallback((index: number) => setBands((prev) => prev.filter((_, i) => i !== index)), []);
   const undoBand = useCallback(() => setBands((prev) => prev.slice(0, -1)), []);
-  const replaceBands = useCallback((next: readonly RideBand[]) => setBands([...next]), []);
+  const clearBands = useCallback(() => setBands([]), []);
   const reverseBand = useCallback(
     (index: number) =>
       setBands((prev) => prev.map((band, i) => (i === index ? { ...band, path: [...band.path].reverse() } : band))),
@@ -168,7 +168,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
     addBand,
     removeBand,
     undoBand,
-    replaceBands,
+    clearBands,
     reverseBand,
     drawing,
     setDrawing,
