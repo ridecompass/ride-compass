@@ -91,9 +91,13 @@ const WATCH_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0
 /**
  * 走行モード: 休んでいる間を除いて現在地を受け取り続け、地図に追わせる。`plausibleMaxKmh`は走りとしてありえる速さの上限（時速km）で、受けた位置から
  * 出した速さがこれを超えたら、出どころを添えた警告をデバッグログに出す（デバッグログを警告で絞れば、外れた速さの行だけが残る）。
- * 分からなければ警告を出さない。`onEnd`は案内を終えて記録を止めたあとに呼ぶ。
+ * 分からなければ警告を出さない。`onBegin`は止まっている所から走り出したとき（休んだまま戻すときも）、`onEnd`は案内を終えて記録を
+ * 止めたあとに呼ぶ。
  */
-export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => void): UseRideModeResult {
+export function useRideMode(
+  plausibleMaxKmh: number | undefined,
+  { onBegin, onEnd }: { onBegin?: () => void; onEnd?: () => void } = {},
+): UseRideModeResult {
   const t = useTranslations("ride.mode");
   const [status, setStatus] = useState<RideStatus>("off");
   const [error, setError] = useState<string | null>(null);
@@ -110,10 +114,12 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   // 位置を受ける口は始めたときに1度だけ渡すので、上限と終えたときの知らせは描くたびに移して最新を読む。
   const plausibleMax = useRef(plausibleMaxKmh);
   const ended = useRef(onEnd);
+  const began = useRef(onBegin);
   useEffect(() => {
     plausibleMax.current = plausibleMaxKmh;
     ended.current = onEnd;
-  }, [plausibleMaxKmh, onEnd]);
+    began.current = onBegin;
+  }, [plausibleMaxKmh, onEnd, onBegin]);
   useEffect(() => {
     recordRideStatus(status, Date.now());
   }, [status]);
@@ -154,7 +160,7 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   const start = useCallback(() => {
     if (!navigator.geolocation) {
       setError(t("unavailable"));
-      return;
+      return false;
     }
     // iPhone は向きを読む許しを利用者の操作の中でしか求められないので、始めるボタンの操作の中で求める。
     requestHeading();
@@ -209,19 +215,22 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
       },
       WATCH_OPTIONS,
     );
+    return true;
   }, [stop, requestHeading, t]);
 
   const press = useCallback(() => {
-    if (status === "off") start();
-    else {
+    if (status === "off") {
+      if (start()) began.current?.();
+    } else {
       stop();
       debugLog("ride:mode", "止めた");
     }
   }, [status, start, stop]);
   const rest = useCallback(() => {
+    if (status === "off") began.current?.();
     leave("resting");
     debugLog("ride:mode", "休んだ");
-  }, [leave]);
+  }, [status, leave]);
   const followAgain = useCallback(() => setStatus((current) => (current === "paused" ? "following" : current)), []);
   const resume = useCallback(() => {
     if (status === "resting") start();

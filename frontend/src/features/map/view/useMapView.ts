@@ -65,8 +65,9 @@ interface MapViewInputs {
   roadAvoidance: RoadAvoidanceOverride;
   /** 道の区分ごとの避け方を選ぶ所を開く（項目のタブの「避け方を変える」。呼ぶ側が持つ）。 */
   onOpenRoadSettings: () => void;
-  /** 避け方を選ぶ所を出しているか。`roadsOnMap`は、出している間だけ効く。 */
-  detailsShown: boolean;
+  /** 避け方を選ぶ所の「避け方の色で表示」を押しているか（呼ぶ側が持つ）と、それを変える手続き。 */
+  roadsOnMap: boolean;
+  onRoadsOnMapChange: (on: boolean) => void;
 }
 
 interface MapViewState {
@@ -78,7 +79,7 @@ interface MapViewState {
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
   /** 避け方を選ぶ所の「避け方の色で表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
-   * いなければ、塗る行のある層も出す）、選ぶ所を閉じると外れる。 */
+   * いなければ、塗る行のある層も出す）。 */
   roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
   /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
   zoomFocus: ZoomFocus | null;
@@ -98,7 +99,8 @@ export function useMapView({
   costPreference,
   roadAvoidance,
   onOpenRoadSettings,
-  detailsShown,
+  roadsOnMap,
+  onRoadsOnMapChange,
 }: MapViewInputs): MapViewState {
   const t = useTranslations("map");
   // 暗い地図は利用者がメニューで選ぶ（いつ暗くするかを自動では決めない）。
@@ -133,7 +135,8 @@ export function useMapView({
     shownLayers,
     roadAvoidance,
     mapTheme,
-    detailsShown,
+    roadsOnMap,
+    onRoadsOnMapChange,
     hidden,
     debouncedHidden,
     setHidden,

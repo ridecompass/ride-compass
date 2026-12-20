@@ -30,7 +30,7 @@ import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
 import { useMapMarkers } from "@/features/map/MapView/useMapMarkers";
 import { useMapPopupMount } from "@/features/map/MapView/useMapPopupMount";
-import { useMapPopups } from "@/features/map/MapView/useMapPopups";
+import { useMapPopups, type OpenedPopup } from "@/features/map/MapView/useMapPopups";
 import { useMapScene } from "@/features/map/MapView/useMapScene";
 import { useRideFollow, type RideFollow } from "@/features/map/MapView/useRideFollow";
 import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
@@ -93,8 +93,9 @@ interface MapViewProps {
   tapMode: MapTapMode;
   /** 地点のピン（出発地・経由地・目的地）と走りたい所の帯を出すか。出さない間は、ピンと帯の押しも無い。 */
   routeMarksShown: boolean;
-  /** 地図に出した一時の選択の持ち主。変わると、開いている小窓を閉じる。 */
-  selectionOwner: string | null;
+  /** 押して開いた小窓（呼ぶ側が持つ。区分を選び直すと閉じる）と、それを変える手続き。 */
+  popup: OpenedPopup | null;
+  onPopupChange: (popup: OpenedPopup | null) => void;
   /** 地点の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する（小窓は閉じる）。`name`は置く地点の名前。 */
   onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
   /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
@@ -226,7 +227,8 @@ export default function MapView({
   destination,
   tapMode,
   routeMarksShown,
-  selectionOwner,
+  popup: openedPopup,
+  onPopupChange,
   onSpotPlace,
   spotState,
   onOriginMove,
@@ -254,7 +256,7 @@ export default function MapView({
     chooseTab,
     reveal,
     revealed,
-  } = useMapPopups(selectionOwner, selectedRouteSegment, onRouteSegmentSelect);
+  } = useMapPopups(openedPopup, onPopupChange, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
   // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
   const inspectedShape =

@@ -24,7 +24,6 @@ interface RideLockButtonProps {
 export default function RideLockButton({ locked, onLock, onUnlock }: RideLockButtonProps) {
   const t = useTranslations("ride.lock");
   const [choosing, setChoosing] = useState(false);
-  if (!locked && choosing) setChoosing(false);
   useEffect(() => {
     if (!choosing) return;
     const timer = setTimeout(() => setChoosing(false), UNLOCK_CHOICE_MS);

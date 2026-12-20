@@ -131,7 +131,7 @@ describe("走りたい所を描く", () => {
     expect(sentBands()).toBeUndefined();
   });
 
-  it("描く間にペンを切って線を押すと札が出て、何も無い所を押すと札と前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を押したときだけ線を消す", async () => {
+  it("描く間にペンを切って線を押すと札が出て、何も無い所を押すかペンを入れると札を閉じ（何も無い所なら前に開いた小窓も）、すべて削除は確かめの窓で削除を押したときだけ線を消す", async () => {
     const { user } = renderHome();
     const spotActions = () => screen.queryByRole("group", { name: translate("map.popup.spotActions") });
     clickMap(PATH[1]);
@@ -149,6 +149,10 @@ describe("走りたい所を描く", () => {
     clickMap(PATH[1]);
     expect(screen.queryByText(translate("map.band.selected", { number: "2" }))).toBeNull();
     expect(spotActions()).toBeNull();
+    clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
+    await user.click(pen);
+    expect(screen.queryByText(translate("map.band.selected", { number: "1" }))).toBeNull();
+    await user.click(pen);
 
     const clear = screen.getByRole("button", { name: translate("map.band.clear") });
     await user.click(clear);
@@ -159,7 +163,7 @@ describe("走りたい所を描く", () => {
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
   });
 
-  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す", async () => {
+  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す。入れたままのペンは描き終えると切れる", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
@@ -172,8 +176,11 @@ describe("走りたい所を描く", () => {
     await touchConditions(user);
     await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
     expect(rideProfile()).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("map.band.pen") }));
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
     expect(rideProfile()).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
+    expect(screen.getByRole("button", { name: translate("map.band.pen") })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("ペンの太さを1段太くして描くと、同じ倍率でも太さの比だけ広い帯を送る", async () => {

@@ -35,7 +35,6 @@ import HomeMapPane from "./HomeMapPane";
 import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
 import { RoadsOnMapNotice } from "./MobileDetailsWindow";
-import type { DetailsShown } from "./RoutePanels";
 import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
@@ -54,7 +53,14 @@ function HomeMap({ open }: { open: boolean }) {
   const clientConfig = useClientConfig();
   // 走行モード（現在地を追い続けて地図を動かす）。走りとしてありえる速さの上限は、走行モデルの下りの最高速度。
   // 案内を終えた走りは、聞かず・知らせずに走行ログへ送る。
-  const riding = useRideMode(clientTuningValue(clientConfig, CLIENT_TUNING_IDS.maxDescentKmh), sendRideTracks);
+  // 走り出す・止めると、画面の枠（`panels`）が走りの間の顔へ・走る前の顔へ移る（知らせは操作のあとに届くので、枠はまだ作っていなくてよい）。
+  const riding = useRideMode(clientTuningValue(clientConfig, CLIENT_TUNING_IDS.maxDescentKmh), {
+    onBegin: () => panels.rideBegan(),
+    onEnd: () => {
+      sendRideTracks();
+      panels.rideEnded();
+    },
+  });
   // 走行モードの間は、地図と予定ルートのプロファイルに集中する配置にする（地図の上の操作を出さず、パネルは帯の「ルート」で開く）。
   const navigating = riding.status !== "off";
   const ridePosition = riding.map?.position ?? null;
@@ -87,6 +93,8 @@ function HomeMap({ open }: { open: boolean }) {
     departure: ride.departure,
     assumedSpeedKmh: ride.speedKmh,
     onOutcome: (outcome) => panels.notifyRouteOutcome(outcome),
+    // 区間の選びが替わったら、前の選びで開いた地図の小窓を閉じる。
+    onSegmentChange: () => panels.openPopup(null),
     onOriginMissing: askOrigin,
   });
   const { results } = route;
@@ -97,27 +105,21 @@ function HomeMap({ open }: { open: boolean }) {
     isMobile,
     hasRoutes: results.hasRoutes,
     splicePanel: route.splice.panel,
+    // 地図で選んだ区間は効く区分に属すので、選び直したら外す（閉じる・畳むだけなら外さない）。
+    onSwitch: () => results.selectSegment(null),
   });
 
-  const [details, setDetails] = useState<DetailsShown>("closed");
   // 詳細設定の「道路」を見せるよう求めた回数。「詳細設定」の区画から開くと0に戻す（窓を開き直しても道路へ送らない）。
   const [roadsAsks, setRoadsAsks] = useState(0);
   function showRoads() {
-    setDetails("open");
+    panels.showDetails("open");
     setRoadsAsks((asks) => asks + 1);
   }
-  // 詳細設定は生成の前に決める設定なので、「ルート設定」の条件を出していない間（スマホの候補の顔・隠した板、PC の隠した左の列）は
-  // 閉じる。地図に表示した道の色と地図の上の札も、閉じると外れる。
-  const detailsReachable = isMobile
-    ? panels.panelsShown && panels.shownPanel === "routeSettings"
-    : panels.desktopPanels;
-  if (details !== "closed" && !detailsReachable) setDetails("closed");
 
   // スマホで地図の下の板を開いているか。
   const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "open";
   function openConditions() {
-    setDetails("closed");
-    panels.showRouteSettings();
+    panels.showRouteSettings("closed");
   }
   // スマホで走行中に隠している板は出さない（探す・置くとき、パネルの出し入れは利用者に任せる）。
   function showConditions() {
@@ -164,7 +166,12 @@ function HomeMap({ open }: { open: boolean }) {
     if (originAsks > 0) originRowRef.current?.focus();
   }, [originAsks]);
 
-  const guidance = useRideGuidance({ riding, results, appliedConditions: route.generation.appliedConditions });
+  const guidance = useRideGuidance({
+    riding,
+    results,
+    appliedConditions: route.generation.appliedConditions,
+    voiceOn: { on: panels.screen.ride.voice, onChange: (on) => panels.updateRide({ voice: on }) },
+  });
   const generatedPreference = route.generation.generatedInput?.costPreference;
   // ルートを出している間は、そのルートを生成したときの値で地図も塗る（ルートの線と周りの道を同じ量にする）。
   const mapCostPreference = generatedPreference ?? conditions.costPreference;
@@ -177,25 +184,17 @@ function HomeMap({ open }: { open: boolean }) {
     costPreference: mapCostPreference,
     roadAvoidance: conditions.roadAvoidance,
     onOpenRoadSettings: () => {
-      showRoads();
-      panels.showRouteSettings();
+      panels.showRouteSettings("open");
+      setRoadsAsks((asks) => asks + 1);
     },
-    // スマホは窓か地図の上の札を出している間、PC は詳細設定の板を出している間。
-    detailsShown: details !== "closed",
+    roadsOnMap: panels.roadsOnMap,
+    onRoadsOnMapChange: (on) => panels.pressRoadsOnMap(on),
   });
 
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);
 
   const tapMode = mapTapModeOf(panels.activePanel, route.splice.editingRoute !== null, conditions.drawing);
-  // 地図に出した一時の選択（選んだ区間・小窓）の持ち主。地図を押した意味は効いているパネルで決まるので、前に効いていたのと別の
-  // パネルが効いたら（閉じてから別のパネルを開いたときも）、前のパネルで出した選択を外す。閉じるだけなら外さない（地図だけを
-  // 見て、選んだ区間を小窓で読む）。
-  const [mapSelectionOwner, setMapSelectionOwner] = useState(panels.activePanel);
-  if (panels.activePanel !== null && panels.activePanel !== mapSelectionOwner) {
-    setMapSelectionOwner(panels.activePanel);
-    if (mapSelectionOwner !== null) results.selectSegment(null);
-  }
 
   // 出発時刻と巡航速度を変える札（旅程の出発地の行の札）。
   const rideConditionProps = {
@@ -219,14 +218,14 @@ function HomeMap({ open }: { open: boolean }) {
     route,
     conditions,
     mapTheme: mapView.look.mapTheme,
-    details,
-    onDetailsClose: () => setDetails("closed"),
+    details: panels.details,
+    onDetailsClose: () => panels.showDetails("closed"),
     conditionsBody: (
       <RouteForm
         conditions={conditions}
         generation={route.generation}
         onOpenDetails={() => {
-          setDetails("open");
+          panels.showDetails("open");
           setRoadsAsks(0);
         }}
         origin={location}
@@ -265,7 +264,7 @@ function HomeMap({ open }: { open: boolean }) {
           pressed: mapView.roadsOnMap.pressed,
           onPressedChange: (pressed) => {
             if (pressed && isMobile) {
-              setDetails("map");
+              panels.showDetails("map");
               panels.setSheetLevel("closed");
             }
             mapView.roadsOnMap.onPressedChange(pressed);
@@ -334,7 +333,7 @@ function HomeMap({ open }: { open: boolean }) {
               rideArrivalClock={warningRoute?.clock ?? null}
               tapMode={tapMode}
               routeMarksShown={panels.routeMarksShown}
-              selectionOwner={mapSelectionOwner}
+              panels={panels}
               focusPoint={focusPoint}
               onFocusPoint={setFocusPoint}
               isMobile={isMobile}
@@ -357,14 +356,8 @@ function HomeMap({ open }: { open: boolean }) {
               onPointMove={showConditions}
               mapNotice={
                 isMobile &&
-                details === "map" && (
-                  <RoadsOnMapNotice
-                    onOpen={showRoads}
-                    onStop={() => {
-                      mapView.roadsOnMap.onPressedChange(false);
-                      setDetails("closed");
-                    }}
-                  />
+                panels.details === "map" && (
+                  <RoadsOnMapNotice onOpen={showRoads} onStop={() => panels.showDetails("closed")} />
                 )
               }
             />
