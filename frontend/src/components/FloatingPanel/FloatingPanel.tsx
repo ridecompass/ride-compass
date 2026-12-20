@@ -117,20 +117,24 @@ export default function FloatingPanel({
       >
         <div
           className={cn(
-            "flex flex-shrink-0 items-center gap-1.5 px-2 py-1",
+            // 見出しを切ってまで並べず、入らないときはボタンを次の段の右へ回す（見出しの基準の幅は字の幅）。
+            "flex flex-shrink-0 flex-wrap items-center gap-1.5 px-2 py-1",
             children !== undefined && "border-b border-border",
           )}
         >
-          <div
-            className="floating-panel-drag-handle flex cursor-grab touch-none px-1 text-muted"
-            role="separator"
-            aria-label={t("floatingPanel.drag")}
-            title={t("floatingPanel.dragTitle")}
-          >
-            <ReorderHandleIcon size={16} />
+          {/* 取っ手と見出しは離さず1段に置き、見出しが板より長ければ切る。 */}
+          <div className="flex min-w-0 flex-auto items-center gap-1.5">
+            <div
+              className="floating-panel-drag-handle flex cursor-grab touch-none px-1 text-muted"
+              role="separator"
+              aria-label={t("floatingPanel.drag")}
+              title={t("floatingPanel.dragTitle")}
+            >
+              <ReorderHandleIcon size={16} />
+            </div>
+            <strong className="min-w-0 truncate">{title}</strong>
           </div>
-          <strong className="min-w-0 flex-1 truncate">{title}</strong>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {headerButtons}
             <CloseButton
               usage={t("floatingPanel.closeUsage")}

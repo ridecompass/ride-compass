@@ -25,7 +25,7 @@ export function FloatNotice({
 }) {
   const t = useTranslations("common");
   return (
-    <div className={cn(cardVariants({ variant: "float" }), "pointer-events-auto flex items-start gap-1", className)}>
+    <div className={cn(cardVariants({ variant: "notice" }), "pointer-events-auto flex items-start gap-1", className)}>
       <p role={tone === "error" ? "alert" : "status"} className={textVariants({ variant: tone })}>
         <GuideText text={text} />
       </p>

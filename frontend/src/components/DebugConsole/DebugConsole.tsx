@@ -68,7 +68,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           <Select
             value={minLevel}
             onChange={(e) => setMinLevel(e.target.value as DebugLogLevel)}
-            className="text-caption px-1 py-0.5"
+            className="text-caption min-h-7 px-1 py-0.5"
             aria-label={t("level")}
             data-usage={t("levelUsage")}
           >
@@ -79,6 +79,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
             ))}
           </Select>
           <Button
+            size="iconSm"
             usage={t("copyUsage")}
             // コピーするのは絞り込んで画面に出ている行だけ（絞って見つけた数行を渡せるように）。
             onClick={() => copy(visibleEntries.map(entryText).join("\n"))}
@@ -87,14 +88,17 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           >
             <CopyIcon />
           </Button>
-          <Button usage={t("clearUsage")} onClick={clearDebugLog}>
+          <Button size="xs" usage={t("clearUsage")} onClick={clearDebugLog}>
             {t("clear")}
           </Button>
         </>
       }
     >
-      {copyError !== null && <p className={cn(textVariants({ variant: "error" }), "mb-1")}>{copyError}</p>}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-2 py-1 wrap-anywhere">
+      {/* ログの行とコピーの失敗は知らせなので、パネル（部品）の面と分けて知らせの面に並べる。 */}
+      {copyError !== null && (
+        <p className={cn(textVariants({ variant: "error" }), "bg-notice px-2 py-1")}>{copyError}</p>
+      )}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto rounded-b-md bg-notice px-2 py-1 wrap-anywhere">
         {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}
         {entries.length > 0 && visibleEntries.length === 0 && (
           <p className={textVariants({ variant: "hint" })}>

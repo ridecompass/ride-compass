@@ -88,6 +88,8 @@ const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3
     tone: {
       panel: "",
       note: "max-w-64 text-muted",
+      /** 知らせ（使い方の説明等）。部品の浮きパネルと見分ける知らせの面にする。 */
+      notice: cardVariants({ variant: "notice" }),
       /** 中身が自分で面を持つとき。面を二重にしない。 */
       bare: "border-0 bg-transparent p-0 shadow-none",
     },

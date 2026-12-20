@@ -178,6 +178,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           {...{ [USAGE_GUIDE_ATTRIBUTE]: "" }}
           side="bottom"
           layer="guide"
+          tone="notice"
           className="flex max-w-72 flex-col gap-1"
           aria-label={t("usageGuide.popover")}
         >

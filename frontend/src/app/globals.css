@@ -79,6 +79,9 @@
   --color-accent-text: var(--color-accent-text);
   --color-danger-text: var(--color-danger-text);
   --color-route-splice: var(--color-route-splice);
+  --color-notice: var(--color-notice);
+  --color-notice-border: var(--color-notice-border);
+  --color-notice-edge: var(--color-notice-edge);
 }
 :root {
   --background: #ffffff;
@@ -114,6 +117,11 @@
    * 文字・アイコンは暗い面の上で読めるよう明るい側へ振るため。 */
   --color-accent-text: #1d4ed8;
   --color-danger-text: #dc2626;
+  /* 知らせの層（地図の上の知らせ・使い方の説明・走行中の帯）の面・枠・左の帯。部品の面（--color-surface）と別の色にして、
+   * 知らせが部品の1つに見えないようにする。面の上の文字は部品と同じ色の名前で読むので、うすい文字も読める明るさに保つ。 */
+  --color-notice: #eff6ff;
+  --color-notice-border: #bfdbfe;
+  --color-notice-edge: #2563eb;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -189,6 +197,9 @@
     --color-neutral: #98989d;
     --color-accent-text: #60a5fa;
     --color-danger-text: #f87171;
+    --color-notice: #16233d;
+    --color-notice-border: #1e3a8a;
+    --color-notice-edge: #60a5fa;
   }
 }
 
@@ -328,7 +339,7 @@ html[data-consented] [data-account-gate="loading"] {
    Next.jsはglobals.cssとmaplibre-gl.cssの出力順を保証しないので、同じ詳細度だとビルドごとに
    どちらが勝つかが変わる。 */
 .maplibregl-popup > .maplibregl-popup-content {
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  background: var(--map-popup-surface);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   color: var(--foreground);
@@ -343,6 +354,8 @@ html[data-consented] [data-account-gate="loading"] {
    操作系より上、詳細パネル（--z-map-detail）より下に置く。 */
 .maplibregl-popup {
   z-index: var(--z-map-popup);
+  /* 本文の器と三角（下の.maplibregl-popup-tip）が塗る面の色。 */
+  --map-popup-surface: color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
 
 /* 地図ポップアップの×に、脇の操作の段（28px四方）の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。MapLibreは×を
@@ -369,26 +382,35 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 /* tip（吹き出しの三角形）はborder-colorで塗る単色の図形でbackdrop-filterが効かないため
-   完全な半透明にはならないが、.maplibregl-popup-contentと同じcolor-mix値を使うことで
-   見た目のトーンだけは揃える。 */
-.maplibregl-popup-anchor-top .maplibregl-popup-tip,
-.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
-.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+   完全な半透明にはならないが、本文の器と同じ面の色を使うことで見た目のトーンだけは揃える。
+   maplibre-gl.cssの既定（白）は2クラスなので、向きのクラスを持つ小窓の要素と合わせた3クラスにして詳細度を高くし、
+   ビルドごとに変わるCSSの出力順に勝ち負けを預けない。 */
+.maplibregl-popup.maplibregl-popup-anchor-top > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-top-left > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-top-right > .maplibregl-popup-tip {
+  border-bottom-color: var(--map-popup-surface);
 }
 
-.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
-.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
-.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+.maplibregl-popup.maplibregl-popup-anchor-bottom > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-bottom-left > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-bottom-right > .maplibregl-popup-tip {
+  border-top-color: var(--map-popup-surface);
 }
 
-.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+.maplibregl-popup.maplibregl-popup-anchor-left > .maplibregl-popup-tip {
+  border-right-color: var(--map-popup-surface);
 }
 
-.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+.maplibregl-popup.maplibregl-popup-anchor-right > .maplibregl-popup-tip {
+  border-left-color: var(--map-popup-surface);
+}
+
+/* 三角は、印が密な所でも指す先が読めるよう既定（10px）より大きくし、本文の器の縁と同じ色で縁取る。border で描く三角は
+   自分の枠線を持てないので、縁は形に沿う影で描く。向きの既定が付け根の側を`border-<辺>: none`で消すので、太さだけを変えても
+   付け根の側は出ない。 */
+.maplibregl-popup > .maplibregl-popup-tip {
+  border-width: 16px;
+  filter: drop-shadow(0 0 0.5px var(--color-border-strong)) drop-shadow(0 0 0.5px var(--color-border-strong));
 }
 
 /* つまんでずらした・見えている所へ押し込めた小窓は、押した所を指さないので矢印を出さない。左上に置く（`anchor: "top-left"`）ので

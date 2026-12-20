@@ -24,7 +24,7 @@ const SEARCH_BOX = translate("route.search.input", { title: DESTINATION });
 const SEARCH_DIALOG = translate("route.search.find", { title: DESTINATION });
 const SEARCH_RESULTS = translate("route.search.candidates");
 
-// 地点を探して置く操作の、実ブラウザでしか出ない挙動（パターン4 観点1・2）。
+// 地点を探して置く操作と地点の小窓の、実ブラウザでしか出ない挙動（パターン4 観点1・2・3）。
 
 // 目的地を探して置いた地点は、実際の地図のその位置にピンとして立ち、ピンを実際につかんで動かすと地点が動く（パターン4 観点2）。
 // 単体テストの代役地図はピンの位置もドラッグも持たないため、ここで見る。置いた・動かした位置は、生成の要求に載る目的地で読む
@@ -96,6 +96,35 @@ test("探す小窓を開いたまま地図を押すと小窓を閉じるだけ�
 
   await page.mouse.click(at.x, at.y);
   await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
+});
+
+// 観点3（カスケードの勝ち負け）: 地点の小窓の三角は、明るい画面でも暗い画面でも本文の器と同じ面の色で塗られ、MapLibre の既定の白に
+// 負けない。どちらが勝つかは MapLibre の CSS とアプリの CSS の詳細度と出力順で決まり、実ブラウザでしか決まらない。
+test("地点の小窓の三角は、明るい画面でも暗い画面でも本文の器と同じ色で出る", async ({ page }) => {
+  await openMapApp(page);
+  const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const spot = page.locator(".maplibregl-popup");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
+    const colors = await spot.evaluate((popup) => {
+      // 三角は、向きの名前（`maplibregl-popup-anchor-<向き>`の先頭の語）の逆の辺の枠で描かれる。
+      const anchor = [...popup.classList].find((name) => name.startsWith("maplibregl-popup-anchor-"))!;
+      const side = { top: "bottom", bottom: "top", left: "right", right: "left" }[
+        anchor.slice("maplibregl-popup-anchor-".length).split("-")[0]
+      ]!;
+      const tip = popup.querySelector<HTMLElement>(".maplibregl-popup-tip")!;
+      const content = popup.querySelector<HTMLElement>(".maplibregl-popup-content")!;
+      return {
+        tip: getComputedStyle(tip).getPropertyValue(`border-${side}-color`),
+        content: getComputedStyle(content).backgroundColor,
+      };
+    });
+    expect(colors.tip, colorScheme).toBe(colors.content);
+    await page.keyboard.press("Escape");
+    await expect(spot).toHaveCount(0);
+  }
 });
 
 /**

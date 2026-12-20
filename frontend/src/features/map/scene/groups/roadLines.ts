@@ -110,9 +110,16 @@ const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
 const INSPECTED_POINT_RADIUS_PX = 6;
 const INSPECTED_POINT_STROKE_PX = 3;
 const INSPECTED_POINT_HALO_PX = 1;
-/** 地点・点の小窓が指す丸の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
-export const INSPECTED_POINT_EXTENT_PX =
-  INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX + INSPECTED_POINT_HALO_PX;
+/** 押した所を囲む輪の、中心から輪の内側の縁までの半径（px。MapLibre の丸の縁は半径の外へ描く）。一番大きく描いた地点の印の外に、隙間を空けて回す。 */
+const INSPECTED_RING_RADIUS_PX = mapDisplay.point.iconSizePx / 2 + 6;
+/** 輪の縁を下から積む順の色と太さ（px）。MapLibre の丸の縁は1本なので、暗い細線・白い縁・選んだ道の色の線を、太い順に下へ敷いて重ねる。 */
+const INSPECTED_RING_STROKES = [
+  { part: "halo", color: palette.semantic.mark_halo, widthPx: 7 },
+  { part: "edge", color: palette.semantic.mark_stroke, widthPx: 5.5 },
+  { part: "line", color: palette.semantic.inspected, widthPx: 3 },
+] as const;
+/** 地点・点の小窓が指す印（丸と、それを囲む輪）の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
+export const INSPECTED_POINT_EXTENT_PX = INSPECTED_RING_RADIUS_PX + INSPECTED_RING_STROKES[0].widthPx;
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
@@ -272,7 +279,10 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     tier: "observedLine",
     source: ROAD_INSPECTED_SOURCE_ID,
     type: "circle",
-    paint: { "circle-color": palette.semantic.mark_halo, "circle-radius": INSPECTED_POINT_EXTENT_PX },
+    paint: {
+      "circle-color": palette.semantic.mark_halo,
+      "circle-radius": INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX + INSPECTED_POINT_HALO_PX,
+    },
     filter: ["==", ["geometry-type"], "Point"],
     visible: state.inspectedShape !== null,
   };
@@ -290,6 +300,21 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     filter: ["==", ["geometry-type"], "Point"],
     visible: state.inspectedShape !== null,
   };
+  // 押した所の丸は地点の印の下に隠れるので、印の外を輪で囲んで、印が密な所でもどの印の小窓かを見せる。
+  const inspectedRing: SceneLayerEntry[] = INSPECTED_RING_STROKES.map(({ part, color, widthPx }) => ({
+    role: `inspectedRing-${part}`,
+    tier: "observedLine",
+    source: ROAD_INSPECTED_SOURCE_ID,
+    type: "circle",
+    paint: {
+      "circle-opacity": 0,
+      "circle-radius": INSPECTED_RING_RADIUS_PX,
+      "circle-stroke-color": color,
+      "circle-stroke-width": widthPx,
+    },
+    filter: ["==", ["geometry-type"], "Point"],
+    visible: state.inspectedShape !== null,
+  }));
   const tiles = state.tiles;
 
   const sources: readonly SceneSourceEntry[] = [inspectedSource, roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
@@ -374,7 +399,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     visible: state.avoidanceShown,
   });
 
-  layers.push(inspected, inspectedPointHalo, inspectedPoint);
+  layers.push(inspected, inspectedPointHalo, inspectedPoint, ...inspectedRing);
 
   return { sources, layers };
 });

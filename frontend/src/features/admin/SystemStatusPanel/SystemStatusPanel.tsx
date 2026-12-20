@@ -95,7 +95,7 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
       widthRem={24}
       maxHeightPx={480}
       headerButtons={
-        <Button usage={null} onClick={fetchAll}>
+        <Button size="xs" usage={null} onClick={fetchAll}>
           {loading ? t("refreshing") : t("refresh")}
         </Button>
       }
