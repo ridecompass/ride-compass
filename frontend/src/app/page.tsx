@@ -108,6 +108,12 @@ function HomeMap({ open }: { open: boolean }) {
     setDetails("open");
     setRoadsAsks((asks) => asks + 1);
   }
+  // 詳細設定は生成の前に決める設定なので、「ルート設定」の条件を出していない間（スマホの候補の顔・隠した板、PC の隠した左の列）は
+  // 閉じる。地図に表示した道の色と地図の上の札も、閉じると外れる。
+  const detailsReachable = isMobile
+    ? panels.panelsShown && panels.shownPanel === "routeSettings"
+    : panels.desktopPanels;
+  if (details !== "closed" && !detailsReachable) setDetails("closed");
 
   // スマホで地図の下の板を開いているか。
   const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "open";
@@ -177,7 +183,7 @@ function HomeMap({ open }: { open: boolean }) {
       panels.showRouteSettings();
     },
     // スマホは窓か地図の上の札を出している間、PC は詳細設定の板を出している間。
-    detailsShown: details !== "closed" && (isMobile || panels.desktopPanels),
+    detailsShown: details !== "closed",
   });
 
   // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。

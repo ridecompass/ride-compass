@@ -359,6 +359,17 @@ describe("スマホの板", () => {
     await user.click(grip());
     await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
+
+    // 地図に表示したまま「ルート生成」で候補の顔へ移ると、詳細設定を閉じ、札も地図の道の色も外す（候補の間は生成の設定を出さない）。
+    await user.click(onMap(false));
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await screen.findByRole("region", { name: translate("route.outcome.list") });
+    expect(notice()).toBeNull();
+    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
+    expect(notice()).toBeNull();
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
+    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("スマホで板を開いている間は、地図の左下の全体図を出さず、閉じると出す", async () => {
