@@ -167,12 +167,6 @@ async def _lens_frame_at(service: TimeFrameService, moment: datetime) -> str:
     return key
 
 
-async def _materials(service: LensService, lens_id: str, frame: str | None) -> dict[str, dict[str, float]] | None:
-    body = await service.lens_tile(lens_id, Z, X, Y, frame, None, ASSUMED_SPEED_KMH, CostPreference(), current_model_settings(),
-                                   _encode)
-    return None if body is None else _decoded(body)
-
-
 async def test_each_axis_lens_paints_its_own_penalty_seconds_per_km_and_the_total_paints_their_sum(
         client, rough_axis_declared, road_network_root):
     """軸ごとのレンズはその軸の分だけの1kmあたりの代償の秒、総合はその和。平らな道は体力の代償が0なので、道のストレスの秒だけ。
