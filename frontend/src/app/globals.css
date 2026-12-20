@@ -28,6 +28,8 @@
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
+  /* 上に重ねる窓の影。地図の上の部品（--shadow-float）より強くし、窓が部品より前にあることを影でも見せる。 */
+  --shadow-window: 0 6px 20px rgba(0, 0, 0, 0.35);
 
   /* 文字の役割と大きさ。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
    * Tailwindの既定の段は消し、画面は`text-caption`等の役割の名前で選ぶ。名前は lib/cn.ts の THEME_TEXT にも書く（tailwind-merge が
@@ -85,6 +87,8 @@
   --color-notice: var(--color-notice);
   --color-notice-border: var(--color-notice-border);
   --color-notice-edge: var(--color-notice-edge);
+  --color-window: var(--color-window);
+  --color-window-border: var(--color-window-border);
 }
 :root {
   --background: #ffffff;
@@ -128,6 +132,10 @@
   --color-notice: #eff6ff;
   --color-notice-border: #bfdbfe;
   --color-notice-edge: #2563eb;
+  /* 窓の層（確認の窓・結果を知らせる窓・浮いた板）の面と枠。部品の面（--color-surface）から一段ずらし（暗い画面では一段明るく）、
+   * 知らせの色は使わない（窓は操作する場所で、読むだけの知らせと見分ける）。 */
+  --color-window: #f1f3f5;
+  --color-window-border: #9ca3af;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -209,6 +217,8 @@
     --color-notice: #16233d;
     --color-notice-border: #1e3a8a;
     --color-notice-edge: #60a5fa;
+    --color-window: #38383e;
+    --color-window-border: #5a5a62;
   }
 }
 
