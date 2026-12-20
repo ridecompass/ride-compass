@@ -327,7 +327,7 @@ html[data-consented] [data-account-gate="loading"] {
    Next.jsはglobals.cssとmaplibre-gl.cssの出力順を保証しないので、同じ詳細度だとビルドごとに
    どちらが勝つかが変わる。 */
 .maplibregl-popup > .maplibregl-popup-content {
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  background: var(--map-popup-surface);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   color: var(--foreground);
@@ -342,6 +342,8 @@ html[data-consented] [data-account-gate="loading"] {
    操作系より上、詳細パネル（--z-map-detail）より下に置く。 */
 .maplibregl-popup {
   z-index: var(--z-map-popup);
+  /* 本文の器と三角（下の.maplibregl-popup-tip）が塗る面の色。 */
+  --map-popup-surface: color-mix(in srgb, var(--color-surface) 88%, transparent);
 }
 
 /* 地図ポップアップの×に、脇の操作の段（28px四方）の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。MapLibreは×を
@@ -368,26 +370,27 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 /* tip（吹き出しの三角形）はborder-colorで塗る単色の図形でbackdrop-filterが効かないため
-   完全な半透明にはならないが、.maplibregl-popup-contentと同じcolor-mix値を使うことで
-   見た目のトーンだけは揃える。 */
-.maplibregl-popup-anchor-top .maplibregl-popup-tip,
-.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
-.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
-  border-bottom-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+   完全な半透明にはならないが、本文の器と同じ面の色を使うことで見た目のトーンだけは揃える。
+   maplibre-gl.cssの既定（白）は2クラスなので、向きのクラスを持つ小窓の要素と合わせた3クラスにして詳細度を高くし、
+   ビルドごとに変わるCSSの出力順に勝ち負けを預けない。 */
+.maplibregl-popup.maplibregl-popup-anchor-top > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-top-left > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-top-right > .maplibregl-popup-tip {
+  border-bottom-color: var(--map-popup-surface);
 }
 
-.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
-.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
-.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
-  border-top-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+.maplibregl-popup.maplibregl-popup-anchor-bottom > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-bottom-left > .maplibregl-popup-tip,
+.maplibregl-popup.maplibregl-popup-anchor-bottom-right > .maplibregl-popup-tip {
+  border-top-color: var(--map-popup-surface);
 }
 
-.maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+.maplibregl-popup.maplibregl-popup-anchor-left > .maplibregl-popup-tip {
+  border-right-color: var(--map-popup-surface);
 }
 
-.maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+.maplibregl-popup.maplibregl-popup-anchor-right > .maplibregl-popup-tip {
+  border-left-color: var(--map-popup-surface);
 }
 
 /* つまんでずらした・見えている所へ押し込めた小窓は、押した所を指さないので矢印を出さない。左上に置く（`anchor: "top-left"`）ので
