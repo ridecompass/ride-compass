@@ -107,11 +107,11 @@ export function CandidateMarks({
   });
 }
 
-/** 印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添える。 */
+/** 印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添え、2つずつ2段に並べる（スマホの幅でも並べ方のボタンと同じ行に収める）。 */
 export function CandidateMarkLegend({ distanceGoalKm }: { distanceGoalKm: number | null }) {
   const t = useTranslations("route.outcome.mark");
   return (
-    <span className="text-caption inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
+    <span className="text-caption grid grid-cols-[auto_auto] gap-x-1.5 whitespace-nowrap text-muted">
       {CANDIDATE_MARKS.map((mark) => (
         <span key={mark} className="inline-flex items-center gap-0.5">
           <MarkDisc mark={mark} />

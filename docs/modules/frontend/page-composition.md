@@ -658,7 +658,7 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 押すと並べ方（おすすめ順・速い順・負荷の少ない順・距離）を選ぶ小窓が開く。並べ方は`useRouteResults.ts: sort`が持ち、
 値の小さい順に並べ（`routeTabLabel.ts: candidateMeasure`）、値の無い候補は後ろへ回す。生成し直すとおすすめ順へ戻る。距離は、生成した候補が
 全部周回なら頼んだ距離に近い順、ほかは短い順（`routeTabLabel.ts: distanceGoalOf`）——周回で欲しいのは頼んだ長さに合う候補だから。
-同じ行の右に、印の凡例（`RouteOutcome/CandidateCardFigures.tsx: CandidateMarkLegend`）を小さく1行で置く（同じ行に収まらない狭い幅では、凡例を次の段へ回す）。
+同じ行の右に、印の凡例（`RouteOutcome/CandidateCardFigures.tsx: CandidateMarkLegend`）を小さく、2つずつ2段で置く——スマホの幅でも、ボタン（周回のおすすめ順では単位を添えて長くなる）と同じ行に収めるため（それでも収まらない狭い幅では、凡例を次の段へ回す）。
 **印**は、おすすめの1番・最速（backendの`is_fastest`）・負荷が最も少ない・距離で選んだ候補を、カードの上の縁に載せる同じ大きさの丸で示し
 （`RouteOutcome/CandidateCardFigures.tsx: candidateMarks`）、1枚に2つ以上付けば横に並べる。おすすめは塗った丸で、ほかは白地の丸に図標を置く——
 並べ替えても、どれがおすすめの1番かを見失わないため。負荷と距離はカードに出した文字で比べ、同じに見える候補は全部に付ける。生成した候補が
