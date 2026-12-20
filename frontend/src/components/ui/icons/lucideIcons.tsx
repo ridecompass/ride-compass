@@ -96,8 +96,6 @@ export const ClearRoutesIcon = fromLucide(Trash);
 export const ChangeConditionsIcon = fromLucide(SlidersHorizontal);
 /** 保存した地点・検索の履歴を消す。 */
 export const DeleteSavedIcon = fromLucide(Trash);
-/** デバッグログをすべて消す。 */
-export const ClearLogIcon = fromLucide(Trash);
 /** 地点を保存する（まだ保存していない地点）。 */
 export const SavePlaceIcon = fromLucide(Star);
 /** 外の地図で開く。 */

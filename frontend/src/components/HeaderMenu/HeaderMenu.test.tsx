@@ -3,14 +3,14 @@
  *
  * 見るもの: メニューを開くと頭にアプリの名前と、フロントの版の口（`/api/version`）が返した版が出ること、「使い方を見る」を押すとメニューが閉じ、フォーカスが開くボタンへ戻ってから説明を見る状態に入る操作が上がること、
  * 「初回の案内をもう一度見る」を押すと案内を出す操作が上がってメニューが閉じること、「地図を描き直す」を押すと描き直しの操作が上がってメニューが閉じること、
- * デバッグログの項目がデバッグモードの間だけ出て、開閉の状態を名前で出し、押すと開閉の操作が上がること、
+ * デバッグログの項目がデバッグモードの間だけ出て、開閉の状態を名前で出し、押すとメニューが閉じてから開閉の操作が上がること、
  * 走行中の動作ログが端末にあるときだけ「走行中の動作ログをコピー」が出て、押すと記録を写すこと。
  *
  * メニューを開くと版を取りに行くので、どのテストも版の口の応答を与える。
  *
  * ここで見ないもの: デバッグモードそのもののON/OFF → `features/admin/DebugPanel/DebugPanel.tsx`（このメニューは呼び出し側から受け取るだけ）。
  * 説明を見る状態で部品の使い方が出ること → `components/UsageGuide/UsageGuide.test.tsx`（メニューのボタンの使い方の文は宣言）。
- * 押下の状態（`aria-pressed`）——`components/ui/Toggle`へそのまま渡すだけ。「走行ログとアカウント」「利用規約」「プライバシーポリシー」の行き先——固定のリンクの宣言。
+ * 「走行ログとアカウント」「利用規約」「プライバシーポリシー」の行き先——固定のリンクの宣言。
  * 版をどこから読むか → `app/api/version/route.test.ts`。走行の記録の中身 → `lib/rideMetrics.test.ts`。
  */
 import { translate } from "@/i18n/config";
@@ -87,12 +87,17 @@ describe("HeaderMenu", () => {
     it.each([
       [false, translate("common.headerMenu.debugConsole", { shown: "false" })],
       [true, translate("common.headerMenu.debugConsole", { shown: "true" })],
-    ])("開いている（%s）かを名前で出し、押すと開閉の操作が上がる", async (open, name) => {
+    ])("開いている（%s）かを名前で出し、押すとメニューが閉じてから開閉の操作が上がる", async (open, name) => {
       const { onToggleDebugConsole } = await openMenu({ debugEnabled: true, debugConsoleOpen: open });
+      let menuShownAtToggle: boolean | null = null;
+      onToggleDebugConsole.mockImplementation(() => {
+        menuShownAtToggle = screen.queryByRole("button", { name }) !== null;
+      });
 
       await userEvent.click(screen.getByRole("button", { name }));
 
       expect(onToggleDebugConsole).toHaveBeenCalledTimes(1);
+      expect(menuShownAtToggle).toBe(false);
     });
   });
 
