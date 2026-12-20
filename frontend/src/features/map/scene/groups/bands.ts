@@ -17,6 +17,10 @@ export const BAND_OPACITY = 0.4;
 
 const WIDTH_AT_ZOOM_0 = "w0";
 const NUMBER = "n";
+const SELECTED = "s";
+/** 選んだ帯の塗りの不透明度。ほかの帯より濃くして、どれを選んだかを見せる。 */
+const SELECTED_OPACITY = 0.7;
+const IS_SELECTED: ExpressionSpecification = ["==", ["get", SELECTED], 1];
 
 /** 帯を押して選ぶ当たり判定の対象。地物の`n`は1から数えた帯の番号。 */
 export const BAND_HIT_TARGET = "rideBand";
@@ -33,9 +37,14 @@ const BAND_WIDTH: ExpressionSpecification = [
   ["*", ["get", WIDTH_AT_ZOOM_0], 2 ** 24],
 ];
 
-export type BandState = { readonly bands: readonly RideBand[]; readonly semantic: SemanticColors };
+export type BandState = {
+  readonly bands: readonly RideBand[];
+  /** 地図で選んだ帯（0から数えた番号）。選んでいなければnull。 */
+  readonly selected: number | null;
+  readonly semantic: SemanticColors;
+};
 
-export const bandGroup = declareGroup<BandState>(({ bands, semantic }) => ({
+export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic }) => ({
   sources: [
     {
       id: SOURCE.lines,
@@ -47,7 +56,11 @@ export const bandGroup = declareGroup<BandState>(({ bands, semantic }) => ({
           return {
             type: "Feature",
             geometry: { type: "LineString", coordinates: band.path.map((p) => [p.longitude, p.latitude]) },
-            properties: { [WIDTH_AT_ZOOM_0]: band.widthM / metersPerPx, [NUMBER]: index + 1 },
+            properties: {
+              [WIDTH_AT_ZOOM_0]: band.widthM / metersPerPx,
+              [NUMBER]: index + 1,
+              [SELECTED]: index === selected ? 1 : 0,
+            },
           };
         }),
       },
@@ -79,7 +92,22 @@ export const bandGroup = declareGroup<BandState>(({ bands, semantic }) => ({
       type: "line",
       visible: bands.length > 0,
       layout: ROUND_CAP,
-      paint: { "line-color": semantic.ride_band, "line-opacity": BAND_OPACITY, "line-width": BAND_WIDTH },
+      paint: {
+        "line-color": semantic.ride_band,
+        "line-opacity": ["case", IS_SELECTED, SELECTED_OPACITY, BAND_OPACITY],
+        "line-width": BAND_WIDTH,
+      },
+    },
+    // 選んだ帯の縁取り（帯の幅の外側の細い線）。
+    {
+      role: "bandSelectedEdge",
+      tier: "route",
+      source: SOURCE.lines,
+      type: "line",
+      visible: selected !== null,
+      layout: ROUND_CAP,
+      filter: IS_SELECTED,
+      paint: { "line-color": semantic.ride_band_mark, "line-width": 3, "line-gap-width": BAND_WIDTH },
     },
     // 押す当たりは帯の芯の指の幅だけ（と番号の丸）。帯の幅いっぱいにすると、帯の中の道に地点を置けない。
     {

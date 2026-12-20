@@ -131,6 +131,8 @@ type SceneWiringProps = {
   readonly basemapRoadWidth: BasemapRoadWidth | null;
   /** 走りたい所として描いた帯（描いた順）。 */
   readonly bands: readonly RideBand[];
+  /** 地図で選んだ帯（0から数えた番号）。選んでいなければnull。 */
+  readonly selectedBand: number | null;
 };
 
 function routeStateFrom(props: SceneWiringProps): RouteState {
@@ -280,7 +282,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
     },
     weather: weatherStateFrom(props.look.dynamicWeather, props.look.hazardRanges),
     route: routeStateFrom(props),
-    band: { bands: props.bands, semantic: semanticColorsOn(props.look.mapTheme) },
+    band: { bands: props.bands, selected: props.selectedBand, semantic: semanticColorsOn(props.look.mapTheme) },
   };
 }
 

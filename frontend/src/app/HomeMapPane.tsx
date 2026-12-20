@@ -180,6 +180,7 @@ export default function HomeMapPane({
           drawing: conditions.drawing,
           onDrawn: conditions.addBand,
           onUndo: conditions.undoBand,
+          onReplace: conditions.replaceBands,
           onFinish: () => conditions.setDrawing(false),
           onReverse: conditions.reverseBand,
           onRemove: conditions.removeBand,

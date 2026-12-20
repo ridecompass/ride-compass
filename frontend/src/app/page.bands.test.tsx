@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
  * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
- * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。条件を出している間に地図の線を押すと札が出て、
+ * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描く間にペンを切って線を押すと札が出て、すべて消した線を元に戻せること。条件を出している間に地図の線を押すと札が出て、
  * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  *
  * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
@@ -128,6 +128,25 @@ describe("走りたい所を描く", () => {
     await generate(user);
     await waitFor(() => expect(jobs.submitted).toHaveLength(3));
     expect(sentBands()).toBeUndefined();
+  });
+
+  it("描く間にペンを切って線を押すと札が出て、すべて消した線は次に描くまで元に戻せる", async () => {
+    const { user } = renderHome();
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    for (let i = 0; i < 2; i++) {
+      await user.click(pen);
+      drawLine(PATH);
+    }
+    expect(screen.getByText(translate("map.band.drawnCount", { count: "2" }))).toBeInTheDocument();
+
+    clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 2 } }]);
+    expect(screen.getByText(translate("map.band.selected", { number: "2" }))).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: translate("map.band.clear") }));
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: translate("map.band.restore") }));
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(2);
   });
 
   it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す", async () => {

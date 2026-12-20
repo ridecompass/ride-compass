@@ -180,7 +180,7 @@ function HomeMap({ open }: { open: boolean }) {
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);
 
-  const tapMode = mapTapModeOf(panels.activePanel, route.splice.editingRoute !== null);
+  const tapMode = mapTapModeOf(panels.activePanel, route.splice.editingRoute !== null, conditions.drawing);
   // 地図に出した一時の選択（選んだ区間・小窓）の持ち主。地図を押した意味は効いているパネルで決まるので、前に効いていたのと別の
   // パネルが効いたら（閉じてから別のパネルを開いたときも）、前のパネルで出した選択を外す。閉じるだけなら外さない（地図だけを
   // 見て、選んだ区間を小窓で読む）。
