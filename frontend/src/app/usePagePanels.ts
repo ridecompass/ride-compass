@@ -18,10 +18,11 @@ export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 区間の入れ替えの編集中は、パネルを出している間だけ乗り換える区間を選び、出していない間はルートの線を受けない。ほかは開く
- * （走行中も同じ）。
+ * 走りたい所を描く間（`drawing`）は帯を選ぶだけにする。区間の入れ替えの編集中は、パネルを出している間だけ乗り換える区間を選び、
+ * 出していない間はルートの線を受けない。ほかは開く（走行中も同じ）。
  */
-export function mapTapModeOf(panel: Panel | null, editing: boolean): MapTapMode {
+export function mapTapModeOf(panel: Panel | null, editing: boolean, drawing: boolean): MapTapMode {
+  if (drawing) return "band";
   if (editing) return panel === null ? "none" : "splice";
   return "open";
 }

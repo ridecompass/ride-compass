@@ -42,6 +42,8 @@ class RoadClassView(StrictModel):
     color_on_dark: str
     #: 凡例で区分を束ねる小見出しの名前（無い区分はNone）。同じ小見出しの区分は続けて並ぶ。
     group: str | None
+    #: 区間の小窓で言わない区分か（`domain/road_classes.py: RoadClassDefinitions.assumed_classes`）。
+    assumed: bool
 
 
 class RoadMapLayerView(StrictModel):
@@ -122,6 +124,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
     for key, layer in published_map_layers(definitions):
         classification = definitions.classifications[key]
         classes = classification.ordered_classes()
+        assumed = definitions.assumed_classes.get(key, [])
         if layer.palette == "ordered":
             colors, colors_on_dark = ordered_colors(len(classes)), ordered_colors(len(classes), on_dark=True)
         else:
@@ -146,6 +149,7 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                         color=color,
                         color_on_dark=color_on_dark,
                         group=classification.group_label(road_class),
+                        assumed=class_key in assumed,
                     )
                     for (class_key, road_class), color, color_on_dark in zip(classes, colors, colors_on_dark, strict=True)
                 ],

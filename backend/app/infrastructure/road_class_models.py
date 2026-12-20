@@ -207,7 +207,7 @@ class RoadRollingResistanceClassRow(Base):
 
 
 #: 区分の役割。役割`<role>`の区分は`domain/road_classes.py: RoadClassDefinitions`の欄`<role>_classes`へ読む。
-ROAD_CLASS_ROLES = ("walking", "carrying", "attached", "detail")
+ROAD_CLASS_ROLES = ("walking", "carrying", "attached", "detail", "assumed")
 
 
 class RoadClassRoleRow(Base):

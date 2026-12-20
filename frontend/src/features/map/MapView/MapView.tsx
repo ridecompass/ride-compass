@@ -283,6 +283,8 @@ export default function MapView({
       map.off("moveend", update);
     };
   }, [spliceStretches, routeMarksShown, location, waypoints, destination]);
+  // 帯を出さない間は、選んだ帯の札も閉じる。
+  const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
   const { scene, interactiveLayerIds } = useMapScene({
     look,
     basemapRoadWidth,
@@ -298,10 +300,10 @@ export default function MapView({
     selectedRouteSegment,
     routePath: side?.path ?? null,
     bands: routeMarksShown ? bandEditing.bands : [],
+    selectedBand: bandEditor.selectedBand,
   });
+  // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
-  // 帯を出さない間は、選んだ帯の札も閉じる。
-  const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
   // 地図で押して選んだ区間（グラフで選んだ区間と見分ける。グラフをなぞるたびに地図が跳ぶと、見ていた所を見失う）。
   const tappedSegment = useRef<SelectedRouteSegment | null>(null);
   // 地図のイベント（初期化のeffectで一度だけ登録する）が、いまのpropsを読むための参照。
@@ -311,7 +313,7 @@ export default function MapView({
     roadLayers: mapCatalog.roadLayers,
     interactiveLayerIds,
     tapMode,
-    tapsLocked,
+    tapsLocked: (ride?.locked ?? false) || bandEditor.pen,
     popupShown: popup !== null,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       tappedSegment.current = selection;
