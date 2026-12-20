@@ -328,7 +328,7 @@ def _build_segment_details(
     代償の秒は値の組（`_Orientation.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """
     penalties = _segment_penalties(orientation)
-    # 曲がる所の漕ぎ出しの代償の秒は、曲がった先の区間（案内する曲がる所の距離と地点を持つ区間）に置く。最初の区間の前に遷移は無い。
+    # 遷移の漕ぎ出しの代償の秒は、遷移の先の区間（案内する曲がる所なら、その距離と地点を持つ区間）に置く。最初の区間の前に遷移は無い。
     kickoffs = [{}, *map(context.composer.turn_penalty_by_axis, orientation.turn_kickoffs)]
     road_classes = SegmentClassReader.of(context.road)
     judgements = [context.legs[leg].judgement for leg in orientation.leg_of_edge]
