@@ -111,6 +111,19 @@ describe("道の線の凡例の受け皿", () => {
   });
 });
 
+describe("道の線の凡例の名前", () => {
+  it("区分の略名を行の短い名前に持ち、名前は区分の名前のまま", () => {
+    const layer = roadMapLayer("surface", {
+      classes: [roadClass("unpaved", { label: "未舗装の道", short_label: "未舗装" }), roadClass("paved")],
+    });
+    const [axis] = roadLegendAxes([layer]);
+    expect(axis!.entries.slice(0, 2).map(({ label, shortLabel }) => ({ label, shortLabel }))).toEqual([
+      { label: "未舗装の道", shortLabel: "未舗装" },
+      { label: "paved", shortLabel: null },
+    ]);
+  });
+});
+
 // 道路の色を避け方ごとにしている間は、地図が塗るもの（避け方の行のある区分）だけを凡例に並べる。
 describe("避け方ごとの道の線の凡例", () => {
   it("避け方の行のある区分だけを避け方の色と名前で並べる", () => {

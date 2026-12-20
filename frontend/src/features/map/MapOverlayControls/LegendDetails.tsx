@@ -8,6 +8,7 @@ import LegendRow from "@/features/map/LegendCheckboxList/LegendRow";
 import { cn } from "@/lib/cn";
 import { List } from "@/components/ui/List/List";
 import { badgeVariants } from "@/components/ui/Badge/Badge";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
 import {
   hazardBadgeParts,
@@ -112,7 +113,7 @@ export default function LegendDetails({
                       <LegendRow entry={entry}>
                         <div className={cn("text-caption flex items-center gap-1.5", hidden && "opacity-50")}>
                           {renderSwatch(entry)}
-                          <span className="min-w-0 flex-1">{entry.label}</span>
+                          <ShortLabel className="min-w-0 flex-1" label={entry.label} short={entry.shortLabel} />
                           {hidden && <span className={badgeVariants({ variant: "outline" })}>{t("hidden")}</span>}
                         </div>
                       </LegendRow>

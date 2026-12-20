@@ -20,6 +20,8 @@ export type SegmentRoadRow = {
   /** 区分の層のid（道の線の層か、周りの様子の層）。 */
   readonly layer: string;
   readonly label: string;
+  /** 見せる短い名前（区分の略名）。無ければ`label`を見せる。 */
+  readonly shortLabel?: string | null;
   /** 区分の色（地図の道の線・標高グラフの帯と同じ）。 */
   readonly color: string;
   /** 区間に占める割合。好む・避けるにした道で、区分の並びに出てこないものはnull。 */
@@ -54,6 +56,7 @@ export function segmentRoadRows(
           key,
           layer: layer.id,
           label: row.label,
+          shortLabel: row.shortLabel,
           color: row.color,
           share,
           surroundings,
@@ -71,6 +74,7 @@ export function segmentRoadRows(
         key: stretch.row_key,
         layer: row?.section ?? "",
         label: row?.label ?? stretch.row_key,
+        shortLabel: row?.short_label,
         color: "",
         share: null,
         surroundings: false,

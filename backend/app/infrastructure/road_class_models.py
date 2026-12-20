@@ -108,6 +108,8 @@ class RoadClassRow(Base):
     classification_key: Mapped[str] = mapped_column(String, _classification_fk(ondelete="CASCADE"), primary_key=True)
     class_key: Mapped[str] = mapped_column(String, primary_key=True)
     label: Mapped[str] = mapped_column(String, nullable=False)
+    #: 狭い所に出す短い名前。Noneは名前をそのまま出す。
+    short_label: Mapped[str | None] = mapped_column(String, nullable=True)
     #: 意味の文だけ。
     description: Mapped[str] = mapped_column(String, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False)

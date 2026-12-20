@@ -2527,6 +2527,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -2557,6 +2568,7 @@
           "heading",
           "group",
           "label",
+          "short_label",
           "description",
           "default",
           "selectable"
@@ -5606,6 +5618,18 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5640,6 +5664,7 @@
         "type": "object",
         "required": [
           "label",
+          "short_label",
           "description",
           "sort_order",
           "group_key",
@@ -5842,6 +5867,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5871,6 +5907,7 @@
         "required": [
           "key",
           "label",
+          "short_label",
           "description",
           "color",
           "color_on_dark",

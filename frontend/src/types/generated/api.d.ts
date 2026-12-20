@@ -804,6 +804,8 @@ export interface components {
             group: string | null;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /**
@@ -1713,6 +1715,8 @@ export interface components {
         RoadClass: {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Sort Order */
@@ -1789,6 +1793,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Color */
