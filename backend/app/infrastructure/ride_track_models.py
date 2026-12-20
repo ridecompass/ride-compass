@@ -1,14 +1,14 @@
 """走りの記録の表（走り1回を1行）。端末が送った走りを GPX に直したものと、推したルート、生成の条件と予報を受けたまま持つ。
 
 行は書いたあと変えない。同じ走り（端末が付けた id）が二度届いても、先の行のまま書かない（応答だけを失った端末が送り直すため）。
-走りは送った利用者のもので、本人だけが読めて消せる（利用者の無い行は、ログインを入れる前に受けた走り）。
-走りの一覧に出す走り始めの時刻・距離・かかった時間は、受けたときに1回だけ求めて列に書き、一覧は GPX を読まない（ログインを入れる前の行は空で、利用者のある行は空にできない）。
+走りは送った利用者のもので、本人だけが読めて消せる。
+走りの一覧に出す走り始めの時刻・距離・かかった時間は、受けたときに1回だけ求めて列に書き、一覧は GPX を読まない。
 """
 
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Row, Text, delete, func, select
+from sqlalchemy import DateTime, ForeignKey, Integer, Row, Text, delete, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -19,12 +19,6 @@ from app.infrastructure.orm_base import Base
 
 class RideTrackRow(Base):
     __tablename__ = "ride_tracks"
-    __table_args__ = (
-        CheckConstraint(
-            "account_id IS NULL OR (started_at IS NOT NULL AND distance_m IS NOT NULL AND duration_s IS NOT NULL)",
-            name="ride_tracks_summary_check",
-        ),
-    )
 
     ride_id: Mapped[UUID] = mapped_column(primary_key=True)
     gpx: Mapped[str] = mapped_column(Text, nullable=False)
@@ -32,10 +26,10 @@ class RideTrackRow(Base):
     #: 生成の条件と予報（`{"conditions": …, "forecasts": […]}`）。
     context: Mapped[dict] = mapped_column(JSONB, nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    account_id: Mapped[UUID | None] = mapped_column(ForeignKey("accounts.id"), index=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    distance_m: Mapped[int | None] = mapped_column(Integer)
-    duration_s: Mapped[int | None] = mapped_column(Integer)
+    account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    distance_m: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_s: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 async def ride_track_exists(session: AsyncSession, ride_id: UUID) -> bool:

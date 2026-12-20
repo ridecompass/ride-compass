@@ -173,10 +173,9 @@ FROM {_JARTIC} AND ((t.shape = '{RegulationShape.POINT.value}' AND k.place = '{R
 _POINT_CENTERS = f"""CREATE TEMP TABLE _point_centers ON COMMIT DROP AS
 SELECT DISTINCT s.regulation_id
 FROM _points s JOIN road_edges e ON ST_DWithin(e.geom, s.p, {degrees_covering_m(_JUNCTION_NEAR_M)!r})
-JOIN node_branches n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
+JOIN road_nodes n ON n.osm_node_id IN (e.from_node_id, e.to_node_id)
 WHERE s.place <> '{RegulationPlace.EDGE.value}' AND n.branch_count >= {INTERSECTION_DEGREE_THRESHOLD}
-  AND ST_DWithin((CASE n.osm_node_id WHEN e.from_node_id THEN ST_StartPoint(e.geom) ELSE ST_EndPoint(e.geom) END)::geography,
-                 s.p::geography, {_JUNCTION_NEAR_M!r})
+  AND ST_DWithin(n.geom::geography, s.p::geography, {_JUNCTION_NEAR_M!r})
 """
 #: 一番近い区間を引く点`q`: 規制地点か、交差点中央部なら規制地点に重ならない進入方向の点。
 _POINT_QUERIES = f"""CREATE TEMP TABLE _point_queries ON COMMIT DROP AS

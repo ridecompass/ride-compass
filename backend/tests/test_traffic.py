@@ -44,11 +44,10 @@ def test_a_stop_event_takes_its_share_of_the_wait_and_of_the_kickoff_and_a_slowd
     ({"highway": "footway", "bridge": "yes", "layer": "1"}, True),
     ({"highway": "pedestrian", "area": " No "}, True),
     ({"highway": "pedestrian", "area": "no	"}, False),
-    # 道でないもの: 工事中の道・面で描いた広場・建物の中の通路・種別の無い線。
+    # 道でないもの: 工事中の道・面で描いた広場・建物の中の通路。
     ({"highway": "construction"}, False),
     ({"highway": "pedestrian", "area": "yes"}, False),
     ({"highway": "footway", "indoor": "yes"}, False),
-    ({"building": "yes"}, False),
 ])
 @pytest.mark.asyncio(loop_scope="module")
 async def test_every_way_but_non_roads_enters_the_network_alike_in_python_and_sql(road_graph_engine, tags, expected):
@@ -58,3 +57,8 @@ async def test_every_way_but_non_roads_enters_the_network_alike_in_python_and_sq
                                      {"tags": json.dumps(tags)})).scalar_one()
 
     assert (traffic.is_route_network_way(tags), in_sql) == (expected, expected)
+
+
+def test_a_line_without_a_kind_does_not_enter_the_network():
+    """取込は種別の無い線のタグも受けるので、その頂点を道路網の点として採らない。SQLの式は種別を持つ道の行だけを読む。"""
+    assert not traffic.is_route_network_way({"building": "yes"})

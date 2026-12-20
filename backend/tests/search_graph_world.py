@@ -92,7 +92,7 @@ class NamedLazy:
 
 
 def branch_counts(edge_from, edge_to, node_count):
-    """点ごとの、そこに集まる道の本数（本番は派生の`node_branches.branch_count`が持つ）。有向の区間を向きを問わない
+    """点ごとの、そこに集まる道の本数（本番は派生の`road_nodes.branch_count`が持つ）。有向の区間を向きを問わない
     端点の組へ畳み、組の端として点が現れる回数を数える——一方通行の区間も1本の道に数える。同じ2点を結ぶ区間が
     2本ある網は、本番の数え方（区間の端の数）と違って1本に数えるので、この足場では作らない。"""
     pairs = np.unique(np.sort(np.column_stack([edge_from, edge_to]), axis=1), axis=0)
