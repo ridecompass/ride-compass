@@ -218,6 +218,7 @@ describe.each(
       hiddenKeys: { [layer.id]: hidden },
       roadWidth: null,
       theme: "light",
+      cited: false,
     });
     return layers.some(
       (entry) => entry.role.startsWith(`${layer.id}-`) && entry.visible && matchesFilter(entry.filter, properties),

@@ -48,8 +48,8 @@ export interface MapPopupContentProps {
   /** 小窓から出発地・経由地・目的地に置けるか（地図のピンを出している間）。置けない間は、区間の小窓は置く・保存を出さず、
    * ほかの小窓は保存だけを出す。 */
   placing: boolean;
-  /** 中身が地図に出す番号の印を頼む（空の並びで消す）。 */
-  onMapMarks: (marks: readonly PopupMapMark[]) => void;
+  /** 中身が地図に出す警察の台帳の規制の番号の印を頼む（null で消す）。 */
+  onMapMarks: (marks: readonly PopupMapMark[] | null) => void;
 }
 
 /**

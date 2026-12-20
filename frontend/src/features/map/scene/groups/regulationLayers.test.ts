@@ -10,7 +10,7 @@ import palette from "@/types/generated/palette.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { regulationGroup, type RegulationState } from "./regulationLayers";
-import { roadTilesFrom } from "./roadLines";
+import { roadTileSourceId, roadTilesFrom } from "./roadLines";
 
 const TILES = roadTilesFrom(regionTileConfig.road_layers, null);
 
@@ -21,6 +21,7 @@ function build(layer: RegulationLayer, state: Partial<RegulationState> = {}) {
     hiddenKeys: {},
     roadWidth: () => ["literal", 1],
     theme: "light",
+    cited: false,
     ...state,
   });
 }
@@ -85,10 +86,13 @@ describe.each(
 });
 
 describe.each(REGULATION_LAYERS.map((layer) => [layer.id, layer] as const))("%s の地の明るさ", (_id, layer) => {
-  /** 地の明るさ`theme`の地図の、この層の縞・帯の絵の id と、点（一時停止・白抜きの丸）の色。 */
+  /** 地の明るさ`theme`の地図の、この層がタイルに描く縞・帯の絵の id と、点（一時停止・白抜きの丸）の色。 */
   function look(theme: MapTheme) {
     const own = build(layer, { theme }).layers.filter(
-      (entry) => entry.role.startsWith(`${layer.id}-`) && !entry.hitTargets,
+      (entry) =>
+        entry.source === roadTileSourceId(layer.roadLayer) &&
+        entry.role.startsWith(`${layer.id}-`) &&
+        !entry.hitTargets,
     );
     return {
       patterns: own.flatMap((entry) => (entry.type === "line" ? [entry.paint["line-pattern"]] : [])),
