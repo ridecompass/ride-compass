@@ -90,15 +90,16 @@ class RoadGraphContext:
     # 1回の生成で固定のため、向かう先と倍率（費用で探すか所要時間で探すか）ごとに初回だけ計算し、区間の探索・最速の経路・
     # 全候補の帰りの探索で共有する。
     heuristics: dict[tuple[int, float], np.ndarray] = field(default_factory=dict)
-    # 下界を求める緩めた道路網（`cost_lower_bound_to`。組んだレグ・道路網）。行き先に依らないので、レグが替わったときだけ組み直す。
-    relaxed: tuple[LegCostArrays, RelaxedGraph] | None = None
+    # 下界を求める緩めた道路網（`cost_lower_bound_to`。組んだレグと道路網の組）。行き先に依らないので、レグごとに1回だけ組む
+    # （周回の組み立ては往路と帰りのレグで交互に下界を求める）。
+    relaxed: list[tuple[LegCostArrays, RelaxedGraph]] = field(default_factory=list)
     # 最後に持った帰りの下界（`cost_lower_bound_to`。求めたレグ・向かうノード番号・各Nodeからの下界[秒]）。全候補の帰りの探索が
     # 同じレグで同じ終点へ向かうので、レグか終点が替わったときだけ求め直す。
     leg_lower_bound: tuple[LegCostArrays, int, np.ndarray] | None = None
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
-    # 周回の候補をたどる探索（`road_graph_engine.py: RoadGraphEngine.trace_loop_from_turnaround`）の段ごとの所要時間（段の名前→
+    # 周回の候補をたどる探索（`road_graph_engine.py: RoadGraphEngine.trace_loops_from_turnaround`）の段ごとの所要時間（段の名前→
     # ミリ秒、候補をまたいだ和）。中継点1つの帰り・中継点どうしの下界と探索・中継点2つの帰りに分ける。生成器がたどる段の時間と一緒にログの行へ出す。
     trace_steps_ms: dict[str, int] = field(default_factory=dict)
     # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 通らない禁止の曲がりの遷移の位置。同じ判定のレグで使い回す。
@@ -317,12 +318,11 @@ def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int, *,
     cached = context.leg_lower_bound
     if start is None and cached is not None and cached[0] is leg and cached[1] == node:
         return cached[2]
-    if context.relaxed is None or context.relaxed[0] is not leg:
+    graph = next((built for owner, built in context.relaxed if owner is leg), None)
+    if graph is None:
         lazy_graph = context.lazy_graph
-        context.relaxed = (
-            leg, relaxed_graph(lazy_graph.edge_from, lazy_graph.edge_to, leg.cost_bins_lazy, lazy_graph.node_count),
-        )
-    graph = context.relaxed[1]
+        graph = relaxed_graph(lazy_graph.edge_from, lazy_graph.edge_to, leg.cost_bins_lazy, lazy_graph.node_count)
+        context.relaxed.append((leg, graph))
     if start is not None:
         return cost_lower_bounds_to(graph, node, start)
     bound = cost_lower_bounds_to(graph, node)
