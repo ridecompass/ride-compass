@@ -12,6 +12,7 @@ import type {
   SpotState,
   PointTarget,
   RouteCandidate,
+  SectionFacts,
   SelectedRouteSegment,
 } from "@/types/route";
 import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
@@ -38,7 +39,9 @@ import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
 import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
 import { type TurnMarkPoint, useTurnMark } from "@/features/map/MapView/useTurnMark";
 import { usePopupMapMarks } from "@/features/map/MapView/usePopupMapMarks";
-import type { PopupMapMark } from "@/components/MapPopup/MapPopupParts";
+import { useRoadInspection } from "@/features/map/MapView/RoadInspectorPopup";
+import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
+import { regulationRows } from "@/lib/regulationRows";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { haversineKm } from "@/lib/geoDistance";
@@ -137,6 +140,23 @@ interface MapViewProps {
 const TRAVELLED_SHADE_STEP_M = 25;
 const NO_MARKS: readonly PopupMapMark[] = [];
 
+/** 規制の並び（`lib/regulationRows.ts: regulationRows`。規制のタブの行と同じ番号）のうち、地図で指す所のある規制の番号の印。 */
+function mapMarksOf(regulations: SectionFacts["regulations"]): readonly PopupMapMark[] {
+  return regulationRows(regulations).flatMap(({ row, number }) =>
+    number === null || row.latitude === null || row.longitude === null
+      ? []
+      : [
+          {
+            number,
+            latitude: row.latitude,
+            longitude: row.longitude,
+            bearingDeg: row.bearing_deg,
+            exitBearingDeg: row.exit_bearing_deg,
+          },
+        ],
+  );
+}
+
 /** 線の辺ごとの長さ（km）。 */
 function edgeKms(path: readonly GeoJSON.Position[]): number[] {
   return path
@@ -232,6 +252,10 @@ export default function MapView({
     shown: popup,
     controls: popups,
     backToSegment,
+    tab: popupTab,
+    chooseTab,
+    reveal,
+    revealed,
   } = useMapPopups(selectionOwner, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
   // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
@@ -286,8 +310,15 @@ export default function MapView({
   }, [spliceStretches, routeMarksShown, location, waypoints, destination]);
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
-  // 小窓の中身（規制のタブ）が頼んだ番号の印。null なら規制を出していない。
-  const [popupMarks, setPopupMarks] = useState<readonly PopupMapMark[] | null>(null);
+  // 小窓が見せている区間・道の規制（道は取った事実の規制）。
+  const roadInspection = useRoadInspection(popup?.kind === "road" ? popup.properties : null);
+  const shownRegulations =
+    popup?.kind === "segment" ? popup.segment.segment.regulations : roadInspection.data?.section?.regulations;
+  // 規制のタブを見せている間、地図に出す番号の印。null なら規制を出していない（空なら出典だけを出す）。
+  const popupMarks = useMemo(
+    () => (popupTab === REGULATION_TAB && shownRegulations ? mapMarksOf(shownRegulations) : null),
+    [popupTab, shownRegulations],
+  );
   const { scene, interactiveLayerIds } = useMapScene({
     look,
     basemapRoadWidth,
@@ -308,8 +339,6 @@ export default function MapView({
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
-  // 地図で押して選んだ区間（グラフで選んだ区間と見分ける。グラフをなぞるたびに地図が跳ぶと、見ていた所を見失う）。
-  const tappedSegment = useRef<SelectedRouteSegment | null>(null);
   // 地図のイベント（初期化のeffectで一度だけ登録する）が、いまのpropsを読むための参照。
   const latestProps = {
     scene,
@@ -320,7 +349,7 @@ export default function MapView({
     tapsLocked: (ride?.locked ?? false) || bandEditor.pen,
     popupShown: popup !== null,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
-      tappedSegment.current = selection;
+      if (selection !== null) popups.revealSelected(selection);
       onRouteSegmentSelect(selection);
     },
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
@@ -419,9 +448,12 @@ export default function MapView({
     },
     spotState,
     placing: routeMarksShown,
-    mapMarks: popupMarks ?? NO_MARKS,
-    onMapMarks: setPopupMarks,
-    tappedSegment,
+    mapMarks: popupMarks,
+    tab: popupTab,
+    onTabChange: chooseTab,
+    // 規制のタブを見せる道は、規制を取り終えてから寄せる（印の所を知ってから）。
+    reveal: reveal && !(popupTab === REGULATION_TAB && roadInspection.isFetching),
+    onRevealed: revealed,
     onMakeRoom: focus,
     locked: tapsLocked,
   });

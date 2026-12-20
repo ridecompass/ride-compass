@@ -12,6 +12,8 @@ export const POPUP_MAP_MARK_EXTENT_PX = 22;
 /** 向きを描く絵の一辺（px）。中心が印の地点で、曲がってはいけない向きの線と×が収まる。 */
 const TURN_BOX_PX = 88;
 const CENTER = TURN_BOX_PX / 2;
+/** 印の地点から、向きの絵（曲がってはいけない向きの線と×）の届く端までの長さ（px）。小窓が印を隠さないよう、この分だけ離す。 */
+export const POPUP_MAP_MARK_REACH_PX = CENTER;
 /** 番号の丸の半径（px。`components/MapPopup/MapPopupParts.tsx: PopupMarkNumber`の大きさ）。小窓が指す所がこの中なら印を指すと見る。 */
 export const POPUP_MAP_MARK_RADIUS_PX = 10;
 /** 曲がってはいけない向きの線の長さ（px）と、先の×の丸の半径（px）。 */
