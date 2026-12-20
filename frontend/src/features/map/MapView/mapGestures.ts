@@ -76,8 +76,8 @@ export class MapGestures {
         }
         return null;
       case "mousedown": {
-        // 互換のマウスの出来事の座標は、整数の画素へ丸められうる（指の座標は丸められない）。
-        const compat = this.compatMouseAt !== null && distance(event.at, this.compatMouseAt) <= 1;
+        // 互換のマウスの出来事の座標は、丸めで指の座標から少しずれうるので、押しと同じ幅まで同じ所と見る。
+        const compat = this.compatMouseAt !== null && distance(event.at, this.compatMouseAt) <= TAP_TOLERANCE_PX;
         this.compatMouseAt = null;
         if (!compat) this.startPress(event.at, false, event.onMap);
         return null;

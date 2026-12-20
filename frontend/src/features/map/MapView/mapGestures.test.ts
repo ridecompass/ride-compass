@@ -23,11 +23,11 @@ const fingers = (n: number, at = AT) => ({ at, fingers: n });
 /** `onMap: false`は、地図の上に置いた部品（地点のピン等）から始めた押し。 */
 const touchStart = (n = 1, onMap = true): MapGestureEvent => ({ type: "touchstart", ...fingers(n), onMap });
 const touchMove = (px: number): MapGestureEvent => ({ type: "touchmove", ...fingers(1, right(px)) });
-const touchEnd = (left = 0): MapGestureEvent => ({ type: "touchend", ...fingers(left) });
+const touchEnd = (left = 0, at = AT): MapGestureEvent => ({ type: "touchend", ...fingers(left, at) });
 const mouseDownOn = (onMap: boolean, at = AT): MapGestureEvent => ({ type: "mousedown", at, onMap });
 const mouseDown = mouseDownOn(true);
-/** 指を離した所と別の所でのマウスの押し（指の押しの互換の出来事でない、本物のマウスの押し）。 */
-const mouseDownElsewhere = mouseDownOn(true, right(50));
+/** 指を離した所（`AT`）と別の所でのマウスの押し（指の押しの互換の出来事でない、本物のマウスの押し）。 */
+const mouseDownElsewhere = mouseDownOn(true, right(TAP_TOLERANCE_PX + 1));
 const click: MapGestureEvent = { type: "click", hitsTarget: true };
 const contextMenu: MapGestureEvent = { type: "contextmenu" };
 const flowing: MapGestureEvent = { type: "movestart", byUser: true };
@@ -60,10 +60,15 @@ describe("タップ", () => {
     ["押し始めに地図がプログラムで動いていた", [{ type: "movestart", byUser: false }, ...FINGER_TAP], "waitTap"],
     ["押せる物をマウスで押して同じ所で離した", [mouseDown, click], "tap"],
     ["何も無い所をマウスで押して同じ所で離した", [mouseDown, { type: "click", hitsTarget: false }], "waitTap"],
+    [
+      "指で押した互換のマウスの出来事が、丸めで指を離した所から少しずれた",
+      [touchStart(), touchEnd(), mouseDownOn(true, right(TAP_TOLERANCE_PX)), click],
+      "waitTap",
+    ],
     ["指で押したあと、マウスで押せる物を押した", [...FINGER_TAP, mouseDown, click], "tap"],
     [
       "指で地図をずらしたあと（互換のマウスの出来事は来ない）、マウスで押せる物を押した",
-      [touchStart(), touchMove(TAP_TOLERANCE_PX + 1), touchEnd(), mouseDownElsewhere, click],
+      [touchStart(), touchMove(-TAP_TOLERANCE_PX - 1), touchEnd(0, right(-TAP_TOLERANCE_PX - 1)), mouseDown, click],
       "tap",
     ],
     [
