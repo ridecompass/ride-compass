@@ -42,7 +42,7 @@ import {
   DETAILS_TILE_NAME,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
@@ -125,17 +125,6 @@ describe("スマホの板", () => {
     expect(originRow).toHaveAttribute("data-asked", "true");
     expect(boardLevel(settingsBoard())).toBe("open");
 
-    // ほかのタブは「詳細設定」から開き、見出しの戻る口で条件へ戻る。
-    // 候補数は条件の顔に名前つきで出し、詳細設定の顔には出さない。
-    const namedCount = {
-      name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
-    };
-    expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
-    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
-    expect(within(settingsBoard()).queryByRole("button", namedCount)).toBeNull();
-    await user.click(
-      within(settingsBoard()).getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }),
-    );
     // 出発地へフォーカスを移すのは押したときだけで、ほかの地点から出発地を選び直しただけでは移さない。
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.pointList.addWaypoint") }));
     await user.click(
@@ -313,7 +302,7 @@ describe("スマホの板", () => {
     expect(graph()).toBeVisible();
   });
 
-  it("地図のルートの区間を押して板を開くのは、候補の顔を出している間だけで、詳細設定の顔の閉じた板は閉じたまま", async () => {
+  it("地図のルートの区間を押して板を開くのは、候補の顔を出している間だけで、条件の顔の閉じた板は閉じたまま", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -323,12 +312,64 @@ describe("スマホの板", () => {
         name: CHANGE_CONDITIONS,
       }),
     );
-    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
     expect(boardLevel(settingsBoard())).toBe("closed");
+  });
+
+  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「地図に表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    const detailsName = translate("route.routeForm.details");
+    const detailsWindow = () => screen.getByRole("dialog", { name: detailsName });
+    const notice = () =>
+      screen.queryByRole("group", {
+        name: translate("route.detailsWindow.roadsShowing", { road: MAP_OVERLAY_GROUP_LABELS.road }),
+      });
+    const onMap = (pressed: boolean) =>
+      within(detailsWindow()).getByRole("button", {
+        name: translate(pressed ? "route.hardFilter.showingOnMap" : "route.hardFilter.showOnMap"),
+      });
+    const level = boardLevel(settingsBoard());
+
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
+    await user.click(within(detailsWindow()).getByRole("button", { name: translate("common.close") }));
+    expect(screen.queryByRole("dialog", { name: detailsName })).toBeNull();
+    expect(boardLevel(settingsBoard())).toBe(level);
+
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
+    await user.click(onMap(false));
+    expect(screen.queryByRole("dialog", { name: detailsName })).toBeNull();
+    expect(boardLevel(settingsBoard())).toBe("closed");
+    await user.click(
+      within(notice()!).getByRole("button", { name: translate("route.detailsWindow.open", { details: detailsName }) }),
+    );
+    expect(onMap(true)).toHaveAttribute("aria-pressed", "true");
+    expect(within(detailsWindow()).getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
+    expect(notice()).toBeNull();
+
+    // 窓の中で押し直すと、窓に残ったまま表示をやめる。
+    await user.click(onMap(true));
+    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
+    await user.click(onMap(false));
+    await user.click(within(notice()!).getByRole("button", { name: translate("common.close") }));
+    expect(notice()).toBeNull();
+    await user.click(grip());
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
+    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
+
+    // 地図に表示したまま「ルート生成」で候補の顔へ移ると、詳細設定を閉じ、札も地図の道の色も外す（候補の間は生成の設定を出さない）。
+    await user.click(onMap(false));
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await screen.findByRole("region", { name: translate("route.outcome.list") });
+    expect(notice()).toBeNull();
+    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
+    expect(notice()).toBeNull();
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
+    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("スマホで板を開いている間は、地図の左下の全体図を出さず、閉じると出す", async () => {

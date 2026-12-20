@@ -297,7 +297,7 @@ html[data-consented] [data-account-gate="loading"] {
 .app-sidebar {
   /* デスクトップ専用（スマホ幅は地図の下の板）。ルートの候補が「左に候補一覧・右に
      その中身」の2列になるので、狭くすると右の中身が1語ずつ折り返す。「ルート生成」の行（詳細設定・候補数・生成）と、
-     同じ幅で開く詳細設定の板のタブ列も、1行に収まる幅が要る。 */
+     同じ幅で開く詳細設定の板の頭の行（条件へ戻る・プリセット）も、1行に収まる幅が要る。 */
   width: var(--app-sidebar-width);
   flex-shrink: 0;
   overflow-y: auto;

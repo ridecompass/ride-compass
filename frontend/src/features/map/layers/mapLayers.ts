@@ -147,7 +147,7 @@ export function buildMapLayers({
     description: layer.description.join(""),
     panelHint: layer.panel_hint.length > 0 ? layer.panel_hint : undefined,
   }));
-  // 道路タブの見出しになっている層は、見出しの並びで先に置く（ほかの層は宣言の並びのまま後に続く）。一覧と道路タブの並びが揃う。
+  // 避け方の見出しになっている層（`avoidanceHeadings`）は、見出しの並びで先に置く（ほかの層は宣言の並びのまま後に続く）。
   const headingRank = (layer: ChipLayerDescriptor) => {
     const index = avoidanceHeadings.indexOf(layer.id);
     return index < 0 ? avoidanceHeadings.length : index;

@@ -80,13 +80,6 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
   };
 }
 
-/** 文の中に括弧で添える、軸の名前の並び（一覧の順。例:「[登坂・振動]」）。届くまで・失敗の間は軸が無いので空。 */
-export function costAxisNamesNote(catalog: CostAxisCatalog): string {
-  return catalog.axes.length === 0
-    ? ""
-    : `[${catalog.axes.map((axis) => axis.label).join(translate("common.listSeparator"))}]`;
-}
-
 /** 費用の軸の一覧の取得をやり直す（`failed`からの再試行）。 */
 export function retryCostAxisCatalogFetch(): void {
   retrySharedCatalogFetch(COST_AXIS_CATALOG_QUERY_KEY);
@@ -99,7 +92,7 @@ const COST_AXIS_CATALOG_FETCH_FAILURE: FetchFailure = {
   onRetry: retryCostAxisCatalogFetch,
 };
 
-/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。常設ヘッダーの印と、負荷タブの告知が読む。 */
+/** 費用の軸の一覧が取れていないことの項目（取れていれば・取得中なら無い）。 */
 export function costAxisCatalogFetchFailure(catalog: CostAxisCatalog): FetchFailure | null {
   return catalog.failed ? COST_AXIS_CATALOG_FETCH_FAILURE : null;
 }

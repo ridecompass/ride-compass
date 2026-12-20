@@ -68,7 +68,7 @@ const heading = (which: "settings" | "outcome") =>
 describe("地図で扱えること", () => {
   it("何も無い所を押すと、効いているパネルによらずピンを立てずに地点の小窓を開き、小窓のボタンで置くと「ルート設定」の条件にその行を出し、経由地が生成の受け付ける数に達すると「経由」を押せない", async () => {
     const { user } = renderHome();
-    await openDetails(user, translate("route.settingsTabs.weights"));
+    await openDetails(user);
 
     clickMap(ELSEWHERE);
     expect(marksAt(ELSEWHERE)).toEqual([]);
@@ -210,15 +210,15 @@ describe("地図で扱えること", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
 
-    // 「ルートの候補」で選んだ区間は、「ルート設定」の見るだけのタブへ移ると小窓に出ず、戻っても選ばれていない。
+    // 「ルートの候補」で選んだ区間は、詳細設定へ移ると小窓に出ず、戻っても選ばれていない。
     clickSegment(drawnSegment, HERE);
-    await openDetails(user, translate("route.settingsTabs.weights"));
+    await openDetails(user);
     expect(screen.queryByRole("group", { name: translate("route.segment.header") })).toBeNull();
     await user.click(candidateCards()[0]);
     expect(selectedSectionOnMap()).toEqual([]);
 
-    // 見るだけのタブで開いた点の小窓は、「ルートの候補」へ移ると消える。
-    await openDetails(user, translate("route.settingsTabs.weights"));
+    // 詳細設定を開いた間に開いた点の小窓は、「ルートの候補」へ移ると消える。
+    await openDetails(user);
     clickMap(DESTINATION, [shop]);
     expect(await screen.findByRole("button", { name: "角の店" })).toBeInTheDocument();
     await user.click(candidateCards()[0]);

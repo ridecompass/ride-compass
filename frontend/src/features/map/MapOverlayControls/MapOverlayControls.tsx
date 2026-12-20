@@ -51,7 +51,7 @@ interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
   anyLegendHidden: boolean;
   /** 凡例で隠した行を全部戻す。 */
   onShowAllLegendRows: () => void;
-  /** 一覧を開いているかと、開いているタブ（呼ぶ側が持つ。道路タブから項目のタブで開く）。 */
+  /** 一覧を開いているかと、開いているタブ（呼ぶ側が持つ）。 */
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tab: MapOverlayTab;
@@ -62,16 +62,16 @@ interface MapOverlayControlsProps extends LegendHandlers, MapLookSettingsProps {
 /** 一覧のタブ。 */
 export type MapOverlayTab = "layers" | "look";
 
-/** 道路の色の分け方。種類ごと（層の区分の色）か、避け方ごと（道路タブで選んだ避け方の色）。 */
+/** 道路の色の分け方。種類ごと（層の区分の色）か、避け方ごと（道の区分ごとに利用者が選んだ避け方の色）。 */
 export type RoadColoring = "class" | "avoidance";
 
 interface RoadColoringControl {
   value: RoadColoring;
   onChange: (value: RoadColoring) => void;
-  /** 切り替えが効く層（道路タブに避け方の行のある層）。この層を持つ群の見出しの下に切り替えを置く。 */
+  /** 切り替えが効く層（避け方の行のある層）。この層を持つ群の見出しの下に切り替えを置く。 */
   layerIds: readonly string[];
-  /** ルート設定の道路タブを開く。 */
-  onOpenRoadTab: () => void;
+  /** 道の区分ごとの避け方を選ぶ所を開く（呼ぶ側が持つ）。 */
+  onOpenRoadSettings: () => void;
   /** 避け方ごとの間の、段ごとのチェックと全部の段のチェック（組んだ段がその段になる道を塗るか）。 */
   levels: readonly LevelCheck[];
   allLevels: LevelCheckState;
@@ -205,7 +205,7 @@ export default function MapOverlayControls({
                   variant="text"
                   size="sm"
                   className="self-end"
-                  onClick={roadColoring.onOpenRoadTab}
+                  onClick={roadColoring.onOpenRoadSettings}
                   usage={t("openRoadTabUsage")}
                 >
                   {t("openRoadTab")}

@@ -21,7 +21,6 @@ import {
   clientConfigResponse,
   roadClassCatalog,
 } from "@/testing/clientConfig";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
 import AdminPage from "./page";
 
@@ -78,7 +77,6 @@ describe("AdminPage ひな形", () => {
         await added.findByRole("radiogroup", { name: translate("route.settings.axisScale", { axis: "振動" }) }),
       ).getByRole("radio", { name: DISABLED_LABEL }),
     );
-    await user.click(added.getByRole("tab", { name: MAP_OVERLAY_GROUP_LABELS.road }));
     await user.click(added.getByRole("button", { name: /^路面/ }));
     await user.click(
       within(

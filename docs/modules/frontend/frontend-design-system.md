@@ -11,7 +11,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 
 | レイヤー | ファイル |
 |---|---|
-| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル（吹き出しの器。開け閉めは「5-6」）。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`FloatNotice/FloatNotice.tsx`（地図の上の部品の横に浮かべる知らせ。文と×を1つのカードに置き、時間では消さない）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`ShortLabel/ShortLabel.tsx`（狭い所に短い名前を見せ、読み上げは元の名前にする）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。操作の前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ。開け閉めは「5-6」）・`windowLayers.ts`（窓の開け閉めの決まり。浮く窓を1つにすること・Esc・スマホの「戻る」を器へ配る。「5-6」）・`Checkbox/Checkbox.tsx`（チェック。一部だけ入っている印と、色で何のチェックかを示す枠と塗りを持てる）・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
+| components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル（吹き出しの器。開け閉めは「5-6」）。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を見る」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`FloatNotice/FloatNotice.tsx`（地図の上の部品の横に浮かべる知らせ。文と×を1つのカードに置き、時間では消さない。地図の左上の列に積む、名前の付いた操作の帯`FloatNotice/FloatNotice.tsx: FloatBar`も持つ）・`Badge/Badge.tsx`（名前の横に添える札）・`MarkLegend/MarkLegend.tsx`（一覧に出る印の読み方を、一覧の上に1行で並べる）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`ShortLabel/ShortLabel.tsx`（狭い所に短い名前を見せ、読み上げは元の名前にする）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。操作の前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ。開け閉めは「5-6」）・`windowLayers.ts`（窓の開け閉めの決まり。浮く窓を1つにすること・Esc・スマホの「戻る」を器へ配る。「5-6」）・`Checkbox/Checkbox.tsx`（チェック。一部だけ入っている印と、色で何のチェックかを示す枠と塗りを持てる）・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
 | lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
@@ -177,7 +177,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **名前と切り替えを並べる一覧は、2つの列に揃える**（地図に表示する情報）: 名前は左の列の中で言葉の切れ目で
   折り返し、切り替えは右の列に置いて行どうしで縦に揃える（`components/ui/ControlRow/ControlRow.tsx`）。名前が長くても
   操作を次の段へ下げず、名前が折り返す行だけ高くする。
-- **段を選ぶ行は、名前の下の段に段の名前と目盛りを置く**（道路タブ・負荷タブ）: 左に選んでいる段の名前、右に目盛りを置き、
+- **段を選ぶ行は、名前の下の段に段の名前と目盛りを置く**（詳細設定の道路と負荷のまとまり）: 左に選んでいる段の名前、右に目盛りを置き、
   目盛りは行どうしで縦に揃う（`features/route/RouteSettingsPanel/LevelRow.tsx: LevelRow`）。色の付く段の名前は、段の色に本文の色を
   混ぜた同じ色合いの太字にし、地の上で 4.5:1 以上の濃さにする（段の色の表を文字のためにもう1つ持たない）。
 - **色は意味のある所にだけ使う**: 青は主役のボタン・選んでいるもの・押せる文字に使う。地点の印の色と番号は地図のピンと同じにし、
@@ -192,7 +192,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 板の密度・覆う高さ | Apple [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)（止まる高さは中と大。中の段で段を踏んで見せる）／NN/g [Bottom Sheets](https://www.nngroup.com/articles/bottom-sheet/)（地図の地点の詳しさを、地図を操作し続けられる板で出す。長い中身や込み入った中身には使わない）。3分の1の目安は本アプリの値 |
 | 左端を2本にそろえる | Material [Metrics & keylines](https://m1.material.io/layout/metrics-keylines.html)（スマホの端は16dp。アイコンに続く中身は1本の左端にそろえる。部品は8dpの格子、文字は4dpの格子） |
 | 余白でまとめ、箱を控える | NN/g [Proximity](https://www.nngroup.com/articles/gestalt-proximity/)（近いものは同じまとまりに見え、近さは色や形の似かたより強く効く）・[Visual Hierarchy](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)（線や背景の入れ物は、余白で足りないときだけ控えめに使う） |
-| 一覧の行の間に線を引く | 本アプリの決め。名前の下に段を置く2段の行（道路タブ等）は、詰めて並べると余白だけでは行の境目が見えない。一覧ごとに引く・引かないを変えず、どの一覧も同じ形にする |
+| 一覧の行の間に線を引く | 本アプリの決め。名前の下に段を置く2段の行（詳細設定の道路等）は、詰めて並べると余白だけでは行の境目が見えない。一覧ごとに引く・引かないを変えず、どの一覧も同じ形にする |
 | 太さと色で差を付け、大きさは一段ずつ | Apple [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)（重要な情報は太さ・大きさ・色で強調し、書体の数を少なく保つ）／NN/g [5 Principles of Visual Design](https://www.nngroup.com/articles/principles-visual-design/)（大きさはふつう3種類まで。文字を淡くして弱めるのは読みやすさを損ねる）／Material 3 [Typography](https://m3.material.io/styles/typography/type-scale-tokens)（本文の段 bodyMedium は14。[実装の値](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt)） |
 | 色は意味のある所だけ | Apple [Color](https://developer.apple.com/design/human-interface-guidelines/color)（同じ色に別の意味を持たせない。色は強調が要る所だけに使う） |
 | 要るものだけを先に出す・段は2つまで | NN/g [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)（はじめは大事な少数だけを出し、残りは求められたときに出す。段は2つまで）／Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べ、開く・入れ子で最初に見せる量を減らす） |
@@ -335,11 +335,11 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 |---|---|---|
 | 避けたいものを通る代償を、所要時間に上乗せした秒として数えたもの（ルート・区間は分、地図の道は1kmあたりの秒で出す） | 負荷（「+18分」「総合の負荷 12秒/km」） | 難所（場所の意味と重なる）・走りにくさ・ロス |
 | 負荷を分けて数える観点の1つ（登り・止まる回数・路面の振動等。倍率を選ぶ単位。backendの費用の軸） | 負荷の種類（1つずつは軸の名前そのもので呼び、並べて言うときは「軸ごとの倍率」のように「軸」と言ってよい） | 評価軸・費用の軸 |
-| 総合の負荷に掛ける数（「負荷」タブの一番上の行。絵は地図の総合と同じ） | 総合（段の名前は向きの言葉「弱め」「標準」「強め」等。数を出さない） | 全体・負荷の強さ・重み・50% |
-| 負荷の種類ごとに掛ける数（「負荷」タブの総合の下の行） | 割合（段の名前は向きの言葉「軽く見る」「標準」「重く見る」。数を出さない） | 重み・配分・50%・×2 |
-| 負荷の種類を費用に入れないこと（「負荷」タブで倍率の段と並べて選ぶ。総合の無効は、全部の種類を入れない） | 含めない | 数えない・無効・×0・無視・未使用 |
-| 道の区分ごとに費用に掛ける数（「道路」タブ。好む・少し好む・通る・少し避ける・なるべく避ける・通らない。タブの名前は地図の道路のまとまりの名前（`lib/mapDisplay/overlayGroups.ts: MAP_OVERLAY_GROUP_LABELS`の`road`）） | 段の名前は向きの言葉（`backend/app/domain/road_avoidance.py: AVOIDANCE_LEVEL_NAMES`）で、掛ける数（「×0.5」等）を出さない。行ごとの選ぶ口は1本の目盛り（`components/ui/ToggleGroup/ToggleGroup.tsx`の`scale`）で、真ん中の長い目盛りが「通る」。ルートの線では好む・避けるの道を通った区間の両脇の線（好む＝実線・避ける＝破線）。地図の道路の色を「避け方ごと」（`map.overlay.roadColoringByAvoidance`）にすると、出している道路の層の道を避け方の色（好む＝緑・避ける＝橙・通らない＝赤、「少し」の段は同じ色相の薄い色）で塗り分ける | 回避・回避指定・段 |
-| 地図の道路の層の線を、道の区分の色で描くか、道路タブの避け方の色で塗るか（地図の「地図に表示する情報」の項目のタブの道路の群。辞書の`map.overlay.roadColoring`） | 道路の色（種類ごと／避け方ごと。避け方ごとの間の道路タブへの口は「避け方を変える」） | 段の色・色分け（色分けは負荷の色分けの語） |
+| 総合の負荷に掛ける数（詳細設定の「負荷」の一番上の行。絵は地図の総合と同じ） | 総合（段の名前は向きの言葉「弱め」「標準」「強め」等。数を出さない） | 全体・負荷の強さ・重み・50% |
+| 負荷の種類ごとに掛ける数（詳細設定の「負荷」の総合の下の行） | 割合（段の名前は向きの言葉「軽く見る」「標準」「重く見る」。数を出さない） | 重み・配分・50%・×2 |
+| 負荷の種類を費用に入れないこと（詳細設定の「負荷」で倍率の段と並べて選ぶ。総合の無効は、全部の種類を入れない） | 含めない | 数えない・無効・×0・無視・未使用 |
+| 道の区分ごとに費用に掛ける数（詳細設定の「道路」。好む・少し好む・通る・少し避ける・なるべく避ける・通らない。まとまりの名前は地図の道路のまとまりの名前（`lib/mapDisplay/overlayGroups.ts: MAP_OVERLAY_GROUP_LABELS`の`road`）） | 段の名前は向きの言葉（`backend/app/domain/road_avoidance.py: AVOIDANCE_LEVEL_NAMES`）で、掛ける数（「×0.5」等）を出さない。行ごとの選ぶ口は1本の目盛り（`components/ui/ToggleGroup/ToggleGroup.tsx`の`scale`）で、真ん中の長い目盛りが「通る」。ルートの線では好む・避けるの道を通った区間の両脇の線（好む＝実線・避ける＝破線）。地図の道路の色を「避け方ごと」（`map.overlay.roadColoringByAvoidance`）にすると、出している道路の層の道を避け方の色（好む＝緑・避ける＝橙・通らない＝赤、「少し」の段は同じ色相の薄い色）で塗り分ける | 回避・回避指定・段 |
+| 地図の道路の層の線を、道の区分の色で描くか、詳細設定の道路の避け方の色で塗るか（地図の「地図に表示する情報」の項目のタブの道路の群。辞書の`map.overlay.roadColoring`） | 道路の色（種類ごと／避け方ごと。避け方ごとの間の詳細設定の道路への口は「避け方を変える」） | 段の色・色分け（色分けは負荷の色分けの語） |
 | 全部の種類の負荷を合わせたもの（ルートの後に何も選んでいないときの色分け） | 総合の負荷 | 合計・合成 |
 | 1つの種類の負荷か総合の負荷で、地図の道・ルートの線・標高グラフに色を付けること（地図の上の入口の名前。辞書`frontend/messages/ja.json`の`common.burdenPaint`。標高グラフの負荷の段は地図で選んでいる色分けで塗り、見出しは「負荷」） | 負荷の色分け（地図の上の入口は何も選んでいない間、短い形「負荷で色分け」〔辞書の`common.burdenPaintShort`〕を出し、読み上げはこの名前） | 色で見る・塗る・レンズ |
 | 走行モードで地図をどれだけ広く見せるかの段（地図の右上のボタンで中・遠・近と回す） | 縮尺 | 倍率 |
@@ -353,11 +353,11 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 | 一度に作る候補の数と、出てきた候補の数 | 件（「8件」「候補 8件」） | 本 |
 | 運営が名前を付けて配る、負荷と道路の設定の組（標準も1つに数える。詳細設定の見出しの選び手と、管理画面のタブ） | プリセット（選び手は「プリセット {名前}」） | ひな形・走り方・テンプレート |
 | 負荷と道路の設定が、標準とどのプリセットとも違うこと（選び手の名前と、一覧の末の押された行「カスタム（標準から N 件を変更）」） | カスタム | 自分で調整・ユーザー設定 |
-| 負荷・道路のタブを開く入口と、その板（「ルート設定」の条件の帯の「詳細設定」の区画） | 詳細設定 | 詳しい条件 |
+| 負荷・道路を選ぶ入口と、その画面（「ルート設定」の条件の帯の「詳細設定」の区画と、PC の2枚目の板・スマホの窓） | 詳細設定（地図に表示した間の地図の上の札から開き直す口は「詳細設定を開く」） | 詳しい条件 |
 | 負荷と道路の設定が標準から変わっていること（「詳細設定」の区画の値。どのプリセットかは問わない） | 変更あり（変えていなければ「標準」） | カスタム（標準ともどのプリセットとも違うときの名前） |
 | 地図に走りたい道をなぞって描き、次のルート生成でその近くを描いた向きに通りやすくする入口（地図の右の列のボタン） | 道指定 | 描く・走る道・優先道 |
 | 地図に点で出す場所（停止要因・補給・事故） | スポット | POI |
-| 利用者が変えていないときに使う値 | 既定（既定値。負荷と道路のタブの設定では「標準」） | デフォルト・サーバー既定 |
+| 利用者が変えていないときに使う値 | 既定（既定値。詳細設定の負荷と道路では「標準」） | デフォルト・サーバー既定 |
 | ルートを作り、データを配る側 | アプリ（主語に要るときだけ。名前は辞書の`common.appName`） | サーバー・ジョブ |
 | OSM の highway=primary とその連絡路の道（番号が2桁以下の県道・市道） | 主要地方道 | 主要道・主要幹線道路 |
 | OSM の highway=secondary・tertiary とその連絡路の道（主要地方道でない県道と、2車線以上の道） | 一般県道・2車線の道 | 主要道・地方主要道 |
@@ -366,7 +366,7 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 | 道路種別そのものが自転車用の道（OSM の highway=cycleway） | 自転車専用道 | 自転車道 |
 | 地図を描いた人が付けた、自転車でその道を選びたいかの主観の評価（OSM の class:bicycle） | 自転車での走りやすさの評価 | 自転車クラス・おすすめ度 |
 | OSM の maxspeed から読んだ、道で出してよい速さの上限（km/h。数の大小で比べる材料と、道の区分の条件に値を並べて書くために値ごとに分けた材料） | 制限速度（値ごとに分けた材料は「制限速度[値ごと]」） | 最高速度・速度制限・規制速度 |
-| 道に沿って自転車の走る所を示す造り（分離した自転車道・自転車レーン・車と共用の帯。OSM の cycleway。地図の層と道路タブの見出し、材料の名前） | 自転車レーン・帯 | 自転車の通り道（ルートの語と区別できない） |
+| 道に沿って自転車の走る所を示す造り（分離した自転車道・自転車レーン・車と共用の帯。OSM の cycleway。地図の層と詳細設定の道路の見出し、材料の名前） | 自転車レーン・帯 | 自転車の通り道（ルートの語と区別できない） |
 | 名前や種類を付けて案内される、自転車の道の連なり（OSM の自転車ルートの関係。道はそのメンバー。車と同じ一般道を通る区間も含む） | サイクリングルート（入っている道は「サイクリングルートに入る」。種類の名前は`backend/app/domain/material_value_labels.py: BICYCLE_ROUTE_NETWORK_VALUE_LABELS`）。山道を走るためのものは「MTBのルート」 | サイクリングロード（河川敷の道の呼び名と重なる）・自転車ルート（自転車レーン・帯と区別しにくい）・自転車道・自転車ネットワーク |
 | ルートに使わない、歩行者用の道（地図の層の名前。種類ごとの行は`domain/footpaths.py: FOOTPATH_KINDS`の名前） | 歩行者用の道 | 歩道（種類の1つの名前に使う）・通行不可 |
 | 距離に沿って標高と、重ねた情報・負荷を描くグラフ | 標高グラフ | 道のりのグラフ・プロファイル |
@@ -375,7 +375,7 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 | 走行モードの間、電池・位置・地図の描き直しの回数等を1分ごとに集めたもの（開発者向けのメニューで写す） | 走行中の動作ログ | 走行の記録 |
 | 走行モードで現在地の取得と画面の常時点灯を止めること | 一時停止 | 休止・休む |
 | 地図の上で押した区間・道・点の中身を出す吹き出し | ポップアップ | 小窓・窓 |
-| 地図に表示する情報・道路タブで、見出しの下に行を束ねたもの | グループ | まとまり |
+| 地図に表示する情報・詳細設定の道路で、見出しの下に行を束ねたもの | グループ | まとまり |
 | 予報の値を持つ地点（気象庁の数値予報モデルの格子点） | 予報地点 | 格子点 |
 | 警察の交通規制の配布（JARTIC） | 交通規制情報 | 台帳 |
 | 自転車に乗れない道（押せない階段等）を、自転車を担いで進むこと（管理画面の較正値「担いで運ぶ速度」の名前） | 担いで運ぶ | 担ぐ・抱える・持ち運ぶ・押して歩く（押して歩くは押して進む別の道） |

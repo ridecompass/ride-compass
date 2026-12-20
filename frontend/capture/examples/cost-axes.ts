@@ -1,6 +1,6 @@
 import type { CaptureScript } from "../context";
 
-// 脚本の例: モックの費用の軸の一覧を道のストレスの軸3つに、画面の設定を走行モデルの較正値に替えて、ルート設定の負荷の割合と巡航速度の
+// 脚本の例: モックの費用の軸の一覧を道のストレスの軸3つに、画面の設定を走行モデルの較正値に替えて、詳細設定の負荷の割合と巡航速度の
 // 説明を撮る（モックの応答）。
 //   node frontend/scripts/capture.mjs --script frontend/capture/examples/cost-axes.ts
 
@@ -24,8 +24,8 @@ const script: CaptureScript = async ({ page, fixtures, costAxes, translate, open
       await p.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
     },
   });
-  const sheet = await fixtures.openMobileSettingsTab(page, translate("route.settingsTabs.weights"));
-  await shot("ルート設定の負荷の割合", sheet);
+  const details = await fixtures.openMobileDetails(page);
+  await shot("詳細設定の負荷の割合", details);
   const speed = translate("conditions.bar.withValue", { name: translate("conditions.speed.name"), value: "" });
   await page.getByRole("button", { name: new RegExp(`^${speed}`) }).click();
   await page.getByRole("button", { name: translate("conditions.speed.info") }).click();

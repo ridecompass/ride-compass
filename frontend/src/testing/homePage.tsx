@@ -342,13 +342,12 @@ export async function clearAll(user: User, scope: HTMLElement = document.body) {
 /** 条件の帯の「詳細設定」の区画（読み上げの名前は値まで含むので、頭で当てる）。 */
 export const DETAILS_TILE_NAME = new RegExp(`^${translate("route.routeForm.details")} `);
 
-/** 「詳細設定」の区画を押して2枚目の板を開き、`tab`のタブを選ぶ。 */
-export async function openDetails(user: User, tab: string) {
+/** 「詳細設定」の区画を押して、詳細設定（PC は2枚目の板、スマホは窓）を開く。 */
+export async function openDetails(user: User) {
   await user.click(screen.getByRole("button", { name: DETAILS_TILE_NAME }));
-  await user.click(screen.getByRole("tab", { name: tab }));
 }
 
-/** 2枚目の板の「条件へ戻る」を押す。 */
+/** 2枚目の板の「条件へ戻る」を押す（PC）。 */
 export async function backToConditions(user: User) {
   await user.click(screen.getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }));
 }

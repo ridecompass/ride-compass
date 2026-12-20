@@ -247,10 +247,10 @@ describe("画面の枠", () => {
 
     const detailsBoard = () => screen.queryByRole("region", { name: translate("route.routeForm.details") });
     expect(detailsBoard()).toBeNull();
-    for (const tab of [translate("route.settingsTabs.weights"), MAP_OVERLAY_GROUP_LABELS.road]) {
-      await openDetails(user, tab);
-      expect(within(detailsBoard()!).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
-      expect(column.queryByRole("tab", { name: tab })).toBeNull();
+    await openDetails(user);
+    for (const group of [translate("route.settingsTabs.weights"), MAP_OVERLAY_GROUP_LABELS.road]) {
+      expect(within(detailsBoard()!).getByRole("heading", { name: group })).toBeInTheDocument();
+      expect(column.queryByRole("heading", { name: group })).toBeNull();
     }
     await backToConditions(user);
     expect(detailsBoard()).toBeNull();

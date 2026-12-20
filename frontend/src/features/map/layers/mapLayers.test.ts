@@ -62,7 +62,7 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
     expect(layer(layers, "unknown").icon).toBe(layer(layers, "known").icon);
   });
 
-  it("「ルート設定」の道路タブの見出しになっている層は、見出しの並びで先に並び、ほかの層は宣言の並びのまま後に続く", () => {
+  it("避け方の見出しになっている層は、見出しの並びで先に並び、ほかの層は宣言の並びのまま後に続く", () => {
     const [firstStatic, secondStatic] = staticLayerIds;
     const layers = buildMapLayers(
       mapCatalogFor(undefined, {
