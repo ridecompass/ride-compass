@@ -64,7 +64,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         {...props}
       >
         {/* 印はボタンの中に置き、読み上げの名前に意味を含める。位置はカード（`li`）の上の縁に合わせる。 */}
-        {marks && <span className="absolute -top-2.5 left-1 flex gap-0.5">{marks}</span>}
+        {marks && <span className="absolute -top-2.5 left-1 flex gap-0.5 [&_svg]:size-auto">{marks}</span>}
         {children}
       </button>
       <span aria-hidden className="mt-auto h-1 flex-none rounded-b-sm" style={{ backgroundColor: bandColor }} />
