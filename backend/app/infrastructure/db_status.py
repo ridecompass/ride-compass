@@ -138,7 +138,7 @@ ORDER BY r.source
 
 
 class DbStatusQuery:
-    """読み取り専用。全表を走査するので、ルート生成と同じプールのセッションを渡す。"""
+    """読み取り専用。全表を走査するので、タイル配信と分けた長く持つ側のプールのセッションを渡す。"""
 
     def __init__(self, session: AsyncSession):
         self._session = session
