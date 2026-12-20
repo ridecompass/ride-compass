@@ -9,7 +9,14 @@ import { POPUP_HANDLE_ATTRIBUTE, type PopupMapMark } from "@/components/MapPopup
 import { cameraPadding, visiblePadding } from "@/lib/routeFit";
 import { visibleScreenBox } from "@/features/map/MapView/mapCamera";
 import MapPopupContent, { type MapPopupContentProps } from "@/features/map/MapView/MapPopupContent";
-import { popupBesideLine, popupInsideVisible, type ScreenBox } from "@/features/map/MapView/popupPlacement";
+import {
+  popupBesideLine,
+  popupInsideVisible,
+  popupReveal,
+  watchMarks,
+  type MarksWatch,
+  type ScreenBox,
+} from "@/features/map/MapView/popupPlacement";
 import { INSPECTED_POINT_EXTENT_PX } from "@/features/map/scene/groups/roadLines";
 import {
   POPUP_MAP_MARK_EXTENT_PX,
@@ -149,12 +156,7 @@ export function useMapPopupMount(
     let moved: [number, number] | null = null;
     // 道の小窓で、開いた直後の入る所を作ったか（区間の小窓は、地図で押した区間かで決める）。
     let openedRoomAsked = false;
-    // 入る所を決めた時点の印。規制のタブを開いて印が出たとき（nullから配列へ）に1回だけ、印へ寄せる（開いたままグラフでなぞって印が
-    // 替わるたびには寄せない）。
-    let marksSeen = latest.current.mapMarks;
-    // 規制のタブを開いたまま地図で押した区間。押した直後の置き直しでは、印はまだ前の区間のもの（タブは区間の小窓の中で印を頼み直す）
-    // なので、その区間の印が届いてから入る所を決める。
-    let awaitingMarksOf: SelectedRouteSegment | null = null;
+    let watch: MarksWatch<SelectedRouteSegment> = { seen: latest.current.mapMarks, awaitingOf: null };
 
     /** 小窓の、地図の上の矩形（px）。 */
     function popupBox(): ScreenBox {
@@ -190,10 +192,9 @@ export function useMapPopupMount(
 
     /**
      * 区間・道の小窓を、線にも番号の印にも重ねない付け方（付ける点と向きと離す幅）を決め、要れば入る所を作るよう地図を動かす
-     * （動き終えると置き直す）。付ける点は、見えている所の横の内側の点から、一番下か一番上を選ぶ（横の外の点に付けると、押し込めで押した所
-     * から離れる）。線と印の下か上に入らなければ付け方はnull。地図を動かすのは、開いた直後（区間は地図で押した直後）の最初の置き直しで
-     * 入らないときと、規制のタブを開いて印が出て、入らないか印が見えないとき（ずらした小窓は印が見えないときだけ）。押したあとに利用者が
-     * 動かした地図は、ほかには戻さない。
+     * （動き終えると置き直す。寄せるかは`popupReveal`）。付ける点は、見えている所の横の内側の点から、一番下か一番上を選ぶ（横の外の点に
+     * 付けると、押し込めで押した所から離れる）。線と印の下か上に入らなければ付け方はnull。ずらした小窓は、印が出て見えないときだけ
+     * 線の脇へ戻して決める（ずらした所のままでは、寄せた後も印を隠しうる）。
      */
     function besideLine(
       current: MapPopup,
@@ -203,8 +204,6 @@ export function useMapPopupMount(
       const of = lineOf(current);
       if (of === null) return null;
       const { shape, marks, line } = of;
-      const points = line.map((point) => shownMap.project(point));
-      // 中身を描く前（器を作った直後）の高さでは、入るかを決めない。
       const drawn = container.firstChild !== null;
       const justOpened =
         drawn && (current.kind === "segment" ? current.segment === tappedSegment.current : !openedRoomAsked);
@@ -212,28 +211,24 @@ export function useMapPopupMount(
         if (current.kind === "segment") tappedSegment.current = null;
         else openedRoomAsked = true;
       }
-      const shownMarks = latest.current.mapMarks;
-      const tabOpened = drawn && shownMarks !== null && marksSeen === null;
-      const tappedMarksArrived =
-        drawn &&
-        awaitingMarksOf !== null &&
-        current.kind === "segment" &&
-        current.segment === awaitingMarksOf &&
-        shownMarks !== marksSeen;
-      if (tappedMarksArrived) awaitingMarksOf = null;
-      // タブを開いたまま押した区間の印は、まだ届いていない。
-      const awaiting = justOpened && current.kind === "segment" && shownMarks !== null;
-      if (awaiting) awaitingMarksOf = current.segment;
-      if (drawn) marksSeen = shownMarks;
-      const marksArrived = (tabOpened || tappedMarksArrived) && marks.length > 0;
+      const step = watchMarks(watch, {
+        drawn,
+        justOpened,
+        segment: current.kind === "segment" ? current.segment : null,
+        shown: latest.current.mapMarks,
+      });
+      watch = step.watch;
+      // 引きずる間は指の動きごとに置き直すので、印が出たときのほかは線の点を投影しない。
+      if (moved !== null && !step.arrived) return null;
+      const points = line.map((point) => shownMap.project(point));
       const markHidden =
-        marksArrived &&
+        step.arrived &&
         points
           .slice(shape.length)
           .some(({ x, y }) => x < visible.left || x > visible.right || y < visible.top || y > visible.bottom);
       if (moved !== null) {
-        if (markHidden) latest.current.onMakeRoom(line, 0);
-        return null;
+        if (!markHidden) return null;
+        moved = null;
       }
       // 下へ出す形（矢印が縦に出る）にしてから測る。ずらした形・左右へ出した形のままでは、矢印の分だけ低く測る。
       popup.removeClassName(FREE_POPUP_CLASS);
@@ -252,13 +247,26 @@ export function useMapPopupMount(
         visible,
         gap,
       );
-      const beside = found === null ? null : { index: across[found.index].index, anchor: found.anchor };
+      const reveal = popupReveal({
+        justOpened,
+        awaiting: step.awaiting,
+        marksArrived: step.arrived,
+        markHidden,
+        fitsLine: found !== null,
+        fitsShape:
+          !step.awaiting ||
+          popupBesideLine(
+            across.filter(({ index }) => index < shape.length).map(({ point }) => point),
+            height,
+            visible,
+            POPUP_GAP_PX,
+          ) !== null,
+      });
       // 小窓が見えている所より高ければ、地図を動かしても入らない。
       const reserve = height + gap * 2;
-      const wantsRoom =
-        (justOpened && !awaiting && beside === null) || (marksArrived && (beside === null || markHidden));
-      if (wantsRoom && visible.bottom - visible.top > reserve) latest.current.onMakeRoom(line, reserve);
-      return beside === null ? null : { lngLat: line[beside.index], anchor: beside.anchor, gap };
+      if (reveal !== null && visible.bottom - visible.top > reserve)
+        latest.current.onMakeRoom(reveal === "shape" ? shape : line, reserve);
+      return found === null ? null : { lngLat: line[across[found.index].index], anchor: found.anchor, gap };
     }
 
     // 小窓は押した所を指し、ずらすまでは向き（上下左右）をMapLibreが地図の枠に収まる側から選ぶ。区間・道の小窓は、線と番号の印に重ねない

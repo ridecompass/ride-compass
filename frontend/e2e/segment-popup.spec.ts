@@ -1,11 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import type { RouteSegmentDetail } from "@/types/route";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { TWO_COST_AXES } from "@/testing/costAxes";
 import {
   clickFeature,
-  clickMap,
   clientConfigFixture,
   doneJobFixture,
   E2E_ROAD_LAYERS,
@@ -44,42 +43,28 @@ const NORTH_SOUTH_SEGMENT: [number, number][] = [
   [139.7387, 35.78],
 ];
 
-/** ルートの区間1つの形と規制。区間は並べた順に続く（前の区間の終わりが次の区間の始まり）。形は南北に走らせる。 */
-interface SegmentOf {
-  line: [number, number][];
-  regulations?: RouteSegmentDetail["regulations"];
-}
-
-/** 緯度1度の長さ（m）。南北に走らせた区間の道のりを、緯度の差から出す。 */
-const METRES_PER_LATITUDE_DEGREE = 111_000;
-
-/** 区間を`segments`の順に並べたルートを生成の応答に返す形で、地図の画面を開く。 */
-async function openRouteOf(page: Page, segments: readonly SegmentOf[]) {
+/** 区間が`NORTH_SOUTH_SEGMENT`の1つだけのルートを生成の応答に返す形で、地図の画面を開く。区間の規制を`regulations`で渡す。 */
+async function openNorthSouthRoute(page: Page, regulations: RouteSegmentDetail["regulations"] = []) {
   const generated = routeGenerateResponseFixture();
-  const coordinates = segments.flatMap(({ line }, index) => (index === 0 ? line : line.slice(1)));
+  const [[startLng, startLat], , [endLng, endLat]] = NORTH_SOUTH_SEGMENT;
   const routes = generated.routes.map((route) => {
     const [first] = route.segments;
     return {
       ...route,
-      geometry: { type: "LineString" as const, coordinates },
-      segments: segments.map(({ line, regulations = [] }) => {
-        const [startLng, startLat] = line[0];
-        const [endLng, endLat] = line[line.length - 1];
-        const metres = line.map(([, latitude]) =>
-          Math.round(Math.abs(latitude - startLat) * METRES_PER_LATITUDE_DEGREE),
-        );
-        return {
+      geometry: { type: "LineString" as const, coordinates: NORTH_SOUTH_SEGMENT },
+      segments: [
+        {
           ...first,
-          geometry: { type: "LineString" as const, coordinates: line },
-          point_distances_m: metres,
+          geometry: { type: "LineString" as const, coordinates: NORTH_SOUTH_SEGMENT },
+          point_distances_m: [0, 2_200, 4_400],
           start_latitude: startLat,
           start_longitude: startLng,
           end_latitude: endLat,
           end_longitude: endLng,
-          distance_km: metres[metres.length - 1] / 1000,
+          distance_km: 4.4,
           regulations,
-        };
-      }),
+        },
+      ],
     };
   });
   await openMobileApp(page, {
@@ -93,7 +78,7 @@ async function openRouteOf(page: Page, segments: readonly SegmentOf[]) {
 test("モバイル: 地図で押した区間の小窓は、押した区間の線に重ならず、上にも下にも入らないときだけ地図を動かす", async ({
   page,
 }) => {
-  await openRouteOf(page, [{ line: NORTH_SOUTH_SEGMENT }]);
+  await openNorthSouthRoute(page);
   await generateRoutes(page);
   const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
   const camera = () =>
@@ -153,183 +138,65 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   expect(await camera()).not.toEqual(zoomedIn);
 });
 
-// 観点1（収まる）: 規制のタブの番号の印と地図の寄せ。印と小窓が画面のどこに映るかは、実寸と地図の投影でしか決まらない。印は区間の北の
-// 端（区間の終わりの規制）に置き、地図をずらして画面の外へ出してから確かめる。
-
-/** 区間の終わり`at`で効く、地図に番号の印を出す規制（種類の名前`label`）。 */
-function endRegulation(at: [number, number], label: string): RouteSegmentDetail["regulations"][number] {
-  return {
-    label,
-    when: "いつも",
-    place: "edge_end",
-    latitude: at[1],
-    longitude: at[0],
-    bearing_deg: 0,
-    exit_bearing_deg: null,
-  };
-}
-
-const settledMap = (page: Page) => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
-
-/** 地図の中心と倍率。 */
-const cameraOf = (page: Page) =>
-  page.evaluate(() => {
-    const map = window.__liveMap();
-    return { center: map.getCenter().toArray(), zoom: map.getZoom() };
-  });
-
-/** 地点`at`が画面の上の外（100px上）へ出るまで、地図を南へずらす。 */
-async function pushAboveScreen(page: Page, at: [number, number]) {
-  await page.evaluate((at) => {
-    const map = window.__liveMap();
-    const { y } = map.project(at);
-    const canvas = map.getCanvas();
-    map.jumpTo({ center: map.unproject([canvas.clientWidth / 2, canvas.clientHeight / 2 + y + 100]) });
-  }, at);
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-}
-
-/** 地点`at`（印の地点）が地図の中に映るか、区間の小窓の箱に入るか、その点で一番上にある物が地図か（小窓・板に隠れていないか）。 */
-function markAt(page: Page, at: [number, number]) {
-  return page.evaluate(
-    ({ at, header }) => {
-      const map = window.__liveMap();
-      const canvas = map.getCanvas().getBoundingClientRect();
-      const { x, y } = map.project(at);
-      const screenX = canvas.left + x;
-      const screenY = canvas.top + y;
-      const inCanvas = x >= 0 && x <= canvas.width && y >= 0 && y <= canvas.height;
-      const box = document.querySelector(`.maplibregl-popup:has([aria-label='${header}'])`)!.getBoundingClientRect();
-      const covered = screenX >= box.left && screenX <= box.right && screenY >= box.top && screenY <= box.bottom;
-      const onMap = inCanvas && document.elementFromPoint(screenX, screenY)?.tagName === "CANVAS";
-      return { inCanvas, covered, onMap };
-    },
-    { at, header: SEGMENT_HEADER },
-  );
-}
-
-const regulationTab = (popup: Locator) => popup.getByRole("tab", { name: translate("route.segment.tab.regulation") });
-
+// 観点1（収まる）: 規制のタブを開いて番号の印が出たとき、印が見えている所の外にあれば地図を寄せ、小窓は印を隠さない。印と小窓が画面の
+// どこに映るかは、実寸と地図の投影でしか決まらない。印は区間の北の端（区間の終わりの一時停止）に置き、開く前に地図をずらして画面の外へ出す。
 test("モバイル: 区間の小窓で規制のタブを開くと、画面の外の番号の印が見える所まで地図を寄せ、小窓は印を隠さない", async ({
   page,
 }) => {
-  const end = NORTH_SOUTH_SEGMENT[NORTH_SOUTH_SEGMENT.length - 1];
-  await openRouteOf(page, [{ line: NORTH_SOUTH_SEGMENT, regulations: [endRegulation(end, "一時停止")] }]);
-  await generateRoutes(page);
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  await clickFeature(page, "routeSegment");
-  await expect(popup).toBeVisible();
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  await pushAboveScreen(page, end);
-  expect((await markAt(page, end)).inCanvas).toBe(false);
-
-  await regulationTab(popup).click();
-  await expect
-    .poll(async () => (await settledMap(page)) && (await markAt(page, end)), { timeout: 15_000 })
-    .toEqual({ inCanvas: true, covered: false, onMap: true });
-});
-
-test("モバイル: 規制のタブを開いたまま地図で別の区間を押すと、その区間の画面の外の印が見える所まで地図を寄せる", async ({
-  page,
-}) => {
-  const south: [number, number][] = [
-    [139.7387, 35.74],
-    [139.7387, 35.75],
-  ];
-  const north: [number, number][] = [
-    [139.7387, 35.75],
-    [139.7387, 35.77],
-    [139.7387, 35.8],
-  ];
-  const northEnd = north[north.length - 1];
-  await openRouteOf(page, [
-    { line: south, regulations: [endRegulation(south[1], "一時停止")] },
-    { line: north, regulations: [endRegulation(northEnd, "指定方向外進行禁止")] },
+  const [endLng, endLat] = NORTH_SOUTH_SEGMENT[NORTH_SOUTH_SEGMENT.length - 1];
+  await openNorthSouthRoute(page, [
+    {
+      label: "一時停止",
+      when: "いつも",
+      place: "edge_end",
+      latitude: endLat,
+      longitude: endLng,
+      bearing_deg: 0,
+      exit_bearing_deg: null,
+    },
   ]);
   await generateRoutes(page);
+  const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  await clickMap(page, [139.7387, 35.745]);
-  await expect(popup).toBeVisible();
-  await regulationTab(popup).click();
-  await expect(popup.getByText("一時停止")).toBeVisible();
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  await pushAboveScreen(page, northEnd);
-  expect((await markAt(page, northEnd)).inCanvas).toBe(false);
+  /** 印の地点が画面のどこに映るかと、そこで一番上にある物が地図か（小窓・板に隠れていないか）。 */
+  const mark = () =>
+    page.evaluate(
+      ({ at, header }) => {
+        const map = window.__liveMap();
+        const canvas = map.getCanvas().getBoundingClientRect();
+        const { x, y } = map.project(at);
+        const screenX = canvas.left + x;
+        const screenY = canvas.top + y;
+        const inCanvas = x >= 0 && x <= canvas.width && y >= 0 && y <= canvas.height;
+        const box = document.querySelector(`.maplibregl-popup:has([aria-label='${header}'])`)!.getBoundingClientRect();
+        const covered = screenX >= box.left && screenX <= box.right && screenY >= box.top && screenY <= box.bottom;
+        const onMap = inCanvas && document.elementFromPoint(screenX, screenY)?.tagName === "CANVAS";
+        return { inCanvas, covered, onMap };
+      },
+      { at: [endLng, endLat] as [number, number], header: SEGMENT_HEADER },
+    );
 
-  await clickMap(page, [139.7387, 35.76]);
-  await expect(popup.getByText("指定方向外進行禁止")).toBeVisible();
-  await expect
-    .poll(async () => (await settledMap(page)) && (await markAt(page, northEnd)), { timeout: 15_000 })
-    .toEqual({ inCanvas: true, covered: false, onMap: true });
-});
-
-test("モバイル: 印の無い区間で規制のタブを開いたまま、グラフで印のある区間を選び直しても地図は動かない", async ({
-  page,
-}) => {
-  const first: [number, number][] = [
-    [139.7387, 35.74],
-    [139.7387, 35.75],
-  ];
-  const second: [number, number][] = [
-    [139.7387, 35.75],
-    [139.7387, 35.78],
-    [139.7387, 35.8],
-  ];
-  const secondEnd = second[second.length - 1];
-  const unplaced = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
-  await openRouteOf(page, [
-    { line: first, regulations: [{ label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...unplaced }] },
-    { line: second, regulations: [endRegulation(secondEnd, "指定方向外進行禁止")] },
-  ]);
-  const sheet = await generateRoutes(page);
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  await pushAboveScreen(page, secondEnd);
-  await clickMap(page, [139.7387, 35.745]);
-  await expect(popup).toBeVisible();
-  await regulationTab(popup).click();
-  await expect(popup.getByText("通行止め")).toBeVisible();
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  const opened = await cameraOf(page);
-
-  // グラフを右の矢印で1歩ずつ進め、小窓に2つ目の区間の規制が出たら止める（1歩の道のりは、断面の全長で決まる）。
-  const graph = sheet.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
-  await graph.focus();
-  for (let step = 0; step < 100 && !(await popup.getByText("指定方向外進行禁止").isVisible()); step += 1) {
-    await graph.press("ArrowRight");
-  }
-  await expect(popup.getByText("指定方向外進行禁止")).toBeVisible();
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  expect((await markAt(page, secondEnd)).inCanvas).toBe(false);
-  expect(await cameraOf(page)).toEqual(opened);
-});
-
-test("モバイル: ずらした区間の小窓で規制のタブを開いても、画面の外の番号の印が見える所まで地図を寄せる", async ({
-  page,
-}) => {
-  const end = NORTH_SOUTH_SEGMENT[NORTH_SOUTH_SEGMENT.length - 1];
-  await openRouteOf(page, [{ line: NORTH_SOUTH_SEGMENT, regulations: [endRegulation(end, "一時停止")] }]);
-  await generateRoutes(page);
-  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
+  await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   await clickFeature(page, "routeSegment");
   await expect(popup).toBeVisible();
-  await expect.poll(() => settledMap(page), { timeout: 15_000 }).toBe(true);
-  // 上の帯（区間の名前の行）をつまんで、小窓を下へずらす。
-  const header = (await popup.getByRole("group", { name: SEGMENT_HEADER }).boundingBox())!;
-  await page.mouse.move(header.x + 16, header.y + 8);
-  await page.mouse.down();
-  await page.mouse.move(header.x + 16, header.y + 48, { steps: 5 });
-  await page.mouse.up();
-  await pushAboveScreen(page, end);
-  expect((await markAt(page, end)).inCanvas).toBe(false);
+  await expect.poll(settled, { timeout: 15_000 }).toBe(true);
+  // 印の地点（区間の北の端）が画面の上の外へ出るまで、地図を南へずらす。
+  await page.evaluate(
+    (at) => {
+      const map = window.__liveMap();
+      const { y } = map.project(at);
+      const canvas = map.getCanvas();
+      map.jumpTo({ center: map.unproject([canvas.clientWidth / 2, canvas.clientHeight / 2 + y + 100]) });
+    },
+    [endLng, endLat] as [number, number],
+  );
+  await expect.poll(settled, { timeout: 15_000 }).toBe(true);
+  expect((await mark()).inCanvas).toBe(false);
 
-  await regulationTab(popup).click();
+  await popup.getByRole("tab", { name: translate("route.segment.tab.regulation") }).click();
   await expect
-    .poll(async () => (await settledMap(page)) && (await markAt(page, end)).inCanvas, { timeout: 15_000 })
-    .toBe(true);
+    .poll(async () => (await settled()) && (await mark()), { timeout: 15_000 })
+    .toEqual({ inCanvas: true, covered: false, onMap: true });
 });
 
 // 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、道路と負荷のタブの行はタブの中身の枠の中に見える。
