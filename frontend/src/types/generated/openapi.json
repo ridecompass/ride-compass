@@ -2527,6 +2527,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -2557,6 +2568,7 @@
           "heading",
           "group",
           "label",
+          "short_label",
           "description",
           "default",
           "selectable"
@@ -5120,15 +5132,80 @@
           "when": {
             "type": "string",
             "title": "When"
+          },
+          "place": {
+            "$ref": "#/components/schemas/RegulationPlace"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 90.0,
+                "minimum": -90.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 180.0,
+                "minimum": -180.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "bearing_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bearing Deg"
+          },
+          "exit_bearing_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Bearing Deg"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "label",
-          "when"
+          "when",
+          "place",
+          "latitude",
+          "longitude",
+          "bearing_deg",
+          "exit_bearing_deg"
         ],
         "title": "RegulationNote"
+      },
+      "RegulationPlace": {
+        "type": "string",
+        "enum": [
+          "edge",
+          "edge_end",
+          "turn"
+        ],
+        "title": "RegulationPlace"
       },
       "RideBandMark": {
         "properties": {
@@ -5541,6 +5618,18 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5575,6 +5664,7 @@
         "type": "object",
         "required": [
           "label",
+          "short_label",
           "description",
           "sort_order",
           "group_key",
@@ -5789,6 +5879,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5822,6 +5923,7 @@
         "required": [
           "key",
           "label",
+          "short_label",
           "description",
           "color",
           "color_on_dark",
@@ -6925,6 +7027,10 @@
             },
             "type": "array",
             "title": "Other Road Bearings Deg"
+          },
+          "on_foot": {
+            "type": "boolean",
+            "title": "On Foot"
           }
         },
         "additionalProperties": false,
@@ -6934,7 +7040,8 @@
           "direction",
           "latitude",
           "longitude",
-          "other_road_bearings_deg"
+          "other_road_bearings_deg",
+          "on_foot"
         ],
         "title": "RouteTurn"
       },

@@ -317,7 +317,7 @@ class RoadGraphRepository:
                 f"SELECT regulation_id, {', '.join(SLOT_FIELDS)} FROM traffic_regulation_slots WHERE regulation_id IN"
                 " (SELECT regulation_id FROM traffic_regulations WHERE source = :source) ORDER BY regulation_id, slot"), source):
             slots.setdefault(row.regulation_id, []).append(RegulationSlot(*row[1:]))
-        notes: dict[tuple[str, str], int] = {}
+        notes: dict[tuple[str, str, str], int] = {}
 
         def note_index(kind: str, regulation_slots: Sequence[RegulationSlot]) -> int:
             note = reference_note(RegulationKind(kind), regulation_slots)

@@ -5,6 +5,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { Dot } from "@/components/ui/Dot/Dot";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
 import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass } from "@/features/route/ProfileChart/profileScale";
@@ -17,7 +18,7 @@ import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { formatPenalty } from "@/lib/routePenalty";
-import type { PenaltyBreakdown, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 
 import { distanceTicks } from "./distanceTicks";
 import { bandLegendRows, layerBand, layerLine, layerValueAtKm, type BandLayer, type LineLayer } from "./profileLayers";
@@ -44,8 +45,6 @@ interface RouteProfileProps {
   lens: LensId;
   /** 地図の地の明るさ。負荷の帯を地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** 横軸の右端の距離。 */
-  scaleKm: number;
   selected: SelectedRouteSegment | null;
   /** なぞる・押して離すと、その地点の区間を選ぶ。無ければ見るだけの図にする。 */
   onSelect?: (selection: SelectedRouteSegment | null) => void;
@@ -61,6 +60,9 @@ interface RouteProfileProps {
   layers: ProfileLayerSelection;
   /** 走行中の地図の下の図。文字と標高の図を大きくする。 */
   riding?: boolean;
+  /** 横軸の右端の距離（区間の点ごとの道のりで測った、一番長い候補の長さ）と、このルートの終わりの地図のピンの役。無ければ横軸は
+   * このルートの長さ。このルートがそれより短いとき、終わりにピンと縦の線を置き、その先の地を切って、空きをデータの欠けに見せない。 */
+  longest?: { km: number; endRole: PinRole } | null;
 }
 
 /** 道のりのグラフ。同じ横軸の段を、見出しの行とその下の図の組で上から並べる: 標高（線と薄い面）、地図で選んでいる負荷の色分けの帯
@@ -73,7 +75,6 @@ export default function RouteProfile({
   elevationGainM,
   lens: lensId,
   mapTheme,
-  scaleKm,
   selected,
   onSelect,
   segmentOnMap,
@@ -82,10 +83,11 @@ export default function RouteProfile({
   arrivalClock,
   layers,
   riding = false,
+  longest = null,
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const tf = useTranslations("route.figures");
-  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, scaleKm, selected);
+  const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, longest?.km ?? 0, selected);
   const { available, chosen } = useChosenProfileLayers(layers);
   const elevationLayer = chosen.find((layer): layer is LineLayer => layer.draw.kind === "line");
   const elevation = useMemo(
@@ -185,7 +187,7 @@ export default function RouteProfile({
             {bandLegendRows(band.layer, band.pieces).map((legend) => (
               <li key={legend.key} className="flex items-center gap-1">
                 <Dot tone="none" style={{ backgroundColor: legend.color }} />
-                <span>{legend.label}</span>
+                <ShortLabel label={legend.label} short={legend.shortLabel} />
               </li>
             ))}
           </ul>
@@ -262,6 +264,7 @@ export default function RouteProfile({
         <ProfileChart
           {...chartProps(false)}
           height={riding ? ELEVATION_HEIGHT.riding : ELEVATION_HEIGHT.result}
+          endRole={longest?.endRole ?? null}
           progressMarkY={progressValue === null ? null : yOf(progressValue)}
           valueTicks={valueTicks}
           waypoints={waypointKms.map((km) => ({

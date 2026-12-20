@@ -395,6 +395,7 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 数えるルートの上の位置（`frontend/src/lib/routeDistance.ts: routeStretches`）と同じ物差しになる。地点は曲がった先の区間の始点。曲がる所ごとに、その交差点に集まる道のうち経路が入る道・出る道でない道の、
 交差点から離れる向きを持つ（`domain/turn_structure.py: other_roads_at_turns`。曲がり方の絵に入らない道として描くための値）。道は隣のノードで
 1本に数え、交差点から進めない一方通行の道も入れる（見える道として交差点にある）。部分グラフの外の道は数えない。
+曲がる所ごとに、曲がった先の区間が自転車を降りて進む（押して歩く・担いで運ぶ）区分かも持つ（`RouteTurn.on_foot`。判定は`domain/cycling_speed.py: SegmentSpeedModel.on_foot`）。
 
 #### 候補の経由地の道のり（`RouteCandidate.waypoint_distances_km`）
 

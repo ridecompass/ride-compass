@@ -80,7 +80,8 @@
   「好む」の行に当たる区間は較正値`avoidance.prefer_cost_multiplier`を掛けて費用にし、「少し」の段はそれぞれの平方根を掛ける
   （倍率の対数で「通る」との真ん中。`domain/road_avoidance.py: level_multipliers`・`domain/leg_costs.py: LegCostComposer`）。
   倍率は代償には掛けない。好むと避けるは別の定義で、避ける側の逆数にしない。1つの区間が複数の行に当たれば、分け方の中では
-  「通る」から所要時間を一番大きく変える段（倍率の対数の絶対値。好む側と避ける側で同じなら避ける側）を取り、分け方どうしは
+  「通る」から所要時間を一番大きく変える段（倍率の対数の絶対値。差が浮動小数の誤差に収まる段は同じに見て、好む側と避ける側で同じなら
+  避ける側）を取り、分け方どうしは
   取った段の数（好む −2〜なるべく避ける +2。`domain/road_avoidance.py: AVOIDANCE_LEVEL_STEPS`）を足して両端で止めた段が効く
   （通らないは足さずに必ず効き、通るは何も指定していない扱い。`domain/road_avoidance.py: level_strengths`・`domain/road_avoidance.py: road_avoidance_masks`）。
   道の種類を避けても、同じ道の自転車レーンを好めば和らぎ、分け方の数だけ強くはならない。どの場面でどの行を優先するかを個別に
@@ -214,6 +215,9 @@
   続いて小見出しの並び→その中の区分の`sort_order`（`domain/road_classes.py: RoadClassification.ordered_classes`）。凡例の区分
   （`RoadClassView.group`）と道路タブの行（`AvoidanceRowView.group`）は同じ並びで小見出しの名前を持つので、どちらも同じ小見出しで並ぶ。
   小見出しは見せ方だけで、振り分け・段の決め方・行の鍵には効かない。
+- **区分の略名は区分の行が持つ**（`road_classes.short_label`。Noneは略名の無い区分）。狭い所に出す名前で、凡例の区分
+  （`domain/road_class_catalog.py: RoadClassView.short_label`）と道路タブの行（`domain/road_class_catalog.py: AvoidanceRowView.short_label`）に同じ値を配り、
+  どこで略名を使うかは受け取る側が決める。全体の型の欄に既定を持たないので、欄を省いた入れ替えは断る（省いた全体を書くと略名が消える）。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体
@@ -345,6 +349,6 @@
   「どちらの一覧にも載っていない材料」を作れないため、網羅性を確かめるテストは要らない。
 - `MaterialCoverageService.get_material_coverage`はDB例外を握りつぶさず伝播させ、アプリ共通の例外の扱い
   （`api/failure_replies.py`）が503で返す（診断用APIのため空レポートへ倒して「欠損0件」に見せない）。
-  `api/dependencies.py: get_material_coverage_service`はルート生成用のプールのセッションを渡す（全表走査が
+  `api/dependencies.py: get_material_coverage_service`はタイル配信と分けた長く持つ側のプールのセッションを渡す（全表走査が
   1本の接続を長く持つため、タイル配信の接続と取り合わせない）。
 - 欠損の扱いと母集団の画面の名前（管理画面の欠損率の見出し・説明）は、`domain/material_coverage_spec.py: MISSING_SEMANTICS_DISPLAY`・`domain/material_coverage_spec.py: POPULATION_LABELS`が持ち、生成物`vocabulary.ts`で画面へ届く。

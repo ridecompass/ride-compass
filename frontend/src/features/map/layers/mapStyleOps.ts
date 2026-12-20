@@ -11,7 +11,8 @@ import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMapS
 import { themedPaint } from "@/features/map/basemapTheme";
 import { mergeRoadLines } from "@/features/map/layers/basemapRoadLines";
 import { debugLog } from "@/lib/debugLog";
-import type { MapTheme } from "@/lib/mapTheme";
+import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
 /** 「面で塗る」レイヤー種。地図の一区画を色で覆い、下にあるものを隠す描き方をまとめて指す
@@ -50,6 +51,20 @@ function basemapAreaLayersAfter(layers: readonly { id: string; type: string }[],
  * 雨・標高の面を重ねた地と同じ明るさになって道の並びが消えるので、`prepareBasemap`が源泉の濃い灰へ描き替える。
  * 配信元のスタイルの層のidで、スキーマの語彙ではない（スタイルが層を改名すると黙って当たらなくなる）。 */
 const MINOR_ROAD_CASING_LAYER_ID = /^(road|bridge|tunnel)_(minor|street|service_track|path_pedestrian)_casing$/;
+
+/** 基礎地図（liberty）の、地上の歩く道（`class`が`path`・`pedestrian`）の線の層のid。階段もこの層が白い破線で描き、ふつうの歩道と
+ * 見分けられないので、`prepareBasemap`がこの層の直後に階段を描き直す層（`BASEMAP_STEPS_LAYER_ID`）を足す。配信元のスタイルの層のidで、
+ * スキーマの語彙ではない（スタイルが層を改名すると黙って当たらなくなる）。 */
+const PATH_LAYER_ID = "road_path_pedestrian";
+
+/** 基礎地図の階段（OpenMapTilesのスキーマの`transportation`の`subclass`が`steps`。道路網に入れてルートに使う階段を含む）を、
+ * 歩行者用の道の層の階段（生成物の`mapDisplay.footpath.kinds.steps`）と同じ形で描く層。 */
+export const BASEMAP_STEPS_LAYER_ID = "rc-basemap-steps";
+const STEPS = mapDisplay.footpath.kinds.steps;
+
+function stepsColor(theme: MapTheme): string {
+  return semanticColorsOn(theme)[mapDisplay.footpath.color];
+}
 
 /** 基礎地図のベクタタイルが店・施設の点を収めているレイヤー名（OpenMapTilesスキーマ）。 */
 const POI_SOURCE_LAYER = "poi";
@@ -106,6 +121,7 @@ function tagOf(map: MapLibreMap): BasemapTag {
 
 /** 基礎地図をこのアプリの層を重ねられる形にする。同じスタイルに対しては1度しか実行しない。
  * - 細い道の縁取りを源泉の濃い灰へ描き替え、道の線の層を描いた画素を変えずにまとめる（`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）
+ * - 地上の歩く道の線の直後に、階段を描き直す層を足す（色は地の明るさで`themeBasemap`が替える）
  * - 店・施設を描くレイヤーの配信元の絞りを記録する（隠すのは`hideBasemapPois`）
  * - 面レイヤーの差し込み位置を求めて記録し、基礎地図が道路より後ろに置いている面をその手前へ動かす
  * - 文字に場所を譲る点の差し込み位置を求めて記録する
@@ -162,6 +178,7 @@ export function prepareBasemap(map: MapLibreMap): void {
     }),
   );
   tagged.__rcBasemapTheme = "light";
+  addStepsLayer(map, layers);
   const anchorIndex = areaLayerAnchorIndex(layers);
   const anchorId = anchorIndex < 0 ? undefined : layers[anchorIndex].id;
   tagged.__rcAreaLayerAnchorId = anchorId;
@@ -172,6 +189,38 @@ export function prepareBasemap(map: MapLibreMap): void {
   const lowered = basemapAreaLayersAfter(layers, anchorIndex);
   for (const layerId of lowered) map.moveLayer(layerId, anchorId);
   debugLog("map:lifecycle", "面レイヤーの差し込み位置", { anchorId, lowered });
+}
+
+/** 地上の歩く道の線の層の直後に、階段を描き直す層を足す。歩く道の線の層が無いスタイルでは足さない。 */
+function addStepsLayer(map: MapLibreMap, layers: readonly LayerSpecification[]): void {
+  const index = layers.findIndex((layer) => layer.id === PATH_LAYER_ID);
+  const path = layers[index];
+  if (path === undefined || path.type !== "line") {
+    debugLog("map:lifecycle", "基礎地図に歩く道の線の層が無く、階段を描き直さない", { layer: PATH_LAYER_ID }, "warn");
+    return;
+  }
+  map.addLayer(
+    {
+      id: BASEMAP_STEPS_LAYER_ID,
+      type: "line",
+      source: path.source,
+      "source-layer": ROAD_NETWORK_SOURCE_LAYER,
+      ...(path.minzoom === undefined ? {} : { minzoom: path.minzoom }),
+      // 歩く道の線の層の絞り（地上の線だけ）に重ねて、橋・トンネルの階段は配信元の描き方のままにする。
+      filter: [
+        "all",
+        ...(path.filter === undefined ? [] : [path.filter]),
+        ["==", ["get", "subclass"], "steps"],
+      ] as FilterSpecification,
+      paint: {
+        "line-color": stepsColor("light"),
+        "line-width": STEPS.widthPx,
+        "line-opacity": STEPS.opacity,
+        ...(STEPS.dash === null ? {} : { "line-dasharray": [...STEPS.dash] }),
+      },
+    },
+    layers[index + 1]?.id,
+  );
 }
 
 /** 基礎地図の色の塗りと絵の印の不透明度を地の明るさに合わせる（`prepareBasemap`が記録した明るい地図の値から求める）。
@@ -187,6 +236,8 @@ export function themeBasemap(map: MapLibreMap, theme: MapTheme): void {
         name as Parameters<MapLibreMap["setPaintProperty"]>[1],
         value as Parameters<MapLibreMap["setPaintProperty"]>[2],
       );
+  if (map.getLayer(BASEMAP_STEPS_LAYER_ID) !== undefined)
+    map.setPaintProperty(BASEMAP_STEPS_LAYER_ID, "line-color", stepsColor(theme));
   tagged.__rcBasemapTheme = theme;
   debugLog("map:lifecycle", "基礎地図の地の明るさ", { theme, layers: recorded.size });
 }

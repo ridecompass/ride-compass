@@ -27,6 +27,7 @@ export function roadClass(key: string, overrides: Partial<RoadClassView> = {}): 
   return {
     key,
     label: key,
+    short_label: null,
     description: "",
     color: "#000000",
     color_on_dark: "#ffffff",
@@ -81,6 +82,7 @@ export function avoidanceRow(
     heading: section,
     group: null,
     label: key,
+    short_label: null,
     description: "",
     default: "pass",
     selectable: true,

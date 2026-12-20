@@ -8,6 +8,7 @@ import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { GenerateSplitButton, SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import SettingsTabsList from "@/features/route/RouteForm/SettingsTabsList";
+import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions, { ClearRoutesButton } from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
@@ -22,7 +23,9 @@ export interface RoutePanelsProps {
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
   /** 生成の条件（スマホの板の見出しの形の選び手と、「クリア」で消す地点）。 */
-  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] & Pick<GenerationConditionsState, "clearPoints">;
+  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
+    Pick<GenerationConditionsState, "clearPoints"> &
+    ProfileConditions;
   profileLayers: ProfileLayerSelection;
   /** 地図の地の明るさ（候補のカードの帯と道のりのグラフの負荷の帯の色の組）。 */
   mapTheme: MapTheme;
@@ -84,7 +87,8 @@ export function outcomeParts({ route, conditions, profileLayers, mapTheme, lens,
 export function DetailsHeader({
   onSettingsTabChange,
   generate,
-}: Pick<RoutePanelsProps, "onSettingsTabChange"> & { generate?: ReactNode }) {
+  conditions,
+}: Pick<RoutePanelsProps, "onSettingsTabChange" | "conditions"> & { generate?: ReactNode }) {
   const t = useTranslations("route.settingsTabs");
   return (
     <div className="flex flex-col gap-2">
@@ -96,7 +100,8 @@ export function DetailsHeader({
         }
         end={generate}
       />
-      <SplitRow start={<SettingsTabsList />} />
+      {/* 1つずつ変える負荷・道路のタブと、両方をまとめて入れ替えるプリセットを1行に置く。 */}
+      <SplitRow start={<SettingsTabsList />} end={<RouteProfilePicker conditions={conditions} />} />
     </div>
   );
 }

@@ -11,11 +11,12 @@ import { cameraPadding, computePathBounds, visibleCenterOffset } from "@/lib/rou
 import type { ScreenBox } from "./popupPlacement";
 
 /**
- * 線（ルート・選んだ区間・押した道）が見えている所に全部は入っていなければ、全部入るように動かす。今より寄らない——倍率は利用者の
+ * 線（ルート・選んだ区間・押した道）が見えている所に全部は入っていなければ、全部入るように動かす（`evenIfVisible`なら、入っていても
+ * 見えている所の真ん中へ動かす）。今より寄らない——倍率は利用者の
  * もので、入らないときに引くだけにする。`reserveBelowPx`を渡すと、線の下にその高さ（線の下へ出す小窓の分）を空けて収め、地図の向きも
  * 変えない——小窓を出す所を作るだけで、向き（走行中の進む向きを上にした地図）は利用者のもの。渡さなければ北を上にして収める。
  */
-export function revealPath(map: MapLibreMap, path: readonly Position[], reserveBelowPx = 0) {
+export function revealPath(map: MapLibreMap, path: readonly Position[], reserveBelowPx = 0, evenIfVisible = false) {
   const bounds = computePathBounds([path]);
   if (bounds === null) return;
 
@@ -24,7 +25,7 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
     const padding = { ...visible, bottom: visible.bottom + reserveBelowPx };
     debugLog("map:viewport", "線を見せる余白", { padding });
     const box = visibleScreenBox(map, padding);
-    if (path.every((point) => onScreen(map, point, box))) return;
+    if (!evenIfVisible && path.every((point) => onScreen(map, point, box))) return;
     map.fitBounds(bounds, {
       padding,
       maxZoom: map.getZoom(),

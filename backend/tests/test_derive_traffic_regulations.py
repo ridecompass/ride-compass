@@ -446,7 +446,7 @@ async def test_routes_read_only_osm_regulations(derived, road_graph_engine):
 
 async def test_the_road_network_keeps_the_jartic_regulations_bicycles_are_bound_by(derived, road_graph_engine):
     """道と区間の事実が見せる台帳の規制（道路網の配列の元）は、出どころ JARTIC の規制のうち普通自転車も対象のものの全部の当たり
-    （区間・区間の終わり・曲がる所）で、当たりごとに効く向きと曲がる先、規制の種類の名前と効く時の文を持つ。"""
+    （区間・区間の終わり・曲がる所）で、当たりごとに効く向きと曲がる先、規制の種類の名前と効く時の文と当たる所を持つ。"""
     async with AsyncSession(road_graph_engine) as session:
         references = await RoadGraphRepository(session).get_reference_regulations_of_network()
     hits = await derived.fetch(
@@ -456,8 +456,9 @@ async def test_the_road_network_keeps_the_jartic_regulations_bicycles_are_bound_
     assert sorted(zip(references.hit_way.tolist(), references.hit_forward.tolist(), references.hit_exit_way.tolist(),
                       (references.notes[note] for note in references.hit_note.tolist()))) == sorted(
         (row["osm_way_id"], -1 if row["forward"] is None else int(row["forward"]), row["exit_osm_way_id"] or -1,
-         (REGULATION_SPECS[RegulationKind(row["kind"])].label, when.get(row["regulation_id"], "いつも")))
-        for row in hits if row["regulation_id"] != "around")
+         (spec.label, when.get(row["regulation_id"], "いつも"), spec.place.value))
+        for row in hits if row["regulation_id"] != "around"
+        for spec in (REGULATION_SPECS[RegulationKind(row["kind"])],))
 
 
 async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):

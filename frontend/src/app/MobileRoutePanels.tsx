@@ -32,7 +32,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const details = settingsFace && settingsTab !== "generate";
   let header: ReactNode;
   if (details) {
-    header = <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} />;
+    header = (
+      <DetailsHeader onSettingsTabChange={onSettingsTabChange} generate={generate} conditions={props.conditions} />
+    );
   } else if (settingsFace) {
     const backToOutcome = results.hasRoutes && (
       <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>

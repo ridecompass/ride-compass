@@ -24,8 +24,18 @@ function spokenDistance(distanceM: number): string {
   return translate("ride.voice.kilometers", { km: String(Number((distanceM / 1000).toFixed(1))) });
 }
 
-/** 読む段の言葉。道のりは刻みへ丸め、1km からはキロで小数1桁まで読む。 */
-export function turnCallText(stage: TurnCallStage, direction: RouteTurn["direction"], distanceM: number): string {
+/** 読む段の言葉。道のりは刻みへ丸め、1km からはキロで小数1桁まで読む。曲がった先が押して歩く道なら、そのことを続けて読む。 */
+export function turnCallText(
+  stage: TurnCallStage,
+  direction: RouteTurn["direction"],
+  distanceM: number,
+  onFoot: boolean,
+): string {
+  const call = directionCall(stage, direction, distanceM);
+  return onFoot ? translate("ride.voice.withOnFoot", { call }) : call;
+}
+
+function directionCall(stage: TurnCallStage, direction: RouteTurn["direction"], distanceM: number): string {
   const label = turnLabel(direction);
   if (stage === TURN_CALL_POINTS_M.length) return translate("ride.voice.callNear", { label });
   if (stage === 0) return translate("ride.voice.callFirst", { distance: spokenDistance(distanceM), label });

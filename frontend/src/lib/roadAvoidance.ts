@@ -48,17 +48,20 @@ export function avoidanceLevelOf(row: AvoidanceRow, chosen: RoadAvoidanceOverrid
   return (row.selectable ? chosen[row.key] : undefined) ?? row.default;
 }
 
-/** 地図に塗る避け方（強い順。1つの道が1つの層のいくつもの行に当たれば先の避け方を取る。`color`は地の明るさに合わせた色）と、
- * 避け方ごとにその避け方にした行（タイルのプロパティ`section`の値`classKey`）。行は選べない行（いつも通れない道）も含む全部で、
- * 道の段（層をまたいで組んだ段）と2つ以上の区分に当たる道の強さ（`classKeysByStrength`）はどの行も数え、塗る道は`shown`の行に当たる道だけ。 */
+/** 地図に塗る避け方（強い順。`color`は地の明るさに合わせた色）と、避け方ごとにその避け方にした行（タイルのプロパティ`section`の値
+ * `classKey`）。行は選べない行（いつも通れない道）も含む全部で、道の段（層をまたいで組んだ段）と2つ以上の区分に当たる道の強さ
+ * （`classKeysByStrength`）はどの行も数え、塗る道は`shown`の行に当たり、かつ組んだ段が`shown`の段の道だけ。 */
 export interface AvoidanceChoice {
-  /** `designated`は段が色を持つか（持たない段は何も指定していない扱い）。`step`は段の数（画面の設定の段の`step`。無い段は足さずに
-   * 必ず効く）。 */
+  /** `designated`は段が色を持つか（持たない段は何も指定していない扱い）。`strength`は段の強さの順位（画面の設定の段の`strength`。
+   * 大きいほど強く、同じ強さの段は同じ値）。`step`は段の数（画面の設定の段の`step`。無い段は足さずに必ず効く）。`shown`は、組んだ段が
+   * この段の道を塗るか。 */
   readonly levels: readonly {
     readonly key: AvoidanceLevel;
     readonly color: string;
     readonly designated: boolean;
+    readonly strength: number;
     readonly step: number | null;
+    readonly shown: boolean;
   }[];
   readonly rows: readonly {
     readonly section: string;
@@ -68,11 +71,13 @@ export interface AvoidanceChoice {
   }[];
 }
 
+/** `hiddenLevels`は、組んだ段がその段になる道を塗らない段。 */
 export function avoidanceChoiceOf(
   avoidance: RoadAvoidanceView,
   chosen: RoadAvoidanceOverride,
   theme: MapTheme,
   isShown: (row: AvoidanceRow) => boolean = () => false,
+  hiddenLevels: readonly string[] = [],
 ): AvoidanceChoice {
   const levels = [...avoidance.levels]
     .sort((a, b) => b.strength - a.strength)
@@ -80,7 +85,9 @@ export function avoidanceChoiceOf(
       key: level.key,
       color: paintColorOf(level, theme),
       designated: level.color !== null,
+      strength: level.strength,
       step: level.step,
+      shown: !hiddenLevels.includes(level.key),
     }));
   // 配られていない段の行（端末に残った消えた段）は塗らない。
   const rows = avoidance.rows.flatMap((row) => {
@@ -92,20 +99,21 @@ export function avoidanceChoiceOf(
   return { levels, rows };
 }
 
-/** 道の線の層`layer`の区分の鍵を、今の段で強い順（`AvoidanceChoice.levels`の先の段ほど強い）に並べたもの（同じ強さなら層の区分の
- * 並び＝管理データの並び。何も指定していない段の行と行の無い区分は一番弱い）。区間が層の2つ以上の区分に当たれば、先の区分の色・凡例の
- * 行で描く。 */
+/** 道の線の層`layer`の区分の鍵を、当たる行の今の段の強さ（`AvoidanceChoice.levels`の`strength`）の強い順に並べたもの（同じ強さなら
+ * 層の区分の並び＝管理データの並び。何も指定していない段の行と行の無い区分は一番弱い）。区間が層の2つ以上の区分に当たれば、先の区分の
+ * 色・凡例の行で描く。 */
 export function classKeysByStrength(choice: AvoidanceChoice, layer: RoadMapLayerView): readonly string[] {
-  // 区分ごとの、当たる行の段のうち一番強い段の`choice.levels`での位置（小さいほど強い。行の無い区分は段の数）。
-  const weakest = choice.levels.length;
-  const rank = new Map<string, number>();
+  const strengthOf = new Map(
+    choice.levels.flatMap(({ key, designated, strength }) => (designated ? [[key, strength]] : [])),
+  );
+  // 区分ごとの、当たる行の段のうち一番強い段の強さ（行の無い区分は持たず、強さの順位は0から数えるので -1 で一番弱い）。
+  const strongest = new Map<string, number>();
   for (const row of choice.rows) {
-    if (row.section !== layer.id) continue;
-    const index = choice.levels.findIndex(({ key, designated }) => key === row.level && designated);
-    if (index < 0) continue;
-    rank.set(row.classKey, Math.min(index, rank.get(row.classKey) ?? weakest));
+    const strength = row.section === layer.id ? strengthOf.get(row.level) : undefined;
+    if (strength !== undefined)
+      strongest.set(row.classKey, Math.max(strength, strongest.get(row.classKey) ?? strength));
   }
-  return layer.classes.map(({ key }) => key).sort((a, b) => (rank.get(a) ?? weakest) - (rank.get(b) ?? weakest));
+  return layer.classes.map(({ key }) => key).sort((a, b) => (strongest.get(b) ?? -1) - (strongest.get(a) ?? -1));
 }
 
 /** 道の線の層の区分ごとの、今の避け方の名前と、地図に塗る色。 */

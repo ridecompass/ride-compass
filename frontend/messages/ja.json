@@ -329,8 +329,8 @@
       "burdenNone": "1分以上の負荷なし",
       "regulationNone": "規制の記録なし",
       "regulationRest": "ほか{count, number}件",
-      "regulationReference": "参考（ルートは読まない）",
-      "regulationReferenceNotice": "警察の交通規制情報（JARTIC）で、参考です。ルートはこの規制を読みません。現地の標識に従ってください。",
+      "regulationReference": "参考",
+      "regulationReferenceNotice": "ルートに反映しない参考情報です。",
       "along": "{label}沿い",
       "mean": "平均 {grade}",
       "max": "最大 {grade}",
@@ -381,7 +381,6 @@
       "historyName": "検索の履歴",
       "find": "{title}を検索",
       "findSaved": "{title}を保存した地点から選ぶ",
-      "findSavedLabel": "保存済み",
       "close": "検索を閉じる",
       "closeUsage": "地点の検索を閉じます。",
       "input": "{title}を住所・施設名で検索",
@@ -425,7 +424,9 @@
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳細設定",
-      "detailsUsage": "負荷・道路の避け方と候補の数を決めます。"
+      "detailsNamedValue": "詳細設定 {value}",
+      "detailsChanged": "変更あり",
+      "detailsUsage": "負荷・道路の避け方と、そのプリセットを決めます。"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",
@@ -494,6 +495,7 @@
     "generate": {
       "count": "候補数",
       "countValue": "{count}件",
+      "countName": "候補",
       "countNamedValue": "候補 {count}件",
       "countUsage": "一度に作る候補の数を選びます。",
       "chooseCount": "候補数の選択",
@@ -518,7 +520,8 @@
     "offRoute": "ルートを外れています",
     "resume": "再開",
     "followAgain": "現在地へ戻る",
-    "turnCard": "{distance}先で{label}",
+    "turnCard": "{distance}先で{label}{onFoot, select, true {、押して歩く道} other {}}",
+    "onFoot": "押して歩く道",
     "storedSession": "走行中のルート",
     "bar": {
       "label": "走行データ",
@@ -603,7 +606,8 @@
       "kilometers": "{km}キロ",
       "callNear": "まもなく{label}です",
       "callFirst": "次は{distance}先、{label}です",
-      "call": "{distance}先、{label}です"
+      "call": "{distance}先、{label}です",
+      "withOnFoot": "{call}。押して歩く道です"
     },
     "routePanels": "ルート",
     "routePanelsUsage": "走行モードのまま「{settings}」と「{outcome}」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
@@ -654,7 +658,6 @@
       "name": "出発時刻",
       "stepName": "出発時刻の刻み",
       "usage": "出発する日時を決めます。地図に出す気象と周りの道の負荷[風]の時刻と、ルートの到着予定の時刻に使います。",
-      "at": "{time}発",
       "heading": "出発時刻",
       "input": "出発日時を直接指定",
       "inputUsage": "出発する日時を、日付と時刻で直接入れます。",
@@ -758,15 +761,13 @@
       "mapFeedback": "地図の誤りを報告する"
     },
     "band": {
-      "draw": "描く",
-      "drawLabel": "走りたい所を地図に描く",
+      "draw": "道指定",
+      "drawLabel": "道指定（走りたい道を地図に描く）",
       "drawUsage": "地図に、走りたい所をなぞって描きます。描いた所の近くを描いた向きに走る道を短く見積もって、ルートを作ります。描いた所を必ず通るわけではありません。",
-      "section": "走りたい所を描く",
-      "count": "{count}か所（地図で押して直す）",
       "pen": "ペン",
       "penUsage": "入れている間は、地図をなぞると線を描けます。切っている間は、地図を動かせます。1本描くと切れます。",
-      "penHint": "なぞって描く（離すと1本）",
-      "moveHint": "地図を動かして、ペンで描く",
+      "penHint": "走りたい道をなぞる（離すと1本）",
+      "moveHint": "地図を動かし、ペンで走りたい道を描く",
       "fullHint": "描けるのは{limit}本までです（1本戻すと描けます）",
       "width": "ペンの太さ: {level}",
       "widthUsage": "押すたびに、描く線の太さを細・中・太で切り替えます。太いほど、描いた所の近くの広い範囲の道を短く見積もります。川の上をなぞって両岸の道まで入れたいときは太くします。",
@@ -972,7 +973,7 @@
       "heading": "ストリートビューの向き",
       "headingUsage": "輪に沿って回すと、ストリートビューのカメラの向きが変わります。"
     },
-    "turnMark": "曲がる所: {label}",
+    "turnMark": "曲がる所: {label}{onFoot, select, true {（押して歩く道）} other {}}",
     "rideTrack": "走行ログの地図",
     "stored": {
       "theme": "地図の明暗",

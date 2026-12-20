@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { hiddenAfterToggleAll } from "@/features/map/view/legendFilters";
 import { cn } from "@/lib/cn";
@@ -98,10 +99,10 @@ export default function LegendCheckboxList({
                       />
                     )}
                     {entry.note === undefined ? (
-                      entry.label
+                      <ShortLabel label={entry.label} short={entry.shortLabel} />
                     ) : (
                       <>
-                        <span className="min-w-0 flex-1">{entry.label}</span>
+                        <ShortLabel className="min-w-0 flex-1" label={entry.label} short={entry.shortLabel} />
                         <span className="text-caption flex-none text-muted">{entry.note}</span>
                       </>
                     )}

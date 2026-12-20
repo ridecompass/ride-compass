@@ -6,7 +6,6 @@ import { API_BASE } from "./apiMocks";
 import {
   MOBILE_VIEWPORT,
   clientConfigFixture,
-  chooseShape,
   clickMap,
   doneJobFixture,
   expandMobileSheet,
@@ -166,8 +165,10 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
   const destination = translate("common.pin.destination");
   // 地図を押すと地点の小窓が開き、「目的」でそこを目的地に置く（周回なら目的地へ向かう形に替わる）。スマホ幅は板の上の
   // 見えている地図を押す。初回の案内は「はじめる」で閉じてから地図を使い（閉じずに押すと、開いた小窓を案内が覆う）、置いたら
-  // メニューから出し直して、走査する状態をほかの段階と同じ「案内を出したまま」にそろえる。
+  // メニューから出し直して、走査する状態をほかの段階と同じ「案内を出したまま」にそろえる。小窓が地点を置く操作を出すのは
+  // ルート設定を地図で効かせている間だけなので、PC 幅は生成で候補へ移った区分を、左の列の見出しを押してルート設定へ戻す。
   await page.getByRole("button", { name: translate("common.firstVisitIntro.start") }).click();
+  if (!settings) await page.getByRole("heading", { name: translate("route.settingsTabs.label"), level: 2 }).click();
   await clickVisible(page, SPLICE_PLACES.D);
   await page
     .locator(".maplibregl-popup")

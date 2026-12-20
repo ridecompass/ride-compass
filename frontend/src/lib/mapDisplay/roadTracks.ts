@@ -14,6 +14,8 @@ export const ROAD_OTHER_KEY = "other";
 export type RoadTrackRow = {
   readonly key: string;
   readonly label: string;
+  /** 見せる短い名前（区分の略名。無い行は`label`を見せる）。 */
+  readonly shortLabel?: string | null;
   readonly description?: string;
   readonly color: string;
   readonly isFallback?: boolean;
@@ -22,6 +24,10 @@ export type RoadTrackRow = {
   /** 区間の小窓で言わない区分か（言わなくても利用者が前提にしている区分）。区分の外の行は持たない。 */
   readonly assumed?: boolean;
 };
+
+function classRow({ short_label, ...rest }: RoadMapLayerView["classes"][number]): RoadTrackRow {
+  return { ...rest, shortLabel: short_label };
+}
 
 /** 区分に入らない道の行。データなしを分けない層では、区分の外の道は全部「該当しない」ことそのものなので呼び方を変える。 */
 function otherRow(layer: RoadMapLayerView): RoadTrackRow {
@@ -36,7 +42,7 @@ export function isUnclassifiedRow(row: RoadTrackRow): boolean {
 
 /** 凡例の行の並び。区分、その他（該当なし）、データなしを分ける層ではデータなし。 */
 export function roadTrackRows(layer: RoadMapLayerView): readonly RoadTrackRow[] {
-  return [...layer.classes, otherRow(layer), ...(layer.has_no_data ? [NO_DATA_LEGEND_BAND] : [])];
+  return [...layer.classes.map(classRow), otherRow(layer), ...(layer.has_no_data ? [NO_DATA_LEGEND_BAND] : [])];
 }
 
 /** 層の値`value`（区分の鍵・区分の組・「データなし」）が入る凡例の行の全部。区分の組は組の区分の行を`order`（区分の鍵を強い順に
@@ -49,7 +55,7 @@ export function roadTrackRowsOf(
   if (value === mapDisplay.road.noDataValue) return [NO_DATA_LEGEND_BAND];
   const members = value === null ? [] : valueMembers(value);
   const rows = order.flatMap((key) =>
-    members.includes(key) ? layer.classes.filter((candidate) => candidate.key === key) : [],
+    members.includes(key) ? layer.classes.filter((candidate) => candidate.key === key).map(classRow) : [],
   );
   return rows.length === 0 ? [otherRow(layer)] : rows;
 }

@@ -68,7 +68,7 @@ export function propsOf(
       onChange: vi.fn(),
       onOpenRoadTab: vi.fn(),
       levels: [],
-      allLevels: null,
+      allLevels: true,
       onLevelCheck: vi.fn(),
     },
     ...overrides,

@@ -100,7 +100,9 @@ describe("maplibre-gl の代役", () => {
     element.setAttribute("aria-label", "目印");
     const marker = new Marker({ element, draggable: true }).setLngLat([139.7, 35.7]).addTo(map as never);
 
-    expect(mapOnScreen().markers()).toEqual([{ coordinates: AT, draggable: true, element, screenRotationDeg: 0 }]);
+    expect(mapOnScreen().markers()).toEqual([
+      { coordinates: AT, draggable: true, element, screenRotationDeg: 0, offset: [0, 0] },
+    ]);
     expect(map.getContainer()).toContainElement(element);
 
     marker.remove();

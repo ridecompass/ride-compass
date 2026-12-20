@@ -236,8 +236,8 @@ importすると、その変更だけが本番へ届かなくなる**（エラー
 導いてこれを検査する。
 
 **frontendのデプロイも、masterのCIが通ったコミットを出す。** `ci.yml`の`deploy-frontend`が、
-`deploy-backend`と同じ条件で、`deploy-backend`が終わってから（結果は問わない）`deploy-frontend.yml`を呼ぶ——最後の確かめが管理画面から
-backendの口を叩くので、同じコミットで足した口はbackendが先に出ていなければ404になる。像は同じCIの実行の`frontend-image`が`frontend/Dockerfile`で本番と同じ引数で
+`deploy-backend`と同じ条件で、`deploy-backend`が終わってから（結果は問わない）`deploy-frontend.yml`を呼ぶ——最後の確かめが管理画面の読む口が
+backendにあるかを見るので、同じコミットで足した口はbackendが先に出ていなければ無いと出る。像は同じCIの実行の`frontend-image`が`frontend/Dockerfile`で本番と同じ引数で
 作り、e2eと全状態の走査がその中のアプリを試し、GitHubのコンテナの置き場（`ghcr.io/<リポジトリの持ち主>/ride-compass-frontend:<コミット>`）へ
 置いたもの——**本番に出る中身は、CIが試した中身と同じ**。呼ばれた側は作り直さず、VMにその像を置き場から取らせて入れ替える。
 
@@ -249,6 +249,8 @@ backendの口を叩くので、同じコミットで足した口はbackendが先
   （`backend/scripts/deploy_gate.py`の`--any-change`）が持つ。このワークフローは変更のパスでは振り分けず、`ci.yml`が`frontend/`の変更があるときと、master の push で deploy-frontend のジョブの定義が変わったときに呼ぶ（下の「CIの実行枠」）。
 - **入れ替えは、止めてから起こす。** 新旧が3000番を取り合うので、入れ替えの数秒はnginxが502を返す。起こしたあと、VMの中で
   `/api/version`がそのコミットになるまで待ち（上限60秒。待った秒数は毎回ジョブのログに出る）、外からも本番の宛先の`/api/version`を見る。
+  管理画面からは、本番 DB を集計しない管理 API の口の1つを取り次げるかと、管理画面が読む口がVMの backend の`/openapi.json`に
+  全部あるかを見る（集計する口は待たない。所要が本番 DB の大きさで決まるため）。
   判定・入れ替え・待ちは1つのジョブで1本ずつ走るので、後から終わった古いCIの実行が新しいコミットを上書きしない。
 - 待たずに出す手段は`deploy-frontend.yml`の手動起動（`workflow_dispatch`）で、選んだrefの先端から像を作り、判定なしで出す。
 
