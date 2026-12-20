@@ -48,6 +48,7 @@ from tests.fake_external_log import record_external_calls
 from tests.road_network_fixture import road_network as build_road_network
 from tests.tuning_fixture import TUNED, TUNING
 from tests.route_world import (
+    covered_by,
     BAD_MATERIAL, CALM, COORDINATES, CENTER, NODE_OF, NORTH_EAST, SOUTH_WEST, WAYS, Weather, at, edges_of, generator_for, road_network,
     serve_road_network,
 )
@@ -160,6 +161,12 @@ async def _lens_frame(client, hours_ahead: int) -> str:
     return key
 
 
+async def _lens_frame_at(service: TimeFrameService, moment: datetime) -> str:
+    """時刻`moment`の風を引くレンズのコマの印。"""
+    [key] = [frame.key for frame in (await service.frames()).lens if frame.start <= moment < frame.end]
+    return key
+
+
 async def test_each_axis_lens_paints_its_own_penalty_seconds_per_km_and_the_total_paints_their_sum(
         client, rough_axis_declared, road_network_root):
     """軸ごとのレンズはその軸の分だけの1kmあたりの代償の秒、総合はその和。平らな道は体力の代償が0なので、道のストレスの秒だけ。
@@ -263,6 +270,35 @@ async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_
     for broken in ({"multipliers": '{"nothing": 2}'}, {"multipliers": '{"ascent": "1..2"}'}, {"strength": 99}):
         response = await client.get(f"/api/region/lens-tiles/total/{Z}/{X}/{Y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH, **broken})
         assert response.status_code == 422, broken
+
+
+async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_by_the_same_factor(rough_axis_declared, road_network_root):
+    """ルートと地図のレンズは、同じ道で同じ倍率で予報の10mの風を乗り手の高さへ下ろす。どの候補の向かい風の秒も、走った道ごとの
+    地図のレンズの値（走った向きの値）に道の長さを掛けたものの和と同じ（違えば、ルートの線と周りの道が同じ道で違う色になる）。
+    道ごとに周りを森か水辺にして、道ごとに倍率を変える。"""
+    network = road_network(WAYS, COORDINATES, landcover_of={
+        way: covered_by("trees_percent" if way % 2 else "water_percent") for way in WAYS})
+    departure = datetime.now(JST).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate_via_waypoints(
+        at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=departure)).candidates
+    time_frames = TimeFrameService(Weather(NORTH_WIND), new_frame_cache())
+    service = LensService(Weather(NORTH_WIND), new_response_cache(), time_frames)
+    frame = await _lens_frame_at(time_frames, departure)
+    # 格子はタイルの端をまたぐので、格子のノードを含むタイルを全部取って重ねる。
+    lens: dict[str, dict[str, float]] = {}
+    for x, y in {tuple(int(v) for v in tile_position(lon, lat, Z)) for lat, lon in COORDINATES.values()}:
+        body = await service.lens_tile("headwind", Z, x, y, frame, None, ASSUMED_SPEED_KMH, CostPreference(),
+                                       current_model_settings(), _encode)
+        assert body is not None
+        lens.update(_decoded(body))
+
+    assert candidates
+    for candidate in candidates:
+        expected, edges = 0.0, edges_of(candidate)
+        for way, _, forward in edges:
+            (row,) = np.flatnonzero((network.edge_way_id == way) & network.edge_forward)
+            expected += lens[_key(way)][LENS_ALONG_LEAF if forward else LENS_AGAINST_LEAF] * float(network.distance_m[row]) / 1000
+        assert candidate.penalty.axis_seconds["headwind"] == pytest.approx(expected, abs=(0.05 + STEP) * len(edges))
 
 
 async def test_an_axis_with_a_scale_paints_bands_cut_by_its_fact_from_green_to_red(client, road_network_root):
