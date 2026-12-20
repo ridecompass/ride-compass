@@ -302,7 +302,6 @@ export default function RouteProfile({
         ))}
         <span className="absolute right-0">{axis.end}</span>
       </div>
-      {bands.length > 0 && <p className={cn("px-0.5 text-muted", textClass)}>{tp("shadeLegend")}</p>}
       {zoomed && (
         <ProfileOverview widthKm={scale.widthKm} view={scale.view} onView={setView}>
           {elevationShape(wholeXOf, "overview")}
