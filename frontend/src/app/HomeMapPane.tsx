@@ -15,8 +15,9 @@ import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overv
 import MapView from "@/features/map/MapView/MapView";
 import type { PointFocus } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import { initialAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
+import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
+import type { usePagePanels } from "./usePagePanels";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
@@ -52,8 +53,8 @@ interface HomeMapPaneProps {
   tapMode: MapTapMode;
   /** 地図に地点のピンと走りたい所の帯を出すか。 */
   routeMarksShown: boolean;
-  /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
-  selectionOwner: string | null;
+  /** ページの画面の状態（開いた小窓・Street View の矢印・走行中の黒い画面）と、それを変える操作。 */
+  panels: ReturnType<typeof usePagePanels>;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
   focusPoint: PointFocus | null;
   onFocusPoint: (focus: PointFocus) => void;
@@ -86,7 +87,7 @@ export default function HomeMapPane({
   rideArrivalClock,
   tapMode,
   routeMarksShown,
-  selectionOwner,
+  panels,
   focusPoint,
   onFocusPoint,
   isMobile,
@@ -106,15 +107,14 @@ export default function HomeMapPane({
   const { results, splice } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
   const navigating = riding.status !== "off";
-  // ほぼ黒の画面を出しているか。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。案内を終えると閉じる。
-  const [dark, setDark] = useState(false);
+  // ほぼ黒の画面を出しているか（走行中の画面）。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。
+  const dark = panels.screen.ride.dark;
+  const setDark = (on: boolean) => panels.updateRide({ dark: on });
+  const streetViewAim = panels.screen.aim;
+  const setStreetViewAim = panels.placeAim;
   const [rideNoticeHost, setRideNoticeHost] = useState<HTMLDivElement | null>(null);
-  if (!navigating && dark) setDark(false);
-  // Street View を開く地点と向きの矢印。走り出したらしまう（右の列の出すボタンは、走っていない間だけ出す）。
-  const [streetViewAim, setStreetViewAim] = useState<PlacedAim | null>(null);
   // 「負荷の色分け」が「地図に表示する情報」の横に収まらない間は、下の段へ下げる。
   const lensRowRef = useCramped<HTMLDivElement>();
-  if (navigating && streetViewAim !== null) setStreetViewAim(null);
   const selected = results.selectedCandidate;
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
@@ -190,7 +190,8 @@ export default function HomeMapPane({
         destination={conditions.destination}
         tapMode={tapMode}
         routeMarksShown={routeMarksShown}
-        selectionOwner={selectionOwner}
+        popup={panels.screen.popup}
+        onPopupChange={panels.openPopup}
         onSpotPlace={onSpotPlace}
         spotState={spotState}
         onOriginMove={(point) => {
@@ -306,8 +307,8 @@ export default function HomeMapPane({
               aiming={streetViewAim !== null}
               disabled={viewport === null}
               onToggle={() =>
-                setStreetViewAim((shown) =>
-                  shown !== null || viewport === null
+                setStreetViewAim(
+                  streetViewAim !== null || viewport === null
                     ? null
                     : initialAim(viewport, (selected?.geometry.coordinates as [number, number][] | undefined) ?? null),
                 )
@@ -316,6 +317,8 @@ export default function HomeMapPane({
           </>
         )}
         <RideModeButton
+          // 走り出す・止めるたびに作り直す（知らせを閉じたか・選びを出しているかは1回の走りの中だけ）。
+          key={navigating ? "riding" : "off"}
           status={riding.status}
           error={riding.error}
           onDismissError={riding.dismissError}

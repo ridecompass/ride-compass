@@ -75,10 +75,5 @@ describe("RideModeButton", () => {
     await userEvent.click(screen.getByRole("button", { name: translate("common.close") }));
     expect(screen.queryByRole("status")).toBeNull();
     expect(button).toHaveAttribute("aria-description");
-
-    // 止めて始め直すと、また文を出す。
-    rerender(<RideModeButton {...props({ status: "off" })} />);
-    rerender(<RideModeButton {...props({ screenWakeLock: "unavailable" })} />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 });

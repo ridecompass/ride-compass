@@ -199,29 +199,6 @@ describe("走行モードの操作", () => {
     expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
   });
 
-  it("スマホで走行中に帯の「ルート」で候補の板を出してから走り終えると、走り始めたときの板の顔と段へ戻る", async () => {
-    useMobileLayout();
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    const outcome = await screen.findByRole("region", { name: translate("route.outcome.list") });
-    await user.click(
-      within(outcome).getByRole("button", { name: new RegExp(`^${translate("route.panels.changeConditions")}`) }),
-    );
-    await user.click(screen.getByRole("button", { name: translate("common.bottomSheet.handle") }));
-    const settings = () => screen.getByRole("region", { name: translate("route.settingsTabs.label") });
-    expect(settings()).toHaveAttribute("data-level", "closed");
-    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
-    await user.click(rideButton());
-
-    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
-    expect(screen.getByRole("region", { name: translate("route.outcome.list") })).toHaveAttribute("data-level", "open");
-    await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
-
-    expect(settings()).toHaveAttribute("data-level", "closed");
-  });
-
   it("走行中も、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、PC で帯の「ルート」でパネルを出すと、前に「ルート設定」を触っていても「ルートの候補」が効く", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);

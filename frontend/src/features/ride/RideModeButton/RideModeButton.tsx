@@ -51,9 +51,6 @@ export default function RideModeButton({
   const t = useTranslations();
   const [wakeNoticeClosed, setWakeNoticeClosed] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  // 止めたら、次に始めたときにまた知らせる。
-  if (status === "off" && wakeNoticeClosed) setWakeNoticeClosed(false);
-  if (status === "off" && choosing) setChoosing(false);
   const wakeLockUnavailable = screenWakeLock === "unavailable";
   const resting = status === "resting";
   const choose = (action: () => void) => () => {

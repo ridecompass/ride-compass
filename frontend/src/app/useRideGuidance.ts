@@ -18,8 +18,11 @@ export function useRideGuidance({
   riding,
   results,
   appliedConditions,
+  voiceOn,
 }: {
   riding: ReturnType<typeof useRideMode>;
+  /** 音声案内を入れているか（走行中の画面が持ち、走り出すたびに切から）と、それを変える手続き。 */
+  voiceOn: { on: boolean; onChange: (on: boolean) => void };
   results: RouteResults;
   /** 表示中の候補を作った生成で backend が実際に使った条件（読み込み直して戻した候補には無く、null）。 */
   appliedConditions: GenerationConditions | null;
@@ -63,7 +66,7 @@ export function useRideGuidance({
     turn === null || track === null
       ? null
       : { ...turn, shape: turnShape(track, turn.alongKm, turn.otherRoadBearingsDeg) };
-  const voice = useTurnVoice(navigating, upcomingTurn, progress.offRoute);
+  const voice = useTurnVoice(navigating, upcomingTurn, progress.offRoute, voiceOn);
   return {
     progress,
     upcomingTurn,

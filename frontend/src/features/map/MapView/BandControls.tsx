@@ -213,11 +213,14 @@ export function useBandEditing(
   mapRef: RefObject<MapLibreMap | null>,
   { bands, drawing, onDrawn, onUndo, onClear, onFinish, onReverse, onRemove }: BandEditing,
 ): { onBandSelect: (index: number | null) => void; selectedBand: number | null; pen: boolean; controls: ReactNode } {
-  const [selectedBand, setSelectedBand] = useState<number | null>(null);
+  const [chosenBand, setSelectedBand] = useState<number | null>(null);
   const [pen, setPen] = useState(false);
-  if (!drawing && pen) setPen(false);
-  // 消えた帯と、ペンを入れた間（なぞる間に札を残さない）は選びを外す。
-  if (selectedBand !== null && (selectedBand >= bands.length || pen)) setSelectedBand(null);
+  // 帯を減らす・ペンを入れる（なぞる間に札を残さない）操作は選びを外す。並びに無い番号は選んでいない。
+  const selectedBand = chosenBand !== null && chosenBand < bands.length ? chosenBand : null;
+  const release = (action: () => void) => () => {
+    setSelectedBand(null);
+    action();
+  };
   const penWidth = usePenWidth();
   useBandDrawing(mapRef, drawing && pen, penWidth.width.px, (band) => {
     onDrawn(band);
@@ -240,17 +243,20 @@ export function useBandEditing(
       {card}
       <BandDrawingControls
         pen={pen}
-        onPenChange={setPen}
+        onPenChange={(next) => {
+          if (next) setSelectedBand(null);
+          setPen(next);
+        }}
         penWidth={penWidth.width}
         onPenWidthNext={penWidth.next}
         limit={routeGenerateConfig.max_map_marks}
         count={bands.length}
-        onUndo={onUndo}
-        onClear={onClear}
-        onFinish={() => {
-          setSelectedBand(null);
+        onUndo={release(onUndo)}
+        onClear={release(onClear)}
+        onFinish={release(() => {
+          setPen(false);
           onFinish();
-        }}
+        })}
       />
     </>
   ) : (
