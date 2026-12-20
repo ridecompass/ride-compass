@@ -21,6 +21,11 @@ import { routeStretches } from "@/lib/routeDistance";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
+import {
+  CandidateSortMenu,
+  CandidateSortToggle,
+  sortUiVariant,
+} from "@/features/route/RouteOutcome/CandidateSortControl";
 import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
@@ -136,6 +141,14 @@ export default function RouteOutcome({
       <div className="flex flex-col gap-2">
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
             板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
+        {results.generated.length > 1 &&
+          (sortUiVariant() === "a" ? (
+            <CandidateSortToggle sort={results.sort} onSort={results.setSort} />
+          ) : sortUiVariant() === "b" ? (
+            <div className="-my-1 flex">
+              <CandidateSortMenu sort={results.sort} onSort={results.setSort} />
+            </div>
+          ) : null)}
         <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
           {entries.map(({ route, group, name }, index) => {
             // 名前の列の印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。最速は backend が付けた

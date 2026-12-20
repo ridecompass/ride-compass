@@ -5,6 +5,7 @@ import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
 import type { ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import { CandidateSortMenu, sortUiVariant } from "@/features/route/RouteOutcome/CandidateSortControl";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions, { ClearRoutesButton } from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
@@ -73,6 +74,9 @@ export function outcomeParts({ route, conditions, profileLayers, mapTheme, lens,
     ),
     actions: results.hasRoutes ? (
       <>
+        {sortUiVariant() === "c" && results.generated.length > 1 && !splice.panel && (
+          <CandidateSortMenu sort={results.sort} onSort={results.setSort} />
+        )}
         {!isMobile && clear}
         {headerRide}
         <RouteOutcomeHeaderActions planner={route} />

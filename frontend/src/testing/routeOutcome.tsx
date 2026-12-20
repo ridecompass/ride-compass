@@ -42,6 +42,8 @@ export function resultsOf(
     generated,
     edits,
     entries,
+    sort: "recommended",
+    setSort: vi.fn(),
     nameOf: (routeId) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,

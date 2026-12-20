@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
-import { routeListEntries } from "@/features/route/routeTabLabel";
+import { routeListEntries, type CandidateSort } from "@/features/route/routeTabLabel";
 
 const NO_SELECTION = { routeId: null, reused: false };
 
@@ -43,6 +43,8 @@ export function useRouteResults() {
   // 区間を選んでも地図は動かさず、寄せるのは頼まれたときだけ。
   const [segmentFocus, setSegmentFocus] = useState<object | null>(null);
   const [segmentOutsideMap, setSegmentOutsideMap] = useState(false);
+  // 生成した候補の並べ方。生成し直すとおすすめの順へ戻す。
+  const [sort, setSort] = useState<CandidateSort>("recommended");
   const segmentOnMap = useMemo(
     () => ({ outside: segmentOutsideMap, onShow: () => setSegmentFocus({}) }),
     [segmentOutsideMap],
@@ -51,6 +53,7 @@ export function useRouteResults() {
   /** 生成の結果で一覧を入れ替える。最初に選ぶのは受け取った並びの先頭（探索の考え方でいちばん良い候補。最速の印の1本とは限らない）。 */
   const replaceWithGenerated = useCallback((generated: RouteCandidate[]) => {
     setGenerated(generated);
+    setSort("recommended");
     setEdits([]);
     nextEditNumber.current = 1;
     setSelection({ routeId: generated[0]?.id ?? null, reused: false });
@@ -100,7 +103,7 @@ export function useRouteResults() {
   const selectReused = useCallback((routeId: string) => selectAndFocus(routeId, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
-  const entries = useMemo(() => routeListEntries(generated, edits), [generated, edits]);
+  const entries = useMemo(() => routeListEntries(generated, edits, sort), [generated, edits, sort]);
   const nameOf = useCallback(
     (routeId: string) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     [entries],
@@ -120,6 +123,9 @@ export function useRouteResults() {
     edits,
     /** 一覧の並び・群・名前（`routeListEntries`）。 */
     entries,
+    /** 生成した候補の並べ方と、変える手続き。 */
+    sort,
+    setSort,
     /** そのルートを指す名前。カード・地図の札・「元のルートとの違い」が同じ名前を出す。 */
     nameOf,
     selectedRouteId,
