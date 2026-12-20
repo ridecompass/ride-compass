@@ -41,16 +41,10 @@ interface RoadInspectorPopupProps {
 
 const hintClass = cn(textVariants({ variant: "hint" }), "m-0");
 
-// 地図の道をクリックしたときの中身。答えるのは「この道自体はどんな道か」——走る向きも時刻も決まる前に開くので、ルートの区間の小窓から
-// ルートで決まるもの（到着予定・負荷・走る向き）を除いた、道の事実だけを同じ形で見せる。開いたら事実と OSM のタグを取りに行く。
-export default function RoadInspectorPopup({ properties, tracks, section }: RoadInspectorPopupProps) {
-  const t = useTranslations("map.roadInspector");
-  const tCommon = useTranslations("common");
-  const name = roadDisplayName(properties);
-  const facts = roadFactRows(properties);
-  const featureKey = roadFeatureKey(properties);
-  const wayId = roadWayId(properties);
-  const inspector = useQuery(
+/** 押した道`properties`の事実と OSM のタグ（道が無ければ取らない）。道の小窓の中身と、規制の番号の印を出す地図が同じ問い合わせを読む。 */
+export function useRoadInspection(properties: RoadAtProperties | null) {
+  const featureKey = properties === null ? null : roadFeatureKey(properties);
+  return useQuery(
     {
       queryKey: ["road-inspector", featureKey],
       queryFn: async () => {
@@ -64,6 +58,18 @@ export default function RoadInspectorPopup({ properties, tracks, section }: Road
     },
     getQueryClient(),
   );
+}
+
+// 地図の道をクリックしたときの中身。答えるのは「この道自体はどんな道か」——走る向きも時刻も決まる前に開くので、ルートの区間の小窓から
+// ルートで決まるもの（到着予定・負荷・走る向き）を除いた、道の事実だけを同じ形で見せる。開いたら事実と OSM のタグを取りに行く。
+export default function RoadInspectorPopup({ properties, tracks, section }: RoadInspectorPopupProps) {
+  const t = useTranslations("map.roadInspector");
+  const tCommon = useTranslations("common");
+  const name = roadDisplayName(properties);
+  const facts = roadFactRows(properties);
+  const featureKey = roadFeatureKey(properties);
+  const wayId = roadWayId(properties);
+  const inspector = useRoadInspection(properties);
   const result: RoadInspection | null = inspector.data ?? null;
   const lead = (
     <>

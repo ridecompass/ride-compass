@@ -1,14 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import {
-  popupBesideLine,
-  popupInsideVisible,
-  popupReveal,
-  watchMarks,
-  type MarksWatch,
-  type ScreenBox,
-} from "./popupPlacement";
+import { popupBesideLine, popupInsideVisible, type ScreenBox } from "./popupPlacement";
 
 const VISIBLE: ScreenBox = { left: 0, top: 50, right: 400, bottom: 600 };
 /** 地図の枠の内側。見えている所と同じ幅（重ねた部品が横に無い地図）。 */
@@ -79,80 +72,5 @@ describe("popupBesideLine", () => {
     { what: "下にも上にも収まらなければ選ばない", top: 300, bottom: 400, height: 243, expected: null },
   ])("$what", ({ top, bottom, height, expected }) => {
     expect(popupBesideLine(lineFrom(top, bottom), height, VISIBLE, 8)).toEqual(expected);
-  });
-});
-
-describe("watchMarks", () => {
-  // 印は配列の参照で見分ける（タブは区間ごとに新しい配列を渡す）。
-  const marksA = [{}];
-  const marksB = [{}];
-  const watchOf = (seen: readonly unknown[] | null, awaitingOf: string | null = null): MarksWatch<string> => ({
-    seen,
-    awaitingOf,
-  });
-
-  it.each([
-    {
-      what: "タブを開いて印が出たら、印が出たとする",
-      watch: watchOf(null),
-      input: { drawn: true, justOpened: false, segment: "A", shown: marksA },
-      expected: { watch: watchOf(marksA), awaiting: false, arrived: true },
-    },
-    {
-      what: "タブを開いたまま区間を押した直後は、出ている印が前の区間のものでありうるので待つ",
-      watch: watchOf(marksA),
-      input: { drawn: true, justOpened: true, segment: "B", shown: marksA },
-      expected: { watch: watchOf(marksA, "B"), awaiting: true, arrived: false },
-    },
-    {
-      what: "待っていた区間の印が届いたら、印が出たとする",
-      watch: watchOf(marksA, "B"),
-      input: { drawn: true, justOpened: false, segment: "B", shown: marksB },
-      expected: { watch: watchOf(marksB), awaiting: false, arrived: true },
-    },
-    {
-      what: "タブを開いたままグラフでなぞって印が替わっても、印は出ない",
-      watch: watchOf(marksA),
-      input: { drawn: true, justOpened: false, segment: "B", shown: marksB },
-      expected: { watch: watchOf(marksB), awaiting: false, arrived: false },
-    },
-  ])("$what", ({ watch, input, expected }) => {
-    expect(watchMarks(watch, input)).toEqual(expected);
-  });
-});
-
-describe("popupReveal", () => {
-  const quiet = {
-    justOpened: false,
-    awaiting: false,
-    marksArrived: false,
-    markHidden: false,
-    fitsLine: true,
-    fitsShape: true,
-  };
-
-  it.each([
-    {
-      what: "開いた直後に入らなければ、線と印へ寄せる",
-      input: { ...quiet, justOpened: true, fitsLine: false },
-      expected: "line",
-    },
-    {
-      what: "押した直後に印を待つ間は、線だけで入るかを決める",
-      input: { ...quiet, justOpened: true, awaiting: true, fitsLine: false, fitsShape: false },
-      expected: "shape",
-    },
-    {
-      what: "印が出て見えていなければ、線と印へ寄せる",
-      input: { ...quiet, marksArrived: true, markHidden: true },
-      expected: "line",
-    },
-    {
-      what: "開いた直後でも印が出たのでもなければ、寄せない（利用者が動かした地図を戻さない）",
-      input: { ...quiet, fitsLine: false, markHidden: true },
-      expected: null,
-    },
-  ])("$what", ({ input, expected }) => {
-    expect(popupReveal(input)).toBe(expected);
   });
 });
