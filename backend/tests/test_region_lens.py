@@ -289,9 +289,16 @@ async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_b
         at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=departure)).candidates
     time_frames = TimeFrameService(Weather(NORTH_WIND), new_frame_cache())
     service = LensService(Weather(NORTH_WIND), new_response_cache(), time_frames)
-    lens = await _materials(service, "headwind", await _lens_frame_at(time_frames, departure))
+    frame = await _lens_frame_at(time_frames, departure)
+    # 格子はタイルの端をまたぐので、格子のノードを含むタイルを全部取って重ねる。
+    lens: dict[str, dict[str, float]] = {}
+    for x, y in {tuple(int(v) for v in tile_position(lon, lat, Z)) for lat, lon in COORDINATES.values()}:
+        body = await service.lens_tile("headwind", Z, x, y, frame, None, ASSUMED_SPEED_KMH, CostPreference(),
+                                       current_model_settings(), _encode)
+        assert body is not None
+        lens.update(_decoded(body))
 
-    assert candidates and lens is not None
+    assert candidates
     for candidate in candidates:
         expected, edges = 0.0, edges_of(candidate)
         for way, _, forward in edges:

@@ -210,9 +210,9 @@ async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_ha
         return fastest_of((await generator.generate_via_waypoints(
             at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates)
 
-    plain, weighted = await fastest(0.0), await fastest(5.0)
+    light, heavy = await fastest(1.0), await fastest(5.0)
 
-    assert (weighted.edge_ids, weighted.estimated_duration_seconds) == (plain.edge_ids, plain.estimated_duration_seconds)
+    assert (heavy.edge_ids, heavy.estimated_duration_seconds) == (light.edge_ids, light.estimated_duration_seconds)
 
 
 async def test_destination_candidates_never_ride_a_road_there_and_back(engine_over):

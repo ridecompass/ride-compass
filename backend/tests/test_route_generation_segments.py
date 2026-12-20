@@ -304,8 +304,8 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
 ):
     """候補の費用（並べ方の値）は、所要時間と、軸ごとの代償の秒と、好む道で下げた秒と、なるべく避ける道で上乗せした秒の和に
     なる。合わないと、画面の内訳を見ても候補がなぜその順に並んだのかが分からない。区間（ビン）の内訳を足すと候補の内訳になり、
-    好む区分だけの区間は秒を下げ、避ける区分だけの区間は秒を上乗せし、どちらも通らない区間は0。道100だけが振動の材料を持ってなるべく避け、
-    道101を好む。"""
+    好む区分だけの区間は秒を下げ、避ける区分だけの区間は秒を上乗せし、どちらも通らない区間は0。東西の一本道で、道1は振動の材料を持って
+    なるべく避け、道2を好み、道3はどちらでもない（一本道なので、どの候補も3本とも走る）。"""
     definitions = road_classes(
         {
             "kind": classification({"local": [fact_is(HIGHWAY, "residential")]}),
@@ -320,18 +320,20 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
         rolling_resistance_classes={"kind": {"local": BASE_CRR_ID}},
     )
     with replaced_road_classes(definitions), cost_axes_declared(cost_axes(BAD_MATERIAL)):
+        corridor = road_network({1: (1, 2), 2: (2, 3), 3: (3, 4)},
+                                {node: (BASE_LAT, BASE_LON + (node - 1) * LON_STEP) for node in range(1, 5)},
+                                bad_ways={1}, stop_density_of={2: 3.0}, tunnel_ways={2})
         candidates = (await (await engine_over(
-            grid_network(bad_ways={100}, stop_density_of={101: 3.0}, tunnel_ways={101}),
-            road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
-        )).generate_via_waypoints(at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+            corridor, road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
+        )).generate_via_waypoints(node_point(corridor, 1), [], destination=node_point(corridor, 4), max_routes=3,
+                                  start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
         penalty = candidate.penalty
         assert penalty is not None
         assert set(penalty.axis_seconds) == {*EFFORT_AXES, BAD_AXIS}
-        assert candidate.estimated_duration_seconds + sum(penalty.axis_seconds.values()) + penalty.preferred_seconds \
-            + penalty.avoided_seconds + penalty.turn_penalty_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
+        assert candidate.estimated_duration_seconds + penalty.total_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
         for part in ("preferred_seconds", "avoided_seconds"):
             segments_sum = sum(getattr(segment.penalty, part) for segment in candidate.segments)
             assert segments_sum == pytest.approx(getattr(penalty, part), abs=0.5)
