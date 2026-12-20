@@ -17,6 +17,7 @@ import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
+import { routeStretches } from "@/lib/routeDistance";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
 import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
@@ -204,7 +205,8 @@ function RouteOutcomeDetail({
   // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
   const origin = selectedEdit?.origin;
   // 道のりのグラフの横軸の右端は一番長い候補。候補どうしで同じ物差しにし、面積（負荷）を見比べられるようにする。
-  const longest = routes.reduce((a, b) => (b.distance_km > a.distance_km ? b : a), selectedRoute);
+  // 長さは道のりのグラフが選んだルートを測るのと同じ区間の点ごとの道のりで取り、丸めた`distance_km`の差で一番長い候補に終わりの印を出さない。
+  const longestKm = Math.max(0, ...routes.map((route) => routeStretches(route.segments).at(-1)?.endKm ?? 0));
   // 1回の生成の候補は全部が周回か全部が目的地までで、組み合わせたルートも元の形のまま終わる。
   const endRole = routes.some((route) => route.kind === "destination") ? "destination" : "origin";
   return (
@@ -224,7 +226,7 @@ function RouteOutcomeDetail({
           elevationGainM={selectedRoute.elevation_gain_m}
           lens={lens}
           mapTheme={mapTheme}
-          longest={{ segments: longest.segments, endRole }}
+          longest={{ km: longestKm, endRole }}
           waypointKms={selectedRoute.waypoint_distances_km}
           arrivalClock={routeClock(selectedRoute)}
           selected={selectedRouteSegment}
