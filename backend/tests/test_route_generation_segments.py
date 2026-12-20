@@ -17,7 +17,6 @@ import pytest
 from app.domain.cost_axes import EFFORT_AXES
 from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
-from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.road_network import RoadNetwork
@@ -26,6 +25,7 @@ from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from tests.route_world import (
+    covered_by,
     BAD_MATERIAL,
     BASE_LAT,
     BASE_LON,
@@ -231,8 +231,7 @@ async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_rou
     south, north = (BASE_LAT, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON)
 
     async def ride_north(cover: str):
-        landcover = {cls.percent_field: 100.0 if cls.percent_field == cover else 0.0 for cls in LANDCOVER_CLASSES}
-        network = road_network({1: (1, 2)}, {1: south, 2: north}, landcover_of={1: landcover})
+        network = road_network({1: (1, 2)}, {1: south, 2: north}, landcover_of={1: covered_by(cover)})
         (candidate, *_) = (await (await engine_over(network, wind=wind)).generate_via_waypoints(
             Coordinates(latitude=south[0], longitude=south[1]), [],
             destination=Coordinates(latitude=north[0], longitude=north[1]), max_routes=1, start_time=DEPARTURE)).candidates
@@ -275,8 +274,7 @@ async def test_each_segment_carries_the_road_classes_of_the_roads_it_rides(engin
 
 
 #: どの道も土地被覆の割合を持つ（試験の道路網の既定は持たない）。
-_COVERED = {way: {c.percent_field: 100.0 if c.percent_field == "built_percent" else 0.0 for c in LANDCOVER_CLASSES}
-            for way in WAYS}
+_COVERED = {way: covered_by("built_percent") for way in WAYS}
 
 
 @pytest.mark.parametrize("missing", [
@@ -337,14 +335,16 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
         for part in ("preferred_seconds", "avoided_seconds"):
             segments_sum = sum(getattr(segment.penalty, part) for segment in candidate.segments)
             assert segments_sum == pytest.approx(getattr(penalty, part), abs=0.5)
-        for segment in candidate.segments:
-            for layer, part, sign in (("tunnel", "preferred_seconds", -1), ("bad", "avoided_seconds", 1)):
-                values = {s.value for s in segment.road_classes[layer]}
-                seconds = getattr(segment.penalty, part)
-                if values == {"yes"}:
-                    assert seconds * sign > 0
-                elif "yes" not in values:
-                    assert seconds == 0
+    segments = [segment for candidate in candidates for segment in candidate.segments]
+    for layer, part, sign in (("tunnel", "preferred_seconds", -1), ("bad", "avoided_seconds", 1)):
+        only_yes = [s for s in segments if {c.value for c in s.road_classes[layer]} == {"yes"}]
+        without_yes = [s for s in segments if "yes" not in {c.value for c in s.road_classes[layer]}]
+        assert only_yes, layer
+        assert without_yes, layer
+        for segment in only_yes:
+            assert getattr(segment.penalty, part) * sign > 0
+        for segment in without_yes:
+            assert getattr(segment.penalty, part) == 0
 
 
 async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_the_duration_or_the_penalty_per_km(

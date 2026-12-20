@@ -27,7 +27,6 @@ from app.domain.route_request import ASSUMED_SPEED_KMH
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
 from app.domain.gradient import ROAD_BEARING_LEAF
 from app.domain.lens_total import LENS_VALUE_DECIMALS
-from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.lens_values import LENS_AGAINST_LEAF, LENS_ALONG_LEAF
 from app.domain.road_features import feature_key_of
 from app.domain.traffic import stop_count_material_ids
@@ -49,6 +48,7 @@ from tests.fake_external_log import record_external_calls
 from tests.road_network_fixture import road_network as build_road_network
 from tests.tuning_fixture import TUNED, TUNING
 from tests.route_world import (
+    covered_by,
     BAD_MATERIAL, CALM, COORDINATES, CENTER, NODE_OF, NORTH_EAST, SOUTH_WEST, WAYS, Weather, at, edges_of, generator_for, road_network,
     serve_road_network,
 )
@@ -282,11 +282,8 @@ async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_b
     """ルートと地図のレンズは、同じ道で同じ倍率で予報の10mの風を乗り手の高さへ下ろす。どの候補の向かい風の秒も、走った道ごとの
     地図のレンズの値（走った向きの値）に道の長さを掛けたものの和と同じ（違えば、ルートの線と周りの道が同じ道で違う色になる）。
     道ごとに周りを森か水辺にして、道ごとに倍率を変える。"""
-    def cover(field: str) -> dict[str, float]:
-        return {cls.percent_field: 100.0 if cls.percent_field == field else 0.0 for cls in LANDCOVER_CLASSES}
-
     network = road_network(WAYS, COORDINATES, landcover_of={
-        way: cover("trees_percent" if way % 2 else "water_percent") for way in WAYS})
+        way: covered_by("trees_percent" if way % 2 else "water_percent") for way in WAYS})
     departure = datetime.now(JST).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate_via_waypoints(
         at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=departure)).candidates
