@@ -21,6 +21,7 @@ import { pointMembers } from "@/lib/mapDisplay/pointLayers";
 import { projectOnEdge, type EdgeProjection } from "@/lib/localPlane";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import { MapGestures, type MapGestureAction } from "@/features/map/MapView/mapGestures";
+import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import { openableFeatureAmong, pointsAmong, type MapTapMode } from "@/features/map/MapView/mapTapHits";
 
 /** 押した所から道を拾う幅（画素）。指の幅ほどずれても、その道を押したとみなす。 */
@@ -79,10 +80,6 @@ function nearestPointOnLineString(
 /** 押した所（緯度経度と、地図の左上からの画素）。マウスの出来事も指の出来事も持つ。 */
 type PointedAt = Pick<MapMouseEvent, "lngLat" | "point">;
 
-/** 何も無い所のタップを受けるまで待つ時間（ms）。この間に利用者の操作で地図が動き出したら（MapLibre のダブルタップ・ダブルクリックの
- * 拡大）、受けない。MapLibre がダブルタップとみなす間（タップを数える部品の`MAX_TAP_INTERVAL`。公開の設定ではない）と同じ長さ。 */
-export const TAP_CONFIRM_MS = 500;
-
 /** 地図を押す・なぞる操作を結ぶ。状態は押した瞬間に`current`から読む。外すときは返した関数を呼ぶ。
  *
  * 地図に触れた操作がタップか長押しか地図を動かす操作かは`features/map/MapView/mapGestures.ts: MapGestures`が決め、ここは地図の
@@ -91,26 +88,23 @@ export const TAP_CONFIRM_MS = 500;
  * と、利用者の操作かを示す`originalEvent`）。 */
 export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTapState }, popups: MapPopupControls) {
   const gestures = new MapGestures();
-  /** 受けるのを待っている何も無い所のタップ。 */
-  const waitingTaps = new Set<ReturnType<typeof setTimeout>>();
-  function cancelWaitingTaps() {
-    for (const timer of waitingTaps) clearTimeout(timer);
-    waitingTaps.clear();
+  /** 受けるのを待っているタップ。 */
+  let waitingTap: ReturnType<typeof setTimeout> | undefined;
+  function cancelWaitingTap() {
+    clearTimeout(waitingTap);
   }
 
   // 部品が返したことをする。タップですることは押した瞬間に決める。
   function act(action: MapGestureAction | null, e: PointedAt, tap?: () => void) {
     if (action === null || latest.current.tapsLocked) return;
+    // 確かめを待っている押しは、次の押しで捨てる（後の押しだけを受け、先の押しで後に開いた小窓を閉じない）。
+    cancelWaitingTap();
     if (action === "longPress") {
       if (latest.current.tapMode !== "band") handleLongPress(e);
     } else if (action === "tap") {
       handleTap(tap);
     } else {
-      const timer = setTimeout(() => {
-        waitingTaps.delete(timer);
-        handleTap(tap);
-      }, TAP_CONFIRM_MS);
-      waitingTaps.add(timer);
+      waitingTap = setTimeout(() => handleTap(tap), TAP_CONFIRM_MS);
     }
   }
 
@@ -139,7 +133,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     map.on("contextmenu", (e) => act(gestures.handle({ type: "contextmenu" }), e)),
     map.on("movestart", (e) => {
       const byUser = e.originalEvent !== undefined;
-      if (byUser) cancelWaitingTaps();
+      if (byUser) cancelWaitingTap();
       gestures.handle({ type: "movestart", byUser });
     }),
     map.on("moveend", () => gestures.handle({ type: "moveend" })),
@@ -284,7 +278,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
 
   subscriptions.push(map.on("mousemove", handleMouseMove));
   return () => {
-    cancelWaitingTaps();
+    cancelWaitingTap();
     for (const subscription of subscriptions) subscription.unsubscribe();
   };
 }
