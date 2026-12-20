@@ -6,6 +6,7 @@
 - どの経路を選ぶか（費用の効き・一方通行・周回・経由地と目的地の扱い） → `test_route_generation_behavior.py`
 """
 
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -20,7 +21,7 @@ from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.road_network import RoadNetwork
-from app.domain.route import Coordinates
+from app.domain.route import COST_SECONDS_DECIMALS, Coordinates
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
@@ -114,6 +115,28 @@ async def test_turns_are_listed_where_the_route_changes_direction_at_a_branch(en
         ]
         for (_, _, km), (_, _, along_km) in zip(turns, expected):
             assert km == pytest.approx(along_km, abs=0.02)
+
+
+async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the_segments_add_up_to_the_route(engine_over):
+    """曲がる所の漕ぎ出しの秒は、曲がる所を含む区間（ビン）の軸の秒と1kmあたりの値に入り、区間の軸の秒を足すと候補の内訳の軸の秒に
+    なる。区間に入らないと、区間を塗るグラフの帯と地図のルートの線が候補の合計と合わず、曲がる所の多い道の負荷が出ない。格子の道は
+    停止要因を持たないので、停止の軸の秒は漕ぎ出しの分だけになる。"""
+    candidates = (await (await engine_over(grid_network())).generate_via_waypoints(
+        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+
+    turned = [candidate for candidate in candidates if candidate.turns]
+    assert turned
+    for candidate in turned:
+        starts_km = [segment.point_distances_m[0] / 1000 for segment in candidate.segments]
+        turn_bins = {bisect_right(starts_km, turn.distance_km + 1e-6) - 1 for turn in candidate.turns}
+        assert {index for index, segment in enumerate(candidate.segments)
+                if segment.penalty.axis_seconds["stopping"] > 0} == turn_bins
+        assert all(candidate.segments[index].lens_seconds_per_km["stopping"] > 0 for index in turn_bins)
+        # 区間の秒は区間ごとに丸めて配るので、和は区間の数だけ丸めの分ずれうる。
+        rounding = len(candidate.segments) * 0.5 * 10 ** -COST_SECONDS_DECIMALS
+        for axis_id, seconds in candidate.penalty.axis_seconds.items():
+            assert sum(segment.penalty.axis_seconds[axis_id] for segment in candidate.segments) == pytest.approx(
+                seconds, abs=rounding), axis_id
 
 
 @pytest.mark.parametrize("oneway_ways", [(), (3,)], ids=["two_way", "one_way_from_the_west"])

@@ -63,9 +63,8 @@ class PenaltyBreakdown(StrictModel):
     """代償の秒の内訳（費目の帳簿の式、`domain/ledger_costs.py`）。所要時間・軸ごとの代償・避け方の倍率が増減した秒・曲がる所の罰の
     秒の和が費用になる。
 
-    区間（ルートの線の一片）の内訳は通った道の分で、地図のレンズと同じ量。候補の内訳はルート全体の損で、区間の和に、通る道筋で
-    決まる曲がる所の漕ぎ出しを、その費目（慣性）を持つ軸の秒として足し、曲がる所の罰を足したもの。軸の名前と帳簿は
-    `GET /api/cost-axes`が持つ。
+    区間（ルートの線の一片）の内訳は通った道の分に、区間で曲がる所の漕ぎ出しを、その費目（慣性）を持つ軸の秒として足したもの。
+    候補の内訳はルート全体の損で、区間の和に曲がる所の罰を足したもの。軸の名前と帳簿は`GET /api/cost-axes`が持つ。
     """
 
     # 軸id→代償の秒（つまみ×倍率を掛けたもの）。数える軸だけを持ち（無効の軸は無い）、秒が0の軸も0として持つ。
@@ -104,9 +103,9 @@ def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) ->
 
 
 def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> dict[str, float] | None:
-    """区間の、地図のレンズと同じ量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
+    """区間の、地図のレンズと同じ物差しの量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
     長さ（m）から求めて1回だけ丸める（丸めた秒と距離から求めると、短い区間ほどずれる）。避け方の秒は軸の値ではないので
-    入れない（ルートの線と周りの道を同じ量で塗る）。長さが0ならNone。"""
+    入れない。長さが0ならNone。"""
     if not length_m > 0:
         return None
     per_km = lens_values_with_total(
@@ -226,7 +225,7 @@ class RouteSegmentDetail(SectionFacts):
     estimated_arrival_time: str | None = None
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
-    # 区間の、地図のレンズと同じ量（`lens_seconds_per_km`）。ルートの線は地図のレンズと同じ段でこれを塗る。
+    # 区間の、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。区間の遷移の漕ぎ出しも入る）。ルートの線は地図のレンズと同じ段でこれを塗る。
     lens_seconds_per_km: dict[str, float] | None
     # 避け方の倍率が所要時間から足し引きした道を、倍率を決めた行ごとに（区間の中で最初に通る順）。秒の和は`penalty`の
     # `preferred_seconds`と`avoided_seconds`の和。地図のルートの両脇の線の理由として、区間の小窓が出す。

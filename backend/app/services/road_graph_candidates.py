@@ -22,7 +22,6 @@ from app.domain.road_network import elevation_attribute, reference_notes_along
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
     COST_SECONDS_DECIMALS,
-    PenaltyBreakdown,
     merge_penalty_breakdowns,
     penalty_seconds_per_km,
     EdgeFacts,
@@ -134,7 +133,7 @@ class _Traced:
     rows: list[int]
     # 経路の遷移の位置（`TurnExpandedStructure.entries_along`）。時刻の待ちと案内する曲がりが読む。
     entries: list[int | None]
-    # 遷移ごとの曲がる所の漕ぎ出しの回数（`entries`と同じ並び）。費用と、候補の内訳の軸の秒・止まる回数が読む。
+    # 遷移ごとの曲がる所の漕ぎ出しの回数（`entries`と同じ並び）。費用と、区間の軸の秒が読む。
     turn_kickoffs: list[float]
     # 曲がる所の罰（`domain/turn_structure.py: PENALTY_TURNS`）の秒の和。費用に入り所要時間に入らないので、候補の内訳の
     # 罰の欄が読む。
@@ -271,15 +270,11 @@ def _build_candidate(
         attribute.elevation_gain_m if (attribute := elevation_by_edge.get(edge.edge_id)) is not None else np.nan
         for edge in edges_in_path]))
     turns = _route_turns(context.turn_structure, orientation, along_km, context.composer.on_foot)
-    turn_kickoffs = float(sum(orientation.turn_kickoffs))
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
-    # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。区間は通った道の分なので、通る道筋で
-    # 決まる曲がる所の漕ぎ出しを、その費目を持つ軸の秒として足し、曲がる所の罰を罰の欄に入れる。
-    turn_kickoff = PenaltyBreakdown.model_construct(
-        axis_seconds=context.composer.turn_penalty_by_axis(turn_kickoffs), preferred_seconds=0.0, avoided_seconds=0.0,
-        ride_band_seconds=0.0, turn_penalty_seconds=0.0)
-    penalty = merge_penalty_breakdowns([*segments, turn_kickoff], orientation.turn_penalty_seconds)
+    # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。曲がる所の罰は区間に置かないので、
+    # 罰の欄に入れる。
+    penalty = merge_penalty_breakdowns(segments, orientation.turn_penalty_seconds)
     # 返すsegmentsは集約する。Edge単位のままだとペイロードとフロントの描画費用が嵩む。
     bins = aggregate_segments_into_bins(segments, orientation.bin_slices)
     add_elapsed_ms(context.evaluate_steps_ms, "bins", bins_started)
@@ -333,6 +328,8 @@ def _build_segment_details(
     代償の秒は値の組（`_Orientation.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """
     penalties = _segment_penalties(orientation)
+    # 遷移の漕ぎ出しの代償の秒は、遷移の先の区間（案内する曲がる所なら、その距離と地点を持つ区間）に置く。最初の区間の前に遷移は無い。
+    kickoffs = [{}, *map(context.composer.turn_penalty_by_axis, orientation.turn_kickoffs)]
     road_classes = SegmentClassReader.of(context.road)
     judgements = [context.legs[leg].judgement for leg in orientation.leg_of_edge]
     facts = facts_of_edges(
@@ -345,6 +342,8 @@ def _build_segment_details(
     for index, fact in enumerate(facts):
         axis_seconds, preferred_seconds, avoided_seconds, ride_band_seconds, deciding_row = penalties[index]
         judgement = judgements[index]
+        for axis_id, seconds in kickoffs[index].items():
+            axis_seconds[axis_id] = axis_seconds.get(axis_id, 0.0) + seconds
         segments.append(EdgeSegment(
             **{field.name: getattr(fact, field.name) for field in dataclasses.fields(EdgeFacts)},
             estimated_arrival_time=(start_time + timedelta(seconds=orientation.passages[index].elapsed_seconds)).isoformat(),
