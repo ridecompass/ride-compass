@@ -28,7 +28,7 @@ from hypothesis import strategies as st
 
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_classes import class_material_id
-from app.domain.road_network_build import ReferenceRegulations, filled_bearings
+from app.domain.road_network_build import NetworkRegulations, ReferenceRegulations, filled_bearings
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude, to_degrees
 from app.domain.road_network import (
     bbox_covering_edges,
@@ -38,7 +38,7 @@ from app.domain.road_network import (
     elevation_attribute,
     HIT_BOTH_WAYS,
     material_arrays_of,
-    reference_notes_along,
+    regulation_notes_along,
     road_class_columns,
     rows_in_bbox,
     rows_in_disc,
@@ -46,6 +46,7 @@ from app.domain.road_network import (
     transposed_rows,
 )
 from app.domain.region import SearchDisc
+from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from tests.east_west_network import EDGES, NODES, network
 from tests.road_network_fixture import road_network
 from tests.road_class_fixture import classification, fact_is, road_classes
@@ -295,7 +296,7 @@ def test_the_reference_regulations_along_roads_follow_the_way_they_are_ridden(pa
     rows = [edge_row_of(network, way, segment, forward) for way, segment, forward in path]
 
     for directed, expected in ((True, ridden), (False, pressed)):
-        found = reference_notes_along(network, rows, directed=directed)
+        found = regulation_notes_along(network, rows, directed=directed)
         assert [tuple((note.label, note.when, note.place.value) for note in notes) for notes in found] == [
             tuple(_REFERENCE_NOTES[note] for note in notes) for notes in expected]
         for notes, numbers in zip(found, expected, strict=True):
@@ -304,3 +305,36 @@ def test_the_reference_regulations_along_roads_follow_the_way_they_are_ridden(pa
                 assert (note.latitude, note.longitude, note.exit_bearing_deg) == (
                     pytest.approx(latitude), pytest.approx(longitude), exit_bearing)
                 assert note.bearing_deg == (None if bearing is None else pytest.approx(bearing, abs=1))
+
+
+#: `_REFERENCES`と同じ道へ当てた、ルートが従う規制。道1区間0の一方通行は台帳の写しと同じで、道1区間1から道2区間0への
+#: 指定方向外進行禁止は台帳の写しと効く時が違う。
+_FOLLOWED = NetworkRegulations(
+    regulation_count=2, regulation_kind=np.array([REGULATION_KINDS.index(RegulationKind.ONE_WAY),
+                                                  REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)]),
+    hit_way=np.array([1]), hit_segment=np.array([0]), hit_regulation=np.array([0]), hit_forward=np.array([1]),
+    slot_regulation=np.array([0, 1]),
+    slot_values=np.array([RegulationSlot(True).as_values(), RegulationSlot(True, hours_from=7 * 60, hours_to=9 * 60).as_values()],
+                         dtype=np.int16),
+    turns=np.array([[1, 1, 1, 2, 0, 1]]))
+
+
+@pytest.mark.parametrize(("path", "directed", "expected"), [
+    ([(1, 0, True), (1, 1, True), (2, 0, True)], True, [
+        (("一方通行", "いつも", True), ("通行止め", "月〜金 7:30〜9:00", False)),
+        (("指定方向外進行禁止", "7:00〜9:00", True), ("通行止め", "月〜金 7:30〜9:00", False),
+         ("指定方向外進行禁止", "いつも", False)),
+        ()]),
+    ([(1, 0, False)], False, [(("一方通行", "いつも", True), ("通行止め", "月〜金 7:30〜9:00", False))]),
+], ids=["ルートの区間", "逆向きの行から押した道"])
+def test_the_regulations_the_route_follows_and_the_reference_ones_form_one_list(path, directed, expected):
+    """ルートが従う規制と台帳の写しの参考の規制は1つの並びになり、同じ規制（効く時まで同じ）はルートが従う1件にまとまる。
+    参考の印が要るのは台帳の写しにだけある規制で、効く時が違えば2件に分かれる——まとめると、ルートが読まない時間帯を
+    ルートが従うように、あるいは従う時間帯を参考のように見せる。"""
+    network = road_network({1: (35.0, 139.000), 2: (35.0, 139.001), 3: (35.0, 139.002), 4: (35.0, 139.003)},
+                           {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (3, 4)}, regulations=_FOLLOWED, references=_REFERENCES)
+    rows = [edge_row_of(network, way, segment, forward) for way, segment, forward in path]
+
+    found = regulation_notes_along(network, rows, directed=directed)
+
+    assert [tuple((note.label, note.when, note.followed) for note in notes) for notes in found] == expected

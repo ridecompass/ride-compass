@@ -184,12 +184,24 @@ def test_a_bin_shows_a_one_way_along_its_roads_once_and_each_crossing_regulation
     """一方通行の道は区間ごとに当たるので、区間の数だけ並べると規制のタブも地図の番号の印も同じ規制で埋まる。間を置いて
     また当たる一方通行は別の道で、まとめるとその道に印も向きも出ない。交差点の規制は、同じ種類でも交差点ごとに地図の別の所を
     指すので別に出す。指す所の無い区間の規制は道の全体に効くので、間を置いてまた当たっても1行（2行並ぶと同じ行が2つ出る）。"""
-    note = partial(route.RegulationNote, when="いつも", bearing_deg=90.0, exit_bearing_deg=None)
+    note = partial(route.RegulationNote, when="いつも", bearing_deg=90.0, exit_bearing_deg=None, followed=True)
     one_ways = [note(label="一方通行", place="edge", latitude=35.0, longitude=139.005 + i * 0.01) for i in range(5)]
     stops = [note(label="一時停止", place="edge_end", latitude=35.0, longitude=139.01 + i * 0.01) for i in range(2)]
     closed = route.RegulationNote(label="通行止め", when="いつも", place="edge", latitude=None, longitude=None, bearing_deg=None,
-                                  exit_bearing_deg=None)
+                                  exit_bearing_deg=None, followed=True)
     bins = _binned(_segments([0.1] * 5, regulations=[
         (one_ways[0], stops[0], closed), (one_ways[1], stops[1]), (one_ways[2], closed), (), (one_ways[4],)]))
 
     assert bins[0].regulations == [one_ways[1], stops[0], closed, stops[1], one_ways[4]]
+
+
+def test_a_one_way_the_route_follows_and_a_reference_one_way_on_the_next_road_stay_two_rows():
+    """続く道に当たる一方通行でも、ルートが従うものと参考のものは別の行——1つにまとめると、片方の印が消えてルートが参考の規制に
+    従っているように読める。"""
+    note = partial(route.RegulationNote, label="一方通行", when="いつも", place="edge", latitude=35.0, bearing_deg=90.0,
+                   exit_bearing_deg=None)
+    followed, reference = note(longitude=139.005, followed=True), note(longitude=139.015, followed=False)
+
+    bins = _binned(_segments([0.1] * 2, regulations=[(followed,), (reference,)]))
+
+    assert bins[0].regulations == [followed, reference]

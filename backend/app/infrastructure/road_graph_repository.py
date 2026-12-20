@@ -30,7 +30,8 @@ from app.domain.material_catalog import (
     material_value_sql,
 )
 from app.domain.region import BoundingBox
-from app.domain.regulation_reference import ReferenceHit, reference_note
+from app.domain.regulation_notes import regulation_note
+from app.domain.regulation_reference import ReferenceHit
 from app.domain.road_network_build import HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations, ReferenceRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic_regulation import (
@@ -316,7 +317,7 @@ class RoadGraphRepository:
         notes: dict[tuple[str, str, str], int] = {}
 
         def note_index(kind: str, regulation_slots: Sequence[RegulationSlot]) -> int:
-            note = reference_note(RegulationKind(kind), regulation_slots)
+            note = regulation_note(RegulationKind(kind), regulation_slots)
             return -1 if note is None else notes.setdefault(note, len(notes))
 
         note_of_slotted = {regulation_id: note_index(kind, slots[regulation_id]) for regulation_id, kind in (await self._session.execute(text(
