@@ -6,7 +6,7 @@ import type { RouteCandidate } from "@/types/route";
 // 生成した候補の名前（番号）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
 
 /** 一覧の群。並びは生成した候補 → 合成で、群が変わる所に区切りの線を引く。 */
-export type RouteListGroup = "generated" | "spliced";
+type RouteListGroup = "generated" | "spliced";
 
 /** 生成した候補の並べ方。`recommended`はbackendが返したおすすめの順、ほかは`candidateMeasure`の小さい順。 */
 export type CandidateSort = "recommended" | "duration" | "burden" | "distance";
