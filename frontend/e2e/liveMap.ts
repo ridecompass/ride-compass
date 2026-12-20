@@ -144,9 +144,15 @@ async function pressPoint(
  * 対象の名前は scene の宣言から読むので、当たり判定を足せばここを変えずに押せる。押せなければ理由を出して止める。
  */
 export async function clickFeature(page: Page, target: string): Promise<void> {
+  const point = await featurePoint(page, target);
+  await page.mouse.click(point.x, point.y);
+}
+
+/** `clickFeature`が押す点（画面の座標）。指で押すときに使う。押せなければ理由を出して止める。 */
+export async function featurePoint(page: Page, target: string): Promise<{ x: number; y: number }> {
   const found = await pressPoint(page, { target });
   if ("error" in found) throw new Error(`地図の「${target}」を押せない: ${found.error}`);
-  await page.mouse.click(found.point.x, found.point.y);
+  return found.point;
 }
 
 /**
