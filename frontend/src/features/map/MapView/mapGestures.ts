@@ -6,7 +6,8 @@
  *
  * 地図にもブラウザにも時計にも触れず、MapLibre の地図の出来事を受けて、呼ぶ側がすることを返す。出来事の並びは W3C の仕様が決めるものを
  * 前提にする（Touch Events: 2本目の指は`touchstart`を出し、`touchend`の`touches`は離した指を含まず、指の操作をクリックと解釈したら
- * `touchend`のあとに`mousedown`・`mouseup`・`click`をこの順に出す。UI Events: `click`の前にはいつも`mousedown`が来る）。
+ * `touchend`のあとに`mousedown`・`mouseup`・`click`をこの順に、`touchend`の位置で出す。指の操作をクリックと解釈しないときと`touchend`が
+ * 取り消されたときは出さない。UI Events: `click`の前にはいつも`mousedown`が来る）。
  */
 
 import { TAP_TOLERANCE_PX } from "@/components/BaseMap/baseMap";
@@ -42,25 +43,28 @@ interface Press {
   spent: boolean;
 }
 
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
 /** 1つの地図の押しの判断。 */
 export class MapGestures {
   private press: Press | null = null;
   private userMoving = false;
-  /** 指の押しのあとに来る互換のマウスの出来事を待っている間。指の押しのあとの最初の`mousedown`は、その押しの続き。 */
-  private awaitingCompatMouse = false;
+  /** 指を離した所。互換のマウスの出来事を待っている間だけ持つ。指を離したあとの最初の`mousedown`がこの所に来れば、その押しの続き。
+   * 互換の出来事が来ない指の押し（クリックと解釈されない・`touchend`が取り消された押し）のあとの本物のマウスの押しは、別の所に来る。 */
+  private compatMouseAt: Point | null = null;
 
   /** 出来事を受け、呼ぶ側がすることを返す。 */
   handle(event: MapGestureEvent): MapGestureAction | null {
     const press = this.press;
     switch (event.type) {
       case "touchstart":
-        this.awaitingCompatMouse = false;
+        this.compatMouseAt = null;
         if (event.fingers > 1) this.spend();
         else this.startPress(event.at, true, event.onMap);
         return null;
       case "touchmove":
         if (press?.held === true && !press.spent) {
-          if (Math.hypot(event.at.x - press.start.x, event.at.y - press.start.y) > TAP_TOLERANCE_PX) this.spend();
+          if (distance(event.at, press.start) > TAP_TOLERANCE_PX) this.spend();
         }
         return null;
       case "touchend":
@@ -68,13 +72,16 @@ export class MapGestures {
         // 指が0になったら押しが終わる。互換のマウスの出来事は、指を離したとき（中断でなく）だけ来る。
         if (press?.held === true && event.fingers === 0) {
           press.held = false;
-          this.awaitingCompatMouse = event.type === "touchend";
+          this.compatMouseAt = event.type === "touchend" ? event.at : null;
         }
         return null;
-      case "mousedown":
-        if (this.awaitingCompatMouse) this.awaitingCompatMouse = false;
-        else this.startPress(event.at, false, event.onMap);
+      case "mousedown": {
+        // 互換のマウスの出来事の座標は、整数の画素へ丸められうる（指の座標は丸められない）。
+        const compat = this.compatMouseAt !== null && distance(event.at, this.compatMouseAt) <= 1;
+        this.compatMouseAt = null;
+        if (!compat) this.startPress(event.at, false, event.onMap);
         return null;
+      }
       case "movestart":
         if (event.byUser) this.userMoving = true;
         return null;
