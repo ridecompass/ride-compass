@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
-import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
+import ProfileChart, { useSvgId } from "@/features/route/ProfileChart/ProfileChart";
 import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
 import {
   PROFILE_VIEW_HEIGHT,
@@ -102,7 +102,7 @@ export default function RouteProfile({
       return axis === undefined ? [] : [axis];
     });
   const textClass = profileTextClass(riding);
-  const clipId = useId();
+  const clipId = useSvgId();
 
   const range = elevation.range;
   const yOf = (value: number) =>

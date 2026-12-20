@@ -56,6 +56,8 @@ const RETIRED_STORED_KEYS: readonly { key: string; removeAfter: string }[] = [
   // 名前を付けて保存したコース。
   { key: "ridecompass:saved-courses", removeAfter: "2027-03-12" },
   { key: "ridecompass:saved-conditions", removeAfter: "2027-03-12" },
+  // 標高グラフに重ねる情報の選択。
+  { key: "ridecompass:profile-layers", removeAfter: "2027-03-20" },
 ];
 
 /** 使わなくなった保存値を端末から消す。 */

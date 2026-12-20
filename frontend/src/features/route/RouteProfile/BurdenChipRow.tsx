@@ -45,8 +45,10 @@ export default function BurdenChipRow({ chips, shown, onToggle, catalog }: Burde
       );
     };
     read();
+    // 写しの行は、軸の名前が届いたとき・字の形が読み込まれたときにも幅が変わる。
     const observer = new ResizeObserver(read);
     observer.observe(row);
+    observer.observe(measure);
     return () => observer.disconnect();
   }, [chips]);
   const { row, other } = splitChipRow(chips, box.chips, box.row, box.other, CHIP_GAP_PX);

@@ -203,7 +203,7 @@
       "burdenTotal": "負荷 {value}",
       "chip": "{label} {value}",
       "chipUsage": "このルートでのこの負荷の合計です。押すと、グラフにこの負荷を出す・消すを切り替えます。",
-      "other": "ほか {count} ▾",
+      "other": "ほか {count, number} ▾",
       "otherUsage": "行に入らない負荷と、1分に満たない負荷の札を開きます。",
       "slope": "{label} {value}・{km}km・上り {gain}m",
       "shadeLegend": "濃いほど負荷が大きい",
