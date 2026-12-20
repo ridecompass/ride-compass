@@ -1,5 +1,5 @@
 """警察の台帳（JARTIC）の写しの交通規制を見せる: 地図の参考の層が道路網の区間に当てたとおりに描くフィーチャーと、道と区間の事実の
-「規制」に出す、規制1件の種類と効く時（`reference_note`）。
+「規制」に出す、規制1件の種類と効く時と当たる所（`reference_note`）。
 
 ルートと所要時間は JARTIC の規制を読まない（`domain/traffic_regulation.py: RegulationSource`）。見せるだけで、規制が通る時刻に
 効くかを判断しない——時間帯つきの規制もいつも描き、条件を文で出す。見せるのは普通自転車も対象の組を持つ規制だけ。
@@ -83,13 +83,15 @@ def _slot_text(slot: RegulationSlot) -> str:
     return f"{text}（{excluded}を除く）" if excluded else text
 
 
-def reference_note(kind: RegulationKind, slots: Sequence[RegulationSlot]) -> tuple[str, str] | None:
-    """規制1件の、種類の名前と、普通自転車も対象の組の効く時の文（例: (「通行止め」, 「月〜金 7:30〜9:00」)）。組を持たない規制は
-    いつも効く。いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は見せないのでNone。"""
+def reference_note(kind: RegulationKind, slots: Sequence[RegulationSlot]) -> tuple[str, str, str] | None:
+    """規制1件の、種類の名前と、普通自転車も対象の組の効く時の文と、当たる所（`RegulationPlace`の値）（例: (「通行止め」,
+    「月〜金 7:30〜9:00」, "edge")）。組を持たない規制はいつも効く。いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は
+    見せないのでNone。"""
     if excepts_bicycles(slots):
         return None
     conditions = dict.fromkeys(_slot_text(slot) for slot in slots if slot.applies_to_bicycles) or {"いつも": None}
-    return REGULATION_SPECS[kind].label, "／".join(conditions)
+    spec = REGULATION_SPECS[kind]
+    return spec.label, "／".join(conditions), spec.place.value
 
 
 def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequence[RegulationSlot]]

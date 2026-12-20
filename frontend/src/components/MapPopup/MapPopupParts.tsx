@@ -17,6 +17,31 @@ export const POPUP_HANDLE_ATTRIBUTE = "data-popup-handle";
 /** 上の帯の右端（×の左）に置く、小窓の器の操作。器が渡し、中身ごとの上の帯は受け取らない。 */
 export const PopupHeaderAction = createContext<ReactNode>(null);
 
+/** 小窓の中身が地図に出す番号の印: 番号・地点と、地図に添える向き（北から時計回りの度。着く・走れる向きと、曲がってはいけない
+ * 出る向き。無ければ null）。 */
+export interface PopupMapMark {
+  readonly number: number;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly bearingDeg: number | null;
+  readonly exitBearingDeg: number | null;
+}
+
+/** 小窓の中身が、地図に出す番号の印を器へ頼む口（空の並びで消す）。器の外では何もしない。 */
+export const PopupMapMarks = createContext<(marks: readonly PopupMapMark[]) => void>(() => {});
+
+/** 小窓の行の頭と地図の印に付ける同じ番号。 */
+export function PopupMarkNumber({ number }: { number: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="text-caption inline-flex size-5 flex-none items-center justify-center rounded-full bg-warning-strong font-bold text-background"
+    >
+      {number}
+    </span>
+  );
+}
+
 /**
  * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端に器の共通の操作を置き、
  * 小窓の器の右上に重なる×（28px四方）の幅だけ空ける。

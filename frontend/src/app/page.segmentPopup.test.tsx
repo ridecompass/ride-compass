@@ -24,7 +24,6 @@ import {
   roadMapLayer,
 } from "@/testing/clientConfig";
 import {
-  FAR_VIEW,
   HERE,
   LOOP_CONDITIONS,
   candidateCards,
@@ -47,7 +46,7 @@ beforeEach(() => {
 });
 
 describe("区間の小窓", () => {
-  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに分へ丸めて1分以上の軸の負荷だけを出し、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで区間へ寄せる", async () => {
+  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに分へ丸めて1分以上の軸の負荷だけを出し、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで見えていても区間へ寄せる", async () => {
     serveCostAxisCatalog();
     const segment = makeRouteSegment({
       estimated_arrival_time: "2026-10-05T00:30:00Z",
@@ -95,8 +94,8 @@ describe("区間の小窓", () => {
     await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent(/^登坂\+2分$/));
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
-    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
-    // 寄せる操作は上の帯の虫眼鏡だけで、名前は読み上げが持つ。
+    // 寄せる操作は上の帯の虫眼鏡だけで、名前は読み上げが持つ。区間が見えている所にあっても、押すとその区間を真ん中へ寄せる。
+    act(() => mapOnScreen().moveTo({ west: -1, south: -1, east: 1, north: 1 }, 14));
     const focus = within(screen.getByRole("group", { name: translate("route.segment.header") })).getByRole("button", {
       name: translate("map.popup.focus"),
     });
@@ -204,11 +203,38 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("規制のタブは、区間にかかる台帳の規制を1件1行の種類と効く時で並べて参考と断り、規制の無い区間では記録が無いと言う", async () => {
+  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出す", async () => {
+    const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
     const regulated = makeRouteSegment({
       regulations: [
-        { label: "通行止め", when: "月〜金 7:30〜9:00" },
-        { label: "一方通行", when: "いつも" },
+        {
+          label: "一時停止",
+          when: "いつも",
+          place: "edge_end",
+          latitude: 35.01,
+          longitude: 139.02,
+          bearing_deg: 225,
+          exit_bearing_deg: null,
+        },
+        { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace },
+        {
+          label: "一方通行",
+          when: "いつも",
+          place: "edge",
+          latitude: 35.02,
+          longitude: 139.03,
+          bearing_deg: 90,
+          exit_bearing_deg: null,
+        },
+        {
+          label: "右折禁止",
+          when: "いつも",
+          place: "turn",
+          latitude: 35.03,
+          longitude: 139.04,
+          bearing_deg: 0,
+          exit_bearing_deg: 90,
+        },
       ],
     });
     const { user } = renderHome();
@@ -216,6 +242,7 @@ describe("区間の小窓", () => {
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+    const markersBefore = mapOnScreen().markers().length;
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.regulation") }));
@@ -224,18 +251,47 @@ describe("区間の小窓", () => {
     expect(
       within(panel)
         .getAllByRole("term")
-        .map((term) => [term.textContent, term.nextElementSibling?.textContent]),
+        .map((term) => [
+          term.previousElementSibling?.textContent,
+          term.textContent,
+          term.nextElementSibling?.textContent,
+        ]),
     ).toEqual([
-      ["通行止め", "月〜金 7:30〜9:00"],
-      ["一方通行", "いつも"],
+      ["", "通行止め", "月〜金 7:30〜9:00"],
+      ["1", "一時停止", "いつも"],
+      ["2", "一方通行", "いつも"],
+      ["3", "右折禁止", "いつも"],
     ]);
-    expect(panel).toHaveTextContent(translate("route.segment.regulationReference"));
+    expect(
+      within(panel).getByRole("button", {
+        name: translate("common.info.show", {
+          name: translate("common.infoOf", { name: translate("route.segment.regulationReference") }),
+        }),
+      }),
+    ).toBeInTheDocument();
+    const marks = () =>
+      mapOnScreen()
+        .markers()
+        .slice(markersBefore)
+        .filter((marker) => /^\d+$/.test(marker.element.textContent ?? ""))
+        .map((marker) => [marker.element.textContent, marker.coordinates]);
+    await waitFor(() =>
+      expect(marks()).toEqual([
+        ["1", { latitude: 35.01, longitude: 139.02 }],
+        ["2", { latitude: 35.02, longitude: 139.03 }],
+        ["3", { latitude: 35.03, longitude: 139.04 }],
+      ]),
+    );
 
-    // 次に押した区間も同じタブで開く。
+    // 別のタブへ移ると印を外し、次に押した区間も同じタブで開く。
+    await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.elevation") }));
+    await waitFor(() => expect(marks()).toEqual([]));
+    await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.regulation") }));
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
     await waitFor(() =>
       expect(screen.getByRole("tabpanel")).toHaveTextContent(translate("route.segment.regulationNone")),
     );
+    expect(marks()).toEqual([]);
   });
 
   it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {

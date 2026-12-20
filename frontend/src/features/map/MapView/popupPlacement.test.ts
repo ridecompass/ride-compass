@@ -33,10 +33,11 @@ describe("popupInsideVisible", () => {
     expect(popupInsideVisible(popupAt(-30, 300, 500, 100), narrow, frame)).toEqual({ left: 12, top: 300 });
   });
 
-  it("残す分を渡すと、左・右・下へはその分が見えている所に残るまで出られ、上の辺は見えている所に残す", () => {
-    expect(popupInsideVisible(popupAt(-100, 200), VISIBLE, FRAME, 96)).toEqual({ left: -100, top: 200 });
-    expect(popupInsideVisible(popupAt(-450, 560, 500), VISIBLE, FRAME, 96)).toEqual({ left: -404, top: 504 });
-    expect(popupInsideVisible(popupAt(380, 20), VISIBLE, FRAME, 96)).toEqual({ left: 304, top: 50 });
+  it("残す分を渡すと、左・右・下へはその幅・高さが見えている所に残るまで出られ、上の辺は見えている所に残す", () => {
+    const keep = { width: 96, height: 40 };
+    expect(popupInsideVisible(popupAt(-100, 200), VISIBLE, FRAME, keep)).toEqual({ left: -100, top: 200 });
+    expect(popupInsideVisible(popupAt(-450, 580, 500), VISIBLE, FRAME, keep)).toEqual({ left: -404, top: 560 });
+    expect(popupInsideVisible(popupAt(380, 20), VISIBLE, FRAME, keep)).toEqual({ left: 304, top: 50 });
   });
 
   it("見えている所が無い（描く前・隠れている地図）なら選ばない", () => {
