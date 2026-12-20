@@ -208,7 +208,7 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出し、開いている間は警察の規制の出典を地図に出す", async () => {
+  it("規制のタブは、ルートが従う規制と参考の規制を1つの並びにし、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、参考の行だけに札を付け、その所に同じ番号の印を地図に出し、参考の行を並べている間は警察の規制の出典を地図に出す", async () => {
     const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
     const regulated = makeRouteSegment({
       regulations: [
@@ -220,8 +220,9 @@ describe("区間の小窓", () => {
           longitude: 139.02,
           bearing_deg: 225,
           exit_bearing_deg: null,
+          followed: false,
         },
-        { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace },
+        { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace, followed: false },
         {
           label: "一方通行",
           when: "いつも",
@@ -230,6 +231,7 @@ describe("区間の小窓", () => {
           longitude: 139.03,
           bearing_deg: 90,
           exit_bearing_deg: null,
+          followed: true,
         },
         {
           label: "右折禁止",
@@ -239,11 +241,15 @@ describe("区間の小窓", () => {
           longitude: 139.04,
           bearing_deg: 0,
           exit_bearing_deg: 90,
+          followed: true,
         },
       ],
     });
     const { user } = renderHome();
-    jobs.respond([route("one", { segments: [regulated, makeRouteSegment()] })], LOOP_CONDITIONS);
+    const followedOnly = makeRouteSegment({
+      regulations: [{ label: "通行止め", when: "いつも", place: "edge", ...noPlace, followed: true }],
+    });
+    jobs.respond([route("one", { segments: [regulated, makeRouteSegment(), followedOnly] })], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
@@ -257,6 +263,7 @@ describe("区間の小窓", () => {
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.regulation") }));
 
     const panel = screen.getByRole("tabpanel");
+    const reference = translate("route.segment.regulationReference");
     expect(
       within(panel)
         .getAllByRole("term")
@@ -266,18 +273,17 @@ describe("区間の小窓", () => {
           term.nextElementSibling?.textContent,
         ]),
     ).toEqual([
-      ["", "通行止め", "月〜金 7:30〜9:00"],
-      ["1", "一時停止", "いつも"],
+      ["", `通行止め${reference}`, "月〜金 7:30〜9:00"],
+      ["1", `一時停止${reference}`, "いつも"],
       ["2", "一方通行", "いつも"],
       ["3", "右折禁止", "いつも"],
     ]);
-    expect(
-      within(panel).getByRole("button", {
-        name: translate("common.info.show", {
-          name: translate("common.infoOf", { name: translate("route.segment.regulationReference") }),
-        }),
+    const referenceInfo = {
+      name: translate("common.info.show", {
+        name: translate("common.infoOf", { name: translate("route.segment.regulationReference") }),
       }),
-    ).toBeInTheDocument();
+    };
+    expect(within(panel).getByRole("button", referenceInfo)).toBeInTheDocument();
     const marks = () =>
       mapOnScreen()
         .markers()
@@ -303,6 +309,13 @@ describe("区間の小窓", () => {
       expect(screen.getByRole("tabpanel")).toHaveTextContent(translate("route.segment.regulationNone")),
     );
     expect(marks()).toEqual([]);
+
+    // ルートが従う規制だけなら、札も ⓘ も警察の規制の出典も出さない。
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[2], HERE);
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("通行止めいつも"));
+    expect(within(screen.getByRole("tabpanel")).getByRole("term")).toHaveTextContent(/^通行止め$/);
+    expect(within(screen.getByRole("tabpanel")).queryByRole("button", referenceInfo)).toBeNull();
+    expect(cited()).toBe(false);
   });
 
   it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {

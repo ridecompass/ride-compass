@@ -167,8 +167,8 @@ class AvoidanceStretch(StrictModel):
 
 
 class RegulationNote(StrictModel):
-    """道の並びに当たった、警察の台帳の写しの規制1件（`domain/regulation_reference.py: reference_note`）。ルートは読まない参考。
-    同じ規制でも当たる所（区間・交差点）が違えば別の1件。"""
+    """道の並びに当たった、自転車に効く規制1件（文は`domain/regulation_notes.py: regulation_note`）。出どころは配らず、ルートが
+    従うかだけを配る。同じ規制でも当たる所（区間・交差点）が違えば別の1件。"""
 
     model_config = ConfigDict(frozen=True)
 
@@ -186,6 +186,8 @@ class RegulationNote(StrictModel):
     bearing_deg: float | None
     # 曲がる所の規制の、曲がってはいけない出る向き（度）。曲がる所でないか、出る区間を持たない当たりはNone。
     exit_bearing_deg: float | None
+    # ルートの探索が従う規制か。偽なら、ルートは読まない参考（警察の台帳の写しにだけある規制）。
+    followed: bool
 
 
 class SectionFacts(StrictModel):
@@ -213,8 +215,8 @@ class SectionFacts(StrictModel):
     average_gradient_percent: float | None = None
     # 分け方（地図の道の線の層のid）と「公園・水辺」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
     road_classes: dict[str, list[RoadClassStretch]]
-    # 道の並びに当たった警察の台帳の写しの規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
-    # 曲がる所のものだけ（`domain/road_network.py: reference_notes_along`）。
+    # 道の並びに当たった自転車に効く規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
+    # 曲がる所のものだけ（`domain/road_network.py: regulation_notes_along`）。
     regulations: list[RegulationNote]
 
 
@@ -254,7 +256,7 @@ class EdgeFacts:
     average_gradient_percent: float | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
     road_classes: dict[str, str | None]
-    # この道の規制（`domain/road_network.py: reference_notes_along`）。
+    # この道の規制（`domain/road_network.py: regulation_notes_along`）。
     regulations: tuple[RegulationNote, ...]
 
 
@@ -529,20 +531,20 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
 
 def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
     """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の指す所のある規制（一方通行）は続く区間ごとに当たり、区間ごとに
-    指す所が違うので、種類と効く時が同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
-    当たれば別の塊。"""
+    指す所が違うので、種類と効く時とルートが従うかが同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
+    当たれば別の塊。ルートが従う規制と参考の規制の両方にある規制（ルートが従うかのほかが同じもの）は、ルートが従う1件にする。"""
     runs: list[list[RegulationNote]] = []
     seen: set[RegulationNote] = set()
-    open_runs: dict[tuple[str, str], list[RegulationNote]] = {}
+    open_runs: dict[tuple[str, str, bool], list[RegulationNote]] = {}
     for segment in segments:
-        continued: dict[tuple[str, str], list[RegulationNote]] = {}
+        continued: dict[tuple[str, str, bool], list[RegulationNote]] = {}
         for note in segment.regulations:
             if note.place is not RegulationPlace.EDGE or note.latitude is None:
                 if note not in seen:
                     seen.add(note)
                     runs.append([note])
                 continue
-            key = (note.label, note.when)
+            key = (note.label, note.when, note.followed)
             if key in continued:
                 continue
             run = open_runs.get(key)
@@ -552,7 +554,9 @@ def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
             run.append(note)
             continued[key] = run
         open_runs = continued
-    return [run[len(run) // 2] for run in runs]
+    notes = [run[len(run) // 2] for run in runs]
+    followed = {note for note in notes if note.followed}
+    return [note for note in notes if note.followed or note.model_copy(update={"followed": True}) not in followed]
 
 
 #: 道の事実のフィールドと、道の並びからその値を作る畳み方。`merge_section_facts`はこの表だけから道の事実を組み立てる。
@@ -609,7 +613,7 @@ def facts_of_edges(
 ) -> list[EdgeFacts]:
     """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のりは、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
     道の境界の位置）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
-    （層のid→区分）と`regulations`（`domain/road_network.py: reference_notes_along`）は道の並びと同じ並び。"""
+    （層のid→区分）と`regulations`（`domain/road_network.py: regulation_notes_along`）は道の並びと同じ並び。"""
     coordinates, point_distances_m, offsets = line
     facts = []
     for index, edge in enumerate(edges):

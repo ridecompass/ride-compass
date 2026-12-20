@@ -349,7 +349,7 @@
         "elevation": "この区間の標高の形と、坂の言葉・勾配を出します。次に押した区間もこのタブで開きます。",
         "burden": "この区間の負荷のうち、1分以上のものを大きい順に出します。次に押した区間もこのタブで開きます。",
         "road": "この区間の道路の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。",
-        "regulation": "この区間にかかる交通規制（警察の交通規制情報）を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
+        "regulation": "この区間で自転車にかかる交通規制を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
       },
       "roadUnknown": "道路の種類の情報なし",
       "roadLevel": "（{level}）",
@@ -363,7 +363,7 @@
       "regulationNone": "規制の記録なし",
       "regulationRest": "ほか{count, number}件",
       "regulationReference": "参考",
-      "regulationReferenceNotice": "ルートに反映しない参考情報です。",
+      "regulationReferenceNotice": "「参考」の付いた行は、ルートに反映しない参考情報です。",
       "along": "{label}沿い",
       "mean": "平均 {grade}",
       "max": "最大 {grade}",

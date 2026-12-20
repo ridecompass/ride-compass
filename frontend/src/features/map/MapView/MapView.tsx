@@ -7,10 +7,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type {
   Coordinates,
   LocationSource,
-  PlaceCandidate,
   SpotPlacement,
   SpotState,
-  PointTarget,
   RouteCandidate,
   SectionFacts,
   SelectedRouteSegment,
@@ -314,9 +312,17 @@ export default function MapView({
   const roadInspection = useRoadInspection(popup?.kind === "road" ? popup.properties : null);
   const shownRegulations =
     popup?.kind === "segment" ? popup.segment.segment.regulations : roadInspection.data?.section?.regulations;
-  // 規制のタブを見せている間、地図に出す番号の印。null なら規制を出していない（空なら出典だけを出す）。
+  // 規制のタブを見せている間、地図に出す番号の印。null なら規制を出していない。
   const popupMarks = useMemo(
     () => (popupTab === REGULATION_TAB && shownRegulations ? mapMarksOf(shownRegulations) : null),
+    [popupTab, shownRegulations],
+  );
+  // 警察の台帳の写しの規制（参考の行）をタブに並べている間は、その出典を地図に出す。
+  const regulationCited = useMemo(
+    () =>
+      popupTab === REGULATION_TAB &&
+      shownRegulations !== undefined &&
+      regulationRows(shownRegulations).some(({ row }) => !row.followed),
     [popupTab, shownRegulations],
   );
   const { scene, interactiveLayerIds } = useMapScene({
@@ -335,7 +341,7 @@ export default function MapView({
     routePath: side?.path ?? null,
     bands: routeMarksShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,
-    regulationCited: popupMarks !== null,
+    regulationCited,
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;

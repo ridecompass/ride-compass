@@ -158,6 +158,7 @@ test("モバイル: 区間の小窓で規制のタブを開くと、画面の外
       longitude: endLng,
       bearing_deg: 0,
       exit_bearing_deg: null,
+      followed: false,
     },
   ]);
   await generateRoutes(page);
