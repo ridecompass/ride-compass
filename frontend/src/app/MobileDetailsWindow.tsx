@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button, CloseButton } from "@/components/ui/Button/Button";
-import { cardVariants } from "@/components/ui/Card/Card";
+import { FloatBar } from "@/components/ui/FloatNotice/FloatNotice";
 import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -62,15 +62,7 @@ export function RoadsOnMapNotice({ onOpen, onStop }: { onOpen: () => void; onSto
   const details = t("route.routeForm.details");
   const showing = t("route.detailsWindow.roadsShowing", { road: MAP_OVERLAY_GROUP_LABELS.road });
   return (
-    <div
-      role="group"
-      aria-label={showing}
-      className={cn(
-        cardVariants({ variant: "float" }),
-        "text-body pointer-events-auto flex max-w-[calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width))] items-center gap-2 rounded-lg py-1 pr-1 pl-3",
-      )}
-    >
-      {/* 札は中身の幅にし、右の列の手前までに入らない狭い画面では、名前を折り返して札に収める。 */}
+    <FloatBar label={showing} lead="label">
       <span className="min-w-0 font-bold">{showing}</span>
       <Button
         variant="text"
@@ -81,6 +73,6 @@ export function RoadsOnMapNotice({ onOpen, onStop }: { onOpen: () => void; onSto
         {t("route.detailsWindow.open", { details })}
       </Button>
       <CloseButton usage={t("route.detailsWindow.stopUsage")} aria-label={t("common.close")} onClick={onStop} />
-    </div>
+    </FloatBar>
   );
 }

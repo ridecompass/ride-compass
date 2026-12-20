@@ -5,7 +5,7 @@ import { useEscapeToClose } from "@/components/ui/windowLayers";
 
 import { Button, buttonVariants, CloseButton, MapCtrlLabel } from "@/components/ui/Button/Button";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
-import { cardVariants } from "@/components/ui/Card/Card";
+import { FloatBar } from "@/components/ui/FloatNotice/FloatNotice";
 import { StreetViewIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import { onAndroid, streetViewUrl, type StreetViewAim } from "@/lib/streetViewUrl";
@@ -45,17 +45,10 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
   const tCommon = useTranslations("common");
   useEscapeToClose(true, onEnd);
   return (
-    <div
-      role="group"
-      aria-label={t("bar")}
-      className={cn(
-        cardVariants({ variant: "float" }),
-        "text-body pointer-events-auto flex max-w-[calc(100cqw-1.5rem-var(--map-ctrl-margin)-var(--map-ctrl-column-width))] items-center gap-2 p-3 rounded-lg",
-      )}
-    >
+    <FloatBar label={t("bar")} lead="control">
       <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("bar") })}>{t("hint")}</InfoPopover>
       {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。
-          帯は中身の幅にし、右の列の手前までに入らない狭い画面では、名前を折り返して帯に収める。 */}
+          帯に入らない狭い画面では、名前を折り返す。 */}
       <a
         href={streetViewUrl(aim, onAndroid())}
         target="_blank"
@@ -66,6 +59,6 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
         {t("open")}
       </a>
       <CloseButton usage={t("closeUsage")} aria-label={tCommon("close")} onClick={onEnd} />
-    </div>
+    </FloatBar>
   );
 }
