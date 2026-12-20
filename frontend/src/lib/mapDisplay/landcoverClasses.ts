@@ -11,6 +11,8 @@ interface LandcoverClass {
   description: string;
   /** 地図の面レイヤーで塗るか。falseでも道のりのグラフの帯には出る。 */
   painted: boolean;
+  /** 区間の小窓で言わないか。 */
+  assumed: boolean;
 }
 
 export const LANDCOVER_CLASSES: readonly LandcoverClass[] = landcoverClassesJson.map((cls) => ({
@@ -19,6 +21,7 @@ export const LANDCOVER_CLASSES: readonly LandcoverClass[] = landcoverClassesJson
   color: cls.color,
   description: cls.description,
   painted: cls.painted,
+  assumed: cls.assumed,
 }));
 
 /** 地図の面レイヤーに実際に出るクラス。凡例はこちらを使う——塗らないクラスを凡例へ

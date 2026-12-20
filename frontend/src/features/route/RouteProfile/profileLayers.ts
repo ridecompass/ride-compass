@@ -50,6 +50,7 @@ const LANDCOVER_ROWS: readonly RoadTrackRow[] = [
     label: cls.label,
     description: cls.description,
     color: cls.color,
+    assumed: cls.assumed,
   })),
   NO_DATA_LEGEND_BAND,
 ];

@@ -586,6 +586,7 @@ def main() -> None:
                 "color": cls.color,
                 "description": cls.description,
                 "painted": cls.painted,
+                "assumed": cls.assumed,
             }
             for cls in LANDCOVER_CLASSES
         ],

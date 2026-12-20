@@ -32,6 +32,7 @@ export function roadClass(key: string, overrides: Partial<RoadClassView> = {}): 
     color: "#000000",
     color_on_dark: "#ffffff",
     group: null,
+    assumed: false,
     ...overrides,
   };
 }

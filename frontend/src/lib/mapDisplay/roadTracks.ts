@@ -21,6 +21,8 @@ export type RoadTrackRow = {
   readonly isFallback?: boolean;
   /** 区分の小見出しの名前（区分の外の行と、小見出しの無い区分は持たない）。 */
   readonly group?: string | null;
+  /** 区間の小窓で言わない区分か（言わなくても利用者が前提にしている区分）。区分の外の行は持たない。 */
+  readonly assumed?: boolean;
 };
 
 function classRow({ short_label, ...rest }: RoadMapLayerView["classes"][number]): RoadTrackRow {

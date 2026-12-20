@@ -41,6 +41,9 @@ class LandcoverClass:
     #: クラスに薄められない）。塗らないのは、**そのクラスが広い範囲を単色で覆ってしまい、
     #: 基礎地図を隠すわりに何も足さない**場合に限る。
     painted: bool = True
+    #: 区間の小窓で言わないか。言わなくても利用者が前提にしているクラスで、出しても区間の様子を何も伝えない。塗りに効かないので、
+    #: タイルの世代を導く署名に入れない。
+    assumed: bool = field(default=False, repr=False)
 
 
 #: 表示順。割合の大きくなりやすいクラスから並べ、同率のときの並びもこれで決まる。どのクラスでもない画素（No Data・Clouds）は
@@ -54,6 +57,7 @@ LANDCOVER_CLASSES: tuple[LandcoverClass, ...] = (
         "built_percent", "建物", "#9AA0A6",
         "建物・大きな道路や線路・駐車場など、人が作った固い地面。",
         painted=False,
+        assumed=True,
     ),
     LandcoverClass(
         "trees_percent", "樹木", "#4C8C4A",

@@ -104,7 +104,7 @@ describe("区間の小窓", () => {
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });
 
-  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで略名で並べ、割合で出ない好む・避けるにした道を同じ層に足し、周りの様子は上の帯に出す", async () => {
+  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで略名で並べ（区間の小窓で言わない区分は除く）、割合で出ない好む・避けるにした道を同じ層に足し、周りの様子は上の帯に出す", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -117,7 +117,7 @@ describe("区間の小窓", () => {
               ],
             }),
             roadMapLayer("surface", {
-              classes: [roadClass("paved", { label: "舗装" }), roadClass("gravel", { label: "砂利" })],
+              classes: [roadClass("paved", { label: "舗装", assumed: true }), roadClass("gravel", { label: "砂利" })],
             }),
           ],
           avoidance: {
@@ -135,7 +135,7 @@ describe("区間の小窓", () => {
           { value: "residential", distance_km: 0.95 },
           { value: "footway", distance_km: 0.05 },
         ],
-        // 舗装は言わなくても前提なので出さない。
+        // 舗装は区間の小窓で言わない区分なので出さない（建物の多い所も同じで、土地被覆の宣言が持つ）。
         surface: [
           { value: "paved", distance_km: 0.7 },
           { value: "gravel", distance_km: 0.3 },
