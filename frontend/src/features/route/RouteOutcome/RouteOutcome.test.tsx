@@ -10,6 +10,7 @@
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
@@ -28,7 +29,8 @@ afterEach(() => {
 
 const LIST = translate("route.outcome.list");
 const burden = (amount: string) => translate.markup("route.outcome.burden", { amount: () => amount });
-const BEST = translate("route.outcome.best");
+const meaning = (mark: "recommended" | "fastest" | "lightest" | "nearest" | "shortest") =>
+  translate(`route.outcome.mark.meaning.${mark}`);
 const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
 
 function listTexts(): string[] {
@@ -90,62 +92,112 @@ describe("候補の上の知らせ", () => {
   });
 });
 
+function cards(): HTMLElement[] {
+  return screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
+}
+
+/** カードごとに、上の縁の印の意味を並べる。 */
+function marksOnCards(): string[][] {
+  return cards().map((card) =>
+    within(card)
+      .queryAllByRole("img")
+      .map((img) => img.getAttribute("aria-label") ?? ""),
+  );
+}
+
+/** カードごとに、今の並べ方で強めた値を並べる。 */
+function sortedValues(): string[][] {
+  return cards().map((card) =>
+    Array.from(card.querySelectorAll('[data-state="sorted"]'), (value) => value.textContent ?? ""),
+  );
+}
+
 describe("候補の一覧", () => {
-  it("最速の印の無い生成は最速を分けず、名前・所要時間・距離・負荷で並べ、いちばん小さい値は読み上げにも添え、区切りの線も群の印も出さない", () => {
+  it("生成した候補を届いた順（おすすめの順）のまま、名前と所要時間・負荷の2行で並べ、区切りの線を出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual([
-      `${nameOf(1)} 30分${BEST} 10.0km${BEST}・${burden("+5分")}`,
-      `${nameOf(2)} 42分 20.0km・${burden(`+0分${BEST}`)}`,
-    ]);
-    expect(within(screen.getByRole("list", { name: LIST })).queryByRole("img")).not.toBeInTheDocument();
+    expect(listTexts()).toEqual([`${nameOf(1)} 30分 ${burden("+5分")}`, `${nameOf(2)} 42分 ${burden("+0分")}`]);
   });
 
-  it("最速・生成した候補・合成がそろうと、その順に並べて群の間に線を引き、最速と合成は名前の列の印に意味を持ち、どのカードも自分の所要時間を出す", () => {
+  it("おすすめの1番・最速・負荷が最も少ない・距離が最も短い候補に印を付け、最速の1本も前へ動かさない", () => {
+    renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }] }) });
+    expect(marksOnCards()).toEqual([
+      [meaning("recommended"), meaning("lightest")],
+      [meaning("fastest"), meaning("shortest")],
+    ]);
+    expect(within(cards()[0]).getByRole("img", { name: meaning("recommended") })).toHaveAttribute(
+      "title",
+      meaning("recommended"),
+    );
+  });
+
+  it.each([
+    [
+      "周回で距離の目標があれば、目標に最も近い候補に付ける",
+      20,
+      "nearest",
+      [19.04, 20.96, 20.04],
+      [false, false, true],
+    ],
+    [
+      "目標が無ければ最も短い候補に付け、出した距離で同じに見える候補は全部に付ける",
+      null,
+      "shortest",
+      [10.04, 10.01, 12],
+      [true, true, false],
+    ],
+  ] as const)("距離の印: %s", (_, distanceGoalKm, mark, kms, expected) => {
+    const generated = kms.map((km, index) => route(`r${index}`, { distance_km: km }));
+    renderOutcome({ results: resultsOf({ generated, distanceGoalKm }) });
+    expect(marksOnCards().map((marks) => marks.includes(meaning(mark)))).toEqual(expected);
+  });
+
+  it("生成した候補が1本だけなら、比べる相手が無いので印も並べ方のボタンも出さない", () => {
+    renderOutcome({ results: resultsOf({ generated: [{ ...FAST, is_fastest: true }] }) });
+    expect(marksOnCards()).toEqual([[]]);
+    expect(screen.queryByRole("button", { name: translate("route.outcome.sort.label") })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["recommended", [[], []], `${nameOf(1)} 30分 ${burden("+5分")}`],
+    ["duration", [["30分"], ["42分"]], `${nameOf(1)} 30分 ${burden("+5分")}`],
+    ["burden", [["+0分"], ["+5分"]], `${nameOf(2)} 42分 ${burden("+0分")}`],
+    ["distance", [["10.0km"], ["20.0km"]], `${nameOf(1)} 30分 10.0km`],
+  ] as const)("並べ方が%sなら、その値を強め、距離で並べる間は2行目に距離を出す", (sort, sorted, first) => {
+    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], sort }) });
+    expect(sortedValues()).toEqual(sorted);
+    expect(listTexts()[0]).toBe(first);
+  });
+
+  it("並べ方のボタンには今の並べ方を書き、開いた一覧で選んだ並べ方を結果へ渡す。周回の距離は目標に近い順と呼ぶ", async () => {
+    const results = resultsOf({ generated: [FAST, SLOW], distanceGoalKm: 20 });
+    renderOutcome({ results });
+    const button = screen.getByRole("button", { name: translate("route.outcome.sort.label") });
+    expect(button).toHaveTextContent(
+      translate("route.outcome.sort.current", { order: translate("route.outcome.sort.recommended") }),
+    );
+
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole("radio", { name: translate("route.outcome.sort.distance.nearest") }));
+
+    expect(results.setSort).toHaveBeenCalledWith("distance");
+  });
+
+  it("合成で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前の前の印に意味を持ち、並べ替えの値を強めない", () => {
     const edit: EditedRoute = {
       route: route("spliced-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",
       number: 1,
     };
-    renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }], edits: [edit] }) });
+    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits: [edit], sort: "duration" }) });
     expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
-      `${translate("route.tabLabel.fastest")} 30分`,
+      `${nameOf(1)} 30分`,
+      `${nameOf(2)} 42分`,
       "―",
-      `${nameOf(1)} 42分`,
-      "―",
-      `${translate("route.tabLabel.spliced", { number: "1" })} 27分${BEST}`,
+      `${translate("route.tabLabel.spliced", { number: "1" })} 27分`,
     ]);
-    const [fastest, , spliced] = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
-    for (const [card, group] of [
-      [fastest, "fastest"],
-      [spliced, "spliced"],
-    ] as const) {
-      const meaning = translate(`route.outcome.group.${group}`);
-      expect(within(card).getByRole("img", { name: meaning })).toHaveAttribute("title", meaning);
-    }
-  });
-
-  it.each([
-    ["1本だけなら比べる相手が無く、どれも強めない", [FAST], [[]]],
-    ["所要時間・距離・負荷の列ごとに、いちばん小さい値を強める", [FAST, SLOW], [["30分", "10.0km"], ["+0分"]]],
-    [
-      "出した文字で同じに見える値は全部を強め、値を出した候補が1件だけの列（所要時間）は比べる相手が無く強めない",
-      [
-        route("a", { distance_km: 10.04, estimated_duration_seconds: null }),
-        route("b", { distance_km: 10.01, estimated_duration_seconds: 2520 }),
-      ],
-      [
-        ["10.0km", "+0分"],
-        ["10.0km", "+0分"],
-      ],
-    ],
-  ])("%s", (_, generated, expected) => {
-    renderOutcome({ results: resultsOf({ generated }) });
-    const cards = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"));
-    expect(
-      cards.map((card) =>
-        Array.from(card.querySelectorAll('[data-state="best"]'), (value) => value.firstChild?.textContent),
-      ),
-    ).toEqual(expected);
+    const spliced = translate("route.outcome.group.spliced");
+    expect(within(cards()[2]).getByRole("img", { name: spliced })).toHaveAttribute("title", spliced);
+    expect(sortedValues()).toEqual([["30分"], ["42分"], []]);
   });
 
   it.each([
@@ -153,7 +205,7 @@ describe("候補の一覧", () => {
     [null, 1],
   ])("選んだ候補（%s。無ければ先頭）のカードが押された形になる", (selectedRouteId, number) => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], selectedRouteId }) });
-    expect(screen.getByRole("button", { name: new RegExp(`^${nameOf(number)} `) })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: new RegExp(`(^| )${nameOf(number)} `) })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
