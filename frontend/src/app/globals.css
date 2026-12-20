@@ -394,6 +394,14 @@ html[data-consented] [data-account-gate="loading"] {
   border-left-color: var(--map-popup-surface);
 }
 
+/* 三角は、印が密な所でも指す先が読めるよう既定（10px）より大きくし、本文の器の縁と同じ色で縁取る。border で描く三角は
+   自分の枠線を持てないので、縁は形に沿う影で描く。向きの既定が付け根の側を`border-<辺>: none`で消すので、太さだけを変えても
+   付け根の側は出ない。 */
+.maplibregl-popup > .maplibregl-popup-tip {
+  border-width: 16px;
+  filter: drop-shadow(0 0 0.5px var(--color-border-strong)) drop-shadow(0 0 0.5px var(--color-border-strong));
+}
+
 /* つまんでずらした・見えている所へ押し込めた小窓は、押した所を指さないので矢印を出さない。左上に置く（`anchor: "top-left"`）ので
    maplibre-gl.cssが矢印の付け根として左上の角丸を消すが、矢印が無いので角を丸いままにする（詳細度は既定の2クラスより高くする）。 */
 .map-popup-free .maplibregl-popup-tip {
