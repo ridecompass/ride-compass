@@ -19,13 +19,13 @@ import { translate } from "@/i18n/config";
 import { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
+import { sendRideTracks } from "@/services/rideTrackApi";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useLocation } from "@/hooks/useLocation";
 import { MapDrawingContext } from "@/hooks/useMapOverlayEdge";
 import { useRideConditions } from "@/features/conditions/useRideConditions";
 import { useProfileLayers } from "@/features/route/RouteProfile/useProfileLayers";
 import { rideClock } from "@/features/ride/rideRemaining";
-import { useRideKeep } from "@/features/ride/useRideKeep";
 import { useRideMode } from "@/features/ride/useRideMode";
 import { useRideWayConditions } from "@/features/ride/useRideWayConditions";
 import type { PointFocus } from "@/features/map/MapView/mapCamera";
@@ -54,9 +54,8 @@ function HomeMap({ open }: { open: boolean }) {
   countRideMetric("pageRenders");
   const clientConfig = useClientConfig();
   // 走行モード（現在地を追い続けて地図を動かす）。走りとしてありえる速さの上限は、走行モデルの下りの最高速度。
-  // 案内を終えた走りは、聞かずに走行ログへ送る。
-  const rideKeep = useRideKeep();
-  const riding = useRideMode(clientTuningValue(clientConfig, CLIENT_TUNING_IDS.maxDescentKmh), rideKeep.send);
+  // 案内を終えた走りは、聞かず・知らせずに走行ログへ送る。
+  const riding = useRideMode(clientTuningValue(clientConfig, CLIENT_TUNING_IDS.maxDescentKmh), sendRideTracks);
   // 走行モードの間は、地図と予定ルートのプロファイルに集中する配置にする（地図の上の操作を出さず、パネルは帯の「ルート」で開く）。
   const navigating = riding.status !== "off";
   const ridePosition = riding.map?.position ?? null;
@@ -322,10 +321,7 @@ function HomeMap({ open }: { open: boolean }) {
             mapBearingDeg={mapView.bearing}
             onRedrawMap={mapView.redrawMap}
             onStartUsageGuide={() => setUsageGuideActive(true)}
-            onShowIntro={() => {
-              rideKeep.close();
-              firstVisitIntro.reopen();
-            }}
+            onShowIntro={firstVisitIntro.reopen}
             panelsShown={panels.panelsShown}
             onToggleRidePanel={panels.toggleRidePanel}
           />
@@ -360,7 +356,6 @@ function HomeMap({ open }: { open: boolean }) {
               onUsageGuideEnd={() => setUsageGuideActive(false)}
               // 最初の画面の後ろでは、初回の案内を出さない（済んでから地図の上に出す）。
               firstVisitIntro={{ ...firstVisitIntro, shown: firstVisitIntro.shown && open }}
-              rideKeep={rideKeep}
               onSpotPlace={placeSpot}
               spotState={(at) => ({
                 saved: savedPlaceAt(savedPlaces.places, at) !== null,
