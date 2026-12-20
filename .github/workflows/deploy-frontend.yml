@@ -128,6 +128,17 @@ jobs:
               --env-file "$FRONT_ENV" \
               "$IMAGE:$COMMIT"
           EOF
+      # 管理画面が読む口が、VMで動く backend の宣言（OpenAPI）に GET で全部あるかを見る。口を叩かないので、本番 DB を集計しない。
+      # 無ければ、前のコミットの像を消す前（次の段）に止める。
+      - name: 管理画面が読む管理 API の口が backend にあるかを見る
+        if: steps.gate.outputs.verify == 'true'
+        run: |
+          ssh prod curl -fsS --max-time 30 http://127.0.0.1:8000/openapi.json > "$RUNNER_TEMP/backend-openapi.json"
+          for ADMIN_PATH in $ADMIN_READ_PATHS; do
+            jq -e --arg p "/api/admin$ADMIN_PATH" '.paths[$p].get' "$RUNNER_TEMP/backend-openapi.json" > /dev/null \
+              || { echo "管理画面が読む管理 API の口が backend にありません path=$ADMIN_PATH" >&2; exit 1; }
+            echo "backend にある path=$ADMIN_PATH"
+          done
       # 入れ替えの後の確かめ。本番が既にこのコミットで動いているとき（確かめで落ちた実行の打ち直し）も、入れ替えずにここから走る。
       - name: VMの中で入れ替えたコンテナを確かめる
         if: steps.gate.outputs.verify == 'true'
@@ -152,7 +163,7 @@ jobs:
             echo "入れ替えたコンテナが/api/versionに応答するまで $((SECONDS - WAIT_STARTED))秒 commit=$COMMIT"
             # 管理画面に入れて、管理 API を backend へ取り次げるか（資格情報と宛先がコンテナに渡っているか）を見る。資格情報と宛先は
             # 口に依らず同じなので、本番 DB を集計しない口の1つで見る（集計する口を待つと、所要が本番 DB の大きさで決まる）。
-            # 管理画面が読む口が backend にあるかは、次の段が backend の宣言で見る。
+            # 管理画面が読む口が backend にあるかは、前の段が backend の宣言で見る。
             ADMIN_USER=$(grep -E '^ADMIN_BASIC_AUTH_USERNAME=' "$FRONT_ENV" | cut -d= -f2-)
             ADMIN_PASS=$(grep -E '^ADMIN_BASIC_AUTH_PASSWORD=' "$FRONT_ENV" | cut -d= -f2-)
             ADMIN_STATUS=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 -u "$ADMIN_USER:$ADMIN_PASS" http://127.0.0.1:3000/admin/api/tuning)
@@ -162,16 +173,6 @@ jobs:
             sudo docker images "$IMAGE" --format '{{.Repository}}:{{.Tag}}' | grep -vxF "$IMAGE:$COMMIT" | xargs -r sudo docker rmi > /dev/null
             sudo docker image prune -f > /dev/null
           EOF
-      # 管理画面が読む口が、VMで動く backend の宣言（OpenAPI）に GET で全部あるかを見る。口を叩かないので、本番 DB を集計しない。
-      - name: 管理画面が読む管理 API の口が backend にあるかを見る
-        if: steps.gate.outputs.verify == 'true'
-        run: |
-          ssh prod curl -fsS --max-time 30 http://127.0.0.1:8000/openapi.json > "$RUNNER_TEMP/backend-openapi.json"
-          for ADMIN_PATH in $ADMIN_READ_PATHS; do
-            jq -e --arg p "/api/admin$ADMIN_PATH" '.paths[$p].get' "$RUNNER_TEMP/backend-openapi.json" > /dev/null \
-              || { echo "管理画面が読む管理 API の口が backend にありません path=$ADMIN_PATH" >&2; exit 1; }
-            echo "backend にある path=$ADMIN_PATH"
-          done
       - name: 本番の宛先の/api/versionがこのコミットになるのを見る
         if: steps.gate.outputs.verify == 'true'
         run: |
