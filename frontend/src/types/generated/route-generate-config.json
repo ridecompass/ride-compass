@@ -8,14 +8,14 @@
   "max_map_marks": 8,
   "max_ride_band_points": 1000,
   "min_ride_band_width_m": 40.0,
-  "max_ride_band_width_m": 600.0,
+  "max_ride_band_width_m": 1000.0,
   "place_prediction_min_length": 1,
   "place_prediction_delay_seconds": 0.4,
   "standard_cost_factor": 1.0,
   "cost_strength_levels": [
     {
       "value": 0.0,
-      "label": "数えない",
+      "label": "含めない",
       "color": null
     },
     {
@@ -56,7 +56,7 @@
       "color": "#c2410c"
     }
   ],
-  "disabled_label": "数えない",
+  "disabled_label": "含めない",
   "min_assumed_speed_kmh": 5.0,
   "max_assumed_speed_kmh": 60.0,
   "job_wait_seconds": 10,

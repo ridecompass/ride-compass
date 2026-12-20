@@ -1,33 +1,29 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
-import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
-import type { SettingsTab } from "@/features/route/RouteForm/RouteForm";
 import type { RouteOutcomeKind } from "@/features/route/useRouteGeneration";
 
 /** 区分の中に置いても、押して区分の操作に数えない部品に付ける印（`touchPanel`が見る）。 */
 export const PANEL_NEUTRAL_ATTRIBUTE = "data-panel-neutral";
 
 const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-open";
-// 閉じる・小・中の3段で板の段を保存していた鍵。読む者がいないので、読み込みのときに消す。
-const RETIRED_SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-level";
 
 /** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
 export type Panel = "routeSettings" | "routeOutcome";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
- * 「ルート設定」で条件を出している間（詳細設定の板を開いていない）は地点、編集中はパネルを出している間だけ乗り換える区間を選び
- * 出していない間はルートの線を受けず、ほかはルートの線を開く（走行中も同じ）。
+ * 区間の入れ替えの編集中は、パネルを出している間だけ乗り換える区間を選び、出していない間はルートの線を受けない。ほかは開く
+ * （走行中も同じ）。
  */
-export function mapTapModeOf(panel: Panel | null, settingsTab: SettingsTab, editing: boolean): MapTapMode {
+export function mapTapModeOf(panel: Panel | null, editing: boolean): MapTapMode {
   if (editing) return panel === null ? "none" : "splice";
-  return panel === "routeSettings" && settingsTab === "generate" ? "points" : "open";
+  return "open";
 }
 
 /**
@@ -50,7 +46,6 @@ export function usePagePanels({
   // 走る前に地図で効く区分。幅によらず1つで、モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。候補が出たら「ルートの候補」。
   const [chosenPanel, setChosenPanel] = useState<Panel>("routeSettings");
   // モバイルの板の段は最後に使ったものを覚え、開き直したときもその段で出す。
-  useEffect(() => removeStoredValue(RETIRED_SHEET_LEVEL_STORAGE_KEY), []);
   const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
@@ -93,6 +88,9 @@ export function usePagePanels({
   // 走行中に帯の「ルート」で出した列は畳めない。
   const desktopPanels = !isMobile && panelsShown && (navigating || !sidebarCollapsed);
   const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
+  // 地図にルート設定の印（地点のピン・走りたい所の帯）を出すか。ルート設定を出している間で、畳んでも出す（設定しながら地図を
+  // 広げても、置いた所が見える）。候補を見ている間と、走行中にパネルを閉じている間は出さない。
+  const routeMarksShown = panelsShown && shownPanel === "routeSettings";
   // 区分の中を押す・中へ移ると、その区分が地図で効く。効いているかは包む要素の印で見せ、区分のクラスは変えない（変えると中の
   // 部品の見た目の見分けが、押すたびに変わる）。
   // 区分の中に置いても区分の操作に数えない部品（`PANEL_NEUTRAL_ATTRIBUTE`。パネル全体を畳む✕等）は、効いている区分を移さない
@@ -137,6 +135,7 @@ export function usePagePanels({
     desktopPanels,
     spliceScreen: isMobile && panelsShown ? splicePanel : null,
     activePanel,
+    routeMarksShown,
     touchPanel,
   };
 }

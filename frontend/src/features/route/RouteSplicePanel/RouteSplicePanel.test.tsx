@@ -45,6 +45,7 @@ const penalty = (axisSeconds: Record<string, number>, totalSeconds: number): Rou
   ride_band_seconds: 0,
   turn_penalty_seconds: 0,
   total_seconds: totalSeconds,
+  burden_seconds: totalSeconds,
 });
 
 // 負荷は道幅10分・交通5分・勾配3分の計18分。

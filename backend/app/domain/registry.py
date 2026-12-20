@@ -48,13 +48,6 @@ class DisplayCategorySpec(StrictModel):
     radius_px: int | None = None
 
 
-class PointFactSpec(StrictModel):
-    """点を押したときに、区分の行とは別に出す事実（発生年など）。タイルのプロパティと、画面に出す名前。"""
-
-    property: str
-    label: str = Field(min_length=1)
-
-
 class DisplayAxisSpec(StrictModel):
     """地図の1レイヤーが持つ絞り込みの軸。行の並びと、行を判定するタイルのプロパティ。
 
@@ -112,8 +105,6 @@ class PrimaryAttributeSpec(StrictModel):
     label: str = Field(min_length=1)
     geometry: _PrimaryAttributeGeometry
     display_axes: tuple[DisplayAxisSpec, ...] = ()
-    #: 点を押したときに区分の行に続けて出す事実。値がその点に無ければ出さない。
-    point_facts: tuple[PointFactSpec, ...] = ()
     #: 値が載るタイルの系統（`TileKind`の名前）。地図へ出す
     #: 属性だけが持つ。**どのソースから読むかを画面が決めない**——決めさせると、系統を
     #: 1つ足したときに画面側の対応表も直すことになる。

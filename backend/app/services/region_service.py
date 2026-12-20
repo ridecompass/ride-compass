@@ -7,10 +7,8 @@ from functools import partial
 
 import numpy as np
 import shapely
-from sqlalchemy import TextClause
 
-from app.domain.cost_preference import CostPreference
-from app.domain.lens_values import RoadInspection
+from app.domain.road_features import RoadInspection
 from app.domain.map_display import FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
@@ -20,13 +18,16 @@ from app.domain.region import (
     draws_dense_points,
     tile_bounds_lonlat,
 )
-from app.domain.registry import TileKind
 from app.domain.regulation_reference import reference_features
-from app.domain.road_classes import RoadClassDefinitions
+from app.domain.road_classes import RoadClassDefinitions, current_road_classes
 from app.domain.geo import degrees_covering_m
 from app.domain.hard_filters import HARD_FILTER_PROPERTY
-from app.domain.road_network import RoadNetwork, rows_in_bbox, rows_in_bounds
+from app.domain.road_network import RoadNetwork, rows_in_bbox, rows_in_bounds, slice_rows
+from app.domain.route import SectionFacts
+from app.domain.route_road_classes import SegmentClassReader
 from app.domain.road_features import (
+    feature_rows,
+    feature_section,
     drawn_regulation_variant,
     feature_lines,
     feature_materials,
@@ -42,20 +43,21 @@ from app.domain.road_features import (
     travel_rows,
     undrawn_edges,
 )
-from app.domain.model_settings import ModelSettings, current_model_settings
+from app.domain.model_settings import current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
 from app.domain.route_profiles import PublishedRouteProfile, current_route_profiles
 from app.domain.strict_model import StrictModel
 from app.domain.tuning import REBUILT_CLIENT_TUNING_IDS, client_tuning_values
 from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
+from app.infrastructure.point_tile_layers import PointTileLayer
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS, RoadTileLayer
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, encode_empty_tile
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS, serve_region_tile
-from app.services.lens_service import LensService
+from app.services.graph_service import network_classes
 from app.services.time_frame_service import TimeFrameService
 
 logger = logging.getLogger("ridecompass.region_service")
@@ -93,11 +95,8 @@ class RegionService:
 
     async def _get_tile(
         self,
-        *,
+        layer: RoadTileLayer | PointTileLayer,
         read_tile: _TileReader,
-        kind: TileKind,
-        empty_tile: bytes,
-        external_call_name: str,
         z: int, x: int, y: int,
         variant: str = "",
     ) -> bytes:
@@ -118,13 +117,13 @@ class RegionService:
             return tile_bytes
 
         return await serve_region_tile(
-            kind=kind,
-            generation=MVT_TILE_GENERATIONS[kind],
+            kind=layer.name,
+            generation=MVT_TILE_GENERATIONS[layer.name],
             z=z, x=x, y=y,
             extension="pbf",
-            empty_tile=empty_tile,
+            empty_tile=encode_empty_tile(layer.source_layer),
             content_type=MVT_CONTENT_TYPE,
-            external_call_name=external_call_name,
+            external_call_name=f"region:{layer.name}-tile",
             fetch_tile=fetch_tile,
             variant=variant,
         )
@@ -156,13 +155,7 @@ class RegionService:
             return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes,
                                                                     layer_values)
 
-        return await self._get_tile(
-            read_tile=read_tile,
-            kind=layer.name,
-            empty_tile=encode_empty_tile(layer.source_layer),
-            external_call_name=f"region:{layer.name}-tile",
-            z=z, x=x, y=y, variant=variant,
-        )
+        return await self._get_tile(layer, read_tile, z, x, y, variant)
 
     async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
         """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。
@@ -178,13 +171,7 @@ class RegionService:
             keys, shapes, values = reference_features(hits, slots)
             return await self._repository.get_road_feature_tile_mvt(layer.source_layer, z, x, y, bbox, keys, shapes, values)
 
-        return await self._get_tile(
-            read_tile=read_tile,
-            kind=layer.name,
-            empty_tile=encode_empty_tile(layer.source_layer),
-            external_call_name=f"region:{layer.name}-tile",
-            z=z, x=x, y=y,
-        )
+        return await self._get_tile(layer, read_tile, z, x, y)
 
     async def encode_lens_tile(self, z: int, x: int, y: int, keys: Sequence[str], shapes: Sequence[bytes],
                                materials: Mapping[str, Mapping[str, float]]) -> bytes:
@@ -199,16 +186,14 @@ class RegionService:
         """道の線のタイル1つ。焼く口は層ごとに`_ROAD_TILE_READS`が決める。"""
         return await _ROAD_TILE_READS[layer.tile](self, layer, z, x, y, frame, time_frames)
 
-    async def get_sql_tile(self, kind: TileKind, source_layer: str, sql: TextClause, z: int, x: int, y: int) -> bytes:
-        """SQL 1本（`RoadGraphRepository.get_tile_mvt`の口）で焼くタイル。点のレイヤー（`infrastructure/point_tile_layers.py`）と
-        歩行者用の道の層（`domain/footpaths.py`）が使う。"""
-        return await self._get_tile(
-            read_tile=partial(self._repository.get_tile_mvt, sql, source_layer),
-            kind=kind,
-            empty_tile=encode_empty_tile(source_layer),
-            external_call_name=f"region:{kind}-tile",
-            z=z, x=x, y=y,
-        )
+    async def get_point_tile(self, layer: PointTileLayer, z: int, x: int, y: int) -> bytes:
+        """点のレイヤー（`infrastructure/point_tile_layers.py`）のタイル。レイヤーの SQL 1本で焼く。"""
+        return await self._get_tile(layer, partial(self._repository.get_tile_mvt, layer.sql, layer.source_layer), z, x, y)
+
+    async def get_footpath_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
+        """歩行者用の道の層（`domain/footpaths.py`）のタイル。"""
+        return await self._get_tile(layer, partial(self._repository.get_tile_mvt, FOOTPATH_TILE_MVT_SQL, layer.source_layer),
+                                    z, x, y)
 
     async def inspected_road(self, osm_way_id: int) -> _InspectedRoad | None:
         """道の窓が出す、押した道の一次属性。
@@ -281,8 +266,7 @@ _ROAD_TILE_READS: dict[RoadTileSource, Callable[[RegionService, RoadTileLayer, i
                                                                                                          time_frames),
     REGULATION_REFERENCE_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(
         layer, z, x, y),
-    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_sql_tile(
-        layer.name, layer.source_layer, FOOTPATH_TILE_MVT_SQL, z, x, y),
+    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y),
 }
 if _ROAD_TILE_READS.keys() != {layer.tile for layer in ROAD_TILE_LAYERS.values()}:
     raise ValueError("道の線のタイルの宣言と焼く口が合わない")
@@ -317,26 +301,28 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
 
 
 class RoadInspectorService:
-    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性と、その区間のレンズの値を、地図のレンズと同じ部品
-    （`services/lens_service.py: LensService.inspect`）から出す——押した線の区間で地図と同じ1kmあたりの秒を足した値になる。"""
+    """道の窓。押したフィーチャー（押した線の区間）の道の一次属性（OSMのタグ）と、その区間をつないだ道の事実（ルートの区間と同じ
+    部品で作る。`domain/road_features.py: feature_section`）。"""
 
-    def __init__(self, region_service: RegionService, lens: LensService):
+    def __init__(self, region_service: RegionService):
         self._region_service = region_service
-        self._lens = lens
 
-    async def inspect(
-        self, feature_key: str, bearing_deg: float | None, lens_id: str | None, frame: str | None,
-        road_surface_frame: str | None, wind: bool, speed_kmh: float, cost_preference: CostPreference, settings: ModelSettings,
-    ) -> RoadInspection | None:
-        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違う・区間が配列に無い・路面タイルのコマの印
-        `road_surface_frame`（省略すると時刻で変わらない規制だけ）の時刻に生成が通らない区間を含めば
-        （`domain/road_features.py: routable_feature_of`）None。路面タイルのコマの印が今の一覧に無ければ投げる。"""
+    async def inspect(self, feature_key: str) -> RoadInspection | None:
+        """押したフィーチャー`feature_key`の道が見つからないか、鍵の形が違えばNone。道の事実は、区間が配列に無ければNone。"""
         parsed = parse_feature_key(feature_key)
         road = None if parsed is None else await self._region_service.inspected_road(parsed[0])
         if road is None:
             return None
-        lens = await self._lens.inspect(feature_key, bearing_deg, lens_id, frame, road_surface_frame, wind, speed_kmh,
-                                        cost_preference, settings)
-        if lens is None:
-            return None
-        return RoadInspection(highway=road.highway, tags=road.tags, lens=lens)
+        network = await asyncio.to_thread(road_network_store.current)
+        section = await asyncio.to_thread(_pressed_section, network, feature_key)
+        return RoadInspection(highway=road.highway, tags=road.tags, section=section)
+
+
+def _pressed_section(network: RoadNetwork, key: str) -> SectionFacts | None:
+    """押したフィーチャーの鍵`key`の道の事実。区間が配列に無ければNone。取込範囲全体の区分の列を初回に求めるのを含むので、
+    イベントループの外で呼ぶ。"""
+    rows = feature_rows(network, key)
+    if rows is None:
+        return None
+    classes = network_classes(network, current_road_classes())
+    return feature_section(network, rows, SegmentClassReader.of(slice_rows(network, classes, np.array(sorted(rows)))))

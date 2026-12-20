@@ -10,10 +10,7 @@ import { cn } from "@/lib/cn";
 
 import PointRow, { POINT_ROW_FRAME } from "./PointRow";
 
-type PointRowCommon = Pick<
-  ComponentProps<typeof PointRow>,
-  "target" | "selected" | "mark" | "placing" | "noSaved" | "onOpen" | "onPlaceOnMap"
->;
+type PointRowCommon = Pick<ComponentProps<typeof PointRow>, "target" | "selected" | "mark" | "noSaved" | "onOpen">;
 
 interface WaypointAddRowProps {
   /** 足そうとしている経由地の行の共通の操作。 */
@@ -67,7 +64,7 @@ export default function WaypointAddRow({ row, adding, full, howToPlace, onAdd, o
             size="sm"
             className={EDGE_START}
             onClick={onAdd}
-            usage={t("route.pointList.addWaypointUsage", { placing: String(row.placing) })}
+            usage={t("route.pointList.addWaypointUsage")}
           >
             <AddMark />
             {t("route.pointList.addWaypoint")}

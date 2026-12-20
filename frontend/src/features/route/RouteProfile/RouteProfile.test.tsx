@@ -204,7 +204,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
 
   it("図の上の2本指で広げると、指の下の距離を保って範囲を広げ、範囲の外の経由地を出さず、地点は選ばない。「全体を表示」を1回押すと全体へ戻す", async () => {
     const onSelect = vi.fn();
-    const { container } = render(profileElement({ segments: TEN, scaleKm: 10, waypointKms: [1, 5], onSelect }));
+    const { container } = render(profileElement({ segments: TEN, waypointKms: [1, 5], onSelect }));
     expect(axisEnds(container)).toEqual(["0", "10.0km"]);
     expect(overview(container)).toBeNull();
 
@@ -228,9 +228,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
   ])(
     "走行中に広げても、走り終えた所と残りの切り抜きで見ている範囲の全体を描く（$name）",
     ({ progressKm, travelled, ahead }) => {
-      const { container } = render(
-        profileElement({ segments: TEN, scaleKm: 10, progressKm, riding: true, onSelect: vi.fn() }),
-      );
+      const { container } = render(profileElement({ segments: TEN, progressKm, riding: true, onSelect: vi.fn() }));
       pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
       expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
 
@@ -252,7 +250,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
 
   it("広げた図を押して離すと、広げた範囲の中の距離の地点を選ぶ", () => {
     const onSelect = vi.fn();
-    render(profileElement({ segments: TEN, scaleKm: 10, onSelect }));
+    render(profileElement({ segments: TEN, onSelect }));
     const slider = screen.getByRole("slider");
     pinch(slider, [80, 120], [0, 200]);
 
@@ -263,14 +261,13 @@ describe("RouteProfile の横軸を広げる操作", () => {
   });
 
   it("地図で選んだ地点が広げた範囲の外なら、範囲の長さを変えずにその地点を真ん中へ送る", () => {
-    const { container, rerender } = render(profileElement({ segments: TEN, scaleKm: 10, onSelect: vi.fn() }));
+    const { container, rerender } = render(profileElement({ segments: TEN, onSelect: vi.fn() }));
     pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
 
     // 9区間目の真ん中（8.5km）。
     rerender(
       profileElement({
         segments: TEN,
-        scaleKm: 10,
         onSelect: vi.fn(),
         selected: { segment: TEN[8], latitude: 35, longitude: 139.085 },
       }),
@@ -279,7 +276,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
   });
 
   it("Ctrl を押しながらホイールを回すとその位置を中心に広げ、全体の帯をなぞると範囲の長さを変えずに送る", () => {
-    const { container } = render(profileElement({ segments: TEN, scaleKm: 10 }));
+    const { container } = render(profileElement({ segments: TEN }));
     // 縮める向きのホイールで範囲の長さを約1/5（`Math.exp(-805 × 0.002)`）にする。
     // happy-dom の`WheelEvent`は`ctrlKey`・`clientX`の初期値を受けないので、作った出来事に値を据える。
     const wheel = new WheelEvent("wheel", { deltaY: -805, bubbles: true, cancelable: true });

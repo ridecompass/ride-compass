@@ -7,7 +7,7 @@
  * 軸の一覧は共有の源泉から読む。
  */
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 
 import type LensControl from "@/features/map/LensControl/LensControl";
 import {
@@ -19,19 +19,14 @@ import {
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
 import type { ZoomFocus } from "@/features/map/MapView/mapCamera";
 import type MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
-import type { MapOverlayTab, RoadColoring } from "@/features/map/MapOverlayControls/MapOverlayControls";
+import type { MapOverlayTab } from "@/features/map/MapOverlayControls/MapOverlayControls";
 import { isLegendFiltered } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import { mapDisplay } from "@/types/generated/mapDisplay";
-import { useClientConfig } from "@/hooks/useClientConfig";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useDynamicWeatherLayers } from "@/features/map/useDynamicWeatherLayers";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
-import { avoidanceChoiceOf, classAvoidanceOf, levelPaintOf, type AvoidanceRow } from "@/lib/roadAvoidance";
-import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
-import { removeStoredValue } from "@/lib/safeStorage";
 import type { MapTheme } from "@/lib/mapTheme";
-import type { RideConditions } from "@/features/map/regionApi";
 import { useTimeFrames } from "@/features/map/useTimeFrames";
 import { snapDeg } from "@/lib/cardinalLabel";
 import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
@@ -39,11 +34,11 @@ import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { initiallyHiddenLegendKeys } from "@/features/map/scene/legends";
 import { WAY_BEARING_STEP_DEG } from "@/features/map/mapHeading";
 
-import { hiddenAfterLevelCheck, levelChecksOf } from "./avoidanceLevelChecks";
 import { hiddenKeysOf, toggleHiddenKey, withHiddenKeys } from "./legendFilters";
 import type { HiddenLegendKeys, MapLook } from "./mapLook";
 import { overlayChips } from "./overlayChips";
 import { useLensControl } from "./useLensControl";
+import { useRoadAvoidanceColoring } from "./useRoadAvoidanceColoring";
 import type { CostPreference } from "@/types/route";
 import { useHazardRanges } from "@/features/map/useHazardRanges";
 import { DISASTER_LAYER_ID } from "@/features/map/layers/dynamicWeather";
@@ -70,6 +65,8 @@ interface MapViewInputs {
   roadAvoidance: RoadAvoidanceOverride;
   /** ルート設定の道路タブを開く（項目のタブの「避け方を変える」）。 */
   onOpenRoadTab: () => void;
+  /** ルート設定の道路タブを出しているか。道路タブの「地図に表示」は、出している間だけ効く。 */
+  roadTabShown: boolean;
 }
 
 interface MapViewState {
@@ -80,8 +77,9 @@ interface MapViewState {
   lensConditions: readonly WayValueCondition[];
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
-  /** 道路の色を避け方ごとにし、「地図に表示する情報」の一覧を項目のタブで開く（避け方の層を1つも出していなければ、塗る行のある層を出す）。 */
-  showRoadAvoidance: () => void;
+  /** 道路タブの「地図に表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
+   * いなければ、塗る行のある層も出す）、道路タブを閉じると外れる。 */
+  roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
   /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
   zoomFocus: ZoomFocus | null;
   /** 地図の見えている範囲の真ん中。地図がまだ範囲を知らせていなければnull。 */
@@ -90,15 +88,7 @@ interface MapViewState {
   viewport: MapViewport | null;
   /** 地図が今当てている向き（北から時計回りの度）。地図がまだ範囲を知らせていなければ0（北が上）。 */
   bearing: number;
-  /** 地図の道の値を取る走る条件。道を押したときの内訳にも同じ値を使う。 */
-  wayConditions: RideConditions;
-  /** 費用のレンズを塗っている利用者の値（入力の`costPreference`）。道を押したときの費用のレンズの値にも同じ値を渡す。 */
-  costPreference: CostPreference;
 }
-
-/** 使わなくなった保存値。道路タブにあった「地図に表示」と、地図の「避ける道」のタブでチェックした行（どちらも項目のタブの
- * 道路の色の切り替えへ移した）。 */
-const RETIRED_STORAGE_KEYS = ["ridecompass:road-tab-on-map", "ridecompass:avoidance-shown-rows"];
 
 export function useMapView({
   hasDetail,
@@ -108,8 +98,8 @@ export function useMapView({
   costPreference,
   roadAvoidance,
   onOpenRoadTab,
+  roadTabShown,
 }: MapViewInputs): MapViewState {
-  const config = useClientConfig();
   const t = useTranslations("map");
   // 暗い地図は利用者がメニューで選ぶ（いつ暗くするかを自動では決めない）。
   const [mapTheme, setMapTheme] = useStoredState<MapTheme>("ridecompass:map-theme", t("stored.theme"), "light");
@@ -120,7 +110,7 @@ export function useMapView({
     t("overlay.listName"),
     NO_STORED_VALUES,
   );
-  const layerVisibility = useMemo(() => ({ ...INITIAL_LAYER_VISIBILITY, ...storedVisibility }), [storedVisibility]);
+  const shownLayers = useMemo(() => ({ ...INITIAL_LAYER_VISIBILITY, ...storedVisibility }), [storedVisibility]);
   const [keepSurroundings, setKeepSurroundings] = useStoredState(
     "ridecompass:route-keep-surroundings",
     t("stored.keepSurroundings"),
@@ -137,6 +127,18 @@ export function useMapView({
   const hidden = useMemo(() => ({ ...initialHidden, ...storedHidden }), [initialHidden, storedHidden]);
   const setHidden = (update: (current: HiddenLegendKeys) => HiddenLegendKeys) =>
     setStoredHidden((prev) => update({ ...initialHidden, ...prev }));
+  const debouncedHidden = useDebouncedValue(hidden, LEGEND_FILTER_DEBOUNCE_MS);
+  const avoidanceColoring = useRoadAvoidanceColoring({
+    roadLayers: mapCatalog.roadLayers,
+    shownLayers,
+    roadAvoidance,
+    mapTheme,
+    roadTabShown,
+    hidden,
+    debouncedHidden,
+    setHidden,
+  });
+  const { layerVisibility } = avoidanceColoring;
   const [viewport, setViewport] = useState<MapViewport | null>(null);
   const [mapLayerStatus, setMapLayerStatus] = useState<LayerDataStatusByLayer>({});
   const [refreshToken, setRefreshToken] = useState(0);
@@ -158,12 +160,11 @@ export function useMapView({
   // ルートを選んでいる間は、地図全体に出す設定のときだけ道に付く層（周りの道の塗り・点の層）を地図全体に出す。
   const surroundingsShown = !hasDetail || keepSurroundings;
   // 走る向きは走行中の進む向きだけ。ルートの前はどちら向きに走るか決まらないので渡さない（式の木はどの道も両向きのきつい方で
-  // 塗る）。向きを段に丸めるのは、走行中の細かな向きの揺れのたびに式の木を解き直さないため。式の木と道の窓は同じ丸めた向きで
-  // 値を求める。
+  // 塗る）。向きを段に丸めるのは、走行中の細かな向きの揺れのたびに式の木を解き直さないため。
   const bearingDeg = riding === null ? null : snapDeg(riding.bearingDeg, WAY_BEARING_STEP_DEG);
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
-  const { lens, totalCounted, lensTileUrl, wayConditions, lensConditions, control } = useLensControl({
+  const { lens, totalCounted, lensTileUrl, lensConditions, control } = useLensControl({
     hasDetail,
     costPreference,
     surroundingsShown,
@@ -178,42 +179,6 @@ export function useMapView({
   const zoomTo = (zoom: number | undefined) => {
     if (zoom !== undefined) setZoomFocus({ zoom });
   };
-  const debouncedHidden = useDebouncedValue(hidden, LEGEND_FILTER_DEBOUNCE_MS);
-  // 道路の色を避け方ごとにしているか。している間は、出している道の層の道（凡例で隠した行を除く）を道路タブの避け方の色で塗る。
-  const [roadColoring, setRoadColoring] = useStoredState<RoadColoring>(
-    "ridecompass:road-coloring",
-    t("stored.roadColoring"),
-    "class",
-  );
-  const byAvoidance = roadColoring === "avoidance";
-  useEffect(() => RETIRED_STORAGE_KEYS.forEach(removeStoredValue), []);
-  const avoidance = config.roadClasses.avoidance;
-  const avoidanceChoice = useMemo(() => {
-    // 道の線の層の行は、その層を出していて凡例で隠していない間に塗る。
-    const roadLayerIds = new Set(mapCatalog.roadLayers.map((layer) => layer.id));
-    const shownInLayer = (row: AvoidanceRow) =>
-      byAvoidance &&
-      roadLayerIds.has(row.heading) &&
-      layerVisibility[row.heading] === true &&
-      !hiddenKeysOf(debouncedHidden, row.heading).includes(row.class_key);
-    // 道の線の層に無い行（いつも通れない道）は、区分を塗っている層が1つでもある間、どの区分の道でも塗る（意味は自転車の通行規制の
-    // 縞が示すので、道の凡例には並べない）。
-    const painting = avoidance.rows.some((row) => shownInLayer(row));
-    return avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
-      roadLayerIds.has(row.heading) ? shownInLayer(row) : painting,
-    );
-  }, [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden, mapCatalog.roadLayers]);
-  const roadAvoidanceShown = avoidanceChoice.rows.some((row) => row.shown);
-  const footpathAvoidance = useMemo(
-    () => (byAvoidance ? (levelPaintOf(avoidance, FOOTPATH.avoidanceLevel, mapTheme) ?? null) : null),
-    [byAvoidance, avoidance, mapTheme],
-  );
-  // 避け方の行を持つ道の層（道路の色の切り替えが効く層）。
-  const avoidanceLayerIds = useMemo(
-    () =>
-      mapCatalog.roadLayers.map((layer) => layer.id).filter((id) => avoidance.rows.some((row) => row.section === id)),
-    [mapCatalog.roadLayers, avoidance.rows],
-  );
   // 一覧の開け閉めと、開いていたタブ。タブは一覧を閉じても覚えておく（走行中に地図の色を切り替え直すときに、タブを押し直さない）。
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [overlayTab, setOverlayTab] = useState<MapOverlayTab>("layers");
@@ -235,10 +200,10 @@ export function useMapView({
       lens,
       costsCounted: totalCounted,
       surroundingsShown,
-      roadAvoidance: avoidanceChoice,
-      roadColorByAvoidance: byAvoidance,
-      roadAvoidanceShown,
-      footpathAvoidance,
+      roadAvoidance: avoidanceColoring.choice,
+      roadColorByAvoidance: avoidanceColoring.byAvoidance,
+      roadAvoidanceShown: avoidanceColoring.shown,
+      footpathAvoidance: avoidanceColoring.footpath,
       lensTileUrl,
       wayConditions: formulaConditions,
       roadSurfaceFrame: frames.roadSurface,
@@ -255,10 +220,10 @@ export function useMapView({
       lens,
       totalCounted,
       surroundingsShown,
-      avoidanceChoice,
-      byAvoidance,
-      roadAvoidanceShown,
-      footpathAvoidance,
+      avoidanceColoring.choice,
+      avoidanceColoring.byAvoidance,
+      avoidanceColoring.shown,
+      avoidanceColoring.footpath,
       lensTileUrl,
       formulaConditions,
       frames.roadSurface,
@@ -277,16 +242,14 @@ export function useMapView({
     dataStatus: { ...mapLayerStatus, ...weather.dynamicWeatherDataStatus },
     caveats: weather.dynamicWeatherNotices,
     zoomTooWideLayerIds: viewport ? tileZoomTooWideLayerIds(mapCatalog.layers, viewport.zoom) : [],
-    ...(byAvoidance
-      ? {
-          avoidance: {
-            classesOf: (layerId: string) => classAvoidanceOf(avoidance, roadAvoidance, mapTheme, layerId),
-            footpath: footpathAvoidance,
-          },
-        }
-      : {}),
+    ...(avoidanceColoring.legend ? { avoidance: avoidanceColoring.legend } : {}),
   });
-  const setShown = (id: string, on: boolean) => setLayerVisibility((prev) => ({ ...prev, [id]: on }));
+  // 一覧で層を出し入れしたら、「地図に表示」を外して一覧の設定を効かせる（外さないと、地図にだけ出した層を一覧で隠せない）。
+  const setShownLayers = (update: (prev: MapLayerVisibility) => MapLayerVisibility) => {
+    setLayerVisibility(update);
+    avoidanceColoring.releaseRoadsOnMap();
+  };
+  const setShown = (id: string, on: boolean) => setShownLayers((prev) => ({ ...prev, [id]: on }));
   // 凡例に出ていない行の鍵（道路の色を避け方ごとにしている間の区分の外の行等）は、凡例でまとめて切り替えても残す。
   const setHiddenFor = (key: string, keys: readonly string[]) => {
     const listed = new Set(
@@ -299,9 +262,6 @@ export function useMapView({
     );
   };
   const toggleHiddenFor = (key: string, rowKey: string) => setHidden((prev) => toggleHiddenKey(prev, key, rowKey));
-  // 段ごとのチェックは、出している避け方の層の凡例の行をまとめて読み書きする。
-  const shownAvoidanceLayerIds = avoidanceLayerIds.filter((id) => layerVisibility[id] === true);
-  const levelChecks = levelChecksOf(avoidance, roadAvoidance, mapTheme, shownAvoidanceLayerIds, hidden);
 
   return {
     look,
@@ -319,12 +279,12 @@ export function useMapView({
       onLegendAxisSetHidden: setHiddenFor,
       onZoomToLayer: (id) => zoomTo(mapCatalog.layers.find((layer) => layer.id === id)?.minZoom),
       onHideAllLayers: () => {
-        setLayerVisibility((prev) => ({
+        setShownLayers((prev) => ({
           ...prev,
           ...Object.fromEntries(chips.map((chip) => [chip.id, false])),
         }));
       },
-      anyLegendHidden: chips.some(isLegendFiltered),
+      anyLegendHidden: chips.some(isLegendFiltered) || avoidanceColoring.levelsFiltered,
       // 最初に隠す行を持つ層も、空の並びで「出す」と覚える。
       onShowAllLegendRows: () => setHidden((prev) => Object.fromEntries(Object.keys(prev).map((key) => [key, []]))),
       open: overlayOpen,
@@ -332,39 +292,19 @@ export function useMapView({
       tab: overlayTab,
       onTabChange: setOverlayTab,
       roadColoring: {
-        value: roadColoring,
-        onChange: setRoadColoring,
-        layerIds: avoidanceLayerIds,
+        ...avoidanceColoring.control,
         onOpenRoadTab: () => {
           setOverlayOpen(false);
           onOpenRoadTab();
         },
-        levels: levelChecks.levels,
-        allLevels: levelChecks.all,
-        onLevelCheck: (level, on) =>
-          setHidden((prev) => hiddenAfterLevelCheck(avoidance, roadAvoidance, shownAvoidanceLayerIds, prev, level, on)),
       },
     },
     lensConditions,
     redrawMap: () => setRefreshToken((token) => token + 1),
-    showRoadAvoidance: () => {
-      setRoadColoring("avoidance");
-      // 避け方の層を1つも出していなければ、指定のある段（色を持つ段）の行のある層を出す。
-      if (!avoidanceLayerIds.some((id) => layerVisibility[id] === true)) {
-        const designated = new Set(avoidance.levels.filter(({ color }) => color !== null).map(({ key }) => key));
-        const painted = avoidanceLayerIds.filter((id) =>
-          avoidanceChoice.rows.some((row) => row.section === id && designated.has(row.level)),
-        );
-        setLayerVisibility((prev) => ({ ...prev, ...Object.fromEntries(painted.map((id) => [id, true])) }));
-      }
-      setOverlayTab("layers");
-      setOverlayOpen(true);
-    },
+    roadsOnMap: avoidanceColoring.roadsOnMap,
     zoomFocus,
     center,
     viewport,
     bearing: viewport?.bearing ?? 0,
-    wayConditions,
-    costPreference,
   };
 }

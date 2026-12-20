@@ -13,7 +13,7 @@ import type { MsmGridForecast } from "@/types/weather";
 // 降水強度→色の段（帯の下限）と段の呼び名。値・色・呼び名は源泉（backend
 // `domain/weather_display.py`）が持つ。気象庁の降水のタイルも中継がこの段の色へ塗り替えて配るため、
 // 時系列のどの段の地図の色も凡例の行と一致する。
-export const PRECIPITATION_COLOR_STOPS: readonly { mmPerHour: number; color: string; name: string }[] =
+export const PRECIPITATION_COLOR_STOPS: readonly { mmPerHour: number; color: string; name: string | null }[] =
   weatherScales.precipitation.map((stop) => ({ mmPerHour: stop.value, color: stop.color, name: stop.name }));
 
 // いちばん弱い段の下限。これ未満の雨は格子の塗り（gridFill）でも気象庁のタイル（中継が透明にする）でも塗らない。

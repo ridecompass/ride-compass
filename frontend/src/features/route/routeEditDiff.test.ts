@@ -43,7 +43,7 @@ function deltasOf(metrics: ReturnType<typeof editDifference>["metrics"]): Record
 }
 
 describe("editDifference", () => {
-  it("距離・所要時間・負荷（避ける道で上乗せした秒を含む内訳の和）の差を、編集後から元を引いて出す", () => {
+  it("距離・所要時間・負荷（道の負担の秒。避ける道で上乗せした秒は入れない）の差を、編集後から元を引いて出す", () => {
     const origin = route("ABCDEF", {
       distance_km: 20,
       estimated_duration_seconds: 3600,
@@ -54,6 +54,7 @@ describe("editDifference", () => {
         ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 420,
+        burden_seconds: 360,
       },
     });
     const edited = route("ABQDEF", {
@@ -66,9 +67,10 @@ describe("editDifference", () => {
         ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 180,
+        burden_seconds: 180,
       },
     });
-    expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ distance: 1.5, duration: -5, burden: -4 });
+    expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ distance: 1.5, duration: -5, burden: -3 });
   });
 
   it("どちらかに所要時間が無ければ、その差はnull", () => {
@@ -81,6 +83,7 @@ describe("editDifference", () => {
         ride_band_seconds: 0,
         turn_penalty_seconds: 0,
         total_seconds: 300,
+        burden_seconds: 300,
       },
     });
     const withoutValues = route("ABQDEF", { estimated_duration_seconds: null });

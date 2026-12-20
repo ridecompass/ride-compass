@@ -835,15 +835,6 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
-        /** AxisFact */
-        AxisFact: {
-            /** Label */
-            label: string;
-            /** Value */
-            value: number | null;
-            /** Unit */
-            unit: string;
-        };
         /** AxisPresentation */
         AxisPresentation: {
             /** Label */
@@ -1291,38 +1282,10 @@ export interface components {
             /** Item Count */
             item_count: number | null;
         };
-        /** LensAxisSeconds */
-        LensAxisSeconds: {
-            /** Axis Id */
-            axis_id: string;
-            /** Seconds */
-            seconds: number;
-        };
         /** LensBands */
         LensBands: {
             /** Thresholds */
             thresholds: number[];
-        };
-        /** LensDirection */
-        LensDirection: {
-            /** Total Seconds */
-            total_seconds: number | null;
-            /** Axes */
-            axes: components["schemas"]["LensAxisSeconds"][];
-            /** Facts */
-            facts: {
-                [key: string]: components["schemas"]["AxisFact"];
-            };
-        };
-        /** LensInspection */
-        LensInspection: {
-            /**
-             * Painted
-             * @enum {string}
-             */
-            painted: "along" | "against";
-            along: components["schemas"]["LensDirection"] | null;
-            against: components["schemas"]["LensDirection"] | null;
         };
         /** LensScale */
         LensScale: {
@@ -1545,6 +1508,8 @@ export interface components {
             turn_penalty_seconds: number;
             /** Total Seconds */
             readonly total_seconds: number;
+            /** Burden Seconds */
+            readonly burden_seconds: number;
         };
         /** PlaceArea */
         PlaceArea: {
@@ -1594,6 +1559,27 @@ export interface components {
                 [key: string]: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
             };
         };
+        /** RegulationNote */
+        RegulationNote: {
+            /** Label */
+            label: string;
+            /** When */
+            when: string;
+            place: components["schemas"]["RegulationPlace"];
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Bearing Deg */
+            bearing_deg: number | null;
+            /** Exit Bearing Deg */
+            exit_bearing_deg: number | null;
+        };
+        /**
+         * RegulationPlace
+         * @enum {string}
+         */
+        RegulationPlace: "edge" | "edge_end" | "turn";
         /** RideBandMark */
         RideBandMark: {
             /**
@@ -1837,28 +1823,12 @@ export interface components {
             tags: {
                 [key: string]: string;
             };
-            lens: components["schemas"]["LensInspection"];
+            section: components["schemas"]["SectionFacts"] | null;
         };
         /** RoadInspectorRequest */
         RoadInspectorRequest: {
-            cost_preference?: components["schemas"]["CostPreference-Input"];
             /** Feature Key */
             feature_key: string;
-            /** Bearing Deg */
-            bearing_deg?: number | null;
-            /** Lens Id */
-            lens_id?: string | null;
-            /** Frame */
-            frame?: string | null;
-            /** Road Surface Frame */
-            road_surface_frame?: string | null;
-            /**
-             * Wind
-             * @default true
-             */
-            wind: boolean;
-            /** Speed Kmh */
-            speed_kmh: number;
         };
         /** RoadMapLayerView */
         RoadMapLayerView: {
@@ -2103,6 +2073,12 @@ export interface components {
             sustained_gradient_percent: number | null;
             /** Average Gradient Percent */
             average_gradient_percent: number | null;
+            /** Road Classes */
+            road_classes: {
+                [key: string]: components["schemas"]["RoadClassStretch"][];
+            };
+            /** Regulations */
+            regulations: components["schemas"]["RegulationNote"][];
             /** Estimated Arrival Time */
             estimated_arrival_time: string | null;
             penalty: components["schemas"]["PenaltyBreakdown"];
@@ -2110,10 +2086,6 @@ export interface components {
             lens_seconds_per_km: {
                 [key: string]: number;
             } | null;
-            /** Road Classes */
-            road_classes: {
-                [key: string]: components["schemas"]["RoadClassStretch"][];
-            };
             /** Avoidance Stretches */
             avoidance_stretches: components["schemas"]["AvoidanceStretch"][];
             /** Regulation Margin */
@@ -2139,11 +2111,44 @@ export interface components {
             longitude: number;
             /** Other Road Bearings Deg */
             other_road_bearings_deg: number[];
+            /** On Foot */
+            on_foot: boolean;
         };
         /** RouteWarningTimeline */
         RouteWarningTimeline: {
             /** Areas */
             areas: components["schemas"]["RouteAreaTimeline"][];
+        };
+        /** SectionFacts */
+        SectionFacts: {
+            /** Geometry */
+            geometry: {
+                /** @constant */
+                type: "LineString";
+                coordinates: number[][];
+            } | null;
+            /** Point Distances M */
+            point_distances_m: number[] | null;
+            /** Start Latitude */
+            start_latitude: number;
+            /** Start Longitude */
+            start_longitude: number;
+            /** End Latitude */
+            end_latitude: number;
+            /** End Longitude */
+            end_longitude: number;
+            /** Distance Km */
+            distance_km: number;
+            /** Sustained Gradient Percent */
+            sustained_gradient_percent: number | null;
+            /** Average Gradient Percent */
+            average_gradient_percent: number | null;
+            /** Road Classes */
+            road_classes: {
+                [key: string]: components["schemas"]["RoadClassStretch"][];
+            };
+            /** Regulations */
+            regulations: components["schemas"]["RegulationNote"][];
         };
         /** SucceededRunCounts */
         SucceededRunCounts: {

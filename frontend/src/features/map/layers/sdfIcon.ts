@@ -9,7 +9,8 @@ export function drawCanvasIcon(sizePx: number, draw: (ctx: CanvasRenderingContex
   const canvas = document.createElement("canvas");
   canvas.width = sizePx;
   canvas.height = sizePx;
-  const ctx = canvas.getContext("2d");
+  // 描いた画素を読み出すので、読み出しの速い（GPU を待たない）canvas を求める。
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("canvasの2D描画が使えない");
   draw(ctx);
   return ctx.getImageData(0, 0, sizePx, sizePx);

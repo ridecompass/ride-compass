@@ -7,6 +7,7 @@ import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
 import { formatJstHourMinute } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
+import type { PinRole } from "@/types/route";
 
 import { placeArrivalLabels, type Box, type LabelShift } from "./arrivalLabels";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, profileTextClass, type ProfileView } from "./profileScale";
@@ -46,9 +47,11 @@ interface ProfileMarksProps {
   progressMarkY: number | null;
   valueTicks: readonly ValueTick[];
   riding: boolean;
+  /** ルートの終わりに置くピン（横軸より短いルートの終わりの距離と役）。無ければnull。 */
+  end: { km: number; role: PinRole } | null;
 }
 
-/** 道のりの図の上に重ねる印と文字（経由地の番号・現在地の丸・値の目盛り）。図の絵（SVG）は横へ伸ばして
+/** 道のりの図の上に重ねる印と文字（経由地の番号・ルートの終わりのピン・現在地の丸・値の目盛り）。図の絵（SVG）は横へ伸ばして
  * 描くので、形の崩れる印と文字は図の上へ重ねた要素で出す。 */
 export default function ProfileMarks({
   chartRef,
@@ -59,6 +62,7 @@ export default function ProfileMarks({
   progressMarkY,
   valueTicks,
   riding,
+  end,
 }: ProfileMarksProps) {
   const t = useTranslations("route.profileChart");
   const tc = useTranslations("common");
@@ -166,6 +170,19 @@ export default function ProfileMarks({
           </Fragment>
         );
       })}
+      {end !== null && inView(end.km) && (
+        <span
+          role="img"
+          aria-label={pinMarkName(end.role)}
+          className={cn(
+            "pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2",
+            INSIDE_CHART_CLASS,
+          )}
+          style={insideChart(`${(xOf(end.km) / PROFILE_VIEW_WIDTH) * 100}%`, WAYPOINT_MARK_PX)}
+        >
+          <PointMark role={end.role} originLocated={false} size={WAYPOINT_MARK_PX} />
+        </span>
+      )}
       {travelledKm !== null && progressMarkY !== null && inView(travelledKm) && (
         <span
           role="img"

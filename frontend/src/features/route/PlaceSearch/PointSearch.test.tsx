@@ -4,7 +4,7 @@
  * 閉じる。打ちかけでも、決まった文字数から、打つのが止まると引く（かな漢字の変換中は引かない）。文字数に足りなくなると候補を下げる。
  * 引いたあとに地図を動かしても引き直さず、Enter でその時の地図の真ん中で引き直す。引けないとき・当たらないときはそう出す。
  * 候補には現在地からの直線の距離と方角を添え、「地図を表示」で候補を番号のピンで並べた地図を出し、ピンを押すとその候補を置く。
- * 打つ前は「現在地」「地図で指定」と、置いている地点の保存のチップを出す。✕・Escape で閉じると打った文字を消す。開いた時点で、
+ * 打つ前は「現在地」と、置いている地点の保存のチップを出す。✕・Escape で閉じると打った文字を消す。開いた時点で、
  * PC は欄へ移らず、スマホは画面いっぱいの検索で欄へ移り（キーボードを出す）、中を押しても欄から外れない（キーボードを出したまま押せる）。
  *
  * ここで見ないもの:
@@ -243,14 +243,9 @@ describe("PointSearch 打つ欄", () => {
 });
 
 describe("PointSearch 打つ前のチップ", () => {
-  it("「地図で指定」は置かずに小窓を閉じ、「現在地」はその地点を現在地に置いて閉じる", async () => {
+  it("「現在地」はその地点を現在地に置いて閉じる", async () => {
     const { onPlace } = await renderSearch();
 
-    await userEvent.click(screen.getByRole("button", { name: translate("route.search.onMap") }));
-    expect(screen.queryByRole("dialog", SEARCH_DIALOG)).toBeNull();
-    expect(onPlace).not.toHaveBeenCalled();
-
-    await userEvent.click(screen.getByRole("button", pointRow("destination")));
     await userEvent.click(screen.getByRole("button", { name: translate("common.here") }));
     expect(onPlace).toHaveBeenCalledExactlyOnceWith(
       { role: "destination" },

@@ -104,6 +104,7 @@ from app.domain.map_display import (
     POINT_ICON_SIZE_PX,
     POINT_COUNT_PROPERTY,
     POINT_MEMBERS_PROPERTY,
+    POINT_SOURCE_KEY_PROPERTY,
     POINT_STROKE_WIDTH_PX,
     SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
     ROAD_INSPECTED_WIDTH_PX,
@@ -477,6 +478,7 @@ def main() -> None:
                 "segmentNearbyMaxDistanceM": SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
                 "countProperty": POINT_COUNT_PROPERTY,
                 "membersProperty": POINT_MEMBERS_PROPERTY,
+                "sourceKeyProperty": POINT_SOURCE_KEY_PROPERTY,
             },
             "area": {
                 "opacity": AREA_OPACITY,
@@ -603,6 +605,9 @@ def main() -> None:
                 "value_labels": dict(spec.value_labels) if spec.value_labels else None,
                 # 路面タイルがこの材料を載せる属性の名前（載せない材料はnull）。
                 "tile_property": spec.tile_property,
+                "osm_key": spec.osm_key,
+                "not_applicable_values": sorted(spec.not_applicable_values),
+                "road_fact": spec.road_fact.model_dump() if spec.road_fact else None,
             }
             for spec in MATERIAL_CATALOG.values()
         ],

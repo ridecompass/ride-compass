@@ -460,8 +460,10 @@ class SegmentSpeedModel:
         #: 区間の行ごとの、押して歩く速さ（m/s。走る行は0）。
         self._foot_speed_rows = np.where(carrying_rows, np.float32(kmh_to_ms(carrying_kmh)),
                                          np.where(walking_rows, rider[_RIDER_LOWEST], np.float32(0.0)))
+        #: 区間の行ごとの、自転車を降りて進む（押して歩く・担いで運ぶ）か。
+        self.on_foot = self._foot_speed_rows > 0
         #: 区間の行ごとの、数える止まる出来事の漕ぎ出しの回数（押して歩く区間は0）。
-        self.kickoffs = np.where(self._foot_speed_rows > 0, 0.0, np.asarray(kickoffs, dtype=np.float64))
+        self.kickoffs = np.where(self.on_foot, 0.0, np.asarray(kickoffs, dtype=np.float64))
         foot_speed = self._foot_speed_rows[span_row]
         self._spans = _Spans(span_row, span_length, span_grade, carries & (foot_speed == 0), constant_force, static_extra,
                              crr, self.kickoffs, pressure_kpa, len(distance_m), foot_speed)

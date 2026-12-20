@@ -1,12 +1,13 @@
 """地図に書いた印（生成の要求の`map_marks`）と、印が区間の費用に掛ける倍率。
 
-走りたい帯は、通るのを強制しない目安。帯の近くを描いた向きに沿って走る区間の所要時間だけを、較正値の倍率で割り引く
-（代償には掛けない。反対向きはそのまま）。帯の始まりと終わりを通る点にせず、帯どうしの順も持たない。
+走りたい帯は、通るのを強制しない目安。帯の近くを描いた向きに沿って走る区間の費用（所要時間と代償の和）を、較正値の倍率で割り引く
+（反対向きはそのまま）。帯の始まりと終わりを通る点にせず、帯どうしの順も持たない。
 """
 
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Literal
 
 import numpy as np
@@ -25,7 +26,7 @@ MAX_MAP_MARKS = 8
 MAX_RIDE_BAND_POINTS = 1000
 # 帯の幅（m）の下限と上限（同じ生成物で配る）。
 MIN_RIDE_BAND_WIDTH_M = 40.0
-MAX_RIDE_BAND_WIDTH_M = 600.0
+MAX_RIDE_BAND_WIDTH_M = 1000.0
 # 区間の向きと、帯の一番近い所の向きの差がこの角度以内なら、描いた向きに沿って走るとみなす。曲がった帯を斜めに
 # 抜ける区間は沿わない扱いにし、川沿いの道のように帯の向きへ続く区間だけを安くする。
 RIDE_BAND_ALIGNED_DEG = 60.0
@@ -57,7 +58,7 @@ def check_map_mark_count(count: int) -> None:
 
 
 def ride_band_cost_multiplier(tuning: Tuning) -> float:
-    """帯に沿う区間の所要時間に掛けて探索の費用にする倍率。"""
+    """帯に沿う区間の費用（所要時間と代償の和）に掛ける倍率。"""
     return tuning.checked(RIDE_BAND_COST_MULTIPLIER_ID, lambda v: 0 < v <= 1, "0より大きく1以下")
 
 
@@ -67,8 +68,13 @@ class RideBandRows:
 
     #: (帯の数, 区間の数)の真偽。帯の並びは要求の印の並び。
     hits: np.ndarray
-    #: 区間の所要時間に掛ける倍率（どれかの帯に当たる区間は較正値の倍率、ほかは1。帯が重なっても1回だけ掛ける）。
-    cost_scale: np.ndarray
+    #: 帯に当たる区間の費用に掛ける較正値の倍率（`ride_band_cost_multiplier`）。
+    multiplier: float
+
+    @cached_property
+    def cost_scale(self) -> np.ndarray:
+        """区間の費用に掛ける倍率（どれかの帯に当たる区間は`multiplier`、ほかは1。帯が重なっても1回だけ掛ける）。"""
+        return np.where(self.hits.any(axis=0), self.multiplier, 1.0)
 
     @classmethod
     def of(cls, bands: Sequence[RideBandMark], ends: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
@@ -78,7 +84,7 @@ class RideBandRows:
         hits = np.zeros((len(bands), len(from_lat)), dtype=bool)
         for index, band in enumerate(bands):
             hits[index] = _band_hits(band, from_lat, from_lon, to_lat, to_lon)
-        return cls(hits=hits, cost_scale=np.where(hits.any(axis=0), multiplier, 1.0))
+        return cls(hits=hits, multiplier=multiplier)
 
     @property
     def min_cost_scale(self) -> float:

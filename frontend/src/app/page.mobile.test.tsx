@@ -9,7 +9,6 @@
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
- * 開いた段でプリセットを選ぶと負荷と道路がまとめて替わり、変えるとカスタムになること・
  * 開いた段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
@@ -22,8 +21,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend, serveClientConfig } from "@/testing/backendServer";
-import { clientConfigResponse } from "@/testing/clientConfig";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   ELSEWHERE,
@@ -33,15 +31,15 @@ import {
   candidateCards,
   LOOP_CONDITIONS,
   chooseShape,
-  clickMap,
   clickSegment,
   clearAll,
   generate,
-  marksAt,
+  placeOnMap,
   renderHome,
   serveHome,
   useMobileLayout,
   pointRowName,
+  DETAILS_TILE_NAME,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -107,12 +105,10 @@ describe("スマホの板", () => {
     expect(searchBox).toHaveValue("浅草");
   });
 
-  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件変更」「候補へ戻る」で移る。地図で地点を扱えるのは条件の顔で条件を出している間だけ。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
+  it("スマホでは板1枚に、生成の前は条件、候補が出たら候補を出し、「条件変更」「候補へ戻る」で移る。全消去で条件の顔へ戻り、候補を出せなかった理由は窓で出して条件の顔のまま。出発地が仮の地点のまま押すと、窓を出さずに出発地の行へ導く", async () => {
     installGeolocation(null);
     useMobileLayout();
     const { user } = renderHome();
-    // 現在地が取れないので、地図の印は出発地の1つだけ。
-    const originMark = () => mapOnScreen().markers()[0];
     expect(screen.queryByRole("region", { name: translate("route.outcome.list") })).toBeNull();
     // 候補が無い間は、候補へ戻る口を出さない。
     expect(within(settingsBoard()).queryByRole("button", { name: BACK_TO_OUTCOME })).toBeNull();
@@ -129,22 +125,18 @@ describe("スマホの板", () => {
     expect(originRow).toHaveAttribute("data-asked", "true");
     expect(boardLevel(settingsBoard())).toBe("open");
 
-    // ほかのタブは「詳細設定」から開き、開いている間は地図で地点を扱わない。見出しの戻る口で条件へ戻る。
-    expect(originMark().draggable).toBe(true);
+    // ほかのタブは「詳細設定」から開き、見出しの戻る口で条件へ戻る。
     // 候補数は条件の顔に名前つきで出し、詳細設定の顔には出さない。
     const namedCount = {
       name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
     };
     expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
-    expect(originMark().draggable).toBe(false);
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     expect(within(settingsBoard()).queryByRole("button", namedCount)).toBeNull();
     await user.click(
       within(settingsBoard()).getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }),
     );
-    expect(originMark().draggable).toBe(true);
     // 出発地へフォーカスを移すのは押したときだけで、ほかの地点から出発地を選び直しただけでは移さない。
-    // 小窓は閉じてから地図を押す（開いている間に地図を押すと、閉じるだけで置かない）。
     await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.pointList.addWaypoint") }));
     await user.click(
       within(settingsBoard()).getByRole("button", { name: new RegExp(`^${pointRowName(ORIGIN_NAME, "")}`) }),
@@ -153,13 +145,11 @@ describe("スマホの板", () => {
     expect(
       within(settingsBoard()).getByRole("button", { name: new RegExp(`^${pointRowName(ORIGIN_NAME, "")}`) }),
     ).toHaveFocus();
-    clickMap(HERE);
+    await placeOnMap(user, HERE, "origin");
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect(await generate(user)).toMatchObject({ latitude: HERE.latitude, longitude: HERE.longitude });
     await screen.findByRole("region", { name: translate("route.outcome.list") });
     expect(screen.queryByRole("region", { name: translate("route.settingsTabs.label") })).toBeNull();
-    clickMap(ELSEWHERE);
-    expect(marksAt(ELSEWHERE)).toEqual([]);
 
     await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
     await user.click(within(settingsBoard()).getByRole("button", { name: BACK_TO_OUTCOME }));
@@ -181,7 +171,7 @@ describe("スマホの板", () => {
     expect(settingsBoard()).toBeInTheDocument();
   });
 
-  it("距離は旅程の距離の札で目盛りを開いて選ぶ。目的地は「指定なし」が入った形から始め、目盛りの左の「指定なし」を押すと札に距離が出る。目的地が決まるまで「ルート生成」を押せず、板のすぐ上の地図に目的地を置く案内を出し、地図を押すと目的地が置かれて案内が消える", async () => {
+  it("距離は旅程の距離の札で目盛りを開いて選ぶ。目的地は「指定なし」が入った形から始め、目盛りの左の「指定なし」を押すと札に距離が出る。目的地が決まるまで「ルート生成」を押せず、地図で押した所の小窓から目的地を置くと押せる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const board = () => within(settingsBoard());
@@ -195,23 +185,16 @@ describe("スマホの板", () => {
     await user.keyboard("{Escape}");
     expect(createRoute()).toBeEnabled();
 
-    // 目的地を置く案内は、板の外の地図の上に出る。
-    const placeHint = () => within(document.querySelector<HTMLElement>(".app-map-pane")!).queryByRole("status");
-    expect(placeHint()).not.toBeInTheDocument();
-
     await chooseShape(user, "destination");
     expect(createRoute()).toBeDisabled();
-    expect(placeHint()).toBeInTheDocument();
     expect(chip(false)).toHaveAccessibleName(chipName(false, noDistance));
     await user.click(chip(false));
     await user.click(screen.getByRole("button", { name: noDistance }));
     await user.keyboard("{Escape}");
     expect(chip(false)).toHaveAccessibleName(new RegExp(`^${chipName(false, "")}[0-9]+km$`));
 
-    // 目的地が無い間は、何も選ばずに地図を押すと目的地が置かれる。
-    clickMap(ELSEWHERE);
+    await placeOnMap(user, ELSEWHERE, "destination");
     expect(createRoute()).toBeEnabled();
-    expect(placeHint()).not.toBeInTheDocument();
   });
 
   it("ルートを作っている間は「キャンセル」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
@@ -340,7 +323,7 @@ describe("スマホの板", () => {
         name: CHANGE_CONDITIONS,
       }),
     );
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
 
@@ -383,12 +366,8 @@ describe("スマホの板", () => {
     await user.keyboard("{Escape}");
     expect(board().queryByRole("button", { name: waypointCount })).toBeNull();
 
-    // 経由地を1つ置く（開いた段で行を足し、小窓を閉じてから地図を押す）。
-    await user.click(grip());
-    expect(boardLevel(settingsBoard())).toBe("open");
-    await user.click(board().getByRole("button", { name: translate("route.pointList.addWaypoint") }));
-    await user.keyboard("{Escape}");
-    clickMap(ELSEWHERE);
+    // 経由地を1つ置く。
+    await placeOnMap(user, ELSEWHERE, "waypoint");
     expect(waypointRow()).toBeInTheDocument();
 
     pullGripDown();
@@ -396,38 +375,6 @@ describe("スマホの板", () => {
     await user.click(board().getByRole("button", { name: waypointCount }));
     expect(boardLevel(settingsBoard())).toBe("open");
     expect(waypointRow()).toBeVisible();
-  });
-
-  it("開いた段の「出発地へ戻る」の下の選び手で、プリセットの一覧を開いて選べる", async () => {
-    serveClientConfig(
-      clientConfigResponse({
-        route_profiles: [
-          {
-            name: "夜",
-            description: "",
-            cost_preference: { strength: 1.5, multipliers: {}, disabled_axes: [] },
-            road_avoidance: {},
-          },
-        ],
-      }),
-    );
-    useMobileLayout();
-    const { user } = renderHome();
-    const board = () => within(settingsBoard());
-    const label = (name: string) => translate("route.profilePicker.value", { name });
-    const standard = await board().findByRole("button", { name: label(translate("route.settings.standard")) });
-    const loopEnd = board().getByText(translate("route.pointList.backToOrigin"));
-    expect(loopEnd.compareDocumentPosition(standard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    await user.click(standard);
-    await user.click(
-      within(screen.getByRole("radiogroup", { name: label(translate("route.settings.standard")) })).getByRole("radio", {
-        name: "夜",
-      }),
-    );
-    expect(await board().findByRole("button", { name: label("夜") })).toBeVisible();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    expect((await generate(user)).cost_preference).toEqual({ strength: 1.5, multipliers: {}, disabled_axes: [] });
   });
 
   it("板を閉じている間に候補が出たら開く。最後の段は開き直しても覚えている", async () => {

@@ -12,7 +12,6 @@ import {
 } from "@/features/map/scene/groups/routes";
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
-import { REGULATION_TAP_TARGETS } from "@/features/map/scene/groups/regulationLayers";
 import { shownRoadTracksOf } from "@/features/map/scene/groups/roadLines";
 import { withFreshFrames } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
@@ -22,7 +21,7 @@ import { pointMembers } from "@/lib/mapDisplay/pointLayers";
 import { projectOnEdge, type EdgeProjection } from "@/lib/localPlane";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import { MapGestures, type MapGestureAction } from "@/features/map/MapView/mapGestures";
-import { openableFeatureAmong, pointsAmong, regulationAmong, type MapTapMode } from "@/features/map/MapView/mapTapHits";
+import { openableFeatureAmong, pointsAmong, type MapTapMode } from "@/features/map/MapView/mapTapHits";
 
 /** 押した所から道を拾う幅（画素）。指の幅ほどずれても、その道を押したとみなす。 */
 const ROAD_REACH_PX = 20;
@@ -50,7 +49,6 @@ export interface MapTapState {
   tapsLocked: boolean;
   /** 地図の小窓を開いているか。開いている間に何も無い所を押すと、小窓を閉じるだけにする。 */
   popupShown: boolean;
-  onPointPlace: (coordinates: Coordinates) => void;
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 選んでいる候補。押した区間は、この候補の同じ番号の区間。 */
   selectedRoute: { readonly segments: readonly RouteSegmentDetail[] } | null;
@@ -172,11 +170,8 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const hit = openableAt(features);
     if (hit !== null) return { hitsTarget: true, run: () => openHit(hit, e, features) };
     const { popupShown, tapMode } = latest.current;
-    if (popupShown || tapMode !== "points") return { hitsTarget: false, run: popups.close };
-    return {
-      hitsTarget: false,
-      run: () => latest.current.onPointPlace({ latitude: e.lngLat.lat, longitude: e.lngLat.lng }),
-    };
+    if (popupShown || tapMode !== "open") return { hitsTarget: false, run: popups.close };
+    return { hitsTarget: false, run: () => popups.openSpot([e.lngLat.lng, e.lngLat.lat]) };
   }
 
   function handleTap(tap: (() => void) | undefined) {
@@ -212,13 +207,6 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
       distinctFacilities(found.map(({ facility }) => facility)),
       found.map(({ at }) => at),
     );
-  }
-
-  // 押した所に重なった、押した層の規制（線と印）を全部並べる。小窓は押した所へ出す。
-  function openRegulation(_feature: MapGeoJSONFeature, e: PointedAt, features: readonly MapGeoJSONFeature[]) {
-    const found = regulationAmong(latest.current.scene, features);
-    if (found === null || found.texts.length === 0) return;
-    popups.openRegulation({ lngLat: [e.lngLat.lng, e.lngLat.lat], ...found });
   }
 
   /** 何度目の押しか。近い道の答えが、それを問うた押しのものかを見分ける。 */
@@ -278,12 +266,11 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     [ROUTE_HIT_TARGET_CANDIDATE, openRouteCandidate],
     [POINT_HIT_TARGET, openPoint],
     [BAND_HIT_TARGET, (feature) => latest.current.onBandSelect(Number(feature.properties[BAND_NUMBER_PROPERTY]) - 1)],
-    ...REGULATION_TAP_TARGETS.map((target) => [target, openRegulation] as const),
   ]);
 
   function handleMouseMove(e: MapMouseEvent) {
     const hit = openableAt(interactiveFeaturesAt(e.point));
-    map.getCanvas().style.cursor = hit !== null ? "pointer" : latest.current.tapMode === "points" ? "crosshair" : "";
+    map.getCanvas().style.cursor = hit !== null ? "pointer" : "";
   }
 
   subscriptions.push(map.on("mousemove", handleMouseMove));

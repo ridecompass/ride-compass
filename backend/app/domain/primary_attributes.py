@@ -10,7 +10,6 @@ from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.registry import (
     DisplayAxisSpec,
     DisplayCategorySpec,
-    PointFactSpec,
     PrimaryAttributeSpec,
 )
 from app.domain.stop_place import StopPlaceGroup
@@ -151,7 +150,6 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
                 ),
             ),
         ),
-        point_facts=(PointFactSpec(property="occurred_year", label="発生年"),),
         # 事故は面的に多く、同じ濃さだと停止要因の点が埋もれる。
         point_opacity=0.75,
         point_min_zoom=DENSE_POINT_MIN_ZOOM,

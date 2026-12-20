@@ -56,8 +56,3 @@ export function chooseResultOf(target: PointTarget): string {
     return translate("route.points.replace", { title: pointTitle(target) });
   return translate(`route.points.placing.${target.role}.result`);
 }
-
-/** 地図で置く操作（小窓のチップと地点の行）の、そのあとの置き方の文。 */
-export function placeOnMapUsage(title: string): string {
-  return translate("route.points.placeOnMapUsage", { title });
-}

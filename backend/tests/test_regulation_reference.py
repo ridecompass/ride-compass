@@ -1,4 +1,4 @@
-"""地図の参考の層（`domain/regulation_reference.py`）が、警察の台帳の規制の当たりから焼くフィーチャーと、押したときの文。
+"""警察の台帳の規制（`domain/regulation_reference.py`）の、地図の参考の層が当たりから焼くフィーチャーと、道と区間の事実に出す種類と効く時の文。
 
 ここで見ないもの:
 - 当たりと条件の組を表から読むこと → `test_derive_traffic_regulations.py`（段を流した表の上で読む）
@@ -9,10 +9,9 @@ import pytest
 
 from app.domain.regulation_reference import (
     REFERENCE_KIND_PROPERTY,
-    REFERENCE_TEXT_PROPERTY,
     ReferenceHit,
     reference_features,
-    reference_text,
+    reference_note,
 )
 from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import HOLIDAY_BIT, RegulationKind, RegulationPlace, RegulationSlot, weekday_bits
@@ -22,22 +21,27 @@ CLOSURE, ONE_WAY, STOP, TURN = (RegulationKind.TRAFFIC_CLOSURE, RegulationKind.O
 WEEKDAYS = weekday_bits(0, 1, 2, 3, 4)
 
 
-@pytest.mark.parametrize(("slots", "text"), [
+@pytest.mark.parametrize(("slots", "when"), [
     # 組を持たない規制は、全部の車両にいつも効く。
-    ((), "通行止め: いつも（自転車も対象）"),
-    ((RegulationSlot(True, hours_from=7 * 60 + 30, hours_to=9 * 60, days=WEEKDAYS),), "通行止め: 月〜金 7:30〜9:00（自転車も対象）"),
+    ((), "いつも"),
+    ((RegulationSlot(True, hours_from=7 * 60 + 30, hours_to=9 * 60, days=WEEKDAYS),), "月〜金 7:30〜9:00"),
     # 日をまたぐ時間・飛び飛びの曜日と休日・期間と除外。
     ((RegulationSlot(True, hours_from=22 * 60, hours_to=6 * 60, days=weekday_bits(0, 2) | HOLIDAY_BIT),),
-     "通行止め: 月・水・休日 22:00〜翌6:00（自転車も対象）"),
+     "月・水・休日 22:00〜翌6:00"),
     ((RegulationSlot(True, period_from=401, period_to=930, except_days=weekday_bits(5, 6)),),
-     "通行止め: 4月1日〜9月30日（土・日を除く）（自転車も対象）"),
+     "4月1日〜9月30日（土・日を除く）"),
     # 自転車を対象にしない組は文に出さず、同じ条件の組は1つにまとめる。
     ((RegulationSlot(False, hours_from=8 * 60, hours_to=20 * 60), RegulationSlot(True, days=WEEKDAYS),
-      RegulationSlot(True, days=WEEKDAYS)), "通行止め: 月〜金（自転車も対象）"),
+      RegulationSlot(True, days=WEEKDAYS)), "月〜金"),
 ])
-def test_the_text_names_the_conditions_bicycles_are_bound_by(slots, text):
-    """押したときの文は、規制の種類の名前と、普通自転車も対象の組の条件（期間・曜日・時間・除外）を読める形で並べる。"""
-    assert reference_text(CLOSURE, slots) == text
+def test_the_note_names_the_kind_and_the_conditions_bicycles_are_bound_by(slots, when):
+    """規制1件は、種類の名前と、普通自転車も対象の組の条件（期間・曜日・時間・除外）を読める形で並べた効く時で出す。"""
+    assert reference_note(CLOSURE, slots) == ("通行止め", when, "edge")
+
+
+def test_a_regulation_never_binding_bicycles_has_no_note():
+    """いつでも普通自転車を対象にしない規制は、道と区間の事実に出さない（地図の層も描かない）。"""
+    assert reference_note(CLOSURE, (RegulationSlot(False),)) is None
 
 
 def _hit(regulation_id: str, kind: RegulationKind, place: RegulationPlace, segment: int = 0,
@@ -62,8 +66,7 @@ def test_the_features_draw_regulations_bicycles_are_bound_by():
 
     keys, shapes, values = reference_features(hits, {"cars_only": [RegulationSlot(False)], "timed": [timed]})
 
-    assert (keys, shapes, {key: {name: value for name, value in properties.items() if name != REFERENCE_TEXT_PROPERTY}
-                           for key, properties in values.items()}) == (
+    assert (keys, shapes, values) == (
         ["timed/7/0", "one_way_east/7/0", "one_way_west/7/1", "stop/7/0", "turn/7/0"],
         [b"timed", b"one_way_east", b"one_way_west", b"stop", b"turn"],
         {"timed/7/0": {REFERENCE_KIND_PROPERTY: CLOSURE.value, HIGHWAY_PROPERTY: "residential"},

@@ -1,64 +1,58 @@
 /**
- * `features/map/view/avoidanceLevelChecks.ts`——避け方の段ごとのチェックが、出している層の凡例の行のチェックをまとめて読み書きすること。
+ * `features/map/view/avoidanceLevelChecks.ts`——避け方の段ごとのチェックが、組んだ段で塗らない段を凡例で隠す鍵へ読み書きすること。
  *
- * ここで見ないもの: 一覧の目盛りの見た目と押した段の名前（`app/page.test.tsx`が画面から見る）。
+ * ここで見ないもの: 一覧の目盛りの見た目と押した段の名前（`app/page.test.tsx`が画面から見る）、チェックを外した段の道を地図で塗らないこと
+ * （`features/map/scene/groups/roadLines.test.ts`）。
  */
 import { describe, expect, it } from "vitest";
 
-import { AVOIDANCE_LEVELS, avoidanceRow } from "@/testing/clientConfig";
+import { AVOIDANCE_LEVELS } from "@/testing/clientConfig";
 import type { RoadAvoidanceView } from "@/types/route";
 
-import { hiddenAfterLevelCheck, levelChecksOf } from "./avoidanceLevelChecks";
+import { AVOIDANCE_LEVELS_LEGEND_KEY, hiddenAfterLevelCheck, levelChecksOf } from "./avoidanceLevelChecks";
 
-const AVOIDANCE: RoadAvoidanceView = {
-  levels: AVOIDANCE_LEVELS,
-  sections: [],
-  rows: [
-    avoidanceRow("highway.trunk", "highway", { default: "avoid" }),
-    avoidanceRow("highway.primary", "highway", { default: "avoid" }),
-    avoidanceRow("highway.residential", "highway"),
-    avoidanceRow("surface.gravel", "surface", { default: "avoid" }),
-  ],
-};
-const SHOWN = ["highway", "surface"];
-const checkedOf = (checks: ReturnType<typeof levelChecksOf>) =>
-  Object.fromEntries(checks.levels.map(({ key, checked }) => [key, checked]));
+const AVOIDANCE: RoadAvoidanceView = { levels: AVOIDANCE_LEVELS, sections: [], rows: [] };
+const ALL_KEYS = AVOIDANCE_LEVELS.map(({ key }) => key);
 
 describe("levelChecksOf", () => {
-  it("段ごとに、出している層のその段の行が全部出ていれば真・全部隠れていれば偽・一部なら途中、行が無ければ null。選んだ段で数える", () => {
-    const checks = levelChecksOf(AVOIDANCE, { "highway.residential": "prefer" }, "light", SHOWN, {
-      highway: ["trunk"],
+  it.each([
+    { name: "隠した段が無い", hiddenLevels: [], checked: ALL_KEYS, all: true },
+    {
+      name: "一部の段を隠した",
+      hiddenLevels: ["avoid"],
+      checked: ALL_KEYS.filter((k) => k !== "avoid"),
+      all: "indeterminate",
+    },
+    { name: "全部の段を隠した", hiddenLevels: ALL_KEYS, checked: [], all: false },
+  ])("$name", ({ hiddenLevels, checked, all }) => {
+    const checks = levelChecksOf(AVOIDANCE, "light", {
+      [AVOIDANCE_LEVELS_LEGEND_KEY]: hiddenLevels,
+      highway: ALL_KEYS,
     });
 
-    expect(checkedOf(checks)).toEqual({
-      prefer: true,
-      slight_prefer: null,
-      pass: null,
-      slight_avoid: null,
-      avoid: "indeterminate",
-      exclude: null,
-    });
-    expect(checks.all).toBe("indeterminate");
-    // 出していない層の行は数えない。
-    expect(checkedOf(levelChecksOf(AVOIDANCE, {}, "light", ["surface"], { highway: ["trunk"] })).avoid).toBe(true);
+    expect(checks.levels.filter((level) => level.checked).map(({ key }) => key)).toEqual(checked);
+    expect(checks.all).toBe(all);
   });
 });
 
 describe("hiddenAfterLevelCheck", () => {
-  it("段の行だけを出す・隠し、ほかの行と出していない層の隠し方は残す。null は全部の段", () => {
-    const hidden = { highway: ["trunk", "residential", "gone"], footpath: ["steps"] };
+  it("段だけを出す・隠し、ほかの凡例の隠し方は残す。null は全部の段", () => {
+    const hidden = { [AVOIDANCE_LEVELS_LEGEND_KEY]: ["avoid", "prefer"], highway: ["trunk"] };
 
-    expect(hiddenAfterLevelCheck(AVOIDANCE, {}, ["highway"], hidden, "avoid", true)).toEqual({
-      highway: ["residential", "gone"],
-      footpath: ["steps"],
+    expect(hiddenAfterLevelCheck(AVOIDANCE, hidden, "avoid", true)).toEqual({
+      [AVOIDANCE_LEVELS_LEGEND_KEY]: ["prefer"],
+      highway: ["trunk"],
     });
-    expect(hiddenAfterLevelCheck(AVOIDANCE, {}, SHOWN, { highway: [] }, "avoid", false)).toEqual({
-      highway: ["trunk", "primary"],
-      surface: ["gravel"],
+    expect(hiddenAfterLevelCheck(AVOIDANCE, hidden, "pass", false)).toEqual({
+      [AVOIDANCE_LEVELS_LEGEND_KEY]: ["avoid", "prefer", "pass"],
+      highway: ["trunk"],
     });
-    expect(hiddenAfterLevelCheck(AVOIDANCE, {}, ["highway"], hidden, null, true)).toEqual({
-      highway: ["gone"],
-      footpath: ["steps"],
+    expect(hiddenAfterLevelCheck(AVOIDANCE, hidden, null, true)).toEqual({
+      [AVOIDANCE_LEVELS_LEGEND_KEY]: [],
+      highway: ["trunk"],
     });
+    expect(hiddenAfterLevelCheck(AVOIDANCE, hidden, null, false)[AVOIDANCE_LEVELS_LEGEND_KEY]).toEqual(
+      expect.arrayContaining(ALL_KEYS),
+    );
   });
 });

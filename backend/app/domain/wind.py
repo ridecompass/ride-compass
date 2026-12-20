@@ -197,7 +197,7 @@ def reached_or_estimated_hours(reached_hours: np.ndarray, estimated_hours: np.nd
 
 
 class LensTimeFrame(TimeFrame):
-    """風に依るレンズと道の窓のコマ。"""
+    """風に依るレンズのコマ。"""
 
     #: このコマの風が最新のrunの終わりから先の（前に出たrunの）ものなら、その終わりの時刻。そうでなければNone。
     wind_previous_run_from: ForecastTime | None

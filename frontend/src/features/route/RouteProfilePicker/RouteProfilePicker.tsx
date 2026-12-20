@@ -33,6 +33,17 @@ export type ProfileConditions = Pick<
   "costPreference" | "setCostPreference" | "roadAvoidance" | "setRoadAvoidance"
 >;
 
+/** 負荷と道路の今の設定が、標準からいくつ変わっているか（配るプリセットの有無に依らない）。 */
+export function useStandardChanges(conditions: ProfileConditions) {
+  const rows = useClientConfig().roadClasses.avoidance.rows;
+  const axisIds = useCostAxisCatalog().axes.map((axis) => axis.axisId);
+  const current: ProfileSettings = {
+    cost_preference: conditions.costPreference,
+    road_avoidance: conditions.roadAvoidance,
+  };
+  return profileDifferenceCount(current, STANDARD_PROFILE_SETTINGS, axisIds, rows);
+}
+
 /**
  * 今の設定がどのプリセットか。選んだひな形を別に覚えず、今の設定と一致するもの（標準を先に見る）から導き、どれとも違えば
  * カスタムにする。配るひな形が無ければ null（選び手を出さない）。
@@ -42,13 +53,13 @@ function useProfileChoice(conditions: ProfileConditions) {
   const profiles = useClientConfigSelect(selectRouteProfiles).data ?? NO_PROFILES;
   const rows = useClientConfig().roadClasses.avoidance.rows;
   const axisIds = useCostAxisCatalog().axes.map((axis) => axis.axisId);
+  const standardChanges = useStandardChanges(conditions);
   if (profiles.length === 0) return null;
 
   const current: ProfileSettings = {
     cost_preference: conditions.costPreference,
     road_avoidance: conditions.roadAvoidance,
   };
-  const standardChanges = profileDifferenceCount(current, STANDARD_PROFILE_SETTINGS, axisIds, rows);
   const matched =
     standardChanges === 0
       ? undefined

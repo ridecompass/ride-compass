@@ -230,7 +230,7 @@ describe("PointSearch 検索の履歴", () => {
 });
 
 describe("PointSearch スマホの画面いっぱいの検索", () => {
-  it("打つ前は「現在地」「地図で指定」・保存済みの地点・検索の履歴を分けて並べ、打った後は住所・施設の候補だけを並べる", async () => {
+  it("打つ前は「現在地」・保存済みの地点・検索の履歴を分けて並べ、打った後は住所・施設の候補だけを並べる", async () => {
     const OFFICE: SavedPlace = { kind: "facility", level: "point", name: "丸の内の職場", area: null, ...NEAR_SENSOJI };
     storeSavedPlaces([OFFICE]);
     onBackend("GET", "/api/place-search", () => Response.json({ candidates: [AZA] }));
@@ -241,7 +241,6 @@ describe("PointSearch スマホの画面いっぱいの検索", () => {
 
     const search = await openPointSearch(DESTINATION);
     expect(within(search).getByRole("button", { name: translate("common.here") })).toBeInTheDocument();
-    expect(within(search).getByRole("button", { name: translate("route.search.onMap") })).toBeInTheDocument();
     expect(placeRows(within(search).getByRole("list", SAVED)).map((row) => row.textContent)).toEqual([OFFICE.name]);
     expect(placeRows(within(search).getByRole("list", HISTORY)).map((row) => row.textContent)).toEqual([AZA.name]);
 

@@ -107,6 +107,12 @@ export function roadTileSource(layer: string, tiles: RoadTiles): SceneSourceEntr
 export const ROAD_LINE_TILE_LAYER = mapDisplay.axisLayers.road.dataSource;
 export const ROAD_LINE_SOURCE_ID = roadTileSourceId(ROAD_LINE_TILE_LAYER);
 const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
+const INSPECTED_POINT_RADIUS_PX = 6;
+const INSPECTED_POINT_STROKE_PX = 3;
+const INSPECTED_POINT_HALO_PX = 1;
+/** 地点・点の小窓が指す丸の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
+export const INSPECTED_POINT_EXTENT_PX =
+  INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX + INSPECTED_POINT_HALO_PX;
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
@@ -123,7 +129,7 @@ export type RoadLineState = {
   readonly byAvoidance: boolean;
   /** 避け方を塗る行があるか（`avoidance`の`shown`の行が1つでもある）。ある間は、その行の道を避け方の色で塗る。 */
   readonly avoidanceShown: boolean;
-  /** 詳細を見ている道の線の形（経度, 緯度）。開いていなければ null。 */
+  /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（経度, 緯度）。開いていなければ null。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は道路タブの段の線を
    * 地図のライブラリの既定の太さで描く。 */
@@ -183,31 +189,37 @@ function anyRowExpression(rows: readonly ChoiceRow[]): unknown {
   return ["any", ...rows.map((row) => hasMemberExpression(valueOf(row.section), row.classKey))];
 }
 
-/** 道ごとの段の色の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`）を
- * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段の色。段の数の無い段（通らない）の行に当たる道は、その段の色。
+/** 道ごとの組んだ段の鍵の式。全部の行（`shown`によらない）を数える: 層（`section`）の中は当たる行の段のうち強いもの（`strength`。同じ強さなら行の並びで先）を
+ * 取り、層どうしは段の数（`step`）を足して、配られた段の数の両端で止めた段。段の数の無い段（通らない）の行に当たる道は、その段。
  * 探索の倍率の段と同じ答えになることは、backend が出す表（`road-avoidance-expectations.json`）の全行で確かめる。 */
-function avoidanceColorExpression(choice: AvoidanceChoice): unknown {
-  const rowsOf = (level: ChoiceRow["level"], section?: string) =>
-    choice.rows.filter((row) => row.level === level && (section === undefined || row.section === section));
-  // 層ごとの、取った段の数（強い段から当てる。当たらなければ0）。
+function avoidanceLevelExpression(choice: AvoidanceChoice): unknown {
+  const levelOf = new Map(choice.levels.map((level) => [level.key, level]));
+  // 強い段の行から当てる（sort は安定なので、同じ強さなら配られた行の並びで先の行）。
+  const byStrength = [...choice.rows].sort((a, b) => levelOf.get(b.level)!.strength - levelOf.get(a.level)!.strength);
+  // 層ごとの、取った段の数（当たらなければ0）。
   const sectionSteps = [...new Set(choice.rows.map((row) => row.section))].flatMap((section) => {
-    const cases = choice.levels.flatMap(({ key, step }) => {
-      const rows = step === null || step === 0 ? [] : rowsOf(key, section);
-      return rows.length === 0 ? [] : [anyRowExpression(rows), step];
+    const cases = byStrength.flatMap((row) => {
+      const { step } = levelOf.get(row.level)!;
+      return row.section !== section || step === null || step === 0
+        ? []
+        : [hasMemberExpression(valueOf(row.section), row.classKey), step];
     });
     return cases.length === 0 ? [] : [["case", ...cases, 0]];
   });
   const steps = choice.levels.flatMap(({ step }) => (step === null ? [] : [step]));
   const sum = sectionSteps.length <= 1 ? (sectionSteps[0] ?? 0) : ["+", ...sectionSteps];
-  const byStep = [
-    "match",
-    ["max", Math.min(...steps), ["min", Math.max(...steps), sum]],
-    ...choice.levels.flatMap(({ step, color }) => (step === null ? [] : [step, color])),
-    palette.semantic.hidden,
-  ];
-  const absolute = choice.levels.flatMap(({ key, step, color }) => {
-    const rows = step === null ? rowsOf(key) : [];
-    return rows.length === 0 ? [] : [anyRowExpression(rows), color];
+  const byStep =
+    steps.length === 0
+      ? ""
+      : [
+          "match",
+          ["max", Math.min(...steps), ["min", Math.max(...steps), sum]],
+          ...choice.levels.flatMap(({ key, step }) => (step === null ? [] : [step, key])),
+          "",
+        ];
+  const absolute = choice.levels.flatMap(({ key, step }) => {
+    const rows = step === null ? choice.rows.filter((row) => row.level === key) : [];
+    return rows.length === 0 ? [] : [anyRowExpression(rows), key];
   });
   return absolute.length === 0 ? byStep : ["case", ...absolute, byStep];
 }
@@ -232,7 +244,16 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       features:
         state.inspectedShape === null
           ? []
-          : [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: state.inspectedShape } }],
+          : [
+              {
+                type: "Feature",
+                properties: {},
+                geometry:
+                  state.inspectedShape.length === 1
+                    ? { type: "Point", coordinates: state.inspectedShape[0] }
+                    : { type: "LineString", coordinates: state.inspectedShape },
+              },
+            ],
     },
   };
   const inspected: SceneLayerEntry = {
@@ -241,6 +262,32 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     source: ROAD_INSPECTED_SOURCE_ID,
     type: "line",
     paint: { "line-color": palette.semantic.inspected, "line-width": ROAD.inspectedWidthPx, "line-opacity": 1 },
+    filter: ["==", ["geometry-type"], "LineString"],
+    visible: state.inspectedShape !== null,
+  };
+  // 地点・点の小窓が指す所。選んだ道と同じ色の丸に白い縁を付け、その外に暗い細線を引く（白い縁だけでは淡い地図の地に溶ける）。
+  // MapLibre の丸の縁は1本なので、暗い細線は一回り大きい丸を下に敷いて描く。
+  const inspectedPointHalo: SceneLayerEntry = {
+    role: "inspectedPointHalo",
+    tier: "observedLine",
+    source: ROAD_INSPECTED_SOURCE_ID,
+    type: "circle",
+    paint: { "circle-color": palette.semantic.mark_halo, "circle-radius": INSPECTED_POINT_EXTENT_PX },
+    filter: ["==", ["geometry-type"], "Point"],
+    visible: state.inspectedShape !== null,
+  };
+  const inspectedPoint: SceneLayerEntry = {
+    role: "inspectedPoint",
+    tier: "observedLine",
+    source: ROAD_INSPECTED_SOURCE_ID,
+    type: "circle",
+    paint: {
+      "circle-color": palette.semantic.inspected,
+      "circle-radius": INSPECTED_POINT_RADIUS_PX,
+      "circle-stroke-color": palette.semantic.mark_stroke,
+      "circle-stroke-width": INSPECTED_POINT_STROKE_PX,
+    },
+    filter: ["==", ["geometry-type"], "Point"],
     visible: state.inspectedShape !== null,
   };
   const tiles = state.tiles;
@@ -297,21 +344,37 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   // 覆う幅を足す。
   const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
   const shownRows = state.avoidance.rows.filter((row) => row.shown);
+  const avoidanceLevel = avoidanceLevelExpression(state.avoidance);
   const width = state.basemapRoadWidth;
   layers.push({
     ...line,
     role: ROAD_AVOIDANCE_ROLE,
     paint: {
-      // 描くのは塗る行（`shown`）のどれかに当たる道だけ（下の絞り込み）。
-      "line-color": shownRows.length === 0 ? palette.semantic.hidden : avoidanceColorExpression(state.avoidance),
+      // 描くのは塗る行（`shown`）のどれかに当たり、組んだ段が塗る段（`shown`）の道だけ（下の絞り込み）。
+      "line-color":
+        shownRows.length === 0
+          ? palette.semantic.hidden
+          : [
+              "match",
+              avoidanceLevel,
+              ...state.avoidance.levels.flatMap(({ key, color }) => [key, color]),
+              palette.semantic.hidden,
+            ],
       ...(width === null ? {} : { "line-width": width((widthPx) => widthPx + tracksSpread) }),
       "line-opacity": 1,
     },
-    filter: anyRowExpression(shownRows) as FilterSpecification,
+    filter: [
+      "all",
+      anyRowExpression(shownRows),
+      valueInExpression(
+        avoidanceLevel,
+        state.avoidance.levels.flatMap(({ key, shown }) => (shown ? [key] : [])),
+      ),
+    ] as unknown as FilterSpecification,
     visible: state.avoidanceShown,
   });
 
-  layers.push(inspected);
+  layers.push(inspected, inspectedPointHalo, inspectedPoint);
 
   return { sources, layers };
 });

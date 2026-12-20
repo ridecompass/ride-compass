@@ -68,7 +68,7 @@ from app.services.wbgt_service import WbgtService
 from app.services.weather_service import WeatherService
 
 
-#: DBのセッション工場。タイル配信と同じプールのものと、1本の接続を長く持つもの（ルート生成・全表走査の集計・走りの記録の書き込み）。
+#: DBのセッション工場。タイル配信と同じプールのものと、1本の接続を長く持つもの（全表走査の集計・走りの記録の書き込み）。
 TileSessions = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 LongSessions = Annotated[async_sessionmaker[AsyncSession], Depends(get_long_session_factory)]
 
@@ -211,10 +211,10 @@ def get_lens_service(weather_service: WeatherService = Depends(get_weather_servi
     return LensService(weather_service, _lens_responses, time_frames)
 
 
-async def get_road_inspector_service(tile_sessions: TileSessions, lens_service: LensService = Depends(get_lens_service)):
+async def get_road_inspector_service(tile_sessions: TileSessions):
     """道の窓。道の一次属性をDBから引く。"""
     async with _open_region_service(tile_sessions) as region_service:
-        yield RoadInspectorService(region_service, lens_service)
+        yield RoadInspectorService(region_service)
 
 
 def get_jma_tile_client():
@@ -253,7 +253,7 @@ async def get_ride_track_service(long_sessions: LongSessions):
 
 
 # 以下の管理API向けのうち、書き込み・1テーブル読みで足りるものはタイル配信と同じ
-# セッション工場を使い、全表走査を伴う集計はルート生成と同じプールを使う（タイル配信の接続を長く塞がない）。
+# セッション工場を使い、全表走査を伴う集計は長く持つ側のプールを使う（タイル配信の接続を長く塞がない）。
 async def get_tuning_service(tile_sessions: TileSessions):
     async with tile_sessions() as session:
         yield TuningService(session, TuningOverrideStore(session))

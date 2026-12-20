@@ -168,7 +168,7 @@ ELEVATION_PROFILE_TOLERANCE_ID = "elevation.profile_tolerance_m"
 
 
 TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
-    # --- 曲がる所の出来事（方位差で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
+    # --- 道から道へ移る所の出来事（方位差と入る道で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
     *_event_group_parameters("turn"),
     TuningParameter(
         "turn.straight_max_deg",
@@ -179,7 +179,7 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     *_event_group_parameters("stop"),
     TuningParameter(
         "stop.slowed_speed_ratio", "減速の出来事で残る速さの割合", "", TuningEffect.IMMEDIATE,
-        "止まらず減速する出来事（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
+        "止まらずに減速する所（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
         "（1 − 割合²）倍になる。",
     ),
     # --- 交差点と停止の点 ---
@@ -437,9 +437,8 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         "avoidance.ride_band_cost_multiplier",
         "走りたい帯の割り引き", "倍", TuningEffect.IMMEDIATE,
-        "地図に描いた走りたい帯の近くを、描いた向きに沿って走る区間の所要時間に掛けて探索の費用にする倍率（代償には掛けない。"
-        "反対向きには掛けない）。0.6なら帯に沿う道の1分を0.6分とみなし、代償が同じなら、帯に沿う道を通る時間がほかの道の"
-        "約1.67倍以内のとき帯に沿う道を選ぶ。帯を通るのを強制しない。0より大きく1以下。「好む」の割り引きとは掛け算で重なる。"
+        "地図に描いた走りたい帯の近くを、描いた向きに沿って走る区間の費用（所要時間と代償の和）に掛ける倍率（反対向きには掛けない）。"
+        "0.6なら帯に沿う道の費用の1分を0.6分とみなし、帯に沿う道の費用がほかの道の約1.67倍以内のとき帯に沿う道を選ぶ。帯を通るのを強制しない。0より大きく1以下。「好む」の割り引きとは掛け算で重なる。"
         + _PREFERENCE_DEFINITION,
     ),
     # --- 候補の選び方 ---

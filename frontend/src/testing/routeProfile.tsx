@@ -46,6 +46,7 @@ const PROFILE_PENALTY = {
   ride_band_seconds: 0,
   turn_penalty_seconds: 0,
   total_seconds: 40,
+  burden_seconds: 40,
 };
 
 // 北緯35度の上を東へ1kmずつ進む2区間。前は登坂だけが効き、標高を持つ。後ろは負荷の内訳も標高も無い。
@@ -81,7 +82,7 @@ export const PAVED: RouteSegmentDetail = {
 
 type Props = ComponentProps<typeof RouteProfile>;
 
-/** `CLIMB`・`UNKNOWN`を2kmの横軸で描き、標高を重ねた図（`props`で上書きする）。 */
+/** `CLIMB`・`UNKNOWN`を描き、標高を重ねた図（`props`で上書きする）。 */
 export function profileElement(props: Partial<Props> = {}) {
   return (
     <RouteProfile
@@ -91,7 +92,6 @@ export function profileElement(props: Partial<Props> = {}) {
       elevationGainM={20}
       lens="unselected"
       mapTheme="light"
-      scaleKm={2}
       selected={null}
       layers={{ ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() }}
       waypointKms={[]}

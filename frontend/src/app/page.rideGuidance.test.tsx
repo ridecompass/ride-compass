@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページの走行モードのうち、次に曲がる所の案内。
  *
- * 見ること: 次に曲がる所がカードと地図の札に出ること、音声案内を入れると次に曲がる所を初めて知ったときと手前の段ごとに読み、
+ * 見ること: 次に曲がる所がカードと地図の札に出ること（曲がった先が押して歩く道なら、カード・札・黒の画面・読み上げがそれを告げること）、音声案内を入れると次に曲がる所を初めて知ったときと手前の段ごとに読み、
  * ルートを外れた・戻ったことを読むこと（読み上げを持たない端末ではボタンを出さないこと）、音声案内を入れている間に入れる黒の画面が
  * 次に曲がる所（外れている間は外れたこと、曲がる所が無ければ残り）と音声案内の入り切りだけを出し、その間も読み上げが続き、触れるか Esc で地図に戻ること。
  *
@@ -65,7 +65,9 @@ describe("走行モードの案内", () => {
       [
         {
           ...RIDDEN,
-          turns: [{ distance_km: 0.8, direction: "right", other_road_bearings_deg: [0, 180], ...turnPoint }],
+          turns: [
+            { distance_km: 0.8, direction: "right", other_road_bearings_deg: [0, 180], on_foot: false, ...turnPoint },
+          ],
         },
       ],
       LOOP_CONDITIONS,
@@ -75,13 +77,15 @@ describe("走行モードの案内", () => {
     await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
 
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    const card = screen.getByRole("status", { name: translate("ride.turnCard", { distance: "300m", label: RIGHT }) });
+    const card = screen.getByRole("status", {
+      name: translate("ride.turnCard", { distance: "300m", label: RIGHT, onFoot: "false" }),
+    });
     // カードは距離だけを文字で出し、向きの言葉は読み上げの名前にだけ出す。
     expect(card).toHaveTextContent("300m");
     expect(card).not.toHaveTextContent(translate("common.turn.right"));
     const [placed] = marksAt(turnPoint);
     const mark = placed.element;
-    expect(mark).toHaveAccessibleName(translate("map.turnMark", { label: RIGHT }));
+    expect(mark).toHaveAccessibleName(translate("map.turnMark", { label: RIGHT, onFoot: "false" }));
     expect(arrowPaths(mark)).toEqual(arrowPaths(card));
     // 東へ進むルートなので、ルートの線は下から入って上へ抜け、北と南の道は左と右へ出る。
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);
@@ -105,7 +109,7 @@ describe("走行モードの案内", () => {
     geolocation.deliver({ latitude: 35.7, longitude: 139.709, accuracy: 20 });
     expect(
       screen.queryByRole("status", {
-        name: new RegExp(`${translate("ride.turnCard", { distance: "", label: RIGHT })}$`),
+        name: new RegExp(`${translate("ride.turnCard", { distance: "", label: RIGHT, onFoot: "false" })}$`),
       }),
     ).toBeNull();
     expect(marksAt(turnPoint)).toEqual([]);
@@ -126,8 +130,8 @@ describe("走行モードの案内", () => {
       estimated_arrival_time: "2026-10-13T09:00:00+09:00",
     });
     const turns = [
-      { distance_km: 0.6, direction: "right" as const, other_road_bearings_deg: [], ...along(0.6) },
-      { distance_km: 1.9, direction: "left" as const, other_road_bearings_deg: [], ...along(1.9) },
+      { distance_km: 0.6, direction: "right" as const, other_road_bearings_deg: [], on_foot: false, ...along(0.6) },
+      { distance_km: 1.9, direction: "left" as const, other_road_bearings_deg: [], on_foot: false, ...along(1.9) },
     ];
     jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
     await generate(user);
@@ -196,7 +200,9 @@ describe("走行モードの案内", () => {
       distance_km: 2,
       estimated_arrival_time: "2026-10-13T09:00:00+09:00",
     });
-    const turns = [{ distance_km: 0.6, direction: "right" as const, other_road_bearings_deg: [0], ...along(0.6) }];
+    const turns = [
+      { distance_km: 0.6, direction: "right" as const, other_road_bearings_deg: [0], on_foot: false, ...along(0.6) },
+    ];
     jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
@@ -209,7 +215,11 @@ describe("走行モードの案内", () => {
     const dark = screen.getByRole("dialog", { name: translate("ride.darkScreen.label") });
     expect(dark).toHaveTextContent(`600m ${RIGHT}`);
     expect(arrowPaths(dark.querySelector("svg")!)).toEqual(
-      arrowPaths(screen.getByRole("status", { name: translate("ride.turnCard", { distance: "600m", label: RIGHT }) })),
+      arrowPaths(
+        screen.getByRole("status", {
+          name: translate("ride.turnCard", { distance: "600m", label: RIGHT, onFoot: "false" }),
+        }),
+      ),
     );
 
     // 黒の画面の間も位置を受け、距離を出し直して手前の段で読む。
@@ -239,6 +249,62 @@ describe("走行モードの案内", () => {
     await user.click(screen.getByRole("button", { name: translate("ride.darkScreen.label") }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: translate("ride.darkScreen.label") })).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
+    vi.unstubAllGlobals();
+  });
+
+  it("曲がった先が押して歩く道なら、カード・地図の札・黒の画面に足あとの印を添え、読み上げでも押して歩く道だと告げる", async () => {
+    const geolocation = installGeolocation(HERE);
+    const speech = installSpeechSynthesis();
+    const { user } = renderHome();
+    const along = (km: number) => ({ latitude: 35.7, longitude: 139.7 + km / 100, accuracy: 20 });
+    const segment = makeRouteSegment({
+      start_latitude: 35.7,
+      start_longitude: 139.7,
+      end_latitude: 35.7,
+      end_longitude: 139.72,
+      distance_km: 2,
+      estimated_arrival_time: "2026-10-13T09:00:00+09:00",
+    });
+    const turnPoint = { latitude: 35.7, longitude: 139.706 };
+    const turns = [
+      { distance_km: 0.6, direction: "right" as const, other_road_bearings_deg: [0], on_foot: true, ...turnPoint },
+    ];
+    jobs.respond([{ ...RIDDEN, segments: [segment], distance_km: 2, turns }], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    geolocation.deliver(along(0));
+
+    const onFoot = translate("ride.onFoot");
+    const card = screen.getByRole("status", {
+      name: translate("ride.turnCard", { distance: "600m", label: RIGHT, onFoot: "true" }),
+    });
+    expect(within(card).getByRole("img", { name: onFoot })).toBeInTheDocument();
+    const [mark, badge] = marksAt(turnPoint);
+    expect(mark.element).toHaveAccessibleName(translate("map.turnMark", { label: RIGHT, onFoot: "true" }));
+    // 札は入る向きに回るが、足あとの印は回さずに札の右上へずらし、地図を回しても正立のまま右上に出す。
+    expect(badge.element.querySelector("svg")).not.toBeNull();
+    expect(mark.screenRotationDeg).toBeCloseTo(90, 0);
+    expect(badge.screenRotationDeg).toBe(0);
+    expect(badge.offset[0]).toBeGreaterThan(0);
+    expect(badge.offset[1]).toBeLessThan(0);
+    act(() => mapOnScreen().rotateByHand(90));
+    expect(marksAt(turnPoint)[1].screenRotationDeg).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
+    expect(speech.texts().at(-1)).toBe(
+      translate("ride.voice.withOnFoot", {
+        call: translate("ride.voice.callFirst", {
+          distance: translate("ride.voice.meters", { meters: "600" }),
+          label: RIGHT,
+        }),
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: translate("ride.darkScreen.label") }));
+    const dark = screen.getByRole("dialog", { name: translate("ride.darkScreen.label") });
+    expect(within(dark).getByRole("img", { name: onFoot })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: translate("ride.voice.label") }));
     vi.unstubAllGlobals();
   });

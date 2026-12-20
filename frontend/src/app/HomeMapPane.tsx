@@ -1,13 +1,12 @@
 "use client";
 
-import { type ComponentProps, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
-import { cardVariants } from "@/components/ui/Card/Card";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
@@ -33,13 +32,13 @@ import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/r
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
-import { placeOnMapUsage, pointTitle } from "@/features/route/pointNames";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
+import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 import { cn } from "@/lib/cn";
-import type { PlaceCandidate } from "@/types/route";
-import { mapOverlayEdge } from "@/lib/mapOverlayEdges";
+import type { Coordinates, PlaceCandidate, SpotPlacement, SpotState } from "@/types/route";
+import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import type { useRideGuidance } from "./useRideGuidance";
 
 interface HomeMapPaneProps {
@@ -53,6 +52,8 @@ interface HomeMapPaneProps {
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
   rideArrivalClock: ((km: number) => number) | null;
   tapMode: MapTapMode;
+  /** 地図に地点のピンと走りたい所の帯を出すか。 */
+  routeMarksShown: boolean;
   /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
   selectionOwner: string | null;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
@@ -67,10 +68,12 @@ interface HomeMapPaneProps {
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
   rideKeep: RideKeep;
-  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く。 */
-  onSpotPlace: (spot: PlaceCandidate) => void;
-  /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。 */
-  pointAction: ComponentProps<typeof MapView>["pointAction"];
+  /** 地図の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する。 */
+  onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
+  /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
+  spotState: (at: Coordinates) => SpotState;
+  /** ピンをつかんで動かしたあと。 */
+  onPointMove: () => void;
 }
 
 /** 地図と、地図の上に重ねる操作。 */
@@ -84,6 +87,7 @@ export default function HomeMapPane({
   profileLayers,
   rideArrivalClock,
   tapMode,
+  routeMarksShown,
   selectionOwner,
   focusPoint,
   onFocusPoint,
@@ -95,10 +99,12 @@ export default function HomeMapPane({
   firstVisitIntro,
   rideKeep,
   onSpotPlace,
-  pointAction,
+  spotState,
+  onPointMove,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
   const tBand = useTranslations("map.band");
+  const mapOverlayEdge = useMapOverlayEdge();
   const { results, splice } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
   const navigating = riding.status !== "off";
@@ -115,14 +121,8 @@ export default function HomeMapPane({
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
-  // 区間の小窓に値を出す、グラフで選んでいる層。
-  const chosenLayers = useChosenProfileLayers(profileLayers).chosen;
-  // スマホで目的地へ向かうのに目的地が無い間、地図をタップすると目的地が置かれることを、板のすぐ上の地図で知らせる。
-  const destinationHint =
-    isMobile &&
-    tapMode === "points" &&
-    conditions.destination === null &&
-    conditions.selectedPoint.role === "destination";
+  // 区間の小窓の「道路」のタブが組む、グラフに重ねられる層の全部（グラフで選んでいるかによらない）。
+  const segmentLayers = useChosenProfileLayers(profileLayers).available;
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const overview =
@@ -150,9 +150,7 @@ export default function HomeMapPane({
         location={place.location}
         locationSource={place.locationSource}
         look={mapView.look}
-        rideConditions={mapView.wayConditions}
         compassLinked={mapView.lensConditions.includes("bearing_deg")}
-        costPreference={mapView.costPreference}
         selectedRouteSegment={results.selectedRouteSegment}
         routeFocus={results.routeFocus}
         onRouteSegmentSelect={(segment) => {
@@ -163,31 +161,51 @@ export default function HomeMapPane({
         onSegmentOutsideChange={results.setSegmentOutsideMap}
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
-          selection !== null && selected !== null ? <SegmentDetail selection={selection} layers={chosenLayers} /> : null
+          selection !== null && selected !== null ? (
+            <SegmentDetail segment={selection.segment} layers={segmentLayers} />
+          ) : null
         }
+        // 押した所の地点の小窓の題: 探して置いた地点のピンならその名前、ほかは辺り。
+        spotArea={(at, render) => <PlaceAreaOf at={at} found={conditions.foundAt(at)} render={render} />}
+        // 押した道の小窓の中身（区間の小窓と同じ部品で、道の事実だけを描く）。
+        roadSection={(section, label, lead, facts) => (
+          <SegmentDetail segment={section} layers={segmentLayers} label={label} facts={facts}>
+            {lead}
+          </SegmentDetail>
+        )}
         onRouteSelect={results.selectRoute}
         waypoints={conditions.waypoints}
-        bands={conditions.bands}
-        drawing={conditions.drawing}
-        onBandDrawn={conditions.addBand}
-        onBandUndo={conditions.undoBand}
-        onDrawFinish={() => conditions.setDrawing(false)}
-        onBandReverse={conditions.reverseBand}
-        onBandRemove={conditions.removeBand}
+        bandEditing={{
+          bands: conditions.bands,
+          drawing: conditions.drawing,
+          onDrawn: conditions.addBand,
+          onUndo: conditions.undoBand,
+          onFinish: () => conditions.setDrawing(false),
+          onReverse: conditions.reverseBand,
+          onRemove: conditions.removeBand,
+        }}
         destination={conditions.destination}
         tapMode={tapMode}
+        routeMarksShown={routeMarksShown}
         selectionOwner={selectionOwner}
-        onPointPlace={(point) => conditions.placeAtSelected(point, null)}
         onSpotPlace={onSpotPlace}
-        onPointSelect={conditions.selectPoint}
-        pointAction={pointAction}
-        onOriginMove={place.setManualLocation}
-        onWaypointMove={conditions.moveWaypoint}
-        onDestinationMove={conditions.setDestination}
+        spotState={spotState}
+        onOriginMove={(point) => {
+          place.setManualLocation(point);
+          onPointMove();
+        }}
+        onWaypointMove={(index, point) => {
+          conditions.moveWaypoint(index, point);
+          onPointMove();
+        }}
+        onDestinationMove={(point) => {
+          conditions.setDestination(point);
+          onPointMove();
+        }}
         focusPoint={focusPoint}
         zoomFocus={mapView.zoomFocus}
-        // 出発地のピンが現在地にあるときは、ピンが現在地を示すので点を重ねない。
-        here={place.originAtHere ? null : place.here}
+        // 出発地のピンが現在地にあって出ているときは、ピンが現在地を示すので点を重ねない。
+        here={place.originAtHere && routeMarksShown ? null : place.here}
         ride={riding.map}
         travelledKm={progress.km}
         turnPoint={upcomingTurn}
@@ -199,13 +217,17 @@ export default function HomeMapPane({
           （小さいので走りの邪魔にならず、走りながら重ねる情報を替えられる）。知らせを右の列から左へ伸ばすと、狭い幅でカードの距離を覆う。 */}
       <div
         {...mapOverlayEdge("top")}
-        style={conditions.drawing ? { display: "none" } : undefined}
         className="pointer-events-none absolute top-(--map-top-left-inset) left-(--map-top-left-inset) z-(--z-map-control) flex flex-col items-start gap-(--map-top-left-gap)"
       >
         <MapOverlayControls {...mapView.overlayControls} />
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
         {upcomingTurn !== null && (
-          <TurnCard direction={upcomingTurn.direction} distanceM={upcomingTurn.distanceM} shape={upcomingTurn.shape} />
+          <TurnCard
+            direction={upcomingTurn.direction}
+            distanceM={upcomingTurn.distanceM}
+            shape={upcomingTurn.shape}
+            onFoot={upcomingTurn.onFoot}
+          />
         )}
         {navigating && <div ref={setRideNoticeHost} className="empty:hidden" />}
       </div>
@@ -214,7 +236,6 @@ export default function HomeMapPane({
           「地図に表示する情報」の横に収まらない間（`hooks/useCramped.ts: useCramped`）は、「地図に表示する情報」の下の段へ下げ、余白は変えずに箱を左へずらして左端を「地図に表示する情報」の左端にそろえる（余白のクラスを上書きしない）。 */}
       <div
         {...mapOverlayEdge("top")}
-        style={conditions.drawing ? { display: "none" } : undefined}
         ref={lensRowRef}
         className="group/fit pointer-events-none absolute inset-x-0 top-(--map-top-left-inset) z-(--z-map-control) flex justify-center px-(--map-top-center-side)"
       >
@@ -226,24 +247,15 @@ export default function HomeMapPane({
           <LensControl {...mapView.lensControl} />
         </div>
       </div>
-      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げ、目的地を置く案内をその上の中央に積む（重ねない）。走行中は、下の道のりのグラフ等の上へ積む。 */}
-      {!navigating && (overview !== null || destinationHint) && (
+      {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}
+      {!navigating && overview !== null && (
         <div
           {...mapOverlayEdge("bottom")}
-          style={conditions.drawing ? { display: "none" } : undefined}
           className={cn(
             "pointer-events-none absolute inset-x-3 z-(--z-map-control) flex flex-col items-start gap-2",
             isMobile ? "bottom-[calc(var(--mobile-sheet-height,0px)_+_0.75rem)]" : "bottom-3",
           )}
         >
-          {destinationHint && (
-            <p
-              role="status"
-              className={cn(cardVariants({ variant: "float" }), "text-body self-center px-3 py-2 text-center")}
-            >
-              {placeOnMapUsage(pointTitle({ role: "destination" }))}
-            </p>
-          )}
           {overview}
         </div>
       )}
@@ -264,25 +276,27 @@ export default function HomeMapPane({
       {/* 地図の拡大・縮小と方位磁針の列の直下に、現在地と走行モード（走行中はその下にロック）を積む。 */}
       <div
         {...mapOverlayEdge("right")}
-        style={conditions.drawing ? { display: "none" } : undefined}
         className={cn(
           "pointer-events-none absolute right-(--map-ctrl-margin) z-(--z-map-control) flex flex-col gap-(--map-ctrl-stack-gap)",
           navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
         )}
       >
+        {/* 描いた道は次のルート生成にだけ効くので、地図のピンと同じく「ルート設定」を出している間だけ出す（走行中に出した板でも）。 */}
+        {routeMarksShown && (
+          <Button
+            variant="mapCtrl"
+            size="mapCtrl"
+            aria-label={tBand("drawLabel")}
+            title={tBand("drawLabel")}
+            usage={tBand("drawUsage")}
+            onClick={() => conditions.setDrawing(true)}
+          >
+            <Pencil />
+            <MapCtrlLabel>{tBand("draw")}</MapCtrlLabel>
+          </Button>
+        )}
         {!navigating && (
           <>
-            <Button
-              variant="mapCtrl"
-              size="mapCtrl"
-              aria-label={tBand("drawLabel")}
-              title={tBand("drawLabel")}
-              usage={tBand("drawUsage")}
-              onClick={() => conditions.setDrawing(true)}
-            >
-              <Pencil />
-              <MapCtrlLabel>{tBand("draw")}</MapCtrlLabel>
-            </Button>
             <LocateButton
               locating={place.locating}
               error={place.locateError}
@@ -342,7 +356,6 @@ export default function HomeMapPane({
                 elevationGainM={profile.elevation_gain_m}
                 lens={mapView.look.lens}
                 mapTheme={mapView.look.mapTheme}
-                scaleKm={profile.distance_km}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}
@@ -358,4 +371,18 @@ export default function HomeMapPane({
       )}
     </div>
   );
+}
+
+/** 位置`at`の題を`render`へ渡して描く: 探して置いた地点`found`ならその名前、ほかは引いた辺り（引いている間・引けなければ null）。 */
+function PlaceAreaOf({
+  at,
+  found,
+  render,
+}: {
+  at: Coordinates;
+  found: PlaceCandidate | null;
+  render: (title: string | null) => ReactNode;
+}) {
+  const area = usePlaceAreas(found === null ? [at] : [])(at);
+  return render(found?.name ?? area);
 }

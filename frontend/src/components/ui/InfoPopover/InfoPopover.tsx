@@ -75,8 +75,9 @@ export default function InfoPopover({
         )}
         {open &&
           inside.notes !== null &&
+          // 説明は窓の今の幅で折り返し、窓の幅を押し広げない（幅0から窓の幅いっぱいへ伸ばす）。
           createPortal(
-            <p id={noteId} className={cn(textVariants({ variant: "hint" }), "m-0 whitespace-normal")}>
+            <p id={noteId} className={cn(textVariants({ variant: "hint" }), "m-0 w-0 min-w-full whitespace-normal")}>
               {children}
             </p>,
             inside.notes,

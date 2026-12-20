@@ -1,9 +1,9 @@
 /**
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
- * 見ること: 地図の「描く」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
- * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。1本描くとペンが切れること。条件を出している間に地図の線を押すと札が出て、
- * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。
+ * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
+ * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。条件を出している間に地図の線を押すと札が出て、
+ * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  *
  * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
  * 描いた線がどの道を安くするか → backend の `tests/test_map_marks.py`・`tests/test_route_generation_behavior.py`。
@@ -64,6 +64,8 @@ const PATH: Coordinates[] = [
   { latitude: HERE.latitude + 0.001, longitude: HERE.longitude + 0.01 },
 ];
 const BAND_LAYER = sceneLayerId(sceneSourceId("ride-bands"), "bandHit");
+/** 帯の幅が上限・下限で止まらない倍率で見る範囲（王子駅のあたり）。 */
+const NEAR = { west: 139.73, south: 35.75, east: 139.75, north: 35.76 };
 
 /** 地図をなぞって`path`を描き終える（ペンが入っている間だけ、なぞる部品が動いている）。 */
 function drawLine(path: Coordinates[]) {
@@ -126,5 +128,50 @@ describe("走りたい所を描く", () => {
     await generate(user);
     await waitFor(() => expect(jobs.submitted).toHaveLength(3));
     expect(sentBands()).toBeUndefined();
+  });
+
+  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    const rideProfile = () => screen.queryByRole("region", { name: translate("ride.bottom.profile") });
+    expect(rideProfile()).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
+    await touchConditions(user);
+    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
+    expect(rideProfile()).toBeNull();
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    expect(rideProfile()).not.toBeNull();
+  });
+
+  it("ペンの太さを1段太くして描くと、同じ倍率でも太さの比だけ広い帯を送る", async () => {
+    const { user } = renderHome();
+    act(() => mapOnScreen().moveTo(NEAR, 15));
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    await user.click(pen);
+    drawLine(PATH);
+    await user.click(
+      screen.getByRole("button", {
+        name: translate("map.band.width", { level: translate("map.band.widthLevel.thin") }),
+      }),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: translate("map.band.width", { level: translate("map.band.widthLevel.middle") }),
+      }),
+    ).toBeInTheDocument();
+    await user.click(pen);
+    drawLine(PATH);
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const [thin, middle] = sentBands()!.map((band) => band.width_m);
+    expect(middle / thin).toBeCloseTo(2);
   });
 });

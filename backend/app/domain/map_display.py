@@ -261,7 +261,7 @@ def _static_layer_ids() -> tuple[str, ...]:
 BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
 #: その層の名前。道路タブの法の決まりの行の見出しも同じ名前にする。
 BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
-#: 警察の台帳（JARTIC）の写しの交通規制を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
+#: 警察の交通規制情報（JARTIC）を参考に描く層。ルートと所要時間はこの規制を読まないので、ルートが守る規制の層
 #: （`BICYCLE_RESTRICTION_LAYER_ID`）と別の層・別の描き方にする。描く値は`domain/regulation_reference.py`が作る。
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 #: 道路網に入れていない、歩いて通る道（歩道・階段・歩道橋・地下道等。`domain/footpaths.py`）を描く層。
@@ -378,13 +378,13 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         label=BICYCLE_RESTRICTION_LABEL,
         description=("自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]",),
     ),
-    # 警察の台帳は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
+    # 警察の交通規制情報は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
         REGULATION_REFERENCE_TILE.name,
         "roadCondition",
         initially_shown=False,
         label="警察の規制情報（参考）",
-        description=("警察の交通規制の台帳に載る規制です。参考で、ルートには使っていません",),
+        description=("警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません",),
     ),
     # 自転車で通れない橋を渡る歩道橋のような、自転車を降りて通る道を見つけられるようにする（最初に出す）。
     FOOTPATH_LAYER_ID: MapLayerSpec(
@@ -687,8 +687,11 @@ POINT_CLUSTER_CELLS_PER_TILE = 16
 #: 代表点が束ねた点の数を持つタイルのプロパティ。
 POINT_COUNT_PROPERTY = "count"
 #: 代表点が束ねた名前のある点（代表点そのものも入る）を持つタイルのプロパティ。2点以上を束ねたときだけ持ち、
-#: 値は`[名前, 経度, 緯度]`の並びのJSONの文字列（MVTの属性は配列を持てない）。
+#: 値は`[名前, 経度, 緯度, 元データの鍵]`の並びのJSONの文字列（MVTの属性は配列を持てない）。
 POINT_MEMBERS_PROPERTY = "members"
+#: 点を作った元データの鍵（OpenStreetMap の点は`node/<id>`、ほかは`<ソース>/<そのソースの鍵>`。いくつかの元データを1点にまとめた
+#: 点は、空白で区切って全部）。点の情報が違うとき、元データの側で同じ点を引くためのもので、1点だけの代表点だけが持つ。
+POINT_SOURCE_KEY_PROPERTY = "source_key"
 #: 区間を選んでいる間、地図の点のうち区間の近くに数える、区間の線からの地上の距離（m）。
 SEGMENT_NEARBY_POINT_MAX_DISTANCE_M = 100.0
 
@@ -698,10 +701,12 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
                       preference: str, place: Callable[[str], str]) -> str:
     """タイルの中の点を、凡例の行ごと・升目ごとに1つの代表点へ束ねた行を返すSQL。
 
-    `points`はタイルの中の点の行を返すSQLで、列`geom`（経度・緯度の点）・`name`（名前。無ければNULL）と、`rows`
+    `points`はタイルの中の点の行を返すSQLで、列`geom`（経度・緯度の点）・`name`（名前。無ければNULL）・`source_key`
+    （元データの鍵。`POINT_SOURCE_KEY_PROPERTY`の形）と、`rows`
     （凡例の行を決める列）・`properties`（代表点が出す列）・`preference`（代表点の選び順の式。列は`celled.`で読む）が読む列を持つ。
     升目はタイル`envelope`（EPSG:3857の矩形の式）の一辺を`cells`（式）等分したもの。返す行は、列`geom`（代表点の EPSG:3857 の
-    点の式を`place`へ通したもの）・`properties`・`name`と、束ねた点の数`POINT_COUNT_PROPERTY`・束ねた点`POINT_MEMBERS_PROPERTY`を持つ。
+    点の式を`place`へ通したもの）・`properties`・`name`と、束ねた点の数`POINT_COUNT_PROPERTY`・束ねた点`POINT_MEMBERS_PROPERTY`・
+    1点だけなら元データの鍵`POINT_SOURCE_KEY_PROPERTY`を持つ。
 
     行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
     重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。
@@ -728,9 +733,11 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
             {selected},
             celled.name AS name,
             count(*) OVER cell AS {POINT_COUNT_PROPERTY},
+            CASE WHEN count(*) OVER cell = 1 THEN celled.source_key END AS {POINT_SOURCE_KEY_PROPERTY},
             CASE WHEN count(*) OVER cell > 1 THEN
                 (json_agg(json_build_array(celled.name, round(ST_X(celled.geom)::numeric, {COORDINATE_DECIMALS}),
-                                           round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS})))
+                                           round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS}),
+                                           celled.source_key))
                      FILTER (WHERE celled.name IS NOT NULL) OVER members)::text
             END AS {POINT_MEMBERS_PROPERTY}
         FROM celled

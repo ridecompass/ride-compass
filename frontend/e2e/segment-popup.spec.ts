@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { AVOIDANCE_LEVELS, avoidanceRow, roadClassCatalog } from "@/testing/clientConfig";
+import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { TWO_COST_AXES } from "@/testing/costAxes";
 import {
   clickFeature,
@@ -105,9 +105,9 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       { line: NORTH_SOUTH_SEGMENT, header: SEGMENT_HEADER },
     );
 
-  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、1段引いて作る。
+  // 区間の下か上に小窓が入るなら、地図は動かない。生成で収めた区間は板の上の空きいっぱいに映り小窓の入る所が無いので、引いて作る（2段では、小窓の下のボタンの段の分だけ入らない）。
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
-  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 1 }));
+  await page.evaluate(() => window.__liveMap().jumpTo({ zoom: window.__liveMap().getZoom() - 3 }));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   const fitted = await camera();
   await clickFeature(page, "routeSegment");
@@ -131,32 +131,47 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   expect(await camera()).not.toEqual(zoomedIn);
 });
 
-// 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、脇の線の理由の分と負荷の行の分は小窓の中に見える。
-// 小窓の幅は中身の文字の実寸で決まり、地図の上に重ねた部品の幅を引いた見えている所より広くなる。
-test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠に収まり、道ごとの分と負荷の分が切れない", async ({ page }) => {
+// 観点1（収まる）: 名前の長い道を通る区間の小窓でも、小窓は地図の枠に収まり、道路と負荷のタブの行はタブの中身の枠の中に見える。
+// 名前が切れるか・行が枠に収まるかは、文字の実寸でしか決まらない。道路のタブは、行の数が上限で層のまとまりが一番多い形（まとまりの間の空きが一番多い）にする。
+test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠に収まり、道路と負荷のタブの行が枠で切れない", async ({
+  page,
+}) => {
   const config = clientConfigFixture({
     road_classes: roadClassCatalog({
-      map_layers: E2E_ROAD_LAYERS,
+      map_layers: [
+        roadMapLayer("highway", {
+          icon: "highway",
+          classes: [roadClass("footway_bicycle", { label: "歩行者専用道（自転車可）" })],
+        }),
+        ...E2E_ROAD_LAYERS,
+        roadMapLayer("cycleway", {
+          icon: "cycleway",
+          classes: [roadClass("lane", { label: "自転車レーン（車道の端）" })],
+        }),
+        roadMapLayer("tunnel", { icon: "tunnel", classes: [roadClass("tunnel", { label: "トンネル" })] }),
+      ],
       avoidance: {
         levels: AVOIDANCE_LEVELS,
         sections: [{ key: "highway", label: "道路の種類" }],
-        rows: [
-          avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" }),
-          avoidanceRow("highway.parking", "highway", { label: "駐車場・私道の出入口" }),
-          avoidanceRow("highway.secondary", "highway", { label: "県道・2車線の道" }),
-        ],
+        rows: [avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" })],
       },
     }),
   });
   const generated = routeGenerateResponseFixture();
   for (const route of generated.routes)
     for (const segment of route.segments) {
+      segment.road_classes = {
+        highway: [{ value: "footway_bicycle", distance_km: 1 }],
+        surface: [{ value: "unpaved", distance_km: 1 }],
+        cycleway: [{ value: "lane", distance_km: 1 }],
+        tunnel: [{ value: "tunnel", distance_km: 1 }],
+      };
       segment.avoidance_stretches = [
-        { row_key: "highway.footway_bicycle", level: "slight_prefer", distance_km: 1.25, seconds: -75 },
-        { row_key: "highway.parking", level: "slight_avoid", distance_km: 0.85, seconds: 130 },
-        { row_key: "highway.secondary", level: "avoid", distance_km: 12.6, seconds: 610 },
+        { row_key: "highway.footway_bicycle", level: "slight_prefer", distance_km: 1, seconds: -75 },
       ];
       segment.penalty.axis_seconds = Object.fromEntries(TWO_COST_AXES.axes.map(({ axis_id }) => [axis_id, 640]));
+      segment.penalty.preferred_seconds = -75;
+      segment.penalty.avoided_seconds = 740;
     }
   await openMobileApp(page, {
     routes: async (page) => {
@@ -171,24 +186,30 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
   await clickFeature(page, "routeSegment");
 
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
-  const reasons = popup.getByRole("list", { name: translate("route.segment.railReasons") }).getByRole("listitem");
-  await expect(reasons).toHaveCount(3);
-  // 分は行の最後の要素、負荷の行は軸ごとの要素。
-  const minutes = [
-    ...(await reasons.locator("> :last-child").all()),
-    ...(await popup
-      .getByRole("group", { name: translate("common.mapPopup.burdenBreakdown") })
-      .locator("> *")
-      .all()),
-  ];
-  expect(minutes).toHaveLength(3 + TWO_COST_AXES.axes.length);
-  const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
-  const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
-  expect(content.x).toBeGreaterThanOrEqual(canvas.x);
-  expect(content.x + content.width).toBeLessThanOrEqual(canvas.x + canvas.width);
-  for (const minute of minutes) {
-    const box = (await minute.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(content.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(content.x + content.width);
-  }
+  const panel = popup.getByRole("tabpanel");
+  const rows = panel.getByRole("listitem");
+  // 小窓は開いたあとに置き直されるので、枠は行を見るたびに測る。行を切るのはタブの中身を包む枠（タブの中身の親）。
+  const rowsInside = async () => {
+    await expect.poll(() => page.evaluate(() => !window.__liveMap().isMoving()), { timeout: 15_000 }).toBe(true);
+    const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
+    const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+    expect(content.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(content.x + content.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+    const clip = (await panel.locator("..").boundingBox())!;
+    for (const row of await rows.all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(clip.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(clip.x + clip.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(clip.y + clip.height);
+    }
+  };
+
+  // 道路のタブ: 道の種類・路面・自転車レーン・トンネルの4つのまとまりに1行ずつ。
+  await popup.getByRole("tab", { name: translate("route.segment.tab.road") }).click();
+  await expect(rows).toHaveCount(4);
+  await rowsInside();
+  // 負荷のタブ: 軸ごとの行と、好む・避ける道の行。
+  await popup.getByRole("tab", { name: translate("route.segment.tab.burden") }).click();
+  await expect(rows).toHaveCount(TWO_COST_AXES.axes.length + 1);
+  await rowsInside();
 });

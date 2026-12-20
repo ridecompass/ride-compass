@@ -132,7 +132,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "警察の交通規制の台帳に載る規制です。参考で、ルートには使っていません"
+        "警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -837,7 +837,6 @@ export const mapDisplay = {
           "setbackPx": 22
         },
         "stop": null,
-        "tap": null,
         "rest": {
           "label": "高速道路・自動車専用道路",
           "description": "自転車がいつも通れない道です。ルートは通りません。"
@@ -890,16 +889,12 @@ export const mapDisplay = {
         "stop": {
           "radiusPx": 3.5
         },
-        "tap": {
-          "textProperty": "reference-text",
-          "notice": "警察の台帳（JARTIC）の写しで参考です。現地の標識に従ってください。"
-        },
         "rest": null,
         "markDescriptions": {
-          "stripe": "台帳で自転車が通れない道です。押すと効く時間が分かります。",
-          "band": "台帳で一方通行の道です。押すと効く時間が分かります。",
-          "stop": "台帳で自転車も一時停止する所です。",
-          "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
+          "stripe": "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。",
+          "band": "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。",
+          "stop": "交通規制情報で自転車も一時停止する所です。",
+          "turn": "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
         },
         "kinds": {
           "pedestrian_road": {
@@ -1006,7 +1001,8 @@ export const mapDisplay = {
     },
     "segmentNearbyMaxDistanceM": 100.0,
     "countProperty": "count",
-    "membersProperty": "members"
+    "membersProperty": "members",
+    "sourceKeyProperty": "source_key"
   },
   "area": {
     "opacity": 0.35,

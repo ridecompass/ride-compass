@@ -12,11 +12,7 @@ import { segmentPointKms, type RouteSegmentShape, type RouteStretch } from "@/li
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { RoadMapLayerView, RouteSegmentDetail } from "@/types/route";
 
-type LayerSegment = Pick<
-  RouteSegmentDetail,
-  "average_gradient_percent" | "sustained_gradient_percent" | "road_classes"
-> &
-  RouteSegmentShape;
+type LayerSegment = Pick<RouteSegmentDetail, "road_classes"> & RouteSegmentShape;
 type RoadClassValue = RouteSegmentDetail["road_classes"][string][number]["value"];
 
 /** 折れ線の点。値が無ければnull（線を切る）。 */
@@ -30,10 +26,6 @@ export type LineLayer = {
     readonly unit: string;
     /** 区間の形の点ごとの、ルートの上の距離と値を通る順に。形の無い区間は点を持たない。 */
     readonly points: (column: RouteStretch<LayerSegment>) => readonly LineValue[];
-    /** 区間の平均勾配（%、走る向きの符号つき）。無ければnull。 */
-    readonly meanGrade: (segment: LayerSegment) => number | null;
-    /** 区間の続く坂の斜度（%、走る向きの符号つき。登りがあれば登りの最大、無ければ下りの最大）。無ければnull。 */
-    readonly sustainedGrade: (segment: LayerSegment) => number | null;
   };
 };
 
@@ -84,8 +76,6 @@ const ELEVATION_LAYER: LineLayer = {
         value: point.length > 2 ? point[2] : null,
       }));
     },
-    meanGrade: (segment) => segment.average_gradient_percent,
-    sustainedGrade: (segment) => segment.sustained_gradient_percent,
   },
 };
 
@@ -202,15 +192,6 @@ export function layerValueAtKm(
   return null;
 }
 
-/** 区間の勾配（%）。平均と最大（区間の続く坂の斜度）はどちらも区間の応答の値で、区間の中で計算し直さない。平均が無ければnull。 */
-export function segmentGrades(
-  segment: LayerSegment,
-  layer: LineLayer,
-): { mean: number; sustained: number | null } | null {
-  const mean = layer.draw.meanGrade(segment);
-  return mean === null ? null : { mean, sustained: layer.draw.sustainedGrade(segment) };
-}
-
 export type BandPiece = { readonly startKm: number; readonly endKm: number; readonly row: RoadTrackRow };
 
 /** 帯の切れ目の無い部分の並び。区間の中の区分の並びを、区分の距離の比で区間の長さへ割り振り、隣どうしで行が同じ部分は
@@ -231,20 +212,20 @@ export function layerBand(columns: readonly RouteStretch<LayerSegment>[], layer:
   return pieces;
 }
 
-/** 区間の区分の付く道に占める、区分の行と割合（0〜1）を、割合の多い順に。どの区分にも入らない道（その他・該当なし・データなし）は
- * 行にも分母にも数えない。整数の%に丸めて0%になる行は出さない。 */
+/** 区間の層の値の付いた長さに占める、区分の行と割合（0〜1）を、割合の多い順に。どの区分にも入らない道（その他・該当なし・データなし）は
+ * 行に出さず、分母には数える（一部しか占めない区分を、区間の大半に見せない）。整数の%に丸めて0%になる行は出さない。 */
 export function segmentBandShares(
-  segment: LayerSegment,
+  segment: Pick<LayerSegment, "road_classes">,
   layer: BandLayer,
 ): { readonly row: RoadTrackRow; readonly share: number }[] {
   const kmByRow = new Map<string, { row: RoadTrackRow; km: number }>();
   let totalKm = 0;
   for (const { distance_km, value } of segment.road_classes[layer.id] ?? []) {
+    totalKm += distance_km;
     const row = layer.draw.rowOf(value);
     if (isUnclassifiedRow(row)) continue;
     const counted = kmByRow.get(row.key);
     kmByRow.set(row.key, { row, km: (counted?.km ?? 0) + distance_km });
-    totalKm += distance_km;
   }
   if (totalKm <= 0) return [];
   return [...kmByRow.values()]

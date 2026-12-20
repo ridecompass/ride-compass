@@ -47,17 +47,15 @@ _RELATIONS = {
     9003: ([("w", "", 300)], {"type": "route", "route": "mtb", "network": "rcn", "name": FOREST}),
     9004: ([("w", "", 300)], {"type": "route", "route": "bicycle"}),
     9007: ([("w", "", 300)], {"type": "route", "route": "bicycle", "state": "proposed", "network": "icn"}),
-    # 国をまたぐ種類の superroute。一部経由・輪: タグの無い子9006（親をメンバーに持ち返す）の道400。
-    9005: ([("r", "", 9006), ("r", "", 9010), ("r", "", 9012), ("r", "", 9013), ("r", "", 9018)],
+    # 国をまたぐ種類の superroute。一部経由・輪: 一部の子9006（親をメンバーに持ち返す）の道400。
+    9005: ([("r", "", 9006), ("r", "", 9013), ("r", "", 9018), ("r", "", 9099)],
            {"type": "superroute", "route": "bicycle", "network": "icn", "name": SAGAMI}),
-    9006: ([("w", "", 400), ("r", "", 9005)], {}),
+    9006: ([("w", "", 400), ("r", "", 9005)], {"type": "route"}),
     # superroute の区間・区間に種類が無い: 道800と、区間の下の alternate の子9016の道900。区間にも種類がある: 道700。
     9013: ([("w", "", 800), ("r", "", 9016)], {"type": "route", "route": "bicycle", "name": SECTION}),
-    9016: ([("w", "", 900)], {"state": "alternate"}),
+    9016: ([("w", "", 900)], {"type": "route", "state": "alternate"}),
     9018: ([("w", "", 700)], {"type": "route", "route": "bicycle", "network": "ncn"}),
-    # multipolygon の子9012と、ほかの乗り物のルートの子9010: 道600はどれにも入らない。道901も入らない。
-    9010: ([("w", "", 600)], {"type": "route", "route": "road"}),
-    9012: ([("w", "", 600)], {"type": "multipolygon"}),
+    # 取込が採らなかった子（9099）はたどらない。道600・901はどれにも入らない。
 }
 
 

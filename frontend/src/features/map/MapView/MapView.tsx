@@ -8,19 +8,18 @@ import type {
   Coordinates,
   LocationSource,
   PlaceCandidate,
+  SpotPlacement,
+  SpotState,
   PointTarget,
-  RideBand,
   RouteCandidate,
-  CostPreference,
   SelectedRouteSegment,
 } from "@/types/route";
-import type { RideConditions } from "@/features/map/regionApi";
-import { BandDrawingControls, SelectedBandCard } from "@/features/map/MapView/BandControls";
-import { useBandDrawing } from "@/features/map/MapView/useBandDrawing";
+import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
+import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
+import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import { spliceEndPoints, type SplicedSegmentInput, type SpliceStretchInput } from "@/features/map/scene/sceneInputs";
 import { mapDisplay } from "@/types/generated/mapDisplay";
-import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
@@ -38,6 +37,8 @@ import { useRideFollow, type RideFollow } from "@/features/map/MapView/useRideFo
 import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
 import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
 import { type TurnMarkPoint, useTurnMark } from "@/features/map/MapView/useTurnMark";
+import { usePopupMapMarks } from "@/features/map/MapView/usePopupMapMarks";
+import type { PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { haversineKm } from "@/lib/geoDistance";
@@ -68,10 +69,6 @@ interface MapViewProps {
   /** 地図の見え方（`features/map/view/useMapView`）。状態そのものと地図からのイベントだけで、
    * 画面の設定のような共有の源泉から導けるものはここで読む。 */
   look: MapLook;
-  /** 地図を塗るのに使っている走行の条件。道を押したときの内訳にも同じ値を渡す（揃えないと色と数字が食い違う）。 */
-  rideConditions: RideConditions;
-  /** 地図のレンズを塗っている利用者の値（つまみと倍率）。道を押したときの費用のレンズの値にも同じ値を渡す。 */
-  costPreference: CostPreference;
   /** 押して選んでいる区間。地図は押した地点に印を立て、その区間の範囲を縁取る（選んでも地図は動かさない）。 */
   selectedRouteSegment: SelectedRouteSegment | null;
   /** 選んでいる区間へ寄せる頼み。新しい値を渡すたびに寄せる。走行中は追うのを休んで寄せ、区間の選びを外すと追い直す。 */
@@ -87,34 +84,20 @@ interface MapViewProps {
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 経由地（通る順）。 */
   waypoints: Coordinates[];
-  /** 走りたい所として描いた帯（描いた順）。 */
-  bands: readonly RideBand[];
-  /** 地図に帯を描いている間か（地図を押す・長押し・ピン・小窓を止め、なぞると帯を描く）。 */
-  drawing: boolean;
-  /** 帯を1本描き終えたとき。 */
-  onBandDrawn: (band: RideBand) => void;
-  /** 描いている間の「戻す」（最後の帯を消す）。 */
-  onBandUndo: () => void;
-  /** 描いている間の「完了」。 */
-  onDrawFinish: () => void;
-  /** 地図で選んだ帯の向きを逆にする。 */
-  onBandReverse: (index: number) => void;
-  /** 地図で選んだ帯を消す。 */
-  onBandRemove: (index: number) => void;
+  /** 走りたい所として描いた帯と、描く・直す操作。 */
+  bandEditing: BandEditing;
   /** 目的地（あれば片道のルート）。 */
   destination: Coordinates | null;
   /** 地図を押したときの意味（効いているパネルが決める）。 */
   tapMode: MapTapMode;
+  /** 地点のピン（出発地・経由地・目的地）と走りたい所の帯を出すか。出さない間は、ピンと帯の押しも無い。 */
+  routeMarksShown: boolean;
   /** 地図に出した一時の選択の持ち主。変わると、開いている小窓を閉じる。 */
   selectionOwner: string | null;
-  /** 地点の意味の間に何も無い所を押した所を、選んでいる地点として置く。 */
-  onPointPlace: (coordinates: Coordinates) => void;
-  /** 点の小窓の「ここを地点にする」で、その施設を選んでいる地点として置く（小窓は閉じる）。 */
-  onSpotPlace: (spot: PlaceCandidate) => void;
-  /** 地点の意味の間にピンを押したとき（その地点を選ぶ）。 */
-  onPointSelect: (target: PointTarget) => void;
-  /** 選んでいる地点のピンの横に添える操作（指定した地点の保存）。無ければnull。 */
-  pointAction?: { target: PointTarget; node: React.ReactNode } | null;
+  /** 地点の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する（小窓は閉じる）。`name`は置く地点の名前。 */
+  onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
+  /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
+  spotState: (at: Coordinates) => SpotState;
   /** 出発地のピンをつかんで動かしたとき。 */
   onOriginMove: (coordinates: Coordinates) => void;
   /** 経由地のピンをつかんで動かしたとき（該当indexの座標を差し替え）。 */
@@ -125,6 +108,10 @@ interface MapViewProps {
   onRouteSelect: (routeId: string) => void;
   /** 選んでいる区間の小窓の中身（ページが描く）。出さなければnull。地図で押しても、グラフで選んでも出す。 */
   segmentDetail: ReactNode | null;
+  /** 押した道の事実を描く（ページが描く。区間の小窓と同じ部品）。 */
+  roadSection: RoadSectionView;
+  /** 押した所の辺りを引いて描く（ページが描く）。 */
+  spotArea: SpotAreaView;
   /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびにそこへ動かす。 */
   focusPoint: PointFocus | null;
   /** 地図を寄せる拡大率（拡大の印を押したとき）。新しい値を渡すたびに、中心を動かさずにその拡大率へ寄せる。 */
@@ -208,28 +195,21 @@ export default function MapView({
   location,
   locationSource,
   look,
-  rideConditions,
-  costPreference,
+  roadSection,
+  spotArea,
   selectedRouteSegment,
   segmentFocus,
   onSegmentOutsideChange,
   routeFocus,
   onRouteSegmentSelect,
   waypoints,
-  bands,
-  drawing,
-  onBandDrawn,
-  onBandUndo,
-  onDrawFinish,
-  onBandReverse,
-  onBandRemove,
+  bandEditing,
   destination,
   tapMode,
+  routeMarksShown,
   selectionOwner,
-  onPointPlace,
   onSpotPlace,
-  onPointSelect,
-  pointAction = null,
+  spotState,
   onOriginMove,
   onWaypointMove,
   onDestinationMove,
@@ -253,8 +233,13 @@ export default function MapView({
     backToSegment,
   } = useMapPopups(selectionOwner, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
-  // 詳細を見ている道か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
-  const inspectedShape = popup?.kind === "road" ? popup.shape : (streetViewAim?.road ?? null);
+  // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
+  const inspectedShape =
+    popup?.kind === "road"
+      ? popup.shape
+      : popup?.kind === "spot" || popup?.kind === "point"
+        ? [popup.lngLat]
+        : (streetViewAim?.road ?? null);
   // 選んでいる区間（選んでいる候補の区間のときだけ）と、その形。
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedSegments = selectedRoute?.segments;
@@ -278,9 +263,8 @@ export default function MapView({
     const map = mapRef.current;
     if (!map) return;
     const ends = spliceEndPoints(spliceStretches);
-    const pins = [location, ...waypoints, ...(destination === null ? [] : [destination])].map(
-      ({ longitude, latitude }) => [longitude, latitude] as [number, number],
-    );
+    const shownPins = routeMarksShown ? [location, ...waypoints, ...(destination === null ? [] : [destination])] : [];
+    const pins = shownPins.map(({ longitude, latitude }) => [longitude, latitude] as [number, number]);
     const update = () => {
       const onPin = ends.map((end) => {
         const at = map.project(end as [number, number]);
@@ -298,7 +282,7 @@ export default function MapView({
     return () => {
       map.off("moveend", update);
     };
-  }, [spliceStretches, location, waypoints, destination]);
+  }, [spliceStretches, routeMarksShown, location, waypoints, destination]);
   const { scene, interactiveLayerIds } = useMapScene({
     look,
     basemapRoadWidth,
@@ -313,12 +297,11 @@ export default function MapView({
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
     selectedRouteSegment,
     routePath: side?.path ?? null,
-    bands,
+    bands: routeMarksShown ? bandEditing.bands : [],
   });
-  const tapsLocked = (ride?.locked ?? false) || drawing;
-  // 地図で押して選んだ帯（0から数えた番号）。消えた帯は選びから外す。
-  const [selectedBand, setSelectedBand] = useState<number | null>(null);
-  if (selectedBand !== null && selectedBand >= bands.length) setSelectedBand(null);
+  const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
+  // 帯を出さない間は、選んだ帯の札も閉じる。
+  const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
   // 地図で押して選んだ区間（グラフで選んだ区間と見分ける。グラフをなぞるたびに地図が跳ぶと、見ていた所を見失う）。
   const tappedSegment = useRef<SelectedRouteSegment | null>(null);
   // 地図のイベント（初期化のeffectで一度だけ登録する）が、いまのpropsを読むための参照。
@@ -330,7 +313,6 @@ export default function MapView({
     tapMode,
     tapsLocked,
     popupShown: popup !== null,
-    onPointPlace,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       tappedSegment.current = selection;
       onRouteSegmentSelect(selection);
@@ -338,7 +320,7 @@ export default function MapView({
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
     onSpliceStretchSelect,
     onRouteSelect,
-    onBandSelect: setSelectedBand,
+    onBandSelect: bandEditor.onBandSelect,
     ride,
     selectedRoute,
   };
@@ -383,23 +365,19 @@ export default function MapView({
     locationSource,
     waypoints,
     destination,
-    pointsEditable: tapMode === "points" && !tapsLocked,
+    pointsShown: routeMarksShown,
+    pointsEditable: routeMarksShown && tapMode === "open" && !tapsLocked,
     onOriginMove,
     onWaypointMove,
     onDestinationMove,
-    onPointSelect,
-    pointAction: tapMode === "points" && !tapsLocked ? pointAction : null,
+    onPinPress: ({ latitude, longitude }) => popups.openSpot([longitude, latitude]),
   });
 
   const rideControls = useRideFollow(mapRef, ride, here);
-  // 描く間のペン。入れている間だけ1本指でなぞると描け、切ると1本指で地図を動かせる。1本描き終えると切れる。
-  const [pen, setPen] = useState(false);
-  if (!drawing && pen) setPen(false);
-  useBandDrawing(mapRef, drawing && pen, (band) => {
-    onBandDrawn(band);
-    setPen(false);
-  });
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
+  // 小窓の中身（規制のタブ）が頼んだ番号の印。
+  const [popupMarks, setPopupMarks] = useState<readonly PopupMapMark[]>([]);
+  const popupMarkContents = usePopupMapMarks(mapRef, popupMarks);
   const spliceTagAt = useMemo(
     () =>
       splicedRoute === null
@@ -425,15 +403,20 @@ export default function MapView({
     controls: popups,
     segmentDetail,
     segmentPath: selectedSectionPath,
-    rideConditions,
-    costPreference,
+    roadSection,
+    spotArea,
     travelledKm,
     onBackToSegment: backToSegment,
-    onFocus: focus,
-    onSpotPlace: (spot: PlaceCandidate) => {
+    // 小窓の虫眼鏡は「地図の中心に表示」なので、見えていても真ん中へ動かす。
+    onFocus: (shape) => focus(shape, 0, true),
+    onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => {
       popups.close();
-      onSpotPlace(spot);
+      onSpotPlace(at, name, as);
     },
+    spotState,
+    placing: routeMarksShown,
+    mapMarks: popupMarks,
+    onMapMarks: setPopupMarks,
     tappedSegment,
     onMakeRoom: focus,
     locked: tapsLocked,
@@ -485,52 +468,30 @@ export default function MapView({
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={mapContainerRef} style={{ width: "100%", height: "100%" }} />
-      {!drawing && (
-        <MapNavigationControl
-          bearing={mapBearing}
-          onZoomIn={() => mapRef.current?.zoomIn()}
-          onZoomOut={() => mapRef.current?.zoomOut()}
-          onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
-          onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
-          linked={compassLinked}
-          ride={
-            ride && {
-              headingUp: ride.headingUp,
-              following: ride.following,
-              onCompass: rideControls.onCompass,
-              zoomBase: ride.zoomBase,
-              onNextZoom: rideControls.onNextZoom,
-            }
+      <MapNavigationControl
+        bearing={mapBearing}
+        onZoomIn={() => mapRef.current?.zoomIn()}
+        onZoomOut={() => mapRef.current?.zoomOut()}
+        onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
+        onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
+        linked={compassLinked}
+        ride={
+          ride && {
+            headingUp: ride.headingUp,
+            following: ride.following,
+            onCompass: rideControls.onCompass,
+            zoomBase: ride.zoomBase,
+            onNextZoom: rideControls.onNextZoom,
           }
-        />
-      )}
+        }
+      />
       <MapLoadStatus loading={initialTilesLoading} failed={styleLoadFailed} />
       {popupContent}
       {markerContents}
       {turnMarkContent}
+      {popupMarkContents}
       {routeNameTag}
-      {!drawing && selectedBand !== null && (
-        <SelectedBandCard
-          number={selectedBand + 1}
-          onReverse={() => onBandReverse(selectedBand)}
-          onRemove={() => {
-            onBandRemove(selectedBand);
-            setSelectedBand(null);
-          }}
-          onClose={() => setSelectedBand(null)}
-        />
-      )}
-      {drawing && (
-        <BandDrawingControls
-          pen={pen}
-          onPenChange={setPen}
-          limit={routeGenerateConfig.max_map_marks}
-          full={bands.length >= routeGenerateConfig.max_map_marks}
-          canUndo={bands.length > 0}
-          onUndo={onBandUndo}
-          onFinish={onDrawFinish}
-        />
-      )}
+      {bandEditor.controls}
     </div>
   );
 }
