@@ -61,8 +61,8 @@ export interface MapPopupControls {
   openSpot: (lngLat: [number, number]) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
-  /** 地図で押して選んだ区間の小窓を、置いたら地図を寄せて見せる（グラフで選んだ区間は呼ばない）。 */
-  revealSelected: () => void;
+  /** 地図で押して選んだ区間`selection`の小窓を、置いたら地図を寄せて見せる（グラフで選んだ区間は呼ばない）。 */
+  revealSelected: (selection: SelectedRouteSegment) => void;
 }
 
 /**
@@ -77,21 +77,22 @@ export function useMapPopups(
   const t = useTranslations();
   const [opened, setOpened] = useState<OpenedPopup | null>(null);
   const [tab, setTab] = useStoredState(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
-  // 地図を寄せて小窓の中身（線と、規制のタブなら番号の印）を見せる要求。地図で押して開いたときと、規制のタブへ選び直したときに立て、
-  // 小窓を置いて見せたら下ろす。グラフで選んだ区間では立てない（なぞるたびに地図が跳ぶと、見ていた所を見失う）。
-  const [reveal, setReveal] = useState(false);
+  // 地図を寄せて小窓の中身（線と、規制のタブなら番号の印）を見せる要求の向けた先（開いた中身か、選んだ区間）。地図で押して開いたときと、
+  // 規制のタブへ選び直したときに立て、今の小窓がその先のときだけ果たす（閉じた・替わった小窓への要求は果たさない）。グラフで選んだ区間では
+  // 立てない（なぞるたびに地図が跳ぶと、見ていた所を見失う）。
+  const [revealFor, setRevealFor] = useState<OpenedPopup | SelectedRouteSegment | null>(null);
   // 持ち主が変わったら、押して開いた中身を閉じる。区間の選びが変わったら、その区間に属さない中身を閉じる（選んだ区間の中身を出す）。
   const [seen, setSeen] = useState({ selectionOwner, selectedRouteSegment });
   if (seen.selectionOwner !== selectionOwner || seen.selectedRouteSegment !== selectedRouteSegment) {
     setSeen({ selectionOwner, selectedRouteSegment });
     if (seen.selectionOwner !== selectionOwner || opened?.segment !== selectedRouteSegment) setOpened(null);
-    if (seen.selectionOwner !== selectionOwner) setReveal(false);
   }
   const segmentPopup = useMemo<MapPopup | null>(
     () => (selectedRouteSegment === null ? null : { kind: "segment", segment: selectedRouteSegment }),
     [selectedRouteSegment],
   );
   const shown: MapPopup | null = opened ?? segmentPopup;
+  const shownFor = opened ?? selectedRouteSegment;
 
   // 手続きは地図のイベントから呼ばれるので、いまの値を参照で読む。
   const latest = useRef({ selectedRouteSegment, onRouteSegmentSelect });
@@ -107,8 +108,9 @@ export function useMapPopups(
       openPoint: (lngLat, facilities, shape) =>
         setOpened({ kind: "point", lngLat, facilities, shape, segment: latest.current.selectedRouteSegment }),
       openRoad: (road) => {
-        setOpened({ kind: "road", ...road, segment: null });
-        setReveal(true);
+        const next: OpenedPopup = { kind: "road", ...road, segment: null };
+        setOpened(next);
+        setRevealFor(next);
         deselect();
       },
       openSpot: (lngLat) => {
@@ -117,10 +119,9 @@ export function useMapPopups(
       },
       close: () => {
         setOpened(null);
-        setReveal(false);
         deselect();
       },
-      revealSelected: () => setReveal(true),
+      revealSelected: setRevealFor,
     };
   }, []);
 
@@ -131,12 +132,20 @@ export function useMapPopups(
   const chooseTab = useCallback(
     (next: string) => {
       setTab(next);
-      if (next === REGULATION_TAB) setReveal(true);
+      if (next === REGULATION_TAB) setRevealFor(shownFor);
     },
-    [setTab],
+    [setTab, shownFor],
   );
   /** 寄せて見せる要求を果たした。 */
-  const revealed = useCallback(() => setReveal(false), []);
+  const revealed = useCallback(() => setRevealFor(null), []);
 
-  return { shown, controls, backToSegment, tab, chooseTab, reveal, revealed };
+  return {
+    shown,
+    controls,
+    backToSegment,
+    tab,
+    chooseTab,
+    reveal: revealFor !== null && revealFor === shownFor,
+    revealed,
+  };
 }

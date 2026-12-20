@@ -310,21 +310,13 @@ export default function MapView({
   }, [spliceStretches, routeMarksShown, location, waypoints, destination]);
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
-  // 小窓が見せている区間・道の規制。道は取り終えるまでundefined。区間・道の小窓でない・道の事実が無いならnull。
+  // 小窓が見せている区間・道の規制（道は取った事実の規制）。
   const roadInspection = useRoadInspection(popup?.kind === "road" ? popup.properties : null);
   const shownRegulations =
-    popup?.kind === "segment" && segmentDetail !== null
-      ? popup.segment.segment.regulations
-      : popup?.kind === "road"
-        ? roadInspection.data === undefined
-          ? roadInspection.isFetching
-            ? undefined
-            : null
-          : (roadInspection.data.section?.regulations ?? null)
-        : null;
+    popup?.kind === "segment" ? popup.segment.segment.regulations : roadInspection.data?.section?.regulations;
   // 規制のタブを見せている間、地図に出す番号の印。null なら規制を出していない（空なら出典だけを出す）。
   const popupMarks = useMemo(
-    () => (popupTab !== REGULATION_TAB || !shownRegulations ? null : mapMarksOf(shownRegulations)),
+    () => (popupTab === REGULATION_TAB && shownRegulations ? mapMarksOf(shownRegulations) : null),
     [popupTab, shownRegulations],
   );
   const { scene, interactiveLayerIds } = useMapScene({
@@ -357,7 +349,7 @@ export default function MapView({
     tapsLocked: (ride?.locked ?? false) || bandEditor.pen,
     popupShown: popup !== null,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
-      if (selection !== null) popups.revealSelected();
+      if (selection !== null) popups.revealSelected(selection);
       onRouteSegmentSelect(selection);
     },
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
@@ -460,7 +452,7 @@ export default function MapView({
     tab: popupTab,
     onTabChange: chooseTab,
     // 規制のタブを見せる道は、規制を取り終えてから寄せる（印の所を知ってから）。
-    reveal: reveal && !(popupTab === REGULATION_TAB && shownRegulations === undefined),
+    reveal: reveal && !(popupTab === REGULATION_TAB && roadInspection.isFetching),
     onRevealed: revealed,
     onMakeRoom: focus,
     locked: tapsLocked,

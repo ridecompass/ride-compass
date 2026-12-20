@@ -232,10 +232,8 @@ export function useMapPopupMount(
       const padding = visiblePadding(shownMap.getCanvas());
       popup.options.padding = padding;
       const visible = visibleScreenBox(shownMap, padding);
-      // 見せる要求は、中身を描いてから果たす（器を作った直後の高さでは入るかを決めない）。ずらした小窓も線の脇へ戻す（ずらした所の
-      // ままでは、寄せても小窓が線と印を隠しうる）。
+      // 見せる要求は、中身を描いてから果たす（器を作った直後の高さでは入るかを決めない）。ずらした小窓は利用者の置いた所を保ち、寄せない。
       const revealing = latest.current.reveal && container.firstChild !== null;
-      if (revealing) moved = null;
       if (moved === null) {
         const beside = besideLine(current, lngLat, visible, revealing);
         popup.options.anchor = beside?.anchor;
