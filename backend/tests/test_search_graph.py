@@ -51,7 +51,7 @@ def test_statics_carry_edge_length_in_edge_number_order():
 
 def test_csr_rows_hold_the_outgoing_edges_of_each_node_in_ascending_order():
     """CSRの行は「そのNodeから出る区間」で、entry_edge_index経由で区間へ戻れる。
-    行内の遷移先Nodeは昇順（探索の隣接走査と`edge_index_between`がこの並びを前提にする）。"""
+    行内の遷移先Nodeは昇順（探索の隣接走査がこの並びを前提にする）。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
     csr = search_graph.build_search_graph_statics(lazy.graph, graph.distance_m).csr
@@ -70,17 +70,17 @@ def test_csr_rows_hold_the_outgoing_edges_of_each_node_in_ascending_order():
         assert recovered == expected
 
 
-# --- edge_index_between ---
+# --- reverse_edge_indices ---
 
 
-def test_edge_between_finds_each_direction_and_nothing_where_no_road_runs():
-    """両端のノードから区間の番号を引く。一方通行の逆向きや繋がっていない対はNone。"""
+def test_reverse_edge_is_the_same_node_pair_in_the_other_direction_or_none_for_one_way():
+    """区間ごとの逆向きの区間は、両端のノードを入れ替えた区間。一方通行（逆向きの区間が無い）は-1。"""
     graph = make_graph(ONE_WAY_NODES, ONE_WAY_EDGES)
     lazy = lazy_of(graph)
-    csr = search_graph.build_search_graph_statics(lazy.graph, graph.distance_m).csr
-    node = lazy.node_id_to_index
-    for edge_id, edge in graph.edges.items():
-        found = search_graph.edge_index_between(csr, node[edge.from_node_id], node[edge.to_node_id])
-        assert found is not None and lazy.edge_ids[found] == edge_id
-    assert search_graph.edge_index_between(csr, node["N"], node["C"]) is None
-    assert search_graph.edge_index_between(csr, node["N"], node["E"]) is None
+    reverse = search_graph.build_search_graph_statics(lazy.graph, graph.distance_m).reverse_edge
+    pairs = {(edge.from_node_id, edge.to_node_id): edge_id for edge_id, edge in graph.edges.items()}
+    for index, edge_id in enumerate(lazy.edge_ids):
+        edge = graph.edges[edge_id]
+        expected = pairs.get((edge.to_node_id, edge.from_node_id))
+        assert (lazy.edge_ids[reverse[index]] if reverse[index] >= 0 else None) == expected
+    assert (reverse < 0).any() and (reverse >= 0).any()

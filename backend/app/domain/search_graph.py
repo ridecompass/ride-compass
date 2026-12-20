@@ -78,7 +78,7 @@ class CsrGraphStructure:
     """`LazyRoadGraph`と同じNode/区間の番号を持つCSR（圧縮行格納）表現の**構造のみ**。
 
     Edge重み（コスト）はリクエストごとに変わるため持たず、`entry_edge_index`が
-    CSRエントリ順とコスト配列の行順を結ぶ。各行の中は終点の昇順（`edge_index_between`が二分探索する）。
+    CSRエントリ順とコスト配列の行順を結ぶ。各行の中は終点の昇順。
     """
 
     node_count: int
@@ -103,13 +103,18 @@ def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
     )
 
 
-def edge_index_between(csr: CsrGraphStructure, tail: int, head: int) -> int | None:
-    """`tail`→`head`の区間の番号。無ければNone（一方通行の逆向き等）。"""
-    start, stop = int(csr.indptr[tail]), int(csr.indptr[tail + 1])
-    position = start + int(np.searchsorted(csr.indices[start:stop], head))
-    if position < stop and csr.indices[position] == head:
-        return int(csr.entry_edge_index[position])
-    return None
+def reverse_edge_indices(lazy_graph: LazyRoadGraph) -> np.ndarray:
+    """区間ごとの、同じNode対を逆に向かう区間の番号（無ければ-1。一方通行の逆向き等）。区間は`(始点, 終点)`の昇順に並ぶ
+    （並行区間は1本に解消済み）ので、`始点×Node数＋終点`の並びは昇順で、逆向きの鍵を二分探索で引ける。"""
+    if len(lazy_graph.edge_from) == 0:
+        return np.zeros(0, dtype=SEARCH_INDEX_DTYPE)
+    node_count = np.int64(lazy_graph.node_count)
+    keys = lazy_graph.edge_from.astype(np.int64) * node_count + lazy_graph.edge_to
+    reverse_keys = lazy_graph.edge_to.astype(np.int64) * node_count + lazy_graph.edge_from
+    position = np.searchsorted(keys, reverse_keys)
+    inside = position < len(keys)
+    found = inside & (keys[np.minimum(position, len(keys) - 1)] == reverse_keys)
+    return np.where(found, position, -1).astype(SEARCH_INDEX_DTYPE)
 
 
 @dataclass
@@ -120,6 +125,8 @@ class SearchGraphStatics:
     # 区間の番号順の実距離（m）。一対全木に沿った実距離の積算
     # （`TurnExpandedTree.state_length_m`）と重複率（`route_diversity.py: EdgeSetOverlap`）に使う。
     edge_length_m: np.ndarray
+    # 区間ごとの、同じNode対の逆向きの区間の番号（無ければ-1。`reverse_edge_indices`）。
+    reverse_edge: np.ndarray
 
 
 def build_search_graph_statics(lazy_graph: LazyRoadGraph, distance_m: np.ndarray) -> SearchGraphStatics:
@@ -127,4 +134,5 @@ def build_search_graph_statics(lazy_graph: LazyRoadGraph, distance_m: np.ndarray
     return SearchGraphStatics(
         csr=_build_csr_structure(lazy_graph),
         edge_length_m=np.asarray(distance_m, dtype=float)[lazy_graph.edge_rows],
+        reverse_edge=reverse_edge_indices(lazy_graph),
     )
