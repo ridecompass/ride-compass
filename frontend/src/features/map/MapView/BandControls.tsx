@@ -18,7 +18,7 @@ const ROUND = "size-12 rounded-full";
 const FLOAT_CARD = "pointer-events-auto rounded-full border border-muted bg-surface text-foreground shadow-float";
 
 /**
- * 走りたい所を描いている間の、地図の上の案内（上の中央）とボタン（下の中央。ペン・太さ・1本戻す・すべて削除・完了）。ペンを入れている
+ * 走りたい所を描いている間の、地図の上の案内（上の中央）とボタン（下の中央。ペン・太さ・元に戻す・すべて削除・完了）。ペンを入れている
  * 間だけなぞって描け、切っている間は地図を動かし、描いた線を押して選べる。案内は描いた本数（`count`）と今できることを言う。描ける数
  * （`limit`）まで描いた間はペンを押せず、案内でそれを言う。すべて削除は、確かめの窓で削除を押したときだけ`onClear`を呼ぶ（描き直す
  * しかない）。太さのボタンは、押すたびにペンの太さの段を次へ回し、絵の線の太さで今の段（`penWidth`）を見せる。
@@ -47,7 +47,13 @@ function BandDrawingControls({
   const t = useTranslations("map.band");
   const [confirming, setConfirming] = useState(false);
   const full = count >= limit;
-  const hint = full ? t("fullHint", { limit: String(limit) }) : pen ? t("penHint") : count === 0 ? t("moveHint") : null;
+  const hint = full
+    ? t("fullHint", { limit: String(limit), undo: t("undo") })
+    : pen
+      ? t("penHint")
+      : count === 0
+        ? t("moveHint")
+        : null;
   return (
     <>
       <div className="pointer-events-none absolute inset-x-0 top-3 z-(--z-map-detail) flex justify-center">

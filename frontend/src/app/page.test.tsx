@@ -284,7 +284,7 @@ describe("ルートを作る", () => {
     expect(names).toContain("登坂");
   });
 
-  it("詳細設定の道路の「地図に表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で詳細設定を開く", async () => {
+  it("詳細設定の道路の「避け方の色で表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で詳細設定を開く", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -312,7 +312,7 @@ describe("ルートを作る", () => {
     const coloring = (key: "roadColoringByClass" | "roadColoringByAvoidance") =>
       within(list()).getByRole("radio", { name: translate(`map.overlay.${key}`) });
 
-    // 詳細設定の道路は避け方を選ぶだけで、出していても地図を塗らない。「地図に表示」を押している間は一覧を開かずに避け方ごとに塗り、
+    // 詳細設定の道路は避け方を選ぶだけで、出していても地図を塗らない。「避け方の色で表示」を押している間は一覧を開かずに避け方ごとに塗り、
     // 避け方の層を出していなければ、塗る行のある層を出す。もう一度押すか、詳細設定を閉じると元の色に戻り、保存した地図の設定は変わらない。
     await openDetails(user);
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false);
@@ -333,7 +333,7 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(onMap());
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
-    // 押している間に一覧で層を隠すと、「地図に表示」が外れて一覧の設定が効く。
+    // 押している間に一覧で層を隠すと、「避け方の色で表示」が外れて一覧の設定が効く。
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(within(list()).getByRole("checkbox", { name: "路面" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));

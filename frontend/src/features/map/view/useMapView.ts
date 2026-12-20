@@ -77,7 +77,7 @@ interface MapViewState {
   lensConditions: readonly WayValueCondition[];
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
-  /** 避け方を選ぶ所の「地図に表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
+  /** 避け方を選ぶ所の「避け方の色で表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
    * いなければ、塗る行のある層も出す）、選ぶ所を閉じると外れる。 */
   roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
   /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
@@ -244,7 +244,7 @@ export function useMapView({
     zoomTooWideLayerIds: viewport ? tileZoomTooWideLayerIds(mapCatalog.layers, viewport.zoom) : [],
     ...(avoidanceColoring.legend ? { avoidance: avoidanceColoring.legend } : {}),
   });
-  // 一覧で層を出し入れしたら、「地図に表示」を外して一覧の設定を効かせる（外さないと、地図にだけ出した層を一覧で隠せない）。
+  // 一覧で層を出し入れしたら、「避け方の色で表示」を外して一覧の設定を効かせる（外さないと、地図にだけ出した層を一覧で隠せない）。
   const setShownLayers = (update: (prev: MapLayerVisibility) => MapLayerVisibility) => {
     setLayerVisibility(update);
     avoidanceColoring.releaseRoadsOnMap();

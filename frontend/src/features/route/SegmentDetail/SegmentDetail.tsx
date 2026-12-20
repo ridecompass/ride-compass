@@ -32,7 +32,7 @@ function formatSegmentArrivalTime(iso: string | null): string | null {
   return iso === null ? null : formatJstHourMinute(new Date(iso));
 }
 
-/** 「区間を地図に表示」。区間を選んでも地図は動かないので、地図を区間へ寄せるのは押したときだけ（道のりのグラフの右上）。 */
+/** 「区間へ移動」。区間を選んでも地図は動かないので、地図を区間へ寄せるのは押したときだけ（道のりのグラフの右上）。 */
 export interface SectionOnMap {
   /** 選んだ区間が地図の見えている所の外にあるか。外ならボタンを色で目立たせる（地図に線と印が見えない理由の代わりに、次に押すものを見せる）。 */
   readonly outside: boolean;

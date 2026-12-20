@@ -156,7 +156,7 @@ export function useRouteResults() {
     segmentFocus,
     /** 地図が、押した区間が見えている所の外にあるかを知らせる口。 */
     setSegmentOutsideMap,
-    /** 区間の詳しくの「区間を地図に表示」へ渡す値。 */
+    /** 区間の詳しくの「区間へ移動」へ渡す値。 */
     segmentOnMap,
     replaceWithGenerated,
     addEdit,
