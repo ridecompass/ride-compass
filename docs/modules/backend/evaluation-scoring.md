@@ -169,8 +169,9 @@
   値と同じになり、所要時間と内訳の和が探索の費用に合う。避け方の秒は、避け方の倍率と1の差 × 区間の所要時間
   （`domain/leg_costs.py: avoidance_seconds`。探索の費用も同じ式を読む）で、
   負の分（好む側の段）と正の分（避ける側の段）を分けて持つ（`domain/route.py: PenaltyBreakdown`の`preferred_seconds`・`avoided_seconds`）。
-  曲がる所の漕ぎ出しの代償（`domain/ledger_costs.py: LedgerCosts.turn_penalty_by_axis`。その費目を持つ軸の秒）は、区間には
-  置かず、候補の内訳の軸の秒に足す（`services/road_graph_candidates.py`。区間の軸の秒は地図のレンズと同じ道の量）。
+  曲がる所の漕ぎ出しの代償（`domain/ledger_costs.py: LedgerCosts.turn_penalty_by_axis`。その費目を持つ軸の秒）は、曲がった先の
+  区間（案内する曲がる所の距離と地点を持つ区間）の軸の秒に足す（`services/road_graph_candidates.py`）。区間の和が候補の内訳の
+  軸の秒になり、曲がる所の多い区間はルートの線とグラフでその分だけ重く出る（地図の道の値は通る道筋を知らないので入れない）。
 - **欠けの埋め方**: 停止要因の密度の欠けは、取込範囲全体の数値の材料の平均（`RoadNetwork.numeric_means`。道路網の配列を作るときに
   1回だけ求める）で埋める。道のストレスの軸の材料の欠けは、軸ごとに、取込範囲全体の材料のある道の1kmあたりの重さの距離で重みを
   付けた平均（`domain/leg_costs.py: burden_fills`）で埋め、道路網・区分の列・道のストレスの軸の費目の組ごとに1回だけ求めて取っておく
