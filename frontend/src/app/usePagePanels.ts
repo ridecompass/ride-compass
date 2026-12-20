@@ -37,7 +37,7 @@ const INITIAL_SCREEN = {
   sidebarCollapsed: false,
   /** 走る前に地図で効く区分。モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。 */
   panel: "routeSettings" as Panel,
-  /** 地図の選び（選んだ区間・小窓）の持ち主: 最後に地図で効いた区分。別の区分が効くと、前の区分の選びを外す。 */
+  /** 地図の選び（選んだ区間・小窓）の持ち主: 最後に選びが属した区分（`viewOf`の`mapOwner`）。別の区分になると、前の区分の選びを外す。 */
   owner: "routeSettings" as Panel,
   details: "closed" as DetailsShown,
   /** 道路を避け方の色で表示しているか（詳細設定を出している間だけ）。 */
@@ -74,7 +74,9 @@ function viewOf(screen: PageScreen, { navigating, isMobile, hasRoutes }: Surroun
   // 走行中に帯の「ルート」で出した列は畳めない。
   const desktopPanels = !isMobile && panelsShown && (navigating || !screen.sidebarCollapsed);
   const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
-  return { shownPanel, panelsShown, desktopPanels, activePanel };
+  // 地図の選びが属す区分。走行中は、帯の「ルート」で出すパネルを閉じている間も、その区分（地図で選んだ区間はそのパネルの作業）。
+  const mapOwner: Panel | null = navigating ? shownPanel : activePanel;
+  return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner };
 }
 
 /**
@@ -110,19 +112,16 @@ export function usePagePanels({
   useEffect(() => {
     latest.current = { screen, surroundings: { navigating, isMobile, hasRoutes }, onSwitch };
   });
-  // 操作ごとに、今の値から次の値を作る。地図で効く区分が別の区分へ替われば、同じ手続きで小窓を閉じ、前の区分の選びを外す。
-  // `navigatingAfter`は走り出す・止める手続きが、その操作のあとの走行モードを渡す。
-  const update = useCallback((next: (current: PageScreen) => Partial<PageScreen>, navigatingAfter?: boolean) => {
+  // 操作ごとに、今の値から次の値を作る。地図の選びが属す区分が別の区分へ替われば、同じ手続きで小窓を閉じ、前の区分の選びを外す。
+  // `after`は、周り（走行モード・候補の有無）を変える操作（走り出す・止める・候補が出た）が、その操作のあとの周りを渡す。
+  const update = useCallback((next: (current: PageScreen) => Partial<PageScreen>, after?: Partial<Surroundings>) => {
     const { screen: current, surroundings } = latest.current;
-    // 効く区分が操作でなく周り（候補の有無・幅）で替わっていたら、それを今の持ち主とする（周りの替わりでは選びを外さない）。
-    const owner = viewOf(current, surroundings).activePanel ?? current.owner;
+    // 属す区分が操作でなく周り（候補の有無・幅）で替わっていたら、それを今の持ち主とする（周りの替わりでは選びを外さない）。
+    const owner = viewOf(current, surroundings).mapOwner ?? current.owner;
     const changed = { ...current, ...next(current) };
-    const active = viewOf(changed, {
-      ...surroundings,
-      navigating: navigatingAfter ?? surroundings.navigating,
-    }).activePanel;
-    const switched = active !== null && active !== owner;
-    const settled = { ...changed, owner: active ?? owner, ...(switched ? { popup: null } : {}) };
+    const mapOwner = viewOf(changed, { ...surroundings, ...after }).mapOwner;
+    const switched = mapOwner !== null && mapOwner !== owner;
+    const settled = { ...changed, owner: mapOwner ?? owner, ...(switched ? { popup: null } : {}) };
     latest.current = { ...latest.current, screen: settled };
     setScreen(settled);
     if (switched) latest.current.onSwitch();
@@ -143,21 +142,25 @@ export function usePagePanels({
   );
   // 出している区分を選び直す。替わるときだけ、スマホは顔が替わるので詳細設定を閉じる。
   const choosePanel = useCallback(
-    (panel: Panel) => {
+    (panel: Panel, after?: Partial<Surroundings>) => {
       const { screen: current, surroundings } = latest.current;
-      if (panel === viewOf(current, surroundings).shownPanel) return;
-      update((current) => ({
-        ...(surroundings.navigating ? { ride: { ...current.ride, panel } } : { panel }),
-        ...(surroundings.isMobile ? CLOSED : {}),
-      }));
+      if (panel === viewOf(current, { ...surroundings, ...after }).shownPanel) return;
+      update(
+        (current) => ({
+          ...(surroundings.navigating ? { ride: { ...current.ride, panel } } : { panel }),
+          ...(surroundings.isMobile ? CLOSED : {}),
+        }),
+        after,
+      );
     },
     [update],
   );
   const showDetails = (details: DetailsShown) =>
     update((current) => ({ details, roadsOnMap: details !== "closed" && current.roadsOnMap }));
   // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔で開いて見せる。
+  // 候補が出たときは、出たあとの周り（候補がある）で区分が替わるかを決める（出た直後は、まだ候補の無い周りしか読めない）。
   const showOutcome = useCallback(() => {
-    choosePanel("routeOutcome");
+    choosePanel("routeOutcome", { hasRoutes: true });
     setSheetLevel("open");
   }, [choosePanel, setSheetLevel]);
 
@@ -174,8 +177,9 @@ export function usePagePanels({
     screen,
     updateRide,
     // 走り出す・止める（走行中の画面は初めから。走り出すと Street View の矢印もしまう）。
-    rideBegan: () => update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), true),
-    rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), false),
+    rideBegan: () =>
+      update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), { navigating: true }),
+    rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), { navigating: false }),
     showDetails,
     pressRoadsOnMap: (roadsOnMap: boolean) => update(() => ({ roadsOnMap })),
     openPopup: (popup: OpenedPopup | null) => update(() => ({ popup })),

@@ -17,7 +17,7 @@ interface RoutePlannerInputs extends Pick<
 > {
   /** 生成の結果か、乗り換えで作った経路が出た。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
-  /** 選んだ区間が替わった（`useRouteResults`）。 */
+  /** 選んだ区間が替わった（`features/route/useRouteResults.ts: useRouteResults`の`selectSegment`）。 */
   onSegmentChange?: () => void;
 }
 
