@@ -441,8 +441,8 @@ def prefers_reverse(forward_cost: float, reverse_cost: float) -> bool:
 
 #: `candidate_order`の並べ方を利用者に言う文（周回と、目的地へ行く経路）。`candidate_order`の比べ方を変えたら、この文も変える。
 CANDIDATE_ORDER_WORDING = {
-    "loop": "所要時間に、負荷と、好む・避ける道や走りたい所の分を足した値を、1kmあたりにして少ない順です。",
-    "destination": "所要時間に、負荷と、好む・避ける道や走りたい所の分を足した値の少ない順です。",
+    "loop": "所要時間に、負荷と、好む・避ける道、走りたい所、Uターンの分を足した値を、1kmあたりにして少ない順です。",
+    "destination": "所要時間に、負荷と、好む・避ける道、走りたい所、Uターンの分を足した値の少ない順です。",
 }
 
 

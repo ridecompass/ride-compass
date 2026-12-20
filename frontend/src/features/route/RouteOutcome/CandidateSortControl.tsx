@@ -48,7 +48,12 @@ export function CandidateSortMenu({ sort, onSort, distanceGoalKm, kind }: Candid
           usage={t("usage")}
         >
           {SORTS.map((key) => (
-            <ToggleGroupItem key={key} value={key} aria-description={key === "recommended" ? orderWording : undefined}>
+            <ToggleGroupItem
+              key={key}
+              value={key}
+              aria-label={nameOf(key)}
+              aria-description={key === "recommended" ? orderWording : undefined}
+            >
               <RadioMark />
               <span className="flex min-w-0 flex-col">
                 <span>{nameOf(key)}</span>

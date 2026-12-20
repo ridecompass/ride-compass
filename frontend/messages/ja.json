@@ -267,8 +267,8 @@
       "rideBandsInfo": "走りたい所の説明",
       "rideBandsGuide": "走りたい所は、通る目安です。近くの道を描いた向きに走るときだけ短く見積もるので、回り道になる所や、条件で避けた道は通らないことがあります。",
       "reason": {
-        "line": "おすすめの理由: {terms} = {total}",
-        "perKm": "おすすめの理由: {terms} = {total}（1kmあたり {perKm}秒）",
+        "line": "おすすめの理由: {terms} ≒ {total}",
+        "perKm": "おすすめの理由: {terms} ≒ {total}（{perKm} {unit}）",
         "first": "{label} {value}",
         "term": "{sign} {label} {value}",
         "rideBand": "走りたい所",

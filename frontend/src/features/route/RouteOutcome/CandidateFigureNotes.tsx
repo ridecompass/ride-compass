@@ -86,6 +86,11 @@ export function RecommendationReason({ route }: { route: RouteCandidate }) {
   const text =
     reason.perKmSeconds === null
       ? t("line", { terms, total })
-      : t("perKm", { terms, total, perKm: String(Math.round(reason.perKmSeconds)) });
+      : t("perKm", {
+          terms,
+          total,
+          perKm: String(Math.round(reason.perKmSeconds)),
+          unit: routeGenerateConfig.lens_unit,
+        });
   return <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{text}</p>;
 }
