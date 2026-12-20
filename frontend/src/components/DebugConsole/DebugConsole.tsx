@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useDebugEnabled, useDebugLogEntries } from "@/hooks/useDebugLog";
-import { CopyIcon } from "@/components/ui/icons/lucideIcons";
+import { ClearLogIcon, CopyIcon } from "@/components/ui/icons/lucideIcons";
 import { clearDebugLog, type DebugLogEntry, type DebugLogLevel } from "@/lib/debugLog";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { Button } from "@/components/ui/Button/Button";
@@ -59,7 +59,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
     <FloatingPanel
       open={open}
       onClose={onClose}
-      title={t("title", { visible: String(visibleEntries.length), total: String(entries.length) })}
+      title={t("title", { visible: String(visibleEntries.length) })}
       topRem={4.25}
       widthRem={22}
       maxHeightPx={420}
@@ -88,8 +88,8 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           >
             <CopyIcon />
           </Button>
-          <Button size="xs" usage={t("clearUsage")} onClick={clearDebugLog}>
-            {t("clear")}
+          <Button size="iconSm" usage={t("clearUsage")} onClick={clearDebugLog} aria-label={t("clear")}>
+            <ClearLogIcon />
           </Button>
         </>
       }
