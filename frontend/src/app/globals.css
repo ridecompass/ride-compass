@@ -211,6 +211,9 @@ html[data-consented] [data-account-gate="loading"] {
 @layer base {
   html {
     height: 100%;
+    /* ページの端でさらに引いた動きを、ブラウザの引っ張って再読み込みにさせない（作ったルートと条件が消える）。根の要素の値が
+       ビューポートに効く。 */
+    overscroll-behavior-y: none;
   }
 
   html,

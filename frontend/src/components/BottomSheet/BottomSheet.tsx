@@ -173,16 +173,18 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         onPointerCancel={handlePointerCancel}
         onClick={handleClick}
       />
+      {/* 見出しの行と中身は、板を下ろす縦の動きをページの引っ張って再読み込みへ渡さない。見出しの行は縦の払いを自分で読むので
+          縦のパンをブラウザへ渡さず、中身は一番上で引いても送りをページへ連ねない。 */}
       {header !== null && (
         <div
-          className="flex flex-shrink-0 flex-col gap-1 border-b border-border px-4 pb-1"
+          className="flex flex-shrink-0 touch-pan-x flex-col gap-1 border-b border-border px-4 pb-1"
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
           {header}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3">
         <SheetLevelContext value={level}>{children}</SheetLevelContext>
       </div>
     </section>
