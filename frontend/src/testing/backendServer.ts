@@ -14,7 +14,7 @@ import { accountStatus } from "@/testing/accountStatus";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 
 // 地図の画面は開くと自分の状態を読み、ログインして同意した人にだけ地図を出す（`features/account/AccountGate/AccountGate.tsx`）。走行モードを
-// 使うと、どのテストでも走り始めに画面の版を読み、案内を終えたときに走りを送る（`lib/rideTrack.ts`・`app/page.tsx` が `services/rideTrackApi.ts` を呼ぶ）。
+// 使うと、どのテストでも走り始めに画面の版を読み、案内を終えたときに走りを送る（`lib/rideTrack.ts`・`services/rideTrackApi.ts: sendRideTracks`）。
 // 地図の画面を開くテストや走りの記録を見ないテストでも出る要求なので、既定で応える（ログインして同意した人として。テストごとの
 // 片付けでも残る）。応え方を見るテストは、自分で上書きする。
 export const backendServer = setupServer(
