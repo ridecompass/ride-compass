@@ -18,6 +18,7 @@ import { MAP_FETCH_DEBOUNCE_MS } from "@/hooks/useDebouncedValue";
 import { onBackend } from "@/testing/backendServer";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 import { lensMapLayerId } from "@/features/map/layers/mapLayers";
+import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import { chip, renderMapView, serve, VIEWPORT } from "@/testing/mapViewHook";
 import { BEARING_FORMULA, costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import {
@@ -254,6 +255,21 @@ describe("useMapView", () => {
     act(() => result.current.overlayControls.onLegendEntryToggle("surface", "paved"));
 
     await waitFor(() => expect(motorwayShown()).toBe(false));
+  });
+
+  it("道路の色を避け方ごとにしている間、段のチェックで歩行者用の道の段を外すと、歩行者用の道は段の色で塗らない", async () => {
+    serve(
+      Response.json(
+        clientConfigResponse({ road_classes: roadClassCatalog({ avoidance: { levels: AVOIDANCE_LEVELS } }) }),
+      ),
+    );
+    const { result } = renderMapView();
+    act(() => result.current.overlayControls.roadColoring.onChange("avoidance"));
+    await waitFor(() => expect(result.current.look.footpathAvoidance?.color).toBe("#aa0000"));
+
+    act(() => result.current.overlayControls.roadColoring.onLevelCheck(FOOTPATH.avoidanceLevel, false));
+
+    await waitFor(() => expect(result.current.look.footpathAvoidance).toBeNull());
   });
 
   it("値の無い道の行を最初は隠す層は、「データなし」を地図でも凡例でも隠して始め、凡例で出すと次に開いたときも出たまま", async () => {
