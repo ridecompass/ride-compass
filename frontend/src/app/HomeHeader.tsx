@@ -77,11 +77,11 @@ export default function HomeHeader({
 
   return (
     <>
-      {/* 走行中の上の帯は案内の知らせなので、知らせの面と下の帯で描く。 */}
+      {/* 走行中の上の帯は案内の知らせなので、知らせの面と下の線で描く。 */}
       <header
         className={cn(
           "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          ride !== null ? "border-b-2 border-notice-edge bg-notice" : "border-b border-border bg-surface",
+          ride !== null ? "border-b border-notice-edge bg-notice" : "border-b border-border bg-surface",
         )}
       >
         {ride !== null ? (

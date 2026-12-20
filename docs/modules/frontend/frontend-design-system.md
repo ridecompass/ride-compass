@@ -190,7 +190,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   - 部品（地図のボタン・地図の上の操作・浮かぶパネル・板）は部品の面（`bg-surface`。浮かせるものは`components/ui/Card/Card.tsx: cardVariants`の`float`か`Button`の`float`）。
   - 地図は地図の配色のまま、部品と知らせの下に置く。
   - 知らせ（アプリから利用者へ出る文。地図の上の知らせのカード・初回の案内・使い方の説明・走行中の上の帯・地図の読み込みの札・デバッグログの行等）は
-    知らせの面（`bg-notice`）と青い帯（`notice-edge`。カードは左、上の帯は下の辺）で描き、浮かせるカードは`cardVariants`の`notice`、
+    知らせの面（`bg-notice`）と青い帯（`notice-edge`。カードは左、上の帯は下の線）で描き、浮かせるカードは`cardVariants`の`notice`、
     吹き出しは`Popover/Popover.tsx: PopoverContent`の`tone="notice"`を使う。文字の色は部品と同じ名前で読むので、知らせの面はうすい文字も読める明るさ（暗い画面では暗さ）に保つ。
   - 走行中の次に曲がる所（`features/ride/TurnCard/TurnCard.tsx`）は、青の塗りに白い字で部品と見分けられるので知らせの面にしない。
   - 押して開く小窓・(i)から開く短い説明は、利用者が求めて開く部品の中身なので部品の面のまま描く。
