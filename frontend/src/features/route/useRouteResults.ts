@@ -67,7 +67,7 @@ export function useRouteResults() {
     setSelectedRouteSegment(null);
   }, []);
 
-  // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは頼む操作が`focusRoute`で頼む）。
+  // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは`focusRoute`か`selectAndFocus`が頼む）。
   const select = useCallback((routeId: string, reused: boolean) => {
     setSelectedRouteSegment(null);
     setSelection({ routeId, reused });
