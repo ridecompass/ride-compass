@@ -53,8 +53,8 @@ export function eastSegment(index: number, axisSeconds: Record<string, number>, 
 }
 
 // 東へ1kmずつ進む2区間。前は登坂と振動が効き、標高を持つ。後ろは負荷の内訳も標高も無い。
-export const CLIMB = eastSegment(0, { ascent: 40, vibration: 40 }, [12, 31.6]);
-export const UNKNOWN = makeRouteSegment({
+const CLIMB = eastSegment(0, { ascent: 40, vibration: 40 }, [12, 31.6]);
+const UNKNOWN = makeRouteSegment({
   distance_km: 1,
   start_latitude: 35,
   start_longitude: 139.01,
