@@ -317,8 +317,6 @@ export default function HomeMapPane({
           </>
         )}
         <RideModeButton
-          // 走り出す・止めるたびに作り直す（知らせを閉じたか・選びを出しているかは1回の走りの中だけ）。
-          key={navigating ? "riding" : "off"}
           status={riding.status}
           error={riding.error}
           onDismissError={riding.dismissError}
@@ -328,6 +326,10 @@ export default function HomeMapPane({
           onRest={riding.rest}
           onResume={riding.resume}
           noticeHost={navigating ? rideNoticeHost : null}
+          choosing={panels.screen.ride.menu}
+          onChoosingChange={(menu) => panels.updateRide({ menu })}
+          wakeNoticeClosed={panels.screen.ride.wakeNoticeClosed}
+          onWakeNoticeClose={() => panels.updateRide({ wakeNoticeClosed: true })}
         />
         {navigating && <RideLockButton locked={riding.locked} onLock={riding.lock} onUnlock={riding.unlock} />}
         {voice.available && <RideVoiceButton on={voice.on} onToggle={voice.toggle} />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features/route/routeTabLabel";
@@ -23,7 +23,7 @@ export interface EditedRoute {
  * 「ルートの候補」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
  * 生成と区間の乗り換えが結果を入れ、「ルートの候補」の部品と地図が読む。
  */
-export function useRouteResults() {
+export function useRouteResults(onSegmentChange?: () => void) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
@@ -35,6 +35,19 @@ export function useRouteResults() {
   // 選んでいる区間（地図で押しても、道のりのグラフで選んでも）。中身は地図の区間の小窓が出す。候補を切り替える・
   // 作り直す・消すと外す（別の候補の区間を指したまま残らない）。
   const [selectedRouteSegment, setSelectedRouteSegment] = useState<SelectedRouteSegment | null>(null);
+  // 区間の選びは、どこから替えてもこの手続きで替え、替わったら`onSegmentChange`で知らせる（選びに結びつく地図の小窓を、同じ操作の
+  // 中で閉じられるように）。続けて替えたときも前の値と比べるので、いまの値を参照でも持つ。
+  const segmentNow = useRef<SelectedRouteSegment | null>(null);
+  const segmentChanged = useRef(onSegmentChange);
+  useEffect(() => {
+    segmentChanged.current = onSegmentChange;
+  });
+  const selectSegment = useCallback((next: SelectedRouteSegment | null) => {
+    if (next === segmentNow.current) return;
+    segmentNow.current = next;
+    setSelectedRouteSegment(next);
+    segmentChanged.current?.();
+  }, []);
   // 選んだルートの全体へ地図を収める頼み（生成した・カードを押した・乗り換えで作ったたびに新しい値。地図の線を押して選んだときは
   // 利用者がもうその範囲を見ているので頼まない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所いっぱいに出す
   // （`fill`。結果を見に行く操作なので、小さく出したままにしない）。乗り換えで作った・元のルートへ戻ったときは
@@ -55,23 +68,29 @@ export function useRouteResults() {
 
   /** 生成の結果で一覧を入れ替える。最初に選ぶのは受け取った並びの先頭（探索の考え方でいちばん良い候補。最速の印の1本とは限らない）。
    * `requestedKm`は生成に使った距離の目標。 */
-  const replaceWithGenerated = useCallback((generated: RouteCandidate[], requestedKm: number | null = null) => {
-    setGenerated(generated);
-    setSort("recommended");
-    setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
-    setEdits([]);
-    nextEditNumber.current = 1;
-    setSelection({ routeId: generated[0]?.id ?? null, reused: false });
-    setRouteFocus({ fill: true });
-    // 候補が入れ替わると、押していた区間も意味を失う。
-    setSelectedRouteSegment(null);
-  }, []);
+  const replaceWithGenerated = useCallback(
+    (generated: RouteCandidate[], requestedKm: number | null = null) => {
+      setGenerated(generated);
+      setSort("recommended");
+      setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
+      setEdits([]);
+      nextEditNumber.current = 1;
+      setSelection({ routeId: generated[0]?.id ?? null, reused: false });
+      setRouteFocus({ fill: true });
+      // 候補が入れ替わると、押していた区間も意味を失う。
+      selectSegment(null);
+    },
+    [selectSegment],
+  );
 
   // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは`focusRoute`か`selectAndFocus`が頼む）。
-  const select = useCallback((routeId: string, reused: boolean) => {
-    setSelectedRouteSegment(null);
-    setSelection({ routeId, reused });
-  }, []);
+  const select = useCallback(
+    (routeId: string, reused: boolean) => {
+      selectSegment(null);
+      setSelection({ routeId, reused });
+    },
+    [selectSegment],
+  );
 
   /** 選んでいるルートの全体を、今より寄る場合も含めて見えている所いっぱいに収める。 */
   const focusRoute = useCallback(() => setRouteFocus({ fill: true }), []);
@@ -149,7 +168,7 @@ export function useRouteResults() {
     /** 選んだ候補が区間の内訳を持つか（区間まで確定したか）。 */
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment,
-    selectSegment: setSelectedRouteSegment,
+    selectSegment,
     /** 地図へ渡す、選んだルートの全体へ収める頼み。新しい値になるたびに収める。 */
     routeFocus,
     /** 地図へ渡す、押した区間へ寄せる頼み。新しい値になるたびに寄せる。 */

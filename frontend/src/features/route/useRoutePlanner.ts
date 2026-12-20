@@ -17,6 +17,8 @@ interface RoutePlannerInputs extends Pick<
 > {
   /** 生成の結果か、乗り換えで作った経路が出た。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
+  /** 選んだ区間が替わった（`useRouteResults`）。 */
+  onSegmentChange?: () => void;
 }
 
 /**
@@ -24,8 +26,8 @@ interface RoutePlannerInputs extends Pick<
  * つなぐ。生成と乗り換えが作った候補を結果へ入れ、全消去は結果と生成の両方を消す（乗り換えの編集は生成に結びつくので
  * 一緒に終わる）。乗り換えで作り始めると、直前の生成の失敗の文言を残さない。
  */
-export function useRoutePlanner({ onOutcome, ...generationInputs }: RoutePlannerInputs) {
-  const results = useRouteResults();
+export function useRoutePlanner({ onOutcome, onSegmentChange, ...generationInputs }: RoutePlannerInputs) {
+  const results = useRouteResults(onSegmentChange);
   const { replaceWithGenerated, addEdit, selectReused, clear: clearResults } = results;
 
   const generation = useRouteGeneration({

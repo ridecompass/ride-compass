@@ -93,6 +93,8 @@ function HomeMap({ open }: { open: boolean }) {
     departure: ride.departure,
     assumedSpeedKmh: ride.speedKmh,
     onOutcome: (outcome) => panels.notifyRouteOutcome(outcome),
+    // 区間の選びが替わったら、前の選びで開いた地図の小窓を閉じる。
+    onSegmentChange: () => panels.openPopup(null),
     onOriginMissing: askOrigin,
   });
   const { results } = route;

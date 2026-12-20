@@ -66,18 +66,18 @@ export interface MapPopupControls {
 }
 
 /**
- * 地図の小窓と、開く・閉じる手続き。押して開いた中身（`opened`）は呼ぶ側が持ち、`onOpenedChange`で変える。開いたときと別の区間を
- * 選んでいれば、開いた中身は出さず、選んだ区間の中身を出す。
+ * 地図の小窓と、開く・閉じる手続き。押して開いた中身（`opened`）は呼ぶ側が持ち、`setOpened`で変える（区間の選びが替わったら、呼ぶ側が
+ * 閉じる）。開いた中身があればそれを、無ければ選んだ区間の中身を出す。区間の選びを外す手続きは、開く前に外す（外した知らせで、開いた
+ * 中身を閉じないように）。
  * 小窓を地図へ載せるのは`features/map/MapView/useMapPopupMount.tsx: useMapPopupMount`で、地図を作るeffectより後に呼ぶ。
  */
 export function useMapPopups(
-  held: OpenedPopup | null,
+  opened: OpenedPopup | null,
   setOpened: (opened: OpenedPopup | null) => void,
   selectedRouteSegment: SelectedRouteSegment | null,
   onRouteSegmentSelect: (selection: null) => void,
 ) {
   const t = useTranslations();
-  const opened = held !== null && held.segment === selectedRouteSegment ? held : null;
   const [tab, setTab] = useStoredState(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
   // 地図を寄せて小窓の中身（線と、規制のタブなら番号の印）を見せる要求の向けた先（開いた中身か、選んだ区間）。地図で押して開いたときと、
   // 規制のタブへ選び直したときに立て、今の小窓がその先のときだけ果たす（閉じた・替わった小窓への要求は果たさない）。グラフで選んだ区間では
@@ -111,17 +111,17 @@ export function useMapPopups(
         }),
       openRoad: (road) => {
         const next: OpenedPopup = { kind: "road", ...road, segment: null };
+        deselect();
         latest.current.setOpened(next);
         setRevealFor(next);
-        deselect();
       },
       openSpot: (lngLat) => {
-        latest.current.setOpened({ kind: "spot", lngLat, shape: [lngLat], segment: null });
         deselect();
+        latest.current.setOpened({ kind: "spot", lngLat, shape: [lngLat], segment: null });
       },
       close: () => {
-        latest.current.setOpened(null);
         deselect();
+        latest.current.setOpened(null);
       },
       revealSelected: setRevealFor,
     };

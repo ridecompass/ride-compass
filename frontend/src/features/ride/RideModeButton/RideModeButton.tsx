@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
@@ -32,6 +31,12 @@ interface RideModeButtonProps {
   onResume: () => void;
   /** 知らせを置く所。null ならボタンの左に置く。 */
   noticeHost: HTMLElement | null;
+  /** 休む／止めるの選びを出しているか（呼ぶ側が1回の走りの中だけ持つ）と、それを変える手続き。 */
+  choosing: boolean;
+  onChoosingChange: (choosing: boolean) => void;
+  /** 画面を点けたままにできない知らせを閉じたか（呼ぶ側が1回の走りの中だけ持つ）と、閉じる手続き。 */
+  wakeNoticeClosed: boolean;
+  onWakeNoticeClose: () => void;
 }
 
 /** 地図の右の列の走行モードのボタン。走行モードの間に押すと、案内を終えるか、休む（休んでいれば続きから走る）かを選ばせる。始められなかった理由と、
@@ -47,14 +52,16 @@ export default function RideModeButton({
   onRest,
   onResume,
   noticeHost,
+  choosing,
+  onChoosingChange,
+  wakeNoticeClosed,
+  onWakeNoticeClose,
 }: RideModeButtonProps) {
   const t = useTranslations();
-  const [wakeNoticeClosed, setWakeNoticeClosed] = useState(false);
-  const [choosing, setChoosing] = useState(false);
   const wakeLockUnavailable = screenWakeLock === "unavailable";
   const resting = status === "resting";
   const choose = (action: () => void) => () => {
-    setChoosing(false);
+    onChoosingChange(false);
     action();
   };
 
@@ -81,7 +88,7 @@ export default function RideModeButton({
         <FloatNotice
           text={t("ride.mode.wakeLockUnavailable")}
           tone="hint"
-          onClose={() => setWakeNoticeClosed(true)}
+          onClose={onWakeNoticeClose}
           className={noticePlace}
         />
       )
@@ -89,12 +96,12 @@ export default function RideModeButton({
 
   return (
     <div className="relative flex">
-      <Popover open={choosing} onOpenChange={setChoosing}>
+      <Popover open={choosing} onOpenChange={onChoosingChange}>
         <PopoverAnchor asChild>
           <Button
             variant="mapCtrl"
             size="mapCtrl"
-            onClick={() => (status === "off" ? onPress() : setChoosing((open) => !open))}
+            onClick={() => (status === "off" ? onPress() : onChoosingChange(!choosing))}
             aria-label={t("ride.mode.label")}
             aria-pressed={status !== "off"}
             aria-haspopup={status === "off" ? undefined : "dialog"}

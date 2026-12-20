@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
@@ -37,6 +37,8 @@ const INITIAL_SCREEN = {
   sidebarCollapsed: false,
   /** 走る前に地図で効く区分。モバイルは板の顔に選んだもの、デスクトップは左の列で最後に触った区分。 */
   panel: "routeSettings" as Panel,
+  /** 地図の選び（選んだ区間・小窓）の持ち主: 最後に地図で効いた区分。別の区分が効くと、前の区分の選びを外す。 */
+  owner: "routeSettings" as Panel,
   details: "closed" as DetailsShown,
   /** 道路を避け方の色で表示しているか（詳細設定を出している間だけ）。 */
   roadsOnMap: false,
@@ -44,19 +46,42 @@ const INITIAL_SCREEN = {
   popup: null as OpenedPopup | null,
   /** Street View を開く地点と向きの矢印（走る前だけ）。 */
   aim: null as PlacedAim | null,
-  /** 走行中の画面: 帯の「ルート」で出すパネル・音声案内・ほぼ黒の画面。走り出す・止めるたびに初めから。 */
-  ride: { panel: "routeOutcome" as Panel, level: "open" as SheetLevel, open: false, voice: false, dark: false },
+  /** 走行中の画面: 帯の「ルート」で出すパネル・音声案内・ほぼ黒の画面・走行のボタンの休む／止めるの選び・画面を点けたままにできない
+   * 知らせを閉じたか。走り出す・止めるたびに初めから。 */
+  ride: {
+    panel: "routeOutcome" as Panel,
+    level: "open" as SheetLevel,
+    open: false,
+    voice: false,
+    dark: false,
+    menu: false,
+    wakeNoticeClosed: false,
+  },
 };
 type PageScreen = typeof INITIAL_SCREEN;
+type Surroundings = { navigating: boolean; isMobile: boolean; hasRoutes: boolean };
 
 // 詳細設定（と避け方の色で表示した道路）は、出している顔（スマホの区分・左の列・走行中のパネル）を離れる操作で閉じる。
 const CLOSED = { details: "closed", roadsOnMap: false } as const;
 
+/** 画面の状態から導く、出している区分と地図で効く区分。描くときと、操作の手続きが次の値を確かめるときの両方で使う。 */
+function viewOf(screen: PageScreen, { navigating, isMobile, hasRoutes }: Surroundings) {
+  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補を選んでいても「ルート設定」を効かせる。
+  const shownPanel: Panel = hasRoutes ? (navigating ? screen.ride.panel : screen.panel) : "routeSettings";
+  // パネルを出しているか。走行モードの間は、帯の「ルート」で開いている間だけ。
+  const panelsShown = !navigating || screen.ride.open;
+  // 地図で効いているパネル（いつも1つ）。モバイルは板を出している間、デスクトップは左の列を出していて畳んでいない間だけ効く。
+  // 走行中に帯の「ルート」で出した列は畳めない。
+  const desktopPanels = !isMobile && panelsShown && (navigating || !screen.sidebarCollapsed);
+  const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
+  return { shownPanel, panelsShown, desktopPanels, activePanel };
+}
+
 /**
- * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル・詳細設定・地図の小窓・Street View の矢印を、
- * 1つの値（`PageScreen`）で持ち、操作の手続きが次の値を作る。
+ * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル・詳細設定・地図の小窓・Street View の矢印・
+ * 走行中の画面を、1つの値（`PageScreen`）で持ち、操作の手続きが次の値を作る。
  * `navigating` は走行モードの間（パネルは帯の「ルート」で出す）。`hasRoutes` は候補が1本でもあるか。`splicePanel` は区間の入れ替えの面
- * （入れ替えていなければ null）。`onSwitch` は効く区分を選び直したときに呼ぶ（前の区分で地図に出した選びを外す）。
+ * （入れ替えていなければ null）。`onSwitch` は地図で効く区分が別の区分へ替わったときに呼ぶ（前の区分で選んだ区間を外す）。
  */
 export function usePagePanels({
   navigating,
@@ -73,50 +98,60 @@ export function usePagePanels({
 }) {
   const t = useTranslations("route");
   const [screen, setScreen] = useState(INITIAL_SCREEN);
-  // 操作ごとに、今の値から次の値を作る。
-  const update = useCallback(
-    (next: (current: PageScreen) => Partial<PageScreen>) => setScreen((current) => ({ ...current, ...next(current) })),
-    [],
-  );
-  const updateRide = useCallback(
-    (patch: Partial<PageScreen["ride"]>) => update((current) => ({ ride: { ...current.ride, ...patch } })),
-    [update],
-  );
   // モバイルの板の段は最後に使ったものを覚え、開き直したときもその段で出す（走行中の段は走りの中だけで持つ）。
   const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
     "open",
   );
+  // 手続きは非同期の結果（生成の終わり）や地図の出来事からも呼ばれるので、作ったときの値でなく、いまの値を読む。
+  // 同じ操作の中で続けて変えたときも次の手続きが前の変更を読むよう、値は書いたときにここへも入れる。
+  const latest = useRef({ screen, surroundings: { navigating, isMobile, hasRoutes }, onSwitch });
+  useEffect(() => {
+    latest.current = { screen, surroundings: { navigating, isMobile, hasRoutes }, onSwitch };
+  });
+  // 操作ごとに、今の値から次の値を作る。地図で効く区分が別の区分へ替われば、同じ手続きで小窓を閉じ、前の区分の選びを外す。
+  // `navigatingAfter`は走り出す・止める手続きが、その操作のあとの走行モードを渡す。
+  const update = useCallback((next: (current: PageScreen) => Partial<PageScreen>, navigatingAfter?: boolean) => {
+    const { screen: current, surroundings } = latest.current;
+    // 効く区分が操作でなく周り（候補の有無・幅）で替わっていたら、それを今の持ち主とする（周りの替わりでは選びを外さない）。
+    const owner = viewOf(current, surroundings).activePanel ?? current.owner;
+    const changed = { ...current, ...next(current) };
+    const active = viewOf(changed, {
+      ...surroundings,
+      navigating: navigatingAfter ?? surroundings.navigating,
+    }).activePanel;
+    const switched = active !== null && active !== owner;
+    const settled = { ...changed, owner: active ?? owner, ...(switched ? { popup: null } : {}) };
+    latest.current = { ...latest.current, screen: settled };
+    setScreen(settled);
+    if (switched) latest.current.onSwitch();
+  }, []);
+  const updateRide = useCallback(
+    (patch: Partial<PageScreen["ride"]>) => update((current) => ({ ride: { ...current.ride, ...patch } })),
+    [update],
+  );
+  const { shownPanel, panelsShown, desktopPanels, activePanel } = viewOf(screen, { navigating, isMobile, hasRoutes });
   const sheetLevel = navigating ? screen.ride.level : chosenLevel;
-  // 候補が無い間（全部消した・最初の生成が0件だった）は、候補を選んでいても「ルート設定」を効かせる。
-  const shownPanel: Panel = hasRoutes ? (navigating ? screen.ride.panel : screen.panel) : "routeSettings";
-  // パネルを出しているか。走行モードの間は、帯の「ルート」で開いている間だけ。
-  const panelsShown = !navigating || screen.ride.open;
-  // 地図で効いているパネル（いつも1つ）。モバイルは板を出している間、デスクトップは左の列を出していて畳んでいない間だけ効く。
-  // 走行中に帯の「ルート」で出した列は畳めない。
-  const desktopPanels = !isMobile && panelsShown && (navigating || !screen.sidebarCollapsed);
-  const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
   // 詳細設定は「ルート設定」の条件を出している顔（スマホの「ルート設定」の顔、PC の出した左の列）でだけ出す（幅が変わったときも）。
   const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
   const details: DetailsShown = detailsReachable ? screen.details : "closed";
 
   const setSheetLevel = useCallback(
-    (level: SheetLevel) => (navigating ? updateRide({ level }) : setChosenLevel(level)),
-    [navigating, updateRide, setChosenLevel],
+    (level: SheetLevel) => (latest.current.surroundings.navigating ? updateRide({ level }) : setChosenLevel(level)),
+    [updateRide, setChosenLevel],
   );
-  // 効く区分を選び直す。替わるときだけ、小窓を閉じて前の区分の選びを外す（スマホは顔も替わる）。
+  // 出している区分を選び直す。替わるときだけ、スマホは顔が替わるので詳細設定を閉じる。
   const choosePanel = useCallback(
     (panel: Panel) => {
-      if (panel === shownPanel) return;
+      const { screen: current, surroundings } = latest.current;
+      if (panel === viewOf(current, surroundings).shownPanel) return;
       update((current) => ({
-        ...(navigating ? { ride: { ...current.ride, panel } } : { panel }),
-        ...(isMobile ? CLOSED : {}),
-        popup: null,
+        ...(surroundings.navigating ? { ride: { ...current.ride, panel } } : { panel }),
+        ...(surroundings.isMobile ? CLOSED : {}),
       }));
-      onSwitch();
     },
-    [shownPanel, update, navigating, isMobile, onSwitch],
+    [update],
   );
   const showDetails = (details: DetailsShown) =>
     update((current) => ({ details, roadsOnMap: details !== "closed" && current.roadsOnMap }));
@@ -139,8 +174,8 @@ export function usePagePanels({
     screen,
     updateRide,
     // 走り出す・止める（走行中の画面は初めから。走り出すと Street View の矢印もしまう）。
-    rideBegan: () => update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride })),
-    rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride })),
+    rideBegan: () => update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), true),
+    rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), false),
     showDetails,
     pressRoadsOnMap: (roadsOnMap: boolean) => update(() => ({ roadsOnMap })),
     openPopup: (popup: OpenedPopup | null) => update(() => ({ popup })),
@@ -158,14 +193,14 @@ export function usePagePanels({
     setSheetLevel,
     // 走りの帯の「ルート」。走行モードのまま、パネルを出し入れする。出すときは「ルートの候補」を効かせる。
     toggleRidePanel: () => {
-      if (!screen.ride.open) choosePanel("routeOutcome");
+      if (!latest.current.screen.ride.open) choosePanel("routeOutcome");
       update((current) => ({ ...CLOSED, ride: { ...current.ride, level: "open", open: !current.ride.open } }));
     },
     // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
     // パネルを出す。`next`を渡せば詳細設定をその出し方にする。
     showRouteSettings: (next?: DetailsShown) => {
       choosePanel("routeSettings");
-      if (navigating) updateRide({ level: "open", open: true });
+      if (latest.current.surroundings.navigating) updateRide({ level: "open", open: true });
       else setChosenLevel("open");
       update(() => ({ sidebarCollapsed: false }));
       if (next) showDetails(next);
