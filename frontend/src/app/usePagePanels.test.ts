@@ -16,9 +16,11 @@ afterEach(() => localStorage.clear());
 
 describe("usePagePanels", () => {
   it("走り出すと矢印をしまい、走り出す・止めるたびに走行中の画面を初めに戻す", () => {
-    for (const [name, navigating, operate] of [
-      ["走り出す", true, (p: ReturnType<typeof usePagePanels>) => p.rideBegan()],
-      ["止める", false, (p: ReturnType<typeof usePagePanels>) => p.rideEnded()],
+    const aim = { lngLat: [139.7, 35.7] as [number, number], headingDeg: 0, road: null };
+    // 矢印は、走り出すとしまい、止めてもしまわない。
+    for (const [name, navigating, operate, aimAfter] of [
+      ["走り出す", true, (p: ReturnType<typeof usePagePanels>) => p.rideBegan(), null],
+      ["止める", false, (p: ReturnType<typeof usePagePanels>) => p.rideEnded(), aim],
     ] as const) {
       const hook = renderHook(
         (riding: boolean) =>
@@ -28,7 +30,7 @@ describe("usePagePanels", () => {
       const panels = () => hook.result.current;
       const initialRide = panels().screen.ride;
       act(() => {
-        panels().placeAim({ lngLat: [139.7, 35.7], headingDeg: 0, road: null });
+        panels().placeAim(aim);
         panels().updateRide({
           panel: "routeSettings",
           level: "closed",
@@ -42,7 +44,7 @@ describe("usePagePanels", () => {
       act(() => operate(panels()));
       hook.rerender(navigating);
       expect(panels().screen.ride, name).toEqual(initialRide);
-      if (navigating) expect(panels().screen.aim, name).toBeNull();
+      expect(panels().screen.aim, name).toEqual(aimAfter);
     }
   });
 
