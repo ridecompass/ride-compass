@@ -532,7 +532,7 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
 def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
     """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の指す所のある規制（一方通行）は続く区間ごとに当たり、区間ごとに
     指す所が違うので、種類と効く時とルートが従うかが同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
-    当たれば別の塊。"""
+    当たれば別の塊。ルートが従う規制と参考の規制の両方にある規制（ルートが従うかのほかが同じもの）は、ルートが従う1件にする。"""
     runs: list[list[RegulationNote]] = []
     seen: set[RegulationNote] = set()
     open_runs: dict[tuple[str, str, bool], list[RegulationNote]] = {}
@@ -554,7 +554,9 @@ def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
             run.append(note)
             continued[key] = run
         open_runs = continued
-    return [run[len(run) // 2] for run in runs]
+    notes = [run[len(run) // 2] for run in runs]
+    followed = {note for note in notes if note.followed}
+    return [note for note in notes if note.followed or note.model_copy(update={"followed": True}) not in followed]
 
 
 #: 道の事実のフィールドと、道の並びからその値を作る畳み方。`merge_section_facts`はこの表だけから道の事実を組み立てる。

@@ -178,7 +178,7 @@ function RegulationTab({ segment }: { segment: SectionFacts }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <dl className="m-0 grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1">
           {rows.map(({ row, number }) => (
-            <div key={`${row.label}\n${row.when}\n${row.place}\n${number}`} className="contents">
+            <div key={`${row.label}\n${row.when}\n${row.place}\n${row.followed}\n${number}`} className="contents">
               {number === null ? <span className="size-5" aria-hidden="true" /> : <PopupMarkNumber number={number} />}
               <dt className="flex items-center gap-1 font-bold whitespace-nowrap">
                 {row.label}

@@ -208,7 +208,7 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("規制のタブは、ルートが従う規制と参考の規制を1つの並びにし、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、参考の行だけに札を付け、その所に同じ番号の印を地図に出し、開いている間は警察の規制の出典を地図に出す", async () => {
+  it("規制のタブは、ルートが従う規制と参考の規制を1つの並びにし、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、参考の行だけに札を付け、その所に同じ番号の印を地図に出し、参考の行を並べている間は警察の規制の出典を地図に出す", async () => {
     const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
     const regulated = makeRouteSegment({
       regulations: [
@@ -310,11 +310,12 @@ describe("区間の小窓", () => {
     );
     expect(marks()).toEqual([]);
 
-    // ルートが従う規制だけなら、札も ⓘ も出さない。
+    // ルートが従う規制だけなら、札も ⓘ も警察の規制の出典も出さない。
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[2], HERE);
     await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("通行止めいつも"));
     expect(within(screen.getByRole("tabpanel")).getByRole("term")).toHaveTextContent(/^通行止め$/);
     expect(within(screen.getByRole("tabpanel")).queryByRole("button", referenceInfo)).toBeNull();
+    expect(cited()).toBe(false);
   });
 
   it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {

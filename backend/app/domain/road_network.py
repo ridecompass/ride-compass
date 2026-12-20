@@ -632,7 +632,7 @@ def edge_key(way: np.ndarray, segment: np.ndarray) -> np.ndarray:
 
 def regulation_notes_along(network: RoadNetwork, rows: Sequence[int], *, directed: bool) -> list[tuple[RegulationNote, ...]]:
     """区間の行の並び`rows`の行ごとの、自転車に効く規制（ルートが従う OSM の規制を先に、警察の台帳の写しの参考の規制を後に、同じものは
-    1つ）。種類・当たる所・指す所と向き・効く時が同じなら同じ規制で、両方にあればルートが従う1件にする。`directed`なら並びを走る
+    1つ）。両方にある規制は両方とも返す（ルートが従う1件にまとめるのは`domain/route.py: merge_section_facts`）。`directed`なら並びを走る
     向きの道筋とみなし、その向きに効く当たりと、次の行へ曲がる所の当たりだけを数える（ルートの区間）。でなければ、区間に当たった
     規制を向きと曲がる先によらず全部数える（地図で押した道）。"""
     keys = edge_key(network.edge_way_id[list(rows)], network.edge_segment[list(rows)]) if len(rows) else np.zeros(0, np.int64)
@@ -662,10 +662,8 @@ def regulation_notes_along(network: RoadNetwork, rows: Sequence[int], *, directe
                     continue
                 if exit_key >= 0 and exit_key != next_key:
                     continue
-            note = _placed_note(network, row, forward, exit_key, network.reference_notes[int(network.reference_hit_note[hit])],
-                                followed=False)
-            if note.model_copy(update={"followed": True}) not in notes:
-                notes[note] = None
+            notes[_placed_note(network, row, forward, exit_key,
+                               network.reference_notes[int(network.reference_hit_note[hit])], followed=False)] = None
         found.append(tuple(notes))
     return found
 

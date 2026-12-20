@@ -321,16 +321,17 @@ _FOLLOWED = NetworkRegulations(
 
 @pytest.mark.parametrize(("path", "directed", "expected"), [
     ([(1, 0, True), (1, 1, True), (2, 0, True)], True, [
-        (("一方通行", "いつも", True), ("通行止め", "月〜金 7:30〜9:00", False)),
+        (("一方通行", "いつも", True), ("一方通行", "いつも", False), ("通行止め", "月〜金 7:30〜9:00", False)),
         (("指定方向外進行禁止", "7:00〜9:00", True), ("通行止め", "月〜金 7:30〜9:00", False),
          ("指定方向外進行禁止", "いつも", False)),
         ()]),
-    ([(1, 0, False)], False, [(("一方通行", "いつも", True), ("通行止め", "月〜金 7:30〜9:00", False))]),
+    ([(1, 0, False)], False, [
+        (("一方通行", "いつも", True), ("一方通行", "いつも", False), ("通行止め", "月〜金 7:30〜9:00", False))]),
 ], ids=["ルートの区間", "逆向きの行から押した道"])
 def test_the_regulations_the_route_follows_and_the_reference_ones_form_one_list(path, directed, expected):
-    """ルートが従う規制と台帳の写しの参考の規制は1つの並びになり、同じ規制（効く時まで同じ）はルートが従う1件にまとまる。
-    参考の印が要るのは台帳の写しにだけある規制で、効く時が違えば2件に分かれる——まとめると、ルートが読まない時間帯を
-    ルートが従うように、あるいは従う時間帯を参考のように見せる。"""
+    """ルートが従う規制は台帳の写しの参考の規制と同じ向き・曲がる先の決まりで1つの並びに入り、ルートが従う側から先に並ぶ。
+    台帳の写しと同じ規制は、ルートが従うかのほかが同じ1件になる——指す所や文が違えば、ルートが従う1件にまとめられず、同じ規制が
+    参考の札の有り無しで2行に並ぶ。"""
     network = road_network({1: (35.0, 139.000), 2: (35.0, 139.001), 3: (35.0, 139.002), 4: (35.0, 139.003)},
                            {(1, 0): (1, 2), (1, 1): (2, 3), (2, 0): (3, 4)}, regulations=_FOLLOWED, references=_REFERENCES)
     rows = [edge_row_of(network, way, segment, forward) for way, segment, forward in path]
@@ -338,3 +339,5 @@ def test_the_regulations_the_route_follows_and_the_reference_ones_form_one_list(
     found = regulation_notes_along(network, rows, directed=directed)
 
     assert [tuple((note.label, note.when, note.followed) for note in notes) for notes in found] == expected
+    one_ways = [note.model_copy(update={"followed": True}) for note in found[0] if note.label == "一方通行"]
+    assert one_ways[0] == one_ways[1]
