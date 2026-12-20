@@ -26,7 +26,6 @@ import {
   History,
   Info,
   Layers,
-  ListChecks,
   Lock,
   LockOpen,
   Map as MapShape,
@@ -111,8 +110,6 @@ export const ZoomInIcon = fromLucide(Plus);
 export const ZoomOutIcon = fromLucide(Minus);
 export const CopyIcon = fromLucide(Copy);
 export const RedrawMapIcon = fromLucide(RotateCw);
-/** 群の中で一覧に並べる項目を選ぶ。 */
-export const ChooseItemsIcon = fromLucide(ListChecks);
 /** 項目を選ぶ間の、一覧に並べる項目（`UnlistedIcon`と対で、並べるかを形で見分ける）。 */
 export const ListedIcon = fromLucide(Eye);
 export const UnlistedIcon = fromLucide(EyeOff);

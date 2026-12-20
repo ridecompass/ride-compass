@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -26,10 +26,11 @@ import RideVoiceButton from "@/features/ride/RideVoiceButton/RideVoiceButton";
 import TurnCard from "@/features/ride/TurnCard/TurnCard";
 import type { useRideMode } from "@/features/ride/useRideMode";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
-import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
+import { profileLayers } from "@/features/route/RouteProfile/profileLayers";
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
@@ -46,7 +47,6 @@ interface HomeMapPaneProps {
   riding: ReturnType<typeof useRideMode>;
   guidance: ReturnType<typeof useRideGuidance>;
   mapView: ReturnType<typeof useMapView>;
-  profileLayers: ProfileLayerSelection;
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
   rideArrivalClock: ((km: number) => number) | null;
   tapMode: MapTapMode;
@@ -83,7 +83,6 @@ export default function HomeMapPane({
   riding,
   guidance,
   mapView,
-  profileLayers,
   rideArrivalClock,
   tapMode,
   routeMarksShown,
@@ -120,8 +119,12 @@ export default function HomeMapPane({
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
-  // 区間の小窓の「道路」のタブが組む、グラフに重ねられる層の全部（グラフで選んでいるかによらない）。
-  const segmentLayers = useChosenProfileLayers(profileLayers).available;
+  // 区間の小窓の「道路」のタブが組む、道の区分の層の全部。
+  const roadLayers = useClientConfig().roadClasses.map_layers;
+  const segmentLayers = useMemo(
+    () => profileLayers(roadLayers, mapView.look.roadAvoidance),
+    [roadLayers, mapView.look.roadAvoidance],
+  );
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const overview =
@@ -350,15 +353,12 @@ export default function HomeMapPane({
                 catalog={costCatalog}
                 penalty={profile.penalty}
                 elevationGainM={profile.elevation_gain_m}
-                lens={mapView.look.lens}
-                mapTheme={mapView.look.mapTheme}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}
                 selected={results.selectedRouteSegment}
                 onSelect={results.selectSegment}
                 segmentOnMap={results.segmentOnMap}
-                layers={profileLayers}
                 riding
               />
             ) : null

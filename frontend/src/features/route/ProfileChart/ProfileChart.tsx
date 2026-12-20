@@ -49,6 +49,11 @@ interface ProfileChartProps {
 /** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引く。1本の指（マウス）で横に
  * なぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は`features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が
  * 決める）。 */
+/** 図の中で`url(#…)`から引く id。`useId`の綴りは記号を含みうるので、英数字だけにする。 */
+export function useSvgId(): string {
+  return `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+}
+
 export default function ProfileChart({
   scale,
   label,
@@ -66,7 +71,7 @@ export default function ProfileChart({
   endRole = null,
 }: ProfileChartProps) {
   const t = useTranslations("route.profileChart");
-  const clipId = `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const clipId = useSvgId();
   const pointerHandlers = useProfileGesture();
   const chartRef = useRef<HTMLDivElement>(null);
   const { columns, routeKm, widthKm, view, xOf } = scale;

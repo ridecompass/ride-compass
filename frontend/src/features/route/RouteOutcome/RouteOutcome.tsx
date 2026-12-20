@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 
 import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
@@ -13,12 +14,12 @@ import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
 import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
-import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
+import { formatPenalty } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
-import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
+import { SectionOnMapButton } from "@/features/route/SegmentDetail/SegmentDetail";
 import {
   CandidateCardFigures,
   CandidateMarkLegend,
@@ -42,12 +43,8 @@ interface RouteOutcomeProps {
   /** 生成の進み方・目的地の補正。 */
   generation: Pick<RouteGeneration, "destinationCorrected" | "running" | "progressLabel">;
   splice: Pick<SpliceSessionView, "panel">;
-  /** 道のりのグラフに重ねるレイヤの選択（走行中の図と共有する）。 */
-  profileLayers: ProfileLayerSelection;
-  /** 地図の地の明るさ。カードの帯と道のりのグラフの負荷の帯を、地図のルートの線と同じ色の組で塗る。 */
+  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-  /** 地図で選んでいる負荷の色分け（道のりのグラフの負荷の帯）。 */
-  lens: LensId;
 }
 
 /** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。値が無ければ値なしの色。 */
@@ -61,14 +58,7 @@ function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: Rou
  * 選んだ候補の中身・地図で押した区間の詳細、デスクトップの編集中は区間の入れ替えの面（モバイルは専用の画面を出し、ここを通らない）。候補1本への操作は見出しの行が持つ
  * （`features/route/RouteCandidateActions/RouteCandidateActions.tsx`）。
  */
-export default function RouteOutcome({
-  results,
-  generation,
-  splice,
-  profileLayers,
-  mapTheme,
-  lens,
-}: RouteOutcomeProps) {
+export default function RouteOutcome({ results, generation, splice, mapTheme }: RouteOutcomeProps) {
   const t = useTranslations("route");
   const costCatalog = useCostAxisCatalog();
   const { routes, selectedRouteId, reusedRouteId, sort } = results;
@@ -198,7 +188,7 @@ export default function RouteOutcome({
           })}
         </ChoiceCards>
         <SheetOpenContent>
-          <RouteOutcomeDetail results={results} profileLayers={profileLayers} lens={lens} mapTheme={mapTheme} />
+          <RouteOutcomeDetail results={results} />
         </SheetOpenContent>
       </div>
     </>
@@ -206,16 +196,14 @@ export default function RouteOutcome({
 }
 
 /**
- * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
+ * 選んだ候補の詳細: 推定の注意・道のりのグラフ（既定で畳む）・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
  * 区間を出し、地図で押した区間をグラフで選ぶ）。
  */
-function RouteOutcomeDetail({
-  results,
-  profileLayers,
-  lens,
-  mapTheme,
-}: Pick<RouteOutcomeProps, "results" | "profileLayers" | "lens" | "mapTheme">) {
+function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
   const costCatalog = useCostAxisCatalog();
+  const tp = useTranslations("route.profile");
+  // 標高グラフは既定で畳み、開いたら候補を選び直しても開いたままにする（候補ごとに組み直す中身の外に持つ）。
+  const [profileOpen, setProfileOpen] = useState(false);
   const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
   if (!selectedRoute) return null;
   // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
@@ -235,21 +223,45 @@ function RouteOutcomeDetail({
       <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
-        <RouteProfile
-          segments={selectedRoute.segments}
-          catalog={costCatalog}
-          penalty={selectedRoute.penalty}
-          elevationGainM={selectedRoute.elevation_gain_m}
-          lens={lens}
-          mapTheme={mapTheme}
-          longest={{ km: longestKm, endRole }}
-          waypointKms={selectedRoute.waypoint_distances_km}
-          arrivalClock={routeClock(selectedRoute)}
-          selected={selectedRouteSegment}
-          onSelect={results.selectSegment}
-          segmentOnMap={results.segmentOnMap}
-          layers={profileLayers}
-        />
+        <Disclosure
+          open={profileOpen}
+          onOpenChange={setProfileOpen}
+          headerClassName="flex items-center gap-2"
+          triggerClassName="text-body group flex min-w-0 flex-1 items-center gap-2 font-bold"
+          usage={tp("toggleUsage")}
+          summary={
+            <>
+              <DisclosureChevron />
+              {tp("chart")}
+              {selectedRoute.elevation_gain_m !== null && (
+                <span className="font-normal text-muted-strong tabular-nums">
+                  {tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
+                </span>
+              )}
+              {/* 負荷の合計は、開いて札の内訳と並ぶ間だけ出す。 */}
+              {profileOpen && (
+                <span className="font-normal text-muted-strong tabular-nums">
+                  {tp("burdenTotal", { value: formatPenalty(selectedRoute.penalty.burden_seconds) })}
+                </span>
+              )}
+            </>
+          }
+          // 畳んでいても地図で選んだ区間へ寄せられるよう、開け閉めの行に置く。
+          trailing={selectedRouteSegment !== null && <SectionOnMapButton onMap={results.segmentOnMap} />}
+        >
+          <RouteProfile
+            segments={selectedRoute.segments}
+            catalog={costCatalog}
+            penalty={selectedRoute.penalty}
+            elevationGainM={selectedRoute.elevation_gain_m}
+            longest={{ km: longestKm, endRole }}
+            waypointKms={selectedRoute.waypoint_distances_km}
+            arrivalClock={routeClock(selectedRoute)}
+            selected={selectedRouteSegment}
+            onSelect={results.selectSegment}
+            heading={false}
+          />
+        </Disclosure>
       )}
       {origin && (
         <EditDifference

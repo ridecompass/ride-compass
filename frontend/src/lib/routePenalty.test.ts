@@ -3,7 +3,7 @@
  *
  * 見るもの: 一覧が届くまで・取れない間の行の名前と軸の色。好む道で下げた分が上回った負荷を「−」で書くこと。
  *
- * ここで見ないもの: 軸の行の並びと事実 → `features/route/RouteProfile/RouteProfile.test.tsx`。
+ * ここで見ないもの: 札の並び → `features/route/RouteProfile/burdenProfile.test.ts`。
  */
 import { describe, expect, it } from "vitest";
 

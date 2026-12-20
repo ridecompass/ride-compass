@@ -66,9 +66,11 @@ describe("選んだ区間を地図に表示", () => {
       maxZoom: 14,
     });
 
-    // 何も無い所を押して選びを外し、グラフで選び直す。グラフで選んでも地図は動かず、地図にその区間の小窓が出る。
+    // 何も無い所を押して選びを外し、畳んであるグラフを開いて選び直す。グラフで選んでも地図は動かず、地図にその区間の小窓が出る。
     clickMap(HERE);
-    fireEvent.keyDown(screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }), {
+    const graphName = new RegExp(`^${translate("route.profile.chart")}`);
+    await user.click(screen.getByRole("button", { name: graphName, expanded: false }));
+    fireEvent.keyDown(screen.getByRole("slider", { name: graphName }), {
       key: "Home",
     });
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1);
