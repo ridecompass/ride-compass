@@ -156,7 +156,7 @@
       "version": "バージョン"
     },
     "debugConsole": {
-      "title": "デバッグログ[{visible}/{total}件]",
+      "title": "デバッグログ",
       "level": "表示するログレベルの下限",
       "levelUsage": "出すログの重要度の下限を選びます。下限より低いログは隠れます。",
       "levels": {

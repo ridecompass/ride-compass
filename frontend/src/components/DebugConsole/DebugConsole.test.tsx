@@ -36,11 +36,6 @@ function logThree() {
   debugLog("api", "生成に失敗", null, "error");
 }
 
-/** 見出し（出している数/全数）。 */
-function heading(visible: number, total: number) {
-  return screen.getByText(translate("common.debugConsole.title", { visible: String(visible), total: String(total) }));
-}
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(AT);
@@ -69,7 +64,7 @@ describe("DebugConsole", () => {
   it("記録が無いときは待っている旨を出し、コピーは押せない", () => {
     renderConsole();
 
-    expect(heading(0, 0)).toBeInTheDocument();
+    expect(screen.getByText(translate("common.debugConsole.waiting"))).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
     ).toBeDisabled();
@@ -80,7 +75,6 @@ describe("DebugConsole", () => {
 
     renderConsole();
 
-    expect(heading(3, 3)).toBeInTheDocument();
     expect(screen.getByText("タイルを読んだ").parentElement?.textContent).toBe(`${TIME} [map] タイルを読んだ {"z":12}`);
     expect(screen.getByText("応答が遅い").parentElement?.textContent).toBe(`${TIME} [api] 応答が遅い`);
     expect(screen.getByText("生成に失敗").parentElement?.textContent).toBe(`${TIME} [api] 生成に失敗`);
@@ -98,7 +92,6 @@ describe("DebugConsole", () => {
     expect(screen.queryByText("タイルを読んだ")).not.toBeInTheDocument();
     expect(screen.getByText("応答が遅い")).toBeInTheDocument();
     expect(screen.getByText("生成に失敗")).toBeInTheDocument();
-    expect(heading(2, 3)).toBeInTheDocument();
   });
 
   it("絞って1行も残らなければ、全数を添えて戻し方を出す", async () => {
@@ -186,7 +179,7 @@ describe("DebugConsole", () => {
 
     await userEvent.click(screen.getByRole("button", { name: translate("common.debugConsole.clear") }));
 
-    expect(heading(0, 0)).toBeInTheDocument();
+    expect(screen.getByText(translate("common.debugConsole.waiting"))).toBeInTheDocument();
   });
 
   it("閉じて開き直すと、新しい記録を待たずに一番下（最新の行）まで送る", () => {
