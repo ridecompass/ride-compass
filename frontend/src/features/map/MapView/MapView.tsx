@@ -419,7 +419,7 @@ export default function MapView({
     },
     spotState,
     placing: routeMarksShown,
-    mapMarks: popupMarks ?? NO_MARKS,
+    mapMarks: popupMarks,
     onMapMarks: setPopupMarks,
     tappedSegment,
     onMakeRoom: focus,
