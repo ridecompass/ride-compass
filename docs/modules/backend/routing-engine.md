@@ -433,8 +433,8 @@ Nodeごとのコストは、そのNodeへ入る区間の最小を採る（木を
 キャッシュすると範囲の数だけ常駐が積み上がり、コンテナのメモリ上限へ届くため。生成をまたいで持つ値も無い
 （同じ要求には、前の生成によらず同じ候補を返す。上の「レグ別コスト配列」節の迂回率）。
 
-`_reverse_traced_edges`（逆回り候補、後述）は、経路上の各区間の逆向きを
-`domain/search_graph.py: edge_index_between`（CSRの行を二分探索）で引く。
+`_reverse_traced_edges`（逆回り候補、後述）と、走った道を避ける罰を置く列（`road_graph_context.py: traveled_columns`）は、
+区間の逆向きを`SearchGraphStatics.reverse_edge`（`domain/search_graph.py: reverse_edge_indices`）から引く。
 
 ### `select_loop_turnarounds`（中継点・折返し点選定）
 
@@ -629,9 +629,9 @@ segments構築はEdge単位の軽量な計算のため並行化してよい）�
 - **`CsrGraphStructure`/`_build_csr_structure`・`SearchGraphStatics`/
   `build_search_graph_statics`**: `LazyRoadGraph`と同じNode/区間の番号を持つ
   CSR（圧縮行格納）**構造のみ**（Edge重みは持たない）。区間の番号が既に`(始点, 終点)`の昇順のため、
-  行ごとの範囲を数えるだけで組め、各行の中は終点の昇順になる（`edge_index_between`がこの並びを
-  二分探索して、両端のノードから区間の番号を引く）。`SearchGraphStatics`は
-  この構造とEdge実距離配列（m）を束ねる。**どちらも転置は返さない**——逆向きが要るのは
+  行ごとの範囲を数えるだけで組め、各行の中は終点の昇順になる。`SearchGraphStatics`は
+  この構造とEdge実距離配列（m）と、区間ごとの同じNode対の逆向きの区間の番号（`reverse_edge`。`(始点, 終点)`の鍵を
+  二分探索で1回に引く）を束ねる。**どちらも転置は返さない**——逆向きが要るのは
   Nodeではなく辺基準の遷移で、そちらは`TurnExpandedStructure.reverse_transitions()`が
   最初に必要になった時点で1度だけ作って保持する。辺基準グラフの遷移は`build_turn_expanded_structure`が
   CSRの3配列から導くため、Node対からCSRエントリ位置を引き直す整列キーは持たない。

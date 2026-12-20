@@ -36,7 +36,7 @@ from app.domain.route_search import (
     retrace_penalized,
     straight_distances_m,
 )
-from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics, edge_index_between
+from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics
 from app.domain.node_spatial_index import NodeSpatialIndex, snap_to_accessible_node
 from app.domain.tuning import SNAP_CORRECTION_ID, Tuning
 from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure, turn_search_seconds
@@ -491,18 +491,15 @@ def prohibited_turns_along(context: RoadGraphContext, path: Sequence[int], leg_o
 
 def reverse_edge_index(context: RoadGraphContext, index: int) -> int | None:
     """区間と同じNode対を逆に向かう区間の番号。一方通行で逆向きが無ければNone。"""
-    lazy_graph = context.lazy_graph
-    return edge_index_between(context.statics.csr, int(lazy_graph.edge_to[index]), int(lazy_graph.edge_from[index]))
+    reverse = int(context.statics.reverse_edge[index])
+    return None if reverse < 0 else reverse
 
 
 def traveled_columns(context: RoadGraphContext, edges: Sequence[int]) -> np.ndarray:
     """走った区間と、同じNode対の逆向きの区間の番号（重複なし）。走った道を避ける罰を置く列。"""
-    traveled: set[int] = set(edges)
-    for edge_index in edges:
-        reverse_index = reverse_edge_index(context, edge_index)
-        if reverse_index is not None:
-            traveled.add(reverse_index)
-    return np.fromiter(traveled, dtype=np.int64, count=len(traveled))
+    ridden = np.asarray(edges, dtype=np.int64)
+    reverse = context.statics.reverse_edge[ridden]
+    return np.unique(np.concatenate([ridden, reverse[reverse >= 0]]))
 
 
 def avoiding_traveled(costs: np.ndarray, travel_seconds: np.ndarray, columns: np.ndarray, tuning: Tuning) -> np.ndarray:
