@@ -25,7 +25,7 @@ interface BurdenChipRowProps {
   catalog: CostAxisCatalog;
 }
 
-/** 負荷の札の行。1行に入らない札と1分未満の札は「ほか」に入れ、「ほか」を押すと縦に開く。 */
+/** 負荷の札の行。1行に入らない札と1分未満の札は「ほか」に入れ、「ほか」を押すと入れた札を行の下に詰めて並べる。 */
 export default function BurdenChipRow({ chips, shown, onToggle, catalog }: BurdenChipRowProps) {
   const tp = useTranslations("route.profile");
   const [otherOpen, setOtherOpen] = useState(false);
@@ -90,7 +90,7 @@ export default function BurdenChipRow({ chips, shown, onToggle, catalog }: Burde
           </Button>
         )}
       </div>
-      {otherOpen && other.length > 0 && <div className="flex flex-col items-start gap-1">{other.map(chip)}</div>}
+      {otherOpen && other.length > 0 && <div className="flex flex-wrap gap-1">{other.map(chip)}</div>}
       <div aria-hidden="true" className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
         <div ref={measureRef} className="flex w-max">
           {chips.map((item) => (
