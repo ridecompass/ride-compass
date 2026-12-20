@@ -151,11 +151,6 @@ describe("画面の枠", () => {
       mapOnScreen()
         .visibleLayerIds()
         .some((id) => JSON.stringify(mapOnScreen().layerPaint(id) ?? {}).includes(color));
-    const fromMenu = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-      await user.click(screen.getByRole("button", { name }));
-      await user.keyboard("{Escape}");
-    };
     const chooseMapColor = async (name: string) => {
       await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
       await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
@@ -163,7 +158,8 @@ describe("画面の枠", () => {
       await user.keyboard("{Escape}");
     };
     const redraw = async () => {
-      await fromMenu(translate("common.headerMenu.redrawMap"));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
       act(() => {
         mapOnScreen().loadStyle(basemap);
         mapOnScreen().emit("style.load");
