@@ -447,7 +447,7 @@ export default function MapView({
     recomputeLayerDataStatus();
   }, [scene, basemapTheme, recomputeLayerDataStatus]);
 
-  // 選んでいるルートを収める（生成したときは見えている所いっぱいに、カードを押した・乗り換えで作ったときは全部は入っていなければ）。追っている間（追う側が地図を動かす）は収めない。
+  // 選んでいるルートを収める（`fill`なら見えている所いっぱいに、そうでなければ全部は入っていなければ）。追っている間（追う側が地図を動かす）は収めない。
   useEffect(() => {
     const map = mapRef.current;
     const route = latest.current.selectedRoute;

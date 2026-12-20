@@ -3,7 +3,8 @@
  *
  * 見ること: 地図を押すと、効いているパネルによらず押した物の小窓を開き（何も無い所・ピンは地点の小窓）、地点を置くのは小窓の
  * ボタンだけであることと、地図の選択・収め方がパネルの選択に従うこと。地図を動かすのは
- * 見せたいもの（ルート・地点）が見えている所の外のときだけで、倍率を寄せないこと。選んでいる候補の名前の札（カードと同じ名前）。
+ * 見せたいもの（ルート・地点）が見えている所の外のときだけで、倍率を寄せないこと（例外は、生成した・候補のカードを押したときに
+ * ルートを見えている所いっぱいに収めること）。選んでいる候補の名前の札（カードと同じ名前）。
  * 今の拡大率で描かない情報の拡大の印を押すと確認を出し、「拡大」を選んだときだけ、中心を動かさずにその情報を描ける拡大率へ寄せること。
  *
  * ここで見ないもの: 地図に置く地点（ピン・名前のある点・目的地・保存済みの地点）は`app/page.places.test.tsx`が、小窓がいつも1つで
@@ -232,7 +233,7 @@ describe("地図で扱えること", () => {
 });
 
 describe("ルートを収める", () => {
-  it("生成すると選んでいる先頭の1本を今より寄ることも含めて見えている所いっぱいに収め、ルートが見えている所の外なら候補のカード（今選んでいるカードも）を押すとその1本へ今より寄らずに収め直し、地図の候補の線を押して選んだときは収め直さない", async () => {
+  it("生成すると選んでいる先頭の1本を、候補のカード（今選んでいるカードも）を押すとその1本を、今より寄ることも含めて見えている所いっぱいに収め、地図の候補の線を押して選んだときは収め直さない", async () => {
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo(FAR_VIEW, 12));
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
@@ -254,7 +255,6 @@ describe("ルートを収める", () => {
         [139.7, 35.7],
         [139.7, 35.71],
       ],
-      maxZoom: 12,
     });
 
     await user.click(candidateCards()[0]);
@@ -275,18 +275,6 @@ describe("ルートを収める", () => {
     ]);
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
     expect(mapOnScreen().fits()).toHaveLength(fitted);
-  });
-
-  it("ルートが見えている所に全部入っていても、生成すると見えている所いっぱいに収め、カードを押しても地図を動かさない", async () => {
-    const { user } = renderHome();
-    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.72, north: 35.72 }, 15));
-    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(1));
-    await user.click(candidateCards()[1]);
-    expect(mapOnScreen().fits()).toHaveLength(1);
-    expect(mapOnScreen().zoom()).toBe(15);
   });
 });
 

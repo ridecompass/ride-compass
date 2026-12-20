@@ -36,8 +36,9 @@ export function useRouteResults() {
   // 作り直す・消すと外す（別の候補の区間を指したまま残らない）。
   const [selectedRouteSegment, setSelectedRouteSegment] = useState<SelectedRouteSegment | null>(null);
   // 選んだルートの全体へ地図を収める頼み（生成した・カードを押した・乗り換えで作ったたびに新しい値。地図の線を押して選んだときは
-  // 利用者がもうその範囲を見ているので頼まない）。生成したときだけ、今より寄ってでも全体を見えている所いっぱいに出す（`fill`）——
-  // カードを押すたびに倍率が変わると、利用者が合わせた倍率が操作のたびに崩れる。
+  // 利用者がもうその範囲を見ているので頼まない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所いっぱいに出す
+  // （`fill`。結果を見に行く操作なので、小さく出したままにしない）。乗り換えで作った・元のルートへ戻ったときは
+  // 寄らない（入れ替え先へ寄せた倍率を崩さない）。
   const [routeFocus, setRouteFocus] = useState<{ fill: boolean } | null>(null);
   // 押した区間へ地図を寄せる頼み（押すたびに新しい値）と、押した区間が地図の見えている所の外にあるか（地図が知らせる）。
   // 区間を選んでも地図は動かさず、寄せるのは頼まれたときだけ。
@@ -72,15 +73,15 @@ export function useRouteResults() {
     setSelection({ routeId, reused });
   }, []);
 
-  /** 選んでいるルートの全体へ地図を収める。 */
-  const focusRoute = useCallback(() => setRouteFocus({ fill: false }), []);
+  /** 選んでいるルートの全体を、今より寄る場合も含めて見えている所いっぱいに収める。 */
+  const focusRoute = useCallback(() => setRouteFocus({ fill: true }), []);
 
   const selectAndFocus = useCallback(
     (routeId: string, reused: boolean) => {
       select(routeId, reused);
-      focusRoute();
+      setRouteFocus({ fill: false });
     },
-    [select, focusRoute],
+    [select],
   );
 
   /** 区間の乗り換えで作ったルートを足して選ぶ。idは画面が振る（backendは同じ値を毎回返す）。 */
