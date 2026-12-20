@@ -161,8 +161,8 @@ export default function RouteOutcome({
                   : null;
             const mark = markKind && { Icon: markKind.Icon, meaning: t(`outcome.group.${markKind.kind}`) };
             const selected = route.id === selectedRoute?.id;
-            // 生成した候補はおすすめの順に並ぶので、比べる相手があれば先頭に札を付ける。
-            const recommended = group === "generated" && index === 0 && results.generated.length > 1;
+            // おすすめの1番（backend が返した並びの先頭）に、比べる相手があれば札を付ける。並べ替えても札は同じ候補に残る。
+            const recommended = route.id === results.generated[0]?.id && results.generated.length > 1;
             return (
               <Fragment key={route.id}>
                 {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
