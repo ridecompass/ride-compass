@@ -132,7 +132,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": false,
       "description": [
-        "警察の交通規制の台帳に載る規制です。参考で、ルートには使っていません"
+        "警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -891,10 +891,10 @@ export const mapDisplay = {
         },
         "rest": null,
         "markDescriptions": {
-          "stripe": "台帳で自転車が通れない道です。押すと効く時間が分かります。",
-          "band": "台帳で一方通行の道です。押すと効く時間が分かります。",
-          "stop": "台帳で自転車も一時停止する所です。",
-          "turn": "台帳で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
+          "stripe": "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。",
+          "band": "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。",
+          "stop": "交通規制情報で自転車も一時停止する所です。",
+          "turn": "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
         },
         "kinds": {
           "pedestrian_road": {

@@ -3,20 +3,19 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/Button/Button";
+import { ValueTile } from "@/components/ValueChip/ValueChip";
+
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import { DisclosureMark } from "@/components/ui/icons/marks";
 
 const ROUTE_COUNTS = Array.from(
   { length: routeGenerateConfig.max_routes - routeGenerateConfig.min_routes + 1 },
   (_, i) => routeGenerateConfig.min_routes + i,
 );
 
-/** 一度に作る候補の数の選び手（「候補 8件」と開閉の印。押すと件数を並べた小窓を開き、選ぶと閉じる）。値の札
- * （`components/ValueChip/ValueChip.tsx: ValueChip`）の並びに、札と同じ大きさで置く。隣の札から何の数か読めないので、数の前に名前を付ける。
+/** 一度に作る候補の数の選び手（帯の区画で「候補」の下に「8件」。押すと件数を並べた小窓を開き、選ぶと閉じる）。
  * `routeCount`は入力のままの文字列で受け取り、文字列で上げる。 */
 export default function RouteCountPicker({
   routeCount,
@@ -28,12 +27,13 @@ export default function RouteCountPicker({
   return (
     <Popover open={choosingCount} onOpenChange={setChoosingCount}>
       <PopoverTrigger asChild>
-        {/* 今の数を出す選び手なので、数を文字で出す（5-1 の「画面の値を名前に含む操作」）。見える文がそのまま何の数かを言うので、
-            読み上げの名前も見える文にそろえる。 */}
-        <Button className="flex-none gap-1 px-2 tabular-nums" usage={t("route.generate.countUsage")}>
-          {t("route.generate.countNamedValue", { count: routeCount.maxRoutesInput })}
-          <DisclosureMark className="text-muted" />
-        </Button>
+        {/* 今の数を出す選び手なので、数を文字で出し（5-1 の「画面の値を名前に含む操作」）、読み上げの名前も見える名前と数にそろえる。 */}
+        <ValueTile
+          caption={t("route.generate.countName")}
+          value={t("route.generate.countValue", { count: routeCount.maxRoutesInput })}
+          aria-label={t("route.generate.countNamedValue", { count: routeCount.maxRoutesInput })}
+          usage={t("route.generate.countUsage")}
+        />
       </PopoverTrigger>
       <PopoverContent className="px-1.5 py-1.5" side="bottom" align="end" aria-label={t("route.generate.chooseCount")}>
         <ToggleGroup

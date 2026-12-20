@@ -7,7 +7,6 @@ import { useTranslations } from "next-intl";
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
-import { cardVariants } from "@/components/ui/Card/Card";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
@@ -223,7 +222,12 @@ export default function HomeMapPane({
         <MapOverlayControls {...mapView.overlayControls} />
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
         {upcomingTurn !== null && (
-          <TurnCard direction={upcomingTurn.direction} distanceM={upcomingTurn.distanceM} shape={upcomingTurn.shape} />
+          <TurnCard
+            direction={upcomingTurn.direction}
+            distanceM={upcomingTurn.distanceM}
+            shape={upcomingTurn.shape}
+            onFoot={upcomingTurn.onFoot}
+          />
         )}
         {navigating && <div ref={setRideNoticeHost} className="empty:hidden" />}
       </div>
@@ -277,19 +281,22 @@ export default function HomeMapPane({
           navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
         )}
       >
+        {/* 描いた道は次のルート生成にだけ効くので、地図のピンと同じく「ルート設定」を出している間だけ出す（走行中に出した板でも）。 */}
+        {routeMarksShown && (
+          <Button
+            variant="mapCtrl"
+            size="mapCtrl"
+            aria-label={tBand("drawLabel")}
+            title={tBand("drawLabel")}
+            usage={tBand("drawUsage")}
+            onClick={() => conditions.setDrawing(true)}
+          >
+            <Pencil />
+            <MapCtrlLabel>{tBand("draw")}</MapCtrlLabel>
+          </Button>
+        )}
         {!navigating && (
           <>
-            <Button
-              variant="mapCtrl"
-              size="mapCtrl"
-              aria-label={tBand("drawLabel")}
-              title={tBand("drawLabel")}
-              usage={tBand("drawUsage")}
-              onClick={() => conditions.setDrawing(true)}
-            >
-              <Pencil />
-              <MapCtrlLabel>{tBand("draw")}</MapCtrlLabel>
-            </Button>
             <LocateButton
               locating={place.locating}
               error={place.locateError}
@@ -349,7 +356,6 @@ export default function HomeMapPane({
                 elevationGainM={profile.elevation_gain_m}
                 lens={mapView.look.lens}
                 mapTheme={mapView.look.mapTheme}
-                scaleKm={profile.distance_km}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}

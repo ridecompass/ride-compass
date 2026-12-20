@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { DetailsHeader, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
 
 /**
- * デスクトップの左の列と、詳細設定の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳細設定は「詳細設定 ›」から
+ * デスクトップの左の列と、詳細設定の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳細設定は帯の「詳細設定」から
  * 地図の上に2枚目の板として開く（列の条件を見たまま決める）。
  */
 export function DesktopRoutePanels(props: RoutePanelsProps) {
@@ -70,7 +70,7 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
             {...panels.touchPanel("routeSettings")}
             className="group/panel absolute top-(--map-top-left-second) left-[calc(var(--app-sidebar-width)+var(--map-top-left-inset))] z-(--z-map-control) flex max-h-[calc(100%-var(--map-top-left-second)-var(--map-top-left-inset))] w-(--app-sidebar-width) flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
           >
-            <DetailsHeader onSettingsTabChange={onSettingsTabChange} />
+            <DetailsHeader onSettingsTabChange={onSettingsTabChange} conditions={props.conditions} />
             {detailsBody}
           </section>
         </Tabs>

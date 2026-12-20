@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, type ReactNode } from "react";
-import { PopupHeader } from "@/components/MapPopup/MapPopupParts";
+import { useContext, useEffect, useMemo, type ReactNode } from "react";
+import { PopupHeader, PopupMapMarks, PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -64,7 +64,7 @@ const TABS = ["elevation", "burden", "road", "regulation"] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
 const FACT_TABS = ["elevation", "road", "regulation"] as const;
 type SegmentTab = (typeof TABS)[number];
-/** 「道」と「負荷」のタブに並べる行の数の上限。タブの中身の高さを、どの区間・どのタブでも同じにする。 */
+/** タブに並べる行の数の上限。長い区間でもタブが伸びすぎない。 */
 const MAX_ROWS = 4;
 /** 坂の言葉の区切り（平均勾配の絶対値、%）。区切りの間は「ゆるい」「（言葉なし）」「急な」の順。 */
 const SLOPE_STEPS = [1, 3, 6] as const;
@@ -168,40 +168,58 @@ function RoadRows({ rows }: { rows: readonly SegmentRoadRow[] }) {
   );
 }
 
-/** 「規制」のタブに並べる規制の数の上限（下の断りの行の分を空ける）。 */
-const MAX_REGULATION_ROWS = MAX_ROWS - 1;
-
-/** 道の並びに当たった警察の台帳の写しの規制を、1件1行の種類と効く時で並べ、参考であることを1回だけ断る。 */
+/** 道の並びに当たった警察の台帳の写しの規制を1件1行の種類と効く時で並べる。地図で指す所の無いもの（道を通る間に向きを問わず効く
+ * もの）を先に、指す所のあるもの（一方通行・交差点で効くもの）を後に番号を付けて並べ、このタブを開いている間、同じ番号の印を地図の
+ * その所に出す（向きは印が示す）。参考であることは右上の ⓘ にだけ置く。 */
 function RegulationTab({ segment }: { segment: SectionFacts }) {
-  const t = useTranslations();
-  const rows = segment.regulations;
-  const shown = rows.length > MAX_REGULATION_ROWS ? rows.slice(0, MAX_REGULATION_ROWS - 1) : rows;
+  const t = useTranslations("route.segment");
+  const tCommon = useTranslations("common");
+  const showMarks = useContext(PopupMapMarks);
+  const rows = useMemo(() => {
+    const placed = segment.regulations.filter((row) => row.latitude !== null);
+    const ordered = [
+      ...segment.regulations.filter((row) => row.latitude === null).map((row) => ({ row, number: null })),
+      ...placed.map((row, index) => ({ row, number: index + 1 })),
+    ];
+    return ordered.length > MAX_ROWS ? ordered.slice(0, MAX_ROWS - 1) : ordered;
+  }, [segment.regulations]);
+  const rest = segment.regulations.length - rows.length;
+  useEffect(() => {
+    showMarks(
+      rows.flatMap(({ row, number }) =>
+        number === null || row.latitude === null || row.longitude === null
+          ? []
+          : [
+              {
+                number,
+                latitude: row.latitude,
+                longitude: row.longitude,
+                bearingDeg: row.bearing_deg,
+                exitBearingDeg: row.exit_bearing_deg,
+              },
+            ],
+      ),
+    );
+    return () => showMarks([]);
+  }, [rows, showMarks]);
+  if (rows.length === 0) return <p className="text-muted">{t("regulationNone")}</p>;
   return (
-    <div className="flex flex-col gap-1">
-      {rows.length === 0 ? (
-        <p className="text-muted">{t("route.segment.regulationNone")}</p>
-      ) : (
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5">
-          {shown.map((row) => (
-            <div key={`${row.label}\n${row.when}`} className="contents">
+    <div className="flex items-start gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <dl className="m-0 grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1">
+          {rows.map(({ row, number }) => (
+            <div key={`${row.label}\n${row.when}\n${row.place}\n${number}`} className="contents">
+              {number === null ? <span className="size-5" aria-hidden="true" /> : <PopupMarkNumber number={number} />}
               <dt className="font-bold whitespace-nowrap">{row.label}</dt>
-              <dd className="m-0 truncate">{row.when}</dd>
+              <dd className="m-0">{row.when}</dd>
             </div>
           ))}
         </dl>
-      )}
-      {shown.length < rows.length && (
-        <p className="text-muted">{t("route.segment.regulationRest", { count: rows.length - shown.length })}</p>
-      )}
-      <span className={textVariants({ variant: "hint" })}>
-        <InfoPopover
-          label={t("route.segment.regulationReference")}
-          labelClassName="inline-flex items-center gap-1"
-          triggerAriaLabel={t("common.infoOf", { name: t("route.segment.regulationReference") })}
-        >
-          {t("route.segment.regulationReferenceNotice")}
-        </InfoPopover>
-      </span>
+        {rest > 0 && <p className="text-muted">{t("regulationRest", { count: rest })}</p>}
+      </div>
+      <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("regulationReference") })}>
+        {t("regulationReferenceNotice")}
+      </InfoPopover>
     </div>
   );
 }
@@ -272,9 +290,9 @@ function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
 }
 
 /** 選んだ区間の小窓。上の帯に到着予定、その下に「標高・負荷・道路・規制」のタブ。1つのタブは1つのことだけを1つの形で
- * 見せ（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
- * 写しの規制の種類と効く時）、タブの中身の高さはどのタブ・どの区間でも同じにする——
- * 区間を押し比べても小窓の大きさが変わらない。選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
+ * 見せる（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
+ * 写しの規制の種類と効く時）。タブの中身の大きさは中身に合わせ、幅はタブの列が入る幅から小窓の幅の上限まで（超える文は折り返す）。
+ * 選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
 export default function SegmentDetail({
   segment,
   layers,
@@ -333,7 +351,7 @@ export default function SegmentDetail({
         )}
       </PopupHeader>
       {segment !== null && (
-        <Tabs value={tab} onValueChange={(value) => setTab(value as SegmentTab)} className="w-48">
+        <Tabs value={tab} onValueChange={(value) => setTab(value as SegmentTab)} className="w-max max-w-68 min-w-48">
           {/* 小窓の外枠（地図のボタンと同じ四角に近い角）に合わせ、帯と札の角も同じ小さな丸みにする。 */}
           <TabsList variant="segmented" aria-label={t("route.segment.tabs")} className="rounded-xs">
             {tabs.map((value) => (
@@ -347,7 +365,7 @@ export default function SegmentDetail({
               </TabsTrigger>
             ))}
           </TabsList>
-          <div className="mt-1.5 h-[6.25rem] overflow-hidden">
+          <div className="mt-1.5">
             <TabsContent value="road">
               <RoadTab rows={roads} facts={facts} />
             </TabsContent>

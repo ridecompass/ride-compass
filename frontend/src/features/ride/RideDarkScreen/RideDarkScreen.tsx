@@ -2,7 +2,7 @@ import { TurnArrow, turnLabel } from "@/components/TurnArrow/TurnArrow";
 import type { TurnShape } from "@/components/TurnArrow/turnShape";
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { GoalFlagIcon, OffRouteIcon } from "@/components/ui/icons/icons";
-import { DarkScreenIcon, VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
+import { DarkScreenIcon, FootpathIcon, VoiceOffIcon, VoiceOnIcon } from "@/components/ui/icons/lucideIcons";
 import { formatAlongDistance } from "@/lib/geoDistance";
 import { useTranslations } from "next-intl";
 import { useEscapeToClose } from "@/components/ui/windowLayers";
@@ -73,6 +73,11 @@ export default function RideDarkScreen({
             <p className="text-glance-lg tabular-nums leading-none font-bold">
               {formatAlongDistance(turn.distanceM)} {turnLabel(turn.direction)}
             </p>
+            {turn.onFoot && (
+              <span role="img" aria-label={t("onFoot")}>
+                <FootpathIcon size={64} />
+              </span>
+            )}
           </>
         ) : (
           remainingKm !== null && (

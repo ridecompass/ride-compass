@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
- * 見ること: 地図の「描く」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
+ * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
  * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。条件を出している間に地図の線を押すと札が出て、
  * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  *
@@ -140,7 +140,8 @@ describe("走りたい所を描く", () => {
     expect(rideProfile()).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
-    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("map.band.section")}`) }));
+    await touchConditions(user);
+    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
     expect(rideProfile()).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
     expect(rideProfile()).not.toBeNull();

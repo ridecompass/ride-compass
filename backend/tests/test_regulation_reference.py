@@ -36,7 +36,7 @@ WEEKDAYS = weekday_bits(0, 1, 2, 3, 4)
 ])
 def test_the_note_names_the_kind_and_the_conditions_bicycles_are_bound_by(slots, when):
     """規制1件は、種類の名前と、普通自転車も対象の組の条件（期間・曜日・時間・除外）を読める形で並べた効く時で出す。"""
-    assert reference_note(CLOSURE, slots) == ("通行止め", when)
+    assert reference_note(CLOSURE, slots) == ("通行止め", when, "edge")
 
 
 def test_a_regulation_never_binding_bicycles_has_no_note():

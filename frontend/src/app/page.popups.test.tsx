@@ -113,7 +113,10 @@ describe("地図の小窓", () => {
     // 重なった点は全部並べ、名前の無い点は種類の名前で並べる（名前の無い点は選べない）。
     clickMap(ELSEWHERE, [toilet, shop, cafe]);
     await waitFor(() => expect(pointPopupNames()).toEqual(["角の店", "峠の茶屋"]));
-    expect(within(pointPopup()).getByText(/^トイレ/)).toBeInTheDocument();
+    expect(within(pointPopup()).getByText(/^トイレ/, { selector: "li" })).toBeInTheDocument();
+    // 名前の無い点だけの小窓も、上の帯に種類を出す。
+    clickMap(ELSEWHERE, [toilet]);
+    await waitFor(() => expect(header(translate("map.popup.pointHeader"))).toHaveTextContent(/トイレ$/));
     // 束ねた代表点は、中の名前のある店を1行ずつ、名前の無い残りを数を添えた1行で並べる。
     clickMap(ELSEWHERE, [
       supplyPoint({
@@ -130,10 +133,13 @@ describe("地図の小窓", () => {
     expect(
       within(pointPopup()).getByText(translate("common.mapPopup.facilityCount", { count: "2" }), { exact: false }),
     ).toBeInTheDocument();
-    // 束ねた点は、行を押して選ぶまで置けず、選ぶとその点の元データの鍵を出す。
-    expect(spotButton("destination")).toBeDisabled();
+    // ルートを作った後は出発・経由・目的に置けず、保存だけを出す。束ねた点は、行を押して選ぶまで保存できず、選ぶとその点の元データの鍵を出す。
+    expect(
+      within(screen.getByRole("group", { name: translate("map.popup.spotActions") })).getAllByRole("button"),
+    ).toEqual([spotButton("save")]);
+    expect(spotButton("save")).toBeDisabled();
     await user.click(within(pointPopup()).getByRole("button", { name: "駅前の店" }));
-    expect(spotButton("destination")).toBeEnabled();
+    expect(spotButton("save")).toBeEnabled();
     expect(within(pointPopup()).getByText("overture_place/2")).toBeInTheDocument();
 
     clickMap(ELSEWHERE);
@@ -141,7 +147,7 @@ describe("地図の小窓", () => {
     expect(header(translate("map.popup.pointHeader"))).toBeNull();
   });
 
-  it("地点の情報を見せない層の点（信号）が先に重なっても名前のある店を題と一覧に出し、名前のある点が無ければ押した所の点を置ける", async () => {
+  it("地点の情報を見せない層の点（信号）が先に重なっても名前のある店を題と一覧に出し、名前のある点が無ければ押した所の点を置け、添える語の無い行は出さない", async () => {
     const { user } = renderHome();
     // 信号は縮尺15から描く層。
     act(() => mapOnScreen().moveTo({ west: 139.71, south: 35.64, east: 139.73, north: 35.66 }, 16));
@@ -160,6 +166,8 @@ describe("地図の小窓", () => {
     clickMap(ELSEWHERE);
     clickMap(ELSEWHERE, [signal, toilet]);
     await waitFor(() => expect(spotButton("destination")).toBeEnabled());
+    // 添える語（別の種類・数・位置）の無い名前の無い点は、上の帯の種類と同じことしか言えないので、空の行を出さない。
+    expect(within(pointPopup()).queryByRole("listitem")).toBeNull();
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {

@@ -47,7 +47,7 @@ export function useTurnVoice(navigating: boolean, turn: UpcomingTurn | null, off
     const last = spoken.current.get(turn.alongKm);
     if (last !== undefined && last >= stage) return;
     spoken.current.set(turn.alongKm, stage);
-    speak(t("label"), turnCallText(stage, turn.direction, turn.distanceM));
+    speak(t("label"), turnCallText(stage, turn.direction, turn.distanceM, turn.onFoot));
   }, [turn, stage, t]);
 
   // 切ったら、読んでいる途中のものと待ちの列を捨てる。

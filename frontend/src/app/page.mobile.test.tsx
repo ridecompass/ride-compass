@@ -9,7 +9,6 @@
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
- * 開いた段でプリセットを選ぶと負荷と道路がまとめて替わり、変えるとカスタムになること・
  * 開いた段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら開き、最後の段を開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
@@ -22,8 +21,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend, serveClientConfig } from "@/testing/backendServer";
-import { clientConfigResponse } from "@/testing/clientConfig";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   ELSEWHERE,
@@ -41,6 +39,7 @@ import {
   serveHome,
   useMobileLayout,
   pointRowName,
+  DETAILS_TILE_NAME,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -132,7 +131,7 @@ describe("スマホの板", () => {
       name: translate("route.generate.countNamedValue", { count: String(routeGenerateConfig.default_max_routes) }),
     };
     expect(within(settingsBoard()).getByRole("button", namedCount)).toBeVisible();
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     expect(within(settingsBoard()).queryByRole("button", namedCount)).toBeNull();
     await user.click(
       within(settingsBoard()).getByRole("button", { name: translate("route.settingsTabs.backToGenerate") }),
@@ -324,7 +323,7 @@ describe("スマホの板", () => {
         name: CHANGE_CONDITIONS,
       }),
     );
-    await user.click(within(settingsBoard()).getByRole("button", { name: translate("route.routeForm.details") }));
+    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
     pullGripDown();
     expect(boardLevel(settingsBoard())).toBe("closed");
 
@@ -376,38 +375,6 @@ describe("スマホの板", () => {
     await user.click(board().getByRole("button", { name: waypointCount }));
     expect(boardLevel(settingsBoard())).toBe("open");
     expect(waypointRow()).toBeVisible();
-  });
-
-  it("開いた段の「出発地へ戻る」の下の選び手で、プリセットの一覧を開いて選べる", async () => {
-    serveClientConfig(
-      clientConfigResponse({
-        route_profiles: [
-          {
-            name: "夜",
-            description: "",
-            cost_preference: { strength: 1.5, multipliers: {}, disabled_axes: [] },
-            road_avoidance: {},
-          },
-        ],
-      }),
-    );
-    useMobileLayout();
-    const { user } = renderHome();
-    const board = () => within(settingsBoard());
-    const label = (name: string) => translate("route.profilePicker.value", { name });
-    const standard = await board().findByRole("button", { name: label(translate("route.settings.standard")) });
-    const loopEnd = board().getByText(translate("route.pointList.backToOrigin"));
-    expect(loopEnd.compareDocumentPosition(standard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    await user.click(standard);
-    await user.click(
-      within(screen.getByRole("radiogroup", { name: label(translate("route.settings.standard")) })).getByRole("radio", {
-        name: "夜",
-      }),
-    );
-    expect(await board().findByRole("button", { name: label("夜") })).toBeVisible();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    expect((await generate(user)).cost_preference).toEqual({ strength: 1.5, multipliers: {}, disabled_axes: [] });
   });
 
   it("板を閉じている間に候補が出たら開く。最後の段は開き直しても覚えている", async () => {

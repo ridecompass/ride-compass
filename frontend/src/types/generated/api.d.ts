@@ -1567,7 +1567,21 @@ export interface components {
             label: string;
             /** When */
             when: string;
+            place: components["schemas"]["RegulationPlace"];
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Bearing Deg */
+            bearing_deg: number | null;
+            /** Exit Bearing Deg */
+            exit_bearing_deg: number | null;
         };
+        /**
+         * RegulationPlace
+         * @enum {string}
+         */
+        RegulationPlace: "edge" | "edge_end" | "turn";
         /** RideBandMark */
         RideBandMark: {
             /**
@@ -2103,6 +2117,8 @@ export interface components {
             longitude: number;
             /** Other Road Bearings Deg */
             other_road_bearings_deg: number[];
+            /** On Foot */
+            on_foot: boolean;
         };
         /** RouteWarningTimeline */
         RouteWarningTimeline: {

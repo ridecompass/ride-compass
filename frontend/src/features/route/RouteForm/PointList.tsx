@@ -66,14 +66,8 @@ export interface PointListProps {
   onPlace: (target: PointTarget, candidate: PlaceCandidate) => void;
   /** 保存した地点（検索の打つ前に出し、候補の☆で保存する）。 */
   savedPlaces: SavedPlacesState;
-  /** 一覧の下に置く行。 */
-  footer?: ReactNode;
   /** 一覧の後ろに描くもの（一覧が位置の基準で、行が上に描かれる）。 */
   underlay?: ReactNode;
-  /** 出発地の行の名前の右に置くもの。 */
-  originEnd?: ReactNode;
-  /** 出発地の行の名前の下の段に置くもの。 */
-  originBelow?: ReactNode;
 }
 
 /**
@@ -98,10 +92,7 @@ export default function PointList({
   lookup,
   onPlace,
   savedPlaces,
-  footer,
   underlay,
-  originEnd,
-  originBelow,
 }: PointListProps) {
   const t = useTranslations();
   const isMobile = useIsMobile();
@@ -207,8 +198,6 @@ export default function PointList({
               name={name}
               placeholder={isOrigin ? t("route.pointList.originPlaceholder") : ""}
               usage={t("route.pointList.rowUsage", { title, howToPlace })}
-              end={isOrigin && originEnd}
-              below={isOrigin && originBelow}
               ref={isOrigin ? originRowRef : undefined}
               tabIndex={asked ? -1 : undefined}
               data-point-row
@@ -243,7 +232,6 @@ export default function PointList({
         })}
         {loop && <LoopEndRow />}
       </List>
-      {footer}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

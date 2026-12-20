@@ -74,8 +74,8 @@ class ReferenceRegulations:
     hit_exit_way: np.ndarray
     hit_exit_segment: np.ndarray
     hit_note: np.ndarray
-    #: 規制1件の（種類の名前, 効く時の文）。
-    notes: tuple[tuple[str, str], ...]
+    #: 規制1件の（種類の名前, 効く時の文, 当たる所）。
+    notes: tuple[tuple[str, str, str], ...]
 
     @classmethod
     def none(cls) -> "ReferenceRegulations":
@@ -181,7 +181,7 @@ _BATCH_ROWS = 200_000
 
 def build_road_network(
     columns: NetworkColumns, ordered: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
-    categorical_vocab: tuple[tuple[str | None, ...], ...], reference_notes: tuple[tuple[str, str], ...], max_grade: float,
+    categorical_vocab: tuple[tuple[str | None, ...], ...], reference_notes: tuple[tuple[str, str, str], ...], max_grade: float,
     steepest_min_interval_m: float,
 ) -> RoadNetwork:
     """`columns`に書いた道の事実から、導く列を同じ`columns`へ書き、道を地図の場所の順に並べ替えて`ordered`へ写した

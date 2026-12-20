@@ -270,7 +270,7 @@ def _build_candidate(
     elevation_gain_m = elevation_gain(np.array([
         attribute.elevation_gain_m if (attribute := elevation_by_edge.get(edge.edge_id)) is not None else np.nan
         for edge in edges_in_path]))
-    turns = _route_turns(context.turn_structure, orientation.path, orientation.entries, edges_in_path, along_km)
+    turns = _route_turns(context.turn_structure, orientation, along_km, context.composer.on_foot)
     turn_kickoffs = float(sum(orientation.turn_kickoffs))
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
@@ -380,21 +380,22 @@ _TURN_DIRECTION = {TurnKind.LEFT: "left", TurnKind.RIGHT: "right", TurnKind.UTUR
 
 
 def _route_turns(
-    structure: TurnExpandedStructure, path: list[int], entries: list[int | None], edges_in_path: list[LeanEdge],
-    along_km: list[float],
+    structure: TurnExpandedStructure, orientation: _Orientation, along_km: list[float], on_foot: np.ndarray,
 ) -> list[RouteTurn]:
-    """経路が分かれ道で曲がる所を、応答の形にする。距離は曲がった先の区間の始まりの道のり（`along_km`）、地点はその区間の始点。"""
-    path_turns = turns_along(structure, entries)
-    other_roads = other_roads_at_turns(structure, path, path_turns)
+    """経路が分かれ道で曲がる所を、応答の形にする。距離は曲がった先の区間の始まりの道のり（`along_km`）、地点はその区間の始点。
+    `on_foot`は切り出した区間の行ごとの、自転車を降りて進むか。"""
+    path_turns = turns_along(structure, orientation.entries)
+    other_roads = other_roads_at_turns(structure, orientation.path, path_turns)
     turns = []
     for turn, bearings in zip(path_turns, other_roads):
-        latitude, longitude = edges_in_path[turn.index].geometry[0]
+        latitude, longitude = orientation.edges[turn.index].geometry[0]
         turns.append(RouteTurn(
             distance_km=along_km[turn.index],
             direction=_TURN_DIRECTION[turn.kind],
             latitude=latitude,
             longitude=longitude,
             other_road_bearings_deg=[round(bearing, ROAD_BEARING_DEG_DECIMALS) for bearing in bearings],
+            on_foot=bool(on_foot[orientation.rows[turn.index]]),
         ))
     return turns
 

@@ -37,6 +37,8 @@ import { useRideFollow, type RideFollow } from "@/features/map/MapView/useRideFo
 import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
 import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
 import { type TurnMarkPoint, useTurnMark } from "@/features/map/MapView/useTurnMark";
+import { usePopupMapMarks } from "@/features/map/MapView/usePopupMapMarks";
+import type { PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { haversineKm } from "@/lib/geoDistance";
@@ -373,6 +375,9 @@ export default function MapView({
 
   const rideControls = useRideFollow(mapRef, ride, here);
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
+  // 小窓の中身（規制のタブ）が頼んだ番号の印。
+  const [popupMarks, setPopupMarks] = useState<readonly PopupMapMark[]>([]);
+  const popupMarkContents = usePopupMapMarks(mapRef, popupMarks);
   const spliceTagAt = useMemo(
     () =>
       splicedRoute === null
@@ -402,12 +407,16 @@ export default function MapView({
     spotArea,
     travelledKm,
     onBackToSegment: backToSegment,
-    onFocus: focus,
+    // 小窓の虫眼鏡は「地図の中心に表示」なので、見えていても真ん中へ動かす。
+    onFocus: (shape) => focus(shape, 0, true),
     onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => {
       popups.close();
       onSpotPlace(at, name, as);
     },
     spotState,
+    placing: routeMarksShown,
+    mapMarks: popupMarks,
+    onMapMarks: setPopupMarks,
     tappedSegment,
     onMakeRoom: focus,
     locked: tapsLocked,
@@ -480,6 +489,7 @@ export default function MapView({
       {popupContent}
       {markerContents}
       {turnMarkContent}
+      {popupMarkContents}
       {routeNameTag}
       {bandEditor.controls}
     </div>

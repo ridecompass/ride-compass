@@ -157,6 +157,25 @@ async def test_a_turn_lists_the_other_roads_of_its_crossing_by_the_direction_the
         (pytest.approx(crossing), "right", away)]
 
 
+@pytest.mark.parametrize(("walking_ways", "on_foot"), [((), False), ((2,), True)], ids=["ridden", "walked"])
+async def test_a_turn_says_whether_the_road_after_it_is_walked(engine_over, walking_ways, on_foot):
+    """曲がる所は、曲がった先の道が押して歩く区分かを持つ——画面はこれで、階段等へ曲がる案内に印を出す。南から来て東へ曲がる
+    十字路で、東の道（道2）を押して歩く区分（ここではトンネルの事実で分ける）に入れる。"""
+    south, crossing, east = (BASE_LAT, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON + LON_STEP)
+    west = (BASE_LAT + LAT_STEP, BASE_LON - LON_STEP)
+    points = {1: south, 2: crossing, 3: east, 4: west}
+    ways = {1: (1, 2), 2: (2, 3), 3: (4, 2)}
+    definitions = road_classes(
+        {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]})}, walking_classes={"tunnel": ["yes"]})
+    with replaced_road_classes(definitions):
+        generator = await engine_over(road_network(ways, points, tunnel_ways=walking_ways))
+        (candidate, *_) = (await generator.generate_via_waypoints(
+            Coordinates(latitude=south[0], longitude=south[1]), [],
+            destination=Coordinates(latitude=east[0], longitude=east[1]), max_routes=1, start_time=DEPARTURE)).candidates
+
+    assert [(turn.direction, turn.on_foot) for turn in candidate.turns] == [("right", on_foot)]
+
+
 async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
     """曲がる所の道のりは、その地点の線の点の道のり（`point_distances_m`）に載る——別の物差しだと、同じ地点の距離が
     「km地点」・道のりのグラフ・曲がる所までの残りで食い違う。格子の1辺は区間のまとめる幅より長いので、区間は辺ごとに分かれ、

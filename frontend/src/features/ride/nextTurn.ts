@@ -10,6 +10,8 @@ export interface UpcomingTurn {
   distanceM: number;
   /** その交差点に集まるほかの道が、交差点から離れる向き（真北から時計回りの度）。 */
   otherRoadBearingsDeg: number[];
+  /** 曲がった先が、自転車を降りて押して歩く道か。 */
+  onFoot: boolean;
 }
 
 /**
@@ -27,5 +29,6 @@ export function nextTurn(turns: readonly RouteTurn[], progressKm: number | null)
     alongKm: turn.distance_km,
     distanceM: (turn.distance_km - progressKm) * 1000,
     otherRoadBearingsDeg: turn.other_road_bearings_deg,
+    onFoot: turn.on_foot,
   };
 }
