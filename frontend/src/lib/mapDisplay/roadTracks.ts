@@ -14,7 +14,7 @@ export const ROAD_OTHER_KEY = "other";
 export type RoadTrackRow = {
   readonly key: string;
   readonly label: string;
-  /** 凡例と区間の小窓に見せる短い名前（区分の略名。無い行は`label`を見せる）。 */
+  /** 見せる短い名前（区分の略名。無い行は`label`を見せる）。 */
   readonly shortLabel?: string | null;
   readonly description?: string;
   readonly color: string;

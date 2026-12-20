@@ -34,7 +34,7 @@ from app.domain.strict_model import StrictModel
 class RoadClassView(StrictModel):
     key: str
     label: str
-    #: 狭い所（凡例・区間の小窓）に出す短い名前。Noneは`label`をそのまま出す。
+    #: 狭い所に出す短い名前。Noneは`label`をそのまま出す。
     short_label: str | None
     description: str
     color: str

@@ -31,7 +31,7 @@ NO_DATA_VALUE = "-"
 class RoadClass(StrictModel):
     label: str
     #: 狭い所に出す短い名前。Noneは名前をそのまま出す。欄を省いた書き込みを断るよう既定を持たない（全体の入れ替えで、省くと消える）。
-    short_label: str | None
+    short_label: Annotated[str, Field(min_length=1)] | None
     description: str
     #: 分け方の中で一意の数で、小見出しの中の並び（`RoadClassification.ordered_classes`）に使う。振り分けには使わない。
     sort_order: int
