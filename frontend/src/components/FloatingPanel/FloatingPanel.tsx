@@ -122,15 +122,18 @@ export default function FloatingPanel({
             children !== undefined && "border-b border-border",
           )}
         >
-          <div
-            className="floating-panel-drag-handle flex cursor-grab touch-none px-1 text-muted"
-            role="separator"
-            aria-label={t("floatingPanel.drag")}
-            title={t("floatingPanel.dragTitle")}
-          >
-            <ReorderHandleIcon size={16} />
+          {/* 取っ手と見出しは離さず1段に置き、見出しが板より長ければ切る。 */}
+          <div className="flex min-w-0 flex-auto items-center gap-1.5">
+            <div
+              className="floating-panel-drag-handle flex cursor-grab touch-none px-1 text-muted"
+              role="separator"
+              aria-label={t("floatingPanel.drag")}
+              title={t("floatingPanel.dragTitle")}
+            >
+              <ReorderHandleIcon size={16} />
+            </div>
+            <strong className="min-w-0 truncate">{title}</strong>
           </div>
-          <strong className="min-w-0 flex-auto truncate">{title}</strong>
           <div className="ml-auto flex items-center gap-2">
             {headerButtons}
             <CloseButton
