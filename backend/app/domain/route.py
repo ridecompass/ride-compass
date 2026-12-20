@@ -529,15 +529,16 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
 
 
 def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
-    """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の規制は続く区間ごとに当たる（一方通行の道は区間の数だけ）ので、
-    種類と効く時が同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた当たれば別の塊。"""
+    """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の指す所のある規制（一方通行）は続く区間ごとに当たり、区間ごとに
+    指す所が違うので、種類と効く時が同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
+    当たれば別の塊。"""
     runs: list[list[RegulationNote]] = []
     seen: set[RegulationNote] = set()
     open_runs: dict[tuple[str, str], list[RegulationNote]] = {}
     for segment in segments:
         continued: dict[tuple[str, str], list[RegulationNote]] = {}
         for note in segment.regulations:
-            if note.place is not RegulationPlace.EDGE:
+            if note.place is not RegulationPlace.EDGE or note.latitude is None:
                 if note not in seen:
                     seen.add(note)
                     runs.append([note])

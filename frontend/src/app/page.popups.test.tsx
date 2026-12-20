@@ -147,7 +147,7 @@ describe("地図の小窓", () => {
     expect(header(translate("map.popup.pointHeader"))).toBeNull();
   });
 
-  it("地点の情報を見せない層の点（信号）が先に重なっても名前のある店を題と一覧に出し、名前のある点が無ければ押した所の点を置ける", async () => {
+  it("地点の情報を見せない層の点（信号）が先に重なっても名前のある店を題と一覧に出し、名前のある点が無ければ押した所の点を置け、添える語の無い行は出さない", async () => {
     const { user } = renderHome();
     // 信号は縮尺15から描く層。
     act(() => mapOnScreen().moveTo({ west: 139.71, south: 35.64, east: 139.73, north: 35.66 }, 16));
@@ -166,6 +166,8 @@ describe("地図の小窓", () => {
     clickMap(ELSEWHERE);
     clickMap(ELSEWHERE, [signal, toilet]);
     await waitFor(() => expect(spotButton("destination")).toBeEnabled());
+    // 添える語（別の種類・数・位置）の無い名前の無い点は、上の帯の種類と同じことしか言えないので、空の行を出さない。
+    expect(within(pointPopup()).queryByRole("listitem")).toBeNull();
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
