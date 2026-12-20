@@ -24,7 +24,6 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { useLocation } from "@/hooks/useLocation";
 import { MapDrawingContext } from "@/hooks/useMapOverlayEdge";
 import { useRideConditions } from "@/features/conditions/useRideConditions";
-import { useProfileLayers } from "@/features/route/RouteProfile/useProfileLayers";
 import { rideClock } from "@/features/ride/rideRemaining";
 import { useRideMode } from "@/features/ride/useRideMode";
 import { useRideWayConditions } from "@/features/ride/useRideWayConditions";
@@ -185,9 +184,6 @@ function HomeMap({ open }: { open: boolean }) {
     detailsShown: details !== "closed",
   });
 
-  // 道のりのグラフに重ねるレイヤは、結果のパネルと走行中の図が同時に出ても1つの選択を共有する。
-  const profileLayers = useProfileLayers(mapView.look.roadAvoidance);
-
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);
 
@@ -222,9 +218,7 @@ function HomeMap({ open }: { open: boolean }) {
     navigating,
     route,
     conditions,
-    profileLayers,
     mapTheme: mapView.look.mapTheme,
-    lens: mapView.look.lens,
     details,
     onDetailsClose: () => setDetails("closed"),
     conditionsBody: (
@@ -337,7 +331,6 @@ function HomeMap({ open }: { open: boolean }) {
               riding={riding}
               guidance={guidance}
               mapView={mapView}
-              profileLayers={profileLayers}
               rideArrivalClock={warningRoute?.clock ?? null}
               tapMode={tapMode}
               routeMarksShown={panels.routeMarksShown}

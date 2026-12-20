@@ -87,12 +87,6 @@ describe("走行モード", () => {
     // 何も無い所を押すと、小窓を閉じて選びを外す（走行中も押した物の小窓の決まりは同じ）。
     clickMap(HERE);
     expect(selectedSectionOnMap()).toEqual([]);
-    // グラフに表示する情報は、ページが持つ1つの選択（はじめは標高）を走行中の図にも渡す。
-    await user.click(within(rideProfile()!).getByRole("button", { name: translate("route.profile.layerPicker") }));
-    expect(
-      within(screen.getByRole("dialog")).getByRole("checkbox", { name: translate("route.profile.elevation") }),
-    ).toBeChecked();
-    await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));

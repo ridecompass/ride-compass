@@ -171,7 +171,7 @@ from app.domain.region import (
 from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
 from app.domain.route_search import CANDIDATE_ORDER_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
-from app.domain.cost_axes import LENS_QUANTITY_LABEL, LENS_UNIT
+from app.domain.cost_axes import EFFORT_AXES, LENS_QUANTITY_LABEL, LENS_UNIT
 from app.config import Settings
 from app.domain.cost_preference import COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS, DISABLED_LABEL, STANDARD_COST_FACTOR
 from app.domain.tuning import client_tuning_ids
@@ -542,6 +542,8 @@ def main() -> None:
                 {"key": key, "label": PLACE_MATCH_LEVEL_LABELS[key], "area": key in ADDRESS_AREA_LEVELS}
                 for key in get_args(PlaceMatchLevel)
             ],
+            # 道のりのグラフが標高の図に塗る負荷の軸（坂を上る重力の費目を持つ体力の軸）。
+            "climbAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity"),
         },
     )
     # 気象の値を色へ写す段（domain/weather_display.py）。危険度・雷・竜巻は配信元が

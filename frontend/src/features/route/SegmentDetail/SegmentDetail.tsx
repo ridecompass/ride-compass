@@ -42,8 +42,7 @@ export interface SectionOnMap {
 export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
   const t = useTranslations("route.segment");
   return (
-    // 隣の「情報」（`features/route/RouteProfile/ProfileLayerPicker.tsx: ProfilePickerButton`）と同じ高さと段にそろえ、区間が地図の外に
-    // あるときだけ塗って目立たせる。
+    // 区間が地図の外にあるときだけ塗って目立たせる。
     <Button
       variant={onMap.outside ? "primary" : "float"}
       size="sm"

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
+import { TWO_COST_AXES } from "@/testing/costAxes";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -12,6 +13,8 @@ import {
 /** 道のりのグラフの、なぞって地点を選ぶ図の名前（後ろに今の地点が付く）。 */
 const STARTS_WITH_PROFILE_CHART = new RegExp(`^${translate("route.profile.chart")}`);
 const SHOW_SEGMENT = translate("route.segment.showOnMap");
+/** 負荷の札のうち登坂のもの（名前の先頭が、試しの費用の軸の一覧の登坂の名前）。 */
+const CLIMB_CHIP = new RegExp(`^${TWO_COST_AXES.axes.find((axis) => axis.axis_id === "ascent")!.label}`);
 
 // 生成した「ルートの候補」の、地図とグラフの置き方（パターン4 観点1〜3）。地図で押した区間の小窓は`e2e/segment-popup.spec.ts`が見る。
 
@@ -58,9 +61,9 @@ test("モバイル: 生成したルートを地図へ収めると、「ルート
   expect(onScreen.filter(({ x, y }) => x < 0 || x > MOBILE_VIEWPORT.width || y < 0 || y > sheetTop)).toEqual([]);
 });
 
-// 観点1（収まる）: 標高グラフの図は、結果の板では見出しの「情報」のボタンに隠れず、走行中の図は画面に収まる。
+// 観点1（収まる）: 標高と負荷のグラフの図は、結果の板では負荷の札の行に隠れず、走行中の図は画面に収まる。
 // 「走行開始」は板からはみ出さない。重なりと収まりは実寸でしか決まらない。
-test("モバイル: 標高グラフの図は見出しのボタンに隠れず、走るボタンは板に収まり、走行中の図は画面に収まる", async ({
+test("モバイル: 標高と負荷のグラフの図は札の行に隠れず、走るボタンは板に収まり、走行中の図は画面に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -74,10 +77,10 @@ test("モバイル: 標高グラフの図は見出しのボタンに隠れず、
   // スマホのグラフは、候補の顔の開いた段のカードの下にあり、既定で畳んである。
   await sheet.getByRole("button", { name: STARTS_WITH_PROFILE_CHART }).click();
   const resultGraph = (await sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART }).boundingBox())!;
-  const picker = (await sheet.getByRole("button", { name: translate("route.profile.layerPicker") }).boundingBox())!;
-  // 見出しのボタンは図の上の段にあり、板の右端からはみ出さない。
-  expect(picker.y + picker.height).toBeLessThanOrEqual(resultGraph.y);
-  expect(picker.x + picker.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
+  // 候補の登坂（1分以上）の札。図の上の段にあり、板の右端からはみ出さない。
+  const chip = (await sheet.getByRole("button", { name: CLIMB_CHIP, pressed: true }).boundingBox())!;
+  expect(chip.y + chip.height).toBeLessThanOrEqual(resultGraph.y);
+  expect(chip.x + chip.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
   await ride.click();
   const rideGraph = (await page
