@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { textVariants } from "@/components/ui/Text/Text";
 import { RadioMark, ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { distanceWord } from "@/features/route/RouteOutcome/CandidateCardFigures";
-import type { CandidateSort } from "@/features/route/routeTabLabel";
+import { ordersPerKm, type CandidateSort } from "@/features/route/routeTabLabel";
 import type { RouteCandidate } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
@@ -28,12 +28,18 @@ export function CandidateSortMenu({ sort, onSort, distanceGoalKm, kind }: Candid
   const t = useTranslations("route.outcome.sort");
   const [open, setOpen] = useState(false);
   const nameOf = (key: CandidateSort) => t(key === "distance" ? `distance.${distanceWord(distanceGoalKm)}` : key);
-  const orderWording = routeGenerateConfig.candidate_order_wording[kind === "loop" ? "loop" : "destination"];
+  const perKm = ordersPerKm(kind);
+  const orderWording = routeGenerateConfig.candidate_order_wording[perKm ? "loop" : "destination"];
+  // 1kmあたりで並べている間は、カードの2行目の単位をボタンの名前に添える（何の値かは小窓の説明に書く）。
+  const current =
+    sort === "recommended" && perKm
+      ? t("currentWithUnit", { order: nameOf(sort), unit: t("figure.unit") })
+      : t("current", { order: nameOf(sort) });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="text" size="sm" usage={t("usage")} aria-label={t("label")}>
-          {t("current", { order: nameOf(sort) })} ▾
+          {current} ▾
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-1.5" side="bottom" align="start">

@@ -26,11 +26,7 @@ import {
   candidateMarks,
 } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { CandidateSortMenu } from "@/features/route/RouteOutcome/CandidateSortControl";
-import {
-  MissingTravelDataNotice,
-  RecommendationReason,
-  RideBandNote,
-} from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import WarningText from "@/features/route/WarningText/WarningText";
@@ -190,8 +186,11 @@ export default function RouteOutcome({
                       )}
                       {name}
                     </span>{" "}
-                    {/* 並べ替えるのは生成した候補だけなので、組み合わせたルートの値は強めない。 */}
-                    <CandidateCardFigures route={route} sort={group === "generated" ? sort : "recommended"} />
+                    {/* 並べ替えるのは比べる相手のいる生成した候補だけなので、組み合わせたルートと1本だけの候補は並べ方の値を出さない。 */}
+                    <CandidateCardFigures
+                      route={route}
+                      sort={group === "generated" && results.generated.length > 1 ? sort : null}
+                    />
                   </span>
                 </ChoiceCard>
               </Fragment>
@@ -207,7 +206,7 @@ export default function RouteOutcome({
 }
 
 /**
- * 選んだ候補の詳細: おすすめの理由・推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
+ * 選んだ候補の詳細: 推定の注意・道のりのグラフ・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
  * 区間を出し、地図で押した区間をグラフで選ぶ）。
  */
 function RouteOutcomeDetail({
@@ -232,7 +231,6 @@ function RouteOutcomeDetail({
       key={selectedRoute.id}
       className="flex flex-col gap-2"
     >
-      <RecommendationReason route={selectedRoute} />
       <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
       <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
