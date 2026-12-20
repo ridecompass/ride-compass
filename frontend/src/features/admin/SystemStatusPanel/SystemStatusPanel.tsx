@@ -45,7 +45,7 @@ function VersionCard({
 }) {
   const t = useTranslations("admin.systemStatus");
   return (
-    <div className="flex flex-col gap-0.5 px-2 py-1.5 rounded-sm border border-border bg-surface-2">
+    <div className="flex flex-col gap-0.5 px-2 py-1.5 rounded-sm border border-border bg-surface">
       <span className={SECTION_HEADING_CLASS}>{title}</span>
       {error && <span className="text-danger-text">{t("failed", { message: error })}</span>}
       {version && (
@@ -114,7 +114,10 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
 
         {msm && (
           <div
-            className={cn("flex flex-col gap-1 p-2 rounded-sm border border-border", !msm.healthy && "border-danger")}
+            className={cn(
+              "flex flex-col gap-1 p-2 rounded-sm border border-border bg-surface",
+              !msm.healthy && "border-danger",
+            )}
             data-healthy={msm.healthy ? "true" : "false"}
           >
             <span className={SECTION_HEADING_CLASS}>{t("msm")}</span>

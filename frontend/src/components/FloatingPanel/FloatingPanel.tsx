@@ -119,7 +119,7 @@ export default function FloatingPanel({
           className={cn(
             // 見出しを切ってまで並べず、入らないときはボタンを次の段の右へ回す（見出しの基準の幅は字の幅）。
             "flex flex-shrink-0 flex-wrap items-center gap-1.5 px-2 py-1",
-            children !== undefined && "border-b border-border",
+            children !== undefined && "border-b border-window-border",
           )}
         >
           {/* 取っ手と見出しは離さず1段に置き、見出しが板より長ければ切る。 */}
