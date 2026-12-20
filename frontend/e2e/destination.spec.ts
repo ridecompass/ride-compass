@@ -107,7 +107,7 @@ test("地点の小窓の三角は、明るい画面でも暗い画面でも本�
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-    await expect(spot).toBeVisible();
+    await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
     const colors = await spot.evaluate((popup) => {
       // 三角は、向きの名前（`maplibregl-popup-anchor-<向き>`の先頭の語）の逆の辺の枠で描かれる。
       const anchor = [...popup.classList].find((name) => name.startsWith("maplibregl-popup-anchor-"))!;
