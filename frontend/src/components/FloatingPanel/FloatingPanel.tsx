@@ -108,7 +108,7 @@ export default function FloatingPanel({
     >
       <div
         ref={panelRef}
-        className={cn(cardVariants({ variant: "float" }), "text-caption flex flex-col text-foreground")}
+        className={cn(cardVariants({ variant: "window" }), "text-caption flex flex-col text-foreground")}
         style={{
           width: widthRem === undefined ? "max-content" : `min(${widthRem}rem, ${PANEL_MAX_WIDTH})`,
           maxWidth: PANEL_MAX_WIDTH,

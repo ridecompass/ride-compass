@@ -55,7 +55,7 @@ export default function AccountGate({ children }: { children: (open: boolean) =>
 
 const WELCOME_POINTS = ["loopOrGoal", "roads", "rideMode", "rideLog"] as const;
 
-const CARD_CLASS = cn(cardVariants({ variant: "float" }), "flex w-full max-w-md flex-col gap-3 p-4");
+const CARD_CLASS = cn(cardVariants({ variant: "window" }), "flex w-full max-w-md flex-col gap-3 p-4");
 
 // 自分の状態を読むまでも、アプリの説明と規約へのリンクは出す（ログインしなくても読めるホームページとして、Google のブランドの確認が求める）。
 function Welcome({

@@ -186,14 +186,18 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   保存した地点）は選んでいる行にだけ出す。何の行かは印で分かるなら、呼び名の文字を並べない（読み上げの名前には含める）。
   段は2つまでにする（板の行 → 押して開く小窓か専用の画面）。
 - **地図の上の部品は、地図から浮かせる**: 地図の色に埋もれないよう、細い線か薄い影を付ける（「5-1」のコントラスト）。
-- **部品・地図・知らせは、別の層の色で描く**: 全部を1つの面の色で描かず、どれが押して使う部品で、どれが読む知らせかを色で見分けさせる。
-  - 部品（地図のボタン・地図の上の操作・浮かぶパネル・板）は部品の面（`bg-surface`。浮かせるものは`components/ui/Card/Card.tsx: cardVariants`の`float`か`Button`の`float`）。
+- **部品・地図・窓・知らせは、別の層の色で描く**: 全部を1つの面の色で描かず、どれが押して使う部品で、どれが上に重ねた窓で、どれが読む知らせかを色で見分けさせる。
+  - 部品（地図のボタン・地図の上の操作・板）は部品の面（`bg-surface`。浮かせるものは`components/ui/Card/Card.tsx: cardVariants`の`float`か`Button`の`float`）。
   - 地図は地図の配色のまま、部品と知らせの下に置く。
   - 知らせ（アプリから利用者へ出る文。地図の上の知らせのカード・初回の案内・使い方の説明・走行中の上の帯・地図の読み込みの札・デバッグログの行等）は
     知らせの面（`bg-notice`）と青い帯（`notice-edge`。カードは左、上の帯は下の線）で描き、浮かせるカードは`cardVariants`の`notice`、
     吹き出しは`Popover/Popover.tsx: PopoverContent`の`tone="notice"`を使う。文字の色は部品と同じ名前で読むので、知らせの面はうすい文字も読める明るさ（暗い画面では暗さ）に保つ。
   - 走行中の次に曲がる所（`features/ride/TurnCard/TurnCard.tsx`）は、青の塗りに白い字で部品と見分けられるので知らせの面にしない。
   - 押して開く小窓・(i)から開く短い説明は、利用者が求めて開く部品の中身なので部品の面のまま描く。
+  - 上に重ねる窓（確認の窓・結果を知らせる窓・浮いた板・ログインの窓）は、窓の面（`bg-window`。部品の面より一段沈め、暗い画面では一段明るい）と
+    強い影（`shadow-window`）で描き、`cardVariants`の`window`を使う。窓は操作する場所なので、知らせの青は塗らない。画面いっぱいの窓（`Dialog/Dialog.tsx: ScreenDialogContent`）は
+    重なる部品が無いので部品の面のまま描く。
+  - 失敗の文（窓の中のエラー・地図が描けない案内・コピーの失敗）は、赤みの面と左の赤い帯（`Callout/Callout.tsx`の`danger`）で描き、文字は本文の色で読ませる。
 
 | 決まり | 根拠 |
 |---|---|
@@ -205,7 +209,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | 色は意味のある所だけ | Apple [Color](https://developer.apple.com/design/human-interface-guidelines/color)（同じ色に別の意味を持たせない。色は強調が要る所だけに使う） |
 | 要るものだけを先に出す・段は2つまで | NN/g [Progressive Disclosure](https://www.nngroup.com/articles/progressive-disclosure/)（はじめは大事な少数だけを出し、残りは求められたときに出す。段は2つまで）／Apple [Layout](https://developer.apple.com/design/human-interface-guidelines/layout)（大事なものから並べ、開く・入れ子で最初に見せる量を減らす） |
 | 地図から浮かせる | Apple [Maps](https://developer.apple.com/design/human-interface-guidelines/maps)（地図に埋もれる部品には細い線か薄い影を付ける） |
-| 部品・地図・知らせを別の層の色で描く | 本アプリの決め。知らせが部品と同じ面・枠・影だと、地図のボタンの横に出た知らせがボタンの並びや開いたパネルの1つに見えて読み飛ばされる。青は「色は意味のある所だけ」の青（押せる・選んでいる）と同じ系統にし、色の意味を増やさない |
+| 部品・地図・窓・知らせを別の層の色で描く | Material 3 [Dialogs](https://m3.material.io/components/dialogs/specs)（窓は下の面と違う段の面と影で分け、状態の色を窓の面に塗らない。[実装の値](https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/DialogTokens.kt)）／Carbon [Notification](https://carbondesignsystem.com/components/notification/style/)（知らせは種類ごとの面の色と左の帯。エラーは赤、案内は青）。本アプリの決め: 知らせが部品と同じ面・枠・影だと、地図のボタンの横に出た知らせがボタンの並びや開いたパネルの1つに見えて読み飛ばされる。青は「色は意味のある所だけ」の青（押せる・選んでいる）と同じ系統にし、色の意味を増やさない |
 
 ## 5-1. 押せる所とボタンの形
 
