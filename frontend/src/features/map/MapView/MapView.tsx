@@ -7,10 +7,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type {
   Coordinates,
   LocationSource,
-  PlaceCandidate,
   SpotPlacement,
   SpotState,
-  PointTarget,
   RouteCandidate,
   SectionFacts,
   SelectedRouteSegment,
