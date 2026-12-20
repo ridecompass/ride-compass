@@ -6,53 +6,28 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { RadioMark, ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
+import { distanceWord } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
 
-// 試作: 並べ替えの操作の形の案（並べ替えの操作の形を決める問いの見本）。形が決まったら1つに絞る。
 const SORTS = ["recommended", "duration", "burden", "distance"] as const satisfies readonly CandidateSort[];
 
-/** 試作の形の切り替え（localStorage の`ridecompass:sort-ui-prototype`）。a: カードの上の切り替え、b: カードの上の並びのボタン、c: 見出しの行のボタン。 */
-export function sortUiVariant(): "a" | "b" | "c" {
-  if (typeof window === "undefined") return "a";
-  const value = window.localStorage.getItem("ridecompass:sort-ui-prototype");
-  return value === "b" || value === "c" ? value : "a";
-}
-
-interface CandidateSortControlProps {
+interface CandidateSortMenuProps {
   sort: CandidateSort;
   onSort: (sort: CandidateSort) => void;
+  /** 距離で並べるときの基準（周回で頼んだ距離。null なら短い順）。 */
+  distanceGoalKm: number | null;
 }
 
-/** 案a: カードの上に、4つの並べ方を横に並べた切り替え。 */
-export function CandidateSortToggle({ sort, onSort }: CandidateSortControlProps) {
-  const t = useTranslations("route.outcome.sort");
-  return (
-    <ToggleGroup
-      variant="compact"
-      value={sort}
-      onValueChange={(value) => onSort(value as CandidateSort)}
-      aria-label={t("label")}
-      usage={t("usage")}
-      className="self-start"
-    >
-      {SORTS.map((key) => (
-        <ToggleGroupItem key={key} value={key}>
-          {t(key)}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
-/** 案b・c: 今の並べ方を書いたボタンを押すと、4つの並べ方の小窓が開く。 */
-export function CandidateSortMenu({ sort, onSort }: CandidateSortControlProps) {
+/** 生成した候補の並べ方。今の並べ方を書いたボタンを押すと、並べ方を選ぶ小さな一覧が開く。 */
+export function CandidateSortMenu({ sort, onSort, distanceGoalKm }: CandidateSortMenuProps) {
   const t = useTranslations("route.outcome.sort");
   const [open, setOpen] = useState(false);
+  const nameOf = (key: CandidateSort) => t(key === "distance" ? `distance.${distanceWord(distanceGoalKm)}` : key);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="text" size="sm" usage={t("usage")} aria-label={t("label")}>
-          {t("current", { order: t(sort) })} ▾
+          {t("current", { order: nameOf(sort) })} ▾
         </Button>
       </PopoverTrigger>
       <PopoverContent className="min-w-44 p-1.5" side="bottom" align="start">
@@ -69,7 +44,7 @@ export function CandidateSortMenu({ sort, onSort }: CandidateSortControlProps) {
           {SORTS.map((key) => (
             <ToggleGroupItem key={key} value={key}>
               <RadioMark />
-              {t(key)}
+              {nameOf(key)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

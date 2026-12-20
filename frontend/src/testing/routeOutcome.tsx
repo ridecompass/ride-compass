@@ -26,7 +26,10 @@ export const SLOW = route("slow", { distance_km: 20, estimated_duration_seconds:
 
 export function resultsOf(
   state: Partial<
-    Pick<RouteResults, "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment">
+    Pick<
+      RouteResults,
+      "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment" | "sort" | "distanceGoalKm"
+    >
   > = {},
 ): RouteResults {
   const generated = state.generated ?? [];
@@ -35,15 +38,18 @@ export function resultsOf(
   const selectedRouteId = state.selectedRouteId ?? null;
   const selectedCandidate = routes.find((candidate) => candidate.id === selectedRouteId) ?? null;
   const edit = edits.find((item) => item.route.id === selectedRouteId);
-  const entries = routeListEntries(generated, edits);
+  const sort = state.sort ?? "recommended";
+  const distanceGoalKm = state.distanceGoalKm ?? null;
+  const entries = routeListEntries(generated, edits, sort, distanceGoalKm);
   return {
     routes,
     hasRoutes: routes.length > 0,
     generated,
     edits,
     entries,
-    sort: "recommended",
+    sort,
     setSort: vi.fn(),
+    distanceGoalKm,
     nameOf: (routeId) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,

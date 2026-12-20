@@ -6,7 +6,6 @@ import { Fragment, useLayoutEffect, useRef } from "react";
 import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
-import { FastestRouteIcon } from "@/components/ui/icons/lucideIcons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -20,12 +19,13 @@ import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import type { ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
-import { bestCardValues, CandidateCardFigures } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import {
-  CandidateSortMenu,
-  CandidateSortToggle,
-  sortUiVariant,
-} from "@/features/route/RouteOutcome/CandidateSortControl";
+  CandidateCardFigures,
+  CandidateMarkLegend,
+  CandidateMarks,
+  candidateMarks,
+} from "@/features/route/RouteOutcome/CandidateCardFigures";
+import { CandidateSortMenu } from "@/features/route/RouteOutcome/CandidateSortControl";
 import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteSplicePanel from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
@@ -116,9 +116,10 @@ export default function RouteOutcome({
     );
   }
 
-  // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間・距離・負荷を持ち、開かずに見比べられる。カードの下に
+  // 候補のカードの1段で、カードを押すと候補を選ぶ。カードは所要時間と並べ方に合わせた値・印を持ち、開かずに見比べられる。カードの下に
   // 選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
-  const best = bestCardValues(routes);
+  const { distanceGoalKm } = results;
+  const marksOf = candidateMarks(results.generated, distanceGoalKm);
   const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
@@ -139,30 +140,21 @@ export default function RouteOutcome({
         )}
       </SheetOpenContent>
       <div className="flex flex-col gap-2">
+        {/* 比べる相手がいる間だけ、並べ方のボタンと印の凡例を1行に置く。 */}
+        {results.generated.length > 1 && (
+          <div className="-mb-2 flex items-center justify-between gap-2">
+            <CandidateSortMenu sort={results.sort} onSort={results.setSort} distanceGoalKm={distanceGoalKm} />
+            <CandidateMarkLegend distanceGoalKm={distanceGoalKm} />
+          </div>
+        )}
         {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
             板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-        {results.generated.length > 1 &&
-          (sortUiVariant() === "a" ? (
-            <CandidateSortToggle sort={results.sort} onSort={results.setSort} />
-          ) : sortUiVariant() === "b" ? (
-            <div className="-my-1 flex">
-              <CandidateSortMenu sort={results.sort} onSort={results.setSort} />
-            </div>
-          ) : null)}
         <ChoiceCards ref={listRef} aria-label={t("outcome.list")}>
           {entries.map(({ route, group, name }, index) => {
-            // 名前の列の印（意味は辞書の`route.outcome.group`が、指を置いたときの吹き出しと読み上げの名前に持つ）。最速は backend が付けた
-            // `is_fastest`で決める。
-            const markKind =
-              group === "spliced"
-                ? ({ Icon: RouteSpliceIcon, kind: "spliced" } as const)
-                : route.is_fastest
-                  ? ({ Icon: FastestRouteIcon, kind: "fastest" } as const)
-                  : null;
-            const mark = markKind && { Icon: markKind.Icon, meaning: t(`outcome.group.${markKind.kind}`) };
+            // 組み合わせたルートは名前の前の印で示す（意味は指を置いたときの吹き出しと読み上げの名前に持つ）。
+            const splicedMeaning = group === "spliced" ? t("outcome.group.spliced") : null;
             const selected = route.id === selectedRoute?.id;
-            // おすすめの1番（backend が返した並びの先頭）に、比べる相手があれば札を付ける。並べ替えても札は同じ候補に残る。
-            const recommended = route.id === results.generated[0]?.id && results.generated.length > 1;
+            const marks = marksOf.get(route.id) ?? [];
             return (
               <Fragment key={route.id}>
                 {index > 0 && group !== entries[index - 1].group && <ChoiceCardsDivider />}
@@ -177,23 +169,19 @@ export default function RouteOutcome({
                     results.focusRoute();
                   }}
                   bandColor={penaltyColor(route)}
+                  marks={marks.length > 0 && <CandidateMarks marks={marks} distanceGoalKm={distanceGoalKm} />}
                 >
-                  {/* 1段目の左に名前、右に所要時間、2段目に距離と負荷を置き、名前の右の空きを詰める。 */}
-                  <span className="grid grid-cols-[auto_auto] items-baseline gap-x-2 whitespace-nowrap">
+                  {/* 1段目の左に名前、右に所要時間、2段目に並べ方に合わせた値を置き、名前の右の空きを詰める。 */}
+                  <span className="grid grid-cols-[auto_auto] items-baseline gap-x-1.5 whitespace-nowrap">
                     <span className="text-caption inline-flex items-center gap-1 font-normal">
-                      {recommended && (
-                        <span className="rounded-xs bg-best-soft px-1 font-bold text-foreground">
-                          {t("outcome.recommended")}
-                        </span>
-                      )}
-                      {mark && (
-                        <span role="img" aria-label={mark.meaning} title={mark.meaning} className="inline-flex">
-                          <mark.Icon />
+                      {splicedMeaning && (
+                        <span role="img" aria-label={splicedMeaning} title={splicedMeaning} className="inline-flex">
+                          <RouteSpliceIcon />
                         </span>
                       )}
                       {name}
                     </span>{" "}
-                    <CandidateCardFigures route={route} best={best} />
+                    <CandidateCardFigures route={route} sort={results.sort} />
                   </span>
                 </ChoiceCard>
               </Fragment>

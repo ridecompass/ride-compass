@@ -40,8 +40,8 @@ export interface RouteGenerationInputs {
   assumedSpeedKmh: number;
   /** 候補が並んでいるか（「条件が変わった」は比べる候補があるときだけ出す）。 */
   hasRoutes: boolean;
-  /** 生成の結果（backendの並び＝先頭が最も良い候補）。候補0件は、前の候補が無いときだけ呼ぶ。 */
-  onGenerated: (routes: RouteCandidate[]) => void;
+  /** 生成の結果（backendの並び＝先頭が最も良い候補）と、生成に使った距離の目標。候補0件は、前の候補が無いときだけ呼ぶ。 */
+  onGenerated: (routes: RouteCandidate[], requestedKm: number | null) => void;
   /** 押した「生成」の結果（候補・候補0件・失敗）。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
@@ -148,8 +148,8 @@ export function useRouteGeneration({
         if (corrected) {
           conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
         }
-        // 並びはbackendの費用の順のまま（先頭が最も良い候補。一覧は最速の印の1本を基準として別に先頭へ置く）。
-        onGenerated(candidates);
+        // 並びはbackendのおすすめの順のまま（先頭が最も良い候補）。
+        onGenerated(candidates, used.distance_km);
         // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
         const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
         setGeneratedConditions({
