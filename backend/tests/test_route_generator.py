@@ -85,11 +85,12 @@ class FakeEngine:
     """`RoadGraphEngine`の代役（層の境目）。`routes`は評価の答え（経路の鍵 → 候補）。終点は、`closes`を渡さなければ
     目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。`pair_stages`は中継点2つの
     周回の段の答えを順に並べたもので、出し切ったあとは組の無い出し切った段を返す。段の組のうち1kmあたりの費用が打ち切りの値を
-    超えるものは返さない（本物は見込みで打ち切る）。組み立てた1kmあたりの費用は、評価の答えの1kmあたりの費用。"""
+    超えるものは返さない（本物は見込みで打ち切る）。組み立てた1kmあたりの費用は、評価の答えの1kmあたりの費用。`shortened`は中継点の前後を
+    探し直したあとの距離（経路の鍵 → km）で、無い鍵の周回は探し直しても変わらない。"""
 
     def __init__(self, *, routes=None, context=..., prepare_error=None, turnarounds=(), similar=(),
                  fixed_error=None, via=(), fastest=None, build_error=None, drop_evaluated=False, closes=None,
-                 pair_stages=None):
+                 pair_stages=None, shortened=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
         self.routes = routes or {}
         self.context = SimpleNamespace(evaluate_steps_ms={}, trace_steps_ms={}) if context is ... else context
@@ -103,6 +104,7 @@ class FakeEngine:
         self.drop_evaluated = drop_evaluated
         self.closes = closes
         self.pair_stages = None if pair_stages is None else iter(pair_stages)
+        self.shortened = shortened or {}
 
     @_as_engine
     async def prepare(self, origin, points, radius_km, now, *, covering_edge_ids):
@@ -147,6 +149,11 @@ class FakeEngine:
         if isinstance(turnaround.data, Exception):
             raise turnaround.data
         return list(turnaround.data)
+
+    @_as_engine
+    async def shortcut_relays(self, context, fixed, turnaround, loop):
+        key = loop.data[0]
+        return dataclasses.replace(loop, distance_km=self.shortened[key]) if key in self.shortened else loop
 
     @_as_engine
     def is_loop_too_similar(self, context, fixed, candidate, accepted):
@@ -363,13 +370,33 @@ async def test_loops_drop_a_route_too_similar_to_one_already_accepted():
     ],
 )
 async def test_loops_that_all_fall_out_say_why(outcomes, reason, caplog):
-    generator = RouteGenerator(FakeEngine(turnarounds=[_turnaround(o) for o in outcomes]))
+    generator = RouteGenerator(FakeEngine(turnarounds=[_turnaround(o) for o in outcomes],
+                                          routes={k: _candidate(k) for k in "xy"}))
 
     with caplog.at_level(logging.WARNING, logger=route_generator.logger.name):
         assert (result := await _loops(generator)).candidates == []
 
     assert result.no_candidates_reason == reason + RETRY
     assert _warned(caplog)
+
+
+async def test_the_distance_is_judged_on_the_loop_after_its_relays_are_shortcut():
+    """目標を超えて組み立てた周回も、中継点の前後を探し直して目標±許容へ縮めば候補になり、縮まなければ外れる。
+    組み立てた長さで判定すると、探し直せば目標に入る周回を捨てる。"""
+    engine = FakeEngine(turnarounds=[_turnaround(_route(k, distance_km=11.5)) for k in ("shrinks", "stays")],
+                        shortened={"shrinks": 10.5}, routes={k: _candidate(k) for k in ("shrinks", "stays")})
+
+    assert _keys((await _loops(engine)).candidates) == ["shrinks"]
+
+
+async def test_a_loop_shortcut_out_of_the_distance_gives_way_to_the_next_relay():
+    """探し直して目標の下限を割った周回は外れ、費用の順で次の中継点の周回が空きを埋めて、頼んだ数をそろえる。"""
+    penalties = {"single-cheap": 10.0, "pair": 20.0, "single-dear": 30.0}
+    engine = FakeEngine(turnarounds=[_turnaround(_route(k)) for k in ("single-cheap", "single-dear")],
+                        pair_stages=_pairs((["pair"], True)), shortened={"single-cheap": 8.0},
+                        routes={k: _candidate(k, p) for k, p in penalties.items()})
+
+    assert _keys((await _loops(engine, max_routes=2)).candidates) == ["pair", "single-dear"]
 
 
 def _pairs(*stages: tuple[list[str], bool]) -> list[PairStage]:
