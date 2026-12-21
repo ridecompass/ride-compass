@@ -321,7 +321,7 @@ describe("走行モード", () => {
     }
   });
 
-  it("位置情報を断られて走行モードを止めた知らせは、時間では消えず×で閉じ、走行モードを始め直すと閉じる", async () => {
+  it("位置情報を断られて走行モードを止めた知らせは、時間では消えず×で閉じ、走行モードを始め直すと閉じる。止めたあとは、断られる前に届いた位置に現在地の点を残す", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -330,9 +330,13 @@ describe("走行モード", () => {
     const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
 
     await user.click(rideButton());
+    geolocation.deliver(RIDDEN_MIDDLE);
     geolocation.fail(1);
     expect(rideButton()).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(marksAt(RIDDEN_MIDDLE).map(({ element }) => element.getAttribute("aria-label"))).toEqual([
+      translate("common.here"),
+    ]);
     await user.click(rideButton());
     expect(screen.queryByRole("alert")).toBeNull();
 

@@ -152,12 +152,13 @@ export function useRideMode(
       stopWatching();
       setStatus(next);
       setFix(null);
-      left.current?.(fix?.position ?? null);
+      // 位置を受ける口は始めたときの手続きを持つので、最後に受けた位置は参照から読む。
+      left.current?.(published.current?.position ?? null);
       motion.current = null;
       travelReading.current = null;
       published.current = null;
     },
-    [stopWatching, fix],
+    [stopWatching],
   );
 
   // 次に始めるときは北を上・地図の最初の倍率・ロックしない状態から始める。
