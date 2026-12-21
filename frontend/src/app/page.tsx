@@ -28,7 +28,7 @@ import { useRideConditions } from "@/features/conditions/useRideConditions";
 import { rideClock } from "@/features/ride/rideRemaining";
 import { useRideMode } from "@/features/ride/useRideMode";
 import { useRideWayConditions } from "@/features/ride/useRideWayConditions";
-import type { MapCamera } from "@/features/map/MapView/mapCamera";
+import type { CameraRequest } from "@/features/map/MapView/mapCamera";
 import { useMapView } from "@/features/map/view/useMapView";
 import { useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
 import HomeHeader from "./HomeHeader";
@@ -52,8 +52,8 @@ export default function Home() {
 function HomeMap({ open }: { open: boolean }) {
   countRideMetric("pageRenders");
   const clientConfig = useClientConfig();
-  // 地図を寄せる口（地図が入れる）。寄せるのは操作の手続きだけ（地点を置いた・候補を出した・押した・現在地が取れた等）。
-  const camera = useRef<MapCamera>(null);
+  // 地図を寄せる頼み。置くのは操作の手続きだけ（地点を置いた・候補を出した・押した・現在地が取れた等）。
+  const [cameraRequest, showOnMap] = useState<CameraRequest | null>(null);
   // 走行モード（現在地を追い続けて地図を動かす）。走りとしてありえる速さの上限は、走行モデルの下りの最高速度。
   // 案内を終えた走りは、聞かず・知らせずに走行ログへ送る。
   // 走り出す・止めると、画面の枠（`panels`）が走りの間の顔へ・走る前の顔へ移る（知らせは操作のあとに届くので、枠はまだ作っていなくてよい）。
@@ -71,7 +71,7 @@ function HomeMap({ open }: { open: boolean }) {
   // 走行モードの間は、地図と予定ルートのプロファイルに集中する配置にする（地図の上の操作を出さず、パネルは帯の「ルート」で開く）。
   const navigating = riding.status !== "off";
   const ridePosition = riding.map?.position ?? null;
-  const place = useLocation(ridePosition, open, (point) => camera.current?.showPoint(point));
+  const place = useLocation(ridePosition, open, (point) => showOnMap({ kind: "point", point }));
   const { location, originLocated, setManualLocation, resetOriginToCurrent } = place;
   const originManual = place.locationSource === "manual";
 
@@ -80,7 +80,7 @@ function HomeMap({ open }: { open: boolean }) {
   const conditions = useGenerationConditions({
     onOriginPlace: (point) => {
       setManualLocation(point);
-      camera.current?.showPoint(point);
+      showOnMap({ kind: "point", point });
     },
   });
   // 出発地が、探して置いたときの位置のままなら、その候補（名前を出す）。
@@ -106,10 +106,10 @@ function HomeMap({ open }: { open: boolean }) {
     told: {
       // 区間の選びが替わったら、前の選びで開いた地図の小窓を閉じる。
       onSegmentChange: () => panels.openPopup(null),
-      onShowRoute: (path, fill) => camera.current?.showRoute(path, fill),
-      onShowSegment: () => camera.current?.showSection(),
+      onShowRoute: (path, fill) => showOnMap({ kind: "route", path, fill }),
+      onShowSegment: () => showOnMap({ kind: "section" }),
     },
-    onShowStretches: () => camera.current?.showSplice(),
+    onShowStretches: () => showOnMap({ kind: "splice" }),
     onOriginMissing: askOrigin,
   });
   const { results } = route;
@@ -147,7 +147,7 @@ function HomeMap({ open }: { open: boolean }) {
     if (role === "destination" && conditions.loop) conditions.switchShape(false);
     conditions.placePoint(role, at, spot, waypointIndex);
     // 出発地は、置いた知らせ（`onOriginPlace`）が見せる。
-    if (role !== "origin") camera.current?.showPoint(at);
+    if (role !== "origin") showOnMap({ kind: "point", point: at });
     showConditions();
   }
   // 探した・保存した地点を、地点の一覧の行`target`に置く。
@@ -199,7 +199,7 @@ function HomeMap({ open }: { open: boolean }) {
     onOpenRoadSettings: () => showRoads(() => panels.showRouteSettings("open")),
     roadsOnMap: panels.roadsOnMap,
     onRoadsOnMapChange: (on) => panels.pressRoadsOnMap(on),
-    onZoomTo: (zoom) => camera.current?.zoomTo(zoom),
+    onZoomTo: (zoom) => showOnMap({ kind: "zoom", zoom }),
   });
 
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
@@ -343,7 +343,7 @@ function HomeMap({ open }: { open: boolean }) {
               tapMode={tapMode}
               routeMarksShown={panels.routeMarksShown}
               panels={panels}
-              camera={camera}
+              camera={{ request: cameraRequest, show: showOnMap }}
               isMobile={isMobile}
               sheetExpanded={sheetExpanded}
               // スマホで候補の板を出している間は開いた段にし、押した区間を道のりのグラフで選んだ形で見せる。ほかの顔・板を出していない

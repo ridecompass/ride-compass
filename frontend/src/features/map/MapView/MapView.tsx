@@ -1,17 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -35,7 +24,7 @@ import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
 import MapNavigationControl from "@/features/map/MapNavigationControl/MapNavigationControl";
 import MapLoadStatus from "@/features/map/MapView/MapLoadStatus";
-import { fitPaths, type MapCamera, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
+import { type CameraRequest, fitPaths, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
@@ -118,8 +107,8 @@ interface MapViewProps {
   roadSection: RoadSectionView;
   /** 押した所の辺りを引いて描く（ページが描く）。 */
   spotArea: SpotAreaView;
-  /** 地図を寄せる口を受ける参照（操作の手続きが呼ぶ）。 */
-  cameraRef: Ref<MapCamera>;
+  /** 寄せの頼み（替わるたびに1回寄せる）。無ければnull。 */
+  cameraRequest: CameraRequest | null;
   /** 走っていない間に点を出す現在地。出さなければnull（出発地のピンが現在地にあるとき等）。 */
   here: Coordinates | null;
   /** 走行モードの間だけ値がある。現在地の点を出し、追っている間は地図を現在地へ動かし続ける。 */
@@ -236,7 +225,7 @@ export default function MapView({
   onDestinationMove,
   onRouteSelect,
   segmentDetail,
-  cameraRef,
+  cameraRequest,
   here,
   ride,
   travelledKm,
@@ -369,8 +358,7 @@ export default function MapView({
     spliceStretches,
   };
   const latest = useRef(latestProps);
-  // 寄せる口は描き切った直後（下の`useLayoutEffect`）に読むので、それより前の同じ時に書き写す。
-  useLayoutEffect(() => {
+  useEffect(() => {
     latest.current = latestProps;
   });
 
@@ -467,49 +455,38 @@ export default function MapView({
     locked: tapsLocked,
   });
 
-  // 操作の手続きが呼ぶ寄せる口。寄せるのは、命じた操作の更新を描き切ってから（同じ操作のあとの更新が板・窓・帯を替え、避ける覆いと
-  // 寄せる先が替わる）。命令は列に積み、地図を描き直す更新を1つ頼む。同じ手続きの中の更新は React が1回にまとめて描くので、
-  // 描き切った後（下の`useLayoutEffect`）に列を寄せ切る。いまの値は`latest`から読む。
-  const pendingMoves = useRef<((map: MapLibreMap) => void)[]>([]);
-  const [moveRequests, requestMove] = useReducer((count: number) => count + 1, 0);
-  useLayoutEffect(() => {
-    const moves = pendingMoves.current.splice(0);
+  // 寄せの頼みが替わったら、その操作の更新を描いたあとで1回寄せる（同じ操作のあとの更新が替えた板・窓・帯の覆いで測る）。
+  useEffect(() => {
     const map = mapRef.current;
-    if (map) for (const move of moves) move(map);
-  }, [moveRequests]);
-  useImperativeHandle(cameraRef, () => {
-    const afterOperation = (move: (map: MapLibreMap) => void) => {
-      pendingMoves.current.push(move);
-      requestMove();
-    };
-    return {
-      showPoint: (point, evenIfVisible = false) => afterOperation((map) => revealPoint(map, point, evenIfVisible)),
-      showRoute: (path, fill) =>
-        afterOperation((map) => {
-          if (latest.current.ride?.following) return;
-          if (fill) fitPaths(map, [path]);
-          else revealPath(map, path);
-        }),
-      showSection: () =>
-        afterOperation(() => {
-          const path = latest.current.selectedSectionPath;
-          if (path !== null) focus(path);
-        }),
-      showSplice: () =>
-        afterOperation((map) => {
-          const stretches = latest.current.spliceStretches;
-          if (stretches.length === 0) return;
-          // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
-          const focused = stretches.filter((stretch) => stretch.focused);
-          fitPaths(
-            map,
-            (focused.length > 0 ? focused : stretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
-            mapDisplay.route.spliceFitMaxZoom,
-          );
-        }),
-      zoomTo: (zoom) => afterOperation((map) => map.easeTo({ zoom })),
-    };
-  }, [focus]);
+    if (!map || cameraRequest === null) return;
+    const { ride: rideNow, selectedSectionPath: sectionPath, spliceStretches: stretches } = latest.current;
+    switch (cameraRequest.kind) {
+      case "point":
+        revealPoint(map, cameraRequest.point, cameraRequest.evenIfVisible);
+        return;
+      case "route":
+        if (rideNow?.following) return;
+        if (cameraRequest.fill) fitPaths(map, [cameraRequest.path]);
+        else revealPath(map, cameraRequest.path);
+        return;
+      case "section":
+        if (sectionPath !== null) focus(sectionPath);
+        return;
+      case "splice": {
+        if (stretches.length === 0) return;
+        // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
+        const focused = stretches.filter((stretch) => stretch.focused);
+        fitPaths(
+          map,
+          (focused.length > 0 ? focused : stretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
+          mapDisplay.route.spliceFitMaxZoom,
+        );
+        return;
+      }
+      case "zoom":
+        map.easeTo({ zoom: cameraRequest.zoom });
+    }
+  }, [cameraRequest, focus]);
 
   const basemapTheme = look.mapTheme;
   // 地図に載るもの（面・道路の線・レンズ・点・気象・ルート）は、1つの scene として

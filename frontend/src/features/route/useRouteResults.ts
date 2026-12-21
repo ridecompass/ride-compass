@@ -19,7 +19,7 @@ export interface EditedRoute {
   number: number;
 }
 
-/** 結果の操作が知らせること。地図を寄せるのは呼ぶ側（地図の寄せる口）で、ここは操作の中で知らせるだけ。 */
+/** 結果の操作が知らせること。地図を寄せるのは呼ぶ側で、ここは操作の中で知らせるだけ。 */
 export interface RouteResultsEvents {
   /** 選んだ区間が替わった。 */
   onSegmentChange: () => void;
