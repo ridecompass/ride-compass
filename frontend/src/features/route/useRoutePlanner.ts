@@ -7,7 +7,7 @@ import {
   type RouteGenerationInputs,
   type RouteOutcomeKind,
 } from "@/features/route/useRouteGeneration";
-import { useRouteResults } from "@/features/route/useRouteResults";
+import { useRouteResults, type RouteResultsEvents } from "@/features/route/useRouteResults";
 import { useSpliceSession } from "@/features/route/useSpliceSession";
 
 /** 生成の入力のうち、ページから渡すもの（候補の有無と生成の結果の受け取り先は結果の側がつなぐ）。 */
@@ -17,8 +17,10 @@ interface RoutePlannerInputs extends Pick<
 > {
   /** 生成の結果か、乗り換えで作った経路が出た。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
-  /** 選んだ区間が替わった（`features/route/useRouteResults.ts: useRouteResults`の`selectSegment`）。 */
-  onSegmentChange?: () => void;
+  /** 結果の操作が知らせること（選んだ区間が替わった・地図に収める・見せる）。 */
+  told: RouteResultsEvents;
+  /** 乗り換え先の帯を始めた・選んだ・入れ替えた・戻したときに、描いた帯へ地図を寄せる。 */
+  onShowStretches: () => void;
 }
 
 /**
@@ -26,8 +28,8 @@ interface RoutePlannerInputs extends Pick<
  * つなぐ。生成と乗り換えが作った候補を結果へ入れ、全消去は結果と生成の両方を消す（乗り換えの編集は生成に結びつくので
  * 一緒に終わる）。乗り換えで作り始めると、直前の生成の失敗の文言を残さない。
  */
-export function useRoutePlanner({ onOutcome, onSegmentChange, ...generationInputs }: RoutePlannerInputs) {
-  const results = useRouteResults(onSegmentChange);
+export function useRoutePlanner({ onOutcome, told, onShowStretches, ...generationInputs }: RoutePlannerInputs) {
+  const results = useRouteResults(told);
   const { replaceWithGenerated, addEdit, selectReused, clear: clearResults } = results;
 
   const generation = useRouteGeneration({
@@ -44,9 +46,10 @@ export function useRoutePlanner({ onOutcome, onSegmentChange, ...generationInput
     hasSelectedRoute: results.selectedCandidate !== null,
     onApplied: (applied) => {
       if ("created" in applied) addEdit(applied.created, applied.originId);
-      else selectReused(applied.existingRouteId);
+      else selectReused(applied.existingRoute);
       onOutcome("fresh");
     },
+    onShowStretches,
   });
 
   /** 生成したルート（候補・選択・作った条件・案内）を消す。地点のピンは消さない。 */

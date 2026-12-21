@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type Ref } from "react";
+import type { Ref } from "react";
 
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel, { type OnMapToggle } from "@/features/route/RouteSettingsPanel/HardFilterPanel";
@@ -45,16 +45,12 @@ export function DetailsGroups({
 interface RouteDetailsFormProps {
   conditions: GenerationConditionsState;
   roadsOnMap: OnMapToggle;
-  /** 「道路」を見せるよう求めた回数（0なら求めていない）。描いたときと増えたときに、道路の見出しへフォーカスを移して見せる。 */
-  roadsAsks: number;
+  /** 道路の見出し（呼ぶ側が、「道路」を見せる手続きでフォーカスを移す）。 */
+  roadsHeadingRef: Ref<HTMLHeadingElement>;
 }
 
 /** 詳細設定の中身を、生成の条件につないで描く。 */
-export default function RouteDetailsForm({ conditions, roadsOnMap, roadsAsks }: RouteDetailsFormProps) {
-  const roadsHeadingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (roadsAsks > 0) roadsHeadingRef.current?.focus();
-  }, [roadsAsks]);
+export default function RouteDetailsForm({ conditions, roadsOnMap, roadsHeadingRef }: RouteDetailsFormProps) {
   return (
     <DetailsGroups
       costPreference={conditions.costPreference}

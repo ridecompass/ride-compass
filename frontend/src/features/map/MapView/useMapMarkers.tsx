@@ -9,8 +9,6 @@ import type { Coordinates, LocationSource, PinRole } from "@/types/route";
 import { originMarkColor, PIN_MARK_BACKGROUND, PinMark, pinMarkName } from "@/components/PinMark/PinMark";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 
-import { revealPoint } from "./mapCamera";
-
 // 地点のピンの器: 白い丸（`PIN_MARK_BACKGROUND`）。出発地・経由地・目的地で同じ形にし、中の記号（PinMark）をReactでportalして
 // 描く。左右対称なので、アンカーは地点＝中心（"center"）。影はどの配色の上でも輪郭が消えないため、touch-action:noneは指の起点が
 // ピンに乗ってもパンとして確定させるため。
@@ -115,9 +113,6 @@ export function useMapMarkers(
     latest.current.onPinPress(at);
     return true;
   };
-  // 出発地点をドラッグで動かした直後の1回だけ、位置の更新でカメラを動かさない（重ねた部品の下へ置いても、指で置いた所から動かさない）。
-  const skipNextRevealRef = useRef(false);
-
   // 地図を片付けたら、印は破棄した地図に付いたままなので捨てる（Strict Modeの二重マウントで、残った印が新しい地図に付かない）。
   useEffect(
     () => () => {
@@ -129,18 +124,12 @@ export function useMapMarkers(
     [],
   );
 
-  // 位置が変わったら地図と出発地点の印を更新する。印をドラッグで動かした先は「地点を置く」へ渡す。
+  // 位置が変わったら出発地点の印を動かす（地図は動かさない。寄せるのは位置を決めた手続き）。印をドラッグで動かした先は「地点を置く」へ渡す。
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
     const applyLocation = () => {
-      if (skipNextRevealRef.current) {
-        skipNextRevealRef.current = false;
-      } else {
-        revealPoint(map, location);
-      }
-
       if (markerRef.current && appliedMarkerSourceRef.current === locationSource) {
         markerRef.current.setLngLat([location.longitude, location.latitude]);
       } else {
@@ -149,10 +138,7 @@ export function useMapMarkers(
         const element = createPinElement("origin");
         setOriginMark({ element, color });
         markerRef.current = addPointMarker(map, location, element, latest.current.pinState, {
-          onMove: (coordinates) => {
-            skipNextRevealRef.current = true;
-            latest.current.onOriginMove(coordinates);
-          },
+          onMove: (coordinates) => latest.current.onOriginMove(coordinates),
           onPress: pressPoint,
         });
         appliedMarkerSourceRef.current = locationSource;

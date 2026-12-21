@@ -13,8 +13,8 @@
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
@@ -43,7 +43,9 @@ import {
   pointRowName,
 } from "@/testing/homePage";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
+import { pointTitle } from "@/features/route/pointNames";
 import { installGeolocation } from "@/testing/geolocation";
+import { StandInMap } from "@/testing/maplibreStandIn/map";
 import { makeGenerationConditions, makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
 import { answerZoomConfirm, ZOOM_TO_SHOW } from "@/testing/zoomToShow";
@@ -233,8 +235,16 @@ describe("地図で扱えること", () => {
 });
 
 describe("ルートを収める", () => {
-  it("生成すると選んでいる先頭の1本を、候補のカード（今選んでいるカードも）を押すとその1本を、今より寄ることも含めて見えている所いっぱいに収め、地図の候補の線を押して選んだときは収め直さない", async () => {
+  it("生成すると選んでいる先頭の1本を、候補のカード（今選んでいるカードも）を押すとその1本を、今より寄ることも含めて見えている所いっぱいに収め、地図の候補の線を押して選んだときは収め直さない。収めるのは、候補を出した画面を描いてから（板や窓が覆う所を、描いたあとの大きさで避ける）", async () => {
     const { user } = renderHome();
+    // 収めた時点で、候補の一覧が描かれていたか。
+    const listedAtFit: boolean[] = [];
+    const fitBounds = StandInMap.prototype.fitBounds;
+    const spy = vi.spyOn(StandInMap.prototype, "fitBounds").mockImplementation(function (this: StandInMap, ...args) {
+      listedAtFit.push(screen.queryByRole("list", { name: translate("route.outcome.list") }) !== null);
+      return fitBounds.apply(this, args);
+    });
+    onTestFinished(() => spy.mockRestore());
     act(() => mapOnScreen().moveTo(FAR_VIEW, 12));
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
@@ -248,6 +258,7 @@ describe("ルートを収める", () => {
         ],
       }),
     );
+    expect(listedAtFit).toEqual([true]);
 
     await user.click(candidateCards()[1]);
     expect(mapOnScreen().fits().at(-1)).toEqual({
@@ -279,7 +290,7 @@ describe("ルートを収める", () => {
 });
 
 describe("地点を見せる", () => {
-  it("「現在地に移動」は、現在地が見えている所の中にあっても倍率を変えずに真ん中へ動かし、地図で置いた地点は見えていれば動かさない", async () => {
+  it("「現在地に移動」は、現在地が見えている所の中にあっても倍率を変えずに真ん中へ動かし、地図で置いた地点は見えていれば動かさない。「出発地を現在地に戻す」は、見えている所の外の現在地へ寄せる", async () => {
     installGeolocation(HERE);
     const { user } = renderHome();
 
@@ -291,6 +302,34 @@ describe("地点を見せる", () => {
     await placeOnMap(user, ELSEWHERE, "origin");
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
     expect(mapOnScreen().eases()).toHaveLength(1);
+
+    act(() => mapOnScreen().moveTo({ west: 140.0, south: 36.0, east: 140.1, north: 36.1 }, 12));
+    await user.click(screen.getByRole("button", { name: translate("route.pointList.resetOrigin") }));
+    await waitFor(() => expect(mapOnScreen().eases()).toHaveLength(2));
+    expect(mapOnScreen().eases()[1]).toEqual({ center: [HERE.longitude, HERE.latitude] });
+  });
+
+  it("地点の一覧で経由地を先頭へ動かして出発地にすると、見えている所の外にあればそこへ寄せる", async () => {
+    installGeolocation(HERE);
+    const { user } = renderHome();
+    await placeOnMap(user, ELSEWHERE, "waypoint");
+    act(() => mapOnScreen().moveTo({ west: 140.0, south: 36.0, east: 140.1, north: 36.1 }, 12));
+    const eased = mapOnScreen().eases().length;
+
+    // 行の高さはテスト環境に無いレイアウトの実寸なので、テストが決める（高さ32・間0で、上から32ずつ）。
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-point-row]")];
+    rows.forEach((row, index) =>
+      vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, index * 32, 300, 32)),
+    );
+    const handle = screen.getByRole("button", {
+      name: translate("route.pointList.move", { title: pointTitle({ role: "waypoint", index: 0 }) }),
+    });
+    fireEvent.pointerDown(handle, { pointerId: 1, isPrimary: true, clientY: 48 });
+    fireEvent.pointerMove(handle, { pointerId: 1, isPrimary: true, clientY: 0 });
+    fireEvent.pointerUp(handle, { pointerId: 1, isPrimary: true, clientY: 0 });
+
+    await waitFor(() => expect(mapOnScreen().eases()).toHaveLength(eased + 1));
+    expect(mapOnScreen().eases().at(-1)).toEqual({ center: [ELSEWHERE.longitude, ELSEWHERE.latitude] });
   });
 });
 

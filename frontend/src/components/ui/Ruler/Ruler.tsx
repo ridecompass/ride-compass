@@ -95,18 +95,19 @@ export default function Ruler({
   // 最後に自分が報告した（または反映済みの）添字。外から変わったときだけスクロールし直す（自分のドラッグの報告で
   // 変わるたびにスクロールすると、ループになる）。
   const syncedIndexRef = useRef(index);
-  // 初回はアニメーションさせずに合わせる。
-  const hasMountedRef = useRef(false);
 
+  // 外から添字が替わったら、そこへ流す。
   useEffect(() => {
-    if (!emblaApi) return;
-    const alreadySynced = index === syncedIndexRef.current;
-    if (hasMountedRef.current && alreadySynced) return;
+    if (index === syncedIndexRef.current) return;
     syncedIndexRef.current = index;
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    emblaApi.scrollTo(index, !hasMountedRef.current || prefersReducedMotion);
-    hasMountedRef.current = true;
+    emblaApi?.scrollTo(index, prefersReducedMotion);
   }, [emblaApi, index]);
+  // できたカルーセルは、アニメーションさせずに今の添字へ合わせる（`startIndex`で渡すと、`disabled`が替わって作り直したときに
+  // 初めの添字へ戻る）。
+  useEffect(() => {
+    emblaApi?.scrollTo(syncedIndexRef.current, true);
+  }, [emblaApi]);
 
   // 選んだコマが変わるたびに報告する。`settle`は速いドラッグの後に来ないことがあるので、コマをまたいだときだけ
   // 来る`select`を使う。

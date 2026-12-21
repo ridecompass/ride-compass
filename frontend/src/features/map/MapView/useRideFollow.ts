@@ -22,10 +22,14 @@ export interface RideFollow {
   following: boolean;
   /** 進む向きを上にするか（偽なら北が上）。 */
   headingUp: boolean;
-  /** 利用者が地図を指で動かした・回した・区間を選んだ（追うのを休む）。 */
+  /** 地図を区間・小窓へ寄せるために追うのを休んでいる間か（小窓を閉じると追い直す）。 */
+  showing: boolean;
+  /** 利用者が地図を指で動かした・回した（追うのを休む）。 */
   onPause: () => void;
-  /** 区間の選びを外した（休んでいれば追い直す）。 */
+  /** 追い直す（休んでいれば）。 */
   onResume: () => void;
+  /** 地図を区間・小窓へ寄せる（追うのを休み、小窓を閉じると追い直す）。 */
+  onShow: () => void;
   /** 進む向きを上にするかを選んだ。 */
   onHeadingUpChange: (headingUp: boolean) => void;
   /** 追っている間の倍率。走り始めのそのときの倍率を受けるまではnull。 */

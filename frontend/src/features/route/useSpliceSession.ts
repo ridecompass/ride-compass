@@ -66,8 +66,10 @@ interface SpliceSessionInputs {
   generatedInput: GenerationInput | null;
   /** 候補を選んでいるか。 */
   hasSelectedRoute: boolean;
-  /** 作った経路と元にした候補。作った経路が既にある候補と同じ道なら、作らずにその候補のidだけを渡す。 */
-  onApplied: (result: { created: RouteCandidate; originId: string } | { existingRouteId: string }) => void;
+  /** 作った経路と元にした候補。作った経路が既にある候補と同じ道なら、作らずにその候補を渡す。 */
+  onApplied: (result: { created: RouteCandidate; originId: string } | { existingRoute: RouteCandidate }) => void;
+  /** 乗り換え先の帯を始めた・選んだ・入れ替えた・戻したときに、その帯へ地図を寄せる。 */
+  onShowStretches: () => void;
 }
 
 /** 地図へ渡す乗り換えの値（`MapView`の同名のprops）。 */
@@ -102,6 +104,7 @@ export function useSpliceSession({
   generatedInput,
   hasSelectedRoute,
   onApplied,
+  onShowStretches,
 }: SpliceSessionInputs): SpliceSessionView {
   const clientConfig = useClientConfig();
   // 始めると空から始まり、抜けると中身ごと消える（前回の編集の残りを次へ持ち込まない）。
@@ -143,8 +146,11 @@ export function useSpliceSession({
   // 全部を1つの候補の道へ乗り換えると、既にある候補そのものになる。
   const sameRouteAs = (candidate: RouteCandidate) =>
     routes.find((route) => sameEdges(route.edge_ids, candidate.edge_ids)) ?? null;
-  const changeApplied = (next: (applied: StretchAlternative[]) => StretchAlternative[]) =>
+  // 帯を変える操作（始める・選ぶ・入れ替える・戻す）は、変えた帯へ地図を寄せる。
+  const changeApplied = (next: (applied: StretchAlternative[]) => StretchAlternative[]) => {
     updateSplice((current) => withApplied(current, next(current.applied)));
+    onShowStretches();
+  };
 
   // 適用した順で識別する。同じ位置でも積み上げた経緯が違えば別の経路になるため順番を含める。
   const spliceChoiceKey = appliedAlternatives
@@ -156,8 +162,9 @@ export function useSpliceSession({
     (index: number) => {
       if (!spliceOptions[index]) return;
       setSplice((current) => current && { ...current, focused: index });
+      onShowStretches();
     },
-    [spliceOptions],
+    [spliceOptions, onShowStretches],
   );
   const focusedIndex = splice?.focused ?? null;
   // 選んでいる入れ替え先へ入れ替える。作成中は入れ替えない（作るのは押した時点の組み合わせで、作ると編集を閉じるため、
@@ -169,6 +176,7 @@ export function useSpliceSession({
       (current) =>
         current && (current.task.status === "applying" ? current : withApplied(current, [...current.applied, option])),
     );
+    onShowStretches();
   };
   const mapStretches = useMemo(
     () => spliceStretchFeatures.map((stretch) => ({ ...stretch, focused: stretch.index === focusedIndex })),
@@ -248,7 +256,7 @@ export function useSpliceSession({
       const { spliced } = evaluated;
       // 既にある候補と同じ道なら、並べずにその候補を選ぶ。
       const sameRoute = sameRouteAs(spliced);
-      onApplied(sameRoute ? { existingRouteId: sameRoute.id } : { created: spliced, originId: splice.routeId });
+      onApplied(sameRoute ? { existingRoute: sameRoute } : { created: spliced, originId: splice.routeId });
       setSplice(null);
     } catch (error) {
       failTask(token, "applying", error);
@@ -262,17 +270,18 @@ export function useSpliceSession({
     // 取れていないことはヘッダーの印が知らせる。
     canStart: generatedInput !== null && routes.length > 1 && hasSelectedRoute && minStretchKm !== undefined,
     start: (routeId) => {
-      if (generatedInput)
-        setSplice({
-          token: Symbol(),
-          basis: generatedInput,
-          routeId,
-          applied: [],
-          focused: INITIAL_FOCUS,
-          previews: {},
-          task: SPLICE_IDLE,
-          abort: new AbortController(),
-        });
+      if (!generatedInput) return;
+      setSplice({
+        token: Symbol(),
+        basis: generatedInput,
+        routeId,
+        applied: [],
+        focused: INITIAL_FOCUS,
+        previews: {},
+        task: SPLICE_IDLE,
+        abort: new AbortController(),
+      });
+      onShowStretches();
     },
     map: {
       spliceStretches: mapStretches,

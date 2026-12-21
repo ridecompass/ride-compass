@@ -17,7 +17,6 @@ import {
   type MapLayerVisibility,
 } from "@/features/map/layers/mapLayers";
 import { viewportCenter, type MapViewport } from "@/features/map/view/mapLook";
-import type { ZoomFocus } from "@/features/map/MapView/mapCamera";
 import type MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import type { MapOverlayTab } from "@/features/map/MapOverlayControls/MapOverlayControls";
 import { isLegendFiltered } from "@/features/map/MapOverlayControls/OverlayLayerRow";
@@ -68,6 +67,8 @@ interface MapViewInputs {
   /** 避け方を選ぶ所の「避け方の色で表示」を押しているか（呼ぶ側が持つ）と、それを変える手続き。 */
   roadsOnMap: boolean;
   onRoadsOnMapChange: (on: boolean) => void;
+  /** 拡大の印を押したときに、中心を動かさずに地図をその拡大率へ寄せる。 */
+  onZoomTo: (zoom: number) => void;
 }
 
 interface MapViewState {
@@ -81,8 +82,6 @@ interface MapViewState {
   /** 避け方を選ぶ所の「避け方の色で表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
    * いなければ、塗る行のある層も出す）。 */
   roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
-  /** 拡大の印を押したときに地図を寄せる拡大率。まだ押していなければnull。 */
-  zoomFocus: ZoomFocus | null;
   /** 地図の見えている範囲の真ん中。地図がまだ範囲を知らせていなければnull。 */
   center: Coordinates | null;
   /** 地図が今映している範囲。地図がまだ範囲を知らせていなければnull。 */
@@ -101,6 +100,7 @@ export function useMapView({
   onOpenRoadSettings,
   roadsOnMap,
   onRoadsOnMapChange,
+  onZoomTo,
 }: MapViewInputs): MapViewState {
   const t = useTranslations("map");
   // 暗い地図は利用者がメニューで選ぶ（いつ暗くするかを自動では決めない）。
@@ -177,11 +177,6 @@ export function useMapView({
     speedKmh,
     mapLayerStatus,
   });
-  // 拡大の印を押したときに地図を寄せる拡大率。押すたびに新しい組にして、同じ拡大率でも寄せ直す。
-  const [zoomFocus, setZoomFocus] = useState<ZoomFocus | null>(null);
-  const zoomTo = (zoom: number | undefined) => {
-    if (zoom !== undefined) setZoomFocus({ zoom });
-  };
   // 一覧の開け閉めと、開いていたタブ。タブは一覧を閉じても覚えておく（走行中に地図の色を切り替え直すときに、タブを押し直さない）。
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [overlayTab, setOverlayTab] = useState<MapOverlayTab>("layers");
@@ -280,7 +275,11 @@ export function useMapView({
       onToggle: setShown,
       onLegendEntryToggle: toggleHiddenFor,
       onLegendAxisSetHidden: setHiddenFor,
-      onZoomToLayer: (id) => zoomTo(mapCatalog.layers.find((layer) => layer.id === id)?.minZoom),
+      // 拡大の印を押したら、その層が出る拡大率へ地図を寄せる。
+      onZoomToLayer: (id) => {
+        const zoom = mapCatalog.layers.find((layer) => layer.id === id)?.minZoom;
+        if (zoom !== undefined) onZoomTo(zoom);
+      },
       onHideAllLayers: () => {
         setShownLayers((prev) => ({
           ...prev,
@@ -305,7 +304,6 @@ export function useMapView({
     lensConditions,
     redrawMap: () => setRefreshToken((token) => token + 1),
     roadsOnMap: avoidanceColoring.roadsOnMap,
-    zoomFocus,
     center,
     viewport,
     bearing: viewport?.bearing ?? 0,

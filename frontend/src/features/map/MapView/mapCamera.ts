@@ -70,11 +70,25 @@ export function pathInView(map: MapLibreMap, path: readonly Position[]): boolean
   return path.some((point) => onScreen(map, point, visible));
 }
 
-/** 地図に見せる地点。`evenIfVisible`なら、見えている所の中にあっても真ん中へ寄せる。 */
-export type PointFocus = { point: Coordinates; evenIfVisible: boolean };
-
-/** 地図を寄せる拡大率（中心は動かさない）。 */
-export type ZoomFocus = { zoom: number };
+/**
+ * 地図を寄せる口。寄せるのは利用者の操作が原因のときだけで、その操作の手続きから呼ぶ（値の移り変わりから寄せない）。
+ * 地図をまだ作っていなければ何もしない。
+ */
+export interface MapCamera {
+  /** 点`point`を見せる。`evenIfVisible`なら、見えている所の中にあっても真ん中へ動かす。 */
+  showPoint: (point: Coordinates, evenIfVisible?: boolean) => void;
+  /**
+   * ルートの線`path`を収める。`fill`なら今より寄る場合も含めて見えている所いっぱいに、でなければ全部は入っていないときだけ今より
+   * 寄らずに収める。走行中に追っている間は収めない（追う側が地図を動かす）。
+   */
+  showRoute: (path: readonly Position[], fill: boolean) => void;
+  /** 選んでいる区間を見せる（走行中は追うのを休み、小窓を閉じると追い直す）。 */
+  showSection: () => void;
+  /** 入れ替え先の帯（選んでいる組があればその組）と、入れ替えると外れる区間が全部入る所へ寄せる。帯を描いたあとに呼ぶ。 */
+  showSplice: () => void;
+  /** 中心を動かさずに拡大率`zoom`へ寄せる。 */
+  zoomTo: (zoom: number) => void;
+}
 
 /**
  * 地点を倍率を変えずに見えている所の真ん中へ動かす。`evenIfVisible`でなければ、見えている所の中にあるときは動かさない。

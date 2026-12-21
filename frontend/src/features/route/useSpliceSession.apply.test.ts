@@ -144,7 +144,7 @@ describe("作成", () => {
 
     await press(rendered.result.current.panel?.onApply);
 
-    expect(rendered.onApplied).toHaveBeenCalledWith({ existingRouteId: "via-q" });
+    expect(rendered.onApplied).toHaveBeenCalledWith({ existingRoute: VIA_Q });
   });
 
   it("評価を待っている間に作り直して編集を始め直したら、作らず、始め直した編集を閉じない", async () => {

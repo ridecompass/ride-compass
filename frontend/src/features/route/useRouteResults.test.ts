@@ -32,7 +32,9 @@ const SEGMENT: SelectedRouteSegment = {
 };
 
 function renderResults() {
-  return renderHook(() => useRouteResults());
+  return renderHook(() =>
+    useRouteResults({ onSegmentChange: () => {}, onShowRoute: () => {}, onShowSegment: () => {} }),
+  );
 }
 
 type Rendered = ReturnType<typeof renderResults>;
@@ -152,7 +154,7 @@ describe("選ぶ", () => {
     generated(rendered);
     pressSegment(rendered);
 
-    act(() => rendered.result.current.selectReused("r2"));
+    act(() => rendered.result.current.selectReused(SECOND));
 
     const { result } = rendered;
     expect(result.current.selectedCandidate).toEqual(SECOND);

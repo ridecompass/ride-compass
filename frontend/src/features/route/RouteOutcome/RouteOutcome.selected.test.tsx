@@ -59,7 +59,7 @@ describe("選んだ候補の中身", () => {
     );
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
     await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
-    expect(results.showRoute).toHaveBeenCalledWith("slow");
+    expect(results.showRoute).toHaveBeenCalledWith(SLOW);
   });
 
   it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {

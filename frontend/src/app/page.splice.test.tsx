@@ -35,6 +35,7 @@ import {
 } from "@/testing/homePage";
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
+import { computePathBounds } from "@/lib/routeFit";
 import { onBackend } from "@/testing/backendServer";
 import { mapOnScreen } from "@/testing/maplibre";
 import { inspectorResult } from "@/testing/roadInspector";
@@ -132,7 +133,7 @@ describe("区間の入れ替え", () => {
     expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
   });
 
-  it("入れ替えの帯が区間と道に重なった所を押すと、帯を選ぶだけで入れ替えず、区間も道も開かない。選んだ帯へ外れる区間と両端を移す", async () => {
+  it("入れ替えの帯が区間と道に重なった所を押すと、帯を選ぶだけで入れ替えず、区間も道も開かない。選んだ帯へ外れる区間と両端を移し、選んだ帯と外れる区間へ地図を寄せる", async () => {
     serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
     const { user } = renderHome();
     await generateTwo(user);
@@ -152,6 +153,9 @@ describe("区間の入れ替え", () => {
         .sourceFeatures("route-splice-ends")
         .map((end) => (end.geometry as GeoJSON.Point).coordinates),
     ).toEqual([PLACES.P3, PLACES.P4]);
+    expect(mapOnScreen().fits().at(-1)?.bounds).toEqual(
+      computePathBounds([(viaR.geometry as GeoJSON.LineString).coordinates, path(["P3", "P4"])]),
+    );
     expect(screen.getByRole("button", { name: translate("route.splice.undo") })).toBeDisabled();
     expect(screen.queryByRole("group", { name: translate("map.roadInspector.header") })).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("route.splice.cancel") }));
