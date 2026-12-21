@@ -70,7 +70,7 @@ interface SpliceSessionInputs {
   /** 作った経路と元にした候補。作った経路が既にある候補と同じ道なら、作らずにその候補を渡す。 */
   onApplied: (result: { created: RouteCandidate; originId: string } | { existingRoute: RouteCandidate }) => void;
   /** 乗り換え先の帯を始めた・選んだ・入れ替えた・戻したときに、描いた帯へ地図を寄せる。 */
-  onShowStretches?: () => void;
+  onShowStretches: () => void;
 }
 
 /** 地図へ渡す乗り換えの値（`MapView`の同名のprops）。 */
@@ -130,7 +130,7 @@ export function useSpliceSession({
   const changeStretches = useCallback(
     (change: () => void) => {
       flushSync(change);
-      onShowStretches?.();
+      onShowStretches();
     },
     [onShowStretches],
   );

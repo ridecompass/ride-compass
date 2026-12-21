@@ -18,9 +18,9 @@ interface RoutePlannerInputs extends Pick<
   /** 生成の結果か、乗り換えで作った経路が出た。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 結果の操作が知らせること（選んだ区間が替わった・地図に収める・見せる）。 */
-  told?: RouteResultsEvents;
+  told: RouteResultsEvents;
   /** 乗り換え先の帯を始めた・選んだ・入れ替えた・戻したときに、描いた帯へ地図を寄せる。 */
-  onShowStretches?: () => void;
+  onShowStretches: () => void;
 }
 
 /**

@@ -22,18 +22,18 @@ export interface EditedRoute {
 /** 結果の操作が知らせること。地図を寄せるのは呼ぶ側（地図の寄せる口）で、ここは操作の中で知らせるだけ。 */
 export interface RouteResultsEvents {
   /** 選んだ区間が替わった。 */
-  onSegmentChange?: () => void;
+  onSegmentChange: () => void;
   /** ルートの線`path`を地図に収める（`fill`なら見えている所いっぱいに）。 */
-  onShowRoute?: (path: readonly GeoJSON.Position[], fill: boolean) => void;
+  onShowRoute: (path: readonly GeoJSON.Position[], fill: boolean) => void;
   /** 選んでいる区間を地図に見せる（「区間へ移動」）。 */
-  onShowSegment?: () => void;
+  onShowSegment: () => void;
 }
 
 /**
  * 「ルートの候補」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
  * 生成と区間の乗り換えが結果を入れ、「ルートの候補」の部品と地図が読む。
  */
-export function useRouteResults(told: RouteResultsEvents = {}) {
+export function useRouteResults(told: RouteResultsEvents) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
@@ -56,14 +56,14 @@ export function useRouteResults(told: RouteResultsEvents = {}) {
     if (next === segmentNow.current) return;
     segmentNow.current = next;
     setSelectedRouteSegment(next);
-    latestTold.current.onSegmentChange?.();
+    latestTold.current.onSegmentChange();
   }, []);
   // 選んだルートの全体へ地図を収めるのは、生成した・カードを押した・乗り換えで作った・元のルートへ戻ったとき（地図の線を押して
   // 選んだときは、利用者がもうその範囲を見ているので収めない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所
   // いっぱいに出す（`fill`。結果を見に行く操作なので、小さく出したままにしない）。乗り換えで作った・元のルートへ戻ったときは
   // 寄らない（入れ替え先へ寄せた倍率を崩さない）。
   const showOnMap = useCallback(
-    (route: RouteCandidate, fill: boolean) => latestTold.current.onShowRoute?.(route.geometry.coordinates, fill),
+    (route: RouteCandidate, fill: boolean) => latestTold.current.onShowRoute(route.geometry.coordinates, fill),
     [],
   );
   // 押した区間が地図の見えている所の外にあるか（地図が知らせる）。区間を選んでも地図は動かさず、寄せるのは「区間へ移動」を押したときだけ。
@@ -73,7 +73,7 @@ export function useRouteResults(told: RouteResultsEvents = {}) {
   // 距離で並べるときの基準（周回で頼んだ距離。無ければ短い順）。
   const [distanceGoalKm, setDistanceGoalKm] = useState<number | null>(null);
   const segmentOnMap = useMemo(
-    () => ({ outside: segmentOutsideMap, onShow: () => latestTold.current.onShowSegment?.() }),
+    () => ({ outside: segmentOutsideMap, onShow: () => latestTold.current.onShowSegment() }),
     [segmentOutsideMap],
   );
 

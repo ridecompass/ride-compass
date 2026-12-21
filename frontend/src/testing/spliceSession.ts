@@ -85,7 +85,7 @@ export function renderSplice(props: Partial<SpliceProps> = {}) {
   const rendered = renderHook(
     (p: SpliceProps) => {
       catalogLoaded = useClientConfig().loaded;
-      return useSpliceSession({ ...p, onApplied });
+      return useSpliceSession({ ...p, onApplied, onShowStretches: () => {} });
     },
     { initialProps: { ...PROPS, ...props } },
   );

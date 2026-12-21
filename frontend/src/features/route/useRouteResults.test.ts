@@ -32,7 +32,9 @@ const SEGMENT: SelectedRouteSegment = {
 };
 
 function renderResults() {
-  return renderHook(() => useRouteResults());
+  return renderHook(() =>
+    useRouteResults({ onSegmentChange: () => {}, onShowRoute: () => {}, onShowSegment: () => {} }),
+  );
 }
 
 type Rendered = ReturnType<typeof renderResults>;
