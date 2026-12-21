@@ -279,7 +279,7 @@ describe("ルートを収める", () => {
 });
 
 describe("地点を見せる", () => {
-  it("「現在地に移動」は、現在地が見えている所の中にあっても倍率を変えずに真ん中へ動かし、地図で置いた地点は見えていれば動かさない", async () => {
+  it("「現在地に移動」は、現在地が見えている所の中にあっても倍率を変えずに真ん中へ動かし、地図で置いた地点は見えていれば動かさない。「出発地を現在地に戻す」は、見えている所の外の現在地へ寄せる", async () => {
     installGeolocation(HERE);
     const { user } = renderHome();
 
@@ -291,6 +291,11 @@ describe("地点を見せる", () => {
     await placeOnMap(user, ELSEWHERE, "origin");
     expect(marksAt(ELSEWHERE)).toHaveLength(1);
     expect(mapOnScreen().eases()).toHaveLength(1);
+
+    act(() => mapOnScreen().moveTo({ west: 140.0, south: 36.0, east: 140.1, north: 36.1 }, 12));
+    await user.click(screen.getByRole("button", { name: translate("route.pointList.resetOrigin") }));
+    await waitFor(() => expect(mapOnScreen().eases()).toHaveLength(2));
+    expect(mapOnScreen().eases()[1]).toEqual({ center: [HERE.longitude, HERE.latitude] });
   });
 });
 

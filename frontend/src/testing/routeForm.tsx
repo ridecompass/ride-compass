@@ -171,7 +171,7 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             originManual={originManual}
             originLocated={originLocated}
             originAtHere={originAtHere}
-            originAsks={0}
+            originAsked={false}
             originRowRef={{ current: null }}
             onOriginReset={onOriginReset}
             originFound={originFound}

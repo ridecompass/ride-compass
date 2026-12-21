@@ -19,11 +19,21 @@ export interface EditedRoute {
   number: number;
 }
 
+/** 結果の操作が知らせること。地図を寄せるのは呼ぶ側（地図の寄せる口）で、ここは操作の中で知らせるだけ。 */
+export interface RouteResultsEvents {
+  /** 選んだ区間が替わった。 */
+  onSegmentChange?: () => void;
+  /** ルートの線`path`を地図に収める（`fill`なら見えている所いっぱいに）。 */
+  onShowRoute?: (path: readonly GeoJSON.Position[], fill: boolean) => void;
+  /** 選んでいる区間を地図に見せる（「区間へ移動」）。 */
+  onShowSegment?: () => void;
+}
+
 /**
  * 「ルートの候補」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
  * 生成と区間の乗り換えが結果を入れ、「ルートの候補」の部品と地図が読む。
  */
-export function useRouteResults(onSegmentChange?: () => void) {
+export function useRouteResults(told: RouteResultsEvents = {}) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
@@ -38,31 +48,32 @@ export function useRouteResults(onSegmentChange?: () => void) {
   // 区間の選びは、どこから替えてもこの手続きで替え、替わったら`onSegmentChange`で知らせる（選びに結びつく地図の小窓を、同じ操作の
   // 中で閉じられるように）。続けて替えたときも前の値と比べるので、いまの値を参照でも持つ。
   const segmentNow = useRef<SelectedRouteSegment | null>(null);
-  const segmentChanged = useRef(onSegmentChange);
+  const latestTold = useRef(told);
   useEffect(() => {
-    segmentChanged.current = onSegmentChange;
+    latestTold.current = told;
   });
   const selectSegment = useCallback((next: SelectedRouteSegment | null) => {
     if (next === segmentNow.current) return;
     segmentNow.current = next;
     setSelectedRouteSegment(next);
-    segmentChanged.current?.();
+    latestTold.current.onSegmentChange?.();
   }, []);
-  // 選んだルートの全体へ地図を収める頼み（生成した・カードを押した・乗り換えで作ったたびに新しい値。地図の線を押して選んだときは
-  // 利用者がもうその範囲を見ているので頼まない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所いっぱいに出す
-  // （`fill`。結果を見に行く操作なので、小さく出したままにしない）。乗り換えで作った・元のルートへ戻ったときは
+  // 選んだルートの全体へ地図を収めるのは、生成した・カードを押した・乗り換えで作った・元のルートへ戻ったとき（地図の線を押して
+  // 選んだときは、利用者がもうその範囲を見ているので収めない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所
+  // いっぱいに出す（`fill`。結果を見に行く操作なので、小さく出したままにしない）。乗り換えで作った・元のルートへ戻ったときは
   // 寄らない（入れ替え先へ寄せた倍率を崩さない）。
-  const [routeFocus, setRouteFocus] = useState<{ fill: boolean } | null>(null);
-  // 押した区間へ地図を寄せる頼み（押すたびに新しい値）と、押した区間が地図の見えている所の外にあるか（地図が知らせる）。
-  // 区間を選んでも地図は動かさず、寄せるのは頼まれたときだけ。
-  const [segmentFocus, setSegmentFocus] = useState<object | null>(null);
+  const showOnMap = useCallback(
+    (route: RouteCandidate, fill: boolean) => latestTold.current.onShowRoute?.(route.geometry.coordinates, fill),
+    [],
+  );
+  // 押した区間が地図の見えている所の外にあるか（地図が知らせる）。区間を選んでも地図は動かさず、寄せるのは「区間へ移動」を押したときだけ。
   const [segmentOutsideMap, setSegmentOutsideMap] = useState(false);
   // 生成した候補の並べ方。生成し直すとおすすめの順へ戻す。
   const [sort, setSort] = useState<CandidateSort>("recommended");
   // 距離で並べるときの基準（周回で頼んだ距離。無ければ短い順）。
   const [distanceGoalKm, setDistanceGoalKm] = useState<number | null>(null);
   const segmentOnMap = useMemo(
-    () => ({ outside: segmentOutsideMap, onShow: () => setSegmentFocus({}) }),
+    () => ({ outside: segmentOutsideMap, onShow: () => latestTold.current.onShowSegment?.() }),
     [segmentOutsideMap],
   );
 
@@ -76,11 +87,11 @@ export function useRouteResults(onSegmentChange?: () => void) {
       setEdits([]);
       nextEditNumber.current = 1;
       setSelection({ routeId: generated[0]?.id ?? null, reused: false });
-      setRouteFocus({ fill: true });
+      if (generated[0]) showOnMap(generated[0], true);
       // 候補が入れ替わると、押していた区間も意味を失う。
       selectSegment(null);
     },
-    [selectSegment],
+    [selectSegment, showOnMap],
   );
 
   // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは`focusRoute`か`selectAndFocus`が頼む）。
@@ -92,15 +103,15 @@ export function useRouteResults(onSegmentChange?: () => void) {
     [selectSegment],
   );
 
-  /** 選んでいるルートの全体を、今より寄る場合も含めて見えている所いっぱいに収める。 */
-  const focusRoute = useCallback(() => setRouteFocus({ fill: true }), []);
+  /** ルート`route`の全体を、今より寄る場合も含めて見えている所いっぱいに収める。 */
+  const focusRoute = useCallback((route: RouteCandidate) => showOnMap(route, true), [showOnMap]);
 
   const selectAndFocus = useCallback(
-    (routeId: string, reused: boolean) => {
-      select(routeId, reused);
-      setRouteFocus({ fill: false });
+    (route: RouteCandidate, reused: boolean) => {
+      select(route.id, reused);
+      showOnMap(route, false);
     },
-    [select],
+    [select, showOnMap],
   );
 
   /** 区間の乗り換えで作ったルートを足して選ぶ。idは画面が振る（backendは同じ値を毎回返す）。 */
@@ -108,8 +119,9 @@ export function useRouteResults(onSegmentChange?: () => void) {
     (route: RouteCandidate, originId: string) => {
       const number = nextEditNumber.current++;
       const id = `${EDIT_ID_PREFIX}-${number}`;
-      setEdits((current) => [...current, { route: { ...route, id }, originId, number }]);
-      selectAndFocus(id, false);
+      const added = { ...route, id };
+      setEdits((current) => [...current, { route: added, originId, number }]);
+      selectAndFocus(added, false);
     },
     [selectAndFocus],
   );
@@ -121,10 +133,10 @@ export function useRouteResults(onSegmentChange?: () => void) {
   const selectRoute = useCallback((routeId: string) => select(routeId, false), [select]);
 
   /** ルートを選び、その全体へ地図を収める。 */
-  const showRoute = useCallback((routeId: string) => selectAndFocus(routeId, false), [selectAndFocus]);
+  const showRoute = useCallback((route: RouteCandidate) => selectAndFocus(route, false), [selectAndFocus]);
 
   /** 乗り換えで作った経路が既にある候補と同じ道だったので、足さずにその候補を選んで収める。 */
-  const selectReused = useCallback((routeId: string) => selectAndFocus(routeId, true), [selectAndFocus]);
+  const selectReused = useCallback((route: RouteCandidate) => selectAndFocus(route, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
   const entries = useMemo(
@@ -169,10 +181,6 @@ export function useRouteResults(onSegmentChange?: () => void) {
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment,
     selectSegment,
-    /** 地図へ渡す、選んだルートの全体へ収める頼み。新しい値になるたびに収める。 */
-    routeFocus,
-    /** 地図へ渡す、押した区間へ寄せる頼み。新しい値になるたびに寄せる。 */
-    segmentFocus,
     /** 地図が、押した区間が見えている所の外にあるかを知らせる口。 */
     setSegmentOutsideMap,
     /** 区間の詳しくの「区間へ移動」へ渡す値。 */

@@ -161,7 +161,7 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
                   // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
                   onClick={() => {
                     if (route.id !== selectedRouteId) results.selectRoute(route.id);
-                    results.focusRoute();
+                    results.focusRoute(route);
                   }}
                   bandColor={penaltyColor(route)}
                   marks={marks.length > 0 && <CandidateMarks marks={marks} distanceGoalKm={distanceGoalKm} />}
@@ -268,7 +268,7 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
           originName={nameOf(origin.id)}
           origin={origin}
           edited={selectedRoute}
-          onShowOrigin={() => results.showRoute(origin.id)}
+          onShowOrigin={() => results.showRoute(origin)}
         />
       )}
     </div>

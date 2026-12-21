@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -13,7 +13,7 @@ import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayCont
 import MapOverview from "@/features/map/MapOverview/MapOverview";
 import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overview";
 import MapView from "@/features/map/MapView/MapView";
-import type { PointFocus } from "@/features/map/MapView/mapCamera";
+import type { MapCamera } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
@@ -55,9 +55,8 @@ interface HomeMapPaneProps {
   routeMarksShown: boolean;
   /** ページの画面の状態（開いた小窓・Street View の矢印・走行中の黒い画面）と、それを変える操作。 */
   panels: ReturnType<typeof usePagePanels>;
-  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
-  focusPoint: PointFocus | null;
-  onFocusPoint: (focus: PointFocus) => void;
+  /** 地図を寄せる口（地図が入れる。操作の手続きが呼ぶ）。 */
+  camera: RefObject<MapCamera | null>;
   isMobile: boolean;
   /** スマホで地図の下の板を開いているか。 */
   sheetExpanded: boolean;
@@ -88,8 +87,7 @@ export default function HomeMapPane({
   tapMode,
   routeMarksShown,
   panels,
-  focusPoint,
-  onFocusPoint,
+  camera,
   isMobile,
   sheetExpanded,
   onRouteSegmentPick,
@@ -154,12 +152,10 @@ export default function HomeMapPane({
         look={mapView.look}
         compassLinked={mapView.lensConditions.includes("bearing_deg")}
         selectedRouteSegment={results.selectedRouteSegment}
-        routeFocus={results.routeFocus}
         onRouteSegmentSelect={(segment) => {
           results.selectSegment(segment);
           if (segment !== null) onRouteSegmentPick();
         }}
-        segmentFocus={results.segmentFocus}
         onSegmentOutsideChange={results.setSegmentOutsideMap}
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
@@ -206,8 +202,7 @@ export default function HomeMapPane({
           conditions.setDestination(point);
           onPointMove();
         }}
-        focusPoint={focusPoint}
-        zoomFocus={mapView.zoomFocus}
+        cameraRef={camera}
         // 出発地のピンが現在地にあって出ているときは、ピンが現在地を示すので点を重ねない。
         here={place.originAtHere && routeMarksShown ? null : place.here}
         ride={riding.map}
@@ -301,7 +296,7 @@ export default function HomeMapPane({
               locating={place.locating}
               error={place.locateError}
               onDismissError={place.dismissLocateError}
-              onLocate={() => place.locateMe((point) => onFocusPoint({ point, evenIfVisible: true }))}
+              onLocate={() => place.locateMe((point) => camera.current?.showPoint(point, true))}
             />
             <StreetViewAimButton
               aiming={streetViewAim !== null}

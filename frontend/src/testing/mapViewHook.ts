@@ -51,6 +51,7 @@ export function renderMapView(inputs: Partial<Inputs> = {}) {
       onOpenRoadSettings: () => {},
       roadsOnMap: false,
       onRoadsOnMapChange: () => {},
+      onZoomTo: () => {},
       ...inputs,
       ...props,
     }),

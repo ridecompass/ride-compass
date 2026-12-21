@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -24,7 +33,7 @@ import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
 import MapNavigationControl from "@/features/map/MapNavigationControl/MapNavigationControl";
 import MapLoadStatus from "@/features/map/MapView/MapLoadStatus";
-import { fitPaths, type PointFocus, type ZoomFocus, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
+import { fitPaths, type MapCamera, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
@@ -72,15 +81,8 @@ interface MapViewProps {
   look: MapLook;
   /** 押して選んでいる区間。地図は押した地点に印を立て、その区間の範囲を縁取る（選んでも地図は動かさない）。 */
   selectedRouteSegment: SelectedRouteSegment | null;
-  /** 選んでいる区間へ寄せる頼み。新しい値を渡すたびに寄せる。走行中は追うのを休んで寄せ、区間の選びを外すと追い直す。 */
-  segmentFocus: object | null;
   /** 選んでいる区間が見えている所の外にあるかが変わりうるとき（区間を選び直した・地図が動き終えた）に呼ばれる。 */
   onSegmentOutsideChange: (outside: boolean) => void;
-  /**
-   * 選んでいるルートの全体へ収める頼み。新しい値を渡すたびに収める（走行中に追っている間は収めない）。`fill`なら今より寄る場合も含めて
-   * 見えている所いっぱいに収め、でなければ全部は入っていないときだけ今より寄らずに収める。
-   */
-  routeFocus: { fill: boolean } | null;
   /** ルートの区間を押したとき・印を押して選択を外したとき・区間の小窓を閉じたか別の中身へ入れ替えたとき（null）。 */
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 経由地（通る順）。 */
@@ -114,10 +116,8 @@ interface MapViewProps {
   roadSection: RoadSectionView;
   /** 押した所の辺りを引いて描く（ページが描く）。 */
   spotArea: SpotAreaView;
-  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。新しい値を渡すたびにそこへ動かす。 */
-  focusPoint: PointFocus | null;
-  /** 地図を寄せる拡大率（拡大の印を押したとき）。新しい値を渡すたびに、中心を動かさずにその拡大率へ寄せる。 */
-  zoomFocus: ZoomFocus | null;
+  /** 地図を寄せる口を受ける参照（操作の手続きが呼ぶ）。 */
+  cameraRef: Ref<MapCamera>;
   /** 走っていない間に点を出す現在地。出さなければnull（出発地のピンが現在地にあるとき等）。 */
   here: Coordinates | null;
   /** 走行モードの間だけ値がある。現在地の点を出し、追っている間は地図を現在地へ動かし続ける。 */
@@ -218,9 +218,7 @@ export default function MapView({
   roadSection,
   spotArea,
   selectedRouteSegment,
-  segmentFocus,
   onSegmentOutsideChange,
-  routeFocus,
   onRouteSegmentSelect,
   waypoints,
   bandEditing,
@@ -236,8 +234,7 @@ export default function MapView({
   onDestinationMove,
   onRouteSelect,
   segmentDetail,
-  focusPoint,
-  zoomFocus,
+  cameraRef,
   here,
   ride,
   travelledKm,
@@ -366,6 +363,8 @@ export default function MapView({
     onBandSelect: bandEditor.onBandSelect,
     ride,
     selectedRoute,
+    selectedSectionPath,
+    spliceStretches,
   };
   const latest = useRef(latestProps);
   useEffect(() => {
@@ -434,7 +433,6 @@ export default function MapView({
   useStreetViewAim(mapRef, streetViewAim, onStreetViewAimChange);
   const focus = useSectionFocus(mapRef, {
     sectionPath: selectedSectionPath,
-    request: segmentFocus,
     popupOpen: popup !== null,
     onOutsideChange: onSegmentOutsideChange,
     ride,
@@ -466,15 +464,39 @@ export default function MapView({
     locked: tapsLocked,
   });
 
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !focusPoint) return;
-    revealPoint(map, focusPoint.point, focusPoint.evenIfVisible);
-  }, [focusPoint]);
-
-  useEffect(() => {
-    if (zoomFocus) mapRef.current?.easeTo({ zoom: zoomFocus.zoom });
-  }, [zoomFocus]);
+  // 操作の手続きが呼ぶ寄せる口。手続きは描いた後の値を読むので、いまの値は`latest`から読む。
+  useImperativeHandle(
+    cameraRef,
+    () => ({
+      showPoint: (point, evenIfVisible = false) => {
+        if (mapRef.current) revealPoint(mapRef.current, point, evenIfVisible);
+      },
+      showRoute: (path, fill) => {
+        const map = mapRef.current;
+        if (!map || latest.current.ride?.following) return;
+        if (fill) fitPaths(map, [path]);
+        else revealPath(map, path);
+      },
+      showSection: () => {
+        const path = latest.current.selectedSectionPath;
+        if (path !== null) focus(path);
+      },
+      showSplice: () => {
+        const map = mapRef.current;
+        const stretches = latest.current.spliceStretches;
+        if (!map || stretches.length === 0) return;
+        // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
+        const focused = stretches.filter((stretch) => stretch.focused);
+        fitPaths(
+          map,
+          (focused.length > 0 ? focused : stretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
+          mapDisplay.route.spliceFitMaxZoom,
+        );
+      },
+      zoomTo: (zoom) => mapRef.current?.easeTo({ zoom }),
+    }),
+    [focus],
+  );
 
   const basemapTheme = look.mapTheme;
   // 地図に載るもの（面・道路の線・レンズ・点・気象・ルート）は、1つの scene として
@@ -486,28 +508,6 @@ export default function MapView({
     // 表示をONにしたレイヤーの状態をすぐ出す（タイルがキャッシュ済みだとsourcedataが来ない）。
     recomputeLayerDataStatus();
   }, [scene, basemapTheme, recomputeLayerDataStatus]);
-
-  // 選んでいるルートを収める（`fill`なら見えている所いっぱいに、そうでなければ全部は入っていなければ）。追っている間（追う側が地図を動かす）は収めない。
-  useEffect(() => {
-    const map = mapRef.current;
-    const route = latest.current.selectedRoute;
-    if (!map || routeFocus === null || route === null || latest.current.ride?.following) return;
-    if (routeFocus.fill) fitPaths(map, [route.geometry.coordinates]);
-    else revealPath(map, route.geometry.coordinates);
-  }, [routeFocus]);
-
-  // 入れ替え先の帯が変わったら（始めた・入れ替えた・戻した）、帯と、入れ替えると外れる区間が全部入る所へ寄せる。
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || spliceStretches.length === 0) return;
-    // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
-    const focused = spliceStretches.filter((stretch) => stretch.focused);
-    fitPaths(
-      map,
-      (focused.length > 0 ? focused : spliceStretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
-      mapDisplay.route.spliceFitMaxZoom,
-    );
-  }, [spliceStretches]);
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>

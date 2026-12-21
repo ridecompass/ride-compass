@@ -36,14 +36,18 @@ interface RideOnMap {
    * 1秒に何十回も変わるので、描き直さずに読む口で渡す。 */
   facing: LiveValue<number | null>;
   following: boolean;
+  /** 地図を区間・小窓へ寄せるために追うのを休んでいる間か（小窓を閉じると追い直す）。 */
+  showing: boolean;
   /** 今の速さ（時速km）。分からなければnull。 */
   speedKmh: number | null;
   /** 進む向きを上にするか（偽なら北が上）。 */
   headingUp: boolean;
-  /** 利用者が地図を動かした・区間を選んだ（追うのを休む）。 */
+  /** 利用者が地図を動かした（追うのを休む）。 */
   onPause: () => void;
-  /** 区間の選びを外した（地図を動かして休んでいれば追い直す）。 */
+  /** 追い直す（休んでいれば）。 */
   onResume: () => void;
+  /** 地図を区間・小窓へ寄せる（追うのを休み、小窓を閉じると追い直す）。 */
+  onShow: () => void;
   /** 進む向きを上にするかを選んだ。 */
   onHeadingUpChange: (headingUp: boolean) => void;
   /** 追っている間の倍率。この走行でまだ決まっていなければnull（地図が走り始めのそのときの倍率を知らせる）。 */
@@ -99,7 +103,9 @@ export function useRideMode(
   { onBegin, onEnd }: { onBegin?: () => void; onEnd?: () => void } = {},
 ): UseRideModeResult {
   const t = useTranslations("ride.mode");
-  const [status, setStatus] = useState<RideStatus>("off");
+  // `showing`は、地図を区間・小窓へ寄せるために追うのを休んでいる間（小窓を閉じると追い直す）。外へは休んでいる間（`paused`）として見せる。
+  const [mode, setStatus] = useState<RideStatus | "showing">("off");
+  const status: RideStatus = mode === "showing" ? "paused" : mode;
   const [error, setError] = useState<string | null>(null);
   const [fix, setFix] = useState<Fix | null>(null);
   const [headingUp, setHeadingUp] = useState(false);
@@ -231,7 +237,10 @@ export function useRideMode(
     leave("resting");
     debugLog("ride:mode", "休んだ");
   }, [status, leave]);
-  const followAgain = useCallback(() => setStatus((current) => (current === "paused" ? "following" : current)), []);
+  const followAgain = useCallback(
+    () => setStatus((current) => (current === "paused" || current === "showing" ? "following" : current)),
+    [],
+  );
   const resume = useCallback(() => {
     if (status === "resting") start();
     else followAgain();
@@ -249,6 +258,10 @@ export function useRideMode(
   // 最初の位置を待つ間に地図を動かしても、届いた位置は受けて点を動かし、追い直すまで地図は動かさない。
   const pause = useCallback(
     () => setStatus((current) => (current === "off" || current === "resting" ? current : "paused")),
+    [],
+  );
+  const show = useCallback(
+    () => setStatus((current) => (current === "off" || current === "resting" ? current : "showing")),
     [],
   );
 
@@ -277,16 +290,18 @@ export function useRideMode(
             bearing: travel?.bearing ?? null,
             facing,
             following: status === "following",
+            showing: mode === "showing",
             speedKmh,
             headingUp,
             onPause: pause,
             onResume: followAgain,
+            onShow: show,
             onHeadingUpChange: setHeadingUp,
             zoomBase,
             onZoomBaseChange: setZoomBase,
             locked,
           },
-    [status, position, travel, facing, speedKmh, headingUp, pause, followAgain, zoomBase, locked],
+    [status, mode, position, travel, facing, speedKmh, headingUp, pause, followAgain, show, zoomBase, locked],
   );
 
   const screenWakeLock = useScreenWakeLock(receiving);
