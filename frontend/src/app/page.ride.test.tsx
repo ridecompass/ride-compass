@@ -175,7 +175,7 @@ describe("走行モード", () => {
     expect(screen.getByRole("region", { name: translate("map.overview.name") })).toBeInTheDocument();
   });
 
-  it("走行モードで届いた現在地を選んだ候補の上の距離へ当て、プロファイルに印を出し、地図のルート線のそこまでを薄め、走りの帯に残りと到着予想を出し、この先の経由地の印にも同じ見込みの時刻を添える。走り終えると、最後に届いた位置に現在地の点を残す", async () => {
+  it("走行モードで届いた現在地を選んだ候補の上の距離へ当て、プロファイルに印を出し、地図のルート線のそこまでを薄め、走りの帯に残りと到着予想を出し、この先の経由地の印にも同じ見込みの時刻を添える。一時停止してから走り終えると、最後に届いた位置に現在地の点を残す", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([{ ...RIDDEN, waypoint_distances_km: [0.2, 0.75] }], LOOP_CONDITIONS);
@@ -208,6 +208,8 @@ describe("走行モード", () => {
       }),
     ]);
 
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.rest") }));
     await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     expect(marksAt(RIDDEN_MIDDLE).map(({ element }) => element.getAttribute("aria-label"))).toEqual([

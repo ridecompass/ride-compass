@@ -96,11 +96,15 @@ const WATCH_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0
  * 走行モード: 休んでいる間を除いて現在地を受け取り続け、地図に追わせる。`plausibleMaxKmh`は走りとしてありえる速さの上限（時速km）で、受けた位置から
  * 出した速さがこれを超えたら、出どころを添えた警告をデバッグログに出す（デバッグログを警告で絞れば、外れた速さの行だけが残る）。
  * 分からなければ警告を出さない。`onBegin`は止まっている所から走り出したとき（休んだまま戻すときも）、`onEnd`は案内を終えて記録を
- * 止めたあとに呼ぶ。
+ * 止めたあとに呼ぶ。`onLeave`は位置を受けるのをやめたとき（休む・止める）に、最後に受けた位置（無ければnull）を渡す。
  */
 export function useRideMode(
   plausibleMaxKmh: number | undefined,
-  { onBegin, onEnd }: { onBegin?: () => void; onEnd?: () => void } = {},
+  {
+    onBegin,
+    onEnd,
+    onLeave,
+  }: { onBegin?: () => void; onEnd?: () => void; onLeave?: (last: Coordinates | null) => void } = {},
 ): UseRideModeResult {
   const t = useTranslations("ride.mode");
   // `showing`は、地図を区間・小窓へ寄せるために追うのを休んでいる間（小窓を閉じると追い直す）。外へは休んでいる間（`paused`）として見せる。
@@ -121,11 +125,13 @@ export function useRideMode(
   const plausibleMax = useRef(plausibleMaxKmh);
   const ended = useRef(onEnd);
   const began = useRef(onBegin);
+  const left = useRef(onLeave);
   useEffect(() => {
     plausibleMax.current = plausibleMaxKmh;
     ended.current = onEnd;
     began.current = onBegin;
-  }, [plausibleMaxKmh, onEnd, onBegin]);
+    left.current = onLeave;
+  }, [plausibleMaxKmh, onEnd, onBegin, onLeave]);
   useEffect(() => {
     recordRideStatus(status, Date.now());
   }, [status]);
@@ -146,11 +152,12 @@ export function useRideMode(
       stopWatching();
       setStatus(next);
       setFix(null);
+      left.current?.(fix?.position ?? null);
       motion.current = null;
       travelReading.current = null;
       published.current = null;
     },
-    [stopWatching],
+    [stopWatching, fix],
   );
 
   // 次に始めるときは北を上・地図の最初の倍率・ロックしない状態から始める。

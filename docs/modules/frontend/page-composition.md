@@ -351,10 +351,10 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 
 | 命じること | 口 | 呼ぶ手続き |
 |---|---|---|
-| 地点・ルート・選んだ区間・入れ替えの帯へ寄せる、拡大率を変える | 地図が見せる寄せる口（`features/map/MapView/mapCamera.ts: MapCamera`。`MapView`が`useImperativeHandle`で入れ、ページが参照で持つ） | 地点を置く・現在地が取れて出発地を置く・現在地へ動かす（`app/page.tsx`・`hooks/useLocation.ts`）、ルートを生成した・候補を押した・乗り換えで作った・戻した・「区間へ移動」（`features/route/useRouteResults.ts`）、入れ替えを始めた・帯を選んだ・入れ替えた・戻した（`features/route/useSpliceSession.ts`）、拡大の印（`features/map/view/useMapView.ts`） |
+| 地点・ルート・選んだ区間・入れ替えの帯へ寄せる、拡大率を変える | 地図が見せる寄せる口（`features/map/MapView/mapCamera.ts: MapCamera`。`MapView`が`useImperativeHandle`で入れ、ページが参照で持つ） | 地点を置く・並べ替えて出発地が替わる（地図の印を引きずったときは寄せない）・現在地が取れて出発地を置く・現在地へ動かす（`app/page.tsx`・`hooks/useLocation.ts`）、ルートを生成した・候補を押した・乗り換えで作った・戻した・「区間へ移動」（`features/route/useRouteResults.ts`）、入れ替えを始めた・帯を選んだ・入れ替えた・戻した（`features/route/useSpliceSession.ts`）、拡大の印（`features/map/view/useMapView.ts`） |
 | 出発地の行・道路の見出しへフォーカスを移す | 行と見出しの参照（ページが持つ） | 出発地が仮のまま生成を押した・「避け方を変える」（`app/page.tsx`） |
 
-地図の中の操作（小窓の虫眼鏡・北へ戻す）は、地図の手続きが同じ寄せ方を直に呼ぶ。寄せる前に窓・行・帯を描き切る必要があるときは、手続きの中で`flushSync`で描いてから命じる。手続きの外から寄せるのは2つだけで、
+地図の中の操作（小窓の虫眼鏡・北へ戻す）は、地図の手続きが同じ寄せ方を直に呼ぶ。寄せる口は、命じた操作の更新を描き切ってから寄せる（命令を積んで地図の描き直しを頼み、描き切った直後に寄せる。同じ手続きの中の更新は React が1回にまとめて描くので、あとの更新が替えた板・窓・帯の覆いで測る）。フォーカスは、窓・行を開く手続きの中で`flushSync`で描いてから移す。手続きの外から寄せるのは2つだけで、
 どちらも外の出来事が起こす: 走行中の追従（走行モードが受けた位置。`features/map/MapView/useRideFollow.ts`）と、押した所に開いた小窓を描いてから
 小窓が入る所を空ける寄せ（小窓の大きさは描くまで分からない。`features/map/MapView/useMapPopups.ts`）。走行中に区間・小窓へ寄せると追従を休み、
 小窓を閉じると追い直す（休む理由は走行モードの状態`showing`が持つ）。

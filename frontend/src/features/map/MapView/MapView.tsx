@@ -4,7 +4,9 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
@@ -367,7 +369,8 @@ export default function MapView({
     spliceStretches,
   };
   const latest = useRef(latestProps);
-  useEffect(() => {
+  // 寄せる口は描き切った直後（下の`useLayoutEffect`）に読むので、それより前の同じ時に書き写す。
+  useLayoutEffect(() => {
     latest.current = latestProps;
   });
 
@@ -464,39 +467,49 @@ export default function MapView({
     locked: tapsLocked,
   });
 
-  // 操作の手続きが呼ぶ寄せる口。手続きは描いた後の値を読むので、いまの値は`latest`から読む。
-  useImperativeHandle(
-    cameraRef,
-    () => ({
-      showPoint: (point, evenIfVisible = false) => {
-        if (mapRef.current) revealPoint(mapRef.current, point, evenIfVisible);
-      },
-      showRoute: (path, fill) => {
-        const map = mapRef.current;
-        if (!map || latest.current.ride?.following) return;
-        if (fill) fitPaths(map, [path]);
-        else revealPath(map, path);
-      },
-      showSection: () => {
-        const path = latest.current.selectedSectionPath;
-        if (path !== null) focus(path);
-      },
-      showSplice: () => {
-        const map = mapRef.current;
-        const stretches = latest.current.spliceStretches;
-        if (!map || stretches.length === 0) return;
-        // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
-        const focused = stretches.filter((stretch) => stretch.focused);
-        fitPaths(
-          map,
-          (focused.length > 0 ? focused : stretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
-          mapDisplay.route.spliceFitMaxZoom,
-        );
-      },
-      zoomTo: (zoom) => mapRef.current?.easeTo({ zoom }),
-    }),
-    [focus],
-  );
+  // 操作の手続きが呼ぶ寄せる口。寄せるのは、命じた操作の更新を描き切ってから（同じ操作のあとの更新が板・窓・帯を替え、避ける覆いと
+  // 寄せる先が替わる）。命令は列に積み、地図を描き直す更新を1つ頼む。同じ手続きの中の更新は React が1回にまとめて描くので、
+  // 描き切った後（下の`useLayoutEffect`）に列を寄せ切る。いまの値は`latest`から読む。
+  const pendingMoves = useRef<((map: MapLibreMap) => void)[]>([]);
+  const [moveRequests, requestMove] = useReducer((count: number) => count + 1, 0);
+  useLayoutEffect(() => {
+    const moves = pendingMoves.current.splice(0);
+    const map = mapRef.current;
+    if (map) for (const move of moves) move(map);
+  }, [moveRequests]);
+  useImperativeHandle(cameraRef, () => {
+    const afterOperation = (move: (map: MapLibreMap) => void) => {
+      pendingMoves.current.push(move);
+      requestMove();
+    };
+    return {
+      showPoint: (point, evenIfVisible = false) => afterOperation((map) => revealPoint(map, point, evenIfVisible)),
+      showRoute: (path, fill) =>
+        afterOperation((map) => {
+          if (latest.current.ride?.following) return;
+          if (fill) fitPaths(map, [path]);
+          else revealPath(map, path);
+        }),
+      showSection: () =>
+        afterOperation(() => {
+          const path = latest.current.selectedSectionPath;
+          if (path !== null) focus(path);
+        }),
+      showSplice: () =>
+        afterOperation((map) => {
+          const stretches = latest.current.spliceStretches;
+          if (stretches.length === 0) return;
+          // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
+          const focused = stretches.filter((stretch) => stretch.focused);
+          fitPaths(
+            map,
+            (focused.length > 0 ? focused : stretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
+            mapDisplay.route.spliceFitMaxZoom,
+          );
+        }),
+      zoomTo: (zoom) => afterOperation((map) => map.easeTo({ zoom })),
+    };
+  }, [focus]);
 
   const basemapTheme = look.mapTheme;
   // 地図に載るもの（面・道路の線・レンズ・点・気象・ルート）は、1つの scene として

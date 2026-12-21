@@ -62,8 +62,10 @@ function HomeMap({ open }: { open: boolean }) {
     onEnd: () => {
       sendRideTracks();
       panels.rideEnded();
-      // 走り終えた位置を最後に取れた位置にする（走る前の位置へ戻さない）。
-      if (ridePosition !== null) place.rememberHere(ridePosition);
+    },
+    // 休んだ・走り終えた位置を最後に取れた位置にする（走る前の位置へ戻さない）。
+    onLeave: (last) => {
+      if (last !== null) place.rememberHere(last);
     },
   });
   // 走行モードの間は、地図と予定ルートのプロファイルに集中する配置にする（地図の上の操作を出さず、パネルは帯の「ルート」で開く）。
@@ -74,7 +76,13 @@ function HomeMap({ open }: { open: boolean }) {
   const originManual = place.locationSource === "manual";
 
   // 生成の条件（「ルート設定」の入力）と走行条件。
-  const conditions = useGenerationConditions({ onOriginPlace: setManualLocation });
+  // 出発地を条件の側（地点の一覧・検索・地図の小窓）から置いたら、そこを見せる。地図の印を引きずって置いたときは、利用者が見ている所なので寄せない。
+  const conditions = useGenerationConditions({
+    onOriginPlace: (point) => {
+      setManualLocation(point);
+      camera.current?.showPoint(point);
+    },
+  });
   // 出発地が、探して置いたときの位置のままなら、その候補（名前を出す）。
   const originFound = originManual ? conditions.foundAt(location) : null;
   const ride = useRideConditions();
@@ -138,7 +146,8 @@ function HomeMap({ open }: { open: boolean }) {
   function placePoint(role: PinRole, at: Coordinates, spot: PlaceCandidate | null, waypointIndex: number | null) {
     if (role === "destination" && conditions.loop) conditions.switchShape(false);
     conditions.placePoint(role, at, spot, waypointIndex);
-    camera.current?.showPoint(at);
+    // 出発地は、置いた知らせ（`onOriginPlace`）が見せる。
+    if (role !== "origin") camera.current?.showPoint(at);
     showConditions();
   }
   // 探した・保存した地点を、地点の一覧の行`target`に置く。
