@@ -26,8 +26,10 @@ from app.domain.routing import (
     TurnExpandedTree,
     build_turn_expanded_tree,
     RelaxedGraph,
+    TreeCostTable,
     cost_lower_bounds_to,
     relaxed_graph,
+    tree_cost_table,
     turn_expanded_shortest_path,
 )
 from app.domain.route_search import (
@@ -93,6 +95,9 @@ class RoadGraphContext:
     # 下界を求める緩めた道路網（`cost_lower_bound_to`。組んだレグと道路網の組）。行き先に依らないので、レグごとに1回だけ組む
     # （周回の組み立ては往路と帰りのレグで交互に下界を求める）。
     relaxed: list[tuple[LegCostArrays, RelaxedGraph]] = field(default_factory=list)
+    # 罰を置かないレグの費用で木の費用の上界を見積もる表（`leg_cost_table`。組んだレグと表の組）。罰の置き方と出発に依らないので、
+    # レグごとに1回だけ作る（足りない長さを頼まれたときだけ作り直す）。
+    cost_tables: list[tuple[LegCostArrays, TreeCostTable]] = field(default_factory=list)
     # 最後に持った帰りの下界（`cost_lower_bound_to`。求めたレグ・向かうノード番号・各Nodeからの下界[秒]）。全候補の帰りの探索が
     # 同じレグで同じ終点へ向かうので、レグか終点が替わったときだけ求め直す。
     leg_lower_bound: tuple[LegCostArrays, int, np.ndarray] | None = None
@@ -328,6 +333,24 @@ def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int, *,
     bound = cost_lower_bounds_to(graph, node)
     context.leg_lower_bound = (leg, node, bound)
     return bound
+
+
+def leg_cost_table(context: RoadGraphContext, leg_index: int, length_m: float) -> TreeCostTable:
+    """`leg_index`番のレグの、罰を置かない費用とそのレグの禁止の曲がりを効かせた遷移の費用の`TreeCostTable`（`length_m`まで並べる）。
+    罰（`retrace_penalized`）は区間の費用を増やすだけなので、罰を置いた同じレグの`tree_cost_bound`は、この表の`fractional_at`以上になる。"""
+    leg = context.legs[leg_index]
+    held = next((index for index, (owner, _) in enumerate(context.cost_tables) if owner is leg), None)
+    if held is not None and context.cost_tables[held][1].covers(length_m):
+        return context.cost_tables[held][1]
+    table = tree_cost_table(
+        context.turn_structure, leg.cost_bins_lazy, context.statics.edge_length_m, length_m,
+        transition_cost=_transition_cost(context, [leg], context.transition_cost),
+    )
+    if held is None:
+        context.cost_tables.append((leg, table))
+    else:
+        context.cost_tables[held] = (leg, table)
+    return table
 
 
 _NO_TURNS = np.zeros(0, dtype=np.int64)
