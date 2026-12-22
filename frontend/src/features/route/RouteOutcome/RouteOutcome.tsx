@@ -225,6 +225,7 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
         <Disclosure
           open={profileOpen}
           onOpenChange={setProfileOpen}
+          keepBody
           headerClassName="flex items-center gap-2"
           triggerClassName="text-body group flex min-w-0 flex-1 items-center gap-2 font-bold"
           usage={tp("toggleUsage")}

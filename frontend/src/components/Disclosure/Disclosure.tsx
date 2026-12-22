@@ -25,6 +25,8 @@ interface DisclosureProps {
   /** 渡すと呼ぶ側が開閉の状態を持つ（onOpenChangeと対で使う）。 */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** 畳んでも本文を外さずに隠し、開き直したときに中の状態を失わない（`open`を渡すときだけ効く）。 */
+  keepBody?: boolean;
   /** 見出し（開閉のトリガー）の使い方の文（`Button`の`usage`と同じ）。 */
   usage: string | null;
   /** 見出しの今の状態を、名前とは別に読み上げで添える文。 */
@@ -51,6 +53,7 @@ export default function Disclosure({
   children,
   open,
   onOpenChange,
+  keepBody = false,
   usage,
   description,
 }: DisclosureProps) {
@@ -88,7 +91,9 @@ export default function Disclosure({
           trigger
         )}
         {subheader}
-        <Accordion.Content className={bodyClassName}>{children}</Accordion.Content>
+        <Accordion.Content className={bodyClassName} {...(keepBody && { forceMount: true, hidden: !open })}>
+          {children}
+        </Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>
   );
