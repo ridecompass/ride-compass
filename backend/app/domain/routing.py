@@ -45,7 +45,7 @@ logger = logging.getLogger("ridecompass.graph")
 # 小さく始めることで、伸長の経路が普通の探索で毎回通る（使われない分岐にしない）。
 HEAP_INITIAL_SLACK = 64
 
-# `tree_cost_bound`が最初に並べる区間の数。帯の上限の距離は、たいていこの数の区間で埋まる
+# `tree_cost_table`が最初に並べる区間の数。帯の上限の距離は、たいていこの数の区間で埋まる
 # （全区間を並べ替えるより部分の選び出しのほうが速い）。足りなければ4倍ずつ広げる。
 _TREE_BOUND_FIRST_K = 4096
 # `tree_cost_bound`の和と探索の和は足す順が違い、浮動小数の丸めの分だけずれうる。そのずれを覆う相対の余裕。
@@ -359,19 +359,43 @@ def _node_best_states(node_of_state: np.ndarray, state_cost: np.ndarray, node_co
     return best_state
 
 
-def tree_cost_bound(
+@dataclass(frozen=True)
+class TreeCostTable:
+    """区間ごとの重さ（どの時刻ビンの費用の最大＋入る遷移の費用の最大）を重さ/実距離の大きい順に並べた、先頭からの累積の
+    実距離`length_m`と累積の重さ`weight`（`tree_cost_table`）。`complete`なら全区間を並べ終えている（でなければ、並べた分の
+    累積の実距離が作るときに渡した長さに届いている）。
+
+    木の経路は同じ区間を2度通らないので、実距離L以内で届く状態の木の費用は、区間を丸ごと足してLに届かせた和
+    （`tree_cost_bound`）以下になる。重さを実距離Lまで分数で詰めた最大（`fractional_at`）は、その和以下になる。"""
+
+    length_m: np.ndarray
+    weight: np.ndarray
+    complete: bool
+
+    def covers(self, length_m: float) -> bool:
+        return self.complete or (len(self.length_m) > 0 and float(self.length_m[-1]) >= length_m)
+
+    def fractional_at(self, length_m: float) -> float:
+        """重さを実距離`length_m`まで分数で詰めた最大（並べた分で足りること。`covers`）。"""
+        if length_m <= 0 or len(self.length_m) == 0:
+            return 0.0
+        full = int(np.searchsorted(self.length_m, length_m, side="right"))
+        packed_m = float(self.length_m[full - 1]) if full else 0.0
+        packed = float(self.weight[full - 1]) if full else 0.0
+        if full == len(self.length_m):
+            return packed
+        # 丸ごと入らない次の区間は、累積がlength_mを超えるので実距離が正。その重さ/実距離で残りを詰める。
+        size = float(self.length_m[full]) - packed_m
+        return packed + (length_m - packed_m) * (float(self.weight[full]) - packed) / size
+
+
+def tree_cost_table(
     structure: TurnExpandedStructure, edge_cost: np.ndarray, edge_length_m: np.ndarray, length_m: float,
     transition_cost: np.ndarray,
-) -> float:
-    """前向きの`build_turn_expanded_tree`へ同じ`edge_cost`・`transition_cost`を渡したとき、実距離`length_m`以内で届く状態の
-    木の費用を下回らない値（`cost_limit`に渡すと、その状態を1つも打ち切らない上界）。
-
-    木の費用は、経路の区間ごとの費用（どの時刻ビンかは到達時刻で決まる）と、区間へ入る遷移の費用の和で、
-    経路は同じ区間を2度通らない。区間ごとに「どのビンの費用の最大＋入る遷移の費用の最大」を重さ、実距離を
-    大きさとした分数ナップサックの貪欲で、重さ/大きさの大きい区間から実距離の合計が`length_m`に届くまで足す。
-    費用の合成（割り増し・密度・罰）・待ち・走行モデルの形に依らず成り立つ。
-    """
-    cost_bins = _as_time_bins("tree_cost_bound", edge_cost)
+) -> TreeCostTable:
+    """前向きの`build_turn_expanded_tree`へ同じ`edge_cost`・`transition_cost`を渡したときの`TreeCostTable`を、累積の実距離が
+    `length_m`に届くまで並べたもの。費用の合成（割り増し・密度・罰）・待ち・走行モデルの形に依らず成り立つ。"""
+    cost_bins = _as_time_bins("tree_cost_table", edge_cost)
     finite = np.isfinite(cost_bins)
     reachable = finite.any(axis=0)
     entry_cost = np.zeros(structure.state_count)
@@ -385,11 +409,25 @@ def tree_cost_bound(
     while True:
         top = np.argpartition(-ratio, k - 1)[:k] if k < len(ratio) else np.arange(len(ratio))
         top = top[np.argsort(-ratio[top], kind="stable")]
-        filled = np.cumsum(size[top]) >= length_m
-        if filled.any() or len(top) == len(ratio):
-            picked = top[: int(np.argmax(filled)) + 1] if filled.any() else top
-            return float(weight[picked].sum()) * (1.0 + _TREE_BOUND_ROUNDING)
+        cumulative_m = np.cumsum(size[top])
+        complete = len(top) == len(ratio)
+        if complete or cumulative_m[-1] >= length_m:
+            return TreeCostTable(cumulative_m, np.cumsum(weight[top]), complete)
         k *= 4
+
+
+def tree_cost_bound(
+    structure: TurnExpandedStructure, edge_cost: np.ndarray, edge_length_m: np.ndarray, length_m: float,
+    transition_cost: np.ndarray,
+) -> float:
+    """前向きの`build_turn_expanded_tree`へ同じ`edge_cost`・`transition_cost`を渡したとき、実距離`length_m`以内で届く状態の
+    木の費用を下回らない値（`cost_limit`に渡すと、その状態を1つも打ち切らない上界）。`TreeCostTable`の重さを大きい順に、
+    実距離の合計が`length_m`に届くまで区間を丸ごと足した和（貪欲）。"""
+    table = tree_cost_table(structure, edge_cost, edge_length_m, length_m, transition_cost)
+    if len(table.length_m) == 0:
+        return 0.0
+    filled = min(int(np.searchsorted(table.length_m, length_m, side="left")), len(table.length_m) - 1)
+    return float(table.weight[filled]) * (1.0 + _TREE_BOUND_ROUNDING)
 
 
 @njit(cache=True, nogil=True)
