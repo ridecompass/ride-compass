@@ -43,7 +43,13 @@ from app.domain.road_network import MaterialFills
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks
 from app.domain.search_graph import EDGE_VALUE_DTYPE, kernel_array
 from app.domain.stop_events import STOP_EVENT_KIND_OF
-from app.domain.traffic import PLACE_SHARE_PER_END, POI_COUNT_KINDS, stop_count_material_ids, stop_event
+from app.domain.traffic import (
+    PLACE_SHARE_PER_END,
+    POI_COUNT_KINDS,
+    SIGNAL_COUNT_KIND,
+    stop_count_material_ids,
+    stop_event,
+)
 from app.domain.timed_regulations import RegulationJudgement, TimedRegulations
 from app.domain.tuning import REGULATION_MARGIN_MINUTES_ID, Tuning
 from app.domain.wind import WeatherForecastSeries
@@ -568,14 +574,17 @@ class LegCostComposer:
         filled = np.where(whole_missing, distance, self._travel_inputs.model.unknown_m[rows])
         return round(float(filled.sum()) / total, 4)
 
-    def stop_counts_along(self, rows: np.ndarray) -> dict[str, np.ndarray]:
+    def stop_counts_along(self, rows: np.ndarray, starts_at_signal: bool) -> dict[str, np.ndarray]:
         """経路の順の、切り出した区間の順の行`rows`ごとの、停止要因の種類の名前（`count_label`）→ 数。区間の端の場所は前後の区間が
-        半分ずつ持つ（`PLACE_SHARE_PER_END`）ので、経路の始めからの累計を切り上げて差を取り、先に通る区間の1か所にする。数の無い
-        区間は0（探索のように平均で埋めると、無い信号を在ると言う）。"""
+        半分ずつ持つ（`PLACE_SHARE_PER_END`）ので、経路の始めからの累計を切り上げて差を取り、先に通る区間の1か所にする。信号の
+        交差点から出る経路（`starts_at_signal`）は、対になる区間の無い半分を数えずに始める（残すと、後の境目の信号がどれも次の区間へ
+        ずれる）。数の無い区間は0（探索のように平均で埋めると、無い信号を在ると言う）。"""
         distance_km = self._search_materials.distance_m[rows] / 1000.0
         counts = {}
         for kind, material_id in zip(POI_COUNT_KINDS, stop_count_material_ids(), strict=True):
             shares = np.rint(np.nan_to_num(self._static_material_arrays[material_id][rows]) * distance_km / PLACE_SHARE_PER_END)
+            if kind == SIGNAL_COUNT_KIND and starts_at_signal and shares.any():
+                shares[np.flatnonzero(shares)[0]] -= 1
             passed = np.ceil(np.cumsum(shares) * PLACE_SHARE_PER_END)
             counts[STOP_EVENT_KIND_OF["stop", kind].count_label] = np.diff(passed, prepend=0.0).astype(np.int64)
         return counts

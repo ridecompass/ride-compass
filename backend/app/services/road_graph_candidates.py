@@ -343,8 +343,10 @@ def _build_segment_details(
         regulation_notes_along(context.road.network, context.road.rows[orientation.rows].tolist(), directed=True),
     )
     # 止まる所の数。曲がる所は、漕ぎ出しと同じく曲がった先の区間に置く。
-    place_counts = {label: counts.tolist() for label, counts in
-                    context.composer.stop_counts_along(np.asarray(orientation.rows, dtype=np.int64)).items()}
+    start_nodes = context.road.nodes[context.turn_structure.edge_from[orientation.path[:1]]]
+    place_counts = {label: counts.tolist() for label, counts in context.composer.stop_counts_along(
+        np.asarray(orientation.rows, dtype=np.int64),
+        starts_at_signal=bool((context.road.network.node_signal_place[start_nodes] >= 0).any())).items()}
     turned = {turn.index for turn in path_turns if turn.kind != TurnKind.UTURN}
     segments = []
     for index, fact in enumerate(facts):
