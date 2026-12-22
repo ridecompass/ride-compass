@@ -196,14 +196,16 @@
       "backToOrigin": "出発地へ戻る"
     },
     "profile": {
-      "chart": "標高グラフ",
-      "chartUsage": "横は道のりです。上から標高、負荷、選んだ情報の色分けを並べます。2本指で広げるか、Ctrlキーを押しながらホイールを回すと拡大します。",
-      "ascent": "登り {value}m",
-      "layerPicker": "グラフに表示する情報",
-      "layerPickerLabel": "情報",
-      "layerPickerUsage": "グラフに出す情報[標高・道路の種類等]を選ぶ一覧を開きます。数字は今出している数です。",
-      "layerRowUsage": "チェックした情報を、グラフに出します。",
-      "legend": "{layer}の凡例",
+      "toggleUsage": "標高と、ルートの負荷の内訳を距離に沿って並べたグラフを表示します。もう一度押すと閉じます。",
+      "chart": "標高と負荷",
+      "chartUsage": "横は道のりです。上から標高と、出している負荷の濃淡の帯を並べます。2本指で広げるか、Ctrlキーを押しながらホイールを回すと拡大します。",
+      "ascent": "獲得標高 {value}m",
+      "burdenTotal": "負荷 {value}",
+      "chip": "{label} {value}",
+      "chipUsage": "このルートでのこの負荷の合計です。押すと、グラフにこの負荷を出す・消すを切り替えます。",
+      "other": "ほか {count, number} ▾",
+      "otherUsage": "行に入らない負荷と、1分に満たない負荷の札を開きます。",
+      "slope": "{label} {value}・{km}km・上り {gain}m",
       "elevation": "標高",
       "showWhole": "全体を表示",
       "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。"
@@ -230,8 +232,13 @@
       "sort": {
         "label": "並べ替え",
         "current": "並び: {order}",
+        "currentWithUnit": "並び: {order}（{unit}）",
         "usage": "生成した候補のカードの並べ方を選びます。候補の名前（番号）はおすすめの順のまま変わりません。",
         "recommended": "おすすめ順",
+        "figure": {
+          "unit": "分/km",
+          "total": "計 {value}"
+        },
         "duration": "速い順",
         "burden": "負荷の少ない順",
         "distance": {
@@ -266,14 +273,6 @@
       "rideBand": "{number, select, other {{number}}} {passed, select, true {{km}km} other {通らない}}",
       "rideBandsInfo": "走りたい所の説明",
       "rideBandsGuide": "走りたい所は、通る目安です。近くの道を描いた向きに走るときだけ短く見積もるので、回り道になる所や、条件で避けた道は通らないことがあります。",
-      "reason": {
-        "line": "おすすめの理由: {terms} ≒ {total}",
-        "perKm": "おすすめの理由: {terms} ≒ {total}（{perKm} {unit}）",
-        "first": "{label} {value}",
-        "term": "{sign} {label} {value}",
-        "rideBand": "走りたい所",
-        "uturn": "Uターン"
-      },
       "clear": "クリア",
       "clearUsage": "作った候補と、地図に置いた経由地・目的地・走りたい所を消して、最初からやり直します。出発地と距離などの条件は残ります。",
       "clearTitle": "候補と経由地・目的地・走りたい所をクリアしますか?",
@@ -333,9 +332,9 @@
       "evaluateFailed": "組み合わせたルートを評価できませんでした"
     },
     "segment": {
-      "showOnMap": "区間を地図に表示",
-      "showOnMapLabel": "地図に表示",
-      "showOnMapUsage": "地図を、選んでいる区間へ寄せます。区間を選んだだけでは地図は動きません。",
+      "showOnMap": "地図を区間へ移動",
+      "showOnMapLabel": "区間へ移動",
+      "showOnMapUsage": "地図を、選んでいる区間へ移動します。区間を選んだだけでは地図は動きません。",
       "outsideMap": "区間は地図の外です",
       "header": "区間の詳細の見出し",
       "arrivalPrefix": "到着予定 ",
@@ -348,9 +347,9 @@
       },
       "tabUsage": {
         "elevation": "この区間の標高の形と、坂の言葉・勾配を出します。次に押した区間もこのタブで開きます。",
-        "burden": "この区間で1分以上効いている負荷を、大きい順に出します。次に押した区間もこのタブで開きます。",
+        "burden": "この区間の負荷のうち、1分以上のものを大きい順に出します。次に押した区間もこのタブで開きます。",
         "road": "この区間の道路の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。",
-        "regulation": "この区間にかかる交通規制（警察の交通規制情報）を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
+        "regulation": "この区間で自転車にかかる交通規制を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
       },
       "roadUnknown": "道路の種類の情報なし",
       "roadLevel": "（{level}）",
@@ -364,7 +363,7 @@
       "regulationNone": "規制の記録なし",
       "regulationRest": "ほか{count, number}件",
       "regulationReference": "参考",
-      "regulationReferenceNotice": "ルートに反映しない参考情報です。",
+      "regulationReferenceNotice": "「参考」の付いた行は、ルートに反映しない参考情報です。",
       "along": "{label}沿い",
       "mean": "平均 {grade}",
       "max": "最大 {grade}",
@@ -482,8 +481,8 @@
       "standard": "標準"
     },
     "hardFilter": {
-      "showOnMap": "地図に表示",
-      "showingOnMap": "地図に表示中",
+      "showOnMap": "避け方の色で表示",
+      "showingOnMap": "避け方の色で表示中",
       "showOnMapUsage": "{details}を開いている間、道路の種類ごとの避け方を地図の道の色で表示します。もう一度押すか、{details}を閉じると、元の地図の色に戻ります。",
       "sectionUsage": "このグループの行ごとの避け方を開きます。",
       "resetUsage": "道路の種類ごとの避け方を、すべて標準に戻します。",
@@ -572,7 +571,7 @@
       "resumeUsage": "一時停止中は、現在地の取得と画面の常時点灯を止めています。押すと現在地の取得を再開し、一時停止する前の進み具合から案内を続けます。",
       "followAgainUsage": "地図を指で動かしている間は、現在地を追いません。押すと地図を現在地へ戻し、再び現在地に合わせて動かします。",
       "offRouteNotice": "ルートを外れています。ルートへ戻ると続きから案内します。",
-      "profile": "標高グラフ"
+      "profile": "標高と負荷"
     },
     "darkScreen": {
       "label": "省電力表示",
@@ -790,15 +789,15 @@
     },
     "band": {
       "draw": "道指定",
-      "drawLabel": "道指定（走りたい道を地図に描く）",
+      "drawLabel": "道指定（走りたい所を地図に描く）",
       "drawUsage": "地図に、走りたい所をなぞって描きます。描いた所の近くを描いた向きに走る道を短く見積もって、ルートを作ります。描いた所を必ず通るわけではありません。",
       "pen": "ペン",
-      "penUsage": "入れている間は、地図をなぞると線を描けます。切っている間は、地図を動かし、描いた線を押して選べます。1本描くと切れます。",
-      "penHint": "走りたい道をなぞる（離すと1本）",
-      "moveHint": "地図を動かし、ペンで走りたい道を描く",
-      "editHint": "線を押すと、向きを逆・消すができます",
-      "drawnCount": "{count}本 描いた",
-      "fullHint": "描けるのは{limit}本までです（1本戻すと描けます）",
+      "penUsage": "入れている間は、地図をなぞると線を描けます。切っている間は、地図を動かし、描いた線を押して選べます。1か所描くと切れます。",
+      "penHint": "走りたい所をなぞる（離すと1か所）",
+      "moveHint": "地図を動かし、ペンで走りたい所を描く",
+      "editHint": "走りたい所を押すと、向きを逆・削除ができます",
+      "drawnCount": "{count}か所 描いた",
+      "fullHint": "描けるのは{limit}か所までです（「{undo}」で描けます）",
       "width": "ペンの太さ: {level}",
       "widthUsage": "押すたびに、描く線の太さを細・中・太で切り替えます。太いほど、描いた所の近くの広い範囲の道を短く見積もります。川の上をなぞって両岸の道まで入れたいときは太くします。",
       "widthStored": "走りたい所のペンの太さ",
@@ -807,7 +806,7 @@
         "middle": "中",
         "thick": "太"
       },
-      "undo": "1本戻す",
+      "undo": "元に戻す",
       "undoUsage": "最後に描いた線を消します。",
       "clear": "すべて削除",
       "clearUsage": "描いた線をすべて削除します。",
@@ -818,10 +817,10 @@
       "finishUsage": "描くのをやめて、元の画面に戻ります。",
       "selected": "走りたい所 {number}",
       "reverse": "向きを逆",
-      "reverseUsage": "この線の向きを逆にします。描いた向きに走る道だけを短く見積もります。",
-      "remove": "消す",
-      "removeUsage": "この線を消します。",
-      "closeUsage": "この札を閉じて、線を選ぶのをやめます。"
+      "reverseUsage": "この走りたい所の向きを逆にします。描いた向きに走る道だけを短く見積もります。",
+      "remove": "削除",
+      "removeUsage": "この走りたい所を削除します。",
+      "closeUsage": "カードを閉じて、走りたい所の選択を解除します。"
     },
     "locate": {
       "label": "現在地に移動",

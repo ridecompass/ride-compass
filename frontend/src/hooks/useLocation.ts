@@ -40,14 +40,32 @@ interface UseLocationResult {
   resetOriginToCurrent: () => void;
   /** 出発地を手で決める（地図のタップ・ピンのドラッグ・探して選んだ地点）。まだ返っていない取得が後から上書きしないようにする。 */
   setManualLocation: (point: Coordinates) => void;
+  /** 走り終えたときの位置を、最後に取れた位置として覚える（走る前の位置へ戻さない）。 */
+  rememberHere: (point: Coordinates) => void;
 }
 
 /** 位置の取得と保持。出発地と現在地を分けて持ち、取れた現在地は出発地がまだ分からないとき（と、出発地を現在地に戻すとき）
  * だけ出発地にする。マウント時の自動取得と取り直しは並走しうるので、最後に出した要求の結果だけを反映する。
  * `ridingAt`は走行モードが受けた現在地（走行モードの間だけ。ほかはnull）で、走っている間はこれを現在地にする。
- * `autoLocate`が偽の間は、マウント時の自動取得をしない（真になったときに1回取りに行く）。 */
-export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): UseLocationResult {
+ * `autoLocate`が偽の間は、マウント時の自動取得をしない（真になったときに1回取りに行く）。
+ * `onOriginLocated`は、取った位置（走行中は走行モードが受けた位置）へ出発地を置いたときに呼ぶ（手で置いたときは呼ばない）。 */
+export function useLocation(
+  ridingAt: Coordinates | null,
+  autoLocate: boolean,
+  onOriginLocated?: (point: Coordinates) => void,
+): UseLocationResult {
   const [origin, setOrigin] = useState<Origin>({ point: DEFAULT_LOCATION, source: "default" });
+  // 取れた位置で出発地を置くかは今の出発地で決めるので、いまの値を参照でも持つ（取得の結果は後から届く）。
+  const originNow = useRef(origin);
+  const latestOnOriginLocated = useRef(onOriginLocated);
+  useEffect(() => {
+    latestOnOriginLocated.current = onOriginLocated;
+  });
+  const placeOrigin = useCallback((next: Origin) => {
+    originNow.current = next;
+    setOrigin(next);
+    if (next.source === "geolocation") latestOnOriginLocated.current?.(next.point);
+  }, []);
   const [here, setHere] = useState<Coordinates | null>(null);
   const [locationReady, setLocationReady] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -70,7 +88,7 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
           const movesOrigin = originRequestId.current === requestId;
           setHere(point);
           setLocateError(null);
-          setOrigin((prev) => (movesOrigin || prev.source === "default" ? { point, source: "geolocation" } : prev));
+          if (movesOrigin || originNow.current.source === "default") placeOrigin({ point, source: "geolocation" });
           setLocationReady(true);
           onSettled(point);
         },
@@ -82,7 +100,7 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
         { timeout: GEOLOCATION_TIMEOUT_MS },
       );
     },
-    [],
+    [placeOrigin],
   );
 
   // 自動取得の失敗は文を出さず、初期地点のまま`originLocated`が偽で残る（読み手はそれで仮の地点と分かる）。
@@ -121,19 +139,22 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
       return;
     }
     originRequestId.current = null;
-    setOrigin({ point: ridingAt, source: "geolocation" });
-  }, [locate, ridingAt]);
+    placeOrigin({ point: ridingAt, source: "geolocation" });
+  }, [locate, ridingAt, placeOrigin]);
 
-  const setManualLocation = useCallback((point: Coordinates) => {
-    originRequestId.current = null;
-    setOrigin({ point, source: "manual" });
-  }, []);
+  const setManualLocation = useCallback(
+    (point: Coordinates) => {
+      originRequestId.current = null;
+      placeOrigin({ point, source: "manual" });
+    },
+    [placeOrigin],
+  );
 
-  // 走行モードが受けた位置も最後に取れた位置に数える（走行モードを抜けたあと、走り出す前の位置へ戻さない）。
-  if (ridingAt !== null && ridingAt !== here) {
-    setHere(ridingAt);
+  // 走行モードが受けた位置も、取れた位置に数える（取れなかった文は、走っている間は出さず、走り終えた位置を覚えると消す）。
+  const rememberHere = useCallback((point: Coordinates) => {
+    setHere(point);
     setLocateError(null);
-  }
+  }, []);
   const originLocated = origin.source !== "default";
   const currentHere = ridingAt ?? here;
   const originAtHere =
@@ -159,10 +180,11 @@ export function useLocation(ridingAt: Coordinates | null, autoLocate: boolean): 
     originAtHere,
     locationFailure,
     locating,
-    locateError,
+    locateError: ridingAt === null ? locateError : null,
     dismissLocateError,
     locateMe,
     resetOriginToCurrent,
     setManualLocation,
+    rememberHere,
   };
 }

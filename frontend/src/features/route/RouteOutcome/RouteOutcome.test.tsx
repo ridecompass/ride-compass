@@ -113,9 +113,12 @@ function sortedValues(): string[][] {
 }
 
 describe("候補の一覧", () => {
-  it("生成した候補を届いた順（おすすめの順）のまま、名前と所要時間・負荷の2行で並べ、区切りの線を出さない", () => {
+  it("生成した候補を届いた順（おすすめの順）のまま、名前と所要時間を並べ、区切りの線を出さない", () => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts()).toEqual([`${nameOf(1)} 30分 ${burden("+5分")}`, `${nameOf(2)} 42分 ${burden("+0分")}`]);
+    expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
+      `${nameOf(1)} 30分`,
+      `${nameOf(2)} 42分`,
+    ]);
   });
 
   it("おすすめの1番・最速・負荷が最も少ない・距離が最も短い候補に印を付け、最速の1本も前へ動かさない", () => {
@@ -151,14 +154,14 @@ describe("候補の一覧", () => {
     expect(marksOnCards().map((marks) => marks.includes(meaning(mark)))).toEqual(expected);
   });
 
-  it("生成した候補が1本だけなら、比べる相手が無いので印も並べ方のボタンも出さない", () => {
+  it("生成した候補が1本だけなら、比べる相手が無いので印も並べ方のボタンも出さず、並べ方の値も強めない", () => {
     renderOutcome({ results: resultsOf({ generated: [{ ...FAST, is_fastest: true }] }) });
     expect(marksOnCards()).toEqual([[]]);
+    expect(sortedValues()).toEqual([[]]);
     expect(screen.queryByRole("button", { name: translate("route.outcome.sort.label") })).not.toBeInTheDocument();
   });
 
   it.each([
-    ["recommended", [[], []], `${nameOf(1)} 30分 ${burden("+5分")}`],
     ["duration", [["30分"], ["42分"]], `${nameOf(1)} 30分 ${burden("+5分")}`],
     ["burden", [["+0分"], ["+5分"]], `${nameOf(2)} 42分 ${burden("+0分")}`],
     ["distance", [["10.0km"], ["20.0km"]], `${nameOf(1)} 30分 10.0km`],
@@ -167,6 +170,23 @@ describe("候補の一覧", () => {
     expect(sortedValues()).toEqual(sorted);
     expect(listTexts()[0]).toBe(first);
   });
+
+  it.each([
+    ["loop", [["4.0分/km"], ["3.5分/km"]], true],
+    ["destination", [["計 40分"], ["計 70分"]], false],
+  ] as const)(
+    "おすすめ順の間は、おすすめの順を決めた費用を強め、周回は1kmあたりで出してボタンに単位を添える（%s）",
+    (kind, sorted, unit) => {
+      const generated = [
+        route("a", { kind, distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400 }),
+        route("b", { kind, distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200 }),
+      ];
+      renderOutcome({ results: resultsOf({ generated }) });
+      expect(sortedValues()).toEqual(sorted);
+      const button = screen.getByRole("button", { name: translate("route.outcome.sort.label") });
+      expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(unit);
+    },
+  );
 
   it("並べ方のボタンには今の並べ方を書き、開いた一覧で選んだ並べ方を結果へ渡す。周回の距離は目標に近い順と呼ぶ", async () => {
     const results = resultsOf({ generated: [FAST, SLOW], distanceGoalKm: 20 });

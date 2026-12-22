@@ -2,10 +2,9 @@
 // その和）を、画面が読む形にする。候補・区間・編集の差が同じ形を読む。
 
 import { translate } from "@/i18n/config";
-import { formatDurationShort, formatMinutes, reachesMinute } from "@/lib/duration";
+import { formatDurationShort, formatMinutes } from "@/lib/duration";
 import { signMark } from "@/lib/numberFormat";
 import palette from "@/types/generated/palette.json";
-import type { RouteCandidate } from "@/types/route";
 
 /** 内訳の行の名前と色を引く、費用の軸の一覧（`hooks/useCostAxisCatalog.ts: CostAxisCatalog`が満たす）。 */
 export interface PenaltyCatalog {
@@ -85,39 +84,4 @@ function penaltySign(seconds: number): string {
  * 「1分未満」と見せない）。 */
 export function formatPenalty(seconds: number): string {
   return `${penaltySign(seconds)}${seconds === 0 ? formatMinutes(0) : formatDurationShort(Math.abs(seconds))}`;
-}
-
-/** おすすめの理由の項。 */
-export type ReasonTerm = "duration" | "burden" | "avoidance" | "rideBand" | "uturn";
-
-type ReasonRoute = Pick<
-  RouteCandidate,
-  "kind" | "estimated_duration_seconds" | "cost_seconds" | "distance_km" | "penalty"
->;
-
-/** 生成した候補の、おすすめの順を決めた費用（`cost_seconds`）の内訳: 所要時間と負荷に、好む・避ける道・走りたい所・Uターンの分を
- * 足したもの（費用は所要時間と内訳の和、`total_seconds`）。足す分は分へ丸めて0の項を落とす。周回は1kmあたりで比べて並ぶので、その
- * 値も返す。組み合わせたルートはおすすめの順に並ばず、所要時間の無い候補は費用に時間が入らないので null。 */
-export function recommendationReason(route: ReasonRoute): {
-  terms: { term: ReasonTerm; seconds: number }[];
-  totalSeconds: number;
-  perKmSeconds: number | null;
-} | null {
-  const duration = route.estimated_duration_seconds;
-  if (route.kind === "spliced" || duration === null) return null;
-  const { penalty } = route;
-  const adjustments = [
-    { term: "avoidance" as const, seconds: penalty.preferred_seconds + penalty.avoided_seconds },
-    { term: "rideBand" as const, seconds: penalty.ride_band_seconds },
-    { term: "uturn" as const, seconds: penalty.turn_penalty_seconds },
-  ].filter(({ seconds }) => reachesMinute(seconds));
-  return {
-    terms: [
-      { term: "duration", seconds: duration },
-      { term: "burden", seconds: penalty.burden_seconds },
-      ...adjustments,
-    ],
-    totalSeconds: route.cost_seconds,
-    perKmSeconds: route.kind === "loop" && route.distance_km > 0 ? route.cost_seconds / route.distance_km : null,
-  };
 }

@@ -75,7 +75,7 @@ export default function HardFilterPanel({
                 pressed={onMap.pressed}
                 onClick={() => onMap.onPressedChange(!onMap.pressed)}
               >
-                {/* 押している間は、印を地図から目へ、文字を「地図に表示中」へ替える（色だけで伝えない）。 */}
+                {/* 押している間は、印を地図から目へ、文字を「避け方の色で表示中」へ替える（色だけで伝えない）。 */}
                 {onMap.pressed ? <ListedIcon /> : <OverviewMapIcon />}
                 {t(onMap.pressed ? "route.hardFilter.showingOnMap" : "route.hardFilter.showOnMap")}
               </Toggle>

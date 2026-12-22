@@ -59,8 +59,6 @@ export function resultsOf(
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment: state.selectedRouteSegment ?? null,
     selectSegment: vi.fn(),
-    routeFocus: null,
-    segmentFocus: null,
     setSegmentOutsideMap: vi.fn(),
     segmentOnMap: { outside: false, onShow: vi.fn() },
     replaceWithGenerated: vi.fn(),
@@ -90,15 +88,11 @@ export function renderOutcome({
   generation?: Generation;
   splice?: Splice;
 } = {}) {
-  render(
-    <RouteOutcome
-      results={results}
-      generation={generation}
-      splice={splice}
-      profileLayers={{ ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() }}
-      lens="unselected"
-      mapTheme="light"
-    />,
+  const ui = (shown: RouteResults) => (
+    <RouteOutcome results={shown} generation={generation} splice={splice} mapTheme="light" />
   );
-  return { results, splice };
+  const view = render(ui(results));
+  /** 結果を差し替えて描き直す（候補を選び直したときのように、部品の状態は持ち越す）。 */
+  const rerender = (next: RouteResults) => view.rerender(ui(next));
+  return { results, splice, rerender };
 }

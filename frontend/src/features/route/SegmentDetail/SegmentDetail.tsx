@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useContext, useEffect, useMemo, type ReactNode } from "react";
-import { PopupHeader, PopupMapMarks, PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
+import { useContext, useMemo, type ReactNode } from "react";
+import { PopupHeader, PopupMarkNumber, PopupTab, REGULATION_TAB } from "@/components/MapPopup/MapPopupParts";
+import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -15,9 +16,9 @@ import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
-import { useStoredState } from "@/hooks/useStoredState";
 import { cn } from "@/lib/cn";
 import { reachesMinute } from "@/lib/duration";
+import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
 import { formatPenalty, penaltyRows } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
@@ -32,7 +33,7 @@ function formatSegmentArrivalTime(iso: string | null): string | null {
   return iso === null ? null : formatJstHourMinute(new Date(iso));
 }
 
-/** 「区間を地図に表示」。区間を選んでも地図は動かないので、地図を区間へ寄せるのは押したときだけ（道のりのグラフの右上）。 */
+/** 「区間へ移動」。区間を選んでも地図は動かないので、地図を区間へ寄せるのは押したときだけ（道のりのグラフの右上）。 */
 export interface SectionOnMap {
   /** 選んだ区間が地図の見えている所の外にあるか。外ならボタンを色で目立たせる（地図に線と印が見えない理由の代わりに、次に押すものを見せる）。 */
   readonly outside: boolean;
@@ -42,8 +43,7 @@ export interface SectionOnMap {
 export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
   const t = useTranslations("route.segment");
   return (
-    // 隣の「情報」（`features/route/RouteProfile/ProfileLayerPicker.tsx: ProfilePickerButton`）と同じ高さと段にそろえ、区間が地図の外に
-    // あるときだけ塗って目立たせる。
+    // 区間が地図の外にあるときだけ塗って目立たせる。
     <Button
       variant={onMap.outside ? "primary" : "float"}
       size="sm"
@@ -59,13 +59,10 @@ export function SectionOnMapButton({ onMap }: { onMap: SectionOnMap }) {
   );
 }
 
-const TAB_STORAGE_KEY = "ridecompass:segment-detail-tab";
-const TABS = ["elevation", "burden", "road", "regulation"] as const;
+const TABS = ["elevation", "burden", "road", REGULATION_TAB] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
-const FACT_TABS = ["elevation", "road", "regulation"] as const;
+const FACT_TABS = ["elevation", "road", REGULATION_TAB] as const;
 type SegmentTab = (typeof TABS)[number];
-/** タブに並べる行の数の上限。長い区間でもタブが伸びすぎない。 */
-const MAX_ROWS = 4;
 /** 坂の言葉の区切り（平均勾配の絶対値、%）。区切りの間は「ゆるい」「（言葉なし）」「急な」の順。 */
 const SLOPE_STEPS = [1, 3, 6] as const;
 /** 区間の周りの様子を上の帯の語で示すのは、その区分が区間のこの割合以上を占めるときだけ。 */
@@ -168,58 +165,36 @@ function RoadRows({ rows }: { rows: readonly SegmentRoadRow[] }) {
   );
 }
 
-/** 道の並びに当たった警察の台帳の写しの規制を1件1行の種類と効く時で並べる。地図で指す所の無いもの（道を通る間に向きを問わず効く
- * もの）を先に、指す所のあるもの（一方通行・交差点で効くもの）を後に番号を付けて並べ、このタブを開いている間、同じ番号の印を地図の
- * その所に出す（向きは印が示す）。参考であることは右上の ⓘ にだけ置く。 */
+/** 道の並びに自転車に効く規制を1件1行の種類と効く時で並べる。並びと番号は`lib/regulationRows.ts: regulationRows`で、
+ * 番号は地図の番号の印と同じ（向きは印が示す）。ルートが従わない参考の行だけに札を付け、札の意味は右上の ⓘ に置く。 */
 function RegulationTab({ segment }: { segment: SectionFacts }) {
   const t = useTranslations("route.segment");
   const tCommon = useTranslations("common");
-  const showMarks = useContext(PopupMapMarks);
-  const rows = useMemo(() => {
-    const placed = segment.regulations.filter((row) => row.latitude !== null);
-    const ordered = [
-      ...segment.regulations.filter((row) => row.latitude === null).map((row) => ({ row, number: null })),
-      ...placed.map((row, index) => ({ row, number: index + 1 })),
-    ];
-    return ordered.length > MAX_ROWS ? ordered.slice(0, MAX_ROWS - 1) : ordered;
-  }, [segment.regulations]);
+  const rows = useMemo(() => regulationRows(segment.regulations), [segment.regulations]);
   const rest = segment.regulations.length - rows.length;
-  useEffect(() => {
-    showMarks(
-      rows.flatMap(({ row, number }) =>
-        number === null || row.latitude === null || row.longitude === null
-          ? []
-          : [
-              {
-                number,
-                latitude: row.latitude,
-                longitude: row.longitude,
-                bearingDeg: row.bearing_deg,
-                exitBearingDeg: row.exit_bearing_deg,
-              },
-            ],
-      ),
-    );
-    return () => showMarks(null);
-  }, [rows, showMarks]);
   if (rows.length === 0) return <p className="text-muted">{t("regulationNone")}</p>;
   return (
     <div className="flex items-start gap-1.5">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <dl className="m-0 grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1">
           {rows.map(({ row, number }) => (
-            <div key={`${row.label}\n${row.when}\n${row.place}\n${number}`} className="contents">
+            <div key={`${row.label}\n${row.when}\n${row.place}\n${row.followed}\n${number}`} className="contents">
               {number === null ? <span className="size-5" aria-hidden="true" /> : <PopupMarkNumber number={number} />}
-              <dt className="font-bold whitespace-nowrap">{row.label}</dt>
+              <dt className="flex items-center gap-1 font-bold whitespace-nowrap">
+                {row.label}
+                {!row.followed && <Badge>{t("regulationReference")}</Badge>}
+              </dt>
               <dd className="m-0">{row.when}</dd>
             </div>
           ))}
         </dl>
         {rest > 0 && <p className="text-muted">{t("regulationRest", { count: rest })}</p>}
       </div>
-      <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("regulationReference") })}>
-        {t("regulationReferenceNotice")}
-      </InfoPopover>
+      {rows.some(({ row }) => !row.followed) && (
+        <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("regulationReference") })}>
+          {t("regulationReferenceNotice")}
+        </InfoPopover>
+      )}
     </div>
   );
 }
@@ -265,7 +240,7 @@ function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
     .filter((row) => reachesMinute(row.seconds))
     .sort((a, b) => Math.abs(b.seconds) - Math.abs(a.seconds));
   if (rows.length === 0) return <p className="text-muted">{t("burdenNone")}</p>;
-  const shown = rows.length > MAX_ROWS ? rows.slice(0, MAX_ROWS - 1) : rows;
+  const shown = rows.length > POPUP_ROWS_MAX ? rows.slice(0, POPUP_ROWS_MAX - 1) : rows;
   const rest = rows.slice(shown.length);
   return (
     <ul className="flex flex-col gap-1">
@@ -315,8 +290,8 @@ export default function SegmentDetail({
   const t = useTranslations();
   const route = segment !== null && "penalty" in segment ? segment : null;
   const tabs = route === null ? FACT_TABS : TABS;
-  const [stored, setTab] = useStoredState<SegmentTab>(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
-  const tab = (tabs as readonly SegmentTab[]).includes(stored) ? stored : "road";
+  const { tab: chosen, onTabChange } = useContext(PopupTab);
+  const tab = (tabs as readonly string[]).includes(chosen) ? (chosen as SegmentTab) : "road";
   const arrival = formatSegmentArrivalTime(route?.estimated_arrival_time ?? null);
   const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
   // 「道路」のタブの行と、区間の周りの様子（公園・水辺）の一番多い区分。
@@ -329,7 +304,7 @@ export default function SegmentDetail({
       roadLayers.map((layer) => layer.id),
     );
     return {
-      roads: rows.filter((row) => !row.surroundings).slice(0, MAX_ROWS),
+      roads: rows.filter((row) => !row.surroundings).slice(0, POPUP_ROWS_MAX),
       surroundings:
         rows.find((row) => row.surroundings && row.share !== null && row.share >= SURROUNDINGS_SHARE) ?? null,
     };
@@ -351,7 +326,7 @@ export default function SegmentDetail({
         )}
       </PopupHeader>
       {segment !== null && (
-        <Tabs value={tab} onValueChange={(value) => setTab(value as SegmentTab)} className="w-max max-w-68 min-w-48">
+        <Tabs value={tab} onValueChange={onTabChange} className="w-max max-w-68 min-w-48">
           {/* 小窓の外枠（地図のボタンと同じ四角に近い角）に合わせ、帯と札の角も同じ小さな丸みにする。 */}
           <TabsList variant="segmented" aria-label={t("route.segment.tabs")} className="rounded-xs">
             {tabs.map((value) => (
@@ -377,7 +352,7 @@ export default function SegmentDetail({
                 <BurdenTab segment={route} />
               </TabsContent>
             )}
-            <TabsContent value="regulation">
+            <TabsContent value={REGULATION_TAB}>
               <RegulationTab segment={segment} />
             </TabsContent>
           </div>

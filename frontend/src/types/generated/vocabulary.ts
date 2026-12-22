@@ -193,5 +193,6 @@ export const vocabulary = {
       "label": "地点",
       "area": false
     }
-  ]
+  ],
+  "climbAxisId": "ascent"
 } as const;

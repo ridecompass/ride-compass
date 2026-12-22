@@ -7,13 +7,32 @@
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 
 import RideModeButton from "./RideModeButton";
 
-type Props = Parameters<typeof RideModeButton>[0];
+type Props = Omit<
+  Parameters<typeof RideModeButton>[0],
+  "choosing" | "onChoosingChange" | "wakeNoticeClosed" | "onWakeNoticeClose"
+>;
+
+// 選びと知らせを閉じたかは呼ぶ側が持つので、ここで持って渡す。
+function Controlled(given: Props) {
+  const [choosing, setChoosing] = useState(false);
+  const [wakeNoticeClosed, setWakeNoticeClosed] = useState(false);
+  return (
+    <RideModeButton
+      {...given}
+      choosing={choosing}
+      onChoosingChange={setChoosing}
+      wakeNoticeClosed={wakeNoticeClosed}
+      onWakeNoticeClose={() => setWakeNoticeClosed(true)}
+    />
+  );
+}
 
 function props(overrides: Partial<Props> = {}): Props {
   return {
@@ -33,7 +52,7 @@ function props(overrides: Partial<Props> = {}): Props {
 describe("RideModeButton", () => {
   it("休んでいる間は、押すと「再開」か案内を終えるかを選ばせ、選んだ方だけを知らせて閉じる", async () => {
     const handlers = { onPress: vi.fn(), onRest: vi.fn(), onResume: vi.fn() };
-    render(<RideModeButton {...props({ status: "resting", ...handlers })} />);
+    render(<Controlled {...props({ status: "resting", ...handlers })} />);
     const button = screen.getByRole("button");
 
     await userEvent.click(button);
@@ -53,7 +72,7 @@ describe("RideModeButton", () => {
 
   it("選びを開いている間にボタンを押し直すと、何も選ばずに閉じる", async () => {
     const handlers = { onPress: vi.fn(), onRest: vi.fn(), onResume: vi.fn() };
-    render(<RideModeButton {...props({ status: "resting", ...handlers })} />);
+    render(<Controlled {...props({ status: "resting", ...handlers })} />);
     const button = screen.getByRole("button");
 
     await userEvent.click(button);
@@ -65,20 +84,15 @@ describe("RideModeButton", () => {
   });
 
   it("画面を点けたままにできない端末では、文を出し、閉じても印と読み上げの説明は残す。頼めていれば何も出さない", async () => {
-    const { rerender } = render(<RideModeButton {...props({ screenWakeLock: "held" })} />);
+    const { rerender } = render(<Controlled {...props({ screenWakeLock: "held" })} />);
     const button = screen.getByRole("button");
     expect(screen.queryByRole("status")).toBeNull();
     expect(button).not.toHaveAttribute("aria-description");
 
-    rerender(<RideModeButton {...props({ screenWakeLock: "unavailable" })} />);
+    rerender(<Controlled {...props({ screenWakeLock: "unavailable" })} />);
     expect(screen.getByRole("status")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: translate("common.close") }));
     expect(screen.queryByRole("status")).toBeNull();
     expect(button).toHaveAttribute("aria-description");
-
-    // 止めて始め直すと、また文を出す。
-    rerender(<RideModeButton {...props({ status: "off" })} />);
-    rerender(<RideModeButton {...props({ screenWakeLock: "unavailable" })} />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 });

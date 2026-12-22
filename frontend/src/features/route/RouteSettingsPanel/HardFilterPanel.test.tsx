@@ -7,7 +7,7 @@
  * 見出しの行の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
  *
  * ここで見ないもの: 保存値を読むこと → `features/route/useGenerationConditions.test.ts`。生成の要求へ載せること →
- * `features/route/useRouteGeneration.test.ts`。見出しの行の「地図に表示」で避け方の色を地図に表示すること → `app/page.test.tsx`。
+ * `features/route/useRouteGeneration.test.ts`。見出しの行の「避け方の色で表示」で避け方の色を地図に表示すること → `app/page.test.tsx`。
  * (i)の奥の文（配られた説明を写すだけ）。
  *
  * 行・段・節は画面の設定が配る（本番の値は管理DBと0次ハードフィルタの宣言が持つ）ので、テストが組む。

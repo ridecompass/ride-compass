@@ -1,7 +1,7 @@
 /**
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
- * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前、道のりのグラフ（横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
+ * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前、道のりのグラフ（既定で畳むこと・横軸・押した区間・動かして選ぶこと）、経由地の着く見込みの時刻、
  * データが欠けた道のりの注意、走りたい所を通った長さ、編集中は編集面だけを出し、
  * 同じ道の候補を一覧の名前で渡すこと。
  *
@@ -33,6 +33,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const GRAPH_NAME = new RegExp(`^${translate("route.profile.chart")}`);
+
+/** 畳んである道のりのグラフを開く。 */
+async function openProfile() {
+  await userEvent.click(screen.getByRole("button", { name: GRAPH_NAME, expanded: false }));
+}
+
 describe("選んだ候補の中身", () => {
   it("編集で作ったルートには、元とその一覧での名前で「元のルートとの違い」を出し、「元のルートを表示」で元のタブを選ぶ", async () => {
     const edited = route("spliced-1", { distance_km: 12 });
@@ -52,7 +59,7 @@ describe("選んだ候補の中身", () => {
     );
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
     await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
-    expect(results.showRoute).toHaveBeenCalledWith("slow");
+    expect(results.showRoute).toHaveBeenCalledWith(SLOW);
   });
 
   it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {
@@ -67,6 +74,18 @@ describe("選んだ候補の中身", () => {
     expect(screen.queryByRole("region", { name: translate("route.editDiff.title") })).not.toBeInTheDocument();
   });
 
+  it("道のりのグラフは既定で畳み、押すと開き、開いたら候補を選び直しても開いたまま", async () => {
+    const fast = route("fast", { distance_km: 2, segments: [makeRouteSegment({ distance_km: 2 })] });
+    const slow = route("slow", { distance_km: 5, segments: [makeRouteSegment({ distance_km: 5 })] });
+    const { rerender } = renderOutcome({ results: resultsOf({ generated: [fast, slow], selectedRouteId: "fast" }) });
+    expect(screen.queryByRole("slider", { name: GRAPH_NAME })).not.toBeInTheDocument();
+    await openProfile();
+    expect(screen.getByRole("button", { name: GRAPH_NAME })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("slider", { name: GRAPH_NAME })).toBeInTheDocument();
+    rerender(resultsOf({ generated: [fast, slow], selectedRouteId: "slow" }));
+    expect(screen.getByRole("slider", { name: GRAPH_NAME })).toBeInTheDocument();
+  });
+
   it("区間のある候補に道のりのグラフを出し、横軸は一覧で最も長い候補の距離で、押した区間を示し、動かすとその区間を選ぶ", async () => {
     const first = makeRouteSegment({ distance_km: 1 });
     const second = makeRouteSegment({ distance_km: 1 });
@@ -79,7 +98,8 @@ describe("選んだ候補の中身", () => {
         selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
       }),
     });
-    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
+    await openProfile();
+    const graph = screen.getByRole("slider", { name: GRAPH_NAME });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
     // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
     const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("ul"));
@@ -93,26 +113,30 @@ describe("選んだ候補の中身", () => {
     ["周回の短い候補", "origin", "loop", "fast"],
     ["目的地までの短い候補", "destination", "destination", "fast"],
     ["横軸の右端まで続く一番長い候補", null, "loop", "slow"],
-  ] as const)("%sを選ぶと、道のりのグラフの終わりに地図のピン（%s）を置く", (_, endRole, kind, selectedRouteId) => {
-    const segments = (km: number) => [makeRouteSegment({ distance_km: km })];
-    renderOutcome({
-      results: resultsOf({
-        generated: [
-          route("fast", { kind, distance_km: 2, segments: segments(2) }),
-          // 応答の距離は丸めた値で、区間の点ごとの道のりより少し長いことがある。
-          route("slow", { kind, distance_km: 5.004, segments: segments(5) }),
-        ],
-        selectedRouteId,
-      }),
-    });
-    const graph = screen.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
-    const pins = (["origin", "destination"] as const).filter((role) =>
-      within(graph.parentElement!).queryByRole("img", { name: pinMarkName(role) }),
-    );
-    expect(pins).toEqual(endRole === null ? [] : [endRole]);
-  });
+  ] as const)(
+    "%sを選ぶと、道のりのグラフの終わりに地図のピン（%s）を置く",
+    async (_, endRole, kind, selectedRouteId) => {
+      const segments = (km: number) => [makeRouteSegment({ distance_km: km })];
+      renderOutcome({
+        results: resultsOf({
+          generated: [
+            route("fast", { kind, distance_km: 2, segments: segments(2) }),
+            // 応答の距離は丸めた値で、区間の点ごとの道のりより少し長いことがある。
+            route("slow", { kind, distance_km: 5.004, segments: segments(5) }),
+          ],
+          selectedRouteId,
+        }),
+      });
+      await openProfile();
+      const graph = screen.getByRole("slider", { name: GRAPH_NAME });
+      const pins = (["origin", "destination"] as const).filter((role) =>
+        within(graph.parentElement!).queryByRole("img", { name: pinMarkName(role) }),
+      );
+      expect(pins).toEqual(endRole === null ? [] : [endRole]);
+    },
+  );
 
-  it("道のりのグラフの経由地の印に、選んだ候補の区間の到着予想と所要時間から読んだ、着く見込みの時刻を添える", () => {
+  it("道のりのグラフの経由地の印に、選んだ候補の区間の到着予想と所要時間から読んだ、着く見込みの時刻を添える", async () => {
     const arrival = translate("route.figures.arrival", { time: "09:20" });
     // 2つ目の区間は 09:10 に入り、所要時間の終わりの 09:30 に抜ける。経由地はその中ほど。
     renderOutcome({
@@ -130,6 +154,7 @@ describe("選んだ候補の中身", () => {
         ],
       }),
     });
+    await openProfile();
     expect(
       screen.getByRole("img", {
         name: translate("route.profileChart.waypointArrival", {

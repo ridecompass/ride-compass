@@ -64,7 +64,7 @@ const settingsBoard = () => screen.getByRole("region", { name: translate("route.
 const outcomeBoard = () => screen.getByRole("region", { name: translate("route.outcome.list") });
 const CHANGE_CONDITIONS = new RegExp(`^${translate("route.panels.changeConditions")}`);
 const BACK_TO_OUTCOME = /^候補へ戻る/;
-/** 道のりのグラフ（なぞって地点を選ぶ図。名前の後ろに今の地点が続く）。 */
+/** 道のりのグラフ（既定で畳んだ開け閉めのボタン。名前の後ろに獲得標高が続く）。 */
 const PROFILE_CHART = new RegExp(`^${translate("route.profile.chart")}`);
 const grip = () => screen.getByRole("button", { name: translate("common.bottomSheet.handle") });
 const boardLevel = (board: HTMLElement) => board.getAttribute("data-level");
@@ -251,14 +251,14 @@ describe("スマホの板", () => {
     expect(remake()).toBeEnabled();
   });
 
-  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、その下にカード、開いた段だけカードの下に選んだ候補の道のりのグラフを出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。閉じた段で地図のルートの区間を押すと、板を開いてグラフを出す", async () => {
+  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、その下にカード、開いた段だけカードの下に選んだ候補の道のりのグラフ（既定で畳む）を出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。閉じた段で地図のルートの区間を押すと、板を開いてグラフの段を出す", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     const board = within(await screen.findByRole("region", { name: translate("route.outcome.list") }));
     const changeConditions = () => within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS });
-    const graph = () => within(outcomeBoard()).queryByRole("slider", { name: PROFILE_CHART });
+    const graph = () => within(outcomeBoard()).queryByRole("button", { name: PROFILE_CHART });
     const dirtyName = translate("route.generation.dirtyName", {
       name: translate("route.panels.changeConditions"),
       dirty: translate("route.generation.conditionsDirty"),
@@ -294,7 +294,7 @@ describe("スマホの板", () => {
       within(outcomeBoard()).queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
     ).toBeNull();
 
-    // 閉じた段ではグラフを隠し、地図で区間を押すと開いてグラフを出す。
+    // 閉じた段ではグラフの段を隠し、地図で区間を押すと開いてグラフの段を出す。
     pullGripDown();
     expect(graph()).toBeNull();
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
@@ -319,7 +319,7 @@ describe("スマホの板", () => {
     expect(boardLevel(settingsBoard())).toBe("closed");
   });
 
-  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「地図に表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
+  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     const detailsName = translate("route.routeForm.details");

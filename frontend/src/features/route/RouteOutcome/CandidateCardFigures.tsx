@@ -8,7 +8,7 @@ import {
   LightestRouteIcon,
   RecommendedRouteIcon,
 } from "@/components/ui/icons/lucideIcons";
-import { candidateMeasure, type CandidateSort } from "@/features/route/routeTabLabel";
+import { candidateMeasure, ordersPerKm, type CandidateSort } from "@/features/route/routeTabLabel";
 import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
@@ -107,11 +107,11 @@ export function CandidateMarks({
   });
 }
 
-/** 印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添える。 */
+/** 印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添え、2つずつ2段に並べる（スマホの幅でも並べ方のボタンと同じ行に収める）。 */
 export function CandidateMarkLegend({ distanceGoalKm }: { distanceGoalKm: number | null }) {
   const t = useTranslations("route.outcome.mark");
   return (
-    <span className="text-caption inline-flex items-center gap-1.5 whitespace-nowrap text-muted">
+    <span className="text-caption grid grid-cols-[auto_auto] gap-x-1.5 whitespace-nowrap text-muted">
       {CANDIDATE_MARKS.map((mark) => (
         <span key={mark} className="inline-flex items-center gap-0.5">
           <MarkDisc mark={mark} />
@@ -133,11 +133,22 @@ function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
 
 /**
  * カードの見比べる値。2列の格子の項目として、1行目の右の列に所要時間（どの並べ方でも出す）、2行目に、距離で並べている間は距離、
- * ほかは負荷を置く。今の並べ方の値を強める（おすすめ順はどれも強めない）。
+ * おすすめ順の間はおすすめの順を決めた費用（周回は1kmあたり、目的地へ行く経路は合計）、ほかは負荷を置く。今の並べ方の値を強める。
+ * `sort`が null（並べ替えない組み合わせたルートと、比べる相手の無い1本）なら、負荷を強めずに置く。
  */
-export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort }) {
+export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort | null }) {
   const t = useTranslations("route");
   const duration = route.estimated_duration_seconds;
+  // 所要時間の無い候補は、費用に時間が入らず比べられないので値を出さない。
+  const orderFigure = () => {
+    if (duration === null || route.distance_km <= 0) return "—";
+    if (!ordersPerKm(route.kind))
+      return t("outcome.sort.figure.total", { value: formatDurationShort(route.cost_seconds) });
+    return formatMetric(
+      { digits: 1, unit: t("outcome.sort.figure.unit") },
+      route.cost_seconds / route.distance_km / 60,
+    );
+  };
   return (
     <>
       <span className="justify-self-end">
@@ -146,6 +157,8 @@ export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; s
       <span className="text-caption col-span-2 font-normal text-muted">
         {sort === "distance" ? (
           <CardValue text={formatMetric(DISTANCE_SHOWN, route.distance_km)} sorted />
+        ) : sort === "recommended" ? (
+          <CardValue text={orderFigure()} sorted />
         ) : (
           t.rich("outcome.burden", {
             amount: () => <CardValue text={formatPenalty(route.penalty.burden_seconds)} sorted={sort === "burden"} />,

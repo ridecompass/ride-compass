@@ -1576,6 +1576,8 @@ export interface components {
             bearing_deg: number | null;
             /** Exit Bearing Deg */
             exit_bearing_deg: number | null;
+            /** Followed */
+            followed: boolean;
         };
         /**
          * RegulationPlace

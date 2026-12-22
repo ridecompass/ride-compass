@@ -29,6 +29,7 @@ import {
   ELSEWHERE,
   FIRST,
   HERE,
+  SECOND,
   LOOP_CONDITIONS,
   candidateCards,
   clickMap,
@@ -231,6 +232,24 @@ describe("地図の小窓", () => {
     await settle();
     expect(header(translate("map.roadInspector.header"))).toBeNull();
     expect(mapOnScreen().sourceFeatures("road-inspected")).toEqual([]);
+  });
+
+  it("道の小窓を開いてから区間を選ぶと道の小窓は閉じ、別の候補を選んで区間の選びが外れても戻らない", async () => {
+    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
+    const { user } = renderHome();
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    rightClickMap(ELSEWHERE);
+    expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    expect(header(translate("route.segment.header"))).toBeInTheDocument();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
+    await user.click(candidateCards()[1]);
+    expect(header(translate("route.segment.header"))).toBeNull();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
   });
 
   it("「ルート設定」の条件を出して地点を置く間も、点を押すと置かずに小窓を開き、長押しで近い道を開き、近くに道が無ければ開いていた小窓を残す", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { Coordinates, PinRole, SpotPlacement, SpotState } from "@/types/route";
 import { PinMark } from "@/components/PinMark/PinMark";
@@ -11,8 +11,7 @@ import {
   useFacilityLink,
   PopupHeader,
   PopupHeaderAction,
-  PopupMapMarks,
-  type PopupMapMark,
+  PopupTab,
 } from "@/components/MapPopup/MapPopupParts";
 import { facilityPosition, type Facility } from "@/components/MapPopup/facilityRows";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
@@ -48,8 +47,10 @@ export interface MapPopupContentProps {
   /** 小窓から出発地・経由地・目的地に置けるか（地図のピンを出している間）。置けない間は、区間の小窓は置く・保存を出さず、
    * ほかの小窓は保存だけを出す。 */
   placing: boolean;
-  /** 中身が地図に出す警察の台帳の規制の番号の印を頼む（null で消す）。 */
-  onMapMarks: (marks: readonly PopupMapMark[] | null) => void;
+  /** 区間・道の小窓のタブの選び（どの小窓も同じタブで開く）。 */
+  tab: string;
+  /** 利用者がタブを選び直したとき。 */
+  onTabChange: (tab: string) => void;
 }
 
 /**
@@ -68,11 +69,13 @@ export default function MapPopupContent({
   onSpotPlace,
   spotState,
   placing,
-  onMapMarks,
+  tab,
+  onTabChange,
 }: MapPopupContentProps) {
   const t = useTranslations("map.popup");
   // 置く・保存のボタンは、どの小窓でも同じ置き方・保存の口を持つ。
   const spot = { onSpotPlace, spotState, placing };
+  const tabs = useMemo(() => ({ tab, onTabChange }), [tab, onTabChange]);
   // 上の帯では虫眼鏡だけにする（名前は読み上げと長押しの説明が出す`aria-label`が持つ）——文字を並べると、上の帯の幅が小窓を押し広げる。
   const focus =
     shape !== null && shape.length > 0 ? (
@@ -91,7 +94,7 @@ export default function MapPopupContent({
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
     <div className="text-body max-h-[min(24rem,50vh)] overflow-y-auto p-px">
       <PopupHeaderAction.Provider value={focus}>
-        <PopupMapMarks.Provider value={onMapMarks}>
+        <PopupTab.Provider value={tabs}>
           {popup.kind === "road" ? (
             <RoadInspectorPopup properties={popup.properties} tracks={popup.tracks} section={roadSection} />
           ) : popup.kind === "segment" ? (
@@ -119,7 +122,7 @@ export default function MapPopupContent({
               spot={spot}
             />
           )}
-        </PopupMapMarks.Provider>
+        </PopupTab.Provider>
       </PopupHeaderAction.Provider>
     </div>
   );
