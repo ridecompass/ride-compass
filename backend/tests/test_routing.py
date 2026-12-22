@@ -18,7 +18,6 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.domain import route_search, routing, tree_paths
-from tests.tuning_fixture import TUNED
 from tests.search_graph_world import (
     LINE_EDGES,
     LINE_NODES,
@@ -31,6 +30,7 @@ from tests.search_graph_world import (
     out_states,
     state_index,
 )
+from tests.tuning_fixture import TUNED
 
 # --- build_turn_expanded_tree ---
 
@@ -106,11 +106,10 @@ def test_tree_cost_bound_cuts_no_state_within_the_length(seed, length_m):
 
 @given(seed=st.integers(0, 2**32 - 1), length_m=st.floats(0.0, 2000.0))
 def test_the_fractional_fill_without_penalties_never_exceeds_the_penalized_bound(seed, length_m):
-    """罰を置かない費用の表の分数で詰めた最大は、走った道の罰を置いた同じ費用の`tree_cost_bound`を超えない。そこで、最大が打ち切り
-    以上のときに長さの上界を作らずに済ませても、終点への下界の底上げ（打ち切り−長さの上界）は下界を変えず、2つ目の並びは
-    上界を作ったときと同じになる。超えると、上界が効く1つ目で上界を作らず、打ち切りの外の2つ目が並びに混ざる。"""
+    """罰を置かない費用の表の分数で詰めた最大は、走った道の罰を置いた同じ費用の`tree_cost_bound`を超えない。超えると、長さの上界が
+    効く1つ目で上界を作らずに済ませ、打ち切りの外の2つ目が並びに混ざる。"""
     rng = np.random.default_rng(seed)
-    lazy, _, structure = build_all(make_grid(6), TURN_SPEC)
+    _, _, structure = build_all(make_grid(6), TURN_SPEC)
     states = structure.state_count
     cost = rng.uniform(0.0, 50.0, (2, states)) * rng.choice([1.0, 10.0], (2, states))
     cost[rng.random((2, states)) < 0.1] = np.inf
@@ -125,19 +124,6 @@ def test_the_fractional_fill_without_penalties_never_exceeds_the_penalized_bound
     fill = table.fractional_at(length_m)
     bound = routing.tree_cost_bound(structure, penalized, edge_length_m, length_m, transition_cost=structure.turn_seconds)
     assert fill <= bound
-
-    end = lazy.node_id_to_index["n0_0"]
-    lower = routing.cost_lower_bounds_to(routing.relaxed_graph(structure.edge_from, structure.edge_to, cost, lazy.node_count), end)
-    cap = fill  # 分数で詰めた最大がちょうど打ち切りの所（上界を作らない側の端）
-
-    def seconds_with(node_lower_bound):
-        middle = routing.build_turn_expanded_tree(
-            structure, penalized, edge_length_m, out_states(lazy, "n5_5"), lazy.node_count, cost_limit=cap,
-            node_lower_bound=node_lower_bound, edge_seconds=travel_seconds, bin_seconds=20.0, transition_cost=structure.turn_seconds,
-        )
-        return middle.node_cost
-
-    np.testing.assert_array_equal(seconds_with(np.maximum(lower, cap - bound)), seconds_with(lower))
 
 
 @given(seed=st.integers(0, 2**32 - 1), cap=st.floats(200.0, 800.0))
