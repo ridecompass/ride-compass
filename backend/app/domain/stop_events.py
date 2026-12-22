@@ -39,6 +39,8 @@ class StopEventKind:
     slowing: bool
     #: 待ちの較正値の説明。
     description: str
+    #: 区間の小窓が数を添えて並べる短い名前（停止要因だけが持つ）。
+    count_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -109,13 +111,17 @@ STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
     StopEventKind(
         "stop", "signal", "信号", False,
         "信号のある交差点（と横断歩道の信号）を通るたびに、どう通っても失う時間（止まる前後の減速と加速を含む）。止まる割合は"
-        "赤の割合。"),
-    StopEventKind("stop", "crossing", "横断歩道(信号なし)", False, "歩行者に譲って止まったときの待ち。"),
-    StopEventKind("stop", "stop", "一時停止・徐行", False, "標識・標示で止まる（減速する）時間。"),
+        "赤の割合。", "信号"),
+    StopEventKind("stop", "crossing", "横断歩道(信号なし)", False, "歩行者に譲って止まったときの待ち。", "横断歩道"),
+    StopEventKind("stop", "stop", "一時停止・徐行", False, "標識・標示で止まる（減速する）時間。", "一時停止"),
     StopEventKind("stop", "level_crossing", "踏切", False,
-                  "踏切の直前で止まって（道路交通法第33条）、遮断機が上がるまで待つ時間。"),
-    StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらずに減速する所）。"),
+                  "踏切の直前で止まって（道路交通法第33条）、遮断機が上がるまで待つ時間。", "踏切"),
+    StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらずに減速する所）。",
+                  "車止め"),
 )
+
+#: 左折と右折を合わせて数えるときの名前（停止要因の`count_label`と並ぶ）。
+TURN_COUNT_LABEL = "右左折"
 
 #: (置き場, 名前) → 種類。
 STOP_EVENT_KIND_OF: dict[tuple[EventGroup, str], StopEventKind] = {(k.group, k.name): k for k in STOP_EVENT_KINDS}

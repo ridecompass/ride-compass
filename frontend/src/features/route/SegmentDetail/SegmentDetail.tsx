@@ -23,6 +23,7 @@ import type { MapTheme } from "@/lib/mapTheme";
 import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
 import { pendingCatalogLabel } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
+import { vocabulary } from "@/types/generated/vocabulary";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
 
@@ -241,15 +242,26 @@ function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; mapThem
   return (
     <ul className="flex flex-col gap-1">
       {rows.map(({ axis, value }) => (
-        <li key={axis.axisId} className="flex items-center gap-1">
-          <span className="inline-flex w-4 justify-center">
-            <AxisMark iconId={axis.iconId} color={axisColors[axis.axisId]} />
-          </span>
-          <span className="truncate">{axis.label}</span>
-          <span className="ml-auto inline-flex items-center gap-1 pl-3 font-bold whitespace-nowrap">
-            <Dot tone="none" style={{ backgroundColor: costLensColorOf(axis, mapTheme)(value) }} />
-            {`${Math.round(value)}${LENS_SECONDS_UNIT}`}
-          </span>
+        <li key={axis.axisId}>
+          <div className="flex items-center gap-1">
+            <span className="inline-flex w-4 justify-center">
+              <AxisMark iconId={axis.iconId} color={axisColors[axis.axisId]} />
+            </span>
+            <span className="truncate">{axis.label}</span>
+            <span className="ml-auto inline-flex items-center gap-1 pl-3 font-bold whitespace-nowrap">
+              <Dot tone="none" style={{ backgroundColor: costLensColorOf(axis, mapTheme)(value) }} />
+              {`${Math.round(value)}${LENS_SECONDS_UNIT}`}
+            </span>
+          </div>
+          {axis.axisId === vocabulary.stoppingAxisId && segment.stops.length > 0 && (
+            <ul className={cn(textVariants({ variant: "hint" }), "flex flex-wrap gap-x-2 pl-5")}>
+              {segment.stops.map(({ label, count }) => (
+                <li key={label} className="whitespace-nowrap">
+                  {t("stopCount", { label, count })}
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ))}
     </ul>

@@ -334,27 +334,27 @@ def turn_penalties_along(structure: TurnExpandedStructure, entries: Sequence[int
 
 
 @dataclass(frozen=True)
-class _PathTurn:
+class PathTurn:
     """経路の中の、案内する曲がり。`index`は曲がった先の区間の、経路の中の位置（`path[index]`へ入るところで曲がる）。"""
 
     index: int
     kind: TurnKind
 
 
-def turns_along(structure: TurnExpandedStructure, entries: Sequence[int | None]) -> list[_PathTurn]:
+def turns_along(structure: TurnExpandedStructure, entries: Sequence[int | None]) -> list[PathTurn]:
     """経路の案内する曲がり（左折・右折・Uターン。`turn_kind`が直進でない遷移）を、経路の順に。
     `entries`は経路の遷移の位置（`TurnExpandedStructure.entries_along`）。"""
-    turns: list[_PathTurn] = []
+    turns: list[PathTurn] = []
     for index, entry in enumerate(entries, start=1):
         if entry is None:
             continue
         kind = TurnKind(int(structure.turn_kind[entry]))
         if kind != TurnKind.STRAIGHT:
-            turns.append(_PathTurn(index=index, kind=kind))
+            turns.append(PathTurn(index=index, kind=kind))
     return turns
 
 
-def other_roads_at_turns(structure: TurnExpandedStructure, path: Sequence[int], turns: Sequence[_PathTurn]) -> list[list[float]]:
+def other_roads_at_turns(structure: TurnExpandedStructure, path: Sequence[int], turns: Sequence[PathTurn]) -> list[list[float]]:
     """曲がる所ごとの、交差点に集まる道のうち経路が入る道と出る道でないものの、交差点から離れる向き（真北から時計回りの度。
     0以上360未満の昇順）。`path`は経路の区間の番号、`turns`はその経路の`turns_along`。
 

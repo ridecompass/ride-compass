@@ -357,6 +357,7 @@
       "slope": "{step, select, gentle {ゆるい} steep {急な} other {}}{up, select, true {登り} false {下り} other {坂}}",
       "slopeFlat": "ほぼ平坦",
       "slopeUnknown": "勾配の情報なし",
+      "stopCount": "{label} {count, number}か所",
       "burdenNone": "目立つ負荷なし",
       "regulationNone": "規制の記録なし",
       "regulationRest": "ほか{count, number}件",

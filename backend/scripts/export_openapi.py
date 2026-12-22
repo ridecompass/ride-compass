@@ -544,6 +544,8 @@ def main() -> None:
             ],
             # 道のりのグラフが標高の図に塗る負荷の軸（坂を上る重力の費目を持つ体力の軸）。
             "climbAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity"),
+            # 区間の小窓が止まる所の数を添える負荷の軸（漕ぎ出しの費目を持つ体力の軸）。
+            "stoppingAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "inertia"),
         },
     )
     # 気象の値を色へ写す段（domain/weather_display.py）。危険度・雷・竜巻は配信元が

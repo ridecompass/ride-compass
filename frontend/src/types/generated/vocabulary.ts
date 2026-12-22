@@ -194,5 +194,6 @@ export const vocabulary = {
       "area": false
     }
   ],
-  "climbAxisId": "ascent"
+  "climbAxisId": "ascent",
+  "stoppingAxisId": "stopping"
 } as const;

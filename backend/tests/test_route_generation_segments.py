@@ -22,6 +22,7 @@ from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.road_network import RoadNetwork
 from app.domain.route import COST_SECONDS_DECIMALS, Coordinates
+from app.domain.stop_events import STOP_EVENT_KINDS, TURN_COUNT_LABEL
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
@@ -137,6 +138,25 @@ async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the
         for axis_id, seconds in candidate.penalty.axis_seconds.items():
             assert sum(segment.penalty.axis_seconds[axis_id] for segment in candidate.segments) == pytest.approx(
                 seconds, abs=rounding), axis_id
+
+
+async def test_a_segment_counts_the_stops_it_rides_through_and_a_stop_between_two_segments_belongs_to_the_first(engine_over):
+    """区間は止まる所の数を種類ごとに持つ。区間の境目の信号等は前後の道が半分ずつ持つので、先に通る区間の1か所として数える
+    （両方で数えると、1つの信号が2つに見える）。右左折は、曲がる所の案内の数と同じ。"""
+    half_a_stop = {way: 0.5 / haversine_distance_km(*(at(node) for node in WAYS[way])) for way in (100, 101)}
+    network = grid_network(stop_density_of=half_a_stop)
+    candidates = (await (await engine_over(network)).generate_via_waypoints(
+        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+
+    straight = [candidate for candidate in candidates if not candidate.turns]
+    assert straight
+    for candidate in straight:
+        first, *rest = [{stop.label: stop.count for stop in segment.stops} for segment in candidate.segments]
+        assert first == {kind.count_label: 1 for kind in STOP_EVENT_KINDS if kind.group == "stop"}
+        assert rest and not any(rest)
+    for candidate in candidates:
+        assert sum(stop.count for segment in candidate.segments for stop in segment.stops
+                   if stop.label == TURN_COUNT_LABEL) == len(candidate.turns)
 
 
 @pytest.mark.parametrize("oneway_ways", [(), (3,)], ids=["two_way", "one_way_from_the_west"])
