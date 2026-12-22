@@ -32,7 +32,7 @@ id・種類・最速の印を付ける。探索の中身（中継点の選び方
 **周回は、終点が出発地と同じ目的地ルートとして扱う**。周回か目的地ルートかは目的地の有無ではなく、前段が決めた終点の
 Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つの判定で決め、目的地を置かない要求と、目的地が出発地と
 同じNodeへ寄る所に置いた要求を同じに扱う（終点の基準点も置いた出発地に揃え、同じ候補を作る）。この判定で分かれるのは、
-経由地の無い周回の近道（[ルート生成エンジン](routing-engine.md)「`select_loop_turnarounds`」の「経由地の無い周回」のリング）・方位の名前と逆回り・種類と名前・最速の基準線を含めるか、だけである。
+経由地の無い周回の往路の長さの上限と中継点2つの周回（[ルート生成エンジン](routing-engine.md)「`select_loop_turnarounds`」）・方位の名前と逆回り・種類と名前・最速の基準線を含めるか、だけである。
 距離も経由地も無く終点が出発地と同じ要求は、出発地のすぐ隣で折り返すだけの経路しか作れないので断る——目的地を置かなければ
 要求の検証が、目的地が出発地へ寄るなら（道路網に寄せるまで分からない）距離なしの仕上げが、同じ文
 （`domain/route_request.py: NOTHING_TO_GENERATE`）で断る。目的地を寄せ直したときの`corrected_destination`は、周回になっても
@@ -56,33 +56,31 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 
 **中継点は、周回の見込みの1kmあたりの費用の安い順に試す**（`domain/route_search.py: order_by_cost_per_km`）。経由地の無い周回でも
 終点（出発地）への逆向きの木を作り、点ごとの見込みを「往路と帰りの費用の和÷長さの和」にする。帰りの木を作らずに往路だけで
-並べると、往路は易しいが帰りの重い点が上位に来る。帰りの木が届かない点（一方通行・時間で変わる規制で戻れない点）は帯に入れない
-（`domain/route_search.py: turnaround_band`）——見込みが求まらず、組み立ても帰りの道が無いで落ちる。並べた点を、採った点と往路が重なりすぎるもの・近すぎるものを飛ばしてプールに
-採る（[ルート生成エンジン](routing-engine.md)「`select_loop_turnarounds`（中継点・折返し点選定）」）。距離は帯（リング）に入るかで
+並べると、往路は易しいが帰りの重い点が上位に来る。帯は全長の見込み（前段＋往路＋帰りの木の長さ）が目標±許容に入る点
+（`domain/route_search.py: LengthBand.contains`）で、帰りの木が届かない点（一方通行・時間で変わる規制で戻れない点）は見込みが求まらないので入らない。並べた点を、採った点と往路が重なりすぎるもの・近すぎるものを飛ばしてプールに
+採る（[ルート生成エンジン](routing-engine.md)「`select_loop_turnarounds`（中継点・折返し点選定）」）。距離は帯に入るかで
 切るだけで、並びには混ぜない。
 
 **経由地の無い周回は、中継点2つの周回（出発→1つ目→2つ目→出発）も組み立てる。** 1つの折返し点で戻る周回は往路が出発地からの
 費用最小の木の経路に限られ、木の経路がまっすぐ外へ向かう網では全長の約半分まで出て戻る細長い形にしかならず、出発地の近くを回る
 道を通らない。1つ目は往路の長さが目標の較正値の範囲（`domain/route_search.py: two_relay_first_range_m`）に入る点を見込みの順に
-並べ、先に採った点から近すぎる点を飛ばす（`domain/route_search.py: two_relay_firsts`）。2つ目は1つ目ごとに、1つ目からの木を
-「打ち切りの1kmあたりの費用×長さの上限」から1つ目までの費用を引いた値で、点ごとに出発地へ戻る費用の下界も足して打ち切って探し
-（打ち切りの内側の2つ目は、打ち切らない木と同じ見込みで同じ順に並ぶ）、3つの区間の和が帯に入る点を見込みの順に並べる（`domain/route_search.py: two_relay_seconds`）。打ち切りの1kmあたりの費用は、1つの形の合格が
-`max_routes`件に届いたときだけ、その中で一番高いもので、届かなければ打ち切らない——届いていればそれより高い2つの形は候補に入らず、
-届かなければどの2つの形も候補の空きを埋めうる。1つの形を先に組み立てて、打ち切りを決める。
-
-組の数は段ごとに2倍にする（`services/route_generator.py: next_pair_counts`）: 1つ目・1つ目ごとの2つ目の数を
-`services/route_generator.py: PAIR_START_COUNTS`から始め、段ごとに1つ目と2つ目を交互に（1つ目から）倍にする。両方を倍にすると組の数が
-段ごとに4倍になる。1つ目を出し切ったあとは2つ目だけを倍にする。前の段で組み立てた組は作り直さない。増やした段で2つの形の最安の
-1kmあたりの費用が下がらなければ（または組を出し切ったら）止める。
+並べ、先に採った点から近すぎる点を飛ばす（`domain/route_search.py: two_relay_firsts`）。2つ目は、1つ目が候補の列の先頭に
+来たときに並べる（`RoadGraphEngine.pair_turnarounds`）: 1つ目からの木を「打ち切りの1kmあたりの費用×長さの上限」から1つ目までの
+費用を引いた値で、点ごとに出発地へ戻る費用の下界も足して打ち切って探し（打ち切りの内側の2つ目は、打ち切らない木と同じ見込みで
+同じ順に並ぶ）、3つの区間の和が帯に入る点を見込みの順に並べ（`domain/route_search.py: two_relay_seconds`）、先に並べた点から
+近すぎる点を飛ばす。打ち切りの1kmあたりの費用は、採った周回が`max_routes`件に埋まっていればそのいちばん高いもので、埋まって
+いなければ打ち切らない——埋まっていればそれより高い2つの形は候補に入らず、埋まっていなければどの2つの形も空きを埋めうる。
 
 **中継点の前後の探し直し（`RoadGraphEngine.shortcut_relays`）は周回を多くは縮めるので、中継点は目標を較正値`search.relay_selection_stretch`の
-倍だけ伸ばして選ぶ**（リングも2つの形の帯も伸ばした目標から作る）。組み立ての段では目標の下限を割ったものだけを落とし、上限は
+倍だけ伸ばして選ぶ**（1つの形の帯も2つの形の帯も伸ばした目標から作る）。組み立ての段では目標の下限を割ったものだけを落とし、上限は
 探し直したあとで見る。探し直しは時間がかかるので、残りうる周回にだけ当てる。
 
-**候補は、1つの形と2つの形を、組み立てた周回（探し直す前）の1kmあたりの費用の安い順に1つの列にする**（`RoadGraphEngine.loop_cost_per_km`）。
-列の上から、中継点ごとに組み立てを探し直し、利用者の目標±許容に入る最安のものを、採った候補と似すぎていなければ（`is_loop_too_similar`）採り、
-`max_routes`件にする。止める条件・打ち切りの値・並びは探し直す前の費用で決めるので、1つの形が`max_routes`件そろい2つの形がどれもその
-最高値より高いと、探し直しで帯から外れた分を埋める周回が無く、本数が`max_routes`に届かないことがある。全方位が等距離・同じ易しさの網では、1つの形と2つの形の値がそろい、どちらが先に来るかは決まりを持たない。
+**候補は、1つの形の中継点と2つの形の1つ目を、周回の見込みの1kmあたりの費用の安い順に1本の列にする**（`domain/loop_routing.py: estimated_per_km`）。
+列の先頭が2つの形の1つ目なら、その2つ目を並べた候補を列へ足す。中継点なら2通りに組み立て、それぞれ中継点の前後を探し直して、
+利用者の目標±許容に入る最安のもの（`RoadGraphEngine.loop_cost_per_km`）を、採った候補と似すぎていなければ（`is_loop_too_similar`）採る。
+採否はこの1か所で、探し直したあとの値で決める。採った候補が`max_routes`件に埋まったら、そのいちばん高いものより安い周回だけを
+入れ替えて採り、列の先頭の見込みがそれより高くなったら止める。見込みは組み立てた費用の目安なので、止めたあとの列に、組み立てれば
+採った候補より安かった中継点が残ることがある。全方位が等距離・同じ易しさの網では、1つの形と2つの形の値がそろい、どちらが先に来るかは決まりを持たない。
 
 ```
 RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_routes, points)
@@ -100,23 +98,19 @@ RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_ro
         ▼
   仕上げ: engine.select_loop_turnarounds(context, fixed, distance_km, distance_tolerance_km, pool_size)
         │  中継点候補を、周回の見込みの1kmあたりの費用の順に最大pool_size件（互いに似た往路は
-        │  間引き済み）返す。経由地の無い周回は、中継点2つの組を段ごとに引き出す計画も返す。どちらも空なら候補0件
+        │  間引き済み）返す。経由地の無い周回は、中継点2つの周回の1つ目も返す。どちらも空なら候補0件
         ▼
-  見込みの順に逐次: engine.trace_loops_from_turnaround(context, fixed, turnaround)
+  見込みの1kmあたりの費用の順の1本の列から逐次:
+        │  1つ目なら engine.pair_turnarounds(context, fixed, plan, first, per_km_cap) で2つ目を並べた候補を列へ足す。
+        │  中継点なら engine.trace_loops_from_turnaround(context, fixed, turnaround) で
         │  前段＋往路（木の経路そのもの）＋走った道を避けた帰り（A*。中継点2つなら2回）の組み立てと、
-        │  前段＋帰りを避けた行き（A*。中継点2つなら2つを逆の順に通って2回）＋帰り（逆向きの木の経路そのもの）の組み立てを返す。
-        │  目標の下限を割らない組み立てを残す（中継点は伸ばした目標で選んである）。
-        │  RoutingError（どれも組めない）はその候補だけスキップ、どれも下限を割ったものも同様にスキップ。
-        │  中継点1つは、engine.is_loop_too_similar(context, fixed, candidate, accepted)が採用済み候補と
-        │  前段のあとの道（往路＋帰り、進行方向無視）で重複しすぎると判定した候補を飛ばし（「同じ周回の逆回り」等を弾く）、
-        │  合格がmax_routes件に達した時点で打ち切る
-        ▼
-  段ごとに: engine.select_pair_turnarounds(context, fixed, pairs, counts, previous, per_km_cap)
-        │  中継点2つの組を返し、上と同じく組み立てる。増やした段で最安が下がらなければ止める
-        ▼
-  engine.loop_cost_per_km(context, loop)（探し直す前）の順に1つの列にし、上から
-        │  engine.shortcut_relays(context, fixed, turnaround, loop)で中継点の前後を探し直して、
-        │  距離フィルタに合格した組み立てのうち最も安いものを、似すぎていなければ採ってmax_routes件
+        │  前段＋帰りを避けた行き（A*。中継点2つなら2つを逆の順に通って2回）＋帰り（逆向きの木の経路そのもの）の組み立てを組み、
+        │  目標の下限を割らないものを engine.shortcut_relays(context, fixed, turnaround, loop) で探し直して、
+        │  距離フィルタに合格した組み立てのうち最も安いもの（engine.loop_cost_per_km）を、
+        │  engine.is_loop_too_similar(context, fixed, candidate, accepted)が採用済み候補と前段のあとの道（往路＋帰り、
+        │  進行方向無視）で重複しすぎると判定しなければ採る（「同じ周回の逆回り」等を弾く）。
+        │  RoutingError（どれも組めない）・どれも距離フィルタに合格しないものはその候補だけスキップ。
+        │  max_routes件に埋まったら、いちばん高いものより安い周回と入れ替え、列の先頭の見込みがそれより高くなったら止める
         ▼
   engine.evaluate_loops(context, traced, start_time)  # start_time=リクエストのstart_time（JSTへ直す）、prepare(now=start_time)にも渡す
         │  フィルタ通過候補だけに実ジオメトリ取得・標高・風・路面等の評価を行う
@@ -134,7 +128,7 @@ RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_ro
   目標距離から出発地→経由地を順に結ぶ直線の長さを引いた残りで、経由地が無ければ目標距離そのもの。直線で引くので残りは
   実際より長く、範囲は広い側に倒れる。折返し点は往路の実距離が自由に選ぶ部分の半分付近にあり、直線距離はそれより短い
   [実道路の迂回率は概ね1.3]。半径不足時は一対全探索がbboxで自然に切れ
-  リング[折返し候補の集合]が欠けるだけで壊れない）。
+  帯[折返し候補の集合]が欠けるだけで壊れない）。
 - 候補数: `RouteGenerateRequest.max_routes`（`ge=MIN_ROUTES`[1]・`le=MAX_ROUTES`[15]・
   `default=DEFAULT_MAX_ROUTES`[8]）。経由地・目的地の有無によらず同じに効く。折返し点候補プールのサイズは
   `turnaround_pool_size(max_routes)`（`min(40, max(12, max_routes*3))`）。

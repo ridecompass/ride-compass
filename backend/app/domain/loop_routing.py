@@ -28,23 +28,29 @@ class LoopTurnaround:
 
 
 @dataclass
-class LoopTurnarounds:
-    """`select_loop_turnarounds`の結果。`singles`は中継点1つの周回の候補を試す順に並べたもの。`pairs`は中継点2つの
-    周回の組を段ごとに引き出すための計画で、型は探索の実装が決める（作らないときはNone）。"""
+class PairFirst:
+    """中継点2つの周回（出発→1つ目→2つ目→出発）の1つ目。`select_loop_turnarounds`が並べ、候補の列の先頭に来たら
+    `pair_turnarounds`が2つ目を並べる。見込み（全長m・費用の秒）は1つ目で折り返す周回の脚の和で、列の順を決める。
+    `data`は探索の実装が決める。"""
 
-    singles: list[LoopTurnaround]
-    pairs: Any
+    data: Any
+    estimated_m: float
+    estimated_cost: float
 
 
 @dataclass
-class PairStage:
-    """`select_pair_turnarounds`の1段の結果。`turnarounds`はこの段で新しく組み立てる組。`all_firsts`は、1つ目の点を
-    すべて出し切り、1つ目の数を倍にしても新しい1つ目が無いこと。`exhausted`は、1つ目の点も1つ目ごとの2つ目もすべて
-    出し切り、数を倍にしても新しい組が無いこと。"""
+class LoopTurnarounds:
+    """`select_loop_turnarounds`の結果。`singles`は中継点1つの周回の候補、`firsts`は中継点2つの周回の1つ目。`plan`は
+    2つ目を並べるための材料で、型は探索の実装が決める（中継点2つの周回を作らないときはNone）。"""
 
-    turnarounds: list[LoopTurnaround]
-    all_firsts: bool
-    exhausted: bool
+    singles: list[LoopTurnaround]
+    firsts: list[PairFirst]
+    plan: Any
+
+
+def estimated_per_km(estimate: "LoopTurnaround | PairFirst") -> float:
+    """周回の見込みの1kmあたりの費用（秒）。候補の列の順。"""
+    return estimate.estimated_cost / (estimate.estimated_m / 1000.0)
 
 
 @dataclass

@@ -92,8 +92,8 @@ _UNUSABLE = [
     ("search.pareto_distance_quantum_m", 0.0, _pareto),
     ("search.two_relay_first_min_ratio", -0.1, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),
     ("search.two_relay_first_max_ratio", 0.0, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),
-    ("search.two_relay_first_separation_ratio", 0.0, lambda: route_search.two_relay_firsts(
-        *(np.zeros(0),) * 6, 20.0, current_tuning())),
+    ("search.two_relay_first_separation_ratio", 0.0,
+     lambda: route_search.two_relay_first_separation_km(20.0, current_tuning())),
     ("search.alternative_max_cost_stretch", 0.5,
      lambda: route_search.alternative_via_nodes(np.ones(1), np.ones(1, dtype=bool), current_tuning())),
     ("avoidance.avoid_cost_multiplier", 0.5, lambda: level_multipliers(current_tuning())),

@@ -18,6 +18,8 @@
 候補の形は費用（所要時間に代償の秒を足したもの、`domain/ledger_costs.py`）で決まる。探索・経路計算・評価値の取得は`RoadGraphEngine`へ委譲する。
 """
 
+import heapq
+import itertools
 import logging
 import math
 from collections.abc import Callable
@@ -29,7 +31,7 @@ from app.services.generation_slots import run_step
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import haversine_distance_km
-from app.domain.loop_routing import LoopTurnaround, TracedLoop
+from app.domain.loop_routing import LoopTurnaround, PairFirst, TracedLoop, estimated_per_km
 from app.domain.no_route_reasons import (
     NO_ROAD_DATA_FOR_SPLICED_REASON,
     NO_ROAD_DATA_REASON,
@@ -72,22 +74,6 @@ logger = logging.getLogger("ridecompass.generate")
 _TURNAROUND_POOL_FACTOR = 3
 _TURNAROUND_POOL_MIN = 12
 _TURNAROUND_POOL_MAX = 40
-
-#: 中継点2つの周回を組み立てる最初の段の、1つ目の点の数と、1つ目ごとの2つ目の点の数（`next_pair_counts`が段ごとに増やす）。
-PAIR_START_COUNTS = (12, 2)
-
-
-def next_pair_counts(counts: tuple[int, int], all_firsts: bool) -> tuple[int, int]:
-    """中継点2つの周回の次の段の、1つ目の点の数と1つ目ごとの2つ目の点の数。1つ目と2つ目を段ごとに交互に（1つ目から）倍にし、
-    組の数を段ごとに2倍にする——両方を倍にすると組の数が段ごとに4倍になる。1つ目を出し切ったあと（`all_firsts`）は2つ目だけを
-    倍にする。"""
-    first, second = counts
-    start_first, start_second = PAIR_START_COUNTS
-    # 1つ目を倍にした回数が2つ目を倍にした回数を超えていなければ、1つ目の番。
-    if not all_firsts and first * start_second <= second * start_first:
-        return first * 2, second
-    return first, second * 2
-
 
 def turnaround_pool_size(max_routes: int) -> int:
     """`max_routes`件の合格候補を得るために選定する折返し点候補の件数。"""
@@ -144,28 +130,29 @@ class _Selection:
 
 @dataclass
 class _TraceTally:
-    """距離ありの仕上げで組み立てた候補の数と、落ちた理由ごとの数（常時のサマリログへ載せる）。`filtered_out`・`dedup_skipped`は
-    段をまたいだ和で、そのうち探し直したあとに落ちた数を`filtered_after_shortcut`・`dedup_after_shortcut`に分ける。
-    `took`は採った周回の組み立て方ごとの数、`*_ratios`は周回の見込みに対する実物の比（組み立てた周回・採った周回）。"""
+    """距離ありの仕上げで組み立てた候補の数と、落ちた理由ごとの数（常時のサマリログへ載せる）。`opened`は2つ目を並べた
+    中継点2つの周回の1つ目の数、`outranked`は採った候補が埋まったあと、そのどれより高くて採らなかった数。`*_ratios`は周回の
+    見込みに対する組み立てた周回（探し直す前）の比。"""
 
     examined: int = 0
     failed: int = 0
     filtered_out: int = 0
     dedup_skipped: int = 0
-    filtered_after_shortcut: int = 0
-    dedup_after_shortcut: int = 0
-    took: dict[str, int] = field(default_factory=dict)
+    outranked: int = 0
+    opened: int = 0
     length_ratios: list[float] = field(default_factory=list)
     per_km_ratios: list[float] = field(default_factory=list)
-    took_length_ratios: list[float] = field(default_factory=list)
-    took_per_km_ratios: list[float] = field(default_factory=list)
 
-    def note(self) -> str:
-        took = ",".join(f"{kind}:{count}" for kind, count in sorted(self.took.items()))
+    def note(self, taken: "list[_Taken]") -> str:
+        kinds: dict[str, int] = {}
+        for done in taken:
+            kinds[done.kind] = kinds.get(done.kind, 0) + 1
+        took = ",".join(f"{kind}:{count}" for kind, count in sorted(kinds.items()))
         return (
-            f"filtered_after_shortcut={self.filtered_after_shortcut} dedup_after_shortcut={self.dedup_after_shortcut} "
-            f"took={took or '-'} length_ratio={_spread(self.length_ratios)} per_km_ratio={_spread(self.per_km_ratios)} "
-            f"took_length_ratio={_spread(self.took_length_ratios)} took_per_km_ratio={_spread(self.took_per_km_ratios)}"
+            f"outranked={self.outranked} firsts_opened={self.opened} took={took or '-'} "
+            f"length_ratio={_spread(self.length_ratios)} per_km_ratio={_spread(self.per_km_ratios)} "
+            f"took_length_ratio={_spread([done.loop.distance_km * 1000.0 / done.turnaround.estimated_m for done in taken])} "
+            f"took_per_km_ratio={_spread([done.per_km / estimated_per_km(done.turnaround) for done in taken])}"
         )
 
 
@@ -175,10 +162,6 @@ def _spread(values: list[float]) -> str:
         return "-"
     ordered = sorted(values)
     return "/".join(f"{ordered[min(len(ordered) - 1, int(q * len(ordered)))]:.2f}" for q in (0.1, 0.5, 0.9))
-
-
-def _estimated_per_km(turnaround: LoopTurnaround) -> float:
-    return turnaround.estimated_cost / (turnaround.estimated_m / 1000.0)
 
 
 @dataclass(frozen=True)
@@ -211,20 +194,13 @@ class _Finish(Protocol):
 
 
 @dataclass(frozen=True)
-class _Assembled:
-    """1つの中継点の、目標の下限を割らなかった組み立てと、探し直す前の1kmあたりの費用の組（組み立てた順）。"""
+class _Taken:
+    """採った周回と、その1kmあたりの費用・中継点・組み立て方（`single_only`・`pair_first`等。ログの`took`）。"""
 
+    per_km: float
+    loop: TracedLoop
     turnaround: LoopTurnaround
-    priced: list[tuple[float, TracedLoop]]
-
-    @property
-    def per_km(self) -> float:
-        return min(per_km for per_km, _ in self.priced)
-
-    @property
-    def cheapest(self) -> TracedLoop:
-        """探し直す前の1kmあたりの費用が最も安い組み立て（同じなら先に組んだもの）。"""
-        return min(self.priced, key=lambda candidate: candidate[0])[1]
+    kind: str
 
 
 @dataclass(frozen=True)
@@ -257,20 +233,21 @@ class _DistanceFinish:
         )
 
     async def select(self, engine: "RoadGraphEngine", context: "RoadGraphContext", fixed: "FixedLegs") -> _Selection:
-        """中継点1つの周回を見込みの順に組み立て、合格が`max_routes`件に達したら止める。中継点2つの周回は、1つ目と2つ目の
-        数を`PAIR_START_COUNTS`から段ごとに増やして（`next_pair_counts`）組み立て、増やした段で2つの形の最安の1kmあたりの
-        費用が下がらなければ止める。
+        """中継点の候補を1本の列にし、見込みの1kmあたりの費用の安い順に組み立てて、採否を1か所で決める。
 
-        中継点の前後の探し直し（`RoadGraphEngine.shortcut_relays`）は周回を多くは縮めるので、中継点は目標を伸ばして選び、組み立ての
-        段では目標の下限を割ったものだけを落とす。探し直しは時間がかかるので、残りうる周回にだけ当てる——最後に両方の合格を、
-        探し直す前の1kmあたりの費用の安い順に1つの列にし、中継点ごとに組み立てを探し直して目標±許容に入る最安のものを、
-        似ていなければ採り、`max_routes`件で止める。止める条件と並びは、探し直す前の費用で決める。"""
+        列には中継点1つの周回の候補と、中継点2つの周回の1つ目を入れる。1つ目が列の先頭に来たら、その2つ目を並べた候補
+        （`RoadGraphEngine.pair_turnarounds`）を列へ足す。候補は2通りに組み立て（`RoadGraphEngine.trace_loops_from_turnaround`）、
+        中継点の前後を探し直して（`RoadGraphEngine.shortcut_relays`）全長が目標±許容に入るもののうち1kmあたりの費用が
+        最も安いものを、採った周回のどれとも似ていなければ採る。採った周回が`max_routes`件に埋まったら、そのいちばん高い
+        ものより安いものだけを入れ替えて採り、列の先頭の見込みがそれより高くなったら止める。
+
+        探し直しは周回を縮めるだけなので、探し直す前に目標の下限を割る組み立ては探し直さずに落とす。"""
         pool_size = turnaround_pool_size(self.max_routes)
         select_started = start_timer()
         selection_km = self.distance_km * engine.settings.tuning.value("search.relay_selection_stretch")
         found = await engine.select_loop_turnarounds(context, fixed, selection_km, self.distance_tolerance_km, pool_size)
         select_ms = elapsed_ms(select_started)
-        if not found.singles and found.pairs is None:
+        if not found.singles and not found.firsts:
             return _Selection.empty(
                 no_turnaround_reason(self.distance_km, fixed.closes and not self.points.waypoints),
                 f"turnarounds=0 {_pool_note(0, pool_size)} select_ms={select_ms}",
@@ -279,9 +256,24 @@ class _DistanceFinish:
         trace_started = start_timer()
         tally = _TraceTally()
         band = LengthBand.from_km(self.distance_km, self.distance_tolerance_km)
+        queue: list[tuple[float, int, LoopTurnaround | PairFirst, str]] = []
+        order = itertools.count()
 
-        async def assemble(turnaround: LoopTurnaround) -> _Assembled | None:
-            """中継点を通る組み立てのうち、目標の下限を割らないもの。"""
+        def push(item: LoopTurnaround | PairFirst, kind: str) -> None:
+            heapq.heappush(queue, (estimated_per_km(item), next(order), item, kind))
+
+        for single in found.singles:
+            push(single, "single")
+        for first in found.firsts:
+            push(first, "pair")
+        taken: list[_Taken] = []
+
+        def worst() -> float:
+            """採った周回が埋まっていれば、そのいちばん高い1kmあたりの費用。埋まっていなければ無限大（どの候補も空きを埋めうる）。"""
+            return max(done.per_km for done in taken) if len(taken) >= self.max_routes else math.inf
+
+        async def assemble(turnaround: LoopTurnaround, kind: str) -> _Taken | None:
+            """中継点を通る組み立てを探し直し、目標±許容に入る最安のもの。"""
             tally.examined += 1
             try:
                 loops = await engine.trace_loops_from_turnaround(context, fixed, turnaround)
@@ -292,86 +284,54 @@ class _DistanceFinish:
                 logger.debug("trace turnaround bearing=%d failed: %s", turnaround.bearing, exc)
                 return None
             tally.length_ratios.extend(loop.distance_km * 1000.0 / turnaround.estimated_m for loop in loops)
-            reaching = [loop for loop in loops if loop.distance_km * 1000.0 >= band.lower_m]
-            if not reaching:
+            positions = ("only",) if len(loops) == 1 else ("first", "second")
+            fitting = []
+            for position, loop in zip(positions, loops):
+                if loop.distance_km * 1000.0 < band.lower_m:
+                    continue
+                tally.per_km_ratios.append(
+                    await run_step(engine.loop_cost_per_km, context, loop) / estimated_per_km(turnaround))
+                shortened = await engine.shortcut_relays(context, fixed, turnaround, loop)
+                if band.contains(shortened.distance_km * 1000.0):
+                    per_km = await run_step(engine.loop_cost_per_km, context, shortened)
+                    fitting.append(_Taken(per_km, shortened, turnaround, f"{kind}_{position}"))
+            if not fitting:
                 self._reject_by_distance(tally, turnaround, loops)
                 return None
-            priced = [(await run_step(engine.loop_cost_per_km, context, loop), loop) for loop in reaching]
-            tally.per_km_ratios.extend(per_km / _estimated_per_km(turnaround) for per_km, _ in priced)
-            return _Assembled(turnaround, priced)
+            return min(fitting, key=lambda done: done.per_km)
 
-        # 中継点1つの候補は見込みの順に逐次処理し、合格が`max_routes`件に達した時点で停止する（並べると、止めたあとの
-        # 候補の探索が無駄になる）。
-        singles: list[_Assembled] = []
-        for turnaround in found.singles:
-            if len(singles) >= self.max_routes:
+        while queue:
+            key, _, item, kind = queue[0]
+            if len(taken) >= self.max_routes and key > worst():
                 break
-            assembled = await assemble(turnaround)
-            if assembled is None:
+            heapq.heappop(queue)
+            if isinstance(item, PairFirst):
+                tally.opened += 1
+                for turnaround in await engine.pair_turnarounds(context, fixed, found.plan, item, worst()):
+                    push(turnaround, kind)
                 continue
-            # 採用済みの候補と前段のあとの道（往路＋帰り、進行方向は無視）で重複しすぎるものは捨て、プールの次の中継点へ進む。
-            if singles and engine.is_loop_too_similar(context, fixed, assembled.cheapest, [done.cheapest for done in singles]):
+            done = await assemble(item, kind)
+            if done is None:
+                continue
+            if done.per_km >= worst():
+                tally.outranked += 1
+                continue
+            if taken and engine.is_loop_too_similar(context, fixed, done.loop, [kept.loop for kept in taken]):
                 tally.dedup_skipped += 1
                 continue
-            singles.append(assembled)
-
-        pairs: list[_Assembled] = []
-        counts = PAIR_START_COUNTS
-        stages = 0
-        if found.pairs is not None:
-            # 1つの形の合格が候補数に届いていれば、その一番高いもの（`max_routes`番目に安いもの）より高い2つの形は候補に
-            # 入らない。届いていなければ、どの2つの形も候補の空きを埋めうるので打ち切らない。
-            per_km_cap = max(done.per_km for done in singles) if len(singles) >= self.max_routes else math.inf
-            previous = (0, 0)
-            best_pair = math.inf
-            while True:
-                stage = await engine.select_pair_turnarounds(context, fixed, found.pairs, counts, previous, per_km_cap)
-                stages += 1
-                for turnaround in stage.turnarounds:
-                    assembled = await assemble(turnaround)
-                    if assembled is not None:
-                        pairs.append(assembled)
-                stage_best = min((done.per_km for done in pairs), default=math.inf)
-                if stage.exhausted or (stages > 1 and stage_best >= best_pair):
-                    break
-                best_pair = stage_best
-                previous = counts
-                counts = next_pair_counts(counts, stage.all_firsts)
-
-        traced: list[TracedLoop] = []
-        for assembled in sorted([*singles, *pairs], key=lambda done: done.per_km):
-            if len(traced) >= self.max_routes:
-                break
-            shortened = [await engine.shortcut_relays(context, fixed, assembled.turnaround, loop) for _, loop in assembled.priced]
-            fitting = [
-                (at, loop) for at, loop in enumerate(shortened)
-                if band.contains(loop.distance_km * 1000.0)
-            ]
-            if not fitting:
-                self._reject_by_distance(tally, assembled.turnaround, shortened)
-                tally.filtered_after_shortcut += 1
-                continue
-            priced = [(await run_step(engine.loop_cost_per_km, context, loop), at, loop) for at, loop in fitting]
-            per_km, chosen, loop = min(priced, key=lambda candidate: candidate[0])
-            if traced and engine.is_loop_too_similar(context, fixed, loop, traced):
-                tally.dedup_skipped += 1
-                tally.dedup_after_shortcut += 1
-                continue
-            traced.append(loop)
-            kind = "pair" if any(assembled is done for done in pairs) else "single"
-            position = "only" if len(assembled.priced) == 1 else ("first", "second")[chosen]
-            tally.took[f"{kind}_{position}"] = tally.took.get(f"{kind}_{position}", 0) + 1
-            tally.took_length_ratios.append(loop.distance_km * 1000.0 / assembled.turnaround.estimated_m)
-            tally.took_per_km_ratios.append(per_km / _estimated_per_km(assembled.turnaround))
+            if len(taken) >= self.max_routes:
+                taken.remove(max(taken, key=lambda kept: kept.per_km))
+                tally.outranked += 1
+            taken.append(done)
         trace_ms = elapsed_ms(trace_started)
+        traced = [done.loop for done in taken]
 
         # 探索の種類ごとの回数/所要時間の和（ミリ秒）。
         searches = ",".join(f"{kind}:{count}/{context.search_ms.get(kind, 0)}" for kind, count in context.search_counts.items())
-        pair_note = f"pair_stages={stages} pair_counts={counts[0]}x{counts[1]} pairs_passed={len(pairs)} " if stages else ""
         summary = (
-            f"turnarounds={len(found.singles)} {_pool_note(len(found.singles), pool_size)} {pair_note}"
+            f"turnarounds={len(found.singles)} {_pool_note(len(found.singles), pool_size)} pair_firsts={len(found.firsts)} "
             f"examined={tally.examined} trace_failed={tally.failed} filtered_out={tally.filtered_out} "
-            f"dedup_skipped={tally.dedup_skipped} {tally.note()} select_ms={select_ms} trace_ms={trace_ms} "
+            f"dedup_skipped={tally.dedup_skipped} {tally.note(taken)} select_ms={select_ms} trace_ms={trace_ms} "
             f"({steps_note(context.trace_steps_ms)}) searches={searches}"
         )
         if not traced:

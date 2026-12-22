@@ -99,21 +99,35 @@ def two_relay_firsts(
     近い1つ目からは、2つ目を選び直しても同じ周回の変種しかできない。
     """
     lower_m, upper_m = two_relay_first_range_m(distance_km, tuning)
-    separation_km = distance_km * tuning.checked("search.two_relay_first_separation_ratio", lambda v: v > 0, "0より大きい")
     outbound_m = np.asarray(outbound_m, dtype=float)
     with np.errstate(invalid="ignore"):
         inside = np.flatnonzero((outbound_m >= lower_m) & (outbound_m <= upper_m))
     if len(inside) == 0:
         return []
     inside = inside[order_by_cost_per_km(np.asarray(ids)[inside], np.asarray(cost)[inside], np.asarray(length_m)[inside])]
-    # 平面のkm座標へ1回だけ直し、間隔の幅の升目で近くの採った点だけと比べる（帯の点の数×採った点の数にしない）。
-    y = (np.asarray(lat, dtype=float)[inside] * KM_PER_DEGREE_LATITUDE).tolist()
-    x = (np.asarray(lon, dtype=float)[inside] * km_per_degree_longitude(float(np.mean(lat)))).tolist()
+    kept = spaced_in_order(
+        np.asarray(lat, dtype=float)[inside], np.asarray(lon, dtype=float)[inside],
+        two_relay_first_separation_km(distance_km, tuning),
+    )
+    return np.asarray(ids)[inside][kept].tolist()
+
+
+def two_relay_first_separation_km(distance_km: float, tuning: Tuning) -> float:
+    """中継点2つの周回の、並べた中継点どうしを空ける直線の間隔（目標×較正値の割合）。"""
+    return distance_km * tuning.checked("search.two_relay_first_separation_ratio", lambda v: v > 0, "0より大きい")
+
+
+def spaced_in_order(lat: np.ndarray, lon: np.ndarray, separation_km: float) -> np.ndarray:
+    """並んだ点（`lat`・`lon`）を先頭から順に見て、先に採った点から直線で`separation_km`より近い点を飛ばした、採った点の位置。"""
+    if len(lat) == 0:
+        return np.zeros(0, dtype=np.int64)
+    # 平面のkm座標へ1回だけ直し、間隔の幅の升目で近くの採った点だけと比べる（点の数×採った点の数にしない）。
+    y = (lat * KM_PER_DEGREE_LATITUDE).tolist()
+    x = (lon * km_per_degree_longitude(float(np.mean(lat)))).tolist()
     separation_sq = separation_km * separation_km
     cells: dict[tuple[int, int], list[tuple[float, float]]] = {}
-    firsts: list[int] = []
-    for position, node in enumerate(np.asarray(ids)[inside].tolist()):
-        px, py = x[position], y[position]
+    kept: list[int] = []
+    for position, (px, py) in enumerate(zip(x, y)):
         cx, cy = int(px // separation_km), int(py // separation_km)
         if any(
             (px - ox) ** 2 + (py - oy) ** 2 < separation_sq
@@ -121,8 +135,8 @@ def two_relay_firsts(
         ):
             continue
         cells.setdefault((cx, cy), []).append((px, py))
-        firsts.append(node)
-    return firsts
+        kept.append(position)
+    return np.asarray(kept, dtype=np.int64)
 
 
 def two_relay_seconds(

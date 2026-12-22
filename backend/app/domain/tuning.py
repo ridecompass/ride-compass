@@ -482,9 +482,9 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     ),
     TuningParameter(
         "search.two_relay_first_separation_ratio",
-        "中継点2つの周回の1つ目どうしの間隔", "倍", TuningEffect.IMMEDIATE,
-        "中継点2つを回る周回の1つ目を見込みの安い順に試すとき、先に採った1つ目から直線でこの距離（目標の距離の何倍か）より"
-        "近い点を飛ばす。近い1つ目からは、2つ目を選び直しても同じ周回の変種しかできない。0より大きい。",
+        "中継点2つの周回の中継点どうしの間隔", "倍", TuningEffect.IMMEDIATE,
+        "中継点2つを回る周回の1つ目と、同じ1つ目に対する2つ目を見込みの安い順に並べるとき、先に並べた点から直線でこの距離"
+        "（目標の距離の何倍か）より近い点を飛ばす。近い中継点からは同じ周回の変種しかできない。0より大きい。",
     ),
     TuningParameter(
         "search.alternative_max_cost_stretch",
