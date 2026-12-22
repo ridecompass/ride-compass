@@ -17,9 +17,9 @@ import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
-import { reachesMinute } from "@/lib/duration";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
+import type { MapTheme } from "@/lib/mapTheme";
 import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
-import { formatPenalty, penaltyRows } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
@@ -224,53 +224,61 @@ function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: bool
   );
 }
 
-function BurdenTab({ segment }: { segment: RouteSegmentDetail }) {
+/** 見本だけの値: 区間にある止まる所の数（撮影の脚本が応答に足す）。形が決まったら応答の欄に替える。 */
+type SampleStopCounts = Readonly<
+  Record<"signal" | "crossing" | "stop" | "level_crossing" | "barrier" | "turn", number>
+>;
+const STOPS_AXIS_ID = "stopping";
+
+/** 区間の負荷を、地図のルートの線と同じ1kmあたりの値と段の色で、大きい順に並べる。一番下の段の種類は省く。 */
+function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; mapTheme: MapTheme }) {
   const t = useTranslations("route.segment");
-  const costCatalog = useCostAxisCatalog();
-  const { preferred_seconds, avoided_seconds } = segment.penalty;
-  const rows = [
-    ...penaltyRows(segment.penalty.axis_seconds, costCatalog).map((row) => ({
-      key: row.id,
-      mark: <AxisMark iconId={row.iconId} color={row.color} />,
-      label: row.label,
-      seconds: row.seconds,
-    })),
-    { key: "avoidance", mark: null, label: t("burdenAvoidance"), seconds: preferred_seconds + avoided_seconds },
-  ]
-    .filter((row) => reachesMinute(row.seconds))
-    .sort((a, b) => Math.abs(b.seconds) - Math.abs(a.seconds));
+  const { axes, axisColors } = useCostAxisCatalog();
+  const rows = axes
+    .map((axis) => ({ axis, value: segment.lens_seconds_per_km?.[axis.axisId] ?? 0 }))
+    .filter(({ axis, value }) => value >= axis.lens.thresholds[0])
+    .sort((a, b) => b.value - a.value);
   if (rows.length === 0) return <p className="text-muted">{t("burdenNone")}</p>;
-  const shown = rows.length > POPUP_ROWS_MAX ? rows.slice(0, POPUP_ROWS_MAX - 1) : rows;
-  const rest = rows.slice(shown.length);
+  const stops = (segment as { sample_stop_counts?: SampleStopCounts }).sample_stop_counts;
+  const stopParts = Object.entries(stops ?? {}).filter(([, count]) => count > 0);
   return (
     <ul className="flex flex-col gap-1">
-      {shown.map((row) => (
-        <li key={row.key} className="flex items-center gap-1">
-          <span className="inline-flex w-4 justify-center">{row.mark}</span>
-          <span className="truncate">{row.label}</span>
-          <span className="ml-auto pl-2 font-bold whitespace-nowrap">{formatPenalty(row.seconds)}</span>
+      {rows.map(({ axis, value }) => (
+        <li key={axis.axisId}>
+          <div className="flex items-center gap-1">
+            <span className="inline-flex w-4 justify-center">
+              <AxisMark iconId={axis.iconId} color={axisColors[axis.axisId]} />
+            </span>
+            <span className="truncate">{axis.label}</span>
+            <span className="ml-auto inline-flex items-center gap-1 pl-3 font-bold whitespace-nowrap">
+              <Dot tone="none" style={{ backgroundColor: costLensColorOf(axis, mapTheme)(value) }} />
+              {t("burdenPerKm", { seconds: Math.round(value) })}
+            </span>
+          </div>
+          {axis.axisId === STOPS_AXIS_ID && stopParts.length > 0 && (
+            <p className={cn(textVariants({ variant: "hint" }), "m-0 pl-5")}>
+              {stopParts.map(([kind, count], index) => (
+                <span key={kind} className="inline-block whitespace-nowrap">
+                  {index > 0 && "・"}
+                  {t("stopCount", { kind, count })}
+                </span>
+              ))}
+            </p>
+          )}
         </li>
       ))}
-      {rest.length > 0 && (
-        <li className="flex items-center gap-1 text-muted">
-          <span className="w-4" />
-          <span>{t("burdenRest", { count: rest.length })}</span>
-          <span className="ml-auto pl-2 whitespace-nowrap">
-            {formatPenalty(rest.reduce((sum, row) => sum + row.seconds, 0))}
-          </span>
-        </li>
-      )}
     </ul>
   );
 }
 
 /** 選んだ区間の小窓。上の帯に到着予定、その下に「標高・負荷・道路・規制」のタブ。1つのタブは1つのことだけを1つの形で
- * 見せる（標高＝区間の標高の形と坂の言葉、負荷＝分に丸めて1分以上の種類と分、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
+ * 見せる（標高＝区間の標高の形と坂の言葉、負荷＝地図の線と同じ1kmあたりの値と段の色、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
  * 写しの規制の種類と効く時）。タブの中身の大きさは中身に合わせ、幅はタブの列が入る幅から小窓の幅の上限まで（超える文は折り返す）。
  * 選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
 export default function SegmentDetail({
   segment,
   layers,
+  mapTheme,
   label,
   facts = [],
   children,
@@ -280,6 +288,8 @@ export default function SegmentDetail({
   segment: SectionFacts | RouteSegmentDetail | null;
   /** グラフに重ねられる層の全部（「道路」のタブは、グラフで選んでいるかによらず帯の層の全部から組む）。 */
   layers: readonly ProfileLayer[];
+  /** 地図の地の色（負荷の段の色を、地図の線と同じにする）。 */
+  mapTheme: MapTheme;
   /** 上の帯の名前（読み上げ）。省くと区間の詳細。 */
   label?: string;
   /** 「道路」のタブの区分の下に並べる道の事実（押した道の路面等）。 */
@@ -349,7 +359,7 @@ export default function SegmentDetail({
             </TabsContent>
             {route !== null && (
               <TabsContent value="burden">
-                <BurdenTab segment={route} />
+                <BurdenTab segment={route} mapTheme={mapTheme} />
               </TabsContent>
             )}
             <TabsContent value={REGULATION_TAB}>

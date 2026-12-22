@@ -347,7 +347,7 @@
       },
       "tabUsage": {
         "elevation": "この区間の標高の形と、坂の言葉・勾配を出します。次に押した区間もこのタブで開きます。",
-        "burden": "この区間の負荷のうち、1分以上のものを大きい順に出します。次に押した区間もこのタブで開きます。",
+        "burden": "この区間の1kmあたりの負荷を、地図の線と同じ色で大きい順に出します。次に押した区間もこのタブで開きます。",
         "road": "この区間の道路の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。",
         "regulation": "この区間で自転車にかかる交通規制を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
       },
@@ -357,9 +357,9 @@
       "slope": "{step, select, gentle {ゆるい} steep {急な} other {}}{up, select, true {登り} false {下り} other {坂}}",
       "slopeFlat": "ほぼ平坦",
       "slopeUnknown": "勾配の情報なし",
-      "burdenAvoidance": "好む・避ける道",
-      "burdenRest": "ほか{count, number}種類",
-      "burdenNone": "1分以上の負荷なし",
+      "burdenPerKm": "{seconds, number}秒/km",
+      "stopCount": "{kind, select, signal {信号} crossing {横断歩道} stop {一時停止} level_crossing {踏切} barrier {車止め} other {右左折}} {count, number}{kind, select, turn {回} other {か所}}",
+      "burdenNone": "負荷はほとんどなし",
       "regulationNone": "規制の記録なし",
       "regulationRest": "ほか{count, number}件",
       "regulationReference": "参考",
