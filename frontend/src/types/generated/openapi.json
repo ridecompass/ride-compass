@@ -6960,6 +6960,13 @@
           "regulation_margin": {
             "type": "boolean",
             "title": "Regulation Margin"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StopCount"
+            },
+            "type": "array",
+            "title": "Stops"
           }
         },
         "additionalProperties": false,
@@ -6980,7 +6987,8 @@
           "penalty",
           "lens_seconds_per_km",
           "avoidance_stretches",
-          "regulation_margin"
+          "regulation_margin",
+          "stops"
         ],
         "title": "RouteSegmentDetail"
       },
@@ -7189,6 +7197,25 @@
           "regulations"
         ],
         "title": "SectionFacts"
+      },
+      "StopCount": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "StopCount"
       },
       "SucceededRunCounts": {
         "properties": {

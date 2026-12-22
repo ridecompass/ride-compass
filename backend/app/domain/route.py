@@ -1,5 +1,5 @@
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
@@ -220,6 +220,14 @@ class SectionFacts(StrictModel):
     regulations: list[RegulationNote]
 
 
+class StopCount(StrictModel):
+    """区間にある止まる所の種類1つと、その数。"""
+
+    # 種類の名前（例: 「信号」。`domain/stop_events.py`の`count_label`・`TURN_COUNT_LABEL`）。
+    label: str
+    count: int
+
+
 class RouteSegmentDetail(SectionFacts):
     """ルートの1区間（Edge、応答では`SEGMENT_BIN_DISTANCE_KM`ごとのビン）の詳細。道の事実に、ルートで決まるもの（到着予定・代償・
     好む・避ける道・規制の見込み）を足したもの。地図のルートの線の塗りと区間の小窓が読む。"""
@@ -236,6 +244,8 @@ class RouteSegmentDetail(SectionFacts):
     # `regulation.margin_minutes`だけ広げて規制を見込むので、地図（選んだ出発の時刻そのもので塗る）では規制の外に見える道でも、
     # 規制の道として避け方を当てたことがある。区間の小窓がその理由を添える。
     regulation_margin: bool
+    # 区間にある止まる所（信号・右左折等）の数を、多い順に（0の種類は無い）。区間の境目の所は、先に通る区間だけが持つ。
+    stops: list[StopCount]
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,6 +285,8 @@ class EdgeSegment(EdgeFacts):
     deciding_row: tuple[str, AvoidanceLevel] | None
     # 通ったレグの判定が、この道で時刻で変わる交通規制の組を効くとみなしたか（`domain/timed_regulations.py`）。
     regulation_margin: bool
+    # 止まる所の種類の名前 → この道の数（`StopCount`）。
+    stops: dict[str, int]
 
 
 #: 候補の種類。周回（出発地へ戻る経路。経由地の有無を問わない）・目的地（目的地で終わる経路。経由地の有無を問わない）・
@@ -510,6 +522,14 @@ def _merge_avoidance_stretches(segments: Sequence[EdgeSegment]) -> list[Avoidanc
             for (key, level), (distances, parts) in merged.items()]
 
 
+def _merge_stops(segments: Sequence[EdgeSegment]) -> list[StopCount]:
+    """区間の並びの止まる所を種類ごとに足し、多い順に並べる。"""
+    total: Counter[str] = Counter()
+    for segment in segments:
+        total.update(segment.stops)
+    return [StopCount(label=label, count=count) for label, count in total.most_common() if count > 0]
+
+
 def _merge_sustained_gradients(segments: Sequence[EdgeFacts]) -> float | None:
     """区間の続く坂の斜度をビンへ畳む。登りの区間があれば登りの最大、無ければ一番急な下り（最も負の値）。
     区間の値は「登りがあれば登り」で作ってあるので、区間の値だけから道全体で同じ決まりの値になる。値が無ければNone。"""
@@ -580,6 +600,7 @@ BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
     "estimated_arrival_time": lambda segments: segments[0].estimated_arrival_time,
     "avoidance_stretches": _merge_avoidance_stretches,
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
+    "stops": _merge_stops,
     # 区間は道の分で、曲がる所の罰を持たない。
     "penalty": lambda segments: merge_penalty_breakdowns(segments, 0.0),
     "lens_seconds_per_km": lambda segments: lens_seconds_per_km(

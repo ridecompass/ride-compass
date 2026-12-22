@@ -42,7 +42,8 @@ from app.domain.ledger_costs import LedgerCosts, LedgerParameters
 from app.domain.road_network import MaterialFills
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks
 from app.domain.search_graph import EDGE_VALUE_DTYPE, kernel_array
-from app.domain.traffic import POI_COUNT_KINDS, stop_count_material_ids, stop_event
+from app.domain.stop_events import STOP_EVENT_KIND_OF
+from app.domain.traffic import PLACE_SHARE_PER_END, POI_COUNT_KINDS, stop_count_material_ids, stop_event
 from app.domain.timed_regulations import RegulationJudgement, TimedRegulations
 from app.domain.tuning import REGULATION_MARGIN_MINUTES_ID, Tuning
 from app.domain.wind import WeatherForecastSeries
@@ -566,6 +567,18 @@ class LegCostComposer:
             whole_missing |= np.isnan(self._static_material_arrays[material_id][rows])
         filled = np.where(whole_missing, distance, self._travel_inputs.model.unknown_m[rows])
         return round(float(filled.sum()) / total, 4)
+
+    def stop_counts_along(self, rows: np.ndarray) -> dict[str, np.ndarray]:
+        """経路の順の、切り出した区間の順の行`rows`ごとの、停止要因の種類の名前（`count_label`）→ 数。区間の端の場所は前後の区間が
+        半分ずつ持つ（`PLACE_SHARE_PER_END`）ので、経路の始めからの累計を切り上げて差を取り、先に通る区間の1か所にする。数の無い
+        区間は0（探索のように平均で埋めると、無い信号を在ると言う）。"""
+        distance_km = self._search_materials.distance_m[rows] / 1000.0
+        counts = {}
+        for kind, material_id in zip(POI_COUNT_KINDS, stop_count_material_ids(), strict=True):
+            shares = np.rint(np.nan_to_num(self._static_material_arrays[material_id][rows]) * distance_km / PLACE_SHARE_PER_END)
+            passed = np.ceil(np.cumsum(shares) * PLACE_SHARE_PER_END)
+            counts[STOP_EVENT_KIND_OF["stop", kind].count_label] = np.diff(passed, prepend=0.0).astype(np.int64)
+        return counts
 
     @cached_property
     def _ledger(self) -> LedgerCosts:

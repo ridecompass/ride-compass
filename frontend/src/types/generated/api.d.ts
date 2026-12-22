@@ -2104,6 +2104,8 @@ export interface components {
             avoidance_stretches: components["schemas"]["AvoidanceStretch"][];
             /** Regulation Margin */
             regulation_margin: boolean;
+            /** Stops */
+            stops: components["schemas"]["StopCount"][];
         };
         /** RouteTimelineRequest */
         RouteTimelineRequest: {
@@ -2163,6 +2165,13 @@ export interface components {
             };
             /** Regulations */
             regulations: components["schemas"]["RegulationNote"][];
+        };
+        /** StopCount */
+        StopCount: {
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
         };
         /** SucceededRunCounts */
         SucceededRunCounts: {

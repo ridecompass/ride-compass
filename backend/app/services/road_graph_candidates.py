@@ -46,8 +46,10 @@ from app.domain.route_search import (
     route_passages,
     transition_values_along,
 )
+from app.domain.stop_events import TURN_COUNT_LABEL
 from app.domain.stopwatch import add_elapsed_ms, start_timer
 from app.domain.turn_structure import (
+    PathTurn,
     TurnExpandedStructure,
     TurnKind,
     other_roads_at_turns,
@@ -264,12 +266,13 @@ def _build_candidate(
     segments_started = start_timer()
     geometry, edge_point_offsets, point_distances_m = concat_edge_geometries(edges_in_path)
     along_km = along_route_km(point_distances_m, edge_point_offsets)
+    path_turns = turns_along(context.turn_structure, orientation.entries)
     segments = _build_segment_details(orientation, (geometry["coordinates"], point_distances_m, edge_point_offsets),
-                                      elevation_by_edge, context, start_time)
+                                      elevation_by_edge, context, start_time, path_turns)
     elevation_gain_m = elevation_gain(np.array([
         attribute.elevation_gain_m if (attribute := elevation_by_edge.get(edge.edge_id)) is not None else np.nan
         for edge in edges_in_path]))
-    turns = _route_turns(context.turn_structure, orientation, along_km, context.composer.on_foot)
+    turns = _route_turns(context.turn_structure, orientation, path_turns, along_km, context.composer.on_foot)
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
     # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。曲がる所の罰は区間に置かないので、
@@ -321,6 +324,7 @@ def _build_segment_details(
     elevation_by_edge: dict,
     context: RoadGraphContext,
     start_time: datetime,
+    path_turns: list[PathTurn],
 ) -> list[EdgeSegment]:
     """区間ごとの表示値（ビンへ畳む前の、Edge単位の区間）。区間の線と点ごとの道のりは、ルート全体の線（`line`は
     `concat_edge_geometries`の点・道のり・Edgeの境界の位置）からEdgeの境界で切り出す——別に組むと、区間と全体の点がずれる。
@@ -338,6 +342,10 @@ def _build_segment_details(
         [road_classes.values_at(row, judgement) for row, judgement in zip(orientation.rows, judgements, strict=True)],
         regulation_notes_along(context.road.network, context.road.rows[orientation.rows].tolist(), directed=True),
     )
+    # 止まる所の数。曲がる所は、漕ぎ出しと同じく曲がった先の区間に置く。
+    place_counts = {label: counts.tolist() for label, counts in
+                    context.composer.stop_counts_along(np.asarray(orientation.rows, dtype=np.int64)).items()}
+    turned = {turn.index for turn in path_turns if turn.kind != TurnKind.UTURN}
     segments = []
     for index, fact in enumerate(facts):
         axis_seconds, preferred_seconds, avoided_seconds, ride_band_seconds, deciding_row = penalties[index]
@@ -353,6 +361,7 @@ def _build_segment_details(
             ride_band_seconds=ride_band_seconds,
             deciding_row=deciding_row,
             regulation_margin=judgement is not None and judgement.timed_at(orientation.rows[index]),
+            stops={TURN_COUNT_LABEL: int(index in turned), **{label: counts[index] for label, counts in place_counts.items()}},
         ))
     return segments
 
@@ -379,11 +388,11 @@ _TURN_DIRECTION = {TurnKind.LEFT: "left", TurnKind.RIGHT: "right", TurnKind.UTUR
 
 
 def _route_turns(
-    structure: TurnExpandedStructure, orientation: _Orientation, along_km: list[float], on_foot: np.ndarray,
+    structure: TurnExpandedStructure, orientation: _Orientation, path_turns: list[PathTurn], along_km: list[float],
+    on_foot: np.ndarray,
 ) -> list[RouteTurn]:
     """経路が分かれ道で曲がる所を、応答の形にする。距離は曲がった先の区間の始まりの道のり（`along_km`）、地点はその区間の始点。
     `on_foot`は切り出した区間の行ごとの、自転車を降りて進むか。"""
-    path_turns = turns_along(structure, orientation.entries)
     other_roads = other_roads_at_turns(structure, orientation.path, path_turns)
     turns = []
     for turn, bearings in zip(path_turns, other_roads):
