@@ -21,7 +21,7 @@
 import logging
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
@@ -146,12 +146,41 @@ class _Selection:
 
 @dataclass
 class _TraceTally:
-    """距離ありの仕上げで組み立てた候補の数と、落ちた理由ごとの数（常時のサマリログへ載せる）。"""
+    """距離ありの仕上げで組み立てた候補の数と、落ちた理由ごとの数（常時のサマリログへ載せる）。`filtered_out`・`dedup_skipped`は
+    段をまたいだ和で、そのうち探し直したあとに落ちた数を`filtered_after_shortcut`・`dedup_after_shortcut`に分ける。
+    `took`は採った周回の組み立て方ごとの数、`*_ratios`は周回の見込みに対する実物の比（組み立てた周回・採った周回）。"""
 
     examined: int = 0
     failed: int = 0
     filtered_out: int = 0
     dedup_skipped: int = 0
+    filtered_after_shortcut: int = 0
+    dedup_after_shortcut: int = 0
+    took: dict[str, int] = field(default_factory=dict)
+    length_ratios: list[float] = field(default_factory=list)
+    per_km_ratios: list[float] = field(default_factory=list)
+    took_length_ratios: list[float] = field(default_factory=list)
+    took_per_km_ratios: list[float] = field(default_factory=list)
+
+    def note(self) -> str:
+        took = ",".join(f"{kind}:{count}" for kind, count in sorted(self.took.items()))
+        return (
+            f"filtered_after_shortcut={self.filtered_after_shortcut} dedup_after_shortcut={self.dedup_after_shortcut} "
+            f"took={took or '-'} length_ratio={_spread(self.length_ratios)} per_km_ratio={_spread(self.per_km_ratios)} "
+            f"took_length_ratio={_spread(self.took_length_ratios)} took_per_km_ratio={_spread(self.took_per_km_ratios)}"
+        )
+
+
+def _spread(values: list[float]) -> str:
+    """値の10・50・90パーセンタイル（`p10/p50/p90`、小数2桁）。値が無ければ`-`。"""
+    if not values:
+        return "-"
+    ordered = sorted(values)
+    return "/".join(f"{ordered[min(len(ordered) - 1, int(q * len(ordered)))]:.2f}" for q in (0.1, 0.5, 0.9))
+
+
+def _estimated_per_km(turnaround: LoopTurnaround) -> float:
+    return turnaround.estimated_cost / (turnaround.estimated_m / 1000.0)
 
 
 @dataclass(frozen=True)
@@ -267,11 +296,13 @@ class _DistanceFinish:
                 tally.failed += 1
                 logger.debug("trace turnaround bearing=%d failed: %s", turnaround.bearing, exc)
                 return None
+            tally.length_ratios.extend(loop.distance_km * 1000.0 / turnaround.estimated_m for loop in loops)
             reaching = [loop for loop in loops if loop.distance_km * 1000.0 >= lower_m]
             if not reaching:
                 self._reject_by_distance(tally, turnaround, loops)
                 return None
             priced = [(await run_step(engine.loop_cost_per_km, context, loop), loop) for loop in reaching]
+            tally.per_km_ratios.extend(per_km / _estimated_per_km(turnaround) for per_km, _ in priced)
             return _Assembled(turnaround, priced)
 
         # 中継点1つの候補は見込みの順に逐次処理し、合格が`max_routes`件に達した時点で停止する（並べると、止めたあとの
@@ -318,26 +349,35 @@ class _DistanceFinish:
                 break
             shortened = [await engine.shortcut_relays(context, fixed, assembled.turnaround, loop) for _, loop in assembled.priced]
             fitting = [
-                loop for loop in shortened
+                (at, loop) for at, loop in enumerate(shortened)
                 if fits_loop_distance(loop.distance_km, self.distance_km, self.distance_tolerance_km)
             ]
             if not fitting:
                 self._reject_by_distance(tally, assembled.turnaround, shortened)
+                tally.filtered_after_shortcut += 1
                 continue
-            priced = [(await run_step(engine.loop_cost_per_km, context, loop), loop) for loop in fitting]
-            _, loop = min(priced, key=lambda candidate: candidate[0])
+            priced = [(await run_step(engine.loop_cost_per_km, context, loop), at, loop) for at, loop in fitting]
+            per_km, chosen, loop = min(priced, key=lambda candidate: candidate[0])
             if traced and engine.is_loop_too_similar(context, fixed, loop, traced):
                 tally.dedup_skipped += 1
+                tally.dedup_after_shortcut += 1
                 continue
             traced.append(loop)
+            kind = "pair" if any(assembled is done for done in pairs) else "single"
+            position = "only" if len(assembled.priced) == 1 else ("first", "second")[chosen]
+            tally.took[f"{kind}_{position}"] = tally.took.get(f"{kind}_{position}", 0) + 1
+            tally.took_length_ratios.append(loop.distance_km * 1000.0 / assembled.turnaround.estimated_m)
+            tally.took_per_km_ratios.append(per_km / _estimated_per_km(assembled.turnaround))
         trace_ms = elapsed_ms(trace_started)
 
+        # 探索の種類ごとの回数/所要時間の和（ミリ秒）。
+        searches = ",".join(f"{kind}:{count}/{context.search_ms.get(kind, 0)}" for kind, count in context.search_counts.items())
         pair_note = f"pair_stages={stages} pair_counts={counts[0]}x{counts[1]} pairs_passed={len(pairs)} " if stages else ""
         summary = (
             f"turnarounds={len(found.singles)} {_pool_note(len(found.singles), pool_size)} {pair_note}"
             f"examined={tally.examined} trace_failed={tally.failed} filtered_out={tally.filtered_out} "
-            f"dedup_skipped={tally.dedup_skipped} select_ms={select_ms} trace_ms={trace_ms} "
-            f"({steps_note(context.trace_steps_ms)})"
+            f"dedup_skipped={tally.dedup_skipped} {tally.note()} select_ms={select_ms} trace_ms={trace_ms} "
+            f"({steps_note(context.trace_steps_ms)}) searches={searches}"
         )
         if not traced:
             return _Selection.empty(

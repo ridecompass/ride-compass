@@ -22,6 +22,9 @@ class LoopTurnaround:
 
     bearing: int
     data: Any
+    # 周回の見込み（前段を含む全長m・費用の秒）。脚ごとの最短の和で、組み立てた周回の値とは違う。
+    estimated_m: float
+    estimated_cost: float
 
 
 @dataclass

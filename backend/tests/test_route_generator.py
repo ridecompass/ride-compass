@@ -11,7 +11,7 @@
 エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`bound`）。応答を返すだけで、呼ばれ方を記録しない。
 代役が返す探索結果・経路は本物の型（`TracedLoop`・`LoopTurnarounds`・`PairStage`・`EvaluatedRoute`・`FixedLegs`・`ResolvedEnd`）で作る。
 探索の文脈（`context`）は戦略層にとって中身を読まない値で、読むのは評価とたどる段の段ごとの所要時間（`evaluate_steps_ms`・
-`trace_steps_ms`）だけのため、その属性だけを持つ器で渡す。
+`trace_steps_ms`）と探索の回数と所要時間（`search_counts`・`search_ms`）だけのため、その属性だけを持つ器で渡す。
 """
 
 import dataclasses
@@ -61,7 +61,8 @@ def _route(key: str, distance_km: float = 10.0, bearing: int | None = 0) -> Trac
 def _turnaround(*outcomes: TracedLoop | Exception) -> LoopTurnaround:
     """組み立ての結果（組めた組み立ての周回を組んだ順に。どれも組めなければその失敗1つ）を`data`に抱えた折返し点。
     `data`はエンジンだけが読む。"""
-    return LoopTurnaround(bearing=0, data=outcomes[0] if isinstance(outcomes[0], Exception) else outcomes)
+    return LoopTurnaround(bearing=0, data=outcomes[0] if isinstance(outcomes[0], Exception) else outcomes,
+                          estimated_m=10_000.0, estimated_cost=1_000.0)
 
 
 def _keys(candidates: list[RouteCandidate]) -> list[str]:
@@ -93,7 +94,7 @@ class FakeEngine:
                  pair_stages=None, shortened=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
         self.routes = routes or {}
-        self.context = SimpleNamespace(evaluate_steps_ms={}, trace_steps_ms={}) if context is ... else context
+        self.context = SimpleNamespace(evaluate_steps_ms={}, trace_steps_ms={}, search_counts={}, search_ms={}) if context is ... else context
         self.prepare_error = prepare_error
         self.turnarounds = list(turnarounds)
         self.similar = set(similar)

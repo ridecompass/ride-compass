@@ -179,14 +179,16 @@ class _PairPlan:
     band: LengthBand
     seconds: dict[int, np.ndarray] = field(default_factory=dict)
     middles: dict[int, dict[int, list[int]]] = field(default_factory=dict)
+    # 1つ目ごとの、2つ目の並び（`seconds`）と同じ並びの周回の見込み（全長m・費用の秒）。
+    estimates: dict[int, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
 
 
 def _turnaround(
     context: RoadGraphContext, tree: TurnExpandedTree, return_tree: TurnExpandedTree, node: int, second_node: int | None,
-    middle: list[int] | None = None,
+    estimate: tuple[float, float], middle: list[int] | None = None,
 ) -> LoopTurnaround | None:
     """往路の木`tree`で`node`へ着く道を往路に、終点への逆向きの木`return_tree`で`node`から出る道を帰りにした候補。
-    どちらかの木に道が無ければNone。`middle`は`_TurnaroundData.middle_edge_indices`。"""
+    どちらかの木に道が無ければNone。`estimate`は周回の見込み（全長m・費用の秒）、`middle`は`_TurnaroundData.middle_edge_indices`。"""
     edges = turn_expanded_path_edge_indices(tree, node)
     returning = backward_path_edge_indices(return_tree, node)
     if not edges or not returning:
@@ -198,12 +200,13 @@ def _turnaround(
             node=node, outbound_edge_indices=edges, return_edge_indices=returning, second_node=second_node,
             middle_edge_indices=middle,
         ),
+        estimated_m=estimate[0], estimated_cost=estimate[1],
     )
 
 
 def _pair_seconds(
     context: RoadGraphContext, fixed: FixedLegs, pairs: _PairPlan, first: int, per_km_cap: float, second_count: int,
-) -> tuple[np.ndarray, dict[int, list[int]]]:
+) -> tuple[np.ndarray, dict[int, list[int]], tuple[np.ndarray, np.ndarray]]:
     """1つ目`first`に対する2つ目を試す順に並べたものと、その先頭`second_count`点への、並べるのに作った木の上の道
     （`RoadGraphEngine.select_pair_turnarounds`）。木は行きを先に決める組み立ての1つ目→2つ目の探索と同じレグ・走り出し・罰で作るので、
     その道は同じ探索で探した道と同じ費用になる。"""
@@ -213,7 +216,7 @@ def _pair_seconds(
     cost_cap = per_km_cap * pairs.band.upper_m / 1000 - first_cost
     outbound_edges = turn_expanded_path_edge_indices(tree, first)
     if cost_cap <= 0 or not outbound_edges:
-        return np.zeros(0, dtype=np.int64), {}
+        return np.zeros(0, dtype=np.int64), {}, (np.zeros(0), np.zeros(0))
     leg_index = len(fixed.segments)
     search = forward_search(
         context, leg_index + 1, first, last_step([*fixed.segments, outbound_edges]),
@@ -245,7 +248,11 @@ def _pair_seconds(
         pairs.return_tree.node_cost[ids], pairs.return_tree.node_length_m[ids], pairs.band,
     )
     paths = ((second, turn_expanded_path_edge_indices(middle, second)) for second in seconds[:second_count].tolist())
-    return seconds, {second: path for second, path in paths if path}
+    estimates = (
+        first_length_m + middle.node_length_m[seconds] + pairs.return_tree.node_length_m[seconds],
+        first_cost + middle.node_cost[seconds] + pairs.return_tree.node_cost[seconds],
+    )
+    return seconds, {second: path for second, path in paths if path}, estimates
 
 
 async def _outbound_first(context: RoadGraphContext, fixed: FixedLegs, turnaround: LoopTurnaround) -> TracedLoop:
@@ -805,7 +812,11 @@ class RoadGraphEngine:
                 ranked_list, TreePathOverlap(tree), corridor_overlap_ratios(context.tuning), pool_size, far_enough,
             )
             singles = [
-                turnaround for turnaround in (_turnaround(context, tree, backward_tree, node, None) for node in picked)
+                turnaround for turnaround in (
+                    _turnaround(context, tree, backward_tree, node, None,
+                                (fixed_m + float(loop_length_m[node]), float(loop_cost[node])))
+                    for node in picked
+                )
                 if turnaround is not None
             ]
             pairs = None
@@ -854,14 +865,17 @@ class RoadGraphEngine:
         turnarounds: list[LoopTurnaround] = []
         for position, first in enumerate(pairs.firsts[:first_count]):
             if first not in pairs.seconds:
-                pairs.seconds[first], pairs.middles[first] = await run_step(
+                pairs.seconds[first], pairs.middles[first], pairs.estimates[first] = await run_step(
                     _pair_seconds, context, fixed, pairs, first, per_km_cap, second_count,
                 )
             seconds = pairs.seconds[first]
+            lengths, costs = pairs.estimates[first]
             skip = previous_seconds if position < previous_firsts else 0
-            for second in seconds[skip:second_count].tolist():
+            for at in range(skip, min(second_count, len(seconds))):
+                second = int(seconds[at])
                 turnaround = _turnaround(
-                    context, pairs.tree, pairs.return_tree, first, second, pairs.middles[first].get(second),
+                    context, pairs.tree, pairs.return_tree, first, second, (float(lengths[at]), float(costs[at])),
+                    pairs.middles[first].get(second),
                 )
                 if turnaround is not None:
                     turnarounds.append(turnaround)

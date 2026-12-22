@@ -15,6 +15,7 @@ from typing import NoReturn
 import numpy as np
 
 from app.domain.errors import RoutingError
+from app.domain.stopwatch import add_elapsed_ms, start_timer
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.graph import LeanEdge, node_key, parse_edge_id
 from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at
@@ -109,6 +110,15 @@ class RoadGraphContext:
     trace_steps_ms: dict[str, int] = field(default_factory=dict)
     # 交通規制の判定の鍵（`RegulationJudgement.key`）→ 通らない禁止の曲がりの遷移の位置。同じ判定のレグで使い回す。
     turn_transitions: dict[bytes, np.ndarray] = field(default_factory=dict)
+    # 探索の種類（木・A*・下界）ごとの回数と所要時間の和（ミリ秒）。生成器が生成のログの行へ出す。
+    search_counts: dict[str, int] = field(default_factory=dict)
+    search_ms: dict[str, int] = field(default_factory=dict)
+
+
+def _count_search(context: RoadGraphContext, kind: str, started: float) -> None:
+    context.search_counts[kind] = context.search_counts.get(kind, 0) + 1
+    add_elapsed_ms(context.search_ms, kind, started)
+
 
 
 
@@ -328,10 +338,13 @@ def cost_lower_bound_to(context: RoadGraphContext, leg_index: int, node: int, *,
         lazy_graph = context.lazy_graph
         graph = relaxed_graph(lazy_graph.edge_from, lazy_graph.edge_to, leg.cost_bins_lazy, lazy_graph.node_count)
         context.relaxed.append((leg, graph))
+    started = start_timer()
     if start is not None:
-        return cost_lower_bounds_to(graph, node, start)
-    bound = cost_lower_bounds_to(graph, node)
-    context.leg_lower_bound = (leg, node, bound)
+        bound = cost_lower_bounds_to(graph, node, start)
+    else:
+        bound = cost_lower_bounds_to(graph, node)
+        context.leg_lower_bound = (leg, node, bound)
+    _count_search(context, "bound", started)
     return bound
 
 
@@ -441,11 +454,14 @@ class LegSearch:
         self, context: RoadGraphContext, *, cost_limit: float = np.inf, node_lower_bound: np.ndarray | None = None,
     ) -> TurnExpandedTree:
         """この入力の一対全の木（`build_turn_expanded_tree`）。"""
-        return build_turn_expanded_tree(
+        started = start_timer()
+        tree = build_turn_expanded_tree(
             context.turn_structure, self.edge_cost, context.statics.edge_length_m, self.start_states,
             context.statics.csr.node_count, reverse=self.reverse, cost_limit=cost_limit, node_lower_bound=node_lower_bound,
             edge_seconds=self.edge_seconds, bin_seconds=self.bin_seconds, transition_cost=self.transition_cost,
         )
+        _count_search(context, "tree", started)
+        return tree
 
     def shortest_path(
         self, context: RoadGraphContext, goal_node: int, heuristic: np.ndarray | None = None,
@@ -456,10 +472,13 @@ class LegSearch:
             raise ValueError("shortest_path needs a forward LegSearch")
         if heuristic is None:
             heuristic = heuristic_to(context, goal_node)
-        return turn_expanded_shortest_path(
+        started = start_timer()
+        path = turn_expanded_shortest_path(
             context.turn_structure, self.edge_cost, heuristic, self.start_states, goal_node,
             self.edge_seconds, self.bin_seconds, transition_cost=self.transition_cost,
         )
+        _count_search(context, "astar", started)
+        return path
 
 
 def forward_search(
