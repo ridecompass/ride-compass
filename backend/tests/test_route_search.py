@@ -47,15 +47,10 @@ from app.domain.route_search import (
     PER_KM_QUANTUM,
     prefers_reverse,
     rank_by_pareto_layers,
-    relay_band,
     retrace_penalized,
-    return_length_ratios,
-    distance_tolerance_km,
     reverse_leg_assignment,
     route_passages,
     transition_values_along,
-    turnaround_band,
-    turnaround_ring_m,
     turnaround_separation,
     two_relay_first_range_m,
     two_relay_firsts,
@@ -353,55 +348,16 @@ def test_a_turnaround_closer_than_the_calibrated_separation_to_an_accepted_one_i
     assert (far_enough(2, [1]), far_enough(3, [1])) == (False, True)
 
 
-def test_turnaround_ring_is_made_for_every_target_with_the_default_tolerance_and_estimate():
-    """既定の許容の割合と周回の全長の見込みで、リングのどの往路から見込んだ全長も目標±許容に収まる。範囲が反転すると
-    往路が見込みで全長を外れ、継いだ周回が距離の判定で落ちる。許容もリングも目標に比例するので、目標は1つで足りる。"""
-    distance_km = 20.0
-    return_min, return_max = return_length_ratios(TUNED)
-    tolerance_km = distance_tolerance_km(distance_km, TUNED)
-
-    lower_m, upper_m = turnaround_ring_m(distance_km, tolerance_km, TUNED)
-    assert lower_m < upper_m
-    assert lower_m * (1.0 + return_min) >= (distance_km - tolerance_km) * 1000.0 - 1e-6
-    assert upper_m * (1.0 + return_max) <= (distance_km + tolerance_km) * 1000.0 + 1e-6
-
-
-def test_turnaround_ring_is_centered_on_the_target_when_the_tolerance_is_too_narrow():
-    """許容が見込みの幅より狭いと`[(目標-許容)/MIN, (目標+許容)/MAX]`が逆転し、折返し点が1つも見つからない。置き直す
-    先は見込みの中央で割った目標±許容で、見込みの下限で割ると往路が長い側に偏り、周回のほとんどが長すぎて落ちる。
-    既定の見込み1.8〜2.2で目標10km±0.1kmの往路は、9.9km÷2.0〜10.1km÷2.0。"""
-    assert turnaround_ring_m(10.0, 0.1, TUNED) == pytest.approx((4950.0, 5050.0))
-
-
-@pytest.mark.parametrize(("return_m", "in_band"), [(5000.0, True), (np.inf, False)], ids=["returns", "cannot_return"])
-def test_a_turnaround_from_which_the_end_cannot_be_reached_is_not_in_the_band(return_m, in_band):
-    """往路がリングに入っても、終点へ帰れない（一方通行の先等）点は帯に入らない。入ると、周回の見込みが求まらないまま
-    見込みの順の先頭に並んでプールを埋め、組み立てがどれも帰りの道が無いで落ちて、周回が返らない。"""
-    outbound_m = sum(turnaround_ring_m(10.0, 1.0, TUNED)) / 2
-
-    (inside,) = turnaround_band(np.array([outbound_m]), np.array([return_m]), 10.0, 1.0, TUNED)
-    assert bool(inside) is in_band
-
-
 @pytest.mark.parametrize(
-    ("outbound_m", "shortest_m", "in_band"),
-    [
-        (13900.0, 4000.0, True),  # 見込み19.1〜20.7km
-        (13700.0, 4000.0, False),  # 下端18.9kmが目標−許容より短い
-        (14100.0, 4000.0, True),  # 見込み19.3〜20.9km
-        (14300.0, 4000.0, False),  # 上端21.1kmが目標＋許容より長い
-        # 見込みの幅（帰り6km×0.4）が許容の幅より広いので、全長を見込みの中央（帰り×1.0）の1点で見る。
-        # 中央20.5kmは入る（幅のままだと上端21.7kmで外れる）。中央21.5kmは、下端の20.3kmが入っても外れる
-        (12500.0, 6000.0, True),
-        (13500.0, 6000.0, False),
-        (3000.0, np.nan, False),  # 終点へ届かない中継点
-    ],
+    ("length_m", "inside"),
+    [(18999.0, False), (19000.0, True), (21000.0, True), (21001.0, False), (np.nan, False)],
+    ids=["below", "lower_end", "upper_end", "above", "unreachable"],
 )
-def test_relay_band_takes_relays_whose_whole_estimate_of_the_route_fits_the_distance(outbound_m, shortest_m, in_band):
-    """目標20km±1km、前段2km。テストの較正値の周回の見込み1.8〜2.2で、全長の見込みは前段＋往路＋帰りの最短×0.8〜1.2。
-    帯から外れた中継点を選ぶと、帰りを探したあとの距離フィルタで落ち、候補が減る。"""
-    (inside,) = relay_band(2000.0, np.array([outbound_m]), np.array([shortest_m]), 20.0, 1.0, TUNED)
-    assert bool(inside) is in_band
+def test_a_length_is_in_the_band_from_the_lower_to_the_upper_end(length_m, inside):
+    """目標20km±1km。帯の外の見込みの中継点を選ぶと組み立てた周回が距離で落ちて候補が減り、帯の外の周回を返すと利用者の
+    距離から外れる。終点へ届かない点（長さが無い）は、見込みが求まらないので帯に入らない。"""
+    (got,) = LengthBand.from_km(20.0, 1.0).contains(np.array([length_m]))
+    assert bool(got) is inside
 
 
 def test_cost_per_km_order_treats_differences_below_the_quantum_as_ties():

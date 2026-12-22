@@ -32,13 +32,11 @@ UNREACHABLE_DESTINATION_REASON = (
 )
 
 
-def no_turnaround_reason(distance_km: float, ring_m: tuple[float, float] | None) -> str:
-    """距離ありの生成で、全長が目標に合う折返し地点が1つも無かったとき。`ring_m`は経由地を置かない周回の、出発地からの
-    片道の範囲[m]（下限, 上限）。それ以外（経由地か目的地がある）ならNone。"""
-    if ring_m is not None:
-        lower_m, upper_m = ring_m
+def no_turnaround_reason(distance_km: float, closes_alone: bool) -> str:
+    """距離ありの生成で、全長が目標に合う折返し地点が1つも無かったとき。`closes_alone`は経由地も目的地も置かない周回か。"""
+    if closes_alone:
         return (
-            f"出発地から片道{lower_m / 1000:.1f}〜{upper_m / 1000:.1f}kmで到達できる折返し地点が見つかりませんでした。"
+            f"出発地から回って全長{distance_km:.1f}km前後で戻れる折返し地点が見つかりませんでした。"
             f"距離や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
         )
     return (

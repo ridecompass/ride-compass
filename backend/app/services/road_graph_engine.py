@@ -57,11 +57,7 @@ from app.domain.route_search import (
     loop_bearing,
     loop_max_overlap_ratio,
     order_by_cost_per_km,
-    relay_band,
-    turnaround_band,
-    turnaround_ring_m,
     turnaround_separation,
-    two_relay_first_range_m,
     two_relay_firsts,
     two_relay_seconds,
 )
@@ -156,10 +152,10 @@ class _TurnaroundData:
 
 @dataclass(frozen=True)
 class _TurnaroundSelection:
-    """`RoadGraphEngine.select_loop_turnarounds`が木のあとの処理をスレッドの先で流した結果。`ring_nodes`は中継点1つの周回の
+    """`RoadGraphEngine.select_loop_turnarounds`が木のあとの処理をスレッドの先で流した結果。`band_nodes`は中継点1つの周回の
     帯の点の数、`reached_nodes`は往路の木が届いた点の数。"""
 
-    ring_nodes: int
+    band_nodes: int
     turnarounds: LoopTurnarounds
     reached_nodes: int
 
@@ -725,12 +721,11 @@ class RoadGraphEngine:
 
         1. 終点への逆向きの木（帰り）と、最後の固定点（経由地が無ければ起点）からの一対全木（往路）を1回ずつ求める
            （`domain/routing.py: build_turn_expanded_tree`、軸重み付きコスト）。前段で走った道（同じNode対の逆向きを含む）には
-           帰りと同じ罰を置く。往路は帯の上限の距離までに積みうる木の費用の上界（`domain/routing.py: tree_cost_bound`）で打ち切る。
-           点ごとの周回の見込みは、往路と帰りの費用の和を長さの和で割った1kmあたりの費用。
-        2. 中継点1つの周回: 帯に入る点を選ぶ。経由地の無い周回は、木に沿った往路の**実距離**が周回のリングに入る点
-           （`domain/route_search.py: turnaround_band`）、ほかは全長の見込み（前段＋往路＋帰り）が目標±許容に入る点
-           （`domain/route_search.py: relay_band`）。どちらも最短実距離ではなく軸コスト最適経路の実距離で定義する——
-           重みを極端に振った設定ほど往路が遠回りするため、最短実距離基準だと往路だけで目標の半分を超え距離フィルタで全滅する。
+           帰りと同じ罰を置く。往路は、往路に要る長さ（下）までに積みうる木の費用の上界（`domain/routing.py: tree_cost_bound`）で
+           打ち切る。点ごとの周回の見込みは、前段と往路と帰りの和（長さ・費用）。
+        2. 中継点1つの周回: 全長の見込みが目標±許容に入る点を帯にする（`domain/route_search.py: LengthBand.contains`）。見込みは
+           最短実距離ではなく軸コスト最適経路の実距離の和——重みを極端に振った設定ほど往路が遠回りするため、最短実距離で見込むと
+           往路だけで目標の半分を超え距離フィルタで全滅する。
            行き来に来た道を戻るしかない点（袋小路の奥。`domain/connectivity.py: nodes_reached_without_retracing`の外）は
            帯に入れない——帰りの罰は袋小路を通れるよう有限なので、そこで折り返す周回は来た道を戻る。
         3. 帯の点を見込みの安い順に並べ、既採用候補と往路の重複率が重なりの上限（`domain/route_search.py: corridor_overlap_ratios`）を
@@ -756,15 +751,12 @@ class RoadGraphEngine:
         context.legs = [*context.legs[:leg_index], outbound, inbound]
         traveled = traveled_columns(context, fixed.edges)
 
+        band = LengthBand.from_km(distance_km, distance_tolerance_km)
         # 中継点2つの周回は、経由地の無い周回だけに作る。
-        uses_ring = fixed.closes and leg_index == 0
-        if uses_ring:
-            ring_lower_m, outbound_upper_m = turnaround_ring_m(distance_km, distance_tolerance_km, context.tuning)
-            band_km = (ring_lower_m / 1000, outbound_upper_m / 1000)
-            outbound_upper_m = max(outbound_upper_m, two_relay_first_range_m(distance_km, context.tuning)[1])
-        else:
-            outbound_upper_m = LengthBand.from_km(distance_km, distance_tolerance_km).upper_m - fixed_m
-            band_km = ((distance_km - distance_tolerance_km), (distance_km + distance_tolerance_km))
+        closes_alone = fixed.closes and leg_index == 0
+        # 往路に要る長さ: 経由地の無い周回は往路と帰りが同じ点を結ぶので、帯に入る周回の往路は全長の上限の半分まで。
+        # ほかは前段のあとの残りの全部。
+        outbound_upper_m = band.upper_m / 2 if closes_alone else band.upper_m - fixed_m
         if outbound_upper_m <= 0:
             logger.info("select_turnarounds fixed_km=%.1f exceeds the target", fixed_m / 1000)
             return nothing
@@ -792,16 +784,8 @@ class RoadGraphEngine:
             candidates[[start_node, end_node]] = False
             loop_cost = tree.node_cost + backward_tree.node_cost
             loop_length_m = length + backward_tree.node_length_m
-            if uses_ring:
-                in_band = turnaround_band(
-                    length, backward_tree.node_length_m, distance_km, distance_tolerance_km, context.tuning,
-                )
-            else:
-                in_band = relay_band(
-                    fixed_m, length, backward_tree.node_length_m, distance_km, distance_tolerance_km, context.tuning,
-                )
-            band = np.flatnonzero(in_band & candidates)
-            ranked = band[order_by_cost_per_km(band, loop_cost[band], loop_length_m[band])]
+            in_band = np.flatnonzero(band.contains(fixed_m + loop_length_m) & candidates)
+            ranked = in_band[order_by_cost_per_km(in_band, loop_cost[in_band], loop_length_m[in_band])]
             ranked_list = ranked.tolist()
             far_enough = turnaround_separation(
                 ranked_list, context.node_lat[ranked], context.node_lon[ranked],
@@ -820,7 +804,7 @@ class RoadGraphEngine:
                 if turnaround is not None
             ]
             pairs = None
-            if uses_ring:
+            if closes_alone:
                 reached = np.flatnonzero(candidates & np.isfinite(loop_cost))
                 firsts = two_relay_firsts(
                     reached, loop_cost[reached], loop_length_m[reached], length[reached],
@@ -828,11 +812,10 @@ class RoadGraphEngine:
                 )
                 if firsts:
                     pairs = _PairPlan(
-                        tree=tree, return_tree=backward_tree, candidates=candidates, firsts=firsts,
-                        band=LengthBand.from_km(distance_km, distance_tolerance_km),
+                        tree=tree, return_tree=backward_tree, candidates=candidates, firsts=firsts, band=band,
                     )
             return _TurnaroundSelection(
-                len(band), LoopTurnarounds(singles, pairs), int(np.isfinite(tree.node_cost).sum()),
+                len(in_band), LoopTurnarounds(singles, pairs), int(np.isfinite(tree.node_cost).sum()),
             )
 
         # 木のあとの処理（帯・並べ・間引き・往路の取り出し）は帯の点の数だけ重いので、スレッドの先で流す。
@@ -840,10 +823,10 @@ class RoadGraphEngine:
         turnarounds = selection.turnarounds
         firsts = 0 if turnarounds.pairs is None else len(turnarounds.pairs.firsts)
         logger.info(
-            "select_turnarounds ring_nodes=%d selected=%d two_relay_firsts=%d pool=%d reached=%d "
-            "ring_km=[%.1f,%.1f] fixed_km=%.1f tree_ms=%d total_ms=%d",
-            selection.ring_nodes, len(turnarounds.singles), firsts, pool_size, selection.reached_nodes,
-            band_km[0], band_km[1], fixed_m / 1000, tree_ms,
+            "select_turnarounds band_nodes=%d selected=%d two_relay_firsts=%d pool=%d reached=%d "
+            "band_km=[%.1f,%.1f] fixed_km=%.1f tree_ms=%d total_ms=%d",
+            selection.band_nodes, len(turnarounds.singles), firsts, pool_size, selection.reached_nodes,
+            band.lower_m / 1000, band.upper_m / 1000, fixed_m / 1000, tree_ms,
             elapsed_ms(tree_started),
         )
         return turnarounds

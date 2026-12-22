@@ -122,8 +122,6 @@ SNAP_CORRECTION_ID = "search.max_snap_correction_km"
 LENS_SCALE_STEPS_ID = "lens.scale_steps"
 _TURNAROUND_OVERLAP_ID = "search.turnaround_max_overlap_ratio"
 _TURNAROUND_RELAXED_OVERLAP_ID = "search.turnaround_relaxed_overlap_ratio"
-_LOOP_RATIO_MIN_ID = "search.loop_to_outbound_ratio_min"
-_LOOP_RATIO_MAX_ID = "search.loop_to_outbound_ratio_max"
 _DISTANCE_TOLERANCE_ID = "search.distance_tolerance_ratio"
 #: 派生の段だけが読む較正値のid。
 SIGNAL_MATCH_RADIUS_ID = "signal.match_radius_m"
@@ -487,19 +485,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "中継点2つの周回の1つ目どうしの間隔", "倍", TuningEffect.IMMEDIATE,
         "中継点2つを回る周回の1つ目を見込みの安い順に試すとき、先に採った1つ目から直線でこの距離（目標の距離の何倍か）より"
         "近い点を飛ばす。近い1つ目からは、2つ目を選び直しても同じ周回の変種しかできない。0より大きい。",
-    ),
-    TuningParameter(
-        _LOOP_RATIO_MIN_ID,
-        "周回の全長の見込みの下限", "倍", TuningEffect.IMMEDIATE,
-        "周回の全長が往路の何倍になるかの見込みの下限。帰りは往路を避けて探すが、往路は費用の最も低い道で最短とは限らないので、"
-        "帰りは往路より短くもなりうる。"
-        "全長が目標±許容に入るよう、折返し点を探す往路の長さの範囲をこの見込みで決める。"
-        "置いた点を通る・目的地で終わるときの帰りは、終点までの最短のこの値−1倍以上（最短を下回らない）と見込む。",
-    ),
-    TuningParameter(
-        _LOOP_RATIO_MAX_ID,
-        "周回の全長の見込みの上限", "倍", TuningEffect.IMMEDIATE,
-        f"{_LOOP_RATIO_MIN_ID}の上限側。{_LOOP_RATIO_MIN_ID}以上にする。",
     ),
     TuningParameter(
         "search.alternative_max_cost_stretch",

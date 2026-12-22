@@ -45,19 +45,6 @@ def loop_max_overlap_ratio(tuning: Tuning) -> float:
     return tuning.value("search.loop_max_overlap_ratio")
 
 
-def return_length_ratios(tuning: Tuning) -> tuple[float, float]:
-    """帰りの長さの見込み: 帰り÷見込みの基にする長さ（周回の往路・帰りの最短）の下限・上限。
-
-    較正値は周回全長／往路実距離の比の見込みで持ち、帰りの比はそれから1を引いたもの。往路は軸コスト最適経路、帰りは
-    その往路を避けて探すため、帰りは往路と同程度以上に長くなる。上下限は解析的には決まらず、実分布から置く。
-    周回のリングと置いた点を通る中継点の帯は、どちらも帰りをこの比で見込む——別々に持つと、比を変えたときに見込みが食い違う。
-    """
-    return (
-        tuning.value("search.loop_to_outbound_ratio_min") - 1.0,
-        tuning.value("search.loop_to_outbound_ratio_max") - 1.0,
-    )
-
-
 def distance_tolerance_km(distance_km: float, tuning: Tuning) -> float:
     """全長の目標からの許容（km）。目標の距離に対する割合の較正値から決め、長い目標ほど広くする。"""
     return distance_km * tuning.value("search.distance_tolerance_ratio")
@@ -87,60 +74,11 @@ class LengthBand:
     def upper_m(self) -> float:
         return self.target_m + self.tolerance_m
 
-
-def turnaround_ring_m(distance_km: float, tolerance_km: float, tuning: Tuning) -> tuple[float, float]:
-    """折返し点を探すリング（往路の実距離の範囲）の下限・上限（m）。
-
-    周回全長が目標±許容に収まるよう`[(目標-許容)/MIN, (目標+許容)/MAX]`に置き、許容が見込みの幅より狭く
-    範囲が反転する場合は`(目標±許容)/比の見込みの中央`へ置き直す——下限で割ると往路が見込みの中央より長くなり、
-    継いだ周回のほとんどが目標より長すぎて落ちる。
-    """
-    return_min, return_max = return_length_ratios(tuning)
-    ratio_min, ratio_max = 1.0 + return_min, 1.0 + return_max
-    band = LengthBand.from_km(distance_km, tolerance_km)
-    lower_m = max(0.0, band.lower_m / ratio_min)
-    upper_m = band.upper_m / ratio_max
-    ratio_mid = (ratio_min + ratio_max) / 2.0
-    if lower_m > upper_m:
-        lower_m = max(0.0, band.lower_m / ratio_mid)
-        upper_m = band.upper_m / ratio_mid
-    return lower_m, upper_m
-
-
-def relay_band(
-    fixed_m: float, outbound_m: np.ndarray, return_shortest_m: np.ndarray, distance_km: float, tolerance_km: float,
-    tuning: Tuning,
-) -> np.ndarray:
-    """距離ありで、置いた点を通るか目的地で終わるときの、中継点の帯（中継点ごとの真偽）。
-
-    前段`fixed_m`＋往路`outbound_m`のあとの帰りを、帰りの最短`return_shortest_m`に帰りの比（`return_length_ratios`）を
-    掛けた幅で見込み、全長の見込みが目標±許容に収まる中継点を帯に入れる。見込みの幅が許容の幅より広いものは、
-    全長を見込みの中央の1点として見る。長さが有限でないものは入らない。
-    """
-    return_min, return_max = return_length_ratios(tuning)
-    band = LengthBand.from_km(distance_km, tolerance_km)
-    head_m = fixed_m + np.asarray(outbound_m, dtype=float)
-    basis_m = np.asarray(return_shortest_m, dtype=float)
-    low_m = head_m + basis_m * return_min
-    high_m = head_m + basis_m * return_max
-    center_m = head_m + basis_m * (return_min + return_max) / 2.0
-    too_wide = high_m - low_m > 2.0 * band.tolerance_m
-    low_m = np.where(too_wide, center_m, low_m)
-    high_m = np.where(too_wide, center_m, high_m)
-    with np.errstate(invalid="ignore"):
-        return (low_m >= band.lower_m) & (high_m <= band.upper_m)
-
-
-def turnaround_band(
-    outbound_m: np.ndarray, return_m: np.ndarray, distance_km: float, tolerance_km: float, tuning: Tuning,
-) -> np.ndarray:
-    """経由地の無い周回の、折返し点の帯（折返し点ごとの真偽）。往路の実距離`outbound_m`がリング（`turnaround_ring_m`）に
-    入る点を帯に入れる。往路が届かない点と、帰りの最短`return_m`が届かない（一方通行・時間で変わる規制で終点へ戻れない）点は
-    帯に入らない——帰れない点は周回の見込みが求まらず、組み立ても帰りの道が無いで落ちる。"""
-    lower_m, upper_m = turnaround_ring_m(distance_km, tolerance_km, tuning)
-    length_m = np.asarray(outbound_m, dtype=float)
-    with np.errstate(invalid="ignore"):
-        return (length_m >= lower_m) & (length_m <= upper_m) & np.isfinite(np.asarray(return_m, dtype=float))
+    def contains(self, length_m: np.ndarray | float) -> np.ndarray:
+        """全長`length_m`（m。配列か1つの値）が帯に入るか。有限でない長さは入らない。"""
+        length = np.asarray(length_m, dtype=float)
+        with np.errstate(invalid="ignore"):
+            return np.isfinite(length) & (length >= self.lower_m) & (length <= self.upper_m)
 
 
 def two_relay_first_range_m(distance_km: float, tuning: Tuning) -> tuple[float, float]:
@@ -199,8 +137,7 @@ def two_relay_seconds(
     """
     cost = first_cost + np.asarray(middle_cost, dtype=float) + np.asarray(return_cost, dtype=float)
     length_m = first_length_m + np.asarray(middle_length_m, dtype=float) + np.asarray(return_length_m, dtype=float)
-    with np.errstate(invalid="ignore"):
-        fits = np.isfinite(cost) & (length_m >= band.lower_m) & (length_m <= band.upper_m)
+    fits = np.isfinite(cost) & band.contains(length_m)
     ids = np.asarray(ids)[fits]
     return ids[order_by_cost_per_km(ids, cost[fits], length_m[fits])]
 
@@ -483,12 +420,6 @@ def keep_routes_with_baseline(
         dropped = set(droppable[-excess:])
         ordered = [c for i, c in enumerate(ordered) if i not in dropped]
     return ordered
-
-
-def fits_loop_distance(loop_km: float, target_km: float, tolerance_km: float) -> bool:
-    """周回の全長が目標±許容に入るか。入らない周回は候補にしない。"""
-    band = LengthBand.from_km(target_km, tolerance_km)
-    return band.lower_m <= loop_km * 1000.0 <= band.upper_m
 
 
 def by_closeness_to_target(loops: list[TracedLoop], target_km: float) -> list[TracedLoop]:

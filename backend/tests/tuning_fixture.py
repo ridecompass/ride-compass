@@ -79,8 +79,6 @@ TUNING = {
     'search.two_relay_first_min_ratio': 0.2,
     'search.two_relay_first_max_ratio': 0.45,
     'search.two_relay_first_separation_ratio': 0.1,
-    'search.loop_to_outbound_ratio_min': 1.8,
-    'search.loop_to_outbound_ratio_max': 2.2,
     'search.alternative_max_cost_stretch': 1.25,
     'search.pareto_distance_quantum_m': 200.0,
     'search.turnaround_radius_ratio': 0.4,

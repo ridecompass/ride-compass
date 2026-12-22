@@ -46,11 +46,9 @@ from app.domain.tuning import Tuning
 from app.domain.route_search import (
     by_closeness_to_target,
     candidate_order,
-    fits_loop_distance,
     keep_routes_with_baseline,
     LengthBand,
     quickest_route,
-    turnaround_ring_m,
 )
 
 if TYPE_CHECKING:
@@ -273,17 +271,14 @@ class _DistanceFinish:
         found = await engine.select_loop_turnarounds(context, fixed, selection_km, self.distance_tolerance_km, pool_size)
         select_ms = elapsed_ms(select_started)
         if not found.singles and found.pairs is None:
-            ring_m = None
-            if not self.points.waypoints and fixed.closes:
-                ring_m = turnaround_ring_m(selection_km, self.distance_tolerance_km, engine.settings.tuning)
             return _Selection.empty(
-                no_turnaround_reason(self.distance_km, ring_m),
+                no_turnaround_reason(self.distance_km, fixed.closes and not self.points.waypoints),
                 f"turnarounds=0 {_pool_note(0, pool_size)} select_ms={select_ms}",
             )
 
         trace_started = start_timer()
         tally = _TraceTally()
-        lower_m = LengthBand.from_km(self.distance_km, self.distance_tolerance_km).lower_m
+        band = LengthBand.from_km(self.distance_km, self.distance_tolerance_km)
 
         async def assemble(turnaround: LoopTurnaround) -> _Assembled | None:
             """中継点を通る組み立てのうち、目標の下限を割らないもの。"""
@@ -297,7 +292,7 @@ class _DistanceFinish:
                 logger.debug("trace turnaround bearing=%d failed: %s", turnaround.bearing, exc)
                 return None
             tally.length_ratios.extend(loop.distance_km * 1000.0 / turnaround.estimated_m for loop in loops)
-            reaching = [loop for loop in loops if loop.distance_km * 1000.0 >= lower_m]
+            reaching = [loop for loop in loops if loop.distance_km * 1000.0 >= band.lower_m]
             if not reaching:
                 self._reject_by_distance(tally, turnaround, loops)
                 return None
@@ -350,7 +345,7 @@ class _DistanceFinish:
             shortened = [await engine.shortcut_relays(context, fixed, assembled.turnaround, loop) for _, loop in assembled.priced]
             fitting = [
                 (at, loop) for at, loop in enumerate(shortened)
-                if fits_loop_distance(loop.distance_km, self.distance_km, self.distance_tolerance_km)
+                if band.contains(loop.distance_km * 1000.0)
             ]
             if not fitting:
                 self._reject_by_distance(tally, assembled.turnaround, shortened)
