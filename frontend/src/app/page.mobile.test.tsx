@@ -3,13 +3,13 @@
  *
  * 見ること: 板が1枚で、生成の前は条件、候補が出たら候補の顔で出し、「条件変更」「候補へ戻る」で顔が移ること・
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
- * 候補の板の上の行に「走行開始」を置き、開いた段だけカードの下に選んだ候補のグラフを出し、条件を変える口は「条件変更」1つで、変えた間は
- * その名前で知らせること・地図でルートの区間を押すと板を開くこと・
+ * 候補の板の上の行に「走行開始」を置き、カードの下に獲得標高と負荷の1行を出し、その行を押すと板が開いてグラフを出し、板を閉じるとグラフも
+ * 閉じること・条件を変える口は「条件変更」1つで、変えた間はその名前で知らせること・地図でルートの区間を押しても板の段は変わらないこと・
  * 地点の検索の画面を開いている間に候補が出ても、検索の画面と打ちかけの文字が残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
- * 開いた段の間は地図の左下の全体図を出さないこと。閉じている間に候補が出たら開き、最後の段を開き直しても覚えていること
+ * 開いた段の間は地図の左下の全体図を出さないこと。候補の板は候補が出るたびに閉じた段から始まり、条件の板の最後の段は開き直しても覚えていること
  * （閉じた板の見え方は CSS で決まるので、画面の撮影で見る）。
  *
  * ここで見ないもの: つまみと見出しの行の払いで段が変わること → `components/BottomSheet/BottomSheet.test.tsx`。ルートを収めるときに板を避けることは実寸が要るので`e2e/mobile-route-result.spec.ts`が見る。走行中のスマホの板は
@@ -43,6 +43,7 @@ import {
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
+import { formatPenalty } from "@/lib/routePenalty";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
@@ -251,7 +252,7 @@ describe("スマホの板", () => {
     expect(remake()).toBeEnabled();
   });
 
-  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、その下にカード、開いた段だけカードの下に選んだ候補の道のりのグラフ（既定で畳む）を出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。閉じた段で地図のルートの区間を押すと、板を開いてグラフの段を出す", async () => {
+  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、その下にカード、その下に獲得標高と負荷の1行を出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。1行を押すと板が開いてグラフを出し、板を閉じるとグラフも閉じ、地図のルートの区間を押しても閉じたまま", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -294,29 +295,26 @@ describe("スマホの板", () => {
       within(outcomeBoard()).queryByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
     ).toBeNull();
 
-    // 閉じた段ではグラフの段を隠し、地図で区間を押すと開いてグラフの段を出す。
-    pullGripDown();
-    expect(graph()).toBeNull();
-    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
-    await waitFor(() => expect(boardLevel(outcomeBoard())).toBe("open"));
-    expect(graph()).toBeVisible();
-  });
-
-  it("地図のルートの区間を押して板を開くのは、候補の顔を出している間だけで、条件の顔の閉じた板は閉じたまま", async () => {
-    useMobileLayout();
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await user.click(
-      within(await screen.findByRole("region", { name: translate("route.outcome.list") })).getByRole("button", {
-        name: CHANGE_CONDITIONS,
-      }),
+    const chart = () => within(outcomeBoard()).queryByRole("slider", { name: PROFILE_CHART });
+    expect(boardLevel(outcomeBoard())).toBe("closed");
+    expect(graph()).toHaveTextContent(
+      translate("route.profile.burdenTotal", { value: formatPenalty(FIRST.penalty.burden_seconds) }),
     );
+    expect(chart()).toBeNull();
+
+    await user.click(graph()!);
+    expect(boardLevel(outcomeBoard())).toBe("open");
+    expect(chart()).toBeVisible();
+
     pullGripDown();
-    expect(boardLevel(settingsBoard())).toBe("closed");
+    expect(boardLevel(outcomeBoard())).toBe("closed");
+    expect(chart()).toBeNull();
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
-    expect(boardLevel(settingsBoard())).toBe("closed");
+    expect(
+      await within(outcomeBoard()).findByRole("button", { name: translate("route.segment.showOnMap") }),
+    ).toBeVisible();
+    expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
   it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
@@ -418,7 +416,7 @@ describe("スマホの板", () => {
     expect(waypointRow()).toBeVisible();
   });
 
-  it("板を閉じている間に候補が出たら開く。最後の段は開き直しても覚えている", async () => {
+  it("候補の板は候補が出るたびに閉じた段から始まり、「条件変更」は条件の板を開く。条件の板の最後の段は開き直しても覚えている", async () => {
     useMobileLayout();
     const { user, unmount } = renderHome();
     pullGripDown();
@@ -427,11 +425,15 @@ describe("スマホの板", () => {
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await screen.findByRole("region", { name: translate("route.outcome.list") });
+    await user.click(grip());
     expect(boardLevel(outcomeBoard())).toBe("open");
-    expect(within(outcomeBoard()).getByRole("list", { name: translate("route.outcome.list") })).toBeInTheDocument();
 
+    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
+    expect(boardLevel(settingsBoard())).toBe("open");
     pullGripDown();
-    expect(boardLevel(outcomeBoard())).toBe("closed");
+    jobs.respond([SECOND], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(boardLevel(outcomeBoard())).toBe("closed"));
 
     unmount();
     renderHome();

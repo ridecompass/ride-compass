@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 
-import { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
+import { SheetOpenContent, useSheet } from "@/components/BottomSheet/BottomSheet";
 import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
@@ -118,17 +118,14 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
 
   return (
     <>
-      {/* 閉じた板は、上の行と作っている間の進み方とカードだけを見せる。 */}
       {progress}
-      <SheetOpenContent>
-        {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
-        {windNotice !== null && <WarningText>{windNotice}</WarningText>}
-        {reusedRouteId !== null && (
-          <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
-            {t("outcome.reused", { name: nameOf(reusedRouteId) })}
-          </p>
-        )}
-      </SheetOpenContent>
+      {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
+      {windNotice !== null && <WarningText>{windNotice}</WarningText>}
+      {reusedRouteId !== null && (
+        <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
+          {t("outcome.reused", { name: nameOf(reusedRouteId) })}
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         {/* 比べる相手がいる間だけ、並べ方のボタンと印の凡例を出す。 */}
         {results.generated.length > 1 && (
@@ -187,9 +184,7 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
             );
           })}
         </ChoiceCards>
-        <SheetOpenContent>
-          <RouteOutcomeDetail results={results} />
-        </SheetOpenContent>
+        <RouteOutcomeDetail results={results} />
       </div>
     </>
   );
@@ -197,13 +192,17 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
 
 /**
  * 選んだ候補の詳細: 推定の注意・道のりのグラフ（既定で畳む）・元との違い（編集で作ったルート）。グラフは地図と連動する（なぞると地図に地点と
- * 区間を出し、地図で押した区間をグラフで選ぶ）。
+ * 区間を出し、地図で押した区間をグラフで選ぶ）。スマホの板では、グラフの開け閉めを板の段と1つにし、元との違いも開いた段で出す。
  */
 function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
   const costCatalog = useCostAxisCatalog();
   const tp = useTranslations("route.profile");
   // 標高グラフは既定で畳み、開いたら候補を選び直しても開いたままにする（候補ごとに組み直す中身の外に持つ）。
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [panelProfileOpen, setPanelProfileOpen] = useState(false);
+  const sheet = useSheet();
+  const profileOpen = sheet === null ? panelProfileOpen : sheet.level === "open";
+  const setProfileOpen = (open: boolean) =>
+    sheet === null ? setPanelProfileOpen(open) : sheet.onLevelChange(open ? "open" : "closed");
   const { routes, shownCandidate: selectedRoute, selectedEdit, selectedRouteSegment, nameOf } = results;
   if (!selectedRoute) return null;
   // 先頭を出している間（まだ選んでいない）は、先頭が生成した候補なので元との違いは無い。
@@ -232,18 +231,18 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
           summary={
             <>
               <DisclosureChevron />
-              {tp("chart")}
-              {selectedRoute.elevation_gain_m !== null && (
-                <span className="font-normal text-muted-strong tabular-nums">
-                  {tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
-                </span>
-              )}
-              {/* 負荷の合計は、開いて札の内訳と並ぶ間だけ出す。 */}
-              {profileOpen && (
+              {/* 「区間へ移動」が並んで幅が足りない間は、値を題の下の行へ折り返す。 */}
+              <span className="flex min-w-0 flex-wrap gap-x-2 whitespace-nowrap">
+                {tp("chart")}
+                {selectedRoute.elevation_gain_m !== null && (
+                  <span className="font-normal text-muted-strong tabular-nums">
+                    {tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
+                  </span>
+                )}
                 <span className="font-normal text-muted-strong tabular-nums">
                   {tp("burdenTotal", { value: formatPenalty(selectedRoute.penalty.burden_seconds) })}
                 </span>
-              )}
+              </span>
             </>
           }
           // 畳んでいても地図で選んだ区間へ寄せられるよう、開け閉めの行に置く。
@@ -264,12 +263,14 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
         </Disclosure>
       )}
       {origin && (
-        <EditDifference
-          originName={nameOf(origin.id)}
-          origin={origin}
-          edited={selectedRoute}
-          onShowOrigin={() => results.showRoute(origin)}
-        />
+        <SheetOpenContent>
+          <EditDifference
+            originName={nameOf(origin.id)}
+            origin={origin}
+            edited={selectedRoute}
+            onShowOrigin={() => results.showRoute(origin)}
+          />
+        </SheetOpenContent>
       )}
     </div>
   );

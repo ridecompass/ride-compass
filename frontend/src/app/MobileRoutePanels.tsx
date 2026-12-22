@@ -51,7 +51,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               className={cn(dirty.className, EDGE_START)}
               aria-label={dirty["aria-label"]}
               usage={t("route.panels.changeConditionsUsage")}
-              onClick={() => panels.choosePanel("routeSettings")}
+              onClick={() => panels.showRouteSettings()}
             >
               {dirty.dot}
               <ChangeConditionsIcon />

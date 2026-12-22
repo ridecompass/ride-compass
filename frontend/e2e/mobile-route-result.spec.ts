@@ -74,8 +74,7 @@ test("モバイル: 標高と負荷のグラフの図は札の行に隠れず、
   const rideBox = (await ride.boundingBox())!;
   expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
-  // スマホのグラフは、候補の顔の開いた段のカードの下にあり、既定で畳んである。
-  await sheet.getByRole("button", { name: STARTS_WITH_PROFILE_CHART }).click();
+  // スマホのグラフは、候補の顔の開いた段のカードの下にある。
   const resultGraph = (await sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART }).boundingBox())!;
   // 候補の登坂（1分以上）の札。図の上の段にあり、板の右端からはみ出さない。
   const chip = (await sheet.getByRole("button", { name: CLIMB_CHIP, pressed: true }).boundingBox())!;
@@ -105,7 +104,6 @@ test.describe("タッチ端末", () => {
     await openMobileApp(page);
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
-    await sheet.getByRole("button", { name: STARTS_WITH_PROFILE_CHART }).click();
     const graph = sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART });
 
     const scrollBody = (to?: number) =>
