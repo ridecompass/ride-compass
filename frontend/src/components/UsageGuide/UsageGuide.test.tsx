@@ -26,6 +26,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/Button/Button";
 import { explanation, renderScreen } from "@/testing/usageGuide";
 import UsageGuide from "./UsageGuide";
+import { USAGE_GUIDE_ATTRIBUTE } from "@/components/ui/usageMarks";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -189,7 +190,7 @@ describe("UsageGuide", () => {
     renderScreen();
     const button = screen.getByRole("button", { name: "地図の色分け" });
     const rect = vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 20, 30, 40));
-    const frame = () => document.querySelector<HTMLElement>('div[aria-hidden="true"][style]');
+    const frame = () => document.querySelector<HTMLElement>(`[${USAGE_GUIDE_ATTRIBUTE}="frame"]`);
     expect(frame()).toBeNull();
 
     await userEvent.click(button);
@@ -231,7 +232,7 @@ describe("UsageGuide", () => {
     observer.disconnect();
 
     expect(drawn.filter((style) => style.includes("left: 10px"))).toEqual([]);
-    expect(document.querySelector<HTMLElement>('div[aria-hidden="true"][style]')?.style.left).toBe("200px");
+    expect(document.querySelector<HTMLElement>(`[${USAGE_GUIDE_ATTRIBUTE}="frame"]`)?.style.left).toBe("200px");
   });
 
   it("部品の上のマウスの操作は既定の動きまで止め、タッチは部品へ届けずにスクロールを残す", () => {
