@@ -76,8 +76,8 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 探し直したあとで見る。探し直しは時間がかかるので、残りうる周回にだけ当てる。
 
 **候補は、1つの形の中継点と2つの形の1つ目を、周回の見込みの1kmあたりの費用の安い順に1本の列にする**（`domain/loop_routing.py: estimated_per_km`）。
-列の先頭が2つの形の1つ目なら、その2つ目を並べた候補を列へ足す。中継点なら2通りに組み立て、それぞれ中継点の前後を探し直して、
-利用者の目標±許容に入る最安のもの（`RoadGraphEngine.loop_cost_per_km`）を、採った候補と似すぎていなければ（`is_loop_too_similar`）採る。
+列の先頭が2つの形の1つ目なら、その2つ目を並べた候補を列へ足す。中継点なら組み立てて中継点の前後を探し直し、
+利用者の目標±許容に入り、採った候補と似すぎていなければ（`is_loop_too_similar`）採る。並べる値は1kmあたりの費用（`RoadGraphEngine.loop_cost_per_km`）。
 採否はこの1か所で、探し直したあとの値で決める。採った候補が`max_routes`件に埋まったら、そのいちばん高いものより安い周回だけを
 入れ替えて採り、列の先頭の見込みがそれより高くなったら止める。見込みは組み立てた費用の目安なので、止めたあとの列に、組み立てれば
 採った候補より安かった中継点が残ることがある。全方位が等距離・同じ易しさの網では、1つの形と2つの形の値がそろい、どちらが先に来るかは決まりを持たない。
@@ -102,14 +102,12 @@ RouteGenerator.generate_loops(origin, distance_km, distance_tolerance_km, max_ro
         ▼
   見込みの1kmあたりの費用の順の1本の列から逐次:
         │  1つ目なら engine.pair_turnarounds(context, fixed, plan, first, per_km_cap) で2つ目を並べた候補を列へ足す。
-        │  中継点なら engine.trace_loops_from_turnaround(context, fixed, turnaround) で
-        │  前段＋往路（木の経路そのもの）＋走った道を避けた帰り（A*。中継点2つなら2回）の組み立てと、
-        │  前段＋帰りを避けた行き（A*。中継点2つなら2つを逆の順に通って2回）＋帰り（逆向きの木の経路そのもの）の組み立てを組み、
-        │  目標の下限を割らないものを engine.shortcut_relays(context, fixed, turnaround, loop) で探し直して、
-        │  距離フィルタに合格した組み立てのうち最も安いもの（engine.loop_cost_per_km）を、
-        │  engine.is_loop_too_similar(context, fixed, candidate, accepted)が採用済み候補と前段のあとの道（往路＋帰り、
-        │  進行方向無視）で重複しすぎると判定しなければ採る（「同じ周回の逆回り」等を弾く）。
-        │  RoutingError（どれも組めない）・どれも距離フィルタに合格しないものはその候補だけスキップ。
+        │  中継点なら engine.trace_loop_from_turnaround(context, fixed, turnaround) で
+        │  前段＋往路（木の経路そのもの）＋走った道を避けた帰り（A*。中継点2つなら2回）を組み、
+        │  目標の下限を割らなければ engine.shortcut_relays(context, fixed, turnaround, loop) で探し直して、
+        │  距離フィルタに合格し、engine.is_loop_too_similar(context, fixed, candidate, accepted)が採用済み候補と
+        │  前段のあとの道（往路＋帰り、進行方向無視）で重複しすぎると判定しなければ採る（「同じ周回の逆回り」等を弾く）。
+        │  RoutingError（組めない）・距離フィルタに合格しないものはその候補だけスキップ。
         │  max_routes件に埋まったら、いちばん高いものより安い周回と入れ替え、列の先頭の見込みがそれより高くなったら止める
         ▼
   engine.evaluate_loops(context, traced, start_time)  # start_time=リクエストのstart_time（JSTへ直す）、prepare(now=start_time)にも渡す

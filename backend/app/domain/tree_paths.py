@@ -24,14 +24,6 @@ def turn_expanded_path_edge_indices(tree: TurnExpandedTree, target_node_index: i
     return turn_expanded_path_from_state(tree, state)
 
 
-def backward_path_edge_indices(tree: TurnExpandedTree, source_node_index: int) -> list[int] | None:
-    """後ろ向き木で、`source_node_index`→木の行き先の経路をEdge index列（進行順）で返す。到達不能ならNone。"""
-    state = int(tree.node_best_state[source_node_index])
-    if state < 0:
-        return None
-    return walk_predecessors(tree.predecessor, state).tolist()
-
-
 class TreePathOverlap:
     """前向き木の始点からNodeまでの経路どうしの重複率（`domain/route_diversity.py: OverlapMeasure`）。
     itemはNode index で、経路は`turn_expanded_path_edge_indices`が返すもの。

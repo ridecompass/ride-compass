@@ -195,7 +195,7 @@ class _Finish(Protocol):
 
 @dataclass(frozen=True)
 class _Taken:
-    """採った周回と、その1kmあたりの費用・中継点・組み立て方（`single_only`・`pair_first`等。ログの`took`）。"""
+    """採った周回と、その1kmあたりの費用・中継点・中継点の数（`single`・`pair`。ログの`took`）。"""
 
     per_km: float
     loop: TracedLoop
@@ -206,7 +206,7 @@ class _Taken:
 @dataclass(frozen=True)
 class _DistanceFinish:
     """距離ありの仕上げ: 最後の固定点から中継点を往路の良さの順に選び、中継点を通って終点（目的地、無ければ出発地）へ
-    結ぶ道を、行きを先に決める組み立てと帰りを先に決める組み立てで組み、全長が目標±許容に入る候補を作る。"""
+    結ぶ道を組み、全長が目標±許容に入る候補を作る。"""
 
     distance_km: float
     distance_tolerance_km: float
@@ -236,12 +236,11 @@ class _DistanceFinish:
         """中継点の候補を1本の列にし、見込みの1kmあたりの費用の安い順に組み立てて、採否を1か所で決める。
 
         列には中継点1つの周回の候補と、中継点2つの周回の1つ目を入れる。1つ目が列の先頭に来たら、その2つ目を並べた候補
-        （`RoadGraphEngine.pair_turnarounds`）を列へ足す。候補は2通りに組み立て（`RoadGraphEngine.trace_loops_from_turnaround`）、
-        中継点の前後を探し直して（`RoadGraphEngine.shortcut_relays`）全長が目標±許容に入るもののうち1kmあたりの費用が
-        最も安いものを、採った周回のどれとも似ていなければ採る。採った周回が`max_routes`件に埋まったら、そのいちばん高い
+        （`RoadGraphEngine.pair_turnarounds`）を列へ足す。候補は組み立てて（`RoadGraphEngine.trace_loop_from_turnaround`）
+        中継点の前後を探し直し（`RoadGraphEngine.shortcut_relays`）、全長が目標±許容に入り、採った周回のどれとも似ていなければ採る。採った周回が`max_routes`件に埋まったら、そのいちばん高い
         ものより安いものだけを入れ替えて採り、列の先頭の見込みがそれより高くなったら止める。
 
-        探し直しは周回を縮めるだけなので、探し直す前に目標の下限を割る組み立ては探し直さずに落とす。"""
+        探し直しは周回を多くは縮めるので、探し直す前に目標の下限を割る組み立ては探し直さずに落とす。"""
         pool_size = turnaround_pool_size(self.max_routes)
         select_started = start_timer()
         selection_km = self.distance_km * engine.settings.tuning.value("search.relay_selection_stretch")
@@ -273,32 +272,30 @@ class _DistanceFinish:
             return max(done.per_km for done in taken) if len(taken) >= self.max_routes else math.inf
 
         async def assemble(turnaround: LoopTurnaround, kind: str) -> _Taken | None:
-            """中継点を通る組み立てを探し直し、目標±許容に入る最安のもの。"""
+            """中継点を通る周回を組み立てて探し直したもの。目標±許容に入らなければNone。"""
             tally.examined += 1
             try:
-                loops = await engine.trace_loops_from_turnaround(context, fixed, turnaround)
+                loop = await engine.trace_loop_from_turnaround(context, fixed, turnaround)
             except RoutingError as exc:
                 # 個々の候補の失敗は準正常(道路網次第で起きる)。件数はINFOサマリに含め、
                 # 理由はDEBUGで補足する。全滅した場合のみ後段でWARNINGになる。
                 tally.failed += 1
                 logger.debug("trace turnaround bearing=%d failed: %s", turnaround.bearing, exc)
                 return None
-            tally.length_ratios.extend(loop.distance_km * 1000.0 / turnaround.estimated_m for loop in loops)
-            positions = ("only",) if len(loops) == 1 else ("first", "second")
-            fitting = []
-            for position, loop in zip(positions, loops):
-                if loop.distance_km * 1000.0 < band.lower_m:
-                    continue
+            tally.length_ratios.append(loop.distance_km * 1000.0 / turnaround.estimated_m)
+            shortened = None
+            if loop.distance_km * 1000.0 >= band.lower_m:
                 tally.per_km_ratios.append(
                     await run_step(engine.loop_cost_per_km, context, loop) / estimated_per_km(turnaround))
                 shortened = await engine.shortcut_relays(context, fixed, turnaround, loop)
-                if band.contains(shortened.distance_km * 1000.0):
-                    per_km = await run_step(engine.loop_cost_per_km, context, shortened)
-                    fitting.append(_Taken(per_km, shortened, turnaround, f"{kind}_{position}"))
-            if not fitting:
-                self._reject_by_distance(tally, turnaround, loops)
+            if shortened is None or not band.contains(shortened.distance_km * 1000.0):
+                tally.filtered_out += 1
+                logger.debug(
+                    "distance filter rejected bearing=%d distance_km=%.1f (target=%.1f±%.1f)",
+                    turnaround.bearing, (shortened or loop).distance_km, self.distance_km, self.distance_tolerance_km,
+                )
                 return None
-            return min(fitting, key=lambda done: done.per_km)
+            return _Taken(await run_step(engine.loop_cost_per_km, context, shortened), shortened, turnaround, kind)
 
         while queue:
             key, _, item, kind = queue[0]
@@ -347,13 +344,6 @@ class _DistanceFinish:
             return _label(ordered, "destination", DESTINATION_ROUTE_NAME)
 
         return _Selection(by_closeness_to_target(traced, self.distance_km), arrange, summary)
-
-    def _reject_by_distance(self, tally: _TraceTally, turnaround: LoopTurnaround, loops: list[TracedLoop]) -> None:
-        tally.filtered_out += 1
-        logger.debug(
-            "distance filter rejected bearing=%d distance_km=%s (target=%.1f±%.1f)",
-            turnaround.bearing, [round(loop.distance_km, 1) for loop in loops], self.distance_km, self.distance_tolerance_km,
-        )
 
 
 @dataclass(frozen=True)

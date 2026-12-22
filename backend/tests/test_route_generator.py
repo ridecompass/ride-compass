@@ -58,11 +58,10 @@ def _route(key: str, distance_km: float = 10.0, bearing: int | None = 0) -> Trac
                       reversible=False)
 
 
-def _turnaround(*outcomes: TracedLoop | Exception, per_km: float = 100.0) -> LoopTurnaround:
-    """組み立ての結果（組めた組み立ての周回を組んだ順に。どれも組めなければその失敗1つ）を`data`に抱えた、見込みの
-    1kmあたりの費用が`per_km`秒の折返し点。`data`はエンジンだけが読む。"""
-    return LoopTurnaround(bearing=0, data=outcomes[0] if isinstance(outcomes[0], Exception) else outcomes,
-                          estimated_m=10_000.0, estimated_cost=per_km * 10)
+def _turnaround(outcome: TracedLoop | Exception, per_km: float = 100.0) -> LoopTurnaround:
+    """組み立ての結果（組めた周回か、組めなければその失敗）を`data`に抱えた、見込みの1kmあたりの費用が`per_km`秒の
+    折返し点。`data`はエンジンだけが読む。"""
+    return LoopTurnaround(bearing=0, data=outcome, estimated_m=10_000.0, estimated_cost=per_km * 10)
 
 
 def _first(*keys: str, per_km: float = 100.0) -> PairFirst:
@@ -150,10 +149,10 @@ class FakeEngine:
         return route.cost_seconds / route.distance_km
 
     @_as_engine
-    async def trace_loops_from_turnaround(self, context, fixed, turnaround):
+    async def trace_loop_from_turnaround(self, context, fixed, turnaround):
         if isinstance(turnaround.data, Exception):
             raise turnaround.data
-        return list(turnaround.data)
+        return turnaround.data
 
     @_as_engine
     async def shortcut_relays(self, context, fixed, turnaround, loop):
@@ -313,25 +312,6 @@ async def test_loops_keep_only_routes_within_the_distance_tolerance():
 
     # 目標±許容のちょうど端は含む。目標より短い側も同じ幅で外す
     assert _keys((await _loops(engine)).candidates) == ["edge"]
-
-
-@pytest.mark.parametrize(
-    ("lengths", "penalties", "taken"),
-    [
-        ({"outbound": 10.0, "return": 10.0}, {"outbound": 30.0, "return": 10.0}, "return"),
-        ({"outbound": 10.0, "return": 10.0}, {"outbound": 10.0, "return": 30.0}, "outbound"),
-        ({"outbound": 10.0, "return": 10.0}, {"outbound": 10.0, "return": 10.0}, "outbound"),
-        ({"outbound": 10.0, "return": 12.0}, {"outbound": 30.0, "return": 10.0}, "outbound"),
-    ],
-    ids=["second_cheaper", "first_cheaper", "tie", "cheaper_one_out_of_distance"],
-)
-async def test_a_turnaround_gives_the_cheapest_of_its_compositions_that_fits_the_distance(lengths, penalties, taken):
-    """1つの折返し点で組めた組み立て（組んだ順に並ぶ）のうち、目標±許容に入るものの1kmあたりの費用が最も安いもの
-    （同じなら先に組んだもの）だけが候補になる。"""
-    engine = FakeEngine(turnarounds=[_turnaround(*(_route(k, distance_km=d) for k, d in lengths.items()))],
-                        routes={k: _candidate(k, p) for k, p in penalties.items()})
-
-    assert _keys((await _loops(engine)).candidates) == [taken]
 
 
 @pytest.mark.parametrize(

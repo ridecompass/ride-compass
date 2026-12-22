@@ -47,19 +47,6 @@ def test_forward_path_runs_from_the_tree_source_to_the_state():
     ]
 
 
-def test_backward_path_runs_from_the_node_to_the_tree_destination_in_riding_order():
-    graph = make_graph(LINE_NODES, LINE_EDGES)
-    lazy, statics, structure = build_all(graph)
-    states = state_index(lazy)
-    tree = routing.build_turn_expanded_tree(
-        structure, np.ones(structure.state_count), statics.edge_length_m,
-        np.array([states["BC"]], dtype=np.int64), lazy.node_count, reverse=True,
-        edge_seconds=np.ones(structure.state_count), transition_cost=structure.turn_seconds
-    )
-    assert tree_paths.backward_path_edge_indices(tree, lazy.node_id_to_index["A"]) == [states["AB"], states["BC"]]
-    assert tree_paths.backward_path_edge_indices(tree, lazy.node_id_to_index["Z"]) is None
-
-
 # --- 木の経路どうしの重複率 ---
 
 

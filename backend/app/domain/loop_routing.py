@@ -55,7 +55,7 @@ def estimated_per_km(estimate: "LoopTurnaround | PairFirst") -> float:
 
 @dataclass
 class TracedLoop:
-    """`trace_loops_from_turnaround`/`select_via_nodes`等、探索が確定した1本の経路。距離フィルタに必要な情報と、
+    """`trace_loop_from_turnaround`/`select_via_nodes`等、探索が確定した1本の経路。距離フィルタに必要な情報と、
     `evaluate_loops`が`EvaluatedRoute`を組み立てるための経路（探索用グラフの区間の番号列。
     戦略層は中身を読まない）を運ぶ。
     """

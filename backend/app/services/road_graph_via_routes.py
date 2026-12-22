@@ -54,7 +54,7 @@ async def select_via_nodes(
     """距離なしの仕上げ: 最後の固定点（経由地が無ければ起点）から終点（`fixed.end_node`）までの区間を、
     via-node方式で互いに異なる道に`max_routes`件まで選び、前段の道とつないで返す。代わりの道は最後の区間でだけ探す
     ——置いた点までは全候補で同じで、最後だけが違う（区間ごとに代わりを探すと組み合わせが増える）。
-    周回のretraceペナルティ付き復路探索（`road_graph_engine.py: RoadGraphEngine.trace_loops_from_turnaround`）とは異なり、最後の固定点からの前向き木・
+    周回のretraceペナルティ付き復路探索（`road_graph_engine.py: RoadGraphEngine.trace_loop_from_turnaround`）とは異なり、最後の固定点からの前向き木・
     終点からの後ろ向き木（遷移の向きを反転した辺基準の木）を各1回求めれば、どのNode（via-node）を経由する経路も
     両木の経路復元だけで確定するため、候補ごとの追加探索が発生しない。前段で走った道（同じNode対の逆向きを含む）には、
     両方の木で帰りと同じ罰を置く。
