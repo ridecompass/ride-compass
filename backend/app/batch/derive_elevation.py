@@ -10,8 +10,7 @@
 
 **橋・トンネルの端の頂点は、道に沿って近い地面の標高で直す**（GraphHopper の
 https://github.com/graphhopper/graphhopper/blob/master/core/src/main/java/com/graphhopper/reader/dem/BridgeTunnelTowerCorrection.java
-と同じ手順）。OSM の橋の端が DEM の構造物を除いた範囲（水門の下の水面・高架の下の谷底）に入ると、端の点は橋台より低い値を
-返し、トンネルの坑口は山肌の高い値を返す。端の頂点から構造物でない区間だけを道のりで較正値`elevation.structure_ground_search_m`までたどり、
+と同じ手順）。橋の端が DEM から構造物を除いた範囲に入ると、端の点は水面や谷底を返し、トンネルの坑口は山肌の高い値を返す。端の頂点から構造物でない区間だけを道のりで較正値`elevation.structure_ground_search_m`までたどり、
 着いた地面の頂点と、その長さで打ち切った所の DEM の値を、道のりの2乗に反比例する重み（道のりは最低1m）で平均した値に
 置き換える（頂点に DEM の値が無ければ、その値で埋める）。置き換えで、頂点に接する区間の勾配の最大が前より急になるなら取り消す
 （構造物の区間は較正値`elevation.structure_slope_floor`まで許す。取り消しが出なくなるまで繰り返す）。勾配は区間の両端の間で測るが、下の引き直しに
@@ -19,12 +18,9 @@ https://github.com/graphhopper/graphhopper/blob/master/core/src/main/java/com/gr
 較正値`elevation.structure_ground_search_m`以内の点を直線に引き直す——GraphHopper は区間の形状点を全部引き直すが、ここは5m おきに点を持つので、
 区間全部を引き直すと遠くの起伏まで消える。
 
-**上の直しが置き換えなかった端は、道に沿ってすぐ先の山の頂上（トンネルは谷の底）の高さに合わせる**。堤防を越えてすぐ下る道は、
-打ち切りの所が橋より低い地面なので、上の直しは端を下げる側へ引くか取り消され、川側へ外れた低い端がそのまま残る。端に接する地面の
-区間の断面（揺れは間引く）で、端から較正値`elevation.structure_ground_search_m`以内にある頂上を採り、端から頂上までを直線に引き直して、
-頂上から先は元のまま残す。頂上の無い道（登り続ける・下り続ける道）は本当の坂とみて使わない。端に接する道と構造物のどれか1本でも
-前より急になるなら合わせない（`elevation.structure_slope_floor`までは許す。道の前の勾配は断面の一番急な所、構造物は外へつながる
-向こうの端までの勾配）。頂上は端に接する区間の中だけで探す。GraphHopper に当たる手順は無い。
+**橋の端のうち、続く道の断面から段差の終わりを決められる端は、上の値に代えてその高さから決める**（`bridge_ends.py`）。橋を除いた地面の段差は
+端のすぐ先で終わることが多く、上の手順の遠い地面の平均では、堤防を越えてすぐ下る道の端が低いまま残る。段差の終わりを決められない端と、
+直すと接する道か橋が DEM の値のままより急になる端は、上の値のままにする。
 
 **構造物の内側の頂点（構造物の区間にしか接しない頂点）は、構造物の外へつながる頂点から補う**（GraphHopper の
 https://github.com/graphhopper/graphhopper/blob/master/core/src/main/java/com/graphhopper/reader/dem/EdgeElevationInterpolator.java
@@ -41,6 +37,7 @@ https://github.com/graphhopper/graphhopper/blob/master/core/src/main/java/com/gr
 間引き方は`elevation_profile_sql`が持ち、閾値は較正値から渡す。このバッチは勾配の上限を持たない。
 """
 
+import functools
 import logging
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -48,8 +45,11 @@ import math
 import time
 
 import asyncpg
+import numpy as np
 
+from app.batch.bridge_ends import BridgeEnds, GroundRoad, Span
 from app.batch.common import affected_rows
+from app.domain.footpaths import STEPS_HIGHWAY
 from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
 from app.domain.tuning import (
     ELEVATION_PROFILE_STEP_ID,
@@ -88,7 +88,8 @@ SELECT s.*, ((sum(s.steps + 1) OVER (ORDER BY ST_GeoHash(ST_StartPoint(s.geom)),
 FROM (SELECT b.*, b.structure IS NOT NULL AS on_structure,
              CASE WHEN b.structure IS NOT NULL THEN 1 ELSE greatest(1, ceil(b.distance_m / $1::float8))::int END AS steps
       FROM (SELECT e.osm_way_id, e.segment_index, e.geom, e.distance_m, e.from_node_id, e.to_node_id,
-                   CASE WHEN {IS_TUNNEL_SQL} THEN 'tunnel' WHEN {IS_BRIDGE_SQL} THEN 'bridge' END AS structure
+                   CASE WHEN {IS_TUNNEL_SQL} THEN 'tunnel' WHEN {IS_BRIDGE_SQL} THEN 'bridge' END AS structure,
+                   w.highway = '{STEPS_HIGHWAY}' AS stairs
             FROM road_edges e JOIN {WAYS_SOURCE_SQL} w ON w.osm_way_id = e.osm_way_id) b) s
 """
 #: 区間の両端の頂点と位置・接する区間（頂点ごとに接する区間の数だけ行がある）。
@@ -98,10 +99,11 @@ SELECT from_node_id AS node_id, ST_StartPoint(geom) AS geom, to_node_id AS adj, 
 UNION ALL SELECT to_node_id, ST_EndPoint(geom), from_node_id, osm_way_id, segment_index, distance_m, on_structure, structure
 FROM _shape
 """
-#: 構造物（橋かトンネル）の区間に接する頂点と、地面の区間にも接するか。端を共有する区間が別の塊に入っても同じ値を採るよう、
+#: 構造物（橋かトンネル）の区間に接する頂点と、地面の区間・橋の区間にも接するか。端を共有する区間が別の塊に入っても同じ値を採るよう、
 #: 塊に分ける前の全部の区間から作る。
 _STRUCTURE_NODES = """CREATE TEMP TABLE _structure_node ON COMMIT DROP AS
-SELECT node_id, bool_or(NOT on_structure) AS ground FROM _endpoint GROUP BY node_id HAVING bool_or(on_structure)
+SELECT node_id, bool_or(NOT on_structure) AS ground, bool_or(structure IS NOT DISTINCT FROM 'bridge') AS bridge
+FROM _endpoint GROUP BY node_id HAVING bool_or(on_structure)
 """
 #: 地面の区間を両向きにたどる表（頂点 → 隣の頂点・区間の長さ・その頂点が区間の始まりか）。
 _GROUND_STEPS = """CREATE TEMP TABLE _ground_step ON COMMIT DROP AS
@@ -238,7 +240,7 @@ INSERT INTO _vertex_elev (vid, elev)
 SELECT v.vid, f.elev FROM _vertex v JOIN _node_fix f ON f.node_id = v.node_id
 ON CONFLICT (vid) DO UPDATE SET elev = EXCLUDED.elev
 """
-#: 置き換えた頂点に接する地面の区間（塊`$1`の中）の点を、その頂点から`$2`（頂上に合わせた端は`_crest_ramp`の長さと標高）以内で直線に
+#: 置き換えた頂点に接する地面の区間（塊`$1`の中）の点を、その頂点から`$2`（橋の端の直しは`_end_ramp`の長さと標高）以内で直線に
 #: 引き直す: 置き換えた値から、その長さの位置の値（区間がそれより短ければ向こうの端の値）まで。両端とも置き換え、引き直す所が
 #: 重なるなら、両端の値の間の直線にする。
 _RAMP_STRUCTURE_ENDS = """
@@ -248,8 +250,8 @@ WITH edges AS (
            least(coalesce(rf.reach_m, $2::float8), s.distance_m) AS reach_from,
            least(coalesce(rt.reach_m, $2::float8), s.distance_m) AS reach_to
     FROM _shape s LEFT JOIN _node_fix ff ON ff.node_id = s.from_node_id LEFT JOIN _node_fix ft ON ft.node_id = s.to_node_id
-    LEFT JOIN _crest_ramp rf ON rf.osm_way_id = s.osm_way_id AND rf.segment_index = s.segment_index AND rf.from_start
-    LEFT JOIN _crest_ramp rt ON rt.osm_way_id = s.osm_way_id AND rt.segment_index = s.segment_index AND NOT rt.from_start
+    LEFT JOIN _end_ramp rf ON rf.osm_way_id = s.osm_way_id AND rf.segment_index = s.segment_index AND rf.from_start
+    LEFT JOIN _end_ramp rt ON rt.osm_way_id = s.osm_way_id AND rt.segment_index = s.segment_index AND NOT rt.from_start
     WHERE s.chunk = $1 AND NOT s.on_structure AND s.distance_m > 0 AND (ff.node_id IS NOT NULL OR ft.node_id IS NOT NULL)),
 points AS (
     SELECT v.vid, v.along_m, e.elev, g.*,
@@ -335,41 +337,56 @@ FROM ({elevation_profile_sql(_VERTEX_ELEVATIONS, "$1::float8")}) v
 """
 
 
-#: 置き換えなかった端の頂点に接する地面の区間（端ごと）と、向こうの端の置き換えた値（無ければ NULL）。`sign`は探す頂上の向き（橋は1、
-#: トンネルは谷の底なので-1）。
-_CREST_ROADS = """CREATE TEMP TABLE _crest_road ON COMMIT DROP AS
-SELECT row_number() OVER () AS road, g.node_id, g.osm_way_id, g.segment_index, g.from_start, g.len, g.adj, a.elev AS adj_fix,
-       CASE WHEN EXISTS (SELECT 1 FROM _endpoint e WHERE e.node_id = g.node_id AND e.structure = 'bridge') THEN 1 ELSE -1 END AS sign
-FROM _ground_step g JOIN _structure_node n ON n.node_id = g.node_id LEFT JOIN _node_fix a ON a.node_id = g.adj
-WHERE NOT EXISTS (SELECT 1 FROM _node_fix f WHERE f.node_id = g.node_id)
-"""
-#: その区間の、端から`$1`以内の断面の点。`_VERTICES`と同じ刻みに置き、端からの道のりで並べる。
-_CREST_PROBES = """CREATE TEMP TABLE _vertex ON COMMIT DROP AS
-SELECT row_number() OVER () AS vid, ST_X(p.geom) AS lon, ST_Y(p.geom) AS lat, r.road, i AS ord, i * s.distance_m / s.steps AS along_m
-FROM _crest_road r JOIN _shape s ON s.osm_way_id = r.osm_way_id AND s.segment_index = r.segment_index
-CROSS JOIN LATERAL generate_series(0, least(s.steps, floor($1::float8 * s.steps / s.distance_m)::int)) AS i
+#: 橋の端から道なりにたどる先の頂点に接する地面の区間（頂点ごと）。向きは、頂点を出る向きと、向こうの端に着く向き。
+_END_ROADS = """CREATE TEMP TABLE _end_road ON COMMIT DROP AS
+SELECT row_number() OVER () AS road, g.node_id, g.osm_way_id, g.segment_index, g.from_start, g.len, g.adj, s.steps, s.stairs, s.geom,
+       CASE WHEN g.from_start THEN a.head ELSE a.tail + pi() END AS leaving,
+       CASE WHEN g.from_start THEN a.tail ELSE a.head + pi() END AS arriving
+FROM _ground_step g JOIN _shape s ON s.osm_way_id = g.osm_way_id AND s.segment_index = g.segment_index
 CROSS JOIN LATERAL (
-    SELECT ST_LineInterpolatePoint(s.geom::geography, CASE WHEN r.from_start THEN i::float8 / s.steps
-                                                           ELSE 1 - i::float8 / s.steps END)::geometry AS geom
+    SELECT coalesce(ST_Azimuth(ST_StartPoint(s.geom)::geography, ST_PointN(s.geom, 2)::geography), 0) AS head,
+           coalesce(ST_Azimuth(ST_PointN(s.geom, -2)::geography, ST_EndPoint(s.geom)::geography), 0) AS tail) a
+WHERE g.len > 0 AND g.node_id IN (
+    SELECT w.node FROM _walk w JOIN _structure_node n ON n.node_id = w.start WHERE n.bridge)
+"""
+#: その区間の、頂点から`$1`以内の断面の点。`_VERTICES`と同じ刻みに置き、頂点からの道のりで並べる。
+_END_PROBES = """CREATE TEMP TABLE _vertex ON COMMIT DROP AS
+SELECT row_number() OVER () AS vid, ST_X(p.geom) AS lon, ST_Y(p.geom) AS lat, r.road, i AS ord, i * r.len / r.steps AS along_m
+FROM _end_road r
+CROSS JOIN LATERAL generate_series(0, least(r.steps, floor($1::float8 * r.steps / r.len)::int)) AS i
+CROSS JOIN LATERAL (
+    SELECT ST_LineInterpolatePoint(r.geom::geography, CASE WHEN r.from_start THEN i::float8 / r.steps
+                                                           ELSE 1 - i::float8 / r.steps END)::geometry AS geom
     OFFSET 0) p
 """
-_CREST_VERTICES = """
+_END_VERTICES = """
 SELECT v.road AS osm_way_id, 0 AS segment_index, v.ord, v.along_m, e.elev
 FROM _vertex v LEFT JOIN _vertex_elev e ON e.vid = v.vid
 """
-#: 端ごとの、揺れ（`$1`）を間引いた断面。
-_CREST_PROFILES = f"""
-SELECT r.*, p.elevation_profile_m, p.elevation_profile_along_m
-FROM ({elevation_profile_sql(_CREST_VERTICES, "$1::float8")}) p JOIN _crest_road r ON r.road = p.osm_way_id
+#: 区間ごとの、拾った点の標高と、揺れ（`$1`）を間引いた断面（値のある点が2つ未満なら NULL）。
+_END_PROFILES = f"""
+SELECT r.node_id, r.osm_way_id, r.segment_index, r.from_start, r.len, r.adj, r.steps, r.stairs, r.leaving, r.arriving, q.elevation_m,
+       p.elevation_profile_m, p.elevation_profile_along_m
+FROM _end_road r
+JOIN (SELECT osm_way_id AS road, array_agg(elev ORDER BY ord) AS elevation_m FROM ({_END_VERTICES}) v GROUP BY osm_way_id) q USING (road)
+LEFT JOIN ({elevation_profile_sql(_END_VERTICES, "$1::float8")}) p ON p.osm_way_id = r.road
 """
-#: 構造物の区間を両向きにたどる表と、隣の頂点の今の標高（地面に接しない内側の頂点は`ground`が偽）。
-_CREST_STRUCTURES = """
-SELECT x.node_id, x.adj, x.distance_m, n.ground, coalesce(f.elev, d.elev) AS elev
+#: 橋の区間を渡って端の頂点に着く向き。
+_BRIDGE_ARRIVALS = """
+SELECT s.from_node_id AS node_id, ST_Azimuth(ST_PointN(s.geom, 2)::geography, ST_StartPoint(s.geom)::geography) AS arriving
+FROM _shape s JOIN _structure_node n ON n.node_id = s.from_node_id WHERE s.structure = 'bridge' AND n.ground
+UNION ALL
+SELECT s.to_node_id, ST_Azimuth(ST_PointN(s.geom, -2)::geography, ST_EndPoint(s.geom)::geography)
+FROM _shape s JOIN _structure_node n ON n.node_id = s.to_node_id WHERE s.structure = 'bridge' AND n.ground
+"""
+#: 構造物の区間を両向きにたどる表と、隣の頂点の DEM の標高と今の標高（地面に接しない内側の頂点は`ground`が偽）。
+_END_STRUCTURES = """
+SELECT x.node_id, x.adj, x.distance_m, n.ground, d.elev AS observed, coalesce(f.elev, d.elev) AS elev
 FROM _endpoint x JOIN _structure_node n ON n.node_id = x.adj
 LEFT JOIN _node_fix f ON f.node_id = x.adj LEFT JOIN _node_dem d ON d.node_id = x.adj
 WHERE x.on_structure
 """
-_CREST_RAMPS = """CREATE TEMP TABLE _crest_ramp (
+_END_RAMPS = """CREATE TEMP TABLE _end_ramp (
     osm_way_id bigint, segment_index int, from_start boolean, reach_m float8, elev float8,
     PRIMARY KEY (osm_way_id, segment_index, from_start)) ON COMMIT DROP
 """
@@ -462,104 +479,70 @@ async def _interpolate_inner_nodes(conn: asyncpg.Connection) -> int:
     return added
 
 
-@dataclass(frozen=True)
-class _CrestRoad:
-    """構造物の端に接する地面の区間の、端から見た断面（値のある点の、端からの道のりと標高）と、向こうの端。"""
-
-    row: asyncpg.Record
-    along_m: list[float]
-    elevation_m: list[float]
-    #: 断面の途中で、端より揺れの閾値を越えて高く（トンネルは低く）、そこから先が上がらない点のうち一番高い点。
-    crest: int | None
-    #: 端を頂上に合わせたときに引き直す先の点: 頂上。無ければ一番高い点、端が一番高ければ断面の終わり。
-    ramp: int
-
-    @classmethod
-    def read(cls, r: asyncpg.Record, tolerance_m: float, ramp_m: float) -> "_CrestRoad | None":
-        """端の点に値の無い断面は None。向こうの端が置き換わっていて、そこからの引き直し（`ramp_m`）がこの端まで届く道は、
-        両端の間の直線になっている。"""
-        known = [(a, z) for a, z in zip(r["elevation_profile_along_m"], r["elevation_profile_m"]) if z is not None]
-        if known[0][0] != 0:
-            return None
-        if r["adj_fix"] is not None and r["len"] <= ramp_m:
-            known = [known[0], (r["len"], r["adj_fix"])]
-        z = [z for _, z in known]
-        height = [r["sign"] * value for value in z]
-        crest = max((k for k in range(1, len(z) - 1) if height[k] - height[0] > tolerance_m and height[k + 1] <= height[k]),
-                    key=height.__getitem__, default=None)
-        return cls(r, [a for a, _ in known], z, crest, crest or height.index(max(height)) or len(z) - 1)
-
-    def slopes(self, new: float, far: float | None, far_ramp_m: float) -> tuple[float, float]:
-        """端を`new`にする前の一番急な勾配と、したあとの引き直す所の勾配。向こうの端も`far`に置き換わり、そこからの引き直し
-        （`far_ramp_m`）と重なる道は、両端の間の1本の直線になる。"""
-        before = max(abs(z1 - z0) / (a1 - a0) for a0, a1, z0, z1 in
-                     zip(self.along_m, self.along_m[1:], self.elevation_m, self.elevation_m[1:]))
-        if far is not None and self.row["len"] <= self.along_m[self.ramp] + far_ramp_m:
-            return before, abs(far - new) / self.row["len"]
-        return before, abs(self.elevation_m[self.ramp] - new) / self.along_m[self.ramp]
+def _ground_road(r: asyncpg.Record) -> GroundRoad | None:
+    """`_END_PROFILES`の1行。頂点に値が無ければ None。"""
+    known = next((k for k, z in enumerate(r["elevation_m"]) if z is None), len(r["elevation_m"]))
+    if not known:
+        return None
+    points = [(a, z) for a, z in zip(r["elevation_profile_along_m"] or (), r["elevation_profile_m"] or ()) if z is not None]
+    steepest = max((abs(z1 - z0) / (a1 - a0) for (a0, z0), (a1, z1) in zip(points, points[1:])), default=0.0)
+    return GroundRoad(edge=(r["osm_way_id"], r["segment_index"]), from_start=r["from_start"], node=r["node_id"], far=r["adj"],
+                      length_m=r["len"], spacing_m=r["len"] / r["steps"], elevation_m=np.array(r["elevation_m"][:known]),
+                      leaving_rad=r["leaving"], arriving_rad=r["arriving"], steepest=steepest, follow=not r["stairs"])
 
 
-def _structure_spans(node: int, steps: dict[int, list[asyncpg.Record]]) -> list[tuple[int, float, float]]:
-    """端`node`から構造物の区間だけを内側の頂点を通ってたどり、着いた外側の頂点・今の標高・最短の道のりを返す。"""
-    length, outer, stack = {node: 0.0}, {}, [node]
+def _structure_spans(node: int, steps: dict[int, list[asyncpg.Record]]) -> list[Span]:
+    """端`node`から構造物の区間だけを内側の頂点を通ってたどり、着いた外側の頂点（値の無い頂点と、道のりが0の頂点は除く）を返す。"""
+    length: dict[int, float] = {node: 0.0}
+    outer: dict[int, asyncpg.Record] = {}
+    stack = [node]
     while stack:
         at = stack.pop()
         for s in steps[at]:
             if (reached := length[at] + s["distance_m"]) < length.get(s["adj"], math.inf):
                 length[s["adj"]] = reached
                 if s["ground"]:
-                    outer[s["adj"]] = s["elev"]
+                    outer[s["adj"]] = s
                 else:
                     stack.append(s["adj"])
-    return [(far, elev, length[far]) for far, elev in outer.items() if elev is not None]
+    return [Span(far=far, length_m=length[far], observed_m=s["elev"] if s["observed"] is None else s["observed"], elevation_m=s["elev"])
+            for far, s in outer.items() if s["elev"] is not None and length[far] > 0]
 
 
-async def _raise_ends_to_crests(conn: asyncpg.Connection, fix: _StructureFix, profile_tolerance_m: float) -> int:
-    """置き換えなかった端を頂上の高さに合わせ（`_node_fix`・`_crest_ramp`へ足す）、合わせた端の数を返す。"""
-    await conn.execute(_CREST_RAMPS)
-    await conn.execute(_CREST_ROADS)
-    await conn.execute("ANALYZE _crest_road")
+async def _raise_bridge_ends(conn: asyncpg.Connection, fix: _StructureFix, profile_tolerance_m: float) -> tuple[int, int]:
+    """橋の端を段差の終わりの高さから決めて`_node_fix`・`_end_ramp`へ入れ（前の置き換えは上書きする）、決めた頂点の数と取り消した端の数を返す。"""
+    await conn.execute(_END_RAMPS)
+    await conn.execute(_END_ROADS)
+    await conn.execute("ANALYZE _end_road")
     await conn.execute("DROP TABLE _vertex")
-    await conn.execute(_CREST_PROBES, fix.ground_search_m)
+    await conn.execute(_END_PROBES, fix.ground_search_m)
     await _fill_vertices(conn, Counter())
-    roads: dict[int, list[_CrestRoad]] = defaultdict(list)
-    for r in await conn.fetch(_CREST_PROFILES, profile_tolerance_m):
-        if road := _CrestRoad.read(r, profile_tolerance_m, fix.ground_search_m):
-            roads[r["node_id"]].append(road)
-    raised = {node: max(crests, key=lambda z: touching[0].row["sign"] * z) for node, touching in roads.items()
-              if (crests := [road.elevation_m[road.crest] for road in touching if road.crest is not None])}
+    roads: dict[int, list[GroundRoad]] = defaultdict(list)
+    async for r in conn.cursor(_END_PROFILES, profile_tolerance_m, prefetch=10_000):
+        if road := _ground_road(r):
+            roads[road.node].append(road)
+    arriving: dict[int, list[float]] = defaultdict(list)
+    for r in await conn.fetch(_BRIDGE_ARRIVALS):
+        if r["arriving"] is not None:
+            arriving[r["node_id"]].append(r["arriving"])
     steps: dict[int, list[asyncpg.Record]] = defaultdict(list)
-    for r in await conn.fetch(_CREST_STRUCTURES):
+    for r in await conn.fetch(_END_STRUCTURES):
         steps[r["node_id"]].append(r)
-    spans = {node: _structure_spans(node, steps) for node in raised}
-    ramps = {(node, road.row["osm_way_id"], road.row["segment_index"]): road.along_m[road.ramp]
-             for node in raised for road in roads[node]}
-
-    def steepens(node: int) -> bool:
-        observed, new = roads[node][0].elevation_m[0], raised[node]
-        slopes = [(abs(elev - observed) / length, abs(raised.get(far, elev) - new) / length) for far, elev, length in spans[node]]
-        for road in roads[node]:
-            far = road.row["adj"]
-            slopes.append(road.slopes(new, raised[far], ramps[far, road.row["osm_way_id"], road.row["segment_index"]])
-                          if far in raised else road.slopes(new, road.row["adj_fix"], fix.ground_search_m))
-        return any(after > max(before, fix.slope_floor) + 1e-9 for before, after in slopes)
-
-    while rejected := [node for node in raised if steepens(node)]:
-        for node in rejected:
-            del raised[node]
+    replaced = {r["node_id"]: r["elev"] for r in await conn.fetch("SELECT node_id, elev FROM _node_fix")}
+    raised, ramps, rejected = BridgeEnds(roads=roads, arriving_rad=arriving, spans=functools.cache(lambda node: _structure_spans(node, steps)),
+                                         structure_nodes=frozenset(steps), replaced=replaced, ramp_m=fix.ground_search_m).raise_ends()
+    await conn.execute("DELETE FROM _node_fix WHERE node_id = ANY($1::bigint[])", list(raised))
     await conn.execute("INSERT INTO _node_fix (node_id, elev) SELECT * FROM unnest($1::bigint[], $2::float8[])",
                        list(raised), list(raised.values()))
-    await conn.copy_records_to_table("_crest_ramp", records=[
-        (road.row["osm_way_id"], road.row["segment_index"], road.row["from_start"], road.along_m[road.ramp],
-         road.elevation_m[road.ramp]) for node in raised for road in roads[node]])
-    await conn.execute("ANALYZE _crest_ramp")
-    return len(raised)
+    await conn.copy_records_to_table("_end_ramp", records=[(*edge, from_start, *ramp) for (edge, from_start), ramp in ramps.items()])
+    await conn.execute("ANALYZE _end_ramp")
+    return len(raised), rejected
 
 
 async def _fix_structure_ends(conn: asyncpg.Connection, fix: _StructureFix,
-                              profile_tolerance_m: float) -> tuple[int, int, int, int, int]:
+                              profile_tolerance_m: float) -> tuple[int, int, int, int, int, int]:
     """橋・トンネルの頂点の置き換え（`_node_fix`）を、塊に分ける前に全部の区間で決める。構造物に接する頂点の数・
-    端を置き換えた頂点の数・ガードで取り消した頂点の数・頂上に合わせた端の数・補った内側の頂点の数を返す。"""
+    近い地面の標高で置き換えた端の数・取り消した端の数・段差の終わりから決めた頂点の数・取り消した端の数・補った内側の頂点の数を返す。"""
     for sql in (_ENDPOINTS, "CREATE INDEX ON _endpoint (node_id)", "ANALYZE _endpoint",
                 _STRUCTURE_NODES, "ANALYZE _structure_node",
                 _GROUND_STEPS, "CREATE INDEX ON _ground_step (node_id)", "ANALYZE _ground_step",
@@ -584,11 +567,11 @@ async def _fix_structure_ends(conn: asyncpg.Connection, fix: _StructureFix,
     while count := affected_rows(await conn.execute(_REJECT_STEEPENING, fix.slope_floor, fix.ground_search_m)):
         rejected += count
     fixed = await conn.fetchval("SELECT count(*) FROM _node_fix")
-    raised = await _raise_ends_to_crests(conn, fix, profile_tolerance_m)
+    raised, kept = await _raise_bridge_ends(conn, fix, profile_tolerance_m)
     inner = await _interpolate_inner_nodes(conn)
     await conn.execute("DROP TABLE IF EXISTS _vertex")
     await conn.execute("ANALYZE _node_fix")
-    return await conn.fetchval("SELECT count(*) FROM _structure_node"), fixed, rejected, raised, inner
+    return await conn.fetchval("SELECT count(*) FROM _structure_node"), fixed, rejected, raised, kept, inner
 
 
 async def _derive_chunk(conn: asyncpg.Connection, chunk: int, profile_tolerance_m: float, fix: _StructureFix,
@@ -612,10 +595,11 @@ async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, pro
     await conn.execute(_SHAPES, profile_step_m, chunk_points)
     await conn.execute("CREATE INDEX ON _shape (chunk)")
     await conn.execute("ANALYZE _shape")
-    structure_nodes, fixed, rejected, raised, inner = await _fix_structure_ends(conn, fix, profile_tolerance_m)
+    structure_nodes, fixed, rejected, raised, kept, inner = await _fix_structure_ends(conn, fix, profile_tolerance_m)
     logger.info("標高: 橋・トンネルに接する頂点 %d点のうち、端の %d点を道に沿って%.0fm以内の地面の標高で直し（勾配が急になる"
-                " %d点は直さない）、直さなかった端の %d点をすぐ先の頂上に合わせ、内側の %d点を外へつながる頂点から補った / %.0f秒",
-                structure_nodes, fixed, fix.ground_search_m, rejected, raised, inner, time.perf_counter() - started)
+                " %d点は直さない）、橋の端のまわりの %d点を段差の終わりの高さから決め（道か橋が急になる端 %d点は決めない）、内側の %d点を"
+                "外へつながる頂点から補った / %.0f秒", structure_nodes, fixed, fix.ground_search_m, rejected, raised, kept, inner,
+                time.perf_counter() - started)
     chunks = [r["chunk"] for r in await conn.fetch("SELECT DISTINCT chunk FROM _shape ORDER BY chunk")]
     logger.info("標高: 区間 %d本を%d個の塊に分けた", edges, len(chunks))
     filled: Counter[str] = Counter()
