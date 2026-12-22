@@ -90,8 +90,8 @@ test("モバイル: 標高と負荷のグラフの図は札の行に隠れず、
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
 
-// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸び、試しの中身は
-// それより低いので、上限が中身より低くなる低さの画面で開き、本文に送る分を作る。
+// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸びるので、
+// 画面の高さを本文の中身の高さ以下にして、本文に送る分を作る（中身の高さは測って使い、決め打ちしない）。
 // touch-actionはタッチの始点の要素と祖先で決まり、計算後のCSSの値を読むだけでは効いているかが分からないので、
 // 実際に1本指のタッチを送って見る。
 test.describe("タッチ端末", () => {
@@ -103,7 +103,6 @@ test.describe("タッチ端末", () => {
   }) => {
     test.skip(browserName !== "chromium", "1本指のタッチの列はCDP（Chromiumだけの口）でしか送れない");
     await openMobileApp(page);
-    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 320 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
     await sheet.getByRole("button", { name: STARTS_WITH_PROFILE_CHART }).click();
@@ -115,11 +114,13 @@ test.describe("タッチ端末", () => {
           (el) => getComputedStyle(el).overflowY === "auto",
         );
         if (body && to !== undefined) body.scrollTop = to;
-        return body?.scrollTop ?? -1;
+        return { top: body?.scrollTop ?? -1, content: body?.scrollHeight ?? 0 };
       }, to);
-    const scrollTopOfBody = () => scrollBody();
+    const { content } = await scrollBody();
+    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: Math.min(MOBILE_VIEWPORT.height, Math.floor(content)) });
+    const scrollTopOfBody = async () => (await scrollBody()).top;
     // 本文を下端まで送る（グラフは見えたまま）。
-    const scrolled = await scrollBody(Number.MAX_SAFE_INTEGER);
+    const scrolled = (await scrollBody(Number.MAX_SAFE_INTEGER)).top;
     await expect(graph).toBeInViewport();
     expect(scrolled).toBeGreaterThan(0);
 

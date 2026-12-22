@@ -37,15 +37,14 @@ test("S1 地図の描画（生成前）", async ({ page }) => {
         // レンズの線（レンズのタイルのソース）に描かれた道。
         const drawn = await renderedRoads(page, await lensSourceId(page, lens.lensId));
         expect.soft(drawn.length, `「${lens.label}」: レンズの線が描かれていない`).toBeGreaterThan(0);
-        // レンズのタイルで道ごとの材料を受け取り、材料を持つ道が描かれていること（タイルの道は材料だけをプロパティに持つ）。
+        // レンズのタイルで道ごとの材料を受け取り、材料を持つ道が描かれていること（材料はレンズの式が道から読む名前）。
+        const hasMaterial = (way: Record<string, unknown>) => lens.materials.some((name) => name in way);
         const received = watch.lensTiles.slice(tilesBefore).filter((entry) => entry.lensId === lens.lensId);
-        const receivedWithMaterials = received
-          .flatMap((entry) => entry.ways)
-          .filter((way) => Object.keys(way).length > 0);
+        const receivedWithMaterials = received.flatMap((entry) => entry.ways).filter(hasMaterial);
         expect
           .soft(receivedWithMaterials.length, `「${lens.label}」: 道ごとの材料を1件も受け取っていない`)
           .toBeGreaterThan(0);
-        const drawnWithMaterials = drawn.filter((road) => Object.keys(road).length > 0).length;
+        const drawnWithMaterials = drawn.filter(hasMaterial).length;
         expect
           .soft(drawnWithMaterials, `「${lens.label}」: 材料を受け取った道が1本も描かれていない`)
           .toBeGreaterThan(0);

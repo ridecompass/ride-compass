@@ -3,78 +3,49 @@ import { translate } from "@/i18n/config";
 import { controlsOutside, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
 import { WIDTHS } from "./states";
 
-// 地図の右の列（拡大・縮小か走行中の縮尺から、走行モードまで）のボタンが、ほかの部品の下に潜らず押せ、互いに重ならないこと（パターン4 観点1）。
+// 地図の右の列のボタンが、ほかの部品の下に潜らず押せ、互いに重ならないこと（パターン4 観点1）。
 // どちらも実寸と重なりの順番で決まり、単体テストでは見えない。押す点（中心）のヒットテストがボタン自身か子孫を返せば、上に何も重なっていない。
-// 重なりは、方位磁針から下で、前のボタンの下端より後のボタンの上端が上に来ないこと（走行中に列の上のボタンの数が変わったのに
-// 積み始めの位置が追わなければ、方位磁針の下で重なる）。
+// 列に何のボタンが幾つ並ぶかは見ない（約束は潜らない・重ならないことで、ボタンを足し引きしても同じ）。地図の右の辺を覆う部品の中の
+// ボタンを全部取り、どの2つの箱も重ならないことを見る。
 
-const ZOOM_IN = translate("map.navigation.zoomIn");
-const ZOOM_OUT = translate("map.navigation.zoomOut");
-const COMPASS = translate("map.navigation.compass");
 const RIDE_MODE = translate("ride.mode.label");
 const RIDE_ZOOM = translate("map.navigation.rideZoomShort");
-const HEADING_UP = translate("map.navigation.headingUpFromNorthUp");
 
-/** 右の列のボタンの名前の頭（縮尺・向き・街並みのボタンは、名前の後ろに今の値が続く）。 */
-const RIGHT_COLUMN = new RegExp(
-  `^(${[
-    ZOOM_IN,
-    ZOOM_OUT,
-    RIDE_ZOOM,
-    COMPASS,
-    translate("map.headingDial.resetNorth"),
-    HEADING_UP,
-    translate("map.locate.label"),
-    translate("map.streetView.buttonShort"),
-    RIDE_MODE,
-  ].join("|")})`,
-);
+type ColumnButton = { name: string; onTop: boolean; left: number; right: number; top: number; bottom: number };
 
-type ColumnButton = { name: string; onTop: boolean; top: number; bottom: number };
-
-/** 走っていない間の列: 拡大・縮小と方位磁針の下に、現在地に移動・ストリートビュー・走行モードを積む。 */
-const NOT_RIDING = { head: [ZOOM_IN, ZOOM_OUT], compass: COMPASS, stacked: 3 };
-
-/** 右の列のボタンの名前・押す点で最前面にあるか・上端と下端（上から順）。地図の右の辺を覆う部品の中だけを見る。 */
+/** 地図の右の辺を覆う部品の中のボタンの名前・押す点で最前面にあるか・箱。 */
 async function rightColumnButtons(page: Page): Promise<ColumnButton[]> {
-  const buttons = await page
-    .locator('[data-map-overlay-edge="right"]')
-    .getByRole("button", { name: RIGHT_COLUMN })
-    .all();
-  const measured = await Promise.all(
+  const buttons = await page.locator('[data-map-overlay-edge="right"]').getByRole("button").all();
+  return Promise.all(
     buttons.map((button) =>
       button.evaluate((el) => {
         const box = el.getBoundingClientRect();
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
         return {
-          name: el.getAttribute("aria-label") ?? "",
+          name: el.getAttribute("aria-label") ?? el.textContent ?? "",
           onTop: hit !== null && el.contains(hit),
+          left: box.left,
+          right: box.right,
           top: box.top,
           bottom: box.bottom,
         };
       }),
     ),
   );
-  return measured.sort((a, b) => a.top - b.top);
 }
 
-/** `head`は方位磁針より上のボタンの名前、`compass`は方位磁針の名前、`stacked`はその下に積むボタンの数（走行モードまで）。 */
-async function expectColumnSound(
-  page: Page,
-  { head, compass, stacked }: { head: string[]; compass: string; stacked: number },
-) {
+async function expectColumnSound(page: Page) {
   const column = await rightColumnButtons(page);
-  // 走行モードが列の末尾まで並んでいること（見つからない名前を素通りさせない）。
-  expect(column.map(({ name }) => name)).toEqual(expect.arrayContaining([...head, compass, RIDE_MODE]));
-  expect(column.at(-1)?.name).toBe(RIDE_MODE);
+  // 列を見つけられずに素通りさせない（走行モードのボタンは、走っている間も列にある）。
+  expect(column.map(({ name }) => name)).toContain(RIDE_MODE);
   expect(column.filter(({ onTop }) => !onTop)).toEqual([]);
-  const fromCompass = column.slice(column.findIndex(({ name }) => name === compass));
-  expect(fromCompass.length).toBeGreaterThanOrEqual(stacked + 1);
-  const seams = fromCompass.slice(1).map((button, i) => ({
-    seam: `${fromCompass[i].name} → ${button.name}`,
-    gap: Math.round((button.top - fromCompass[i].bottom) * 10) / 10,
-  }));
-  expect(seams.filter(({ gap }) => gap < 0)).toEqual([]);
+  const overlaps = column.flatMap((a, i) =>
+    column
+      .slice(i + 1)
+      .filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+      .map((b) => `${a.name} × ${b.name}`),
+  );
+  expect(overlaps).toEqual([]);
 }
 
 test("スマホ: 地図の下に「ルート設定」の板を出していても、地図の右の列のボタンはほかの部品の下に潜らず、互いに重ならない", async ({
@@ -82,25 +53,26 @@ test("スマホ: 地図の下に「ルート設定」の板を出していても
 }) => {
   await openMobileApp(page);
   await openMobileSheet(page, "settings");
-  await expectColumnSound(page, NOT_RIDING);
+  await expectColumnSound(page);
 });
 
 test("PC: 地図の右の列のボタンはほかの部品の下に潜らず、互いに重ならない", async ({ page }) => {
   await page.setViewportSize(WIDTHS.desktop);
   await openMapApp(page);
-  await expectColumnSound(page, NOT_RIDING);
+  await expectColumnSound(page);
 });
 
-// 走行モードの間は、拡大・縮小の代わりに縮尺のボタン1つを方位磁針の上に置き、その下に走行モードのボタンを積む。
+// 走行モードの間は、列のボタンの数が変わる（変わっても積み始めの位置が追わなければ重なる）。
 test("スマホ: 走行モードの間も、地図の右の列のボタンはほかの部品の下に潜らず、互いに重ならない", async ({ page }) => {
   await openMobileApp(page);
   await page.getByRole("button", { name: RIDE_MODE }).click();
   await expect(page.getByRole("button", { name: new RegExp(`^${RIDE_ZOOM}`) })).toBeVisible();
-  await expectColumnSound(page, { head: [], compass: HEADING_UP, stacked: 1 });
+  await expectColumnSound(page);
 });
 
-// 「地図に表示する情報」の一覧は画面の下端まで伸びるので、スマホでは地図の下の板と重なる。重なった所でも一覧が上にあり、末尾まで押せること
-// （重なりの順番で決まり、単体テストでは見えない）。末尾が板の上端より下にあることを先に見て、重なっていない配置で素通りさせない。
+// 「地図に表示する情報」の一覧は、中身が収まらなければ画面の下端まで伸びて送る形になり、スマホでは地図の下の板と重なる。重なった所でも
+// 一覧が上にあり、末尾まで押せること（重なりの順番で決まり、単体テストでは見えない）。一覧に何がどれだけ並ぶかに頼らないよう、開いた一覧の
+// 上端と中身の高さを測り、画面の高さを中身が収まらない高さにする。末尾が板の上端より下にあることを先に見て、重なっていない配置で素通りさせない。
 test("スマホ: 「ルート設定」の板を出したまま「地図に表示する情報」の一覧を末尾まで送っても、末尾の操作が板の下に潜らず押せる", async ({
   page,
 }) => {
@@ -109,12 +81,13 @@ test("スマホ: 「ルート設定」の板を出したまま「地図に表示
   const layers = translate("map.overlay.listName");
   await page.getByRole("button", { name: layers, exact: true }).click();
   const list = page.getByRole("dialog", { name: layers, exact: true });
-  // 最初に並ぶ項目だけでは一覧が短く、板と重ならない。行の▾を全部開いて、一覧を画面の下端まで伸ばす。
-  const info = list.getByRole("button", {
-    name: new RegExp(`${translate("map.legend.rowDetails", { label: "" })}$`),
-    expanded: false,
+  // 画面の高さを、一覧の上端から中身の半分までにする（一覧は収まらず、画面の下端まで伸びる）。
+  const opened = await list.evaluate((el) => ({ top: el.getBoundingClientRect().top, content: el.scrollHeight }));
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({
+    ...viewport,
+    height: Math.min(viewport.height, Math.floor(opened.top + opened.content / 2)),
   });
-  while ((await info.count()) > 0) await info.first().click();
   const last = list.getByRole("button", { name: translate("map.overlay.clearFilters") });
   await last.scrollIntoViewIfNeeded();
 
