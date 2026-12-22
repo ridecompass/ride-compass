@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import type { RouteSegmentDetail } from "@/types/route";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
-import { TWO_COST_AXES } from "@/testing/costAxes";
+import { costAxisCatalog, TWO_COST_AXES } from "@/testing/costAxes";
 import {
   clickFeature,
   clientConfigFixture,
@@ -257,6 +257,10 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
       },
     }),
   });
+  // 負荷のタブに並ぶのは、いちばん下の段を超える軸だけ。
+  const costAxes = costAxisCatalog(
+    ...TWO_COST_AXES.axes.map((axis) => ({ ...axis, label: "路面の抵抗と段差の多さ", lens: { thresholds: [10] } })),
+  );
   const generated = routeGenerateResponseFixture();
   for (const route of generated.routes)
     for (const segment of route.segments) {
@@ -269,13 +273,12 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
       segment.avoidance_stretches = [
         { row_key: "highway.footway_bicycle", level: "slight_prefer", distance_km: 1, seconds: -75 },
       ];
-      segment.penalty.axis_seconds = Object.fromEntries(TWO_COST_AXES.axes.map(({ axis_id }) => [axis_id, 640]));
-      segment.penalty.preferred_seconds = -75;
-      segment.penalty.avoided_seconds = 740;
+      segment.lens_seconds_per_km = Object.fromEntries(costAxes.axes.map(({ axis_id }) => [axis_id, 1306]));
     }
   await openMobileApp(page, {
     routes: async (page) => {
       await page.route("**/api/client-config*", (route) => route.fulfill({ json: config }));
+      await page.route("**/api/cost-axes*", (route) => route.fulfill({ json: costAxes }));
       await page.route("**/api/routes/generate/*", (route) => route.fulfill({ json: doneJobFixture(generated) }));
     },
   });
@@ -308,8 +311,8 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
   await popup.getByRole("tab", { name: translate("route.segment.tab.road") }).click();
   await expect(rows).toHaveCount(4);
   await rowsInside();
-  // 負荷のタブ: 軸ごとの行と、好む・避ける道の行。
+  // 負荷のタブ: 軸ごとの行。
   await popup.getByRole("tab", { name: translate("route.segment.tab.burden") }).click();
-  await expect(rows).toHaveCount(TWO_COST_AXES.axes.length + 1);
+  await expect(rows).toHaveCount(costAxes.axes.length);
   await rowsInside();
 });

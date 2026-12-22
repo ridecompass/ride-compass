@@ -154,14 +154,20 @@ export default function HomeMapPane({
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
           selection !== null && selected !== null ? (
-            <SegmentDetail segment={selection.segment} layers={segmentLayers} />
+            <SegmentDetail segment={selection.segment} layers={segmentLayers} mapTheme={mapView.look.mapTheme} />
           ) : null
         }
         // 押した所の地点の小窓の題: 探して置いた地点のピンならその名前、ほかは辺り。
         spotArea={(at, render) => <PlaceAreaOf at={at} found={conditions.foundAt(at)} render={render} />}
         // 押した道の小窓の中身（区間の小窓と同じ部品で、道の事実だけを描く）。
         roadSection={(section, label, lead, facts) => (
-          <SegmentDetail segment={section} layers={segmentLayers} label={label} facts={facts}>
+          <SegmentDetail
+            segment={section}
+            layers={segmentLayers}
+            mapTheme={mapView.look.mapTheme}
+            label={label}
+            facts={facts}
+          >
             {lead}
           </SegmentDetail>
         )}
