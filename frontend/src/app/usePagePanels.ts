@@ -39,6 +39,8 @@ const INITIAL_SCREEN = {
   panel: "routeSettings" as Panel,
   /** 地図の選び（選んだ区間・小窓）の持ち主: 最後に選びが属した区分（`viewOf`の`mapOwner`）。別の区分になると、前の区分の選びを外す。 */
   owner: "routeSettings" as Panel,
+  /** スマホの「ルートの候補」の板の段。候補を見比べる間は地図を広く残すよう、候補が出るたびに閉じた段から始める。 */
+  outcomeLevel: "closed" as SheetLevel,
   details: "closed" as DetailsShown,
   /** 道路を避け方の色で表示しているか（詳細設定を出している間だけ）。 */
   roadsOnMap: false,
@@ -50,7 +52,7 @@ const INITIAL_SCREEN = {
    * 知らせを閉じたか。走り出す・止めるたびに初めから。 */
   ride: {
     panel: "routeOutcome" as Panel,
-    level: "open" as SheetLevel,
+    levels: { routeSettings: "open", routeOutcome: "closed" } as Record<Panel, SheetLevel>,
     open: false,
     voice: false,
     dark: false,
@@ -100,7 +102,7 @@ export function usePagePanels({
 }) {
   const t = useTranslations("route");
   const [screen, setScreen] = useState(INITIAL_SCREEN);
-  // モバイルの板の段は最後に使ったものを覚え、開き直したときもその段で出す（走行中の段は走りの中だけで持つ）。
+  // スマホの「ルート設定」の板の段は最後に使ったものを覚え、開き直したときもその段で出す（走行中の段は走りの中だけで持つ）。
   const [chosenLevel, setChosenLevel] = useStoredState<SheetLevel>(
     SHEET_LEVEL_STORAGE_KEY,
     t("panels.stored.sheetLevel"),
@@ -131,14 +133,25 @@ export function usePagePanels({
     [update],
   );
   const { shownPanel, panelsShown, desktopPanels, activePanel } = viewOf(screen, { navigating, isMobile, hasRoutes });
-  const sheetLevel = navigating ? screen.ride.level : chosenLevel;
+  const sheetLevel = navigating
+    ? screen.ride.levels[shownPanel]
+    : shownPanel === "routeOutcome"
+      ? screen.outcomeLevel
+      : chosenLevel;
   // 詳細設定は「ルート設定」の条件を出している顔（スマホの「ルート設定」の顔、PC の出した左の列）でだけ出す（幅が変わったときも）。
   const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
   const details: DetailsShown = detailsReachable ? screen.details : "closed";
 
+  // 出している顔の板の段を変える。
   const setSheetLevel = useCallback(
-    (level: SheetLevel) => (latest.current.surroundings.navigating ? updateRide({ level }) : setChosenLevel(level)),
-    [updateRide, setChosenLevel],
+    (level: SheetLevel) => {
+      const { screen: current, surroundings } = latest.current;
+      const { shownPanel } = viewOf(current, surroundings);
+      if (surroundings.navigating) updateRide({ levels: { ...current.ride.levels, [shownPanel]: level } });
+      else if (shownPanel === "routeOutcome") update(() => ({ outcomeLevel: level }));
+      else setChosenLevel(level);
+    },
+    [update, updateRide, setChosenLevel],
   );
   // 出している区分を選び直す。替わるときだけ、スマホは顔が替わるので詳細設定を閉じる。
   const choosePanel = useCallback(
@@ -157,12 +170,15 @@ export function usePagePanels({
   );
   const showDetails = (details: DetailsShown) =>
     update((current) => ({ details, roadsOnMap: details !== "closed" && current.roadsOnMap }));
-  // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔で開いて見せる。
+  // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔の閉じた段で見せる。
   // 候補が出たときは、出たあとの周り（候補がある）で区分が替わるかを決める（出た直後は、まだ候補の無い周りしか読めない）。
   const showOutcome = useCallback(() => {
+    update(({ ride }) => ({
+      outcomeLevel: "closed",
+      ride: { ...ride, levels: { ...ride.levels, routeOutcome: "closed" } },
+    }));
     choosePanel("routeOutcome", { hasRoutes: true });
-    setSheetLevel("open");
-  }, [choosePanel, setSheetLevel]);
+  }, [choosePanel, update]);
 
   // 区分の中を押す・中へ移ると、その区分が地図で効く。効いているかは包む要素の印で見せ、区分のクラスは変えない（変えると中の
   // 部品の見た目の見分けが、押すたびに変わる）。
@@ -198,14 +214,17 @@ export function usePagePanels({
     // 走りの帯の「ルート」。走行モードのまま、パネルを出し入れする。出すときは「ルートの候補」を効かせる。
     toggleRidePanel: () => {
       if (!latest.current.screen.ride.open) choosePanel("routeOutcome");
-      update((current) => ({ ...CLOSED, ride: { ...current.ride, level: "open", open: !current.ride.open } }));
+      update(({ ride }) => ({
+        ...CLOSED,
+        ride: { ...ride, levels: INITIAL_SCREEN.ride.levels, open: !ride.open },
+      }));
     },
     // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
     // パネルを出す。`next`を渡せば詳細設定をその出し方にする。
     showRouteSettings: (next?: DetailsShown) => {
       choosePanel("routeSettings");
-      if (latest.current.surroundings.navigating) updateRide({ level: "open", open: true });
-      else setChosenLevel("open");
+      setSheetLevel("open");
+      if (latest.current.surroundings.navigating) updateRide({ open: true });
       update(() => ({ sidebarCollapsed: false }));
       if (next) showDetails(next);
     },

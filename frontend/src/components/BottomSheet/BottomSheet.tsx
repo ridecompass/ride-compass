@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
@@ -31,11 +31,16 @@ function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY:
   return level === "closed" ? Math.max(startHeightPx, px) : Math.min(startHeightPx, px);
 }
 
-const SheetLevelContext = createContext<SheetLevel | null>(null);
+const SheetContext = createContext<Pick<BottomSheetProps, "level" | "onLevelChange"> | null>(null);
+
+/** 中身が置かれた板の今の段と、段を変える口（板の外［PC］では null）。中身の開け閉めを板の段と1つにするときに使う。 */
+export function useSheet() {
+  return useContext(SheetContext);
+}
 
 /** 中身が置かれた板の今の段（板の外［PC］では null）。段ごとに何を出し、何を隠すかは中身がこれを読んで決める。 */
 export function useSheetLevel(): SheetLevel | null {
-  return useContext(SheetLevelContext);
+  return useSheet()?.level ?? null;
 }
 
 /** 板を閉じた段では隠す中身。隠すだけで残し、開き直したときに中の状態を失わない。 */
@@ -59,6 +64,8 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
   const t = useTranslations("common");
   const mapOverlayEdge = useMapOverlayEdge();
   const titleId = useId();
+  // つまみを引く間は板が動くたびに描き直すので、段が同じ間は同じ値を配り、中身を描き直さない。
+  const sheet = useMemo(() => ({ level, onLevelChange }), [level, onLevelChange]);
   const sectionRef = useRef<HTMLElement>(null);
   // つまんで引いている間の高さ。持ち主へ上げないので、動かす間に持ち主は描き直されない。
   const [draggingPx, setDraggingPx] = useState<number | null>(null);
@@ -183,7 +190,7 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3">
-        <SheetLevelContext value={level}>{children}</SheetLevelContext>
+        <SheetContext value={sheet}>{children}</SheetContext>
       </div>
     </section>
   );

@@ -33,7 +33,7 @@ describe("usePagePanels", () => {
         panels().placeAim(aim);
         panels().updateRide({
           panel: "routeSettings",
-          level: "closed",
+          levels: { routeSettings: "closed", routeOutcome: "open" },
           open: true,
           voice: true,
           dark: true,
