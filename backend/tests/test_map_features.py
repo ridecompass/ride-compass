@@ -12,7 +12,7 @@ import pytest
 import shapely
 
 from app.domain.material_catalog import HIGHWAY
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
+from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, ROAD_TILE_MAX_ZOOM
 from app.domain.road_features import (
     feature_lines,
     feature_rows,
@@ -189,12 +189,14 @@ def test_a_zoomed_out_map_draws_only_the_main_roads_and_cycleways():
 def test_a_zoomed_out_map_leaves_out_the_ways_of_the_detail_classes():
     """引いた地図で描かない区分（管理データ）に当たる道は、全部の道を描くズームより引くと描かない（押しても小窓に出ず、レンズも
     塗らない）。描くと、見分けられない細い道が引いた地図のタイルを重くする。寄せれば描く。"""
-    kinds = {1: "primary", 2: "tertiary"}
+    highways = ROAD_SURFACE_TILE_HIGHWAYS[ROAD_SURFACE_ALL_WAYS_MIN_ZOOM - 1]  # 引いた地図でも描く種別
+    main, narrow = highways[0], highways[-1]
+    kinds = {1: main, 2: narrow}
     network = road_network({way * 10 + end: (35.0 + way * 0.001, 139.0 + end * 0.001) for way in kinds for end in (0, 1)},
                            {(way, 0): (way * 10, way * 10 + 1) for way in kinds},
                            categorical={HIGHWAY: lambda rows: [kinds[way] for way in rows.way.tolist()]})
-    definitions = road_classes({"kind": classification({"main": [fact_is(HIGHWAY, "primary")],
-                                                        "narrow": [fact_is(HIGHWAY, "tertiary")]})},
+    definitions = road_classes({"kind": classification({"main": [fact_is(HIGHWAY, main)],
+                                                        "narrow": [fact_is(HIGHWAY, narrow)]})},
                                detail_classes={"kind": ["narrow"]})
 
     def drawn(z: int) -> set[str]:
@@ -202,5 +204,5 @@ def test_a_zoomed_out_map_leaves_out_the_ways_of_the_detail_classes():
         return {kinds[way] for way in edges.way_ids.tolist()}
 
     assert [drawn(z) for z in (ROAD_SURFACE_ALL_WAYS_MIN_ZOOM - 1, ROAD_SURFACE_ALL_WAYS_MIN_ZOOM)] == [
-        {"primary"}, {"primary", "tertiary"},
+        {main}, {main, narrow},
     ]

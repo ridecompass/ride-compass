@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain.cost_axes import EFFORT_AXES, CostAxisDefinitions, LensBands, check_cost_axes, surplus_class_weights
-from app.domain.material_catalog import GRADIENT_PERCENT
+from app.domain.material_catalog import GRADIENT_PERCENT, MATERIAL_CATALOG
 from tests.cost_axes_fixture import ROLLING_AXIS, SCALE, rolling_road_classes, rolling_scale
 from tests.road_class_fixture import classification, road_classes
 
@@ -96,10 +96,11 @@ def test_a_weight_for_a_class_the_classification_does_not_have_is_surplus_not_a_
 
 
 def test_a_curve_over_a_material_that_is_not_a_number_is_reported():
+    flag = next(material for material, spec in MATERIAL_CATALOG.items() if spec.dtype == "boolean")
     definitions = CostAxisDefinitions.model_validate(
-        _definitions(lighting=_axis("照明", kind="linear", material="oneway", points=[[0.0, 1.0]])))
+        _definitions(lighting=_axis("照明", kind="linear", material=flag, points=[[0.0, 1.0]])))
 
-    assert check_cost_axes(definitions, SURFACE) == ["lighting: 折れ線は数値の材料にだけ書ける: oneway（boolean）"]
+    assert check_cost_axes(definitions, SURFACE) == [f"lighting: 折れ線は数値の材料にだけ書ける: {flag}（boolean）"]
 
 
 @pytest.mark.parametrize(
