@@ -26,6 +26,7 @@ z15のタイルTを4つの区画に分け、製品ごとに値のある区画を
 import functools
 
 import asyncpg
+import numpy as np
 import pytest
 import pytest_asyncio
 
@@ -252,6 +253,34 @@ async def test_a_structure_end_keeps_its_value_when_the_fix_would_steepen_a_road
         await derive_elevation_at_default_step(elevation_conn)
 
     assert await _ends(elevation_conn, [32]) == {32: (10.0, 10.0)}
+
+
+@pytest.mark.parametrize(("structure", "far", "road", "start"), [
+    ({"bridge": "yes"}, (40, 200), ((40, LOW_END), (40, 130), (43, 130), (43, 110)), 20.0),
+    ({"tunnel": "yes"}, (40, 60), ((40, 129), (40, 124), (43, 124), (43, 145)), 10.0),
+    ({"bridge": "yes"}, (40, 60), ((40, LOW_END), (40, 130), (43, 130), (43, 110)), 10.0),
+], ids=["橋", "トンネル", "橋が急になる"])
+async def test_a_structure_end_takes_the_crest_just_beyond_it_when_the_road_comes_back(
+        elevation_conn, structure, far, road, start):
+    """端のすぐ先で堤防を越えて元の高さへ戻る道では、50m先の地面で端が直らない。端は頂上（トンネルは谷の底）の高さに合い、
+    端から頂上までに段が残らず、頂上から先の坂は残る。橋の向こうの端が低く、合わせると橋が急になる端は合わせない。
+    道53は道51・52を輪にする。"""
+    pixels = [_pixel_center(*pixel) for pixel in road]
+    await ingest_records("osm_way", [
+        way_record(51, [_pixel_center(*far), pixels[0]], [510, 511], structure),
+        way_record(52, pixels, [511, 521, 522, 523]),
+        way_record(53, [pixels[-1], _pixel_center(80, 120), _pixel_center(*far)], [523, 530, 510])], conn=elevation_conn)
+    async with elevation_conn.transaction():
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=5.0)
+
+    profiles = {r["osm_way_id"]: r for r in await elevation_conn.fetch(
+        "SELECT osm_way_id, elevation_profile_m AS z, elevation_profile_along_m AS along FROM edge_elevation"
+        " WHERE osm_way_id IN (51, 52)")}
+    beyond = profiles[52]
+    crest, road_end = (20.0, 10.0) if structure == {"bridge": "yes"} else (10.0, 20.0)
+    assert (profiles[51]["z"][-1], beyond["z"][0], np.interp(15.0, beyond["along"], beyond["z"]), beyond["z"][-1]) == (
+        start, start, crest, road_end)
 
 
 async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leading_outside(elevation_conn):
