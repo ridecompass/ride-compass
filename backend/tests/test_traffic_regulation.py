@@ -13,6 +13,7 @@ import pytest
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import (
     BICYCLE_PROHIBITED,
+    EDGE_REGULATION_KINDS,
     HOLIDAY_BIT,
     REGULATION_KINDS,
     REGULATION_VOCABS,
@@ -94,8 +95,11 @@ def test_each_kind_decides_its_material_from_the_active_slots():
         codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active), slotless_active=True)
         return {kind.value: [REGULATION_VOCABS[kind][code] for code in kind_codes.tolist()] for kind, kind_codes in codes.items()}
 
+    def only(kinds):
+        return {kind.value: [None] * 4 for kind in EDGE_REGULATION_KINDS} | kinds
+
     one_way, closure = RegulationKind.ONE_WAY.value, RegulationKind.TRAFFIC_CLOSURE.value
-    assert values([False, False, False]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, None, None]}
-    assert values([False, True, False]) == {one_way: [BICYCLE_PROHIBITED, None, None, None],
-                                            closure: [None, BICYCLE_PROHIBITED, None, None]}
-    assert values([False, False, True]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, BICYCLE_PROHIBITED, None]}
+    assert values([False, False, False]) == only({closure: [None, BICYCLE_PROHIBITED, None, None]})
+    assert values([False, True, False]) == only({one_way: [BICYCLE_PROHIBITED, None, None, None],
+                                                 closure: [None, BICYCLE_PROHIBITED, None, None]})
+    assert values([False, False, True]) == only({closure: [None, BICYCLE_PROHIBITED, BICYCLE_PROHIBITED, None]})
