@@ -10,6 +10,8 @@ import { WIDTHS } from "./states";
 
 const RIDE_MODE = translate("ride.mode.label");
 const RIDE_ZOOM = translate("map.navigation.rideZoomShort");
+const COMPASS = translate("map.navigation.compass");
+const HEADING_UP = translate("map.navigation.headingUpFromNorthUp");
 
 type ColumnButton = { name: string; onTop: boolean; left: number; right: number; top: number; bottom: number };
 
@@ -34,10 +36,11 @@ async function rightColumnButtons(page: Page): Promise<ColumnButton[]> {
   );
 }
 
-async function expectColumnSound(page: Page) {
+/** `ends`は、列の上の部品と下の部品が両方とも右の辺の部品の中で見つかることを見るための、それぞれのボタンの名前
+ * （片方が右の辺の部品の外へ出ると、その部品のボタンは重なりの比べから黙って抜ける）。 */
+async function expectColumnSound(page: Page, ends: string[]) {
   const column = await rightColumnButtons(page);
-  // 列を見つけられずに素通りさせない（走行モードのボタンは、走っている間も列にある）。
-  expect(column.map(({ name }) => name)).toContain(RIDE_MODE);
+  expect(column.map(({ name }) => name)).toEqual(expect.arrayContaining(ends));
   expect(column.filter(({ onTop }) => !onTop)).toEqual([]);
   const overlaps = column.flatMap((a, i) =>
     column
@@ -53,13 +56,13 @@ test("スマホ: 地図の下に「ルート設定」の板を出していても
 }) => {
   await openMobileApp(page);
   await openMobileSheet(page, "settings");
-  await expectColumnSound(page);
+  await expectColumnSound(page, [COMPASS, RIDE_MODE]);
 });
 
 test("PC: 地図の右の列のボタンはほかの部品の下に潜らず、互いに重ならない", async ({ page }) => {
   await page.setViewportSize(WIDTHS.desktop);
   await openMapApp(page);
-  await expectColumnSound(page);
+  await expectColumnSound(page, [COMPASS, RIDE_MODE]);
 });
 
 // 走行モードの間は、列のボタンの数が変わる（変わっても積み始めの位置が追わなければ重なる）。
@@ -67,7 +70,7 @@ test("スマホ: 走行モードの間も、地図の右の列のボタンはほ
   await openMobileApp(page);
   await page.getByRole("button", { name: RIDE_MODE }).click();
   await expect(page.getByRole("button", { name: new RegExp(`^${RIDE_ZOOM}`) })).toBeVisible();
-  await expectColumnSound(page);
+  await expectColumnSound(page, [HEADING_UP, RIDE_MODE]);
 });
 
 // 「地図に表示する情報」の一覧は、中身が収まらなければ画面の下端まで伸びて送る形になり、スマホでは地図の下の板と重なる。重なった所でも
@@ -82,6 +85,8 @@ test("スマホ: 「ルート設定」の板を出したまま「地図に表示
   await page.getByRole("button", { name: layers, exact: true }).click();
   const list = page.getByRole("dialog", { name: layers, exact: true });
   // 画面の高さを、一覧の上端から中身の半分までにする（一覧は収まらず、画面の下端まで伸びる）。
+  // 吹き出しは置き場が決まるまで画面の外に置かれるので、画面に入ってから測る。
+  await expect(list).toBeInViewport();
   const opened = await list.evaluate((el) => ({ top: el.getBoundingClientRect().top, content: el.scrollHeight }));
   const viewport = page.viewportSize()!;
   await page.setViewportSize({

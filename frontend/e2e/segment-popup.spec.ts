@@ -112,19 +112,15 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
       { line: NORTH_SOUTH_SEGMENT, header: SEGMENT_HEADER },
     );
 
-  // 区間をどこに映すかは、地図の部品が上と下の辺を覆うと宣言した部品（data-map-overlay-edge）の外の、見えている所から決める。
-  // 地図をあらかじめ何段引く・寄せるかを決め打ちすると、生成で収めた寄り方・板の高さ・小窓の高さが変わるたびに場面が崩れる。
+  // 区間をどこに映すかは、地図の寄り方を何段と決め打ちせず、地図の枠と、上の辺を覆うと宣言した部品（data-map-overlay-edge）から決める。
+  // 決め打ちすると、生成で収めた寄り方・板の高さ・小窓の高さが変わるたびに場面が崩れる。
+  // 入る場面: 上の辺を覆う部品のすぐ下の40pxの帯に区間を収め、下に小窓の入る所を残す。
+  // 入らない場面: 地図の枠いっぱいに収めてから区間の真ん中を軸に1段寄せ、区間を枠の2倍の長さで縦に貫かせる（覆う部品が何でも、上にも下にも入らない）。
   const fitSegment = (fill: boolean) =>
     page.evaluate(
       ({ line, fill }) => {
         const map = window.__liveMap();
         const canvas = map.getCanvas().getBoundingClientRect();
-        const edges = (edge: string) =>
-          Array.from(document.querySelectorAll(`[data-map-overlay-edge="${edge}"]`)).map((el) =>
-            el.getBoundingClientRect(),
-          );
-        const top = Math.max(canvas.top, ...edges("top").map((box) => box.bottom)) - canvas.top;
-        const bottom = canvas.bottom - Math.min(canvas.bottom, ...edges("bottom").map((box) => box.top));
         const lngs = line.map(([lng]) => lng);
         const lats = line.map(([, lat]) => lat);
         const bounds: [number, number, number, number] = [
@@ -133,13 +129,19 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
           Math.max(...lngs),
           Math.max(...lats),
         ];
-        // 入る場面: 見えている所の上の端の40pxの帯に区間を収め、下に小窓の入る所を残す。
-        // 入らない場面: 見えている所いっぱいに収めてから1段寄せ、区間を見えている所の2倍の長さで縦に貫かせる。
-        const padding = fill
-          ? { top, bottom, left: 0, right: 0 }
-          : { top: top + 8, bottom: canvas.height - top - 48, left: 0, right: 0 };
-        map.fitBounds(bounds, { padding, animate: false });
-        if (fill) map.zoomTo(map.getZoom() + 1, { animate: false });
+        if (fill) {
+          map.fitBounds(bounds, { padding: 0, animate: false });
+          map.zoomTo(map.getZoom() + 1, { around: line[Math.floor(line.length / 2)], animate: false });
+          return;
+        }
+        const covers = Array.from(document.querySelectorAll('[data-map-overlay-edge="top"]'))
+          .map((el) => el.getBoundingClientRect())
+          .filter((box) => box.width > 0 && box.height > 0);
+        const top = Math.max(canvas.top, ...covers.map((box) => box.bottom)) - canvas.top;
+        map.fitBounds(bounds, {
+          padding: { top: top + 8, bottom: canvas.height - top - 48, left: 0, right: 0 },
+          animate: false,
+        });
       },
       { line: NORTH_SOUTH_SEGMENT, fill },
     );
@@ -155,7 +157,7 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
   expect(await covered()).toEqual([]);
   expect(await camera()).toEqual(fitted);
 
-  // 区間が見えている所を縦に貫くと、上にも下にも入らないので、地図を動かして入る所を作る。
+  // 区間が画面を縦に貫くと、上にも下にも入らないので、地図を動かして入る所を作る。
   await popup.locator(".maplibregl-popup-close-button").click();
   await expect(popup).toBeHidden();
   await fitSegment(true);
