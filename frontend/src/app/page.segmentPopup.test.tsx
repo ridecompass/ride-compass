@@ -35,7 +35,8 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { makeRouteSegment } from "@/testing/routeFixtures";
+import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
+import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
@@ -48,32 +49,23 @@ beforeEach(() => {
 });
 
 describe("区間の小窓", () => {
-  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに分へ丸めて1分以上の軸の負荷だけを出し、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで見えていても区間へ寄せる", async () => {
-    serveCostAxisCatalog();
+  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに地図のルートの線と同じ1kmあたりの値を大きい順に出し（一番下の段の軸は省く）、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで見えていても区間へ寄せる", async () => {
+    serveCostAxisCatalog(
+      costAxisCatalog(
+        costAxisEntry("ascent", { label: "登坂", lens: { thresholds: [40, 100] } }),
+        costAxisEntry("vibration", { label: "振動", lens: { thresholds: [40, 100] } }),
+        costAxisEntry("headwind", { label: "向かい風", lens: { thresholds: [40, 100] } }),
+      ),
+    );
+    // 0.5km で29秒は、分へ丸めると1分に満たないが、1kmあたりでは58秒になる。
     const segment = makeRouteSegment({
       estimated_arrival_time: "2026-10-05T00:30:00Z",
-      penalty: {
-        axis_seconds: { ascent: 120, vibration: 29 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        ride_band_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 149,
-        burden_seconds: 149,
-      },
+      ...penaltyFields({ ascent: 29, vibration: 60, headwind: 19 }, 0.5),
     });
     const { user } = renderHome();
-    // 2つ目の区間は、どの軸も分へ丸めると1分に満たない。
+    // 2つ目の区間は、どの軸も一番下の段。
     const slight = makeRouteSegment({
-      penalty: {
-        axis_seconds: { ascent: 29, vibration: 29 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        ride_band_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 58,
-        burden_seconds: 58,
-      },
+      ...penaltyFields({ ascent: 19, vibration: 19, headwind: 0 }, 0.5),
     });
     jobs.respond([route("one", { segments: [segment, slight] })], LOOP_CONDITIONS);
     await generate(user);
@@ -92,8 +84,8 @@ describe("区間の小窓", () => {
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toHaveTextContent(
       translate("route.figures.arrival", { time: "09:30" }),
     );
-    // 分へ丸めて1分に満たない軸と合計は出さない。
-    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent(/^登坂\+2分$/));
+    const rows = await within(screen.getByRole("tabpanel")).findAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["振動120秒/km", "登坂58秒/km"]);
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
     // 寄せる操作は上の帯の虫眼鏡だけで、名前は読み上げが持つ。区間が見えている所にあっても、押すとその区間を真ん中へ寄せる。

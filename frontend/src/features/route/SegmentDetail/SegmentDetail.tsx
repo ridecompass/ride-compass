@@ -13,11 +13,12 @@ import { roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { textVariants } from "@/components/ui/Text/Text";
 import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
+import { lensLevel } from "@/features/route/RouteProfile/burdenProfile";
 import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
-import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
+import { costLensColorOf, LENS_SECONDS_UNIT } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
 import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
 import { formatJstHourMinute } from "@/lib/time";
@@ -224,47 +225,27 @@ function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: bool
   );
 }
 
-/** 見本だけの値: 区間にある止まる所の数（撮影の脚本が応答に足す）。形が決まったら応答の欄に替える。 */
-type SampleStopCounts = Readonly<
-  Record<"signal" | "crossing" | "stop" | "level_crossing" | "barrier" | "turn", number>
->;
-const STOPS_AXIS_ID = "stopping";
-
-/** 区間の負荷を、地図のルートの線と同じ1kmあたりの値と段の色で、大きい順に並べる。一番下の段の種類は省く。 */
+/** 区間の負荷を、地図のルートの線と同じ1kmあたりの値と段の色で、大きい順に並べる。一番下の段の種類は、道を選ぶ判断を変えないので省く。 */
 function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; mapTheme: MapTheme }) {
   const t = useTranslations("route.segment");
   const { axes, axisColors } = useCostAxisCatalog();
   const rows = axes
     .map((axis) => ({ axis, value: segment.lens_seconds_per_km?.[axis.axisId] ?? 0 }))
-    .filter(({ axis, value }) => value >= axis.lens.thresholds[0])
+    .filter(({ axis, value }) => lensLevel(axis.lens.thresholds, value) > 0)
     .sort((a, b) => b.value - a.value);
   if (rows.length === 0) return <p className="text-muted">{t("burdenNone")}</p>;
-  const stops = (segment as { sample_stop_counts?: SampleStopCounts }).sample_stop_counts;
-  const stopParts = Object.entries(stops ?? {}).filter(([, count]) => count > 0);
   return (
     <ul className="flex flex-col gap-1">
       {rows.map(({ axis, value }) => (
-        <li key={axis.axisId}>
-          <div className="flex items-center gap-1">
-            <span className="inline-flex w-4 justify-center">
-              <AxisMark iconId={axis.iconId} color={axisColors[axis.axisId]} />
-            </span>
-            <span className="truncate">{axis.label}</span>
-            <span className="ml-auto inline-flex items-center gap-1 pl-3 font-bold whitespace-nowrap">
-              <Dot tone="none" style={{ backgroundColor: costLensColorOf(axis, mapTheme)(value) }} />
-              {t("burdenPerKm", { seconds: Math.round(value) })}
-            </span>
-          </div>
-          {axis.axisId === STOPS_AXIS_ID && stopParts.length > 0 && (
-            <p className={cn(textVariants({ variant: "hint" }), "m-0 pl-5")}>
-              {stopParts.map(([kind, count], index) => (
-                <span key={kind} className="inline-block whitespace-nowrap">
-                  {index > 0 && "・"}
-                  {t("stopCount", { kind, count })}
-                </span>
-              ))}
-            </p>
-          )}
+        <li key={axis.axisId} className="flex items-center gap-1">
+          <span className="inline-flex w-4 justify-center">
+            <AxisMark iconId={axis.iconId} color={axisColors[axis.axisId]} />
+          </span>
+          <span className="truncate">{axis.label}</span>
+          <span className="ml-auto inline-flex items-center gap-1 pl-3 font-bold whitespace-nowrap">
+            <Dot tone="none" style={{ backgroundColor: costLensColorOf(axis, mapTheme)(value) }} />
+            {`${Math.round(value)}${LENS_SECONDS_UNIT}`}
+          </span>
         </li>
       ))}
     </ul>

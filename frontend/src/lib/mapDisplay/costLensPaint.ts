@@ -5,7 +5,7 @@ import { bandAt, valueBands, type MapPaintDeclaration } from "@/lib/mapDisplay/v
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** レンズの値の単位。段の境目も凡例の範囲もこの単位で書く。 */
-const LENS_SECONDS_UNIT = routeGenerateConfig.lens_unit;
+export const LENS_SECONDS_UNIT = routeGenerateConfig.lens_unit;
 /** レンズの量の名前。レンズを述べる画面の文が差し込む。 */
 export const LENS_QUANTITY_LABEL = routeGenerateConfig.lens_quantity_label;
 
