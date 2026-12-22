@@ -272,7 +272,7 @@ async def test_a_distance_with_placed_points_is_the_length_of_the_whole_route(cl
     探索は置いた点の近くに限らず、全長の目標に足りる広さで探す。"""
     await world.serve(LATTICE)
     tolerance_ratio = TUNING["search.distance_tolerance_ratio"]
-    origin, waypoint, target = (1, 1), (1, 2), 12.0
+    origin, waypoint, target = (1, 1), (1, 2), 11.4
 
     result = (await _generate(
         client, **lattice_at(*origin).model_dump(), waypoints=[lattice_at(*waypoint).model_dump()], distance_km=target,

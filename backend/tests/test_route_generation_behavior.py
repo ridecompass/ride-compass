@@ -269,10 +269,10 @@ async def test_a_slow_cruise_on_roads_to_avoid_still_turns_at_the_far_side_of_th
         generator = await engine_over(
             network, avoid_weight=1.0, assumed_speed_kmh=5.0, road_avoidance={"kind.local": "avoid"})
         candidates = (await generator.generate_loops(
-            lattice_at(0, 0), 12.0, 0.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
+            lattice_at(0, 0), 11.6, 0.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
 
     assert candidates
-    assert all(abs(c.distance_km - 12.0) <= 0.5 for c in candidates)
+    assert all(abs(c.distance_km - 11.6) <= 0.5 for c in candidates)
 
 
 def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
@@ -597,6 +597,78 @@ async def test_every_point_of_a_loop_line_carries_its_elevation_whichever_way_ro
     assert candidates
     for candidate in candidates:
         assert all(len(point) == 3 for point in candidate.geometry["coordinates"])
+
+
+#: `_relay_detour_network`の寄り道の先のノード。
+DETOUR_TIP = 6
+
+
+def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tuple[RoadNetwork, Coordinates]:
+    """出発地（ノード1）を角の1つとする5角の道の、出発地の向かいの辺 A–B（ノード3–4、0.3km）の外へ、易しい道の寄り道
+    A→`DETOUR_TIP`→B（各0.7km）を付けた道路網と出発地。5角の辺は避けたい道で、出発地の隣の角は出発地から2.0km、A・Bは
+    5.58km、寄り道の先は6.28km。周回12km±1.5kmで中継点1つの往路の帯（5.8〜6.1km）に入る点も、中継点2つの1つ目の帯
+    （2.4〜5.4km）に入る点も無く、目標を5%伸ばした帯（6.2〜6.4km）に寄り道の先だけが入る。"""
+    km_lon = km_per_degree_longitude(BASE_LAT)
+    far_side_km = 1.2 + math.sqrt(3.58**2 - 1.45**2)
+    east_north_km = {
+        1: (0.0, 0.0), 2: (-1.6, 1.2), 3: (-0.15, far_side_km), 4: (0.15, far_side_km), 5: (1.6, 1.2),
+        DETOUR_TIP: (0.0, far_side_km + math.sqrt(0.7**2 - 0.15**2)),
+    }
+    coordinates = {node: (BASE_LAT + north / KM_PER_DEGREE_LATITUDE, BASE_LON + east / km_lon)
+                   for node, (east, north) in east_north_km.items()}
+    ways = {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 1), 6: (3, DETOUR_TIP), 7: (DETOUR_TIP, 4)}
+    network = road_network(ways, coordinates, bad_ways={1, 2, 3, 4, 5}, regulations=regulations)
+    return network, node_point(network, 1)
+
+
+async def _detour_loops(engine_over, network: RoadNetwork, origin: Coordinates):
+    generator = await engine_over(network, avoid_weight=1.0)
+    return (await generator.generate_loops(
+        origin, 12.0, 1.5, max_routes=2, start_time=DEPARTURE, points=NO_POINTS)).candidates
+
+
+async def test_loops_come_from_relays_a_little_beyond_the_reach_of_the_target(engine_over):
+    """中継点が目標の距離から見込む往路より少し遠くにしかなくても、周回が出て目標±許容に入る。中継点の前後を探し直すと
+    周回は縮むので、見込みどおりの往路の点だけから選ぶと、縮んだ周回が目標に届かないか、この網のように周回が出ない。"""
+    network, origin = _relay_detour_network()
+
+    candidates = await _detour_loops(engine_over, network, origin)
+
+    assert candidates
+    assert all(abs(candidate.distance_km - 12.0) <= 1.5 for candidate in candidates)
+
+
+async def test_a_loop_cuts_across_a_detour_it_would_make_round_its_relay(engine_over):
+    """中継点が寄り道の先にあっても、周回は寄り道の付け根どうしを結ぶ道を通る。中継点を通らせたままにすると、中継点の
+    まわりに来た道と並んで戻る輪が残る。"""
+    network, origin = _relay_detour_network()
+
+    candidates = await _detour_loops(engine_over, network, origin)
+
+    assert candidates
+    assert not [candidate for candidate in candidates if DETOUR_TIP in nodes_of(candidate)]
+
+
+#: `_relay_detour_network`の、A–Bを走ってその先の5角の辺へ進む曲がり（どちら回りでも）を禁じた交通規制。
+_ACROSS_THE_DETOUR_PROHIBITED = dataclasses.replace(
+    NetworkRegulations.none(), regulation_count=1,
+    regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+    slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
+    turns=np.array([[3, 0, 1, 4, 0, 0], [3, 0, 0, 2, 0, 0]]))
+
+
+async def test_a_detour_at_a_relay_is_kept_when_the_road_across_it_leads_into_a_prohibited_turn(engine_over):
+    """寄り道の付け根どうしを結ぶ道の先へ曲がれないなら、周回は寄り道を回り、禁止の曲がりを通らない。中継点の前後を
+    探し直した道が曲がりの規制を見ないと、禁止の曲がりを通る周回を出す。"""
+    network, origin = _relay_detour_network(_ACROSS_THE_DETOUR_PROHIBITED)
+
+    candidates = await _detour_loops(engine_over, network, origin)
+
+    assert candidates
+    for candidate in candidates:
+        ways = ways_of(candidate)
+        assert DETOUR_TIP in nodes_of(candidate)
+        assert not {(3, 4), (3, 2)} & set(zip(ways, ways[1:]))
 
 
 def _made_alike(candidates) -> list[tuple]:

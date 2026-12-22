@@ -18,8 +18,9 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 """
 
 import logging
+from collections import deque
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import numpy as np
@@ -335,6 +336,72 @@ def _turnable(context: RoadGraphContext, edge: int, then: int, leg: int, then_le
     if context.turn_structure.transitions_between([edge], [then])[0] < 0:
         return False
     return not prohibited_turns_along(context, [edge, then], [leg, then_leg]).any()
+
+
+def _shortcut_relays(context: RoadGraphContext, fixed: FixedLegs, data: _TurnaroundData, loop: TracedLoop) -> TracedLoop:
+    """`RoadGraphEngine.shortcut_relays`の本体。区間の境の位置は、経路の先頭からその境までの区間の数で持つ。"""
+    path = list(loop.data)
+    legs = list(loop.leg_of_edge)
+    fixed_count = len(fixed.edges)
+    lengths = context.statics.edge_length_m
+    window_m = context.tuning.value("search.relay_shortcut_window_ratio") * float(lengths[path].sum())
+    depth = int(context.tuning.value("search.relay_shortcut_depth"))
+    nodes = context.lazy_graph.edge_from[path].tolist()
+    relays = [relay for relay in (data.node, data.second_node) if relay is not None and relay in nodes[fixed_count + 1:]]
+    pending = deque((nodes.index(relay, fixed_count + 1), 1) for relay in relays)
+    # 中継点の位置が違っても窓の両端が同じになることがあり、経路が変わるまでは同じ窓の探し直しは同じ道を返す。
+    searched: set[tuple[int, int]] = set()
+    while pending:
+        position, level = pending.popleft()
+        if level > depth:
+            continue
+        cumulative = np.concatenate([[0.0], np.cumsum(lengths[path])])
+        x = max(fixed_count, min(position, int(np.searchsorted(cumulative, cumulative[position] - window_m, "right")) - 1))
+        y = min(len(path), max(position, int(np.searchsorted(cumulative, cumulative[position] + window_m, "left"))))
+        if x >= y or (x, y) in searched:
+            continue
+        searched.add((x, y))
+        replacement = _window_replacement(context, path, legs, x, y)
+        if replacement is None or replacement == path[x:y]:
+            continue
+        shift = len(replacement) - (y - x)
+        legs[x:y] = [legs[x]] * len(replacement)
+        path[x:y] = replacement
+        searched.clear()
+        # 窓の中の中継点は道ごと置き換わったので落とし、先の中継点は置き換えで増減した区間の数だけずらす。
+        moved = [(p if p <= x else p + shift, at) for p, at in pending if p <= x or p >= y]
+        levels: dict[int, int] = {}
+        for p, at in [*moved, (x, level + 1), (x + len(replacement), level + 1)]:
+            levels[p] = min(at, levels.get(p, at))
+        pending = deque(levels.items())
+    if path == loop.data:
+        return loop
+    return replace(loop, data=path, leg_of_edge=legs, distance_km=path_km(context, path))
+
+
+def _window_replacement(context: RoadGraphContext, path: list[int], legs: list[int], x: int, y: int) -> list[int] | None:
+    """経路`path`の区間の境`x`から`y`までを、窓の外の区間に走った道を避ける罰を置いて`x`の区間のレグで探し直した道。両端が
+    同じ交差点なら空の道（窓の輪を切り落とす）。窓の先の区間へ曲がれない・道が無いならNone。"""
+    lazy_graph = context.lazy_graph
+    start, goal = int(lazy_graph.edge_from[path[x]]), int(lazy_graph.edge_to[path[y - 1]])
+    leg = legs[x]
+    if start == goal:
+        if x == 0 or y == len(path):
+            return None
+        found: list[int] = []
+        last, last_leg = path[x - 1], legs[x - 1]
+    else:
+        previous = LastStep(path[x - 1], legs[x - 1]) if x > 0 else None
+        searched = forward_search(
+            context, leg, start, previous, traveled=traveled_columns(context, [*path[:x], *path[y:]]),
+        ).shortest_path(context, goal, cost_lower_bound_to(context, leg, goal, start=start))
+        if not searched:
+            return None
+        found = searched
+        last, last_leg = found[-1], leg
+    if y < len(path) and not _turnable(context, last, path[y], last_leg, legs[y]):
+        return None
+    return found
 
 
 def _traced_loop(
@@ -848,6 +915,23 @@ class RoadGraphEngine:
         if not loops:
             raise RoutingError(f"turnaround bearing={turnaround.bearing}: {'; '.join(failures)}")
         return loops
+
+    async def shortcut_relays(
+        self, context: RoadGraphContext, fixed: FixedLegs, turnaround: LoopTurnaround, loop: TracedLoop,
+    ) -> TracedLoop:
+        """`turnaround`を通って組んだ周回`loop`の、中継点の前後の道を探し直して置き換えた周回（置き換える所が無ければ`loop`）。
+
+        中継点で区画を回る・行って戻るような輪は、中継点を必ず通ることから生まれ、中継点の前後の道が局所的に最良でない。
+        中継点に着く区間の境から、道のりで前後へ周回の長さの`search.relay_shortcut_window_ratio`倍ずつ離れた境（前段の
+        道と経路の終わりの外へは出さない）の間を窓とし、窓の外の区間に走った道を避ける罰を置いて、窓の始まりの区間のレグで
+        探し直す。窓の両端が同じ交差点なら、窓の道を切り落とす。探した道の終わりから窓の先の区間へ曲がれなければ置き換えない。
+        置き換えた継ぎ目にも輪が出うるので、窓の両端を新しい中継点として、中継点から`search.relay_shortcut_depth`段まで
+        繰り返す。置き換えた道は多くは短くなるが長くもなりうるので、距離は置き換えたあとの長さで見る。
+        """
+        started = start_timer()
+        shortened = await run_step(_shortcut_relays, context, fixed, turnaround.data, loop)
+        add_elapsed_ms(context.trace_steps_ms, "shortcut", started)
+        return shortened
 
     def build_traced_from_edge_ids(
         self, context: RoadGraphContext, edge_ids: tuple[str, *tuple[str, ...]], waypoints: list[Coordinates],
