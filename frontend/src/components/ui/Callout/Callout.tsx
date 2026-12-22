@@ -7,7 +7,8 @@ export const calloutVariants = cva("text-body rounded-sm p-2", {
     tone: {
       neutral: "bg-surface-2 text-muted",
       warning: "border border-warning text-warning-strong",
-      danger: "bg-danger-muted text-danger-text",
+      // 失敗の知らせ。赤は面と左の帯で示し、文字は本文の色で読ませる。
+      danger: "border-l-4 border-l-danger-text bg-danger-muted text-foreground",
     },
   },
   defaultVariants: { tone: "neutral" },

@@ -24,6 +24,7 @@ from app.domain.material_catalog import (
     ELEVATION_GAIN_PER_KM,
     GRADIENT_PERCENT,
     HIGHWAY,
+    MATERIAL_CATALOG,
     ONEWAY,
 )
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
@@ -138,11 +139,14 @@ def test_a_network_without_segments_has_no_features():
 
 def test_the_popup_shows_the_values_by_their_tile_names_and_only_true_flags():
     """小窓は無い値を「値なし」として読むので、値の無い材料と非該当の真偽は出さない。"""
+    flag, kind = (next(material for material, spec in MATERIAL_CATALOG.items() if spec.dtype == dtype and spec.tile_property)
+                  for dtype in ("boolean", "categorical"))
     materials = FeatureMaterials(feature_keys=("1", "2"), columns={
-        "oneway": np.array([1.0, 0.0]), "surface": CategoricalColumn.encode(["asphalt", None]),
+        flag: np.array([1.0, 0.0]), kind: CategoricalColumn.encode(["a", None]),
     })
 
-    assert [materials.tile_properties(row) for row in range(2)] == [{"oneway": True, "surface": "asphalt"}, {}]
+    assert [materials.tile_properties(row) for row in range(2)] == [
+        {MATERIAL_CATALOG[flag].tile_property: True, MATERIAL_CATALOG[kind].tile_property: "a"}, {}]
 
 
 def test_a_time_paints_the_roads_a_timed_regulation_reaches_by_the_regulations_active_then():

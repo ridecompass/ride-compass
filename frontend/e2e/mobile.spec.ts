@@ -145,9 +145,9 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-// 詳細設定の道路を地図に表示した間の札は、右の列に重ならない幅に縛る。いちばん狭い幅でも、札が右の列の手前で終わり、中の操作が札の
+// 詳細設定の道路を避け方の色で表示した間の札は、右の列に重ならない幅に縛る。いちばん狭い幅でも、札が右の列の手前で終わり、中の操作が札の
 // 箱から出ないこと（実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る札を辿らない）。
-test("モバイル: いちばん狭い幅でも、詳細設定の道路を地図に表示した間の札は右の列に重ならず、中の操作が札の箱に収まる", async ({
+test("モバイル: いちばん狭い幅でも、詳細設定の道路を避け方の色で表示した間の札は右の列に重ならず、中の操作が札の箱に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -176,8 +176,6 @@ test("モバイル: いちばん狭い幅でも、デバッグログの板の見
   await openMapApp(page, { storedState: { "ridecompass:debug-enabled": "1" } });
   await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
   await page.getByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }).click();
-  // 開いたままのメニューは、ほかの部品を読み上げの木から隠す。
-  await page.keyboard.press("Escape");
   const level = page.getByRole("combobox", { name: translate("common.debugConsole.level") });
   await expect(level).toBeVisible();
 

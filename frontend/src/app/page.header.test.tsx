@@ -109,14 +109,10 @@ describe("ヘッダーとメニュー", () => {
     await user.click(
       screen.getByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
     );
-    // ログの出し入れはメニューを開いたまま切り替わるので、メニューを閉じてからログを触る。
-    await user.keyboard("{Escape}");
     const levelSelect = () => screen.queryByRole("combobox", { name: translate("common.debugConsole.level") });
     expect(levelSelect()).toBeInTheDocument();
-    // 見出しの件数はログの数で変わるので、件数の所を数字なら何でもよい形にして閉じるボタンを引く。
-    const title = translate("common.debugConsole.title", { visible: "#", total: "#" });
-    const closeName = translate("common.floatingPanel.closeOf", { title }).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await user.click(screen.getByRole("button", { name: new RegExp(`^${closeName.replaceAll("#", "\\d+")}$`) }));
+    const title = translate("common.debugConsole.title");
+    await user.click(screen.getByRole("button", { name: translate("common.floatingPanel.closeOf", { title }) }));
     expect(levelSelect()).toBeNull();
   });
 });

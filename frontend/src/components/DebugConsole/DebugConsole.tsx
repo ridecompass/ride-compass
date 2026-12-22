@@ -8,10 +8,10 @@ import { CopyIcon } from "@/components/ui/icons/lucideIcons";
 import { clearDebugLog, type DebugLogEntry, type DebugLogLevel } from "@/lib/debugLog";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { Button } from "@/components/ui/Button/Button";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Select } from "@/components/ui/Input/Input";
 import { LogLine } from "@/components/ui/LogLine/LogLine";
 import { textVariants } from "@/components/ui/Text/Text";
-import { cn } from "@/lib/cn";
 
 interface DebugConsoleProps {
   /** パネルの開閉（デバッグモードのON/OFFとは別。記録はモードがONなら常に続く）。 */
@@ -59,7 +59,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
     <FloatingPanel
       open={open}
       onClose={onClose}
-      title={t("title", { visible: String(visibleEntries.length), total: String(entries.length) })}
+      title={t("title")}
       topRem={4.25}
       widthRem={22}
       maxHeightPx={420}
@@ -94,9 +94,11 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
         </>
       }
     >
-      {/* ログの行とコピーの失敗は知らせなので、パネル（部品）の面と分けて知らせの面に並べる。 */}
+      {/* ログの行は知らせなので、窓の面と分けて知らせの面に並べる。 */}
       {copyError !== null && (
-        <p className={cn(textVariants({ variant: "error" }), "bg-notice px-2 py-1")}>{copyError}</p>
+        <Callout tone="danger" className="text-caption rounded-none px-2 py-1">
+          {copyError}
+        </Callout>
       )}
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto rounded-b-md bg-notice px-2 py-1 wrap-anywhere">
         {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}

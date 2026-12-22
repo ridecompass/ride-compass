@@ -4,10 +4,13 @@ import { ROAD_LINE_SOURCE_ID, ROAD_LINE_TILE_LAYER } from "@/features/map/scene/
 import type { TimeFrames } from "@/features/map/regionApi";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
 import { API_BASE, BASEMAP_ORIGIN, installApiMocks } from "./apiMocks";
+import { settledScreenPoint } from "./rideMap";
 import {
   MAIN_MAP_CANVAS,
   allLayersOn,
+  doneJobFixture,
   openMapApp,
+  routeGenerateResponseFixture,
   runGeneration,
   seedStoredState,
   setDeparture,
@@ -135,24 +138,36 @@ test("宣言された地図レイヤーを全部ONにしても、スタイル検
   expect(styleErrors).toEqual([]);
 });
 
-// ルートを収める余白は、地図の上の段（「地図に表示する情報」と色分けの段）が覆う幅を含む（含まないと、ルートの端が上の段の下に隠れる）。
-// 右のボタンの列のように辺の一部しか覆わない部品は避けない（画面いっぱいに収めるため）。
-// 余白はMapLibreへ渡した値をデバッグログで読み、覆う幅は部品を名前で探して実寸で測る——余白を決めた側の印とは
-// 別の入力で確かめる。
-test("ルートを収めるとき、地図の上の段が覆う所へルートの端を置かない", async ({ page }) => {
-  const fit: { padding?: Record<"top" | "bottom" | "left" | "right", number> } = {};
-  page.on("console", async (message) => {
-    if (!message.text().includes("[map:viewport] 線を見せる余白")) return;
-    Object.assign(fit, await message.args()[1]?.jsonValue());
-  });
-  await installApiMocks(page);
-  await seedStoredState(page, { "ridecompass:debug-enabled": "1" });
-  await page.goto("/");
-  await waitForMapLoaded(page);
-  await runGeneration(page);
-  await expect.poll(() => fit.padding, { timeout: 10_000 }).toBeDefined();
+// ルートを収めるとき、地図の上の段（「地図に表示する情報」と色分けの段）が覆う所へルートを置かない（置くと、ルートの端が上の段の下に隠れる）。
+// 右のボタンの列のように辺の一部しか覆わない部品は避けない（画面いっぱいに収めるため）。収めたあとのルートの点を地図で画面へ投影し、
+// 一番上の点が、上の辺を覆う部品の下端より下にあることを見る（覆う幅は部品を名前で探して実寸で測る）。ルートは南北に長くし、
+// 寄りの上限でなく縦の長さで収まる場面にする（小さなルートは上の段まで届かず、余白を見落としても通る）。
+const NORTH_SOUTH_ROUTE: [number, number][] = [
+  [139.7387, 35.72],
+  [139.7387, 35.8],
+];
 
-  const canvas = (await page.locator(MAIN_MAP_CANVAS).boundingBox())!;
+test("ルートを収めるとき、地図の上の段が覆う所へルートの端を置かない", async ({ page }) => {
+  const generated = routeGenerateResponseFixture();
+  const routes = generated.routes.map((route) => ({
+    ...route,
+    geometry: { type: "LineString" as const, coordinates: NORTH_SOUTH_ROUTE },
+    segments: route.segments.map((segment) => ({
+      ...segment,
+      geometry: { type: "LineString" as const, coordinates: NORTH_SOUTH_ROUTE },
+    })),
+  }));
+  await openMapApp(page, {
+    routes: (page) =>
+      page.route("**/api/routes/generate/*", (route) =>
+        route.fulfill({ json: doneJobFixture({ ...generated, routes }) }),
+      ),
+  });
+  await runGeneration(page);
+  // 地図は北を上にして収めるので、ルートの一番上の点は北の端。
+  const [northLng, northLat] = NORTH_SOUTH_ROUTE[1];
+  const routeTop = (await settledScreenPoint(page, { latitude: northLat, longitude: northLng })).y;
+
   const covers = async (name: string | RegExp) => {
     const boxes = await Promise.all((await page.getByRole("button", { name }).all()).map((b) => b.boundingBox()));
     return boxes.filter((box) => box !== null);
@@ -160,9 +175,13 @@ test("ルートを収めるとき、地図の上の段が覆う所へルート�
   // 負荷の色分けのボタンは、名前の後ろに今の色分けが続く。
   const top = (
     await covers(new RegExp(`^(${translate("common.burdenPaint")}|${translate("map.overlay.listName")}$)`))
-  ).map((box) => box.y + box.height - canvas.y);
+  ).map((box) => box.y + box.height);
   expect(top.length, "上の辺を覆う部品が見つからない").toBeGreaterThan(0);
-  expect(fit.padding!.top, "上の余白").toBeGreaterThanOrEqual(Math.max(...top));
+  const coverBottom = Math.max(...top);
+  const canvas = (await page.locator(MAIN_MAP_CANVAS).boundingBox())!;
+  // ルートが上の段の近くまで届いていること（届かなければ、余白を見落としても通る）。
+  expect(routeTop - coverBottom, "ルートの上端が上の段から離れすぎている").toBeLessThan(canvas.height / 4);
+  expect(routeTop, "ルートの上端").toBeGreaterThanOrEqual(coverBottom);
 });
 
 // 観点2: MapLibre のタイルの取り直し。取得に失敗したベクタタイルは、ソースの URL を替えても MapLibre だけでは取り直されず、

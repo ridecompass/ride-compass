@@ -120,5 +120,7 @@ describe("走行中のロック", () => {
     expect(mapOnScreen().stoppedGestures()).toEqual([]);
     await user.click(rideButton());
     expect(lockButton()).toHaveAttribute("aria-pressed", "false");
+    // 走り出しても、押したボタンから見る所（キーボード・読み上げ）は外れない。
+    expect(rideButton()).toHaveFocus();
   });
 });

@@ -169,8 +169,9 @@ from app.domain.region import (
     ROAD_TILE_MIN_ZOOM,
 )
 from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
+from app.domain.route_search import CANDIDATE_ORDER_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
-from app.domain.cost_axes import LENS_QUANTITY_LABEL, LENS_UNIT
+from app.domain.cost_axes import EFFORT_AXES, LENS_QUANTITY_LABEL, LENS_UNIT
 from app.config import Settings
 from app.domain.cost_preference import COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS, DISABLED_LABEL, STANDARD_COST_FACTOR
 from app.domain.tuning import client_tuning_ids
@@ -541,6 +542,8 @@ def main() -> None:
                 {"key": key, "label": PLACE_MATCH_LEVEL_LABELS[key], "area": key in ADDRESS_AREA_LEVELS}
                 for key in get_args(PlaceMatchLevel)
             ],
+            # 道のりのグラフが標高の図に塗る負荷の軸（坂を上る重力の費目を持つ体力の軸）。
+            "climbAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity"),
         },
     )
     # 気象の値を色へ写す段（domain/weather_display.py）。危険度・雷・竜巻は配信元が
@@ -676,6 +679,8 @@ def main() -> None:
             # データが欠けた道のりの割合（百分率）に続ける注意の文と、所要時間の計算が値の無い区間をどう数えるかの文。
             "missing_travel_data_heading": MISSING_TRAVEL_DATA_HEADING,
             "missing_travel_data_wording": MISSING_TRAVEL_DATA_WORDING,
+            # 生成した候補を返す並び（おすすめ順）の比べ方を言う文（周回と、目的地へ行く経路）。
+            "candidate_order_wording": CANDIDATE_ORDER_WORDING,
             # 地図のレンズ（総合と費用の軸ごと）の量の名前と単位。レンズを述べる画面の文が差し込む。
             "lens_quantity_label": LENS_QUANTITY_LABEL,
             "lens_unit": LENS_UNIT,

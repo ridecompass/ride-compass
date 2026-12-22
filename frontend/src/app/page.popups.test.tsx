@@ -6,7 +6,7 @@
  * 道（backend の答え。地図が塗るコマの印で問い、古い印で断られたら開かずにコマの一覧を読み直す）を開き、道のタイルを読まずにその道の線を強調すること。
  * 名前の無い点も押すと種類の名前で並べ、重なった点と、束ねた代表点の中の点（名前の無い残りは数）は全部並べ、束ねた点は行を押して選ぶまで置けず、
  * 選ぶとその点の元データの鍵を出し、地点の情報を見せない層の点が重なっても名前のある点を出し、名前のある点が無ければ押した所の点を置けること。区間の中身から点を開くと区間へ戻れ、道へ
- * 入れ替えると区間の選びを外し、開ける物の無い所を押すと閉じること。押せる物のタップは待たずに開き、
+ * 入れ替えると区間の選びを外し、開ける物の無い所を押すと閉じること。マウスで押せる物を押すと待たずに開き、
  * 何も無い所を続けて2回押しても閉じないこと。地図の小窓と吹き出しは合わせて1つで、吹き出しを開くと地図の小窓を閉じること。
  *
  * ここで見ないもの: 区間の小窓の中身は`app/page.segmentPopup.test.tsx`が、ルートの近くの点の小窓（区間へ戻る）は`app/page.routePoints.test.tsx`が、何も無い所を押したときの
@@ -24,10 +24,12 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import { roadFactRows } from "@/features/map/MapView/roadFacts";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { onBackend } from "@/testing/backendServer";
+import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import {
   ELSEWHERE,
   FIRST,
   HERE,
+  SECOND,
   LOOP_CONDITIONS,
   candidateCards,
   clickMap,
@@ -91,8 +93,8 @@ describe("地図の小窓", () => {
   it("「ルートの候補」を開いたままでも点を押すと点の小窓を出して押した点に印を置き、区間の中身から開くと区間へ戻れ、名前の無い点も種類の名前で並べ、重なった点と束ねた代表点の中身（名前の無い残りは数）を全部並べ、何も無い所を押すと閉じる", async () => {
     const user = await openSegmentPopup();
 
-    // 区間の中身から点を開くと、区間の選びを残し、「区間」で区間の中身へ戻れる。押せる物のタップは、時計を進めずに開く（何も無い所の
-    // タップだけを、ダブルタップの1回目でないと確かめるまで待つ）。何も無い所を続けて2回押しても（地図の拡大）、小窓は閉じない。
+    // 区間の中身から点を開くと、区間の選びを残し、「区間」で区間の中身へ戻れる。マウスで押せる物を押すと、時計を進めずに開く（何も無い所の
+    // 押しだけを、ダブルタップの1回目でないと確かめるまで待つ）。何も無い所を続けて2回押しても（地図の拡大）、小窓は閉じない。
     act(() => mapOnScreen().click(ELSEWHERE, [shop]));
     expect(await screen.findByRole("button", { name: "角の店" })).toBeInTheDocument();
     expect(
@@ -101,6 +103,15 @@ describe("地図の小窓", () => {
         .map((feature) => feature.geometry),
     ).toEqual([{ type: "Point", coordinates: [ELSEWHERE.longitude, ELSEWHERE.latitude] }]);
     doubleClickMap(HERE);
+    expect(screen.getByRole("button", { name: "角の店" })).toBeInTheDocument();
+    // 確かめを待つ押しのすぐあとに別の所を押すと、後の押しだけを受ける（先に押した何も無い所で、後に開いた小窓を閉じない）。
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    act(() => {
+      mapOnScreen().click(HERE);
+      mapOnScreen().click(ELSEWHERE, [shop]);
+      vi.advanceTimersByTime(TAP_CONFIRM_MS);
+    });
+    vi.useRealTimers();
     expect(screen.getByRole("button", { name: "角の店" })).toBeInTheDocument();
     expect(selectedSectionOnMap()).toHaveLength(1);
     await user.click(
@@ -221,6 +232,24 @@ describe("地図の小窓", () => {
     await settle();
     expect(header(translate("map.roadInspector.header"))).toBeNull();
     expect(mapOnScreen().sourceFeatures("road-inspected")).toEqual([]);
+  });
+
+  it("道の小窓を開いてから区間を選ぶと道の小窓は閉じ、別の候補を選んで区間の選びが外れても戻らない", async () => {
+    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
+    const { user } = renderHome();
+    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    rightClickMap(ELSEWHERE);
+    expect(await screen.findByRole("group", { name: translate("map.roadInspector.header") })).toBeInTheDocument();
+
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
+    expect(header(translate("route.segment.header"))).toBeInTheDocument();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
+    await user.click(candidateCards()[1]);
+    expect(header(translate("route.segment.header"))).toBeNull();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
   });
 
   it("「ルート設定」の条件を出して地点を置く間も、点を押すと置かずに小窓を開き、長押しで近い道を開き、近くに道が無ければ開いていた小窓を残す", async () => {

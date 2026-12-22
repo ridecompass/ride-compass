@@ -51,6 +51,12 @@ beforeEach(() => {
 /** 全体図を出す範囲（寄せた本体の地図）と、そこへ吹く風の予報を配る。 */
 const NEAR = { west: 139.68, south: 35.69, east: 139.72, north: 35.71 };
 
+/** ヘッダーのメニューから地図を描き直す。 */
+async function redrawFromMenu(user: ReturnType<typeof renderHome>["user"]) {
+  await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+  await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
+}
+
 function serveWind() {
   // 時刻は日本時間の壁時計で、今の時刻を含む1時間から2日分。
   const times = Array.from(
@@ -125,19 +131,15 @@ describe("画面の枠", () => {
   it("再描画でスタイルが取れなかったら読み込みの失敗を出し、もう一度押すと取り直し、取れたら消す。取り直しの間のタイル1枚の失敗では出さない", async () => {
     const { user } = renderHome();
     const failure = () => screen.queryByText(translate("map.load.failed"));
-    const redraw = async () => {
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
-    };
     const before = mapOnScreen().styles.length;
-    await redraw();
+    await redrawFromMenu(user);
     act(() => mapOnScreen().emit("error", { error: new Error("タイル1枚の失敗"), sourceId: ROAD_LINE_SOURCE_ID }));
     expect(failure()).toBeNull();
     // MapLibreは取り直しの要求の失敗を、取りに行ったURLを持つ出来事で知らせ、"style.load"は出さない。
     act(() => mapOnScreen().emit("error", { error: { url: mapOnScreen().styles.at(-1) } }));
     expect(failure()).toBeInTheDocument();
 
-    await redraw();
+    await redrawFromMenu(user);
     expect(mapOnScreen().styles).toHaveLength(before + 2);
     act(() => mapOnScreen().emit("style.load"));
     expect(failure()).toBeNull();
@@ -151,11 +153,6 @@ describe("画面の枠", () => {
       mapOnScreen()
         .visibleLayerIds()
         .some((id) => JSON.stringify(mapOnScreen().layerPaint(id) ?? {}).includes(color));
-    const fromMenu = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-      await user.click(screen.getByRole("button", { name }));
-      await user.keyboard("{Escape}");
-    };
     const chooseMapColor = async (name: string) => {
       await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
       await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
@@ -163,7 +160,7 @@ describe("画面の枠", () => {
       await user.keyboard("{Escape}");
     };
     const redraw = async () => {
-      await fromMenu(translate("common.headerMenu.redrawMap"));
+      await redrawFromMenu(user);
       act(() => {
         mapOnScreen().loadStyle(basemap);
         mapOnScreen().emit("style.load");

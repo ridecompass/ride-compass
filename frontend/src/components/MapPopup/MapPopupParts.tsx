@@ -27,9 +27,14 @@ export interface PopupMapMark {
   readonly exitBearingDeg: number | null;
 }
 
-/** 小窓の中身が、警察の台帳の規制を出している間、地図に出す番号の印を器へ頼む口（null で消す）。並び（空でも）を頼んでいる間、
- * 地図は規制の出典を出す。器の外では何もしない。 */
-export const PopupMapMarks = createContext<(marks: readonly PopupMapMark[] | null) => void>(() => {});
+/** 地図に番号の印を出すタブ（区間・道の小窓の「規制」）。このタブを見せている間、地図はその規制の番号の印と出典を出す。 */
+export const REGULATION_TAB = "regulation";
+
+/** 小窓のタブの選び（どの小窓も同じタブで開く）と、利用者が選び直す口。持ち主は地図の小窓の状態で、器の外では選び直せない。 */
+export const PopupTab = createContext<{ tab: string; onTabChange: (tab: string) => void }>({
+  tab: "road",
+  onTabChange: () => {},
+});
 
 /** 小窓の行の頭と地図の印に付ける同じ番号。 */
 export function PopupMarkNumber({ number }: { number: number }) {

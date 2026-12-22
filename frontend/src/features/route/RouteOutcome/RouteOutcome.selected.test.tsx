@@ -51,15 +51,12 @@ describe("選んだ候補の中身", () => {
       }),
     });
     const difference = screen.getByRole("region", { name: translate("route.editDiff.title") });
-    expect(difference).toHaveTextContent(
-      translate("route.editDiff.origin", {
-        name: translate("route.tabLabel.generated", { number: "2" }),
-        distance: "20.0km",
-      }),
-    );
+    // 元のルートの一覧での名前と距離。
+    expect(difference).toHaveTextContent(translate("route.tabLabel.generated", { number: "2" }));
+    expect(difference).toHaveTextContent("20.0km");
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
     await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
-    expect(results.showRoute).toHaveBeenCalledWith("slow");
+    expect(results.showRoute).toHaveBeenCalledWith(SLOW);
   });
 
   it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {
@@ -101,9 +98,8 @@ describe("選んだ候補の中身", () => {
     await openProfile();
     const graph = screen.getByRole("slider", { name: GRAPH_NAME });
     expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
-    // 横軸の右端（カードの距離とは別に、グラフの目盛りに出す）。
-    const axisEnd = screen.getAllByText("20.0km").filter((element) => !element.closest("ul"));
-    expect(axisEnd).toHaveLength(1);
+    // 横軸の右端（グラフの目盛り）。
+    expect(within(screen.getByRole("region", { name: GRAPH_NAME })).getByText("20.0km")).toBeInTheDocument();
     graph.focus();
     await userEvent.keyboard("{Home}");
     expect(results.selectSegment).toHaveBeenCalledWith(expect.objectContaining({ segment: first }));

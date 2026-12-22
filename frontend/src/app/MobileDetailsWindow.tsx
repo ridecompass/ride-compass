@@ -56,7 +56,7 @@ export function MobileDetailsWindow({
   );
 }
 
-/** 詳細設定の窓から「地図に表示」で地図へ出た間の、地図の上の札。何を塗っているかを示し、窓を開き直す口と、塗るのをやめる印を置く。 */
+/** 詳細設定の窓から「避け方の色で表示」で地図へ出た間の、地図の上の札。何を塗っているかを示し、窓を開き直す口と、塗るのをやめる印を置く。 */
 export function RoadsOnMapNotice({ onOpen, onStop }: { onOpen: () => void; onStop: () => void }) {
   const t = useTranslations();
   const details = t("route.routeForm.details");

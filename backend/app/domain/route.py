@@ -63,9 +63,8 @@ class PenaltyBreakdown(StrictModel):
     """代償の秒の内訳（費目の帳簿の式、`domain/ledger_costs.py`）。所要時間・軸ごとの代償・避け方の倍率が増減した秒・曲がる所の罰の
     秒の和が費用になる。
 
-    区間（ルートの線の一片）の内訳は通った道の分で、地図のレンズと同じ量。候補の内訳はルート全体の損で、区間の和に、通る道筋で
-    決まる曲がる所の漕ぎ出しを、その費目（慣性）を持つ軸の秒として足し、曲がる所の罰を足したもの。軸の名前と帳簿は
-    `GET /api/cost-axes`が持つ。
+    区間（ルートの線の一片）の内訳は通った道の分に、区間で曲がる所の漕ぎ出しを、その費目（慣性）を持つ軸の秒として足したもの。
+    候補の内訳はルート全体の損で、区間の和に曲がる所の罰を足したもの。軸の名前と帳簿は`GET /api/cost-axes`が持つ。
     """
 
     # 軸id→代償の秒（つまみ×倍率を掛けたもの）。数える軸だけを持ち（無効の軸は無い）、秒が0の軸も0として持つ。
@@ -104,9 +103,9 @@ def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) ->
 
 
 def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> dict[str, float] | None:
-    """区間の、地図のレンズと同じ量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
+    """区間の、地図のレンズと同じ物差しの量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
     長さ（m）から求めて1回だけ丸める（丸めた秒と距離から求めると、短い区間ほどずれる）。避け方の秒は軸の値ではないので
-    入れない（ルートの線と周りの道を同じ量で塗る）。長さが0ならNone。"""
+    入れない。長さが0ならNone。"""
     if not length_m > 0:
         return None
     per_km = lens_values_with_total(
@@ -168,8 +167,8 @@ class AvoidanceStretch(StrictModel):
 
 
 class RegulationNote(StrictModel):
-    """道の並びに当たった、警察の台帳の写しの規制1件（`domain/regulation_reference.py: reference_note`）。ルートは読まない参考。
-    同じ規制でも当たる所（区間・交差点）が違えば別の1件。"""
+    """道の並びに当たった、自転車に効く規制1件（文は`domain/regulation_notes.py: regulation_note`）。出どころは配らず、ルートが
+    従うかだけを配る。同じ規制でも当たる所（区間・交差点）が違えば別の1件。"""
 
     model_config = ConfigDict(frozen=True)
 
@@ -187,6 +186,8 @@ class RegulationNote(StrictModel):
     bearing_deg: float | None
     # 曲がる所の規制の、曲がってはいけない出る向き（度）。曲がる所でないか、出る区間を持たない当たりはNone。
     exit_bearing_deg: float | None
+    # ルートの探索が従う規制か。偽なら、ルートは読まない参考（警察の台帳の写しにだけある規制）。
+    followed: bool
 
 
 class SectionFacts(StrictModel):
@@ -214,8 +215,8 @@ class SectionFacts(StrictModel):
     average_gradient_percent: float | None = None
     # 分け方（地図の道の線の層のid）と「公園・水辺」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
     road_classes: dict[str, list[RoadClassStretch]]
-    # 道の並びに当たった警察の台帳の写しの規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
-    # 曲がる所のものだけ（`domain/road_network.py: reference_notes_along`）。
+    # 道の並びに当たった自転車に効く規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
+    # 曲がる所のものだけ（`domain/road_network.py: regulation_notes_along`）。
     regulations: list[RegulationNote]
 
 
@@ -226,7 +227,7 @@ class RouteSegmentDetail(SectionFacts):
     estimated_arrival_time: str | None = None
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
-    # 区間の、地図のレンズと同じ量（`lens_seconds_per_km`）。ルートの線は地図のレンズと同じ段でこれを塗る。
+    # 区間の、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。区間の遷移の漕ぎ出しも入る）。ルートの線は地図のレンズと同じ段でこれを塗る。
     lens_seconds_per_km: dict[str, float] | None
     # 避け方の倍率が所要時間から足し引きした道を、倍率を決めた行ごとに（区間の中で最初に通る順）。秒の和は`penalty`の
     # `preferred_seconds`と`avoided_seconds`の和。地図のルートの両脇の線の理由として、区間の小窓が出す。
@@ -255,7 +256,7 @@ class EdgeFacts:
     average_gradient_percent: float | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
     road_classes: dict[str, str | None]
-    # この道の規制（`domain/road_network.py: reference_notes_along`）。
+    # この道の規制（`domain/road_network.py: regulation_notes_along`）。
     regulations: tuple[RegulationNote, ...]
 
 
@@ -530,20 +531,20 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
 
 def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
     """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の指す所のある規制（一方通行）は続く区間ごとに当たり、区間ごとに
-    指す所が違うので、種類と効く時が同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
-    当たれば別の塊。"""
+    指す所が違うので、種類と効く時とルートが従うかが同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
+    当たれば別の塊。ルートが従う規制と参考の規制の両方にある規制（ルートが従うかのほかが同じもの）は、ルートが従う1件にする。"""
     runs: list[list[RegulationNote]] = []
     seen: set[RegulationNote] = set()
-    open_runs: dict[tuple[str, str], list[RegulationNote]] = {}
+    open_runs: dict[tuple[str, str, bool], list[RegulationNote]] = {}
     for segment in segments:
-        continued: dict[tuple[str, str], list[RegulationNote]] = {}
+        continued: dict[tuple[str, str, bool], list[RegulationNote]] = {}
         for note in segment.regulations:
             if note.place is not RegulationPlace.EDGE or note.latitude is None:
                 if note not in seen:
                     seen.add(note)
                     runs.append([note])
                 continue
-            key = (note.label, note.when)
+            key = (note.label, note.when, note.followed)
             if key in continued:
                 continue
             run = open_runs.get(key)
@@ -553,7 +554,9 @@ def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
             run.append(note)
             continued[key] = run
         open_runs = continued
-    return [run[len(run) // 2] for run in runs]
+    notes = [run[len(run) // 2] for run in runs]
+    followed = {note for note in notes if note.followed}
+    return [note for note in notes if note.followed or note.model_copy(update={"followed": True}) not in followed]
 
 
 #: 道の事実のフィールドと、道の並びからその値を作る畳み方。`merge_section_facts`はこの表だけから道の事実を組み立てる。
@@ -610,7 +613,7 @@ def facts_of_edges(
 ) -> list[EdgeFacts]:
     """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のりは、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
     道の境界の位置）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
-    （層のid→区分）と`regulations`（`domain/road_network.py: reference_notes_along`）は道の並びと同じ並び。"""
+    （層のid→区分）と`regulations`（`domain/road_network.py: regulation_notes_along`）は道の並びと同じ並び。"""
     coordinates, point_distances_m, offsets = line
     facts = []
     for index, edge in enumerate(edges):

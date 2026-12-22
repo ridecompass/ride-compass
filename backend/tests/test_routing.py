@@ -30,6 +30,7 @@ from tests.search_graph_world import (
     out_states,
     state_index,
 )
+from tests.tuning_fixture import TUNED
 
 # --- build_turn_expanded_tree ---
 
@@ -101,6 +102,60 @@ def test_tree_cost_bound_cuts_no_state_within_the_length(seed, length_m):
     assert (full.state_cost[within] <= bound).all()
     cut = tree(cost_limit=bound)
     np.testing.assert_array_equal(cut.state_cost[within], full.state_cost[within])
+
+
+@given(seed=st.integers(0, 2**32 - 1), length_m=st.floats(0.0, 2000.0))
+def test_the_fractional_fill_without_penalties_never_exceeds_the_penalized_bound(seed, length_m):
+    """罰を置かない費用の表の分数で詰めた最大は、走った道の罰を置いた同じ費用の`tree_cost_bound`を超えない。超えると、長さの上界が
+    効く1つ目で上界を作らずに済ませ、打ち切りの外の2つ目が並びに混ざる。"""
+    rng = np.random.default_rng(seed)
+    _, _, structure = build_all(make_grid(6), TURN_SPEC)
+    states = structure.state_count
+    cost = rng.uniform(0.0, 50.0, (2, states)) * rng.choice([1.0, 10.0], (2, states))
+    cost[rng.random((2, states)) < 0.1] = np.inf
+    travel_seconds = rng.uniform(1.0, 30.0, (2, states))
+    ridden = np.flatnonzero(rng.random(states) < 0.3)
+    penalized = cost.copy()
+    penalized[:, ridden] = route_search.retrace_penalized(cost[:, ridden], travel_seconds[:, ridden], TUNED)
+    edge_length_m = rng.uniform(1.0, 200.0, states)
+    edge_length_m[rng.random(states) < 0.05] = 0.0
+    table = routing.tree_cost_table(structure, cost, edge_length_m, length_m, transition_cost=structure.turn_seconds)
+    assert table.covers(length_m)
+    fill = table.fractional_at(length_m)
+    bound = routing.tree_cost_bound(structure, penalized, edge_length_m, length_m, transition_cost=structure.turn_seconds)
+    assert fill <= bound
+
+
+@given(seed=st.integers(0, 2**32 - 1), cap=st.floats(200.0, 800.0))
+def test_a_path_taken_from_the_capped_tree_costs_the_same_as_the_search_to_it(seed, cap):
+    """終点への下界を足して`cap`で打ち切った1つ目からの木が届いた2つ目について、木の上の道の費用は、同じ費用・出発で2つ目へ
+    探した道の費用と同じになる。高くなると、木から取った道で組み立てた中継点2つの周回が、探して組んだときより高い道を走る。
+    通れない区間を置かず`cap`を200以上にするのは、出発の隣のうち終点の側のNode（区間1本＋終点まで3本、1本50以下）に必ず届かせるため。"""
+    rng = np.random.default_rng(seed)
+    lazy, statics, structure = build_all(make_grid(5), TURN_SPEC)
+    states = structure.state_count
+    cost = rng.uniform(0.0, 50.0, states)
+    transition_cost = structure.turn_seconds + rng.uniform(0.0, 30.0, len(structure.turn_seconds))
+    seeds = out_states(lazy, "n2_2")
+    start = lazy.node_id_to_index["n2_2"]
+    graph = routing.relaxed_graph(structure.edge_from, structure.edge_to, cost, lazy.node_count)
+    lower = routing.cost_lower_bounds_to(graph, lazy.node_id_to_index["n0_0"])
+    tree = routing.build_turn_expanded_tree(
+        structure, cost, statics.edge_length_m, seeds, lazy.node_count, cost_limit=cap, node_lower_bound=lower,
+        edge_seconds=np.ones(states), transition_cost=transition_cost,
+    )
+
+    def path_cost(path):
+        return cost[path].sum() + transition_cost[structure.transitions_between(path[:-1], path[1:])].sum()
+
+    reached = [second for second in np.flatnonzero(np.isfinite(tree.node_cost)).tolist() if second != start]
+    assert reached
+    for second in reached:
+        searched = routing.turn_expanded_shortest_path(
+            structure, cost, routing.cost_lower_bounds_to(graph, second, start), seeds, second,
+            edge_seconds=np.ones(states), transition_cost=transition_cost,
+        )
+        assert path_cost(tree_paths.turn_expanded_path_edge_indices(tree, second)) == pytest.approx(path_cost(searched))
 
 
 @given(seed=st.integers(0, 2**32 - 1), cap=st.floats(0.0, 800.0))

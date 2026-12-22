@@ -18,8 +18,9 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 """
 
 import logging
+from collections import deque
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import numpy as np
@@ -101,6 +102,7 @@ from app.services.road_graph_context import (
     forward_search,
     path_km,
     cost_lower_bound_to,
+    leg_cost_table,
     lazy_index_of,
     last_step,
     LastStep,
@@ -142,12 +144,14 @@ class _SearchGraph:
 class _TurnaroundData:
     """`LoopTurnaround.data`（本エンジン固有）: 中継点（折返し点）のノード番号と、最後の固定点からの一対全木上の
     往路と、終点への逆向きの木の上の帰り（どちらも区間の番号列）。`trace_loops_from_turnaround`が2通りの組み立てに使う。
-    2つ目の中継点`second_node`があれば、中継点とそこを通って帰る。"""
+    2つ目の中継点`second_node`があれば、中継点とそこを通って帰る。`middle_edge_indices`は、2つ目の並びを作った1つ目からの木の上の
+    中継点→2つ目の道（取り置いていなければNone）。"""
 
     node: int
     outbound_edge_indices: list[int]
     return_edge_indices: list[int]
     second_node: int | None = None
+    middle_edge_indices: list[int] | None = None
 
 
 @dataclass(frozen=True)
@@ -164,7 +168,9 @@ class _TurnaroundSelection:
 class _PairPlan:
     """`LoopTurnarounds.pairs`（本エンジン固有）: 中継点2つの周回の組を段ごとに引き出すための材料。`tree`は往路の一対全木、
     `return_tree`は終点への逆向きの木、`candidates`は2つ目に置ける点の真偽、`firsts`は1つ目を試す順に並べたもの。
-    `seconds`は1つ目ごとに作った2つ目の並び（`select_pair_turnarounds`が書き足す）。"""
+    `seconds`は1つ目ごとに作った2つ目の並び、`middles`は1つ目ごとに、並びを作った段で組む2つ目へのその木の上の道
+    （2つ目→区間の番号列。`select_pair_turnarounds`が書き足す）。木そのものは1生成の間持つと切り出した道路網と同じ桁の
+    記憶を使うので、道だけを持つ。"""
 
     tree: TurnExpandedTree
     return_tree: TurnExpandedTree
@@ -172,13 +178,15 @@ class _PairPlan:
     firsts: list[int]
     band: LengthBand
     seconds: dict[int, np.ndarray] = field(default_factory=dict)
+    middles: dict[int, dict[int, list[int]]] = field(default_factory=dict)
 
 
 def _turnaround(
     context: RoadGraphContext, tree: TurnExpandedTree, return_tree: TurnExpandedTree, node: int, second_node: int | None,
+    middle: list[int] | None = None,
 ) -> LoopTurnaround | None:
     """往路の木`tree`で`node`へ着く道を往路に、終点への逆向きの木`return_tree`で`node`から出る道を帰りにした候補。
-    どちらかの木に道が無ければNone。"""
+    どちらかの木に道が無ければNone。`middle`は`_TurnaroundData.middle_edge_indices`。"""
     edges = turn_expanded_path_edge_indices(tree, node)
     returning = backward_path_edge_indices(return_tree, node)
     if not edges or not returning:
@@ -188,44 +196,56 @@ def _turnaround(
         bearing=loop_bearing(node_coordinates(context, context.origin_node), node_coordinates(context, node), second),
         data=_TurnaroundData(
             node=node, outbound_edge_indices=edges, return_edge_indices=returning, second_node=second_node,
+            middle_edge_indices=middle,
         ),
     )
 
 
 def _pair_seconds(
-    context: RoadGraphContext, fixed: FixedLegs, pairs: _PairPlan, first: int, per_km_cap: float,
-) -> np.ndarray:
-    """1つ目`first`に対する2つ目を、試す順に並べたもの（`RoadGraphEngine.select_pair_turnarounds`）。"""
+    context: RoadGraphContext, fixed: FixedLegs, pairs: _PairPlan, first: int, per_km_cap: float, second_count: int,
+) -> tuple[np.ndarray, dict[int, list[int]]]:
+    """1つ目`first`に対する2つ目を試す順に並べたものと、その先頭`second_count`点への、並べるのに作った木の上の道
+    （`RoadGraphEngine.select_pair_turnarounds`）。木は行きを先に決める組み立ての1つ目→2つ目の探索と同じレグ・走り出し・罰で作るので、
+    その道は同じ探索で探した道と同じ費用になる。"""
     tree = pairs.tree
     first_cost = float(tree.node_cost[first])
     first_length_m = float(tree.node_length_m[first])
     cost_cap = per_km_cap * pairs.band.upper_m / 1000 - first_cost
     outbound_edges = turn_expanded_path_edge_indices(tree, first)
     if cost_cap <= 0 or not outbound_edges:
-        return np.zeros(0, dtype=np.int64)
+        return np.zeros(0, dtype=np.int64), {}
     leg_index = len(fixed.segments)
     search = forward_search(
         context, leg_index + 1, first, last_step([*fixed.segments, outbound_edges]),
         traveled=traveled_columns(context, [*fixed.edges, *outbound_edges]),
     )
-    length_limit = tree_cost_bound(
-        context.turn_structure, search.edge_cost, context.statics.edge_length_m, pairs.band.upper_m - first_length_m,
-        transition_cost=search.transition_cost,
-    )
+    limit_m = pairs.band.upper_m - first_length_m
+
+    def length_limit() -> float:
+        return tree_cost_bound(
+            context.turn_structure, search.edge_cost, context.statics.edge_length_m, limit_m,
+            transition_cost=search.transition_cost,
+        )
+
     if np.isfinite(cost_cap):
         # 状態の費用＋そこから終点への下界が打ち切りを超える状態から先は、どの2つ目の見込みも打ち切りを超える（下界は一貫し、
         # 見込みの帰りの費用以下）。長さの上界を超える状態は、下界を「打ち切り−長さの上界」で底上げすると同じ判定で落ちる。
+        # 罰を置かない費用を分数で詰めた最大が打ち切り以上なら、長さの上界も打ち切り以上で、底上げは0以下の下界を変えないので作らない。
         bound = cost_lower_bound_to(context, leg_index + 1, fixed.end_node)
-        middle = search.tree(context, cost_limit=cost_cap, node_lower_bound=np.maximum(bound, cost_cap - length_limit))
+        if leg_cost_table(context, leg_index + 1, pairs.band.upper_m).fractional_at(limit_m) < cost_cap:
+            bound = np.maximum(bound, cost_cap - length_limit())
+        middle = search.tree(context, cost_limit=cost_cap, node_lower_bound=bound)
     else:
-        middle = search.tree(context, cost_limit=length_limit)
+        middle = search.tree(context, cost_limit=length_limit())
     candidates = pairs.candidates.copy()
     candidates[first] = False
     ids = np.flatnonzero(candidates & np.isfinite(middle.node_cost))
-    return two_relay_seconds(
+    seconds = two_relay_seconds(
         ids, first_cost, first_length_m, middle.node_cost[ids], middle.node_length_m[ids],
         pairs.return_tree.node_cost[ids], pairs.return_tree.node_length_m[ids], pairs.band,
     )
+    paths = ((second, turn_expanded_path_edge_indices(middle, second)) for second in seconds[:second_count].tolist())
+    return seconds, {second: path for second, path in paths if path}
 
 
 async def _outbound_first(context: RoadGraphContext, fixed: FixedLegs, turnaround: LoopTurnaround) -> TracedLoop:
@@ -233,11 +253,14 @@ async def _outbound_first(context: RoadGraphContext, fixed: FixedLegs, turnaroun
     data: _TurnaroundData = turnaround.data
     leg_index = len(fixed.segments)
     ridden = [*fixed.edges, *data.outbound_edge_indices]
-    # 2つ目の中継点があれば、中継点からそこまでも走った道を避けて探す。直線距離からの下界では広く探すので、2つ目の中継点への
-    # 締まった下界を、中継点から届く所まで候補ごとに求めて探す。
+    # 2つ目の中継点があれば、中継点からそこまでも走った道を避けて探す（2つ目の並びを作った木の道を取り置いていれば、それを使う）。
+    # 直線距離からの下界では広く探すので、2つ目の中継点への締まった下界を、中継点から届く所まで候補ごとに求めて探す。
     middle: list[int] = []
     second_node = data.second_node
-    if second_node is not None:
+    if data.middle_edge_indices is not None:
+        middle = data.middle_edge_indices
+        ridden = [*ridden, *middle]
+    elif second_node is not None:
         bound_started = start_timer()
         middle_bound = await run_step(cost_lower_bound_to, context, leg_index + 1, second_node, start=data.node)
         add_elapsed_ms(context.trace_steps_ms, "pair_bound", bound_started)
@@ -313,6 +336,72 @@ def _turnable(context: RoadGraphContext, edge: int, then: int, leg: int, then_le
     if context.turn_structure.transitions_between([edge], [then])[0] < 0:
         return False
     return not prohibited_turns_along(context, [edge, then], [leg, then_leg]).any()
+
+
+def _shortcut_relays(context: RoadGraphContext, fixed: FixedLegs, data: _TurnaroundData, loop: TracedLoop) -> TracedLoop:
+    """`RoadGraphEngine.shortcut_relays`の本体。区間の境の位置は、経路の先頭からその境までの区間の数で持つ。"""
+    path = list(loop.data)
+    legs = list(loop.leg_of_edge)
+    fixed_count = len(fixed.edges)
+    lengths = context.statics.edge_length_m
+    window_m = context.tuning.value("search.relay_shortcut_window_ratio") * float(lengths[path].sum())
+    depth = int(context.tuning.value("search.relay_shortcut_depth"))
+    nodes = context.lazy_graph.edge_from[path].tolist()
+    relays = [relay for relay in (data.node, data.second_node) if relay is not None and relay in nodes[fixed_count + 1:]]
+    pending = deque((nodes.index(relay, fixed_count + 1), 1) for relay in relays)
+    # 中継点の位置が違っても窓の両端が同じになることがあり、経路が変わるまでは同じ窓の探し直しは同じ道を返す。
+    searched: set[tuple[int, int]] = set()
+    while pending:
+        position, level = pending.popleft()
+        if level > depth:
+            continue
+        cumulative = np.concatenate([[0.0], np.cumsum(lengths[path])])
+        x = max(fixed_count, min(position, int(np.searchsorted(cumulative, cumulative[position] - window_m, "right")) - 1))
+        y = min(len(path), max(position, int(np.searchsorted(cumulative, cumulative[position] + window_m, "left"))))
+        if x >= y or (x, y) in searched:
+            continue
+        searched.add((x, y))
+        replacement = _window_replacement(context, path, legs, x, y)
+        if replacement is None or replacement == path[x:y]:
+            continue
+        shift = len(replacement) - (y - x)
+        legs[x:y] = [legs[x]] * len(replacement)
+        path[x:y] = replacement
+        searched.clear()
+        # 窓の中の中継点は道ごと置き換わったので落とし、先の中継点は置き換えで増減した区間の数だけずらす。
+        moved = [(p if p <= x else p + shift, at) for p, at in pending if p <= x or p >= y]
+        levels: dict[int, int] = {}
+        for p, at in [*moved, (x, level + 1), (x + len(replacement), level + 1)]:
+            levels[p] = min(at, levels.get(p, at))
+        pending = deque(levels.items())
+    if path == loop.data:
+        return loop
+    return replace(loop, data=path, leg_of_edge=legs, distance_km=path_km(context, path))
+
+
+def _window_replacement(context: RoadGraphContext, path: list[int], legs: list[int], x: int, y: int) -> list[int] | None:
+    """経路`path`の区間の境`x`から`y`までを、窓の外の区間に走った道を避ける罰を置いて`x`の区間のレグで探し直した道。両端が
+    同じ交差点なら空の道（窓の輪を切り落とす）。窓の先の区間へ曲がれない・道が無いならNone。"""
+    lazy_graph = context.lazy_graph
+    start, goal = int(lazy_graph.edge_from[path[x]]), int(lazy_graph.edge_to[path[y - 1]])
+    leg = legs[x]
+    if start == goal:
+        if x == 0 or y == len(path):
+            return None
+        found: list[int] = []
+        last, last_leg = path[x - 1], legs[x - 1]
+    else:
+        previous = LastStep(path[x - 1], legs[x - 1]) if x > 0 else None
+        searched = forward_search(
+            context, leg, start, previous, traveled=traveled_columns(context, [*path[:x], *path[y:]]),
+        ).shortest_path(context, goal, cost_lower_bound_to(context, leg, goal, start=start))
+        if not searched:
+            return None
+        found = searched
+        last, last_leg = found[-1], leg
+    if y < len(path) and not _turnable(context, last, path[y], last_leg, legs[y]):
+        return None
+    return found
 
 
 def _traced_loop(
@@ -764,13 +853,16 @@ class RoadGraphEngine:
         previous_firsts, previous_seconds = previous
         turnarounds: list[LoopTurnaround] = []
         for position, first in enumerate(pairs.firsts[:first_count]):
-            seconds = pairs.seconds.get(first)
-            if seconds is None:
-                seconds = await run_step(_pair_seconds, context, fixed, pairs, first, per_km_cap)
-                pairs.seconds[first] = seconds
+            if first not in pairs.seconds:
+                pairs.seconds[first], pairs.middles[first] = await run_step(
+                    _pair_seconds, context, fixed, pairs, first, per_km_cap, second_count,
+                )
+            seconds = pairs.seconds[first]
             skip = previous_seconds if position < previous_firsts else 0
             for second in seconds[skip:second_count].tolist():
-                turnaround = _turnaround(context, pairs.tree, pairs.return_tree, first, second)
+                turnaround = _turnaround(
+                    context, pairs.tree, pairs.return_tree, first, second, pairs.middles[first].get(second),
+                )
                 if turnaround is not None:
                     turnarounds.append(turnaround)
         # 1つ目を出し切った段では、どの1つ目の2つ目の並びも作り終えている。
@@ -797,7 +889,8 @@ class RoadGraphEngine:
         この順に返し、どちらも組めなければ`RoutingError`。
 
         1. 行きを先に決める: 往路（最後の固定点からの一対全木の道、`select_loop_turnarounds`で確定済み）に、それまでに
-           走った道を避けた帰り（中継点→終点のA*）を継ぐ。2つ目の中継点があれば、中継点→2つ目の中継点→終点の2回のA*で継ぐ。
+           走った道を避けた帰り（中継点→終点のA*）を継ぐ。2つ目の中継点があれば、中継点→2つ目の中継点→終点の2回のA*で継ぐ
+           （中継点→2つ目の中継点は、`select_pair_turnarounds`が2つ目を並べた木の道を取り置いていれば、探さずにそれを使う）。
         2. 帰りを先に決める: 帰り（終点への逆向きの木の道、確定済み）の手前に、前段の道と帰りを避けた行き（最後の固定点→
            中継点のA*）を継ぐ。2つ目の中継点があれば2つを逆の順に通り、2つ目の中継点→中継点、最後の固定点→2つ目の中継点の
            順に探す。行きは帰りが決まってから探すので、継ぎ目の曲がりは探索の外で決まる。そこで曲がれない（遷移が無いか、
@@ -822,6 +915,23 @@ class RoadGraphEngine:
         if not loops:
             raise RoutingError(f"turnaround bearing={turnaround.bearing}: {'; '.join(failures)}")
         return loops
+
+    async def shortcut_relays(
+        self, context: RoadGraphContext, fixed: FixedLegs, turnaround: LoopTurnaround, loop: TracedLoop,
+    ) -> TracedLoop:
+        """`turnaround`を通って組んだ周回`loop`の、中継点の前後の道を探し直して置き換えた周回（置き換える所が無ければ`loop`）。
+
+        中継点で区画を回る・行って戻るような輪は、中継点を必ず通ることから生まれ、中継点の前後の道が局所的に最良でない。
+        中継点に着く区間の境から、道のりで前後へ周回の長さの`search.relay_shortcut_window_ratio`倍ずつ離れた境（前段の
+        道と経路の終わりの外へは出さない）の間を窓とし、窓の外の区間に走った道を避ける罰を置いて、窓の始まりの区間のレグで
+        探し直す。窓の両端が同じ交差点なら、窓の道を切り落とす。探した道の終わりから窓の先の区間へ曲がれなければ置き換えない。
+        置き換えた継ぎ目にも輪が出うるので、窓の両端を新しい中継点として、中継点から`search.relay_shortcut_depth`段まで
+        繰り返す。置き換えた道は多くは短くなるが長くもなりうるので、距離は置き換えたあとの長さで見る。
+        """
+        started = start_timer()
+        shortened = await run_step(_shortcut_relays, context, fixed, turnaround.data, loop)
+        add_elapsed_ms(context.trace_steps_ms, "shortcut", started)
+        return shortened
 
     def build_traced_from_edge_ids(
         self, context: RoadGraphContext, edge_ids: tuple[str, *tuple[str, ...]], waypoints: list[Coordinates],

@@ -5183,6 +5183,10 @@
               }
             ],
             "title": "Exit Bearing Deg"
+          },
+          "followed": {
+            "type": "boolean",
+            "title": "Followed"
           }
         },
         "additionalProperties": false,
@@ -5194,7 +5198,8 @@
           "latitude",
           "longitude",
           "bearing_deg",
-          "exit_bearing_deg"
+          "exit_bearing_deg",
+          "followed"
         ],
         "title": "RegulationNote"
       },

@@ -13,6 +13,8 @@ export const cardVariants = cva("rounded-md", {
       float: "border border-border-strong bg-surface shadow-float",
       /** 地図の上の知らせ。部品（`float`）と面の色・左の帯で見分ける。 */
       notice: "border border-notice-border border-l-4 border-l-notice-edge bg-notice shadow-float",
+      /** 上に重ねる窓（確認の窓・結果の窓・浮いた板）。部品（`float`）より一段違う面と強い影で前に出す。 */
+      window: "border border-window-border bg-window shadow-window",
       /** 地図の上に開く内訳。地図を覆いすぎないよう、面を半透明にしてぼかす。 */
       glass: "border border-border-strong bg-surface/78 shadow-float backdrop-blur-sm",
     },

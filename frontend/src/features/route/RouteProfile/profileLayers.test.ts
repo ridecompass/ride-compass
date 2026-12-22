@@ -1,9 +1,9 @@
 // @vitest-environment node
 /**
- * `features/route/RouteProfile/profileLayers.ts`——道のりのグラフのレイヤの値を、区間の並びから折れ線・最高と最低・地点の値と、区分の帯・凡例の行へ
- * 引く計算と、1つの区間の勾配・区分の割合。
+ * `features/route/RouteProfile/profileLayers.ts`——区間の場所の事実のレイヤの値を、区間の並びから折れ線・最高と最低・地点の値へ
+ * 引く計算と、区分の値が入る行・1つの区間の区分の割合。
  *
- * ここで見ないもの: 折れ線と帯を描くこと・タブとチップ・選んだものを覚えること → `RouteProfile.test.tsx`。
+ * ここで見ないもの: 折れ線を描くこと → `RouteProfile.test.tsx`。
  */
 import { describe, expect, it } from "vitest";
 
@@ -12,8 +12,6 @@ import { roadClass, roadMapLayer } from "@/testing/clientConfig";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 
 import {
-  bandLegendRows,
-  layerBand,
   layerLine,
   layerValueAtKm,
   profileLayers,
@@ -36,7 +34,6 @@ const LAYERS = profileLayers(
 const elevation = LAYERS.find((layer): layer is LineLayer => layer.id === "elevation")!;
 const band = (id: string) => LAYERS.find((layer): layer is BandLayer => layer.id === id)!;
 const surface = band("surface");
-const row = (layer: BandLayer, key: string) => layer.draw.rows.find((candidate) => candidate.key === key)!;
 
 /** 区間の形の点（ルートの上の距離（km）と標高（m）。nullは標高の無い点で、RFC 7946 の3つ目を持たない）。 */
 type Point = [number, number | null];
@@ -150,49 +147,14 @@ describe("layerValueAtKm", () => {
 
 type Stretch = { distance_km: number; value: string | null };
 
-function classed(id: string, ...segments: [Stretch[] | undefined, number][]) {
-  return routeStretches(
-    segments.map(([stretches, km]) =>
-      makeRouteSegment({ distance_km: km, road_classes: stretches === undefined ? {} : { [id]: stretches } }),
-    ),
-  );
-}
-
-describe("layerBand", () => {
-  it("区間の中の区分を距離の比で区間の長さへ割り振り、隣どうしで同じ行をつなぎ、長さの無い区間を飛ばし、区分の無い区間は区分の外の行で塗る", () => {
-    const pieces = layerBand(
-      classed(
-        "surface",
-        [
-          [
-            { distance_km: 0.1, value: "paved" },
-            { distance_km: 0.3, value: "gravel" },
-          ],
-          2,
-        ],
-        [[{ distance_km: 1, value: "soil" }], 0],
-        [[{ distance_km: 0.5, value: "gravel" }], 1],
-        [undefined, 1],
-      ),
-      surface,
-    );
-    expect(pieces).toEqual([
-      { startKm: 0, endKm: 0.5, row: row(surface, "paved") },
-      { startKm: 0.5, endKm: 3, row: row(surface, "gravel") },
-      { startKm: 3, endKm: 4, row: row(surface, "other") },
-    ]);
-  });
-
+describe("区分の値が入る行", () => {
   it.each([
     { id: "surface", value: "unknown_class", key: "other", why: "層に無い区分の鍵はその他" },
     { id: "tunnel", value: null, key: "other", why: "どの区分にも入らない道はその他（該当なし）" },
     { id: "landcover", value: "trees_percent", key: "trees_percent", why: "公園・水辺は最も多いクラスの行" },
     { id: "landcover", value: null, key: "nodata", why: "公園・水辺の割合が無ければデータなし" },
   ])("$why", ({ id, value, key }) => {
-    const layer = band(id);
-    expect(layerBand(classed(id, [[{ distance_km: 1, value }], 1]), layer)).toEqual([
-      { startKm: 0, endKm: 1, row: row(layer, key) },
-    ]);
+    expect(band(id).draw.rowOf(value).key).toBe(key);
   });
 });
 
@@ -224,15 +186,5 @@ describe("segmentBandShares", () => {
     const segment = makeRouteSegment({ road_classes: stretches === undefined ? {} : { surface: stretches } });
     const found = segmentBandShares(segment, surface).map(({ row, share }) => [row.key, Number(share.toFixed(6))]);
     expect(found).toEqual(shares);
-  });
-});
-
-describe("bandLegendRows", () => {
-  it("帯に現れた行だけを、宣言の並びで出す", () => {
-    const pieces = layerBand(
-      classed("surface", [[{ distance_km: 1, value: "gravel" }], 1], [[{ distance_km: 1, value: "paved" }], 1]),
-      surface,
-    );
-    expect(bandLegendRows(surface, pieces)).toEqual([row(surface, "paved"), row(surface, "gravel")]);
   });
 });

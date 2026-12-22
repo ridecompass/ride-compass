@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -13,10 +13,11 @@ import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayCont
 import MapOverview from "@/features/map/MapOverview/MapOverview";
 import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overview";
 import MapView from "@/features/map/MapView/MapView";
-import type { PointFocus } from "@/features/map/MapView/mapCamera";
+import type { CameraRequest } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import { initialAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
+import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
+import type { usePagePanels } from "./usePagePanels";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
@@ -26,10 +27,11 @@ import RideVoiceButton from "@/features/ride/RideVoiceButton/RideVoiceButton";
 import TurnCard from "@/features/ride/TurnCard/TurnCard";
 import type { useRideMode } from "@/features/ride/useRideMode";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
-import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
+import { profileLayers } from "@/features/route/RouteProfile/profileLayers";
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
@@ -46,17 +48,15 @@ interface HomeMapPaneProps {
   riding: ReturnType<typeof useRideMode>;
   guidance: ReturnType<typeof useRideGuidance>;
   mapView: ReturnType<typeof useMapView>;
-  profileLayers: ProfileLayerSelection;
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
   rideArrivalClock: ((km: number) => number) | null;
   tapMode: MapTapMode;
   /** 地図に地点のピンと走りたい所の帯を出すか。 */
   routeMarksShown: boolean;
-  /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
-  selectionOwner: string | null;
-  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
-  focusPoint: PointFocus | null;
-  onFocusPoint: (focus: PointFocus) => void;
+  /** ページの画面の状態（開いた小窓・Street View の矢印・走行中の黒い画面）と、それを変える操作。 */
+  panels: ReturnType<typeof usePagePanels>;
+  /** 寄せの頼みと、置く操作（ページが持つ）。 */
+  camera: { request: CameraRequest | null; show: (request: CameraRequest) => void };
   isMobile: boolean;
   /** スマホで地図の下の板を開いているか。 */
   sheetExpanded: boolean;
@@ -71,7 +71,7 @@ interface HomeMapPaneProps {
   spotState: (at: Coordinates) => SpotState;
   /** ピンをつかんで動かしたあと。 */
   onPointMove: () => void;
-  /** 地図の左上の段に積む札（スマホで、詳細設定の道路の「地図に表示」で地図へ出た間）。 */
+  /** 地図の左上の段に積む札（スマホで、詳細設定の道路の「避け方の色で表示」で地図へ出た間）。 */
   mapNotice: ReactNode;
 }
 
@@ -83,13 +83,11 @@ export default function HomeMapPane({
   riding,
   guidance,
   mapView,
-  profileLayers,
   rideArrivalClock,
   tapMode,
   routeMarksShown,
-  selectionOwner,
-  focusPoint,
-  onFocusPoint,
+  panels,
+  camera,
   isMobile,
   sheetExpanded,
   onRouteSegmentPick,
@@ -107,21 +105,24 @@ export default function HomeMapPane({
   const { results, splice } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
   const navigating = riding.status !== "off";
-  // ほぼ黒の画面を出しているか。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。案内を終えると閉じる。
-  const [dark, setDark] = useState(false);
+  // ほぼ黒の画面を出しているか（走行中の画面）。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。
+  const dark = panels.screen.ride.dark;
+  const setDark = (on: boolean) => panels.updateRide({ dark: on });
+  const streetViewAim = panels.screen.aim;
+  const setStreetViewAim = panels.placeAim;
   const [rideNoticeHost, setRideNoticeHost] = useState<HTMLDivElement | null>(null);
-  if (!navigating && dark) setDark(false);
-  // Street View を開く地点と向きの矢印。走り出したらしまう（右の列の出すボタンは、走っていない間だけ出す）。
-  const [streetViewAim, setStreetViewAim] = useState<PlacedAim | null>(null);
   // 「負荷の色分け」が「地図に表示する情報」の横に収まらない間は、下の段へ下げる。
   const lensRowRef = useCramped<HTMLDivElement>();
-  if (navigating && streetViewAim !== null) setStreetViewAim(null);
   const selected = results.selectedCandidate;
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
-  // 区間の小窓の「道路」のタブが組む、グラフに重ねられる層の全部（グラフで選んでいるかによらない）。
-  const segmentLayers = useChosenProfileLayers(profileLayers).available;
+  // 区間の小窓の「道路」のタブが組む、道の区分の層の全部。
+  const roadLayers = useClientConfig().roadClasses.map_layers;
+  const segmentLayers = useMemo(
+    () => profileLayers(roadLayers, mapView.look.roadAvoidance),
+    [roadLayers, mapView.look.roadAvoidance],
+  );
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const overview =
@@ -151,12 +152,10 @@ export default function HomeMapPane({
         look={mapView.look}
         compassLinked={mapView.lensConditions.includes("bearing_deg")}
         selectedRouteSegment={results.selectedRouteSegment}
-        routeFocus={results.routeFocus}
         onRouteSegmentSelect={(segment) => {
           results.selectSegment(segment);
           if (segment !== null) onRouteSegmentPick();
         }}
-        segmentFocus={results.segmentFocus}
         onSegmentOutsideChange={results.setSegmentOutsideMap}
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
@@ -187,7 +186,8 @@ export default function HomeMapPane({
         destination={conditions.destination}
         tapMode={tapMode}
         routeMarksShown={routeMarksShown}
-        selectionOwner={selectionOwner}
+        popup={panels.screen.popup}
+        onPopupChange={panels.openPopup}
         onSpotPlace={onSpotPlace}
         spotState={spotState}
         onOriginMove={(point) => {
@@ -202,8 +202,7 @@ export default function HomeMapPane({
           conditions.setDestination(point);
           onPointMove();
         }}
-        focusPoint={focusPoint}
-        zoomFocus={mapView.zoomFocus}
+        cameraRequest={camera.request}
         // 出発地のピンが現在地にあって出ているときは、ピンが現在地を示すので点を重ねない。
         here={place.originAtHere && routeMarksShown ? null : place.here}
         ride={riding.map}
@@ -297,14 +296,14 @@ export default function HomeMapPane({
               locating={place.locating}
               error={place.locateError}
               onDismissError={place.dismissLocateError}
-              onLocate={() => place.locateMe((point) => onFocusPoint({ point, evenIfVisible: true }))}
+              onLocate={() => place.locateMe((point) => camera.show({ kind: "point", point, evenIfVisible: true }))}
             />
             <StreetViewAimButton
               aiming={streetViewAim !== null}
               disabled={viewport === null}
               onToggle={() =>
-                setStreetViewAim((shown) =>
-                  shown !== null || viewport === null
+                setStreetViewAim(
+                  streetViewAim !== null || viewport === null
                     ? null
                     : initialAim(viewport, (selected?.geometry.coordinates as [number, number][] | undefined) ?? null),
                 )
@@ -322,6 +321,10 @@ export default function HomeMapPane({
           onRest={riding.rest}
           onResume={riding.resume}
           noticeHost={navigating ? rideNoticeHost : null}
+          choosing={panels.screen.ride.menu}
+          onChoosingChange={(menu) => panels.updateRide({ menu })}
+          wakeNoticeClosed={panels.screen.ride.wakeNoticeClosed}
+          onWakeNoticeClose={() => panels.updateRide({ wakeNoticeClosed: true })}
         />
         {navigating && <RideLockButton locked={riding.locked} onLock={riding.lock} onUnlock={riding.unlock} />}
         {voice.available && <RideVoiceButton on={voice.on} onToggle={voice.toggle} />}
@@ -350,15 +353,12 @@ export default function HomeMapPane({
                 catalog={costCatalog}
                 penalty={profile.penalty}
                 elevationGainM={profile.elevation_gain_m}
-                lens={mapView.look.lens}
-                mapTheme={mapView.look.mapTheme}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}
                 selected={results.selectedRouteSegment}
                 onSelect={results.selectSegment}
                 segmentOnMap={results.segmentOnMap}
-                layers={profileLayers}
                 riding
               />
             ) : null

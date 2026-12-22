@@ -32,7 +32,9 @@ const SEGMENT: SelectedRouteSegment = {
 };
 
 function renderResults() {
-  return renderHook(() => useRouteResults());
+  return renderHook(() =>
+    useRouteResults({ onSegmentChange: () => {}, onShowRoute: () => {}, onShowSegment: () => {} }),
+  );
 }
 
 type Rendered = ReturnType<typeof renderResults>;
@@ -60,6 +62,17 @@ describe("生成の結果", () => {
     expect(result.current.routes).toEqual([next, FIRST]);
     expect(result.current.selectedCandidate).toEqual(next);
     expect(result.current.selectedRouteSegment).toBeNull();
+  });
+
+  it("並べ替えていても、新しい結果はおすすめの順へ戻す", () => {
+    const rendered = renderResults();
+    generated(rendered);
+    act(() => rendered.result.current.setSort("distance"));
+
+    act(() => rendered.result.current.replaceWithGenerated([SECOND, FIRST], 31));
+
+    expect(rendered.result.current.sort).toBe("recommended");
+    expect(rendered.result.current.entries.map((entry) => entry.route.id)).toEqual(["r2", "r1"]);
   });
 });
 
@@ -141,7 +154,7 @@ describe("選ぶ", () => {
     generated(rendered);
     pressSegment(rendered);
 
-    act(() => rendered.result.current.selectReused("r2"));
+    act(() => rendered.result.current.selectReused(SECOND));
 
     const { result } = rendered;
     expect(result.current.selectedCandidate).toEqual(SECOND);

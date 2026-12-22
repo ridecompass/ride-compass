@@ -28,6 +28,8 @@
   --shadow-float: 0 1px 4px rgba(0, 0, 0, 0.3);
   /* 地図の下の板の上の縁の影（板を地図から浮かせる）。 */
   --shadow-sheet: 0 -2px 16px rgba(0, 0, 0, 0.3);
+  /* 上に重ねる窓の影。地図の上の部品（--shadow-float）より強くし、窓が部品より前にあることを影でも見せる。 */
+  --shadow-window: 0 6px 20px rgba(0, 0, 0, 0.35);
 
   /* 文字の役割と大きさ。アプリの文字の大きさはこの段だけで持ち、幅で詰めない（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
    * Tailwindの既定の段は消し、画面は`text-caption`等の役割の名前で選ぶ。名前は lib/cn.ts の THEME_TEXT にも書く（tailwind-merge が
@@ -66,7 +68,10 @@
   --color-accent: var(--color-accent);
   --color-accent-bg: var(--color-accent-bg);
   --color-accent-soft: var(--color-accent-soft);
-  --color-best-soft: var(--color-best-soft);
+  --color-mark-recommended: var(--color-mark-recommended);
+  --color-mark-fastest: var(--color-mark-fastest);
+  --color-mark-lightest: var(--color-mark-lightest);
+  --color-mark-distance: var(--color-mark-distance);
   --color-surface-hover: var(--color-surface-hover);
   --color-muted: var(--color-muted);
   --color-muted-strong: var(--color-muted-strong);
@@ -82,6 +87,8 @@
   --color-notice: var(--color-notice);
   --color-notice-border: var(--color-notice-border);
   --color-notice-edge: var(--color-notice-edge);
+  --color-window: var(--color-window);
+  --color-window-border: var(--color-window-border);
 }
 :root {
   --background: #ffffff;
@@ -100,8 +107,11 @@
   --color-accent-bg: #eff6ff;
   /* 選択中の行の面（不透明な--color-accent-bgと違い、下の面へ重ねて使う）。 */
   --color-accent-soft: rgba(37, 99, 235, 0.12);
-  /* 候補どうしで比べて、いちばん良い値の下敷き（候補のカード）。 */
-  --color-best-soft: rgba(22, 163, 74, 0.16);
+  /* 候補のカードの上の縁の印（おすすめは塗った丸の地、ほかは白地の丸の図標）。印どうしを色でも見分ける。 */
+  --color-mark-recommended: #16a34a;
+  --color-mark-fastest: #d97706;
+  --color-mark-lightest: #0d9488;
+  --color-mark-distance: #7c3aed;
   /* ホバー中の面。地の色に依存せず「少し沈む」を表す。 */
   --color-surface-hover: rgba(0, 0, 0, 0.05);
   --color-muted: #666666;
@@ -122,6 +132,10 @@
   --color-notice: #eff6ff;
   --color-notice-border: #bfdbfe;
   --color-notice-edge: #2563eb;
+  /* 窓の層（確認の窓・結果を知らせる窓・浮いた板）の面と枠。部品の面（--color-surface）から一段ずらし（暗い画面では一段明るく）、
+   * 知らせの色は使わない（窓は操作する場所で、読むだけの知らせと見分ける）。 */
+  --color-window: #f1f3f5;
+  --color-window-border: #9ca3af;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -187,7 +201,10 @@
     --color-warning-strong: #fbbf24;
     --color-warning-soft: rgba(251, 191, 36, 0.18);
     --color-accent-soft: rgba(96, 165, 250, 0.18);
-    --color-best-soft: rgba(74, 222, 128, 0.2);
+    --color-mark-recommended: #16a34a;
+    --color-mark-fastest: #fbbf24;
+    --color-mark-lightest: #2dd4bf;
+    --color-mark-distance: #a78bfa;
     --color-danger-muted: #4a1d1d;
     /* 暗い面の上では「沈む」ではなく「浮く」方向でホバーを表す。 */
     --color-surface-hover: rgba(255, 255, 255, 0.07);
@@ -200,6 +217,8 @@
     --color-notice: #16233d;
     --color-notice-border: #1e3a8a;
     --color-notice-edge: #60a5fa;
+    --color-window: #38383e;
+    --color-window-border: #5a5a62;
   }
 }
 
