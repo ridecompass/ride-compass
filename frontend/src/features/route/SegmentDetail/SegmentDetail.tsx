@@ -21,6 +21,7 @@ import { cn } from "@/lib/cn";
 import { costLensColorOf, LENS_SECONDS_UNIT } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
 import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
+import { pendingCatalogLabel } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
@@ -228,7 +229,10 @@ function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: bool
 /** 区間の負荷を、地図のルートの線と同じ1kmあたりの値と段の色で、大きい順に並べる。一番下の段の種類は、道を選ぶ判断を変えないので省く。 */
 function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; mapTheme: MapTheme }) {
   const t = useTranslations("route.segment");
-  const { axes, axisColors } = useCostAxisCatalog();
+  const catalog = useCostAxisCatalog();
+  const { axes, axisColors } = catalog;
+  // 軸の段が届くまでは、負荷が目立つかを言えない。
+  if (!catalog.loaded) return <p className="text-muted">{pendingCatalogLabel(catalog)}</p>;
   const rows = axes
     .map((axis) => ({ axis, value: segment.lens_seconds_per_km?.[axis.axisId] ?? 0 }))
     .filter(({ axis, value }) => lensLevel(axis.lens.thresholds, value) > 0)

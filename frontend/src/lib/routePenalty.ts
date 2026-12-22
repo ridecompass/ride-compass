@@ -16,8 +16,8 @@ export interface PenaltyCatalog {
   failed: boolean;
 }
 
-/** 一覧が届いていない間に、行の名前の代わりに出す語（取れない間は「取得できません」、届くまでは「読み込み中」）。 */
-function pendingCatalogLabel(catalog: { readonly failed: boolean }): string {
+/** 一覧が届いていない間に、名前や値の代わりに出す語（取れない間は「取得できません」、届くまでは「読み込み中」）。 */
+export function pendingCatalogLabel(catalog: { readonly failed: boolean }): string {
   return translate(catalog.failed ? "common.costAxisCatalog.failed" : "common.costAxisCatalog.loading");
 }
 
