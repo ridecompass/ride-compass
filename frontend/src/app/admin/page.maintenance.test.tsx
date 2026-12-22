@@ -60,7 +60,7 @@ describe("AdminPage データ保守 本番DBの状態", () => {
     const user = userEvent.setup();
     render(<AdminPage />);
     await user.click(screen.getByRole("tab", { name: translate("admin.tabs.maintenance") }));
-    const card = screen.getByText(translate("admin.dbStatus.title")).closest<HTMLElement>("[class*='flex-col']")!;
+    const card = screen.getByRole("region", { name: translate("admin.dbStatus.title") });
     await user.click(within(card).getByRole("button", { name: translate("admin.report.run") }));
 
     expect(await within(card).findByText("osm")).toBeInTheDocument();

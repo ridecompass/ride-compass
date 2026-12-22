@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/Button/Button";
 import { explanation, renderScreen } from "@/testing/usageGuide";
 import UsageGuide from "./UsageGuide";
+import { USAGE_GUIDE_ATTRIBUTE } from "@/components/ui/usageMarks";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -88,7 +89,7 @@ describe("UsageGuide 終える・説明を閉じる", () => {
 
   it("説明の✕を押すと、説明と枠だけを閉じ、続けて別の部品の説明を出せる", async () => {
     const { onEnd, onGenerate } = renderScreen();
-    const frame = () => document.querySelector<HTMLElement>('div[aria-hidden="true"][style]');
+    const frame = () => document.querySelector<HTMLElement>(`[${USAGE_GUIDE_ATTRIBUTE}="frame"]`);
     await userEvent.click(screen.getByRole("button", { name: "地図の色分け" }));
     expect(frame()).not.toBeNull();
 

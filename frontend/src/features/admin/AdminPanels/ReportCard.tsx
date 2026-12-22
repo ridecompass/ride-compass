@@ -45,7 +45,7 @@ export function ReportCard<T extends { computed_at: string }>({
   const fetchReport = useMutation({ mutationFn: load, onSuccess: setReport }, getQueryClient());
 
   return (
-    <Card className="flex flex-col gap-2">
+    <Card className="flex flex-col gap-2" role="region" aria-label={title}>
       <div className="flex items-center gap-1">
         <span className={textVariants({ variant: "heading" })}>{title}</span>
         <InfoPopover triggerAriaLabel={t("infoLabel", { name: title })}>{info}</InfoPopover>

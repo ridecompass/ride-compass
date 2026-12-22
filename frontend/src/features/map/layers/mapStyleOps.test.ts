@@ -148,8 +148,9 @@ describe("基礎地図の道の線", () => {
       "bridge_secondary_tertiary_casing+bridge_trunk_primary_casing+bridge_motorway_casing",
       "bridge_trunk_primary+bridge_motorway",
     ]);
-    // まとめて減った9層と、足した階段の層1つ。
-    expect(order()).toHaveLength(LIBERTY_ROAD_LAYERS.length - 9 + 1);
+    // まとめた層も含め、元の道の層はどれも1回ずつ残る（消えも重なりもしない）。
+    const kept = order().flatMap((id) => id.split("+"));
+    expect(LIBERTY_ROAD_LAYERS.filter(({ id }) => kept.filter((part) => part === id).length !== 1)).toEqual([]);
     const color = createPropertyExpression(
       screen.layerPaint("tunnel_motorway_link_casing+tunnel_service_track_casing")?.["line-color"],
       "line-color",

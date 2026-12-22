@@ -81,7 +81,7 @@ describe("候補の上の知らせ", () => {
   it("乗り換えで作った経路と同じ道だったので選んだ候補は、一覧の名前で知らせ、そのカードを一覧の横の見える範囲へ送る", () => {
     // 一覧は幅300pxで、選んだ2枚目のカードは右へ100pxはみ出している。
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      if (this.tagName === "UL") return new DOMRect(0, 0, 300, 44);
+      if (this.getAttribute("aria-label") === LIST) return new DOMRect(0, 0, 300, 44);
       if (this.getAttribute("aria-pressed") === "true") return new DOMRect(322, 0, 78, 44);
       return new DOMRect(0, 0, 0, 0);
     });
