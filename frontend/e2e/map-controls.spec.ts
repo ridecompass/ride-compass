@@ -70,6 +70,8 @@ test("スマホ: 走行モードの間も、地図の右の列のボタンはほ
   await openMobileApp(page);
   await page.getByRole("button", { name: RIDE_MODE }).click();
   await expect(page.getByRole("button", { name: new RegExp(`^${RIDE_ZOOM}`) })).toBeVisible();
+  // 向きのボタンは、位置が届いて追い始めるまで別の名前なので、追い始めてから測る。
+  await expect(page.getByRole("button", { name: HEADING_UP, exact: true })).toBeVisible();
   await expectColumnSound(page, [HEADING_UP, RIDE_MODE]);
 });
 
