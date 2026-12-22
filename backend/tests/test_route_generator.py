@@ -262,7 +262,8 @@ async def test_loops_without_turnarounds_say_how_far_out_was_searched(caplog):
         # 片道が数十kmになる距離にする（数kmでは、小数1桁へ丸めると m から km への換算の誤りが消える）。
         assert (result := await generator.generate_loops(ORIGIN, 200.0, 30.0, DEFAULT_MAX_ROUTES, START, NO_POINTS)).candidates == []
 
-    assert result.no_candidates_reason == f"出発地から片道94.4〜104.5kmで到達できる折返し地点が見つかりませんでした。{RETRY}"
+    # 範囲は、中継点を選ぶ段が実際に探した、伸ばした目標（200km × `search.relay_selection_stretch`）のリング。
+    assert result.no_candidates_reason == f"出発地から片道100.0〜109.1kmで到達できる折返し地点が見つかりませんでした。{RETRY}"
     assert _warned(caplog)
 
 

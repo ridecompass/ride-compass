@@ -75,7 +75,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）の1つ
 段ごとに4倍になる。1つ目を出し切ったあとは2つ目だけを倍にする。前の段で組み立てた組は作り直さない。増やした段で2つの形の最安の
 1kmあたりの費用が下がらなければ（または組を出し切ったら）止める。
 
-**中継点の前後の探し直し（`RoadGraphEngine.shortcut_relays`）は周回を縮めるので、中継点は目標を較正値`search.relay_selection_stretch`の
+**中継点の前後の探し直し（`RoadGraphEngine.shortcut_relays`）は周回を多くは縮めるので、中継点は目標を較正値`search.relay_selection_stretch`の
 倍だけ伸ばして選ぶ**（リングも2つの形の帯も伸ばした目標から作る）。組み立ての段では目標の下限を割ったものだけを落とし、上限は
 探し直したあとで見る。探し直しは時間がかかるので、残りうる周回にだけ当てる。
 

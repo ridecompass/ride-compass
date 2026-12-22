@@ -926,7 +926,7 @@ class RoadGraphEngine:
         道と経路の終わりの外へは出さない）の間を窓とし、窓の外の区間に走った道を避ける罰を置いて、窓の始まりの区間のレグで
         探し直す。窓の両端が同じ交差点なら、窓の道を切り落とす。探した道の終わりから窓の先の区間へ曲がれなければ置き換えない。
         置き換えた継ぎ目にも輪が出うるので、窓の両端を新しい中継点として、中継点から`search.relay_shortcut_depth`段まで
-        繰り返す。置き換えた道は短くなるので、距離は置き換えたあとの長さで見る。
+        繰り返す。置き換えた道は多くは短くなるが長くもなりうるので、距離は置き換えたあとの長さで見る。
         """
         started = start_timer()
         shortened = await run_step(_shortcut_relays, context, fixed, turnaround.data, loop)

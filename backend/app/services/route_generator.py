@@ -234,21 +234,19 @@ class _DistanceFinish:
         数を`PAIR_START_COUNTS`から段ごとに増やして（`next_pair_counts`）組み立て、増やした段で2つの形の最安の1kmあたりの
         費用が下がらなければ止める。
 
-        中継点の前後の探し直し（`RoadGraphEngine.shortcut_relays`）は周回を縮めるので、中継点は目標を伸ばして選び、組み立ての
+        中継点の前後の探し直し（`RoadGraphEngine.shortcut_relays`）は周回を多くは縮めるので、中継点は目標を伸ばして選び、組み立ての
         段では目標の下限を割ったものだけを落とす。探し直しは時間がかかるので、残りうる周回にだけ当てる——最後に両方の合格を、
         探し直す前の1kmあたりの費用の安い順に1つの列にし、中継点ごとに組み立てを探し直して目標±許容に入る最安のものを、
         似ていなければ採り、`max_routes`件で止める。止める条件と並びは、探し直す前の費用で決める。"""
         pool_size = turnaround_pool_size(self.max_routes)
         select_started = start_timer()
-        found = await engine.select_loop_turnarounds(
-            context, fixed, self.distance_km * engine.settings.tuning.value("search.relay_selection_stretch"),
-            self.distance_tolerance_km, pool_size,
-        )
+        selection_km = self.distance_km * engine.settings.tuning.value("search.relay_selection_stretch")
+        found = await engine.select_loop_turnarounds(context, fixed, selection_km, self.distance_tolerance_km, pool_size)
         select_ms = elapsed_ms(select_started)
         if not found.singles and found.pairs is None:
             ring_m = None
             if not self.points.waypoints and fixed.closes:
-                ring_m = turnaround_ring_m(self.distance_km, self.distance_tolerance_km, engine.settings.tuning)
+                ring_m = turnaround_ring_m(selection_km, self.distance_tolerance_km, engine.settings.tuning)
             return _Selection.empty(
                 no_turnaround_reason(self.distance_km, ring_m),
                 f"turnarounds=0 {_pool_note(0, pool_size)} select_ms={select_ms}",
