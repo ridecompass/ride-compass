@@ -489,13 +489,14 @@ class _CrestRoad:
                     key=height.__getitem__, default=None)
         return cls(r, [a for a, _ in known], z, crest, crest or height.index(max(height)) or len(z) - 1)
 
-    def slopes(self, new: float, far: float | None) -> tuple[float, float]:
-        """端を`new`にする前の一番急な勾配と、したあとの引き直す所の勾配。向こうの端も`far`に置き換わるなら、両方の引き直しが
-        重なって1本の直線になる場合も見る。"""
+    def slopes(self, new: float, far: float | None, far_ramp_m: float) -> tuple[float, float]:
+        """端を`new`にする前の一番急な勾配と、したあとの引き直す所の勾配。向こうの端も`far`に置き換わり、そこからの引き直し
+        （`far_ramp_m`）と重なる道は、両端の間の1本の直線になる。"""
         before = max(abs(z1 - z0) / (a1 - a0) for a0, a1, z0, z1 in
                      zip(self.along_m, self.along_m[1:], self.elevation_m, self.elevation_m[1:]))
-        after = abs(self.elevation_m[self.ramp] - new) / self.along_m[self.ramp]
-        return before, after if far is None else max(after, abs(far - new) / self.row["len"])
+        if far is not None and self.row["len"] <= self.along_m[self.ramp] + far_ramp_m:
+            return before, abs(far - new) / self.row["len"]
+        return before, abs(self.elevation_m[self.ramp] - new) / self.along_m[self.ramp]
 
 
 def _structure_spans(node: int, steps: dict[int, list[asyncpg.Record]]) -> list[tuple[int, float, float]]:
@@ -531,11 +532,16 @@ async def _raise_ends_to_crests(conn: asyncpg.Connection, fix: _StructureFix, pr
     for r in await conn.fetch(_CREST_STRUCTURES):
         steps[r["node_id"]].append(r)
     spans = {node: _structure_spans(node, steps) for node in raised}
+    ramps = {(node, road.row["osm_way_id"], road.row["segment_index"]): road.along_m[road.ramp]
+             for node in raised for road in roads[node]}
 
     def steepens(node: int) -> bool:
         observed, new = roads[node][0].elevation_m[0], raised[node]
         slopes = [(abs(elev - observed) / length, abs(raised.get(far, elev) - new) / length) for far, elev, length in spans[node]]
-        slopes += [road.slopes(new, raised.get(road.row["adj"], road.row["adj_fix"])) for road in roads[node]]
+        for road in roads[node]:
+            far = road.row["adj"]
+            slopes.append(road.slopes(new, raised[far], ramps[far, road.row["osm_way_id"], road.row["segment_index"]])
+                          if far in raised else road.slopes(new, road.row["adj_fix"], fix.ground_search_m))
         return any(after > max(before, fix.slope_floor) + 1e-9 for before, after in slopes)
 
     while rejected := [node for node in raised if steepens(node)]:
