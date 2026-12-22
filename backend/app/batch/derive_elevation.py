@@ -530,7 +530,8 @@ async def _raise_bridge_ends(conn: asyncpg.Connection, fix: _StructureFix, profi
         steps[r["node_id"]].append(r)
     replaced = {r["node_id"]: r["elev"] for r in await conn.fetch("SELECT node_id, elev FROM _node_fix")}
     raised, ramps, rejected = BridgeEnds(roads=roads, arriving_rad=arriving, spans=functools.cache(lambda node: _structure_spans(node, steps)),
-                                         structure_nodes=frozenset(steps), replaced=replaced, ramp_m=fix.ground_search_m).raise_ends()
+                                         structure_nodes=frozenset(steps), replaced=replaced, ramp_m=fix.ground_search_m,
+                                         tolerance_m=profile_tolerance_m).raise_ends()
     await conn.execute("DELETE FROM _node_fix WHERE node_id = ANY($1::bigint[])", list(raised))
     await conn.execute("INSERT INTO _node_fix (node_id, elev) SELECT * FROM unnest($1::bigint[], $2::float8[])",
                        list(raised), list(raised.values()))

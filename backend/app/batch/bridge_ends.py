@@ -76,11 +76,14 @@ class Span:
 Ramps = dict[tuple[tuple[int, int], bool], tuple[float, float]]
 
 
-def step_end(along_m: NDArray[np.float64], elevation_m: NDArray[np.float64]) -> StepEnd | None:
-    """端（先頭の点）から外へ読んだ断面の、段差の終わり。端が段差の下に無い・決められないなら None。"""
-    reach = int(min(along_m[-1], PROFILE_REACH_M))
-    z = np.interp(np.arange(reach + 1), along_m, elevation_m)
+def step_end(along_m: NDArray[np.float64], elevation_m: NDArray[np.float64], *, to_structure: bool = False) -> StepEnd | None:
+    """端（先頭の点）から外へ読んだ断面の、段差の終わり。端が段差の下に無い・決められないなら None。
+
+    `to_structure`は断面が次の構造物で終わるか。そこにも段差がありうるので、その手前`STEP_REACH_M`は道の勾配に数えない。"""
+    z = np.interp(np.arange(int(min(along_m[-1], PROFILE_REACH_M)) + 1), along_m, elevation_m)
+    reach = min(int(along_m[-1]) - STEP_REACH_M, PROFILE_REACH_M) if to_structure else len(z) - 1
     if reach >= STEP_REACH_M + WINDOW_M:
+        z = z[:reach + 1]
         rise = z[WINDOW_M:] - z[:-WINDOW_M]
         end = int(np.argmax(rise <= max(rise[STEP_REACH_M:].max(), 0.0) + 1e-9))
         beyond = min(end + STEP_REACH_M, reach)
@@ -110,9 +113,11 @@ class BridgeEnds:
     spans: Callable[[int], list[Span]]
     #: 構造物に接する頂点。道なりにたどるのはここまで。
     structure_nodes: frozenset[int]
-    #: ほかの手順が既に置き換えた頂点の標高と、その頂点から区間を引き直す道のり。
+    #: ほかの手順が既に置き換えた頂点の標高と、引き直しを決めない区間を頂点から引き直す道のり。
     replaced: Mapping[int, float]
     ramp_m: float
+    #: 標高の揺れとみなす高さ（m）。端が段差の終わりよりこれを越えて低くなければ直さない。
+    tolerance_m: float
 
     def _path(self, first: GroundRoad) -> list[tuple[float, GroundRoad]]:
         """`first`から道なりにまっすぐ続く区間と、その始まりまでの道のり。"""
@@ -134,12 +139,13 @@ class BridgeEnds:
             elevation.append(road.elevation_m)
             if along[-1][-1] < start + road.length_m - 1e-6:
                 break
-        return step_end(np.concatenate(along), np.concatenate(elevation))
+        return step_end(np.concatenate(along), np.concatenate(elevation), to_structure=path[-1][1].far in self.structure_nodes)
 
-    def _ramp(self, road: GroundRoad) -> tuple[float, float]:
-        """直した頂点から出る、段差の終わりを決めた道でない区間の引き直し。"""
-        found = self._step_end(self._path(road))
-        reach = min(found.along_m if found else self.ramp_m, road.length_m)
+    def _ramp(self, road: GroundRoad) -> tuple[float, float] | None:
+        """直した頂点から出る、段差の終わりを決めた道でない区間の引き直し。その区間に段差が無ければ None。"""
+        if not (found := self._step_end(self._path(road))):
+            return None
+        reach = min(found.along_m, road.length_m)
         return reach, road.at(reach)
 
     def raise_ends(self) -> tuple[dict[int, float], Ramps, int]:
@@ -152,10 +158,11 @@ class BridgeEnds:
             ahead = [chosen for heading in headings if (chosen := _straightest(self.roads.get(node, []), heading))]
             if ahead:
                 path = self._path(max(ahead, key=lambda c: (c[0], c[1].edge))[1])
-                if found := self._step_end(path):
+                found = self._step_end(path)
+                if found and found.at(0) - path[0][1].elevation_m[0] > self.tolerance_m:
                     ends[node] = found, path
         considered = len(ends)
-        side: Ramps = {}
+        side: dict[tuple[tuple[int, int], bool], tuple[float, float] | None] = {}
         while True:
             raised: dict[int, float] = {}
             ramps: Ramps = {}
@@ -165,16 +172,25 @@ class BridgeEnds:
                 for start, road in path:
                     if start >= end.along_m:
                         break
-                    if start == 0 or end.at(start) > road.elevation_m[0]:
-                        raised[road.node] = max(raised.get(road.node, -math.inf), end.at(start))
-                        touched[node].append(road.node)
+                    if (value := end.at(start)) <= road.elevation_m[0]:
+                        continue
+                    touched[node].append(road.node)
                     reach = min(end.along_m - start, road.length_m)
-                    ramps[road.edge, road.from_start] = reach, end.at(start + reach)
+                    ramp = reach, end.at(start + reach)
+                    if value > raised.get(road.node, -math.inf):
+                        raised[road.node] = value
+                        ramps[road.edge, road.from_start] = ramp
+                    else:
+                        ramps.setdefault((road.edge, road.from_start), ramp)
             for node in raised:
                 for road in self.roads[node]:
                     key = road.edge, road.from_start
-                    if key not in ramps:
-                        ramps[key] = side[key] = side.get(key) or self._ramp(road)
+                    if key in ramps:
+                        continue
+                    if key not in side:
+                        side[key] = self._ramp(road)
+                    if ramp_beside := side[key]:
+                        ramps[key] = ramp_beside
             steeper = [node for node, nodes in touched.items() if self._steepens(nodes, raised, ramps)]
             if not steeper:
                 return raised, ramps, considered - len(ends)
@@ -190,7 +206,8 @@ class BridgeEnds:
                 after = max(after, abs(raised.get(span.far, span.elevation_m) - new) / span.length_m)
             for road in self.roads[node]:
                 before = max(before, road.steepest)
-                reach, top = ramps[road.edge, road.from_start]
+                whole = min(self.ramp_m, road.length_m)
+                reach, top = ramps.get((road.edge, road.from_start), (whole, road.at(whole)))
                 far_new = raised.get(road.far, self.replaced.get(road.far))
                 far_reach = ramps.get((road.edge, not road.from_start), (self.ramp_m, 0.0))[0]
                 after = max(after, abs(far_new - new) / road.length_m if far_new is not None and road.length_m <= reach + far_reach
