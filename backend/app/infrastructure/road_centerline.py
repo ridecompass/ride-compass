@@ -6,6 +6,7 @@
 import gzip
 import itertools
 import json
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,8 @@ from app.domain.gsi_tiles import ROAD_CENTERLINE_PRODUCT, ROAD_CENTERLINE_STATES
 from app.domain.region import WEB_MERCATOR_HALF_M, tile_position
 from app.infrastructure import data_paths
 from app.infrastructure.data_paths import FETCH_PART_SUFFIX
+
+logger = logging.getLogger("ridecompass.road_centerline")
 
 TILE_ROOT = data_paths.DATA_DIR / "gsi_road"
 
@@ -46,10 +49,15 @@ def write_tile(x: int, y: int, content: bytes) -> None:
 
 def _segments(x: int, y: int) -> NDArray[np.float64]:
     """タイルの線を1本ずつの線分にした、両端の経度・緯度と、`ROAD_CENTERLINE_STATES`の番号（ほかの状態は-1）の行。置き場に無い
-    タイルは0行。"""
+    タイルと、JSON として読めないタイル（配信元の本文に、JSON の数でない「30.」が混じることがある）は0行。"""
     path = _tile_path(x, y)
     rows = []
-    for feature in json.loads(gzip.decompress(path.read_bytes()))["features"] if path.exists() else ():
+    try:
+        features = json.loads(gzip.decompress(path.read_bytes()))["features"] if path.exists() else []
+    except json.JSONDecodeError as error:
+        logger.warning("道路中心線のタイル %d/%d が JSON として読めないので使わない: %s", x, y, error)
+        features = []
+    for feature in features:
         geometry, state = feature["geometry"], feature["properties"]["state"]
         number = ROAD_CENTERLINE_STATES.index(state) if state in ROAD_CENTERLINE_STATES else -1
         for line in [geometry["coordinates"]] if geometry["type"] == "LineString" else geometry["coordinates"]:

@@ -35,7 +35,7 @@ import pytest_asyncio
 from app.batch import derive_topology
 from app.batch.derive_elevation import CHUNK_POINTS
 from app.domain.gsi_tiles import ROAD_CENTERLINE_ZOOM
-from app.domain.region import tile_bounds_lonlat, tiles_covering_bbox
+from app.domain.region import tile_bounds_lonlat, tile_position, tiles_covering_bbox
 from app.infrastructure import dem_tile_store, road_centerline
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from tests.conftest import empty_ingested_tables
@@ -261,6 +261,20 @@ async def test_the_ground_a_structure_does_not_run_on_makes_no_slope(elevation_c
 
     heights = [z for r in await elevation_conn.fetch("SELECT elevation_profile_m AS z FROM edge_elevation") for z in r["z"]]
     assert (len(heights) >= 12, max(heights) - min(heights) < 0.01) == (True, flat)
+
+
+async def test_a_centerline_tile_that_is_not_json_is_not_used(road_centerline_root):
+    """配信元の本文が JSON として読めないタイル（数でない「30.」が混じる）では、道は橋の上と読まれない。"""
+    lon, lat = _pixel_center(GORGE_ROW, SIZE + 110)
+    x, y = (int(position) for position in tile_position(lon, lat, ROAD_CENTERLINE_ZOOM))
+    line = {"type": "LineString", "coordinates": [_pixel_center(GORGE_ROW, SIZE + c) for c in (104, 116)]}
+    body = json.dumps({"features": [{"properties": {"Width": 30.0, "state": "橋・高架"}, "geometry": line}]})
+
+    def read(content):
+        road_centerline.write_tile(x, y, content.encode())
+        return road_centerline.road_states(np.array([lon]), np.array([lat]), np.array([[1.0, 0.0]])).tolist()
+
+    assert (read(body), read(body.replace("30.0", "30."))) == ([0], [-1])
 
 
 async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leading_outside(elevation_conn):
