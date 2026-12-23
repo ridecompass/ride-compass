@@ -36,12 +36,6 @@ def kmh_to_ms(speed_kmh: float) -> float:
     return speed_kmh / _KMH_PER_MS
 
 
-def measured_detour_ratio_or_default(measured: float) -> float:
-    """その生成の木で測った迂回率`measured`。測れなかった（NaN）なら`ROUTE_DETOUR_RATIO`。
-    前の生成で測った値を使わない——使うと、同じ要求でも前に何を作ったかで通る時刻の見込みが変わり、結果が変わる。"""
-    return measured if math.isfinite(measured) else ROUTE_DETOUR_RATIO
-
-
 def _wind_component_formulas(
     wind_speed_ms: FormulaNode, wind_direction_deg: FormulaNode, travel_bearing_deg: FormulaNode
 ) -> tuple[FormulaNode, FormulaNode]:
@@ -188,12 +182,6 @@ def straight_line_hours(origin: Coordinates, destination: Coordinates, speed_kmh
     """起点から目的地までの見込み所要時間（h）。直線距離に迂回率を掛けた道なり距離を巡航速度で走るとみなす
     （`estimate_passage_hours`と同じ模型）。"""
     return cruise_hours(detour_ratio * haversine_distance_km(origin, destination), speed_kmh)
-
-
-def reached_or_estimated_hours(reached_hours: np.ndarray, estimated_hours: np.ndarray) -> np.ndarray:
-    """区間ごとの通過時刻: 前向きの探索が届いた区間は実際の到達時刻`reached_hours`、届かない（有限でない）
-    区間だけ直線距離からの推定`estimated_hours`。"""
-    return np.where(np.isfinite(reached_hours), reached_hours, estimated_hours)
 
 
 class LensTimeFrame(TimeFrame):

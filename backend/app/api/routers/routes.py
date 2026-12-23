@@ -115,7 +115,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
 
     @model_validator(mode="after")
     def _resolve_target(self) -> "RouteGenerateRequest":
-        # 仕上げの戦略（距離あり・距離なし）を選ぶのはここだけで、距離の有無だけで選ぶ。
+        # 長さの指定がある生成か無い生成かを選ぶのはここだけで、距離の有無だけで選ぶ。
         fixed = FixedPoints(waypoints=self.waypoints or [], destination=self.destination)
         points = fixed.placed
         if points:

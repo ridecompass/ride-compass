@@ -10,7 +10,7 @@
   費用にも内訳にも入らない。つまみは代償の全体に掛ける利用者の強さ。α・βは標準の人の好みの交換比（定義）、γは体力の
   重みの曲がり方で、どれも全部の軸に共通なので較正値。避け方の倍率（`domain/road_avoidance.py: level_multipliers`）は
   所要時間にだけ掛け、代償には掛けない。代償の項はどれも0以上で、費用が所要時間を下回るのは、避け方の倍率が1より小さい
-  「好む」の区間だけ（探索の見込みはその倍率で緩める、`domain/route_search.py: heuristic_seconds`）。
+  「好む」の区間だけ（探索の見込みはその倍率で緩める、`domain/route_search.py: heuristic_seconds_per_m`）。
 """
 
 from collections.abc import Callable, Mapping
@@ -122,7 +122,7 @@ class LedgerCosts:
         うち通る道筋で決まる分で、軸と別の行を持たない。その軸が無効なら空。"""
         return {} if self._kickoff_axis_id is None else {self._kickoff_axis_id: kickoffs * self._kickoff_seconds}
 
-    def bin_seconds(self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray,
+    def edge_seconds(self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray,
                     temperature_c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """風の成分と気温で走ったときの、区間ごとの`(走行時間, 代償の秒)`（体力の重みは式の`γ`で掛ける）。"""
         ride = model.ride(headwind_ms, crosswind_ms, temperature_c, self._weight_exponent)

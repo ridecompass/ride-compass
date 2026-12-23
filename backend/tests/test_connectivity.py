@@ -63,9 +63,9 @@ def _connected(pairs: set[frozenset[int]], a: int, b: int) -> bool:
 @example((7, [(a, b, True) for x, y in [(0, 1), (1, 2), (2, 3), (3, 0), (3, 4), (4, 5), (5, 6), (6, 4)]
               for a, b in [(x, y), (y, x)]], [0]))
 def test_turnarounds_are_the_nodes_whose_round_trip_retraces_no_more_than_the_terminals_must(graph):
-    """折返し点にしてよいNodeは、どの橋（除くと向きを除いた網が分かれる区間）で分けても、起点・終点・一番大きな輪の
+    """途中の点にしてよいNodeは、どの橋（除くと向きを除いた網が分かれる区間）で分けても、起点・終点・一番大きな輪の
     集まりのどれかと同じ側に残るNode。外れると、行き止まりの奥で折り返して来た道を戻る周回が候補に混ざるか、起点が
-    袋小路の中にあるときに折返し点が無くなって周回が出ない。比べる相手は、橋を1本ずつ除いてつながりを調べ直す素朴な
+    袋小路の中にあるときに途中の点が無くなって周回が出ない。比べる相手は、橋を1本ずつ除いてつながりを調べ直す素朴な
     計算（一番大きな塊が並べば、どれか1つ）。"""
     node_count, edges, terminal_picks = graph
     lazy = search_graph.build_lazy_road_graph(

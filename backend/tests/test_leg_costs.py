@@ -1,8 +1,7 @@
 """`domain/leg_costs.py`——探索範囲の材料の表・費用の軸の定義・0次フィルタ・風から、レグ（時刻・向き）ごとに区間の所要時間と
 探索のコスト、区間の表示が読む値を合成する`LegCostComposer`。
 
-入口は`LegCostComposer`（`compose`・`values_at_rows`・`missing_travel_data_share`・`to_full_row_order`・
-`lazy_rows`）。材料の表は架空の材料で組む。
+入口は`LegCostComposer`（`compose`・`values_at_rows`・`missing_travel_data_share`・`lazy_rows`）。材料の表は架空の材料で組む。
 
 ここで見ないもの:
 - 勾配・風・路面から速度を解く走行モデルそのもの → `test_cycling_speed.py`
@@ -26,11 +25,14 @@ from app.domain.cost_axes import CostAxisDefinitions
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerParameters
 from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues
+from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import MaterialFills
 from app.domain.map_marks import RideBandRows, ride_band_cost_multiplier
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
+from app.domain.route import Coordinates
+from app.domain.wind import ROUTE_DETOUR_RATIO
 from app.domain.wind_height import WindHeights
 from tests.weather_forecast import weather_forecast
 from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
@@ -82,6 +84,9 @@ def _matrix(n: int, *, distance=1000.0, gradient=0.0, bearing=NORTH, surface="pa
     )
 
 
+#: レグの基準点（既定の材料の表の区間の中点）と、規制の無いレグに渡す時間帯。
+START_POINT = Coordinates(latitude=35.0, longitude=139.0)
+NO_HOURS = (0.0, 0.0)
 #: 無風の予報（格子点1つ・2時刻）。
 CALM_SERIES = weather_forecast(START, [0.0, 0.0])
 
@@ -102,15 +107,20 @@ def _composer(matrix: SearchMaterials, *, levels: list[AvoidanceLevel] | None = 
     )
 
 
+def _leg(composer: LegCostComposer) -> LegCostArrays:
+    """出発の時刻に、どの区間もそこにある基準点から出るレグ。"""
+    return composer.compose("leg", START_POINT, 0.0, +1, NO_HOURS)
+
+
 def _snapshot(matrix, **kwargs):
-    return _composer(matrix, **kwargs).compose("leg", 0.0, +1)
+    return _leg(_composer(matrix, **kwargs))
 
 
 def _shown(matrix, **kwargs) -> tuple[LegCostArrays, LegValues]:
-    """`_snapshot`のレグと、その全区間の表示の値（区間の表示と同じく、レグのビンの時刻で合成し直したもの）。"""
+    """`_snapshot`のレグと、その全区間の表示の値（区間の表示と同じく、レグと同じ時刻で合成し直したもの）。"""
     composer = _composer(matrix, **kwargs)
-    leg = composer.compose("leg", 0.0, +1)
-    return leg, composer.values_at_rows(np.arange(len(matrix.distance_m)), leg.bin_times[0], None)
+    leg = _leg(composer)
+    return leg, composer.values_at_rows(np.arange(len(matrix.distance_m)), leg)
 
 
 # --- 所要時間 -------------------------------------------------------------
@@ -201,96 +211,36 @@ def test_the_ride_band_multiplier_scales_the_whole_cost_but_not_the_travel_time(
 
 
 def test_the_search_order_holds_only_the_segments_on_the_search_graph():
-    """同じ2点を結ぶ区間が2本あると、探索のグラフには1本しか載らない（載らない区間は-1・NaN）。"""
+    """同じ2点を結ぶ区間が2本あると、探索のグラフには1本しか載らない（載らない区間は-1）。"""
     matrix = _matrix(3, distance=[1000.0, 2000.0, 3000.0])
     composer = _composer(matrix, lazy=[2, 0])
     full = _snapshot(matrix).travel_seconds_lazy
 
-    leg = composer.compose("leg", 0.0, +1)
+    leg = _leg(composer)
 
     assert leg.travel_seconds_lazy.tolist() == full[[2, 0]].tolist()
     assert composer.lazy_rows(np.arange(3)).tolist() == [1, -1, 0]
-    restored = composer.to_full_row_order(leg.travel_seconds_lazy)
-    assert restored[[0, 2]].tolist() == full[[0, 2]].tolist()
-    assert np.isnan(restored[1])
 
 
-# --- 時刻ビン -----------------------------------------------------------------
+# --- 区間を通る時刻 -----------------------------------------------------------
 
-@pytest.mark.parametrize(
-    ("offset", "direction", "duration_hours", "bin_starts"),
-    [
-        (1.0, +1, None, (1.0,)),  # 見込み時間が無ければ、レグ全体を開始時刻で1本
-        (1.0, +1, 0.0, (1.0,)),
-        (1.0, +1, 2.5, (1.0, 2.0, 3.0)),
-        (1.0, +1, 10.0, tuple(1.0 + k for k in range(leg_costs.MAX_TIME_BINS))),  # 上限で打ち切る
-        (5.0, -1, 2.0, (3.0, 4.0)),  # 起点へ向かうレグは、その時刻で終わる
-    ],
-)
-def test_a_leg_is_cut_into_hourly_bins_over_its_expected_duration(offset, direction, duration_hours, bin_starts):
-    composer = _composer(_matrix(1), series=weather_forecast(START, [0.0] * 12))
-
-    leg = composer.compose("leg", offset, direction, duration_hours=duration_hours)
-
-    assert leg.bin_times == tuple(composer.bin_time(start) for start in bin_starts)
-    assert len(leg.cost_bins_lazy) == len(leg.travel_bins_lazy) == len(bin_starts)
-    assert leg.bin_seconds == (np.inf if len(bin_starts) == 1 else leg_costs.TIME_BIN_HOURS * 3600.0)
+#: 1時間ごとに強くなる向かい風（どの区間も北向き、風は北から）。
+_RISING_WIND = weather_forecast(START, [float(hour) for hour in range(12)])
 
 
-def test_legs_with_the_same_bins_but_a_different_middle_are_not_mixed_up():
-    """同じ開始時刻・同じ本数でも、見込み時間が違えば代表のビンは変わる。"""
-    composer = _composer(_matrix(1), series=weather_forecast(START, [float(h) for h in range(12)]))
+@pytest.mark.parametrize(("direction", "expected_hours"), [
+    (+1, [2.0, 3.0]),  # 基準点から離れていくレグは、遠い区間ほど後に通る
+    (-1, [2.0, 1.0]),  # 基準点へ向かうレグは、遠い区間ほど先に通る
+])
+def test_each_segment_is_timed_with_the_wind_at_its_own_expected_passage(direction, expected_hours):
+    """基準点の上の区間と、直線距離×迂回率を巡航速度で1時間の所にある区間。"""
+    hour_away = START_POINT.latitude + CRUISE_KMH / ROUTE_DETOUR_RATIO / KM_PER_DEGREE_LATITUDE
+    composer = _composer(_matrix(2, mid_lat=[START_POINT.latitude, hour_away]), series=_RISING_WIND)
 
-    shorter = composer.compose("a", 0.0, +1, duration_hours=4.0)
-    longer = composer.compose("b", 0.0, +1, duration_hours=7.0)
+    leg = composer.compose("leg", START_POINT, 2.0, direction, NO_HOURS)
 
-    assert shorter.cost_lazy.tolist() == shorter.cost_bins_lazy[2].tolist()
-    assert longer.cost_lazy.tolist() == longer.cost_bins_lazy[3].tolist()
-
-
-@pytest.mark.parametrize(
-    "speeds_by_hour",
-    [
-        [float(h) for h in range(12)],  # 予報の時刻ごとに風が変わる（終盤は予報の端へ寄せる）
-        [6.0, 6.0],  # どのビンも予報の端の時刻を引く
-    ],
-)
-def test_a_leg_sharing_hours_with_an_earlier_leg_gets_the_bins_of_its_own_hours(speeds_by_hour):
-    """レグのどのビンも、その時刻だけを新しく合成したものと同じ（取り違えると、別の時刻の風で探す）。
-    前のレグと時刻が重なっても同じ。"""
-    def composer() -> LegCostComposer:
-        return _composer(_matrix(1), parameters=STRENGTH, series=weather_forecast(START, speeds_by_hour))
-    shared = composer()
-    shared.compose("outbound", 7.5, +1, duration_hours=3.0)
-
-    later = shared.compose("inbound", 9.5, +1, duration_hours=4.0)
-    starts = [9.5 + k * leg_costs.TIME_BIN_HOURS for k in range(len(later.bin_times))]
-    alone = [composer().compose("bin", start, +1) for start in starts]
-
-    assert later.cost_bins_lazy.tolist() == [leg.cost_lazy.tolist() for leg in alone]
-    assert later.travel_bins_lazy.tolist() == [leg.travel_seconds_lazy.tolist() for leg in alone]
-
-
-def test_a_tree_without_a_clock_reads_the_wind_at_each_segment_s_own_passage():
-    """目的地から遡る木は時刻ビンを使えず、区間ごとの通過時刻で1本に合成する。"""
-    composer = _composer(_matrix(2), series=weather_forecast(START, [0.0, 8.0]))
-    passage = np.array([0.0, 1.0])
-
-    leg = composer.compose("inbound", 3.0, -1, passage_hours=passage)
-
-    assert leg.travel_seconds_lazy[1] > leg.travel_seconds_lazy[0]
-    assert len(leg.cost_bins_lazy) == len(leg.bin_times) == 1
-
-
-def test_trees_without_a_clock_that_pass_at_different_hours_are_not_mixed_up():
-    """同じ時刻・向きのレグでも、区間ごとの通過時刻が違えば前の合成を使い回さない（使い回すと別の時刻の風で探す）。
-    通過時刻の和が同じで並びだけ違う2本でも同じ。"""
-    composer = _composer(_matrix(2), series=weather_forecast(START, [0.0, 8.0]))
-
-    first = composer.compose("inbound", 3.0, -1, passage_hours=np.array([0.0, 1.0]))
-    second = composer.compose("inbound", 3.0, -1, passage_hours=np.array([1.0, 0.0]))
-
-    assert second.travel_seconds_lazy[0] > first.travel_seconds_lazy[0]
+    still = [_composer(_matrix(1), series=weather_forecast(START, [hour] * 2)) for hour in expected_hours]
+    assert leg.travel_seconds_lazy.tolist() == [_leg(each).travel_seconds_lazy[0] for each in still]
 
 
 def test_values_recomposed_for_the_rows_on_the_route_match_the_composition_used_by_the_search():
@@ -298,10 +248,10 @@ def test_values_recomposed_for_the_rows_on_the_route_match_the_composition_used_
     和になる（探索コストと表示の一致）。"""
     matrix = _matrix(3, bearing=[NORTH, SOUTH, 90.0], gradient=[0.0, 3.0, -2.0])
     composer = _composer(matrix, parameters=STRENGTH, series=weather_forecast(START, [0.0, 6.0]))
-    leg = composer.compose("leg", 1.0, +1)
+    leg = composer.compose("leg", START_POINT, 1.0, +1, NO_HOURS)
 
-    values = composer.values_at_rows(np.array([2, 0]), leg.bin_times[0], None)
-    whole = composer.values_at_rows(np.arange(3), leg.bin_times[0], None)
+    values = composer.values_at_rows(np.array([2, 0]), leg)
+    whole = composer.values_at_rows(np.arange(3), leg)
 
     penalty = sum(values.penalty_by_axis.values(), np.zeros(2))
     assert leg.cost_lazy[[2, 0]] == pytest.approx(leg.travel_seconds_lazy[[2, 0]] + penalty, rel=1e-6)
@@ -352,7 +302,6 @@ def test_composing_compiles_nothing_after_baking_whatever_arrays_the_matrix_hold
 
     with event.install_recorder("numba:compile") as compiled:
         for each in matrices:
-            _composer(each, parameters=STRENGTH, levels=["avoid", "pass", "pass"],
-                      series=weather_forecast(START, [0.0, 3.0])).compose("leg", 0.0, +1, duration_hours=2.0)
+            _leg(_composer(each, parameters=STRENGTH, levels=["avoid", "pass", "pass"], series=weather_forecast(START, [0.0, 3.0])))
 
     assert compiled.buffer == []

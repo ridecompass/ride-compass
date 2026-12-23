@@ -4,7 +4,7 @@
 小さな道路網を配列へ直し（区間の行は渡した順）、`lazy_of`・`build_all`が探索用グラフの区間の番号と
 名前を結ぶ。値は探索用グラフと遷移が読む列（位置・端点・距離・方位）だけを指定する。
 
-使う側: `test_search_graph.py`・`test_turn_structure.py`・`test_node_spatial_index.py`・`test_routing.py`・`test_tree_paths.py`・`test_connectivity.py`・`test_search_kernels.py`。
+使う側: `test_search_graph.py`・`test_turn_structure.py`・`test_node_spatial_index.py`・`test_connectivity.py`・`test_search_kernels.py`。
 """
 import dataclasses
 import math

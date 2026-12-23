@@ -31,6 +31,7 @@ from tests.route_world import (
     BAD_MATERIAL,
     BASE_LAT,
     BASE_LON,
+    CENTER,
     CALM,
     COORDINATES,
     DEPARTURE,
@@ -123,7 +124,7 @@ async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the
     なる。区間に入らないと、区間を塗るグラフの帯と地図のルートの線が候補の合計と合わず、曲がる所の多い道の負荷が出ない。格子の道は
     停止要因を持たないので、停止の軸の秒は漕ぎ出しの分だけになる。"""
     candidates = (await (await engine_over(grid_network())).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+        at(SOUTH_WEST), [], destination=at(CENTER), max_routes=3, start_time=DEPARTURE)).candidates
 
     turned = [candidate for candidate in candidates if candidate.turns]
     assert turned
@@ -206,7 +207,7 @@ async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
     generator = await engine_over(grid_network())
 
     candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+        at(SOUTH_WEST), [], destination=at(CENTER), max_routes=3, start_time=DEPARTURE)).candidates
 
     assert any(candidate.turns for candidate in candidates)
     for candidate in candidates:

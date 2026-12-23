@@ -764,23 +764,6 @@ def concat_edge_geometries(edges: list[LeanEdge]) -> tuple[dict, list[int], list
     return {"type": "LineString", "coordinates": coordinates}, offsets, distances
 
 
-def reverse_elevation_by_edge(
-    edges_in_path: list[LeanEdge],
-    reverse_edges: list[LeanEdge],
-    elevation_by_edge: dict[str, ElevationAttribute],
-) -> dict[str, ElevationAttribute]:
-    """逆方向Edge列ぶんの`ElevationAttribute`を、順方向の値から代数的に導出する。
-
-    順方向で標高が取れなかったEdgeは逆方向側にもキーを持たせない（欠損をそのまま伝える）。
-    """
-    result: dict[str, ElevationAttribute] = {}
-    for forward_edge, reverse_edge in zip(reversed(edges_in_path), reverse_edges):
-        forward_attribute = elevation_by_edge.get(forward_edge.edge_id)
-        if forward_attribute is not None:
-            result[reverse_edge.edge_id] = forward_attribute.reversed_as(reverse_edge.edge_id)
-    return result
-
-
 def elevation_gain(gains: np.ndarray) -> float | None:
     """区間ごとの登り（m、NaNは標高が無い）の和（`ELEVATION_M_DECIMALS`の桁）。値が1つも無ければNone（0mと「標高が取れなかった」
     を分ける）。"""

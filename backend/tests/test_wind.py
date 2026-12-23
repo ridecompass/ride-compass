@@ -5,7 +5,7 @@
 ここで見ないもの:
 - 予報を引くMSMの格子点の並び（`MsmBlock`） → `test_msm.py`
 - 風で増える空気抵抗が走る速さを落とすこと（`drag_increases_m2_s2`） → `test_cycling_speed.py`
-- 探索の時刻ビン → `test_leg_costs.py`・`test_route_generation_behavior.py`
+- 見込みの時刻の風を区間の費用に入れること → `test_leg_costs.py`
 """
 
 import dataclasses

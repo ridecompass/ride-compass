@@ -64,6 +64,16 @@ describe("生成の結果", () => {
     expect(result.current.selectedRouteSegment).toBeNull();
   });
 
+  it("おすすめの順は、距離の目標がある結果だけ1kmあたりで比べる", () => {
+    const rendered = renderResults();
+
+    act(() => rendered.result.current.replaceWithGenerated([FIRST], 31));
+    expect(rendered.result.current.ordersPerKm).toBe(true);
+
+    act(() => rendered.result.current.replaceWithGenerated([FIRST]));
+    expect(rendered.result.current.ordersPerKm).toBe(false);
+  });
+
   it("並べ替えていても、新しい結果はおすすめの順へ戻す", () => {
     const rendered = renderResults();
     generated(rendered);

@@ -122,8 +122,7 @@ class SearchGraphStatics:
     """探索用グラフの静的な派生物一式。リクエストごとに変わる値（コスト配列）は含めない。"""
 
     csr: CsrGraphStructure
-    # 区間の番号順の実距離（m）。一対全木に沿った実距離の積算
-    # （`TurnExpandedTree.state_length_m`）と重複率（`route_diversity.py: EdgeSetOverlap`）に使う。
+    # 区間の番号順の実距離（m）。
     edge_length_m: np.ndarray
     # 区間ごとの、同じNode対の逆向きの区間の番号（無ければ-1。`reverse_edge_indices`）。
     reverse_edge: np.ndarray

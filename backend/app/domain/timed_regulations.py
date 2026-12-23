@@ -24,7 +24,6 @@ from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
 from app.domain.traffic_regulation import (
     EDGE_REGULATION_KINDS,
-    REGULATION_KINDS,
     REGULATION_VOCABS,
     SLOT_FIELDS,
     RegulationSlot,
@@ -40,12 +39,9 @@ from app.domain.traffic_regulation import (
 
 @dataclass(frozen=True)
 class RegulationJudgement:
-    """時間帯1つの規制の判定。`key`は効いている組の集まりで、同じ鍵の判定は同じ判定になる（レグの使い回しの鍵に入る）。`cost_key`は
-    そのうち区間に当たる種類の組の集まりで、同じ鍵の判定は同じ避け方になる（曲がる所の禁止だけが違う判定で、区間の費用を組み直さない）。
-    `masks`は探索の範囲の全区間の避け方。`layers`は規制の当たった区間（切り出した区間の順の行`rows`）の、地図の線の層の値。"""
+    """時間帯1つの規制の判定。`key`は効いている組の集まりで、同じ鍵の判定は同じ判定になる。`masks`は探索の範囲の全区間の避け方。`layers`は規制の当たった区間（切り出した区間の順の行`rows`）の、地図の線の層の値。"""
 
     key: bytes
-    cost_key: bytes
     masks: RoadAvoidanceMasks
     rows: np.ndarray
     layers: dict[str, CategoricalColumn]
@@ -87,7 +83,6 @@ class TimedRegulations:
         self._levels = levels
         self._multipliers = multipliers
         self._turns = turn_rows(network, network_rows)
-        self._edge_slots = edge_slots(network)
         self._cache: dict[bytes, RegulationJudgement] = {}
 
     def judge(self, start: datetime, end: datetime) -> RegulationJudgement | None:
@@ -98,10 +93,10 @@ class TimedRegulations:
         key = np.packbits(active).tobytes()
         cached = self._cache.get(key)
         if cached is None:
-            cached = self._cache[key] = self._judge(key, np.packbits(active & self._edge_slots).tobytes(), active, (start, end))
+            cached = self._cache[key] = self._judge(key, active, (start, end))
         return cached
 
-    def _judge(self, key: bytes, cost_key: bytes, active: np.ndarray, between: tuple[datetime, datetime]) -> RegulationJudgement:
+    def _judge(self, key: bytes, active: np.ndarray, between: tuple[datetime, datetime]) -> RegulationJudgement:
         network = self._network
         codes = _codes(network, self._network_rows, active, slotless_active=True)
         n = len(self.rows)
@@ -122,8 +117,8 @@ class TimedRegulations:
         entry, exit_, regulation = self._turns
         prohibited = prohibited_turns(network, regulation, between)
         return RegulationJudgement(
-            key=key, cost_key=cost_key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding,
-                                                  deciding_level=full_deciding_level),
+            key=key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding,
+                                   deciding_level=full_deciding_level),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
             timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]),
             turns=np.stack([entry[prohibited], exit_[prohibited]], axis=1))
@@ -185,12 +180,6 @@ def _codes(network: RoadNetwork, rows: np.ndarray, active: np.ndarray, *, slotle
 def regulation_codes_at(network: RoadNetwork, rows: np.ndarray, at: datetime) -> dict[RegulationKind, np.ndarray]:
     """道路網の行`rows`の、時刻`at`の規制の種類ごとの材料の番号（`domain/traffic_regulation.py: REGULATION_VOCABS`）。"""
     return _codes(network, rows, active_slots(network.regulation_slot_values, at, at), slotless_active=True)
-
-
-def edge_slots(network: RoadNetwork) -> np.ndarray:
-    """組の行ごとに、区間に当たる種類の規制の組か（組の行は規制の順に続けて並ぶ）。"""
-    on_edges = np.isin(network.regulation_kind, [REGULATION_KINDS.index(kind) for kind in EDGE_REGULATION_KINDS])
-    return np.repeat(on_edges, np.asarray(network.regulation_slot_count, dtype=np.int64))
 
 
 def regulation_frames(network: RoadNetwork, start: datetime, end: datetime) -> list[TimeFrame]:

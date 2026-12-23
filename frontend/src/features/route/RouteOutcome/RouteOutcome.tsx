@@ -134,7 +134,7 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
               sort={sort}
               onSort={results.setSort}
               distanceGoalKm={distanceGoalKm}
-              kind={results.generated[0].kind}
+              perKm={results.ordersPerKm}
             />
             <CandidateMarkLegend distanceGoalKm={distanceGoalKm} />
           </div>
@@ -177,6 +177,7 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
                     <CandidateCardFigures
                       route={route}
                       sort={group === "generated" && results.generated.length > 1 ? sort : null}
+                      perKm={results.ordersPerKm}
                     />
                   </span>
                 </ChoiceCard>

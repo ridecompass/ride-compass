@@ -112,6 +112,27 @@ def lattice_network(size: int, **attributes) -> RoadNetwork:
     return road_network(lattice_ways(size), coordinates, **attributes)
 
 
+#: 街の格子（`town_coordinates`）の、1kmあたりの区画の数。
+TOWN_BLOCKS_PER_KM = 4
+
+
+def town_node(north_km: float, east_km: float) -> int:
+    """街の格子の、南西の角から北へ`north_km`・東へ`east_km`の交差点（区画の刻み）→ osm_node_id。"""
+    return lattice_node(round(north_km * TOWN_BLOCKS_PER_KM), round(east_km * TOWN_BLOCKS_PER_KM))
+
+
+def town_coordinates(side_km: int) -> dict[int, tuple[float, float]]:
+    """1辺`side_km`の街の格子の交差点の地点（道は`lattice_ways(side_km * TOWN_BLOCKS_PER_KM + 1)`）。1区画は約250mで、交差点は
+    最大約25mずらす（ずらさないと同じ長さの道が何本も並ぶ）。アプリが道を選ぶ生成は、区間が周回の長さの割に短い道路網で見る。"""
+    size = side_km * TOWN_BLOCKS_PER_KM + 1
+    shift = np.random.default_rng(0).uniform(-0.1, 0.1, (size, size, 2))
+    return {
+        lattice_node(row, col): (BASE_LAT + (row + shift[row, col, 0]) * LAT_STEP / TOWN_BLOCKS_PER_KM,
+                                 BASE_LON + (col + shift[row, col, 1]) * LON_STEP / TOWN_BLOCKS_PER_KM)
+        for row in range(size) for col in range(size)
+    }
+
+
 def road_network(
     ways: dict[int, tuple[int, int]], coordinates: dict[int, tuple[float, float]],
     *, bad_ways=(), bad_forward_ways=(), oneway_ways=(), motorway_ways=(), no_gradient_ways=(),

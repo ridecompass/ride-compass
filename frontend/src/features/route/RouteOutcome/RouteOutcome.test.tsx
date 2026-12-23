@@ -172,19 +172,19 @@ describe("候補の一覧", () => {
   });
 
   it.each([
-    ["loop", [["4.0分/km"], ["3.5分/km"]], true],
-    ["destination", [["計 40分"], ["計 70分"]], false],
+    [true, [["4.0分/km"], ["3.5分/km"]]],
+    [false, [["計 40分"], ["計 70分"]]],
   ] as const)(
-    "おすすめ順の間は、おすすめの順を決めた費用を強め、周回は1kmあたりで出してボタンに単位を添える（%s）",
-    (kind, sorted, unit) => {
+    "おすすめ順の間は、おすすめの順を決めた費用を強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
+    (ordersPerKm, sorted) => {
       const generated = [
-        route("a", { kind, distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400 }),
-        route("b", { kind, distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200 }),
+        route("a", { distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400 }),
+        route("b", { distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200 }),
       ];
-      renderOutcome({ results: resultsOf({ generated }) });
+      renderOutcome({ results: resultsOf({ generated, ordersPerKm }) });
       expect(sortedValues()).toEqual(sorted);
       const button = screen.getByRole("button", { name: translate("route.outcome.sort.label") });
-      expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(unit);
+      expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(ordersPerKm);
     },
   );
 

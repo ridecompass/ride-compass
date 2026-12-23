@@ -16,7 +16,6 @@
 """
 
 import dataclasses
-import logging
 import math
 from contextlib import ExitStack
 from itertools import accumulate
@@ -32,8 +31,6 @@ from app.domain.route import Coordinates
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
-from app.domain.road_classes import AvoidanceClassification
-from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from app.domain.route_request import FixedPoints
 from tests.route_world import (
     BAD_MATERIAL,
@@ -43,7 +40,6 @@ from tests.route_world import (
     CENTER,
     DEPARTURE,
     COORDINATES,
-    HIGHWAY,
     ISLAND_WAY,
     LATTICE,
     LAT_STEP,
@@ -61,8 +57,9 @@ from tests.route_world import (
     fastest_of,
     generator_for,
     grid_network,
-    lattice_at,
-    lattice_network,
+    TOWN_BLOCKS_PER_KM,
+    town_coordinates,
+    town_node,
     lattice_node,
     lattice_ways,
     node_point,
@@ -256,32 +253,12 @@ async def test_the_same_request_returns_the_same_routes_whatever_was_generated_b
     assert [c.edge_ids for c in first.candidates] == [c.edge_ids for c in second.candidates]
 
 
-async def test_a_slow_cruise_on_roads_to_avoid_still_turns_at_the_far_side_of_the_ring(engine_over):
-    """巡航5km/hで、どの道もなるべく避け（割り増しは既定の2倍）、どの道も難しい設定でも、往路が帯の上限に近い折返し点から
-    周回が出る。探索の打ち切りが割り増しを見込まないと、帯の遠い側の点が木から落ち、長さの合う周回が出ない。"""
-    definitions = road_classes(
-        {"kind": classification({"local": [fact_is(HIGHWAY, "residential")]})},
-        map_layers={"kind": map_layer()},
-        avoidance_classifications={"kind": AvoidanceClassification(overrides={})},
-    )
-    network = lattice_network(6, bad_ways=lattice_ways(6))
-    with replaced_road_classes(definitions):
-        generator = await engine_over(
-            network, avoid_weight=1.0, assumed_speed_kmh=5.0, road_avoidance={"kind.local": "avoid"})
-        candidates = (await generator.generate_loops(
-            lattice_at(0, 0), 11.6, 0.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
-
-    assert candidates
-    assert all(abs(c.distance_km - 11.6) <= 0.5 for c in candidates)
-
-
 def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
-    """易しい折返し点が1か所に数千点固まる道路網（関東の網で、易しい往路の先の住宅地の細かい網が上位を占める形）と出発地。
+    """易しい道の先の点が1か所に数千点固まる道路網（住宅地の細かい網の形）と出発地。
 
     出発地から16方向へ1km刻みの道を6kmまで延ばし、東の1本だけを易しい道にして、その先（4.6km）を中心に
     1.1km四方の細かい格子（81×81点）を置く。ほかの15本は避けたい道で、6km目どうしを避けたい道の環でつなぐ（つながないと
-    行き止まりになり、折返し点に選ばれない）。周回12km±3kmの帯（往路4.5〜6.5km）には、格子の全点と、15本の道の
-    5・6km目の点が入る。"""
+    行き止まりになり、途中の点に選ばれない）。"""
     origin = (BASE_LAT, BASE_LON)
     km_lon = km_per_degree_longitude(BASE_LAT)
 
@@ -323,19 +300,15 @@ def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
     return road_network(ways, coordinates, bad_ways=bad_ways), Coordinates(latitude=origin[0], longitude=origin[1])
 
 
-async def test_loops_come_in_the_requested_number_even_when_the_easiest_turnarounds_crowd_into_one_place(
-    engine_over, caplog,
-):
-    """易しい折返し点が1か所に数千点固まっていても、その外の折返し点で補い、頼んだ数の周回が出る。上位の決まった数だけを
-    間引きにかけると、固まった点どうしが近すぎで捨てられて折返し点が数点しか残らず、候補が頼んだ数に届かない。"""
+async def test_loops_come_in_the_requested_number_even_when_the_easiest_points_crowd_into_one_place(engine_over):
+    """易しい点が1か所に数千点固まっていても、その外の点を途中の点に選び、頼んだ数の周回が出る。軽い順の上位だけを試すと、
+    固まりへ行って戻る似た周回ばかりになり、候補が頼んだ数に届かない。"""
     network, origin = _clustered_ring_network()
     generator = await engine_over(network, avoid_weight=1.0)
 
-    with caplog.at_level(logging.INFO, logger="ridecompass.generate"):
-        candidates = (await generator.generate_loops(origin, 12.0, 3.0, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
+    candidates = (await generator.generate_loops(origin, 12.0, 3.0, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
 
     assert len(candidates) == 4
-    assert not [r for r in caplog.records if "pool_unfilled" in r.getMessage()]
 
 
 async def test_loop_never_drives_against_a_one_way_road(engine_over):
@@ -350,67 +323,18 @@ async def test_loop_never_drives_against_a_one_way_road(engine_over):
         assert not [way for way, _, forward in edges_of(candidate) if way in oneway and not forward]
 
 
-def _spider_web_network(*, bad_beyond_km: int) -> tuple[RoadNetwork, dict[int, tuple[float, float]]]:
-    """出発地（ノード1）から32方向へ1km刻みの道を6kmまで延ばし、隣り合う道を1kmごとの環でつないだ道路網（蜘蛛の巣）と、
-    ノードの地点。出発地からどの点へも、まっすぐ外へ向かう道が一番近い。外へ向かう道のうち出発地から`bad_beyond_km`より先の
-    区間だけが避けたい材料を持つ。"""
-    origin = (BASE_LAT, BASE_LON)
-    km_lon = km_per_degree_longitude(BASE_LAT)
-    coordinates = {1: origin}
-    ways: dict[int, tuple[int, int]] = {}
-    bad: set[int] = set()
-    spokes, rings = 32, 6
-
-    def node(spoke: int, ring: int) -> int:
-        return 100 + (spoke % spokes) * 10 + ring
-
-    for spoke in range(spokes):
-        angle = math.radians(spoke * 360 / spokes)
-        for ring in range(1, rings + 1):
-            coordinates[node(spoke, ring)] = (origin[0] + ring * math.cos(angle) / KM_PER_DEGREE_LATITUDE,
-                                              origin[1] + ring * math.sin(angle) / km_lon)
-            ways[len(ways) + 1] = (node(spoke, ring - 1) if ring > 1 else 1, node(spoke, ring))
-            if ring > bad_beyond_km:
-                bad.add(len(ways))
-            ways[len(ways) + 1] = (node(spoke, ring), node(spoke + 1, ring))
-    return road_network(ways, coordinates, bad_ways=bad), coordinates
-
-
-async def test_loops_include_one_that_goes_round_a_third_of_the_distance_away(engine_over):
-    """出発地からまっすぐ外へ向かう道が一番近く、その道が全長の約1/3より先で避けたい材料を持つとき、出発地から全長の約1/3の所を
-    回る太い周回が候補に入る。1つの折返し点で戻る周回だけでは、全長の約半分まで外へ出て隣の道で戻る細長い周回しか作れず、
-    避けたい道を通る。"""
-    distance_km, tolerance_km = 12.0, 1.5
-    network, coordinates = _spider_web_network(bad_beyond_km=4)
-
-    def point(node: int) -> Coordinates:
-        return Coordinates(latitude=coordinates[node][0], longitude=coordinates[node][1])
-
-    origin = point(1)
-
-    candidates = (await (await engine_over(network, avoid_weight=1.0)).generate_loops(
-        origin, distance_km, tolerance_km, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
-
-    def farthest_km(candidate) -> float:
-        return max(haversine_distance_km(origin, point(node)) for node in nodes_of(candidate))
-
-    assert [candidate for candidate in candidates if farthest_km(candidate) <= (distance_km + tolerance_km) / 3]
-
-
 #: `_dead_end_network`の袋小路のノード。東の1本道（途中の2点と行き止まり）・北の先に小さな輪のある1本道・西の1本道。
-EAST_SPUR = (3001, 3002, 3003)
-NORTH_POCKET = (3101, 3102, 3103)
-WEST_SPUR = (3201, 3202)
+EAST_SPUR = (9001, 9002, 9003)
+NORTH_POCKET = (9101, 9102, 9103)
+WEST_SPUR = (9201, 9202)
 
 
 def _dead_end_network() -> RoadNetwork:
-    """5×5の格子（1辺約1km、どの道も避けたい道）に、易しい道の袋小路を3つ付けた道路網。東は南東の角から東へ3kmの
+    """1辺6kmの街の格子（どの道も避けたい道）に、易しい道の袋小路を3つ付けた道路網。東は南東の角から東へ3kmの
     行き止まり、北は北西の角から北へ1kmの道の先に1辺約1kmの三角の輪、西は中ほどの西の端から西へ2kmの行き止まり。"""
-    size = 5
-    ways = lattice_ways(size)
+    side_km = 6
+    coordinates, ways = town_coordinates(side_km), lattice_ways(side_km * TOWN_BLOCKS_PER_KM + 1)
     bad_ways = list(ways)
-    coordinates = {lattice_node(row, col): (BASE_LAT + row * LAT_STEP, BASE_LON + col * LON_STEP)
-                   for row in range(size) for col in range(size)}
 
     def spur(start: int, nodes: tuple[int, ...], steps: list[tuple[float, float]]) -> None:
         lat, lon = coordinates[start]
@@ -420,17 +344,17 @@ def _dead_end_network() -> RoadNetwork:
             ways[len(ways) + 1] = (previous, node)
             previous = node
 
-    spur(lattice_node(0, size - 1), EAST_SPUR, [(0, 1), (0, 2), (0, 3)])
-    spur(lattice_node(size - 1, 0), NORTH_POCKET, [(1, 0), (1.9, 0.5), (1.9, -0.5)])
+    spur(town_node(0, side_km), EAST_SPUR, [(0, 1), (0, 2), (0, 3)])
+    spur(town_node(side_km, 0), NORTH_POCKET, [(1, 0), (1.9, 0.5), (1.9, -0.5)])
     ways[len(ways) + 1] = (NORTH_POCKET[2], NORTH_POCKET[0])
-    spur(lattice_node(2, 0), WEST_SPUR, [(0, -1), (0, -2)])
+    spur(town_node(3, 0), WEST_SPUR, [(0, -1), (0, -2)])
     return road_network(ways, coordinates, bad_ways=bad_ways)
 
 
 @pytest.mark.parametrize(
     ("origin", "distance_km", "own_spur"),
     [
-        pytest.param(lattice_node(0, 0), 12.0, (), id="格子の角から"),
+        pytest.param(town_node(0, 0), 12.0, (), id="格子の角から"),
         pytest.param(WEST_SPUR[-1], 16.0, WEST_SPUR, id="袋小路の奥から"),
     ],
 )
@@ -454,14 +378,23 @@ async def test_loops_never_turn_back_in_a_dead_end(engine_over, origin, distance
 # --- 経由地・目的地の扱い ---
 
 
+#: 置いた点（経由地・目的地）を通る生成を見る街。
+TOWN_SIDE_KM = 9
+TOWN = road_network(lattice_ways(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1), town_coordinates(TOWN_SIDE_KM))
+
+
+def town_at(north_km: float, east_km: float) -> Coordinates:
+    return node_point(TOWN, town_node(north_km, east_km))
+
+
 @pytest.mark.parametrize(
     ("origin", "waypoints", "destination", "distance"),
     [
-        pytest.param((1, 1), [(1, 4), (4, 4)], None, None, id="距離なし・経由地を通って出発地へ戻る"),
-        pytest.param((1, 1), [(2, 1)], (4, 3), None, id="距離なし・経由地を通って目的地へ"),
-        pytest.param((2, 2), [(2, 3), (3, 3)], None, (12.0, 2.0), id="距離あり・経由地を通って出発地へ戻る"),
-        pytest.param((1, 1), [], (4, 4), (10.0, 2.0), id="距離あり・目的地へ寄り道して"),
-        pytest.param((1, 1), [(1, 3)], (4, 4), (10.0, 2.0), id="距離あり・経由地を通って目的地へ"),
+        pytest.param((3, 3), [(3, 6), (6, 6)], None, None, id="距離なし・経由地を通って出発地へ戻る"),
+        pytest.param((3, 3), [(4, 3)], (6, 5), None, id="距離なし・経由地を通って目的地へ"),
+        pytest.param((4, 4), [(4, 5), (5, 5)], None, (12.0, 2.0), id="距離あり・経由地を通って出発地へ戻る"),
+        pytest.param((3, 3), [], (6, 6), (10.0, 2.0), id="距離あり・目的地へ寄り道して"),
+        pytest.param((3, 3), [(3, 5)], (6, 6), (10.0, 2.0), id="距離あり・経由地を通って目的地へ"),
     ],
 )
 async def test_routes_through_placed_points_keep_their_order_come_in_several_and_fit_the_distance(
@@ -470,19 +403,19 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
     """経由地は置いた順に通り（夕食のあと銭湯、の順は利用者の意図）、終点は目的地か出発地。候補は1本に限らず
     求めた数まで出て、距離を決めたときは全長が目標±許容に入る。最速の印はどの形でもちょうど1本に付く（目的地へ距離を
     決めずに向かうときは所要時間だけで選んだ基準線、ほかは返す候補のうち所要時間がいちばん短い1本）。"""
-    generator = await engine_over(LATTICE)
-    start, stops = lattice_node(*origin), [lattice_node(*point) for point in waypoints]
-    end = start if destination is None else lattice_node(*destination)
-    end_point = None if destination is None else lattice_at(*destination)
+    generator = await engine_over(TOWN)
+    start, stops = town_node(*origin), [town_node(*point) for point in waypoints]
+    end = start if destination is None else town_node(*destination)
+    end_point = None if destination is None else town_at(*destination)
 
     if distance is None:
         candidates = (await generator.generate_via_waypoints(
-            lattice_at(*origin), [lattice_at(*point) for point in waypoints], destination=end_point, max_routes=5, start_time=DEPARTURE)).candidates
+            town_at(*origin), [town_at(*point) for point in waypoints], destination=end_point, max_routes=5, start_time=DEPARTURE)).candidates
     else:
         target, tolerance = distance
         candidates = (await generator.generate_loops(
-            lattice_at(*origin), target, tolerance, max_routes=5, start_time=DEPARTURE,
-            points=FixedPoints(waypoints=[lattice_at(*point) for point in waypoints], destination=end_point))).candidates
+            town_at(*origin), target, tolerance, max_routes=5, start_time=DEPARTURE,
+            points=FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=end_point))).candidates
 
     assert len(candidates) >= 2
     for candidate in candidates:
@@ -492,53 +425,31 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
     assert sum(candidate.is_fastest for candidate in candidates) == 1
 
 
-#: 横の道(2, *)だけが避けたい材料を持たない格子。避けたい軸に重みがあると、横の道が来た道でも、罰が無ければ帰りは
-#: 横の道へ寄る。
-ROW_2_ONLY = lattice_network(6, bad_ways={
-    way for way, (start, end) in lattice_ways(6).items()
-    if not (start // 100 % 10 == 2 and end // 100 % 10 == 2)
-})
+async def test_the_freely_chosen_part_rides_no_road_twice_and_the_placed_legs_stay_direct(engine_over):
+    """距離を決めた周回で、アプリが道を選ぶ部分（最後の経由地から先）は、出発地と経由地の間の素直な道が一番易しくても、同じ道を
+    2回走って長さを合わせない。置いた点どうしの区間は、長さを合わせるための遠回りをしない。"""
+    easy_row = 4 * TOWN_BLOCKS_PER_KM
+    ways = lattice_ways(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1)
+    on_easy_row = {lattice_node(easy_row, col) for col in range(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1)}
+    network = road_network(ways, town_coordinates(TOWN_SIDE_KM), bad_ways={w for w, ends in ways.items() if not set(ends) <= on_easy_row})
+    generator = await engine_over(network, avoid_weight=1.0)
+    origin, waypoint = town_node(4, 3), town_node(4, 6)
 
-
-@pytest.mark.parametrize(
-    ("network", "avoid_weight", "waypoints", "distance", "fixed_count"),
-    [
-        # 出発地(2,1) → (2,4) → (2,2) は、置いた点どうしを素直な道で結ぶと同じ横の道を戻る。最後の(2,2)→出発地の
-        # 最短は走った横の道そのもの（避けなければ2度目を走る）。
-        pytest.param(LATTICE, 0.0, [(2, 4), (2, 2)], None, 5, id="距離なし"),
-        # 出発地(2,1) → (2,4)のあと、全長8kmの周回の残りを選ぶ。避けなければ帰りは易しい横の道（来た道）へ寄る。
-        pytest.param(ROW_2_ONLY, 1.0, [(2, 4)], (8.0, 1.5), 3, id="距離あり"),
-    ],
-)
-async def test_the_freely_chosen_part_avoids_every_road_already_ridden_but_the_placed_legs_do_not(
-    engine_over, network, avoid_weight, waypoints, distance, fixed_count,
-):
-    """自由に選ぶ部分（最後の経由地から先）は、置いた点どうしの区間を含め、それまでに走った道を避ける。置いた点どうしの
-    区間は避けずに素直な道で結ぶ（遠回りすると、置いた点の間が利用者の思う道でなくなる）。"""
-    generator = await engine_over(network, avoid_weight=avoid_weight)
-    origin = lattice_node(2, 1)
-    points = FixedPoints(waypoints=[lattice_at(*point) for point in waypoints], destination=None)
-
-    if distance is None:
-        candidates = (await generator.generate_via_waypoints(
-            lattice_at(2, 1), points.waypoints, destination=None, max_routes=3, start_time=DEPARTURE)).candidates
-    else:
-        candidates = (await generator.generate_loops(
-            lattice_at(2, 1), *distance, max_routes=3, start_time=DEPARTURE, points=points)).candidates
+    candidates = (await generator.generate_loops(
+        town_at(4, 3), 10.0, 1.5, max_routes=3, start_time=DEPARTURE,
+        points=FixedPoints(waypoints=[town_at(4, 6)], destination=None))).candidates
 
     assert candidates
-    stops = [origin, *(lattice_node(*point) for point in waypoints)]
-    straight = [node_key(lattice_node(2, col)) for col in range(1, 5)]
     for candidate in candidates:
-        # 経由地が1つの周回は費用の小さい向きで出るので、逆に回ると置いた点どうしの区間が最後に来る。
-        nodes = candidate.node_ids if candidate.node_ids[1] in straight else candidate.node_ids[::-1]
-        fixed_nodes = nodes[:fixed_count + 1]
-        assert [n for n in fixed_nodes if n in straight] == fixed_nodes  # 置いた点どうしは横の道のまま
-        assert passes_in_order(candidate.node_ids, origin, stops[1:], origin)
-        segments = [frozenset(pair) for pair in zip(nodes, nodes[1:])]
-        free = segments[fixed_count:]
-        assert not set(free) & set(segments[:fixed_count])
-        assert len(set(free)) == len(free)
+        assert passes_in_order(candidate.node_ids, origin, [waypoint], origin)
+        # 経由地が1つの周回は軽い向きで出るので、逆に回ると置いた点どうしの区間が最後に来る。
+        nodes = nodes_of(candidate)
+        direct = 3 * TOWN_BLOCKS_PER_KM
+        if not set(nodes[:direct + 1]) <= on_easy_row:
+            nodes = nodes[::-1]
+        assert set(nodes[:direct + 1]) <= on_easy_row and nodes[direct] == waypoint
+        chosen = [frozenset(pair) for pair in zip(nodes[direct:], nodes[direct + 1:])]
+        assert len(set(chosen)) == len(chosen)
 
 
 #: 1周8kmの輪。出発地Oから北のAを通って北東のWまで2km、反対回り（南西の4点）でWまで6km。O→A→Wの向きだけ
@@ -605,9 +516,7 @@ DETOUR_TIP = 6
 
 def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tuple[RoadNetwork, Coordinates]:
     """出発地（ノード1）を角の1つとする5角の道の、出発地の向かいの辺 A–B（ノード3–4、0.3km）の外へ、易しい道の寄り道
-    A→`DETOUR_TIP`→B（各0.7km）を付けた道路網と出発地。5角の辺は避けたい道で、出発地の隣の角は出発地から2.0km、A・Bは
-    5.58km、寄り道の先は6.28km。周回12km±1.5kmで中継点1つの往路の帯（5.8〜6.1km）に入る点も、中継点2つの1つ目の帯
-    （2.4〜5.4km）に入る点も無く、目標を5%伸ばした帯（6.2〜6.4km）に寄り道の先だけが入る。"""
+    A→`DETOUR_TIP`→B（各0.7km）を付けた道路網と出発地。5角の辺は避けたい道。5角を回る周回（11.5km）も、寄り道へ回る周回（12.6km）も、12km±1.5kmに入る。"""
     km_lon = km_per_degree_longitude(BASE_LAT)
     far_side_km = 1.2 + math.sqrt(3.58**2 - 1.45**2)
     east_north_km = {
@@ -627,20 +536,8 @@ async def _detour_loops(engine_over, network: RoadNetwork, origin: Coordinates):
         origin, 12.0, 1.5, max_routes=2, start_time=DEPARTURE, points=NO_POINTS)).candidates
 
 
-async def test_loops_come_from_relays_a_little_beyond_the_reach_of_the_target(engine_over):
-    """中継点が目標の距離から見込む往路より少し遠くにしかなくても、周回が出て目標±許容に入る。中継点の前後を探し直すと
-    周回は縮むので、見込みどおりの往路の点だけから選ぶと、縮んだ周回が目標に届かないか、この網のように周回が出ない。"""
-    network, origin = _relay_detour_network()
-
-    candidates = await _detour_loops(engine_over, network, origin)
-
-    assert candidates
-    assert all(abs(candidate.distance_km - 12.0) <= 1.5 for candidate in candidates)
-
-
-async def test_a_loop_cuts_across_a_detour_it_would_make_round_its_relay(engine_over):
-    """中継点が寄り道の先にあっても、周回は寄り道の付け根どうしを結ぶ道を通る。中継点を通らせたままにすると、中継点の
-    まわりに来た道と並んで戻る輪が残る。"""
+async def test_a_loop_cuts_across_a_detour(engine_over):
+    """寄り道の先を途中の点に選んだ周回は、寄り道の付け根どうしを結ぶ短い道があるので遠回りになり、候補に出ない。"""
     network, origin = _relay_detour_network()
 
     candidates = await _detour_loops(engine_over, network, origin)
@@ -657,9 +554,9 @@ _ACROSS_THE_DETOUR_PROHIBITED = dataclasses.replace(
     turns=np.array([[3, 0, 1, 4, 0, 0], [3, 0, 0, 2, 0, 0]]))
 
 
-async def test_a_detour_at_a_relay_is_kept_when_the_road_across_it_leads_into_a_prohibited_turn(engine_over):
-    """寄り道の付け根どうしを結ぶ道の先へ曲がれないなら、周回は寄り道を回り、禁止の曲がりを通らない。中継点の前後を
-    探し直した道が曲がりの規制を見ないと、禁止の曲がりを通る周回を出す。"""
+async def test_a_detour_is_kept_when_the_road_across_it_leads_into_a_prohibited_turn(engine_over):
+    """寄り道の付け根どうしを結ぶ道の先へ曲がれないなら、周回は寄り道を回り、禁止の曲がりを通らない。遠回りの確かめが
+    曲がりの規制を見ないと、通れない道と比べて寄り道を遠回りとみなし、周回が出なくなる。"""
     network, origin = _relay_detour_network(_ACROSS_THE_DETOUR_PROHIBITED)
 
     candidates = await _detour_loops(engine_over, network, origin)
