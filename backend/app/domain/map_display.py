@@ -142,7 +142,8 @@ MAP_LAYER_CATEGORIES: tuple[LayerCategory, ...] = (
 #: 派生データベースの値を作った元の出典（HTML）。地図の出典表記と、書き出しの README の両方がここから組む。
 ELEVATION_ATTRIBUTION = (
     '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noreferrer">'
-    "地理院タイル(標高タイル)</a>を加工して作成"
+    '地理院タイル(標高タイル)</a>・<a href="https://maps.gsi.go.jp/development/vt_expt.html" target="_blank" rel="noreferrer">'
+    "国土地理院ベクトルタイル提供実験(道路中心線)</a>を加工して作成"
 )
 ACCIDENT_ATTRIBUTION = (
     '<a href="https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html" target="_blank" '

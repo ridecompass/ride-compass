@@ -21,18 +21,22 @@ z15のタイルTを4つの区画に分け、製品ごとに値のある区画を
 - 橋・トンネルとみなすタグの値の一つずつ——値の並びは`domain/material_sql.py`が持ち、ここは橋と
   トンネルの1つずつだけを通す
 - 点の間から勾配と獲得標高を出すこと → `test_elevation_values.py`
+- 道に沿った平均の計算 → `test_road_average.py`
 """
 
 import functools
+import json
 
 import asyncpg
+import numpy as np
 import pytest
 import pytest_asyncio
 
 from app.batch import derive_topology
 from app.batch.derive_elevation import CHUNK_POINTS
-from app.domain.region import tile_bounds_lonlat
-from app.infrastructure import dem_tile_store
+from app.domain.gsi_tiles import ROAD_CENTERLINE_ZOOM
+from app.domain.region import tile_bounds_lonlat, tiles_covering_bbox
+from app.infrastructure import dem_tile_store, road_centerline
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from tests.conftest import empty_ingested_tables
 from tests.profile_fixture import summarize_profile
@@ -125,7 +129,7 @@ TILES = {
 
 
 @pytest_asyncio.fixture(loop_scope="module")
-async def elevation_conn(derive_conn, dem_tile_root):
+async def elevation_conn(derive_conn, dem_tile_root, road_centerline_root):
     for (product, zoom, x, y), value in TILES.items():
         dem_tile_store.write_tile(dem_tile_root, product, zoom, x, y, _tile_png(value))
     await empty_ingested_tables(derive_conn)
@@ -210,48 +214,53 @@ async def test_the_step_and_the_tolerance_decide_how_fine_a_rise_and_fall_is_cou
     assert (along[0], along == sorted(along), along[-1]) == (0.0, True, pytest.approx(row["distance_m"], rel=1e-6))
 
 
-#: 橋・トンネルの端を置く画素。左（10m）の端で、右へ約8m（画素で2つ）の所から上（20m）になる。水門の下の水面のように、構造物を
-#: 除いた低い所に橋の端が入った形。
-LOW_END = 126
+#: 谷を置くタイル（Tの右隣）の、谷の行と、谷の外の高さ・谷底の高さ。
+GORGE_ROW, ROAD_M, GORGE_M = 40, 20.0, 12.0
 
 
-@pytest.mark.parametrize("structure", [{"bridge": "yes"}, {"tunnel": "yes"}], ids=["橋", "トンネル"])
-async def test_a_structure_end_takes_the_ground_along_the_road_beyond_it(elevation_conn, structure):
-    """橋・トンネルの端の頂点は、構造物でない道に沿って50m以内の地面の標高で直り、続く道はその端から50m以内を直線に引き直す
-    ——構造物の区間の端も続く道も直した値を採り、低い端から高い所へ上る偽の段が、続く道の断面に残らない。構造物に接しない
-    道は、同じ所に段が残る。道24は同じ種類の構造物で道21・22を輪にする（地面で戻すと、道21の始まりが地面に接して、道21の勾配が
-    ガードに入る）。"""
-    end = _pixel_center(40, LOW_END)
+def _write_centerlines(row: int, states: list[tuple[str, tuple[int, int]]]) -> None:
+    """Tの右隣のタイルの行`row`に沿った、国土地理院の道路中心線（状態, 列の範囲）を置く。"""
+    features = [{"type": "Feature", "properties": {"state": state},
+                 "geometry": {"type": "LineString", "coordinates": [_pixel_center(row, SIZE + c) for c in ends]}} for state, ends in states]
+    for x, y in tiles_covering_bbox(tile_bounds_lonlat(ZOOM, X + 1, Y), ROAD_CENTERLINE_ZOOM):
+        road_centerline.write_tile(x, y, json.dumps({"type": "FeatureCollection", "features": features}).encode())
+
+
+@pytest.mark.parametrize(("product", "gorge", "structure", "at", "mapped", "flat"), [
+    ("dem5a", (100, 120), "bridge", (102, 118), [], True),
+    ("dem5a", (100, 120), "bridge", (104, 116), [], False),
+    ("dem", (100, 120), "bridge", (104, 116), [], True),
+    ("dem5a", (100, 120), "bridge", (104, 116), [("通常部", (60, 102)), ("橋・高架", (102, 119)), ("通常部", (119, 170))], True),
+    ("dem5a", (100, 120), "tunnel", (104, 116), [("トンネル", (102, 119))], True),
+    ("dem5a", (100, 120), "bridge", (104, 116), [("橋・高架", (104, 115)), ("通常部", (115, 118)), ("橋・高架", (118, 121))], False),
+    ("dem5a", (110, 111), "bridge", (109, 111), [], True),
+    ("dem5a", (110, 111), "bridge", (110, 111), [], False),
+], ids=["谷が橋のすぐ外まで掛かる", "谷が橋の外の遠くまで続く", "10mの標高ではすぐ外が広い", "そこまで国土地理院の橋が続く", "そこまで国土地理院のトンネルが続く",
+        "国土地理院の橋が切れた先の、別の橋", "5m以上の橋", "5m未満の橋"])
+async def test_the_ground_a_structure_does_not_run_on_makes_no_slope(elevation_conn, dem_tile_root, product, gorge, structure, at, mapped, flat):
+    """谷を渡る平らな道は、橋・トンネルの範囲とそのすぐ外の標高を使わないので、橋にも、つながるどの道にも坂が出ない。範囲の外の谷と、
+    標高から取り除かれない短い橋の下は、坂のまま残る。"""
+    def ground(r, c):
+        return GORGE_M if gorge[0] <= c <= gorge[1] and abs(r - GORGE_ROW) <= 2 else ROAD_M
+
+    if product == "dem5a":
+        dem_tile_store.write_tile(dem_tile_root, "dem5a", ZOOM, X + 1, Y, _tile_png(ground))
+    else:  # 親のタイルの右上の4分の1が、Tの右隣に当たる。
+        dem_tile_store.write_tile(dem_tile_root, "dem", *PARENT, gsi_dem_png(
+            [[ground(2 * r, 2 * c - SIZE) for c in range(SIZE)] for r in range(SIZE)]))
+    _write_centerlines(GORGE_ROW, mapped)
+    west, begin, finish, east = (_pixel_center(GORGE_ROW, SIZE + c) for c in (60, *at, 170))
+    south = _pixel_center(GORGE_ROW + 30, SIZE + at[1])
     await ingest_records("osm_way", [
-        way_record(21, [_pixel_center(40, 100), end], [210, 211], structure),
-        way_record(22, [end, _pixel_center(40, 200)], [211, 221]),
-        way_record(24, [_pixel_center(40, 200), _pixel_center(80, 150), _pixel_center(40, 100)], [221, 240, 210], structure),
-        *_looped(23, ((60, LOW_END), (60, 200)))], conn=elevation_conn)
+        way_record(70, [west, begin], [700, 701]), way_record(71, [begin, finish], [701, 702], {structure: "yes"}),
+        way_record(72, [finish, east], [702, 703]), way_record(73, [east, south, west], [703, 730, 700]),
+        way_record(74, [finish, south], [702, 730])], conn=elevation_conn)
     async with elevation_conn.transaction():
         await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn, profile_step_m=5.0)
 
-    rows = await elevation_conn.fetch(
-        "SELECT osm_way_id, elevation_profile_m FROM edge_elevation WHERE osm_way_id IN (21, 22, 23)")
-    assert {r["osm_way_id"]: (r["elevation_profile_m"][-1], min(r["elevation_profile_m"][1:])) for r in rows} == {
-        21: (20.0, 20.0), 22: (20.0, 20.0), 23: (20.0, 10.0)}
-
-
-async def test_a_structure_end_keeps_its_value_when_the_fix_would_steepen_a_road_it_touches(elevation_conn):
-    """直した値で、端に接する道の勾配が前より急になるなら直さない。端から約8mの頂点（10m）と、50mで打ち切った所（20m）の
-    重み付きの平均は約10.2mで、平らな8mの道に坂を作る。道34は道31〜33を輪にする。"""
-    near = (40, 122)
-    await ingest_records("osm_way", [
-        way_record(31, [_pixel_center(40, 100), _pixel_center(40, 120)], [310, 311], {"bridge": "yes"}),
-        way_record(32, [_pixel_center(40, 120), _pixel_center(*near)], [311, 321]),
-        way_record(33, [_pixel_center(*near), _pixel_center(40, 160)], [321, 331]),
-        way_record(34, [_pixel_center(40, 160), _pixel_center(80, 130), _pixel_center(40, 100)], [331, 340, 310])],
-        conn=elevation_conn)
-    async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
-        await derive_elevation_at_default_step(elevation_conn)
-
-    assert await _ends(elevation_conn, [32]) == {32: (10.0, 10.0)}
+    heights = [z for r in await elevation_conn.fetch("SELECT elevation_profile_m AS z FROM edge_elevation") for z in r["z"]]
+    assert (len(heights) >= 12, max(heights) - min(heights) < 0.01) == (True, flat)
 
 
 async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leading_outside(elevation_conn):
@@ -268,13 +277,40 @@ async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leadi
         await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn)
 
-    assert await _ends(elevation_conn, [41, 42]) == {41: (10.0, 15.0), 42: (15.0, 20.0)}
+    ends = await _ends(elevation_conn, [41, 42])
+    assert (ends[41][1], ends[42][0]) == pytest.approx((15.0, 15.0), abs=0.05)
+
+
+async def test_the_heights_are_averaged_along_the_road_into_the_straightest_road_beyond(elevation_conn):
+    """段（10mから20m）の手前で区間が切れた道の断面は、曲がる道と階段があっても、まっすぐ続く道まで含めて平均した高さになり、切れていない道の
+    同じ所と同じ値を採る。まっすぐ続くのが階段だけの道は、続く先が無い。"""
+    cut, turn = _pixel_center(40, 126), _pixel_center(80, 126)
+    await ingest_records("osm_way", [
+        way_record(61, [_pixel_center(40, 100), cut], [610, 611]),
+        way_record(62, [cut, _pixel_center(40, 200)], [611, 620]),
+        way_record(63, [cut, turn], [611, 630]),
+        way_record(64, [_pixel_center(40, 200), turn, _pixel_center(40, 100)], [620, 630, 610]),
+        *_looped(65, ((42, 100), (42, 200))),
+        way_record(66, [_pixel_center(120, 100), _pixel_center(120, 126)], [660, 661]),
+        way_record(67, [_pixel_center(120, 126), _pixel_center(120, 200)], [661, 670], {"highway": "steps"}),
+        way_record(68, [_pixel_center(120, 200), _pixel_center(127, 126), _pixel_center(120, 100)], [670, 680, 660])],
+        conn=elevation_conn)
+    async with elevation_conn.transaction():
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=1.0, profile_tolerance_m=0.0)
+
+    profiles = {r["osm_way_id"]: r for r in await elevation_conn.fetch(
+        "SELECT osm_way_id, elevation_profile_m AS z, elevation_profile_along_m AS along FROM edge_elevation")}
+    whole, before = profiles[65], profiles[61]
+    assert before["z"][-1] == pytest.approx(np.interp(before["along"][-1], whole["along"], whole["z"]), abs=0.2)
+    assert before["z"][-1] > 11.0
+    assert profiles[66]["z"][-1] == 10.0
 
 
 async def test_splitting_the_roads_into_chunks_does_not_change_any_value(elevation_conn):
     """区間を点の数で塊に分けて流しても、どの区間の値も変わらない。1点ごとに切ると区間がそれぞれ別の塊に入り、橋の端を
     共有する橋と続く道も別の塊になる——どちらも直した端の値を採る。"""
-    end = _pixel_center(40, LOW_END)
+    end = _pixel_center(40, 126)
     await ingest_records("osm_way", [
         *(r for way_id, pixels, _ in CASES for r in _looped(way_id, pixels)),
         *_looped(11, VALLEY_PIXELS), *_looped(12, VALLEY_PIXELS, {"tunnel": "yes"}),

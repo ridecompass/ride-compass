@@ -21,7 +21,7 @@ from app.domain.elevation_profile import (
 import numpy as np
 import pytest
 from sqlalchemy import text
-from tests.profile_fixture import MAX_GRADE, STEEPEST_MIN_INTERVAL_M, profiles, summarize_profile
+from tests.profile_fixture import MAX_GRADE, profiles, summarize_profile
 
 #: テストの較正値の、公道としてありうる勾配の上限（%）。
 MAX_PLAUSIBLE_GRADE_PERCENT = MAX_GRADE * 100.0
@@ -94,16 +94,6 @@ async def test_a_segment_with_fewer_than_two_known_vertices_has_no_row(road_grap
     assert set(rows) == {(3, 0)}
 
 
-@pytest.mark.parametrize(("length_m", "steepest"), [(STEEPEST_MIN_INTERVAL_M * 0.5, None), (STEEPEST_MIN_INTERVAL_M, 10.0)])
-async def test_an_interval_shorter_than_the_minimum_is_not_the_steepest(summarize, length_m, steepest):
-    """一番急な勾配は、最短の長さより短い間を数えない（標高データの揺れが短い間の勾配を大きく揺らす）。平均勾配と獲得標高は
-    道のりのとおり数える。"""
-    row = await one(summarize, [10.0, 10.0 + length_m * 0.1], along=[0.0, length_m])
-
-    assert row["steepest_gain_percent"] == (None if steepest is None else pytest.approx(steepest, abs=0.005))
-    assert row["average_grade"] == pytest.approx(10.0, abs=0.005)
-
-
 @pytest.mark.parametrize(("elevations", "kept_along"), [
     ([10.0, 10.2, 9.9, 10.1, 10.0], [0.0, 4 * STEP_M]),
     ([10.0, 10.0, 10.0 + rise(12), 10.0 + rise(12), 10.0 + rise(12)], [0.0, STEP_M, 2 * STEP_M, 4 * STEP_M]),
@@ -141,56 +131,17 @@ async def test_a_road_is_graded_at_its_own_point_spacing(summarize):
     assert row["steepest_gain_percent"] == pytest.approx(6.0 / spacing * 100, abs=0.005)
 
 
-async def test_the_steepest_is_measured_from_the_mean_of_the_two_previous_points(summarize):
-    """一番急は、1つ前の2点の標高の平均から今の点までで測る（GraphHopper の max_slope）。平らな間のあとの 10% の間は、
-    10 ÷（100 + 100/2）で 6.67%。下りは逆向きに走ったときの登りで、逆の順に見ると 10% の間の前に間が無いので、
-    その次の平らな間の終わりの点で（10 − 10/2）÷ 150 の 3.33%。登って下る区間でも打ち消し合わず、どちらも0以上。"""
-    row = await one(summarize, [0.0, 0.0, rise(10), rise(10), 0.0])
+@pytest.mark.parametrize(("elevations", "steepest"), [
+    ([0.0, 0.0, rise(10), rise(10), rise(4)], (10.0, 6.0)),
+    ([100.0, 100.0 + rise(2), 100.0 + rise(6)], (4.0, 0.0)),
+    ([100.0, 100.0 + rise(3), None, 100.0 + rise(8), 100.0 + rise(6)], (3.0, 2.0)),
+], ids=["登って下る", "登りだけ", "値の無い点をまたがない"])
+async def test_the_steepest_climb_and_descent_are_the_steepest_intervals(summarize, elevations, steepest):
+    """登って下る区間でも打ち消し合わず、逆向きに走れば一番急な登りと下りが入れ替わる。"""
+    rows = await summarize({(1, 0): elevations, (1, 1): elevations[::-1]})
 
-    assert row["steepest_gain_percent"] == pytest.approx(rise(10) / (1.5 * STEP_M) * 100, abs=0.005)
-    assert row["steepest_loss_percent"] == pytest.approx(rise(10) / 2 / (1.5 * STEP_M) * 100, abs=0.005)
-
-
-@pytest.mark.parametrize("elevations", [
-    [0.0, 0.0, rise(10), rise(10), 0.0],
-    [100.0, 100.0 + rise(3), None, 100.0 + rise(8), 100.0 + rise(6), 100.0 + rise(9)],
-    [10.0, 10.0 + rise(7), 10.0 + rise(2), 10.0 + rise(12), 10.0 + rise(1)],
-], ids=["平らのあとの坂", "値の無い点", "登り下り"])
-async def test_the_steepest_descent_is_the_steepest_climb_ridden_the_other_way(summarize, elevations):
-    """同じ点を逆に並べた区間では、一番急な登りと下りが入れ替わる（逆向きの区間は入れ替えで作る）。"""
-    along = [STEP_M * i for i in range(len(elevations))]
-    rows = await summarize({(1, 0): elevations, (1, 1): elevations[::-1]},
-                           along={(1, 0): along, (1, 1): along})
-
-    forward, backward = rows[(1, 0)], rows[(1, 1)]
-    assert (forward["steepest_gain_percent"], forward["steepest_loss_percent"]) == (
-        pytest.approx(backward["steepest_loss_percent"], abs=0.005), pytest.approx(backward["steepest_gain_percent"], abs=0.005))
-
-
-@pytest.mark.parametrize(("previous_m", "counted"), [(STEEPEST_MIN_INTERVAL_M, False), (STEEPEST_MIN_INTERVAL_M * 1.25, True)])
-async def test_a_point_after_a_short_interval_is_not_measured(summarize, previous_m, counted):
-    """1つ前の間が最短の長さ以下なら、その点では測らない（区間の両端の勾配だけが残る）。区間の長さは、点の位置の割合
-    （配列は区間の長さに対する割合で持つ）が丸めずに表せる64mにする。"""
-    climb_m = 64.0 - previous_m
-    row = await one(summarize, [0.0, 0.0, 5.0], along=[0.0, previous_m, previous_m + climb_m])
-
-    from_mean = 5.0 / (climb_m + previous_m / 2) * 100
-    end_to_end = 5.0 / (climb_m + previous_m) * 100
-    assert row["steepest_gain_percent"] == pytest.approx(from_mean if counted else end_to_end, abs=0.005)
-
-
-async def test_a_road_that_only_climbs_has_no_steepest_descent(summarize):
-    row = await one(summarize, [100.0, 100.0 + rise(2), 100.0 + rise(6)])
-
-    assert (row["steepest_gain_percent"], row["steepest_loss_percent"]) == (pytest.approx(rise(5) / (1.5 * STEP_M) * 100, abs=0.005), 0.0)
-
-
-async def test_the_steepest_is_measured_in_each_stretch_between_uncounted_intervals(summarize):
-    """数えない間（値の無い点・ありえない勾配）で途切れた区間は、途切れない続きごとを1つの区間として測る——欠けた所の
-    向こうの下りも、一番急な下りに数える。"""
-    row = await one(summarize, [100.0, 100.0 + rise(3), None, 100.0 + rise(8), 100.0 + rise(6)])
-
-    assert (row["steepest_gain_percent"], row["steepest_loss_percent"]) == (pytest.approx(3.0, abs=0.005), pytest.approx(2.0, abs=0.005))
+    got = [(rows[key]["steepest_gain_percent"], rows[key]["steepest_loss_percent"]) for key in ((1, 0), (1, 1))]
+    assert got == [pytest.approx(steepest, abs=0.005), pytest.approx(steepest[::-1], abs=0.005)]
 
 
 async def test_segments_are_computed_separately(summarize):

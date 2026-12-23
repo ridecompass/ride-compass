@@ -85,8 +85,6 @@ from app.domain.tuning import (
     LANDCOVER_MIN_VALID_PIXELS_ID,
     PLACE_CHAIN_MERGE_ID,
     PLACE_HERITAGE_MERGE_ID,
-    STRUCTURE_GROUND_SEARCH_ID,
-    STRUCTURE_SLOPE_FLOOR_ID,
     place_contact_merge_id,
     ELEVATION_PROFILE_STEP_ID,
     ELEVATION_PROFILE_TOLERANCE_ID,
@@ -141,11 +139,10 @@ STAGES: tuple[DeriveStage, ...] = (
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
                 ("topology", "nodes"), ("edge_counts",),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
-    # 標高の段は、道から区間が橋かトンネルかだけを読み、標高は置き場の標高タイル（取り込まないので作り直しの記録に無い）から引いて、
+    # 標高の段は、道から区間が橋かトンネルかと階段かだけを読み、標高は置き場の標高タイルと道路中心線（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。
     DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), ("topology",), ("edge_elevation",),
-                {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID,
-                 "structure_ground_search_m": STRUCTURE_GROUND_SEARCH_ID, "structure_slope_floor": STRUCTURE_SLOPE_FLOOR_ID}),
+                {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID}),
     DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), ("topology",), ("edge_landcover",),
                 {"ring_outer_m": LANDCOVER_RING_OUTER_ID, "ring_inner_m": LANDCOVER_RING_INNER_ID,
                  "min_valid_pixels": LANDCOVER_MIN_VALID_PIXELS_ID}),

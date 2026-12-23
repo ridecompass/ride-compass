@@ -33,6 +33,7 @@ from app.infrastructure import (
     jma_area_boundaries,
     rate_limiter,
     redis_client,
+    road_centerline,
     road_network_store,
     tile_cache,
 )
@@ -92,6 +93,14 @@ def dem_tile_root(monkeypatch, tmp_path) -> Path:
     """標高タイルの置き場（`dem_tile_store.TILE_ROOT`）を、テストごとの空の一時ディレクトリへ移したパス。"""
     root = tmp_path / "dem"
     monkeypatch.setattr(dem_tile_store, "TILE_ROOT", root)
+    return root
+
+
+@pytest.fixture
+def road_centerline_root(monkeypatch, tmp_path) -> Path:
+    """国土地理院の道路中心線の置き場（`road_centerline.TILE_ROOT`）を、テストごとの空の一時ディレクトリへ移したパス。"""
+    root = tmp_path / "gsi_road"
+    monkeypatch.setattr(road_centerline, "TILE_ROOT", root)
     return root
 
 

@@ -30,6 +30,12 @@ RELIEF_ATTRIBUTION = (
 DEM_PRODUCT_MAX_ZOOM = {"dem5a": 15, "dem5b": 15, "dem5c": 15, "dem": 14}
 PRODUCT_PRIORITY = tuple(DEM_PRODUCT_MAX_ZOOM)
 
+#: 道路中心線のベクトルタイル（提供実験。https://github.com/gsi-cyberjapan/vector-tile-experiment ）の配信元の名前と、配られるただ1つの
+#: ズーム、道が地面から離れている線の`state`の値。
+ROAD_CENTERLINE_PRODUCT = "experimental_rdcl"
+ROAD_CENTERLINE_ZOOM = 16
+ROAD_CENTERLINE_STATES = ("橋・高架", "トンネル")
+
 #: 地図の陰影（Terrain-RGB）のズーム。上限は一番細かい製品の上限。
 TERRAIN_MIN_ZOOM = 2
 TERRAIN_MAX_ZOOM = max(DEM_PRODUCT_MAX_ZOOM.values())

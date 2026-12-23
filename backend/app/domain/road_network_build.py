@@ -182,7 +182,6 @@ _BATCH_ROWS = 200_000
 def build_road_network(
     columns: NetworkColumns, ordered: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
     categorical_vocab: tuple[tuple[str | None, ...], ...], reference_notes: tuple[tuple[str, str, str], ...], max_grade: float,
-    steepest_min_interval_m: float,
 ) -> RoadNetwork:
     """`columns`に書いた道の事実から、導く列を同じ`columns`へ書き、道を地図の場所の順に並べ替えて`ordered`へ写した
     `RoadNetwork`を組む。
@@ -265,8 +264,7 @@ def build_road_network(
         derived["unknown_elevation_m"][rows] = spans.unknown_m
         derived["mean_elevation_m"][rows] = spans.mean_elevation_m
         summaries = dict(zip(SUMMARY_COLUMNS, profile_summaries(
-            start, points.astype(np.int64), forward, batch_elevation, batch_position, length, steepest_min_interval_m,
-            max_grade).T, strict=True))
+            start, points.astype(np.int64), forward, batch_elevation, batch_position, length, max_grade).T, strict=True))
         for name, column in summaries.items():
             if name != "average_grade":
                 derived[name][rows] = column
