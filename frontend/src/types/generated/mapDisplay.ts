@@ -748,7 +748,7 @@ export const mapDisplay = {
   "alwaysShownAttributions": [
     "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noreferrer\">OpenStreetMap contributors</a>",
     "道ごとの値の<a href=\"/api/derived-database\" target=\"_blank\" rel=\"noreferrer\">派生データベース(ZIP)</a>(<a href=\"https://opendatacommons.org/licenses/odbl/1-0/\" target=\"_blank\" rel=\"noreferrer\">ODbL 1.0</a>)",
-    "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(標高タイル)</a>を加工して作成",
+    "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(標高タイル)</a>・<a href=\"https://maps.gsi.go.jp/development/vt_expt.html\" target=\"_blank\" rel=\"noreferrer\">国土地理院ベクトルタイル提供実験(道路中心線)</a>を加工して作成",
     "<a href=\"https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html\" target=\"_blank\" rel=\"noreferrer\">交通事故統計情報</a>[警察庁]を加工して作成",
     "<a href=\"https://www.jma.go.jp/\" target=\"_blank\" rel=\"noreferrer\">気象庁ホームページ</a>(アメダス・警報・キキクル・ナウキャスト等)と気象庁「<a href=\"https://www.data.jma.go.jp/developer/gis.html\" target=\"_blank\" rel=\"noreferrer\">予報区等GISデータ</a>」を加工して作成",
     "気象庁メソ数値予報モデル(MSM)を加工して作成。配布: <a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noreferrer\">Weather data by Open-Meteo.com</a> (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",

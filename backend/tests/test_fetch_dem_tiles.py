@@ -17,11 +17,12 @@ import re
 import httpx
 import pytest
 
+from app.batch.common import FetchError
 from app.batch.fetch_cli import fetch_sources
 from app.batch.source_adapters.gsi_dem_tile import DemGrid
 from app.batch.source_profile import SourceProfileError, load_source_profile
 from app.domain.region import tile_bounds_lonlat
-from app.infrastructure import dem_tile_store
+from app.infrastructure import dem_tile_store, road_centerline
 from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
 from tests.source_ingest import ingest_records, way_record
 
@@ -88,3 +89,26 @@ def test_a_grid_that_does_not_match_the_published_products_is_refused(products):
     ズームにする——違うズームで取ると、地図の陰影が読むタイルと道の標高のタイルがずれる。取得を始める前に止める。"""
     with pytest.raises(SourceProfileError):
         DemGrid(products=products)
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_the_road_centerlines_are_fetched_only_around_structures(app_on_test_database, derive_conn, road_centerline_root, respx_mock):
+    """道路中心線は、橋・トンネルの近くのタイルだけを取って置く。配信元に無いタイル（404）は置かない。配信が終わって1枚も無ければ
+    失敗にし、前に置いたタイルを残す。"""
+    await ingest_records("osm_way", [
+        way_record(1, [_pixel_center(60, 60), _pixel_center(60, 64)], [10, 11], {"bridge": "yes"}),
+        way_record(2, [_pixel_center(60, 190), _pixel_center(60, 194)], [20, 21]),
+        way_record(3, [_pixel_center(190, 190), _pixel_center(190, 194)], [30, 31], {"tunnel": "yes"})], conn=derive_conn)
+    west, southeast = (2 * X, 2 * Y), (2 * X + 1, 2 * Y + 1)
+    requested = respx_mock.get(path__regex=r"^/xyz/experimental_rdcl/16/\d+/\d+\.geojson$").mock(
+        side_effect=lambda request: httpx.Response(200, content=b"{}") if f"/{west[0]}/{west[1]}." in request.url.path else httpx.Response(404))
+
+    await asyncio.to_thread(fetch_sources, load_source_profile(None), ["gsi_road"])
+
+    assert {call.request.url.path for call in requested.calls} == {f"/{road_centerline.tile_url_path(*tile)}" for tile in (west, southeast)}
+    assert [path.relative_to(road_centerline_root).as_posix() for path in road_centerline_root.rglob("*.*")] == [f"{west[0]}/{west[1]}.geojson.gz"]
+
+    requested.mock(return_value=httpx.Response(404))
+    with pytest.raises(FetchError):
+        await asyncio.to_thread(fetch_sources, load_source_profile(None), ["gsi_road"])
+    assert [*road_centerline_root.rglob("*.geojson.gz")]

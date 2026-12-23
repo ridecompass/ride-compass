@@ -11,3 +11,5 @@ pyshp==3.1.6
 duckdb==1.5.6
 # 取込のアダプタが読み込むライブラリの依存の宣言を読み、指紋に入れる版を決める（app/batch/code_fingerprint.py）。
 packaging==26.3
+# 橋の上の高さを、両側の標高から連立方程式で解く（app/batch/structure_gaps.py）。
+scipy==1.18.1

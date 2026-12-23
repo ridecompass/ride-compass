@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from app.batch.road_average import GRADE_LENGTH_M, averaged_elevations
-from tests.profile_fixture import MAX_GRADE
 
 #: 道の点の間隔（m）。
 STEP_M = GRADE_LENGTH_M / 4
@@ -24,7 +23,7 @@ def average(*roads: list[float | None], beyond: dict[tuple[int, bool], list[tupl
         start, np.concatenate([np.arange(len(road)) * STEP_M for road in roads]),
         np.array([np.nan if z is None else z for road in roads for z in road], dtype=np.float64),
         np.r_[0, np.cumsum([len(steps) for steps in order])],
-        np.array([road for road, _ in flat], dtype=np.int64), np.array([forward for _, forward in flat], dtype=np.bool_), MAX_GRADE)
+        np.array([road for road, _ in flat], dtype=np.int64), np.array([forward for _, forward in flat], dtype=np.bool_))
     return [[None if np.isnan(z) else float(z) for z in averaged[a:b]] for a, b in zip(start, start[1:])]
 
 
@@ -59,13 +58,6 @@ def test_a_road_cut_at_a_junction_reads_the_same_as_the_road_not_cut():
 
     assert middle == pytest.approx(expected[4:6])
     assert last[::-1] == pytest.approx(expected[5:])
-
-
-def test_a_step_no_road_can_climb_stays_a_step():
-    """ありえない段差は、両側の平らな道をならさずに段差のまま残る（区間の中でも、続く先の道でも）。"""
-    step = [10.0, 10.0, 10.0, 20.0, 20.0, 20.0]
-    assert average(step) == [step]
-    assert average(step[:3], step[2:], beyond={(0, True): [(1, True)]})[0] == step[:3]
 
 
 def test_the_average_does_not_reach_across_a_point_without_a_value():

@@ -30,7 +30,7 @@ from app.domain.road_network_build import (
 from app.domain.search_graph import EDGE_VALUE_DTYPE, run_starts
 from app.domain.traffic import highway_rank, travel_allowed
 from app.domain.traffic_regulation import REGULATION_VOCABS
-from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID
+from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID
 from app.infrastructure.container_memory import memory_note
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 
@@ -90,8 +90,7 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
                                  reference_notes=references.notes,
-                                 max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,
-                                 steepest_min_interval_m=tuning[STEEPEST_MIN_INTERVAL_ID])
+                                 max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0)
     logger.info("道路網の配列を組みました %.0f秒 %s", time.monotonic() - started - read_s, memory_note())
     return network
 
