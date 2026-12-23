@@ -16,7 +16,7 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.geo import bearings_between, haversine_distance_km_pairs, to_coordinate_units
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_network import RoadNetwork
-from tests.profile_fixture import MAX_GRADE, STEEPEST_MIN_INTERVAL_M
+from tests.profile_fixture import MAX_GRADE
 from app.domain.road_network_build import NetworkRegulations, ReferenceRegulations, build_road_network, put, regulation_arrays
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import highway_rank
@@ -118,7 +118,6 @@ def road_network(
     return build_road_network(
         columns, MemoryColumns(), revision=revision, numeric_ids=tuple(materials), categorical_ids=tuple(classes),
         categorical_vocab=tuple(c.vocab for c in classes.values()), reference_notes=references.notes, max_grade=MAX_GRADE,
-        steepest_min_interval_m=STEEPEST_MIN_INTERVAL_M,
     )
 
 

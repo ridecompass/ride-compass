@@ -48,13 +48,12 @@ def _averaged_run(x: np.ndarray, z: np.ndarray) -> np.ndarray:
 
 @njit(cache=True, nogil=True)
 def averaged_elevations(start: np.ndarray, along_m: np.ndarray, elevation_m: np.ndarray, beyond_start: np.ndarray,
-                        beyond_road: np.ndarray, beyond_forward: np.ndarray, max_grade: float) -> np.ndarray:
+                        beyond_road: np.ndarray, beyond_forward: np.ndarray) -> np.ndarray:
     """道ごとの点の標高を、続く先の道まで含めて道に沿った平均に置き換えた値（値の無い点は NaN のまま）。
 
     道`r`の点は`start[r]`から`start[r + 1]`の前まで（`along_m`は道の始まりからの道のりで、0から道の長さまで）。続く先の道は、道`r`の
     始まりの先が`beyond_start[2 * r]`から、終わりの先が`beyond_start[2 * r + 1]`から、それぞれ次の位置の前まで、離れていく順に並ぶ
-    （`beyond_forward`は、離れていく向きがその道の始まりから終わりか）。値の無い点と、道の起伏としてありえない段差
-    （隣り合う点の間の勾配が`max_grade`（小数）を超える所）をまたいで平均しない——段差をならすと、ありうる坂に見える。"""
+    （`beyond_forward`は、離れていく向きがその道の始まりから終わりか）。値の無い点をまたいで平均しない。"""
     averaged = np.empty(len(elevation_m))
     for r in range(len(start) - 1):
         first, last = start[r], start[r + 1]
@@ -93,7 +92,7 @@ def averaged_elevations(start: np.ndarray, along_m: np.ndarray, elevation_m: np.
                 k += 1
                 continue
             to = k
-            while to < found and not np.isnan(z[to]) and (to == k or abs(z[to] - z[to - 1]) <= max_grade * (x[to] - x[to - 1])):
+            while to < found and not np.isnan(z[to]):
                 to += 1
             z[k:to] = _averaged_run(x[k:to], z[k:to])
             k = to

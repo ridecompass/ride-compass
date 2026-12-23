@@ -11,14 +11,12 @@
 違う製品の値が1点の中で混ざる。どの製品にも値が無い点は欠測のまま残る。上の製品に値のある点は、下の製品のタイルを読まない。
 """
 
-import asyncpg
 import numpy as np
 from numpy.typing import NDArray
 
 from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, GSI_TILE_SIZE_PX, PRODUCT_PRIORITY
 from app.domain.region import MAX_MERCATOR_LATITUDE, tile_position
 from app.infrastructure import dem_tile_store
-from app.infrastructure.binary_copy import read_columns, write_columns
 from app.infrastructure.gsi_dem_png import GSI_UNIT_M, read_gsi_dem_png
 
 
@@ -59,35 +57,19 @@ def _bilinear(product: str, zoom: int, lon: NDArray[np.float64], lat: NDArray[np
         return np.where(weight > 0, total / weight, np.nan)
 
 
-def elevations_at(lon: NDArray[np.float64], lat: NDArray[np.float64]) -> tuple[NDArray[np.float64], dict[str, int]]:
-    """点（経度・緯度の配列）の標高（m。値が無ければ NaN）と、製品ごとに値を付けた点の数。緯度は Web Mercator の限界の内側にあること。"""
+def elevations_at(lon: NDArray[np.float64], lat: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.int64]]:
+    """点（経度・緯度の配列）の標高（m。値が無ければ NaN）と、値を採った製品（`PRODUCT_PRIORITY`の番号。値が無ければ-1）。緯度は
+    Web Mercator の限界の内側にあること。"""
     elevations = np.full(len(lon), np.nan)
-    filled = {}
-    for product in PRODUCT_PRIORITY:
+    products = np.full(len(lon), -1)
+    for number, product in enumerate(PRODUCT_PRIORITY):
         remaining = np.flatnonzero(np.isnan(elevations))
         if not len(remaining):
-            filled[product] = 0
-            continue
+            break
         got = _bilinear(product, DEM_PRODUCT_MAX_ZOOM[product], lon[remaining], lat[remaining])
         elevations[remaining] = got
-        filled[product] = int(np.count_nonzero(~np.isnan(got)))
-    return elevations, filled
-
-
-async def fill_elevations(conn: asyncpg.Connection, points: str, elevations: str) -> dict[str, int]:
-    """表`points`（列`vid`・`lon`・`lat`。どれも値がある）の点の標高を引いて、一時の表`elevations`（列`vid`が主キー・`elev`）を
-    空けて入れる。値のある点だけが行を持つ。製品ごとに入れた行の数を返す。表は取引の終わりに消える一時の表として作るので、取引の中で呼ぶ。
-
-    **表は、同じ取引の中では消さずに`TRUNCATE`で空けて使い回す**——取引の中で消した表のファイルは取引の終わりまでディスクに
-    残るので、同じ取引で何度も呼ぶと、呼んだ分の表がディスクに積もる。同じ取引で作った表の`TRUNCATE`は、ファイルをその場で縮める。"""
-    await conn.execute(f"CREATE TEMP TABLE IF NOT EXISTS {elevations} (vid bigint PRIMARY KEY, elev double precision) ON COMMIT DROP")
-    await conn.execute(f"TRUNCATE {elevations}")
-    at = await read_columns(conn, f"SELECT vid, lon::float8, lat::float8 FROM {points}", vid=np.int64, lon=np.float64, lat=np.float64)
-    elevation, filled = elevations_at(at["lon"], at["lat"])
-    present = ~np.isnan(elevation)
-    await write_columns(conn, elevations, vid=at["vid"][present], elev=elevation[present])
-    await conn.execute(f"ANALYZE {elevations}")
-    return filled
+        products[remaining[~np.isnan(got)]] = number
+    return elevations, products
 
 
 def ground_elevations_m(lat_lon: list[tuple[float, float]]) -> list[float | None]:
