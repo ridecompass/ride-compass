@@ -611,7 +611,7 @@ async def _fix_structure_ends(conn: asyncpg.Connection, fix: _StructureFix,
     return await conn.fetchval("SELECT count(*) FROM _structure_node"), fixed, rejected, raised, kept, inner
 
 
-async def _average_along_roads(conn: asyncpg.Connection, beyond: dict[str, np.ndarray]) -> None:
+async def _average_along_roads(conn: asyncpg.Connection, beyond: dict[str, np.ndarray], max_grade: float) -> None:
     """今の`_vertex`の点の標高を、道に沿った平均（`road_average.py`）に置き換える。`beyond`は`_ROADS_BEYOND`の行。"""
     points = await read_columns(conn, "SELECT v.vid, v.ord, v.along_m, coalesce(e.elev, 'NaN') FROM _vertex v"
                                 " LEFT JOIN _vertex_elev e ON e.vid = v.vid",
@@ -625,14 +625,14 @@ async def _average_along_roads(conn: asyncpg.Connection, beyond: dict[str, np.nd
     averaged = averaged_elevations(
         np.r_[first, len(vid)], points["along_m"][order], points["elev"][order],
         np.searchsorted(end[outward], np.arange(2 * len(roads) + 1)),
-        np.searchsorted(roads, beyond["next_road"][outward]), beyond["next_forward"][outward])
+        np.searchsorted(roads, beyond["next_road"][outward]), beyond["next_forward"][outward], max_grade)
     known = ~np.isnan(averaged)
     await conn.execute("TRUNCATE _vertex_elev")
     await write_columns(conn, "_vertex_elev", vid=vid[known], elev=averaged[known])
     await conn.execute("ANALYZE _vertex_elev")
 
 
-async def _derive_chunk(conn: asyncpg.Connection, chunk: int, profile_tolerance_m: float, fix: _StructureFix,
+async def _derive_chunk(conn: asyncpg.Connection, chunk: int, profile_tolerance_m: float, max_grade: float, fix: _StructureFix,
                         filled: Counter[str]) -> tuple[int, int, int]:
     """1つの塊の区間の標高を出して書き、その塊の点の数・値の無い点の数・書いた区間の数を返す。`filled`へ製品ごとの値の付いた
     点の数を足す。"""
@@ -644,13 +644,13 @@ async def _derive_chunk(conn: asyncpg.Connection, chunk: int, profile_tolerance_
     points, remaining = await _fill_vertices(conn, filled)
     await conn.execute(_APPLY_STRUCTURE_FIXES)
     await conn.execute(_RAMP_STRUCTURE_ENDS, chunk, fix.ground_search_m, outside)
-    await _average_along_roads(conn, beyond)
+    await _average_along_roads(conn, beyond, max_grade)
     written = affected_rows(await conn.execute(_INSERT_ELEVATION, profile_tolerance_m))
     return points, remaining, written
 
 
 async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, profile_tolerance_m: float,
-                            fix: _StructureFix, chunk_points: int) -> None:
+                            max_grade: float, fix: _StructureFix, chunk_points: int) -> None:
     started = time.perf_counter()
     await conn.execute("TRUNCATE edge_elevation")
     edges = await conn.fetchval("SELECT count(*) FROM road_edges")
@@ -668,7 +668,7 @@ async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, pro
     filled: Counter[str] = Counter()
     vertices = missing = updated = 0
     for done, chunk in enumerate(chunks, 1):
-        points, remaining, written = await _derive_chunk(conn, chunk, profile_tolerance_m, fix, filled)
+        points, remaining, written = await _derive_chunk(conn, chunk, profile_tolerance_m, max_grade, fix, filled)
         vertices, missing, updated = vertices + points, missing + remaining, updated + written
         logger.info("標高: 塊 %d/%d・点 %d（値の無い点 %d）・区間 %d本を書いた / %.0f秒",
                     done, len(chunks), points, remaining, written, time.perf_counter() - started)
@@ -677,13 +677,14 @@ async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, pro
     logger.info("標高: 計算した区間 %d/%d本に値が付いた / %.1f秒", updated, edges, time.perf_counter() - started)
 
 
-async def derive(conn: asyncpg.Connection, *, profile_step_m: float, profile_tolerance_m: float,
+async def derive(conn: asyncpg.Connection, *, profile_step_m: float, profile_tolerance_m: float, max_plausible_grade_percent: float,
                  structure_ground_search_m: float, structure_slope_floor: float, chunk_points: int = CHUNK_POINTS) -> None:
-    """`profile_step_m`は標高を拾う間隔の上限（m）、`profile_tolerance_m`は揺れを消す閾値（m）、`structure_ground_search_m`と
+    """`profile_step_m`は標高を拾う間隔の上限（m）、`profile_tolerance_m`は揺れを消す閾値（m）、`max_plausible_grade_percent`は
+    道の起伏としてありうる勾配の上限（%）、`structure_ground_search_m`と
     `structure_slope_floor`は橋・トンネルの端の直し方（`_StructureFix`）、`chunk_points`は1つの塊に入れる点の数の目安。
     塊の分け方は値を変えない。"""
     require_tuning({ELEVATION_PROFILE_STEP_ID: profile_step_m}, profile_step_m > 0, "0より大きい")
     require_tuning({ELEVATION_PROFILE_TOLERANCE_ID: profile_tolerance_m}, profile_tolerance_m >= 0, "0以上")
     async with conn.transaction():
-        await _derive_elevation(conn, profile_step_m, profile_tolerance_m,
+        await _derive_elevation(conn, profile_step_m, profile_tolerance_m, max_plausible_grade_percent / 100.0,
                                 _StructureFix(structure_ground_search_m, structure_slope_floor), chunk_points)

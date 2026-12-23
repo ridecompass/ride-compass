@@ -33,6 +33,7 @@ import pytest_asyncio
 
 from app.batch import derive_topology
 from app.batch.derive_elevation import CHUNK_POINTS
+from app.domain.elevation_profile import NO_GRADE_LIMIT
 from app.domain.region import tile_bounds_lonlat
 from app.infrastructure import dem_tile_store
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
@@ -297,7 +298,7 @@ async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leadi
 
 async def test_the_heights_are_averaged_along_the_road_into_the_straightest_road_beyond(elevation_conn):
     """段（10mから20m）の手前で区間が切れた道の断面は、曲がる道と階段があっても、まっすぐ続く道まで含めて平均した高さになり、切れていない道の
-    同じ所と同じ値を採る。まっすぐ続くのが階段だけの道は、続く先が無い。"""
+    同じ所と同じ値を採る。まっすぐ続くのが階段だけの道は、続く先が無い。道の起伏としてありうる勾配の上限を越える段は、またいで平均しない。"""
     cut, turn = _pixel_center(40, 126), _pixel_center(80, 126)
     await ingest_records("osm_way", [
         way_record(61, [_pixel_center(40, 100), cut], [610, 611]),
@@ -311,7 +312,8 @@ async def test_the_heights_are_averaged_along_the_road_into_the_straightest_road
         conn=elevation_conn)
     async with elevation_conn.transaction():
         await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
-        await derive_elevation_at_default_step(elevation_conn, profile_step_m=1.0, profile_tolerance_m=0.0)
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=1.0, profile_tolerance_m=0.0,
+                                               max_plausible_grade_percent=NO_GRADE_LIMIT)
 
     profiles = {r["osm_way_id"]: r for r in await elevation_conn.fetch(
         "SELECT osm_way_id, elevation_profile_m AS z, elevation_profile_along_m AS along FROM edge_elevation")}
@@ -319,6 +321,10 @@ async def test_the_heights_are_averaged_along_the_road_into_the_straightest_road
     assert before["z"][-1] == pytest.approx(np.interp(before["along"][-1], whole["along"], whole["z"]), abs=0.2)
     assert before["z"][-1] > 11.0
     assert profiles[66]["z"][-1] == 10.0
+
+    async with elevation_conn.transaction():
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=1.0, profile_tolerance_m=0.0)
+    assert await _ends(elevation_conn, [61]) == {61: (10.0, 10.0)}
 
 
 async def test_splitting_the_roads_into_chunks_does_not_change_any_value(elevation_conn):

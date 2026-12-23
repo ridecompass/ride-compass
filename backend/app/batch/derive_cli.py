@@ -83,6 +83,7 @@ from app.domain.tuning import (
     DIVIDED_GEOMETRIC_GAP_ID,
     DIVIDED_NAMED_GAP_ID,
     LANDCOVER_MIN_VALID_PIXELS_ID,
+    MAX_PLAUSIBLE_GRADE_ID,
     PLACE_CHAIN_MERGE_ID,
     PLACE_HERITAGE_MERGE_ID,
     STRUCTURE_GROUND_SEARCH_ID,
@@ -145,7 +146,8 @@ STAGES: tuple[DeriveStage, ...] = (
     # その値を区間ごとに表へ残す。
     DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), ("topology",), ("edge_elevation",),
                 {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID,
-                 "structure_ground_search_m": STRUCTURE_GROUND_SEARCH_ID, "structure_slope_floor": STRUCTURE_SLOPE_FLOOR_ID}),
+                 "structure_ground_search_m": STRUCTURE_GROUND_SEARCH_ID, "structure_slope_floor": STRUCTURE_SLOPE_FLOOR_ID,
+                 "max_plausible_grade_percent": MAX_PLAUSIBLE_GRADE_ID}),
     DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), ("topology",), ("edge_landcover",),
                 {"ring_outer_m": LANDCOVER_RING_OUTER_ID, "ring_inner_m": LANDCOVER_RING_INNER_ID,
                  "min_valid_pixels": LANDCOVER_MIN_VALID_PIXELS_ID}),
