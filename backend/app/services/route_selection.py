@@ -128,7 +128,6 @@ class _Selector:
             [leg_between(context, first, fixed.last_node, fixed.end_node, fixed.length_m)] if distance_km is None
             else legs_of_length(context, first, fixed.last_node, fixed.end_point, fixed.length_m, distance_km))
         self._out, self._in = first, len(context.legs) - 1
-        self._both = tuple(sorted({self._out, self._in}))
         graph, statics = context.lazy_graph, context.statics
         self._node_count = graph.node_count
         self._length_m = statics.edge_length_m
@@ -136,15 +135,16 @@ class _Selector:
         self._edge_from = kernel_array(graph.edge_from, SEARCH_INDEX_DTYPE)
         self._edge_to = kernel_array(graph.edge_to, SEARCH_INDEX_DTYPE)
         self._costs = [leg.cost_lazy for leg in context.legs]
+        # 道を選ぶ部分で通れる区間（この部分のレグは、どれも同じ時間帯で規制を判定する）。
+        self._passable = np.isfinite(self._costs[self._in])
         self._turns = leg_transitions(context, [])
         add_elapsed_ms(self.tally.steps_ms, "legs", started)
         started = start_timer()
         # 道を選ぶ部分では、行き止まりへ入らず、同じ道をすぐ戻らない。
         self._through = nodes_reached_without_retracing(
-            statics.csr, context.passable, context.accessible, [fixed.last_node, fixed.end_node])
-        self._slim = {legs: leg_transitions(context, legs).without_returning(
+            statics.csr, self._passable, context.accessible, [fixed.last_node, fixed.end_node])
+        self._slim = leg_transitions(context, [self._out, self._in]).without_returning(
             graph.edge_from, graph.edge_to, statics.reverse_edge, self._through)
-            for legs in {(self._out,), (self._in,), self._both}}
         self._entries = self._through_entries(leg_entries(context, fixed.last_node, fixed.last_step, self._out))
         self._fixed_edges = np.array(fixed.edges, dtype=np.int32)
         self._fixed_legs = np.array(fixed.leg_of_edge, dtype=np.int64)
@@ -182,7 +182,7 @@ class _Selector:
             straight_m = haversine_distance_km_array(
                 context.node_lat, context.node_lon, node_coordinates(context, fixed.last_node)) * 1000 * _STRAIGHT_MARGIN
             home_m = shortest_lengths_to(
-                graph.edge_from, graph.edge_to, self._length_m, context.passable, self._node_count, fixed.end_node, limit_m)
+                graph.edge_from, graph.edge_to, self._length_m, self._passable, self._node_count, fixed.end_node, limit_m)
         # 区間ごとの、走り終えてから終点までの一番短い道のり。
         self._home_after_m = home_m[graph.edge_to]
         into_end = destination_states(context.turn_structure, fixed.end_node)
@@ -190,12 +190,12 @@ class _Selector:
 
         def before() -> SearchTree:
             return build_tree(
-                self._slim[(self._out,)], self._costs[self._out], self._length_m, self._entries, graph.edge_to, self._node_count,
+                self._slim, self._costs[self._out], self._length_m, self._entries, graph.edge_to, self._node_count,
                 beyond_m=home_m, limit_m=limit_m, cost_limit=cost_limit)
 
         def after() -> SearchTree:
             return build_tree(
-                self._slim[(self._in,)].reversed, self._costs[self._in], self._length_m, Entries.of(into_end), graph.edge_from,
+                self._slim.reversed, self._costs[self._in], self._length_m, Entries.of(into_end), graph.edge_from,
                 self._node_count, beyond_m=straight_m, limit_m=limit_m, cost_limit=cost_limit)
 
         with ThreadPoolExecutor(_WORKERS) as pool:
@@ -231,8 +231,8 @@ class _Selector:
             return (to_end, -left) if math.isfinite(left) else None
 
         weights = {leg: LegWeights(self._costs[leg], leg_transitions(context, [leg]), per_m) for leg in range(self._out)}
-        weights[self._in] = LegWeights(cost, self._slim[(self._in,)], per_m, by_end)
-        weights[self._out] = LegWeights(self._costs[self._out], self._slim[(self._out,)], per_m, by_start)
+        weights[self._in] = LegWeights(cost, self._slim, per_m, by_end)
+        weights[self._out] = LegWeights(self._costs[self._out], self._slim, per_m, by_start)
         return weights
 
     # --- 組む ---
@@ -255,7 +255,7 @@ class _Selector:
         if self.band is not None:
             nodes = nodes[self.band.contains(self.fixed.length_m + self.before.node_length_m[nodes] + self.after.node_length_m[nodes])]
         nodes, cost = join_at_nodes(
-            nodes, self._slim[self._both], self._edge_from, self._edge_to, self._length_m, join_m, self.before, self.after,
+            nodes, self._slim, self._edge_from, self._edge_to, self._length_m, join_m, self.before, self.after,
             both_sides=True)
         kept = cost <= cost_limit
         batch = self._batch(np.empty(0, dtype=np.int32), 0.0, 0.0, nodes[kept], cost[kept], self.before)
@@ -292,22 +292,22 @@ class _Selector:
         before = self.before
         head = before.path_to(int(before.node_best_state[first]))
         head_cost, head_m = float(before.node_cost[first]), float(before.node_length_m[first])
-        entries = Entries.of(*self._slim[self._both].leaving(int(head[-1])))
-        slim, cost = self._slim[(self._in,)], self._costs[self._in]
+        entries = Entries.of(*self._slim.leaving(int(head[-1])))
+        cost = self._costs[self._in]
         room = self.band.upper_m - self.fixed.length_m - head_m
-        nodes = relay.grow(slim, entries, cost, self._length_m, before, int(head[-1]), self._home_after_m, room, rules.join_m)
+        nodes = relay.grow(self._slim, entries, cost, self._length_m, before, int(head[-1]), self._home_after_m, room, rules.join_m)
         states = relay.node_best_state[nodes]
         length = self.fixed.length_m + head_m + relay.state_length_m[states] + self.after.node_length_m[nodes]
         kept = self._candidates[nodes] & (relay.usable[states] == 1) & self.band.contains(length) & (nodes != first)
         nodes, joined = join_at_nodes(
-            np.sort(nodes[kept]), slim, self._edge_from, self._edge_to, self._length_m, rules.join_m, relay, self.after,
+            np.sort(nodes[kept]), self._slim, self._edge_from, self._edge_to, self._length_m, rules.join_m, relay, self.after,
             both_sides=False)
         if len(nodes) == 0:
             return None
         head_at = np.concatenate([[0.0], np.cumsum(self._length_m[head])])
         plain = ~check.detours(
-            relay.node_best_state[nodes], head, head_at, rules.detour_window_m, rules.detour_max_ratio, self._slim[(self._out,)], slim,
-            entries, self._costs[self._out], before, relay)
+            relay.node_best_state[nodes], head, head_at, rules.detour_window_m, rules.detour_max_ratio, self._slim, entries,
+            self._costs[self._out], before, relay)
         nodes, joined = nodes[plain], joined[plain]
         return self._batch(head, head_cost, head_m, nodes, joined, relay) if len(nodes) else None
 
@@ -339,16 +339,19 @@ class _Selector:
         return self._chosen_path(chosen, (), self._path_cost(whole, legs))
 
     def turned_around(self, path: _Path) -> _Path | None:
-        """経由地が1つの周回を逆に回った経路。逆に通れない所があればNone。置いた経由地が2つ以上なら、逆に回ると置いた順に通らない。"""
+        """経由地が1つの周回を逆に回った経路。逆に通れない所があればNone。置いた経由地が2つ以上なら、逆に回ると置いた順に通らない。
+
+        逆に回ると道ごとの通る時刻が入れ替わるので、どのレグの時間帯の規制も禁じない道だけにする。"""
         if not self.fixed.closes or len(self.fixed.segments) != 1:
             return None
         edges = self.context.statics.reverse_edge[path.edges][::-1]
         if (edges < 0).any():
             return None
+        allowed = leg_transitions(self.context, range(len(self._costs)))
+        if not all(np.isfinite(cost[edges]).all() for cost in self._costs) or not np.isfinite(allowed.costs_along(edges)).all():
+            return None
         legs = np.array(reverse_leg_assignment(path.legs.tolist()), dtype=np.int64)
         cost = self._path_cost(edges, legs)
-        if not math.isfinite(cost):
-            return None
         count = len(edges)
         waypoint = count - path.waypoint_offsets[0]
         return _Path(edges.astype(np.int32), legs, cost, path.length_m, (Piece(0, waypoint, False), Piece(waypoint, count, False)), 0,
@@ -367,7 +370,7 @@ class _Selector:
         if path.backwards:
             # 木は逆に回るレグの向きで張っていないので、下界に使えない。
             per_m = seconds_per_m(context)
-            weights = {leg: LegWeights(cost, self._slim.get((leg,)) or leg_transitions(context, [leg]), per_m)
+            weights = {leg: LegWeights(cost, self._slim if leg >= self._out else leg_transitions(context, [leg]), per_m)
                        for leg, cost in enumerate(self._costs)}
             entries = self._through_entries(Entries.of(origin_states(context.statics, context.origin_node)))
         check = DetourCheck(context.search, weights, self._turns, graph.edge_from, graph.edge_to, self._length_m, path.edges,
@@ -455,7 +458,7 @@ class _Selector:
 
 
 class _Taken:
-    """採った経路。本数が埋まったら、一番重いものより軽いものだけを入れ替えて採る。"""
+    """採った経路。列の鍵には見込みが混ざるので、あとから軽い道が来ることがある。似た道どうしと、本数が埋まったあとは、軽いほうを残す。"""
 
     def __init__(self, selector: _Selector):
         self._selector = selector
@@ -490,7 +493,8 @@ class _Taken:
         if use.repeated_m > rules.retrace_max_m:
             tally.add("retraced")
             return
-        if any(use.overlap_ratio(other) > rules.max_overlap_ratio for _, _, other in self._kept):
+        similar = [kept for kept in self._kept if use.overlap_ratio(kept[2]) > rules.max_overlap_ratio]
+        if any(kept[0] <= key for kept in similar):
             tally.add("similar")
             return
         started = start_timer()
@@ -499,9 +503,8 @@ class _Taken:
         if detour:
             tally.add("detours")
             return
-        if self.full:
-            self._kept.remove(max(self._kept, key=lambda kept: kept[0]))
-        self._kept.append((key, path, use))
+        replaced = similar or ([max(self._kept, key=lambda kept: kept[0])] if self.full else [])
+        self._kept = [kept for kept in self._kept if all(kept is not old for old in replaced)] + [(key, path, use)]
 
 
 class _FirstRelays:

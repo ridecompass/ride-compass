@@ -57,6 +57,8 @@ from tests.route_world import (
     fastest_of,
     generator_for,
     grid_network,
+    lattice_at,
+    lattice_network,
     TOWN_BLOCKS_PER_KM,
     town_coordinates,
     town_node,
@@ -181,6 +183,32 @@ async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
         assert_connected(candidate, NODE_OF[0, 1], NODE_OF[2, 1])
     straight = list(STRAIGHT_THROUGH_THE_CENTER)
     assert any(c.edge_ids[i:i + 2] == straight for c in candidates for i in range(len(c.edge_ids))) == rides_straight
+
+
+@pytest.mark.parametrize("slot", [
+    pytest.param(RegulationSlot(True, hours_from=8 * 60, hours_to=8 * 60 + 30), id="走り始めの頃だけの通行止め"),
+    pytest.param(RegulationSlot(True, hours_from=10 * 60 + 30, hours_to=11 * 60), id="帰る頃だけの通行止め"),
+])
+async def test_a_loop_never_rides_a_road_that_closes_while_it_is_ridden(engine_over, slot):
+    """時速4kmで3時間の周回は、走る間のいつか自転車通行止めになる道を、ほかの道より易しくても通らない。行きと帰りの替わる所は道を選ぶまで
+    決まらないので、半分ずつの時間帯で見ると、通行止めの時刻にその道を走る周回が出る。"""
+    size = 6
+    ways = lattice_ways(size)
+    closed = [way for way, ends in ways.items() if set(ends) <= {lattice_node(1, col) for col in range(size)}]
+    regulations = NetworkRegulations(
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)),
+        hit_way=np.array(closed), hit_segment=np.zeros(len(closed), dtype=int), hit_regulation=np.zeros(len(closed), dtype=int),
+        hit_forward=np.full(len(closed), HIT_BOTH_WAYS), slot_regulation=np.array([0]),
+        slot_values=np.array([slot.as_values()], dtype=np.int16))
+    network = lattice_network(size, bad_ways=set(ways) - set(closed), regulations=regulations)
+    generator = await engine_over(network, avoid_weight=1.0, assumed_speed_kmh=4.0)
+
+    candidates = (await generator.generate_loops(
+        lattice_at(0, 2), 12.0, 2.0, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        assert not set(ways_of(candidate)) & set(closed)
 
 
 async def test_motorway_is_never_used_even_when_short(engine_over):

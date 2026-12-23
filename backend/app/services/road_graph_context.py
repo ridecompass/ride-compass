@@ -219,16 +219,21 @@ def leg_between(context: RoadGraphContext, leg_index: int, from_node: int, to_no
 
 def legs_of_length(
     context: RoadGraphContext, leg_index: int, from_node: int, end_point: Coordinates, travelled_m: float, distance_km: float,
+    *, judged_by_half: bool = False,
 ) -> list[LegCostArrays]:
     """`from_node`から終点`end_point`まで、全長`distance_km`になるよう回って行くレグの2つ: `from_node`から離れるレグと、全長ぶんの時刻に
-    終点へ着くレグ。交通規制は、残りの時間の前半と後半で判定する。"""
+    終点へ着くレグ。
+
+    交通規制は、どちらのレグも残りの時間の全部で判定する——2つのレグが替わる所は道を選ぶまで決まらず、時間の半分とは限らない。替わる所が
+    半分と決まっている経路なら、`judged_by_half`で前半と後半に分けて判定する。"""
     composer = context.composer
     leaves = cruise_hours(travelled_m / 1000, composer.speed_kmh)
     arrives = max(cruise_hours(distance_km, composer.speed_kmh), leaves)
-    half = (arrives - leaves) / 2
+    halfway = (leaves + arrives) / 2
+    first, second = ((leaves, halfway), (halfway, arrives)) if judged_by_half else ((leaves, arrives), (leaves, arrives))
     return [
-        composer.compose(leg_name(leg_index), leg_anchor(context, leg_index, from_node), leaves, +1, (leaves, leaves + half)),
-        composer.compose("inbound", end_point, arrives, -1, (arrives - half, arrives)),
+        composer.compose(leg_name(leg_index), leg_anchor(context, leg_index, from_node), leaves, +1, first),
+        composer.compose("inbound", end_point, arrives, -1, second),
     ]
 
 

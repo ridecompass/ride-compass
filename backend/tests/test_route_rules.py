@@ -105,7 +105,7 @@ def test_the_early_check_at_the_first_relay_drops_only_detours(seed, window_m):
         states = relay.node_best_state[nodes]
         states = states[relay.usable[states] == 1]
         dropped = check.detours(
-            states, head, np.concatenate([[0.0], np.cumsum(world.length_m[head])]), window_m, rules.detour_max_ratio, world.slim, world.slim,
+            states, head, np.concatenate([[0.0], np.cumsum(world.length_m[head])]), window_m, rules.detour_max_ratio, world.slim,
             entries, world.cost, before, relay)
 
         for state in states[dropped].tolist():

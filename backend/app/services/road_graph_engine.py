@@ -490,6 +490,7 @@ def _spliced_legs(
                     for index, (start, stop) in enumerate(pairwise(stops))]
     leg_of_edge = [index for index, (start, stop) in enumerate(pairwise(stops)) for _ in range(start, stop)]
     last, leg_index = stops[-1], len(waypoint_offsets)
-    context.legs += legs_of_length(context, leg_index, nodes[last], end.point, float(at_m[last]), float(at_m[-1]) / 1000)
+    context.legs += legs_of_length(context, leg_index, nodes[last], end.point, float(at_m[last]), float(at_m[-1]) / 1000,
+                                    judged_by_half=True)
     halfway_m = float(at_m[last] + at_m[-1]) / 2
     return leg_of_edge + [leg_index + int(at >= halfway_m) for at in at_m[last:-1]]

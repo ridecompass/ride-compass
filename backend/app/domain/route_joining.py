@@ -119,8 +119,7 @@ def join_at_nodes(
 @njit(cache=True, nogil=True)
 def _detours_at_first_relay(
     states: np.ndarray, outbound: np.ndarray, outbound_m: np.ndarray, width_m: float, limit: float,
-    indptr: np.ndarray, target: np.ndarray, turn_cost: np.ndarray, relay_indptr: np.ndarray, relay_target: np.ndarray,
-    relay_turn_cost: np.ndarray, entry_cost: np.ndarray, edge_to: np.ndarray, cost: np.ndarray,
+    indptr: np.ndarray, target: np.ndarray, turn_cost: np.ndarray, entry_cost: np.ndarray, edge_to: np.ndarray, cost: np.ndarray,
     from_start_best: np.ndarray, from_start_predecessor: np.ndarray, from_start_cost: np.ndarray,
     predecessor: np.ndarray, relay_m: np.ndarray,
     verdict: np.ndarray, spent: np.ndarray, shared: np.ndarray, stack: np.ndarray, judged: np.ndarray, marked: np.ndarray,
@@ -156,7 +155,7 @@ def _detours_at_first_relay(
                 spent[state] = entry_cost[state] + cost[state]
                 verdict[state] = 1
                 continue
-            turn = turn_between(relay_indptr, relay_target, relay_turn_cost, previous, state)
+            turn = turn_between(indptr, target, turn_cost, previous, state)
             spent[state] = spent[previous] + turn + cost[state]
             verdict[state] = verdict[previous]
             if verdict[state] == 2:
@@ -212,15 +211,15 @@ class FirstRelayCheck:
 
     def detours(
         self, states: np.ndarray, outbound: np.ndarray, outbound_m: np.ndarray, width_m: float, limit: float, transitions: Transitions,
-        relay_transitions: Transitions, relay_entries: Entries, cost: np.ndarray, from_start: SearchTree, relay: RelayTree,
+        relay_entries: Entries, cost: np.ndarray, from_start: SearchTree, relay: RelayTree,
     ) -> np.ndarray:
         """途中の点から先の木`relay`の区間`states`への道ごとに、必ず遠回りになるか。`outbound`は途中の点までの道（行きの木
-        `from_start`の道）、`outbound_m`はその位置ごとの道のり（区間の数＋1個）、`cost`・`transitions`は行きのレグの重み。"""
+        `from_start`の道）、`outbound_m`はその位置ごとの道のり（区間の数＋1個）、`cost`は行きのレグの重み。"""
         self._entry_cost[relay_entries.states] = relay_entries.cost
         return _detours_at_first_relay(
             kernel_array(states, SEARCH_INDEX_DTYPE), kernel_array(outbound, SEARCH_INDEX_DTYPE), kernel_array(outbound_m, np.float64),
-            float(width_m), float(limit), transitions.indptr, transitions.target, transitions.cost, relay_transitions.indptr,
-            relay_transitions.target, relay_transitions.cost, self._entry_cost, self._edge_to, kernel_array(cost, EDGE_VALUE_DTYPE),
+            float(width_m), float(limit), transitions.indptr, transitions.target, transitions.cost,
+            self._entry_cost, self._edge_to, kernel_array(cost, EDGE_VALUE_DTYPE),
             from_start.node_best_state, from_start.predecessor, from_start.state_cost, relay.predecessor, relay.state_length_m,
             self._verdict, self._spent, self._shared, self._stack, self._judged, self._marked,
         )

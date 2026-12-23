@@ -50,7 +50,7 @@ def compile_search_kernels() -> None:
     for tree in (before, relay):
         join_at_nodes(nodes, slim, edge_from, edge_to, length_m, 1.0, tree, after, both_sides=True)
         JoinedPaths.of(nodes, tree, after)
-    check.detours(np.array([0]), np.array([0]), np.array([0.0, 1.0]), 1.0, 0.5, slim, slim, entries, cost, before, relay)
+    check.detours(np.array([0]), np.array([0]), np.array([0.0, 1.0]), 1.0, 0.5, slim, entries, cost, before, relay)
     well_travelled_nodes(before, after, edge_from, edge_to, np.zeros(2), np.zeros(2), np.arange(2))
     # 道路網の材料の行列は読むだけのメモリマップで、JITは読むだけの配列を別の型として焼く。
     for dtype in (np.float32, np.int16):
