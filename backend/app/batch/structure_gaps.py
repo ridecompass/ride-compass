@@ -158,9 +158,9 @@ def _away_m(graph: RoadGraph, structure: NDArray[np.bool_], goes_on: NDArray[np.
 
 def _elevations(graph: RoadGraph, lines: Lines, end: NDArray[np.int64],
                 from_end_m: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """端`end`から区間の中へ`from_end_m`の位置の標高と、その値の`UNREAD_BEYOND_M`（値が無ければ一番短いもの）。"""
+    """端`end`から区間の中へ`from_end_m`の位置の標高と、その値の`UNREAD_BEYOND_M`（値が無ければ一番長いもの）。"""
     elevation, product = elevations_at(*lines.at(graph, end, from_end_m))
-    return elevation, np.where(product < 0, UNREAD_BEYOND_M.min(), UNREAD_BEYOND_M[product])
+    return elevation, np.where(product < 0, UNREAD_BEYOND_M.max(), UNREAD_BEYOND_M[product])
 
 
 async def structure_gaps(graph: RoadGraph, kind: NDArray[np.int64], read_lines: ReadLines) -> Gaps:

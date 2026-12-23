@@ -34,6 +34,7 @@ from app.domain.tuning import (
     ELEVATION_PROFILE_TOLERANCE_ID,
     require_tuning,
 )
+from app.infrastructure import road_centerline
 from app.infrastructure.binary_copy import read_columns, write_columns
 from app.infrastructure.dem_elevation import elevations_at
 from app.infrastructure.source_models import WAYS_SOURCE_SQL
@@ -188,6 +189,8 @@ async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, pro
                                leaving_begin=np.float64, leaving_finish=np.float64)
     graph = RoadGraph.of(np.c_[roads["begin"], roads["finish"]].ravel(), np.c_[roads["leaving_begin"], roads["leaving_finish"]].ravel(),
                          roads["length_m"])
+    if not any(road_centerline.TILE_ROOT.glob("*/*")):
+        logger.warning("標高: 道路中心線の置き場にタイルが無いので、橋・トンネルの範囲を OSM だけで決める")
     gaps = await structure_gaps(graph, roads["kind"], lambda near: _read_lines(conn, graph, near))
     logger.info("標高: 橋・トンネルの区間 %d本のまわりで、区間 %d本の全体と %d本の端の標高を使わず、両側を直線で結ぶ（標高に届かない頂点 %d点）"
                 " / %.0f秒", np.count_nonzero(roads["kind"] != GROUND), np.count_nonzero(gaps.whole), np.count_nonzero(gaps.reach_m),

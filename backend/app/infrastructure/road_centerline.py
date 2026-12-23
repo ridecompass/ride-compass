@@ -4,6 +4,7 @@
 """
 
 import gzip
+import itertools
 import json
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from numpy.typing import NDArray
 
 from app.domain.geo import EARTH_RADIUS_KM
 from app.domain.gsi_tiles import ROAD_CENTERLINE_PRODUCT, ROAD_CENTERLINE_STATES, ROAD_CENTERLINE_ZOOM
-from app.domain.region import tile_position
+from app.domain.region import WEB_MERCATOR_HALF_M, tile_position
 from app.infrastructure import data_paths
 from app.infrastructure.data_paths import FETCH_PART_SUFFIX
 
@@ -85,10 +86,11 @@ def road_states(lon: NDArray[np.float64], lat: NDArray[np.float64], heading: NDA
     tiles, inverse = np.unique(np.c_[fx, fy].astype(np.int64), axis=0, return_inverse=True)
     order = np.argsort(inverse.ravel(), kind="stable")
     found = np.full(len(lon), -1, dtype=np.int64)
-    for (x, y), at in zip(tiles.tolist(), np.split(order, np.cumsum(np.bincount(inverse.ravel()))[:-1])):
-        segments = _segments(x, y)
-        if not len(segments):
-            continue
+    for _, at in zip(tiles, np.split(order, np.cumsum(np.bincount(inverse.ravel()))[:-1])):
+        # 線はタイルの境目で切れているので、点の近さの内に入る隣のタイルも読む（Web Mercator の長さは地表の長さより長い）。
+        near = _SAME_ROAD_M / np.cos(np.radians(lat[at[0]])) * 2**ROAD_CENTERLINE_ZOOM / (2 * WEB_MERCATOR_HALF_M)
+        around = itertools.product(*(range(int(f[at].min() - near), int(f[at].max() + near) + 1) for f in (fx, fy)))
+        segments = np.concatenate([_segments(*tile) for tile in around])
         scale = np.array([np.cos(np.radians(lat[at[0]])), 1.0]) * _DEGREE_M
         segments[:, :4] *= np.r_[scale, scale]
         unit = heading[at] / np.maximum(np.hypot(*heading[at].T), 1e-9)[:, None]

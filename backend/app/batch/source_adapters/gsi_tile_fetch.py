@@ -34,8 +34,8 @@ async def _fetch_tile(client: httpx.AsyncClient, path: str) -> bytes | None:
 
 
 async def fetch_tiles(client: httpx.AsyncClient, name: str, tiles: list[tuple[int, int]], path: Callable[[int, int], str],
-                      write: Callable[[int, int, bytes], None]) -> None:
-    """`tiles`を取って`write`で置く。配信元に無いタイルは置かず、ほかの失敗は止まる。`name`はログに出す名前。"""
+                      write: Callable[[int, int, bytes], None]) -> int:
+    """`tiles`を取って`write`で置く。置いた数を返す。配信元に無いタイルは置かず、ほかの失敗は止まる。`name`はログに出す名前。"""
     counts = {"取得": 0, "区域外": 0}
     semaphore = asyncio.Semaphore(_MAX_CONCURRENT)
     started = time.perf_counter()
@@ -58,6 +58,7 @@ async def fetch_tiles(client: httpx.AsyncClient, name: str, tiles: list[tuple[in
             last_report = now
             logger.info("進捗 %s %s", name, format_progress(sum(counts.values()), len(tiles), now - started, "枚"))
     logger.info("完了 %s: %s / %.1f秒", name, " / ".join(f"{k} {v:,}" for k, v in counts.items()), time.perf_counter() - started)
+    return counts["取得"]
 
 
 async def road_tiles(conn: asyncpg.Connection, zoom: int, margin_m: float, *, ways: str = "true") -> list[tuple[int, int]]:

@@ -9,7 +9,7 @@ import asyncio
 import asyncpg
 import httpx
 
-from app.batch.common import asyncpg_dsn
+from app.batch.common import FetchError, asyncpg_dsn
 from app.batch.ingest import Fetcher, register_fetch_only
 from app.batch.source_adapters.gsi_tile_fetch import fetch_tiles, road_tiles
 from app.batch.source_profile import NoFields, SourceProfile, SourceSpec
@@ -31,7 +31,10 @@ async def _fetch() -> None:
     finally:
         await conn.close()
     async with httpx.AsyncClient() as client:
-        await fetch_tiles(client, ROAD_CENTERLINE_PRODUCT, tiles, road_centerline.tile_url_path, road_centerline.write_tile)
+        placed = await fetch_tiles(client, ROAD_CENTERLINE_PRODUCT, tiles, road_centerline.tile_url_path, road_centerline.write_tile)
+    # 提供実験の配信は予告なく終わりうる。1枚も無いのを成功にすると、前に置いたタイルが消える。
+    if tiles and not placed:
+        raise FetchError("橋・トンネルの近くの道路中心線のタイルが、配信元に1枚もありません")
 
 
 def _fetch_road_tiles(spec: SourceSpec, profile: SourceProfile) -> None:
