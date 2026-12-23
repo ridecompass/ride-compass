@@ -21,6 +21,7 @@ z15のタイルTを4つの区画に分け、製品ごとに値のある区画を
 - 橋・トンネルとみなすタグの値の一つずつ——値の並びは`domain/material_sql.py`が持ち、ここは橋と
   トンネルの1つずつだけを通す
 - 点の間から勾配と獲得標高を出すこと → `test_elevation_values.py`
+- 道に沿った平均の計算 → `test_road_average.py`
 """
 
 import functools
@@ -32,6 +33,7 @@ import pytest_asyncio
 
 from app.batch import derive_topology
 from app.batch.derive_elevation import CHUNK_POINTS
+from app.domain.elevation_profile import NO_GRADE_LIMIT
 from app.domain.region import tile_bounds_lonlat
 from app.infrastructure import dem_tile_store
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
@@ -234,8 +236,8 @@ async def test_a_structure_end_takes_the_ground_along_the_road_beyond_it(elevati
 
     rows = await elevation_conn.fetch(
         "SELECT osm_way_id, elevation_profile_m FROM edge_elevation WHERE osm_way_id IN (21, 22, 23)")
-    assert {r["osm_way_id"]: (r["elevation_profile_m"][-1], min(r["elevation_profile_m"][1:])) for r in rows} == {
-        21: (20.0, 20.0), 22: (20.0, 20.0), 23: (20.0, 10.0)}
+    profiles = {r["osm_way_id"]: r["elevation_profile_m"] for r in rows}
+    assert (profiles[21][-1], set(profiles[22]), profiles[23][0] < profiles[23][-1]) == (20.0, {20.0}, True)
 
 
 async def test_a_structure_end_keeps_its_value_when_the_fix_would_steepen_a_road_it_touches(elevation_conn):
@@ -250,7 +252,7 @@ async def test_a_structure_end_keeps_its_value_when_the_fix_would_steepen_a_road
         conn=elevation_conn)
     async with elevation_conn.transaction():
         await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
-        await derive_elevation_at_default_step(elevation_conn)
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=5.0)
 
     assert await _ends(elevation_conn, [32]) == {32: (10.0, 10.0)}
 
@@ -273,7 +275,7 @@ async def test_a_bridge_end_takes_the_height_where_the_step_beyond_it_ends(eleva
         " WHERE osm_way_id IN (51, 52)")}
     beyond = profiles[52]
     assert (profiles[51]["z"][-1], beyond["z"][0], np.interp(15.0, beyond["along"], beyond["z"]), beyond["z"][-1]) == (
-        20.0, 20.0, 20.0, 10.0)
+        20.0, 20.0, pytest.approx(20.0, abs=0.01), 10.0)
 
 
 async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leading_outside(elevation_conn):
@@ -290,7 +292,39 @@ async def test_an_inner_node_of_a_structure_is_interpolated_from_the_nodes_leadi
         await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
         await derive_elevation_at_default_step(elevation_conn)
 
-    assert await _ends(elevation_conn, [41, 42]) == {41: (10.0, 15.0), 42: (15.0, 20.0)}
+    ends = await _ends(elevation_conn, [41, 42])
+    assert (ends[41][1], ends[42][0]) == (15.0, 15.0)
+
+
+async def test_the_heights_are_averaged_along_the_road_into_the_straightest_road_beyond(elevation_conn):
+    """段（10mから20m）の手前で区間が切れた道の断面は、曲がる道と階段があっても、まっすぐ続く道まで含めて平均した高さになり、切れていない道の
+    同じ所と同じ値を採る。まっすぐ続くのが階段だけの道は、続く先が無い。道の起伏としてありうる勾配の上限を越える段は、またいで平均しない。"""
+    cut, turn = _pixel_center(40, 126), _pixel_center(80, 126)
+    await ingest_records("osm_way", [
+        way_record(61, [_pixel_center(40, 100), cut], [610, 611]),
+        way_record(62, [cut, _pixel_center(40, 200)], [611, 620]),
+        way_record(63, [cut, turn], [611, 630]),
+        way_record(64, [_pixel_center(40, 200), turn, _pixel_center(40, 100)], [620, 630, 610]),
+        *_looped(65, ((42, 100), (42, 200))),
+        way_record(66, [_pixel_center(120, 100), _pixel_center(120, 126)], [660, 661]),
+        way_record(67, [_pixel_center(120, 126), _pixel_center(120, 200)], [661, 670], {"highway": "steps"}),
+        way_record(68, [_pixel_center(120, 200), _pixel_center(127, 126), _pixel_center(120, 100)], [670, 680, 660])],
+        conn=elevation_conn)
+    async with elevation_conn.transaction():
+        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=1.0, profile_tolerance_m=0.0,
+                                               max_plausible_grade_percent=NO_GRADE_LIMIT)
+
+    profiles = {r["osm_way_id"]: r for r in await elevation_conn.fetch(
+        "SELECT osm_way_id, elevation_profile_m AS z, elevation_profile_along_m AS along FROM edge_elevation")}
+    whole, before = profiles[65], profiles[61]
+    assert before["z"][-1] == pytest.approx(np.interp(before["along"][-1], whole["along"], whole["z"]), abs=0.2)
+    assert before["z"][-1] > 11.0
+    assert profiles[66]["z"][-1] == 10.0
+
+    async with elevation_conn.transaction():
+        await derive_elevation_at_default_step(elevation_conn, profile_step_m=1.0, profile_tolerance_m=0.0)
+    assert await _ends(elevation_conn, [61]) == {61: (10.0, 10.0)}
 
 
 async def test_splitting_the_roads_into_chunks_does_not_change_any_value(elevation_conn):

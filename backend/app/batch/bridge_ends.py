@@ -23,7 +23,7 @@ PROFILE_REACH_M = 30
 #: 勾配を測る長さ（m）。DEM5A の格子の幅で、これより短いと1つの画素の中の補間の勾配を読む。
 WINDOW_M = 5
 #: 道がまっすぐ続くとみなす、進む向きの差の上限の余弦（45度）。
-_STRAIGHT_COS = math.cos(math.radians(45))
+STRAIGHT_COS = math.cos(math.radians(45))
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +125,7 @@ class BridgeEnds:
         while start < PROFILE_REACH_M and road.far not in self.structure_nodes:
             seen = {r.edge for _, r in path}
             ahead = _straightest((r for r in self.roads.get(road.far, []) if r.edge not in seen), road.arriving_rad)
-            if ahead is None or ahead[0] <= _STRAIGHT_COS:
+            if ahead is None or ahead[0] <= STRAIGHT_COS:
                 break
             road = ahead[1]
             path.append((start, road))
