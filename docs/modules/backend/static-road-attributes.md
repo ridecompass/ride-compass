@@ -637,7 +637,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 `domain/route.py: merge_section_facts`。区間1つの事実は`domain/route.py: facts_of_edges`）で作り、ルートが決まってから意味を持つ値
 （到着予定・代償・規制の見込み）は持たない——道を押したときと区間を押したときの違いを、ルートを決める前か後かだけにする。規制は、走る向きが決まっていないので道の両向きと曲がる先の全部を出す（`domain/road_network.py: regulation_notes_along`）。
 同じ理由で、走る条件（時刻・速度・風・利用者の値）を受けない。区間は道の向きに並べ、道の向きに辿れない区間しか無ければ逆向きの行を
-道の向きへ返して並べる（`domain/road_features.py: feature_rows`）。続く坂は、どちら向きに走っても出会う坂なので、登りと下りのうち急なほうの大きさにする（`domain/route.py: steepest_grade_percent`）。鍵の形が違うか、範囲の区間が道路網の配列に無ければ事実は`null`、
+道の向きへ返して並べる（`domain/road_features.py: feature_rows`）。続く坂は、どちら向きに走っても出会う坂なので、登りと下りのうち急なほうの大きさにする（ルートの区間の値から向きの符号を外したもの）。鍵の形が違うか、範囲の区間が道路網の配列に無ければ事実は`null`、
 道が見つからなければ応答が`null`。押すたびの単発の要求なので、タイルと別のレート制限の枠を持つ。部品を束ねるのは
 `api/dependencies.py: get_road_inspector_service`。
 

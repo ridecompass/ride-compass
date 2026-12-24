@@ -801,7 +801,7 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   （`point_distances_m`）は、境界の点を経度・緯度で比べて重ねずにつなぐ（境界の点は前後の道で標高が違いうる）。まとめた点は
   前の道の点を採り、前の道の点が標高を持たず次の道の点が持つときだけ次の道の点を採る（`domain/route.py: _merge_shared_point`）。
   区間の続く坂の斜度（`domain/route.py: steepest_signed_percent`）は、道の一番急な登りと下り（区間の標高の表。点の拾い方と間引き方は
-  [標高](elevation.md)「断面の点の拾い方と間引き方」）から作り、ビンへは登りがあれば登りの最大、無ければ一番急な下りで畳む
+  [標高](elevation.md)「断面の点の拾い方と間引き方」）のうち急なほうを走る向きの符号つきで持ち、ビンへも一番急なもので畳む
   （`domain/route.py: _merge_sustained_gradients`）。区間の平均勾配は登って下る区間で打ち消し合うので、区間の小窓の「最大」は
   この値を読む。区間の平均勾配（`average_gradient_percent`）は道の平均勾配（区間の標高の表）で、ビンへは値のある道の距離で
   重みづけて畳む（`domain/route.py: _merge_average_gradients`）。

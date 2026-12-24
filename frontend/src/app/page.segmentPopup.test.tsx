@@ -190,7 +190,7 @@ describe("区間の小窓", () => {
       },
       point_distances_m: [10_000, 10_250, 10_500],
       average_gradient_percent: 0.2,
-      sustained_gradient_percent: 6,
+      sustained_gradient_percent: -6,
     });
     const { user } = renderHome();
     jobs.respond([route("one", { segments: [makeRouteSegment(), segment] })], LOOP_CONDITIONS);
@@ -204,7 +204,7 @@ describe("区間の小窓", () => {
     const panel = screen.getByRole("tabpanel");
     expect(panel).toHaveTextContent(translate("route.segment.slopeWithin", { steep: "true" }));
     expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "+0.2%" }));
-    expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "+6.0%" }));
+    expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "-6.0%" }));
     // 形の線は区間の始まりを左端、終わりを右端に描く。
     const line = panel.querySelector("svg path:last-child")!.getAttribute("d")!;
     const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map((match) => Number(match[1]));
