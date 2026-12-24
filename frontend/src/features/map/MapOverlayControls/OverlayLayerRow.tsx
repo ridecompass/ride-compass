@@ -9,6 +9,7 @@ import {
   type MapLayerId,
 } from "@/features/map/layers/mapLayers";
 import { useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
@@ -83,11 +84,15 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   return (
     <>
       {status && (
-        <p className="text-body mb-2 text-foreground" role="status">
+        <Callout tone="info" className="mb-2" role="status">
           {status}
-        </p>
+        </Callout>
       )}
-      {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-2")}>{caveat}</p>}
+      {caveat && (
+        <Callout tone="warning" className="mb-2">
+          {caveat}
+        </Callout>
+      )}
       <LegendDetails
         axes={axes}
         onEntryToggle={handlers.onLegendEntryToggle}

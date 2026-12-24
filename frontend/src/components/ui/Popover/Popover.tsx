@@ -84,14 +84,10 @@ const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3
       /** 使い方の説明。開いているほかの浮きパネルの上に出す。 */
       guide: "z-(--z-usage-guide)",
     },
-    /** `note`は(i)から開く短い説明。幅を絞り、文字を控えめな色にする。 */
     tone: {
       panel: "",
-      note: "max-w-64 text-muted",
-      /** 知らせ（使い方の説明等）。部品の浮きパネルと見分ける知らせの面にする。 */
+      /** 読むための文（(i)の説明・使い方の説明・ツールチップ・警報の内訳等）。部品の浮きパネルと見分ける知らせの面にする。 */
       notice: cardVariants({ variant: "notice" }),
-      /** 中身が自分で面を持つとき。面を二重にしない。 */
-      bare: "border-0 bg-transparent p-0 shadow-none",
     },
     /** 中身が長くなりうる小窓。開いた向きに空いている高さ（Radix が測る変数）で止め、中を縦へ送る。 */
     scroll: {

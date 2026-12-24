@@ -23,7 +23,7 @@ import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import LevelRow, { type ScaleLevel } from "./LevelRow";
 import { cn } from "@/lib/cn";
 import { textVariants } from "@/components/ui/Text/Text";
-import { calloutVariants } from "@/components/ui/Callout/Callout";
+import { Callout, calloutVariants } from "@/components/ui/Callout/Callout";
 import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
 import DetailsGroupHeader from "./DetailsGroupHeader";
 
@@ -95,9 +95,9 @@ export function AxesUnusedNote({ costPreference }: { costPreference: CostPrefere
   const totalLens = catalog.lenses?.totalLens ?? null;
   if (countsCosts(costPreference) || totalLens === null || catalog.axes.length === 0) return null;
   return (
-    <p className={textVariants({ variant: "hint" })} role="status">
+    <Callout tone="info" role="status">
       {t("route.settings.axesUnused", { total: totalLens.label, disabled: DISABLED_LABEL })}
-    </p>
+    </Callout>
   );
 }
 

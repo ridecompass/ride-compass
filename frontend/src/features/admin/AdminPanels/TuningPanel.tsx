@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { Card } from "@/components/ui/Card/Card";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -149,14 +150,14 @@ export default function TuningPanel() {
       </div>
 
       {error && (
-        <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
+        <Callout tone="danger" className="flex flex-wrap items-center gap-2">
           {error}
           {parameters === null && (
             <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
               {t("reload")}
             </Button>
           )}
-        </p>
+        </Callout>
       )}
 
       {groups.map((group) => (

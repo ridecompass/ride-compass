@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
+import { Callout } from "@/components/ui/Callout/Callout";
 import { List } from "@/components/ui/List/List";
 import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
@@ -267,9 +268,9 @@ function AccountSection({ consented }: { consented: boolean }) {
 
 function ErrorText({ error }: { error: unknown }) {
   return (
-    <p role="alert" className={cn(textVariants({ variant: "error" }), "m-0")}>
+    <Callout role="alert" tone="danger">
       {errorMessage(error)}
-    </p>
+    </Callout>
   );
 }
 

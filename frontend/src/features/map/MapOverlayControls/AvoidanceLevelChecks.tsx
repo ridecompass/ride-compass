@@ -44,7 +44,7 @@ export default function AvoidanceLevelChecks({ levels, all, onCheck }: Avoidance
       {pressed === name && (
         <span
           aria-hidden="true"
-          className="text-caption pointer-events-none absolute bottom-full left-1/2 z-10 -translate-x-1/2 rounded-sm bg-foreground px-1.5 py-0.5 whitespace-nowrap text-background"
+          className="text-caption pointer-events-none absolute bottom-full left-1/2 z-10 -translate-x-1/2 rounded-sm border border-notice-border bg-notice px-1.5 py-0.5 whitespace-nowrap text-foreground"
         >
           {name}
         </span>

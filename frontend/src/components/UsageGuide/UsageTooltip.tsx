@@ -124,20 +124,17 @@ export default function UsageTooltip() {
         role="tooltip"
         side="top"
         layer="guide"
-        tone="bare"
+        tone="notice"
         // 出しても、フォーカスは部品に置いたままにする。
         onOpenAutoFocus={(event) => event.preventDefault()}
-        className="pointer-events-none max-w-64"
+        className="pointer-events-none flex max-w-64 flex-col gap-0.5"
       >
-        {/* 素の枠（`bare`）の中で、面（地の色・余白・影）は中身が持つ。 */}
-        <div className="flex flex-col gap-0.5 rounded-md bg-foreground px-2.5 py-1.5 text-background shadow-md">
-          <p className="m-0 font-bold">{target?.name}</p>
-          {target?.usage && (
-            <p className="m-0">
-              <GuideText text={target.usage} />
-            </p>
-          )}
-        </div>
+        <p className="m-0 font-bold">{target?.name}</p>
+        {target?.usage && (
+          <p className="m-0">
+            <GuideText text={target.usage} />
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   );

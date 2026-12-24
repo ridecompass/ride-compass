@@ -1,9 +1,9 @@
 import { useTranslations } from "next-intl";
 
 import { CloseButton } from "@/components/ui/Button/Button";
+import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
-import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 /**
@@ -24,8 +24,14 @@ export function FloatNotice({
 }) {
   const t = useTranslations("common");
   return (
-    <div className={cn(cardVariants({ variant: "notice" }), "pointer-events-auto flex items-start gap-1", className)}>
-      <p role={tone === "error" ? "alert" : "status"} className={textVariants({ variant: tone })}>
+    <div
+      className={cn(
+        tone === "error" ? calloutVariants({ tone: "danger" }) : cardVariants({ variant: "notice" }),
+        "shadow-float pointer-events-auto flex items-start gap-1",
+        className,
+      )}
+    >
+      <p role={tone === "error" ? "alert" : "status"} className="text-body">
         <GuideText text={text} />
       </p>
       <CloseButton usage={t("notice.closeUsage")} onClick={onClose} aria-label={t("close")} className="flex-none" />

@@ -9,7 +9,6 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { dotVariants } from "@/components/ui/Dot/Dot";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 import type { RideStatus } from "../useRideMode";
@@ -77,7 +76,7 @@ export default function RideModeButton({
           noticePlace,
         )}
       >
-        <p className={textVariants({ variant: "hint" })}>{t("ride.mode.headingNeedsGesture")}</p>
+        <p className="text-body">{t("ride.mode.headingNeedsGesture")}</p>
         <Button variant="primary" onClick={onRequestHeading} usage={t("ride.mode.requestHeadingUsage")}>
           {t("ride.mode.requestHeading")}
         </Button>

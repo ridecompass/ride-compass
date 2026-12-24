@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { CopyIcon } from "@/components/ui/icons/lucideIcons";
 import { Card } from "@/components/ui/Card/Card";
 import { Input, Select } from "@/components/ui/Input/Input";
@@ -95,7 +96,7 @@ export default function BackendLogsPanel() {
           {fetchLogs.isPending ? t("fetching") : t("fetch")}
         </Button>
       </div>
-      {error && <p className={textVariants({ variant: "error" })}>{t("failed", { message: error })}</p>}
+      {error && <Callout tone="danger">{t("failed", { message: error })}</Callout>}
       {lines && lines.length === 0 && !error && <p className={textVariants({ variant: "hint" })}>{t("empty")}</p>}
       {lines && lines.length > 0 && (
         <>
@@ -108,7 +109,7 @@ export default function BackendLogsPanel() {
             </Button>
           </div>
           {/* ログ取得の失敗（error）とは原因も対処も別なので、同じ行へ混ぜない。 */}
-          {copyError && <p className={textVariants({ variant: "error" })}>{copyError}</p>}
+          {copyError && <Callout tone="danger">{copyError}</Callout>}
           <div className="max-h-96 overflow-auto p-2 rounded-sm border border-border bg-surface">
             {lines.map((line, i) => (
               <LogLine key={i} tone={logTone(levels[i])} data-level={levels[i]}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -12,7 +13,6 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
@@ -122,15 +122,19 @@ export default function LensControl({
           <p className="mb-1.5 font-bold">{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <p className="text-body mb-1.5" role="status">
+            <Callout tone="info" className="mb-1.5" role="status">
               {statusNotice}
-            </p>
+            </Callout>
           )}
-          {caveat && <p className={cn(textVariants({ variant: "warning" }), "mb-1.5")}>{caveat}</p>}
+          {caveat && (
+            <Callout tone="warning" className="mb-1.5">
+              {caveat}
+            </Callout>
+          )}
           {catalogNotice !== null && (
-            <p className="text-body mb-1.5" role="status">
+            <Callout tone="info" className="mb-1.5" role="status">
               {catalogNotice}
-            </p>
+            </Callout>
           )}
           <ToggleGroup
             variant="radioList"

@@ -3,8 +3,7 @@
 import { translate } from "@/i18n/config";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
+import { Callout } from "@/components/ui/Callout/Callout";
 
 // Google Identity Services（GIS）の、ここで使う口だけの型。正本は https://developers.google.com/identity/gsi/web/reference/js-reference
 interface GoogleAccountsId {
@@ -109,9 +108,9 @@ export default function GoogleSignInButton({ clientId, onCredential }: GoogleSig
   }, [clientId, dark]);
 
   return failure !== null ? (
-    <p role="alert" className={cn(textVariants({ variant: "error" }), "m-0")}>
+    <Callout role="alert" tone="danger">
       {failure}
-    </p>
+    </Callout>
   ) : (
     // ボタンは Google の枠（iframe）の中に描かれ、枠の中は明るい色の方式で描かれる。ページのダークと食い違うと、ブラウザが枠に
     // 白い下地を付けるので、枠の色の方式を明るいにそろえる（ダークでは暗いボタンを選ぶ）。
