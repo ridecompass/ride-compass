@@ -16,15 +16,13 @@ import {
   countsCosts,
   withAxisSetting,
 } from "@/lib/costPreference";
-import { costAxisCatalogFetchFailure, retryCostAxisCatalogFetch, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { CostPreference } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
-import { RetryIcon } from "@/components/ui/icons/lucideIcons";
 import LevelRow, { type ScaleLevel } from "./LevelRow";
 import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
-import { Callout, calloutVariants } from "@/components/ui/Callout/Callout";
-import { COST_AXIS_CATALOG_LABEL } from "@/services/costAxisCatalogApi";
+import { Callout } from "@/components/ui/Callout/Callout";
+import { CostCatalogNotice } from "./CatalogNotice";
 import DetailsGroupHeader from "./DetailsGroupHeader";
 
 // 部品にせず関数で描く。部品の本体で`axisIconFor`の戻りを描くとreact-hooks/static-componentsが誤検知し、
@@ -55,38 +53,6 @@ interface RouteSettingsPanelProps {
 
 // 行の頭の絵を印の列に置き、名前を名前の列から始める（並びの間は印の列の後だけ広げる）。
 const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
-
-/** 費用の軸の一覧を取れない・待っている間の知らせ。倍率を触っている人へ、何が起きるかと再試行を見せる。 */
-export function CostCatalogNotice() {
-  const t = useTranslations();
-  const catalog = useCostAxisCatalog();
-  const catalogFailure = costAxisCatalogFetchFailure(catalog);
-  return (
-    <>
-      {catalogFailure !== null && (
-        <p
-          className={cn(calloutVariants({ tone: "warning" }), "text-caption flex flex-wrap items-center gap-2")}
-          role="status"
-        >
-          <span>{t("route.settings.fetchFailed", { label: catalogFailure.label, effect: catalogFailure.effect })}</span>
-          <Button
-            usage={t("route.settings.retryUsage", { label: COST_AXIS_CATALOG_LABEL })}
-            variant="warning"
-            onClick={retryCostAxisCatalogFetch}
-          >
-            <RetryIcon />
-            {t("common.retry")}
-          </Button>
-        </p>
-      )}
-      {!catalog.loaded && !catalog.failed && (
-        <p className={textVariants({ variant: "hint" })}>
-          {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
-        </p>
-      )}
-    </>
-  );
-}
 
 /** 総合が無効で、どの軸も数えない間の知らせ。 */
 function AxesUnusedNote({ costPreference }: { costPreference: CostPreference }) {

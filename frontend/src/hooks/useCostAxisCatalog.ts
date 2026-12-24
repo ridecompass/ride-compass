@@ -85,7 +85,7 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
 }
 
 /** 費用の軸の一覧の取得をやり直す（`failed`からの再試行）。 */
-export function retryCostAxisCatalogFetch(): void {
+function retryCostAxisCatalogFetch(): void {
   retrySharedCatalogFetch(COST_AXIS_CATALOG_QUERY_KEY);
 }
 

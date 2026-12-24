@@ -4,6 +4,7 @@ import type { ComponentProps, Ref } from "react";
 
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel, { type OnMapToggle } from "@/features/route/RouteSettingsPanel/HardFilterPanel";
+import { RoadCatalogNotice } from "@/features/route/RouteSettingsPanel/CatalogNotice";
 import DetailsPicker, { DetailsTabs } from "@/features/route/RouteSettingsPanel/DetailsPicker";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { useClientConfig } from "@/hooks/useClientConfig";
@@ -39,6 +40,7 @@ export function DetailsGroups({
         onRoadAvoidanceChange={onRoadAvoidanceChange}
         onMap={roadsOnMap}
       />
+      <RoadCatalogNotice />
     </div>
   );
 }
@@ -51,9 +53,13 @@ interface RouteDetailsFormProps {
 }
 
 /** スマホの詳細設定の中身を、生成の条件につないで描く。 */
-export function MobileDetailsForm({ conditions }: Pick<RouteDetailsFormProps, "conditions">) {
+export function MobileDetailsForm({
+  conditions,
+  mapTheme,
+}: Pick<RouteDetailsFormProps, "conditions"> & Pick<ComponentProps<typeof DetailsPicker>, "mapTheme">) {
   return (
     <DetailsPicker
+      mapTheme={mapTheme}
       costPreference={conditions.costPreference}
       onCostPreferenceChange={conditions.setCostPreference}
       avoidance={useClientConfig().roadClasses.avoidance}

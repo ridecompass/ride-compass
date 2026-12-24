@@ -268,7 +268,7 @@ function HomeMap({ open }: { open: boolean }) {
     ),
     detailsTabs: <MobileDetailsTabs conditions={conditions} tab={panels.detailsTab} activeTabRef={detailsTabRef} />,
     detailsBody: isMobile ? (
-      <MobileDetailsForm conditions={conditions} />
+      <MobileDetailsForm conditions={conditions} mapTheme={mapView.look.mapTheme} />
     ) : (
       <RouteDetailsForm conditions={conditions} roadsHeadingRef={roadsHeadingRef} roadsOnMap={mapView.roadsOnMap} />
     ),

@@ -25,10 +25,18 @@ import {
 } from "@/lib/costPreference";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
-import { avoidanceLevelOf, avoidanceSections, type AvoidanceLevel, type AvoidanceRow } from "@/lib/roadAvoidance";
+import type { MapTheme } from "@/lib/mapTheme";
+import {
+  avoidanceLevelOf,
+  avoidanceSections,
+  levelPaintOf,
+  type AvoidanceLevel,
+  type AvoidanceRow,
+} from "@/lib/roadAvoidance";
 import type { CostPreference, RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
+import { CostCatalogNotice, RoadCatalogNotice } from "./CatalogNotice";
 import type { ScaleLevel } from "./LevelRow";
-import { AXIS_SCALE, CostCatalogNotice, STRENGTH_SCALE } from "./RouteSettingsPanel";
+import { AXIS_SCALE, STRENGTH_SCALE } from "./RouteSettingsPanel";
 
 /** スマホの詳細設定のタブ。 */
 export type DetailsTab = "burden" | "roads";
@@ -102,6 +110,8 @@ export function DetailsTabs({
 interface DetailsPickerProps extends DetailsValues {
   onCostPreferenceChange: (next: CostPreference) => void;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
+  /** 地図の地の明るさ（道の色を、地図に塗る色に合わせる）。 */
+  mapTheme: MapTheme;
 }
 
 /**
@@ -114,6 +124,7 @@ export default function DetailsPicker({
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
+  mapTheme,
 }: DetailsPickerProps) {
   return (
     <>
@@ -125,8 +136,10 @@ export default function DetailsPicker({
         />
       </TabsContent>
       <TabsContent value={"roads" satisfies DetailsTab} className="pt-0.5">
+        <RoadCatalogNotice />
         <RoadTable
           avoidance={avoidance}
+          mapTheme={mapTheme}
           levelOf={(row) => shownLevelOf(row, { avoidance, roadAvoidance })}
           onLevelChange={(row, level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
         />
@@ -267,13 +280,20 @@ function BurdenStacks({ burdens, axesUnused }: { burdens: readonly Burden[]; axe
 /** 道の名前を、地図の道路の層と同じ見出しごとに並べた表。道の地は今の避け方の色。 */
 function RoadTable({
   avoidance,
+  mapTheme,
   levelOf,
   onLevelChange,
 }: {
   avoidance: RoadAvoidanceView;
+  mapTheme: MapTheme;
   levelOf: (row: AvoidanceRow) => AvoidanceLevel;
   onLevelChange: (row: AvoidanceRow, level: AvoidanceLevel) => void;
 }) {
+  const levels = avoidance.levels.map(({ key, name, color }) => ({
+    key,
+    name,
+    color: color === null ? null : (levelPaintOf(avoidance, key, mapTheme)?.color ?? null),
+  }));
   // 見出しと同じ名前の道1つだけの見出しは、名前を2度書かず、前の行の続きに置く。
   const lines: ReturnType<typeof avoidanceSections>[] = [];
   for (const section of avoidanceSections({ ...avoidance, rows: avoidance.rows.filter((row) => row.selectable) })) {
@@ -295,7 +315,7 @@ function RoadTable({
                   <RoadChip
                     key={row.key}
                     row={row}
-                    levels={avoidance.levels}
+                    levels={levels}
                     level={levelOf(row)}
                     onLevelChange={(level) => onLevelChange(row, level)}
                   />
@@ -317,7 +337,8 @@ function RoadChip({
   onLevelChange,
 }: {
   row: AvoidanceRow;
-  levels: RoadAvoidanceView["levels"];
+  /** 選べる避け方。`color`は地図に塗る色（色を持たない段は`null`）。 */
+  levels: readonly { key: AvoidanceLevel; name: string; color: string | null }[];
   level: AvoidanceLevel;
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {

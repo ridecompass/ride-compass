@@ -16,6 +16,7 @@
 | `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）。周回はいつも長さを決めるので「指定なし」を持たない |
 | `features/route/RouteForm/RouteDetailsForm.tsx` | 詳細設定の中身。負荷と道路のまとまりを1枚に縦に並べ（`features/route/RouteForm/RouteDetailsForm.tsx: DetailsGroups`。管理画面のプリセットの設定も同じ並びで使う）、生成の条件につなぐ。スマホは同じ条件を1項目ずつ選ぶ面につなぐ（`features/route/RouteForm/RouteDetailsForm.tsx: MobileDetailsForm`） |
 | `features/route/RouteSettingsPanel/DetailsGroupHeader.tsx` | 詳細設定のまとまりの見出しの行（左に名前、右に「標準に戻す」等の脇の操作） |
+| `features/route/RouteSettingsPanel/CatalogNotice.tsx` | 詳細設定の負荷・道路の項目を配る一覧を待っている間・取れていないときの知らせ（取れていなければ、何が起きるかと再試行） |
 | `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出し）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前（`features/route/GenerateRouteActions/conditionsDirtyMark.tsx: conditionsDirtyMark`。スマホの候補の板の「条件変更」も同じ印を付ける）・使い方の文で知らせ（印そのものは押せない）、作っている間は文字を経過の秒に替え（読み上げの名前は進み方の文）、隣に「キャンセル」の ✕ を出す（スマホの板の見出しで「‹ 条件へ戻る」と1段に収まるよう、つないだ形の選び手と合わせた幅を超えない）。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
 | `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「候補」の下に「8件」。押すと件数を並べた小窓を開き、選ぶと閉じる）。条件の帯の距離の札の隣に、札と同じ区画の形で置く（スマホは開いた段） |
 | `features/route/RouteForm/PointList.tsx` | 出発地 → 経由地 → 終点［周回の間は押せない「出発地へ戻る」、目的地なら目的地］を通る順に並べる縦の一覧と、最後の経由地（無ければ出発地）と終点の間の「経由地を追加」（`features/route/RouteForm/WaypointAddRow.tsx: WaypointAddRow`）。行を押すとその地点を選び、その地点を探す小窓（`PlaceSearch/PointSearch.tsx`。スマホは画面いっぱいの検索）を開く。行の「保存済みの地点」は保存した地点といまの地点の保存だけの小窓を開く。行の✕で消し、つまみで並べ替える（行ごとの右の操作は`features/route/RouteForm/PointRowActions.tsx`）。行の並びと名前は`features/route/RouteForm/usePointRows.ts: usePointRows`から引く（下記「地点の指定」「住所・施設名で検索」）。旅程の見せ方は持たず、呼ぶ側が一覧の後ろ・出発地の行・その下に差し込む |
@@ -303,7 +304,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 同じ形の札を並べるだけの形にはしない。
 負荷は、項目ごとに分銅を積んだ同じ幅の列で、押した高さまで積む（0から増えるだけの量なので、満ちる形や向きのある形にしない。いちばん下は数えない段の禁止の印）。
 総合が無効の間は、PC と同じくほかの列を淡くし（選べるまま）、効かないことを分銅の上の空きに添える。名前を押すと、元の名前と説明が出る。
-道路は、選べる道の名前を全部並べ、名前の地を今の避け方の色にする（地図に塗る色と同じ。色の無い段は地の色）。見出しと並びは地図の「地図に表示する情報」の道路の層と
+道路は、選べる道の名前を全部並べ、名前の地を今の避け方の色にする（地図の地の明るさに合わせた、地図に塗る色。色の無い段は地の色）。見出しと並びは地図の「地図に表示する情報」の道路の層と
 同じ（どちらも画面の設定の`road_classes`の見出しから出す）で、見出しと同じ名前の道1つだけの見出し（トンネル）は、見出しを書かずに前の行の続きに置く。道を押すと、元の名前・説明と避け方の一覧が開き、
 1つ押すと決めて閉じる。一覧は画面の下の縁に付けて開き、色の変わる地図を隠さない。
 負荷・道・道の見出しの名前は、費用の軸・道の区分・分け方の略名（読み上げは元の名前。略名が無ければ元の名前）。
