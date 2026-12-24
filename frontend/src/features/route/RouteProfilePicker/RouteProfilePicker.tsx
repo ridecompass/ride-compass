@@ -107,11 +107,12 @@ export default function RouteProfilePicker({
           className="shrink"
           caption={t("profilePicker.caption")}
           value={
-            <>
+            // 字より高い印で区画が高くならないよう、字の高さに固定する。
+            <span className="inline-flex h-[1em] min-w-0 items-center gap-0.5">
               {/* 省くための切り取りで字の上下が欠けないよう、行の高さを変えずに内の余白を足す。 */}
               <span className="-my-1 min-w-0 truncate py-1">{choice.name}</span>
               <DisclosureMark />
-            </>
+            </span>
           }
           aria-label={label}
           usage={t("profilePicker.buttonUsage")}

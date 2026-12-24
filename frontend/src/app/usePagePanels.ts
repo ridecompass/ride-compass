@@ -191,6 +191,8 @@ export function usePagePanels({
   // 候補が出たときは、出たあとの周り（候補がある）で区分が替わるかを決める（出た直後は、まだ候補の無い周りしか読めない）。
   const showOutcome = useCallback(() => {
     update(({ ride }) => ({
+      // 選んだ区分が前から「ルートの候補」でも（候補を消したあとの条件の顔から作った）、顔は替わるので詳細設定を閉じる。
+      ...(latest.current.surroundings.isMobile ? CLOSED : {}),
       outcomeLevel: "closed",
       ride: { ...ride, levels: { ...ride.levels, routeOutcome: "closed" } },
     }));

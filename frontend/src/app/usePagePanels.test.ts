@@ -113,5 +113,8 @@ describe("usePagePanels", () => {
     expect([panels().shownPanel, panels().sheetLevel, panels().roadsOnMap]).toEqual(["routeOutcome", "closed", false]);
     act(() => panels().setSheetLevel("open"));
     expect(panels().sheetLevel).toBe("open");
+    // 候補を全部消すと、詳細設定でなく条件の顔が出る。
+    hook.rerender(false);
+    expect([panels().shownPanel, panels().details]).toEqual(["routeSettings", "closed"]);
   });
 });
