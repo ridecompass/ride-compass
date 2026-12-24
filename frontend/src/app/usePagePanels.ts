@@ -80,7 +80,10 @@ function viewOf(screen: PageScreen, { navigating, isMobile, hasRoutes }: Surroun
   const activePanel: Panel | null = (isMobile ? panelsShown : desktopPanels) ? shownPanel : null;
   // 地図の選びが属す区分。走行中は、帯の「ルート」で出すパネルを閉じている間も、その区分（地図で選んだ区間はそのパネルの作業）。
   const mapOwner: Panel | null = navigating ? shownPanel : activePanel;
-  return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner };
+  // 詳細設定は「ルート設定」の条件を出している顔（スマホの「ルート設定」の顔、PC の出した左の列）でだけ出す（幅が変わったときも）。
+  const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
+  const details: DetailsShown = detailsReachable ? screen.details : "closed";
+  return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner, details };
 }
 
 /**
@@ -134,10 +137,11 @@ export function usePagePanels({
     (patch: Partial<PageScreen["ride"]>) => update((current) => ({ ride: { ...current.ride, ...patch } })),
     [update],
   );
-  const { shownPanel, panelsShown, desktopPanels, activePanel } = viewOf(screen, { navigating, isMobile, hasRoutes });
-  // 詳細設定は「ルート設定」の条件を出している顔（スマホの「ルート設定」の顔、PC の出した左の列）でだけ出す（幅が変わったときも）。
-  const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
-  const details: DetailsShown = detailsReachable ? screen.details : "closed";
+  const { shownPanel, panelsShown, desktopPanels, activePanel, details } = viewOf(screen, {
+    navigating,
+    isMobile,
+    hasRoutes,
+  });
   let sheetLevel = chosenLevel;
   if (details === "map") sheetLevel = screen.roadsLevel;
   else if (navigating) sheetLevel = screen.ride.levels[shownPanel];
@@ -147,8 +151,8 @@ export function usePagePanels({
   const setSheetLevel = useCallback(
     (level: SheetLevel) => {
       const { screen: current, surroundings } = latest.current;
-      const { shownPanel } = viewOf(current, surroundings);
-      if (surroundings.isMobile && current.details === "map") update(() => ({ roadsLevel: level }));
+      const { shownPanel, details } = viewOf(current, surroundings);
+      if (surroundings.isMobile && details === "map") update(() => ({ roadsLevel: level }));
       else if (surroundings.navigating) updateRide({ levels: { ...current.ride.levels, [shownPanel]: level } });
       else if (shownPanel === "routeOutcome") update(() => ({ outcomeLevel: level }));
       else setChosenLevel(level);
@@ -204,9 +208,13 @@ export function usePagePanels({
       update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), { navigating: true }),
     rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), { navigating: false }),
     showDetails,
-    // 地図の一覧の操作で表示が外れたら、スマホで地図の下に出した道路の行も閉じる（色の出ない地図の下に残さない）。
+    // 表示が外れたら、スマホで地図の下に出した道路の行も閉じる（色の出ない地図の下に残さない）。PC の幅で外したときは、詳細設定を
+    // 出したまま、スマホの幅に戻っても道路の行だけの板にしない。
     pressRoadsOnMap: (roadsOnMap: boolean) =>
-      update((current) => (!roadsOnMap && isMobile && current.details === "map" ? CLOSED : { roadsOnMap })),
+      update((current) => {
+        if (roadsOnMap || current.details !== "map") return { roadsOnMap };
+        return isMobile ? CLOSED : { roadsOnMap, details: "open" };
+      }),
     openPopup: (popup: OpenedPopup | null) => update(() => ({ popup })),
     placeAim: (aim: PlacedAim | null) => update(() => ({ aim })),
     // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では効く区分を変えない（「生成」を
