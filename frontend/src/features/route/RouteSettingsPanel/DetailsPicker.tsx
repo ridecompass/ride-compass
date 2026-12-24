@@ -53,7 +53,7 @@ interface DetailsPickerProps {
 
 /**
  * スマホの詳細設定の中身。地図を広く残して色を見ながら決められるよう、行を縦に並べず、まとまりをタブ、項目を横に送る札、選んだ項目の段を
- * 1行のボタンにする。選べない道の行は出さない。
+ * 色だけのボタンの1行にする。選べない道の行は出さない。
  */
 export default function DetailsPicker({ tab, onTabChange, activeTabRef, ...settings }: DetailsPickerProps) {
   const t = useTranslations("route");
@@ -180,6 +180,7 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
   const t = useTranslations();
   const [chosenKey, setChosenKey] = useState(items[0].key);
   const item = items.find(({ key }) => key === chosenKey) ?? items[0];
+  const chosenLevel = item.levels.find(({ key }) => key === item.value);
   return (
     <>
       <div className="flex items-center gap-2">
@@ -206,26 +207,33 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
           <GuideText text={item.description} />
         </InfoPopover>
       </div>
-      <ToggleGroup
-        variant="chips"
-        className="grid auto-cols-fr grid-flow-col"
-        aria-label={item.scaleLabel}
-        usage={t("route.detailsPicker.levelUsage")}
-        value={item.value}
-        onValueChange={item.onChange}
-      >
-        {item.levels.map((level) => (
-          <ToggleGroupItem
-            key={level.key}
-            value={level.key}
-            // 名前が1行でも2行でも、色の印と1行目の高さをそろえる。
-            className="text-hint min-h-12 min-w-0 flex-col justify-start px-0.5 py-1.5 text-center whitespace-normal"
-          >
-            <LevelColor level={level} className="h-1 w-5 rounded-full" />
-            {level.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <div className="flex flex-col gap-1">
+        {/* 段の名前は、並びの両端と、選んでいる段だけを出す（全部を書くと、狭い幅で色の並びが読みにくい）。 */}
+        <div aria-hidden="true" className="text-caption grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 text-muted">
+          <span>{item.levels[0].label}</span>
+          <span className="text-hint font-bold text-foreground">{chosenLevel?.label}</span>
+          <span className="text-right">{item.levels.at(-1)?.label}</span>
+        </div>
+        <ToggleGroup
+          variant="chips"
+          className="grid auto-cols-fr grid-flow-col"
+          aria-label={item.scaleLabel}
+          usage={t("route.detailsPicker.levelUsage")}
+          value={item.value}
+          onValueChange={item.onChange}
+        >
+          {item.levels.map((level) => (
+            <ToggleGroupItem
+              key={level.key}
+              value={level.key}
+              aria-label={level.label}
+              className="min-w-0 justify-center px-0"
+            >
+              <LevelColor level={level} className="h-1.5 w-6 rounded-full" />
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
     </>
   );
 }
