@@ -39,7 +39,7 @@ const triggerVariants = cva(
       variant: {
         underline:
           "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-3 data-[state=active]:border-accent-strong data-[state=active]:bg-accent-bg",
-        segmented: "flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
+        segmented: "min-h-7 flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
       },
     },
     defaultVariants: { variant: "underline" },
