@@ -209,30 +209,17 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
         </InfoPopover>
       </div>
       <div className="flex flex-col gap-1">
-        {/* 段の名前は、並びの両端と、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で色の並びが読みにくい）。
-            ボタンより長い名前は、板の外や隣の端の名前へ出ないよう、並びの中央の側へ伸ばす。 */}
-        <div aria-hidden="true" className="text-caption grid auto-cols-fr grid-flow-col gap-1 text-muted">
-          {item.levels.map(({ key, label }, index) => {
-            const isEnd = index === 0 || index === item.levels.length - 1;
-            return (
-              <span
-                key={key}
-                className={cn("flex min-w-0 whitespace-nowrap", index >= item.levels.length / 2 && "flex-row-reverse")}
-              >
-                {(key === item.value || isEnd) && (
-                  <span
-                    className={cn(
-                      "mx-auto flex-none",
-                      !isEnd && "px-1",
-                      key === item.value && "font-bold text-foreground",
-                    )}
-                  >
-                    {label}
-                  </span>
-                )}
-              </span>
-            );
-          })}
+        {/* 段の名前は、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で色の並びが読みにくい）。
+            ボタンより長い名前は、板の外へ出ないよう、並びの中央の側へ伸ばす。 */}
+        <div aria-hidden="true" className="text-caption grid auto-cols-fr grid-flow-col gap-1 font-bold">
+          {item.levels.map(({ key, label }, index) => (
+            <span
+              key={key}
+              className={cn("flex min-w-0 whitespace-nowrap", index >= item.levels.length / 2 && "flex-row-reverse")}
+            >
+              {key === item.value && <span className="mx-auto flex-none">{label}</span>}
+            </span>
+          ))}
         </div>
         <ToggleGroup
           variant="chips"
