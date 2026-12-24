@@ -20,15 +20,15 @@ export const mapDisplay = {
   "legendSharedRows": {
     "other": {
       "label": "その他",
-      "description": "値は書かれているが、上のどの行にも当てはまらない道[まれな種類など]。"
+      "description": "まれな種類など、値は書かれているが上のどの行にも当てはまらない道。"
     },
     "notApplicable": {
       "label": "該当なし",
-      "description": "この種類に当たらない道[例: トンネルの凡例では、トンネルでない道]。"
+      "description": "この種類に当たらない道。トンネルの凡例なら、トンネルでない道。"
     },
     "noData": {
       "label": "データなし",
-      "description": "地図のデータに値が無い道です[道が無いのではありません]。"
+      "description": "地図のデータに値が無い道です。道が無いのではありません。"
     }
   },
   "layerCategories": [
@@ -117,7 +117,7 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]"
+        "自転車が通れない道と、走れる向き・曲がれる向きです。時間を決めた規制は、出発時刻のものを出します。"
       ],
       "panelHint": null,
       "hideMissingRows": false,
@@ -402,7 +402,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": null,
-      "description": "今後3時間以内に大雨のおそれ[矩形の予測領域。現在〜3時間先のみ]",
+      "description": "今後3時間以内に大雨のおそれがある所。予測の領域を四角で示し、現在から3時間先までだけ出ます。",
       "legendColor": "#ff2800",
       "initiallyHidden": false,
       "jmaElements": [
@@ -436,7 +436,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": null,
-      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域[輪郭線。実況〜30分先のみ]",
+      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域。輪郭線で示し、実況から30分先までだけ出ます。",
       "legendColor": "#ff0000",
       "initiallyHidden": false,
       "jmaElements": [
@@ -465,7 +465,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": null,
-      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域[輪郭線。実況〜30分先のみ]",
+      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域。輪郭線で示し、実況から30分先までだけ出ます。",
       "legendColor": "#ff0000",
       "initiallyHidden": false,
       "jmaElements": [
@@ -511,7 +511,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "浸水キキクルと洪水キキクル[河川]のうち、危険度の高い方を段階で示す気象庁の情報。",
+      "description": "浸水キキクルと洪水キキクル（河川）のうち、危険度の高い方を段階で示す気象庁の情報。",
       "legendColor": null,
       "initiallyHidden": true,
       "jmaElements": [
@@ -545,7 +545,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "大雨による土砂災害[がけ崩れ・土石流など]の危険度の高まりを段階で示す気象庁の情報。",
+      "description": "がけ崩れ・土石流など、大雨による土砂災害の危険度の高まりを段階で示す気象庁の情報。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -579,7 +579,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "強い雨で、道路や低い土地が水につかる危険度[気象庁]。",
+      "description": "強い雨で、道路や低い土地が水につかる危険度を示す気象庁の情報。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -613,7 +613,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "thunder_activity",
-      "description": "雷の激しさと起こる可能性[気象庁の実況と60分先の予測]。",
+      "description": "雷の激しさと起こる可能性。気象庁の実況と、60分先までの予測です。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -647,7 +647,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "tornado_potential",
-      "description": "竜巻などの突風の起こりやすさ[気象庁の実況と60分先の予測]。",
+      "description": "竜巻などの突風の起こりやすさ。気象庁の実況と、60分先までの予測です。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -674,7 +674,7 @@ export const mapDisplay = {
       "group": "disaster",
       "source": "flood",
       "kind": "vectorTile",
-      "label": "洪水キキクル[河川]",
+      "label": "洪水キキクル（河川）",
       "frameRule": {
         "kind": "current",
         "windowMinutes": null
@@ -708,7 +708,7 @@ export const mapDisplay = {
       "group": "disaster",
       "source": "liden",
       "kind": "gridMark",
-      "label": "落雷[発生地点]",
+      "label": "落雷（発生地点）",
       "frameRule": {
         "kind": "latestObservation",
         "windowMinutes": 20
@@ -749,16 +749,16 @@ export const mapDisplay = {
     "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noreferrer\">OpenStreetMap contributors</a>",
     "道ごとの値の<a href=\"/api/derived-database\" target=\"_blank\" rel=\"noreferrer\">派生データベース(ZIP)</a>(<a href=\"https://opendatacommons.org/licenses/odbl/1-0/\" target=\"_blank\" rel=\"noreferrer\">ODbL 1.0</a>)",
     "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(標高タイル)</a>・<a href=\"https://maps.gsi.go.jp/development/vt_expt.html\" target=\"_blank\" rel=\"noreferrer\">国土地理院ベクトルタイル提供実験(道路中心線)</a>を加工して作成",
-    "<a href=\"https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html\" target=\"_blank\" rel=\"noreferrer\">交通事故統計情報</a>[警察庁]を加工して作成",
+    "<a href=\"https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html\" target=\"_blank\" rel=\"noreferrer\">交通事故統計情報</a>（警察庁）を加工して作成",
     "<a href=\"https://www.jma.go.jp/\" target=\"_blank\" rel=\"noreferrer\">気象庁ホームページ</a>(アメダス・警報・キキクル・ナウキャスト等)と気象庁「<a href=\"https://www.data.jma.go.jp/developer/gis.html\" target=\"_blank\" rel=\"noreferrer\">予報区等GISデータ</a>」を加工して作成",
     "気象庁メソ数値予報モデル(MSM)を加工して作成。配布: <a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noreferrer\">Weather data by Open-Meteo.com</a> (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",
     "暑さ指数: 出典 <a href=\"https://www.wbgt.env.go.jp/\" target=\"_blank\" rel=\"noreferrer\">環境省熱中症予防情報サイト</a>",
     "土地被覆: <a href=\"https://livingatlas.arcgis.com/landcover/\" target=\"_blank\" rel=\"noreferrer\">Esri, Impact Observatory, Microsoft</a> (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)を加工して作成",
-    "住所: 「<a href=\"https://www.digital.go.jp/policies/base_registry_address/\" target=\"_blank\" rel=\"noreferrer\">アドレス・ベース・レジストリ</a>」[デジタル庁]の町字マスター・住居表示の街区マスター・位置参照拡張を加工して作成 (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",
-    "住所の境界: 出典 <a href=\"https://www.e-stat.go.jp/\" target=\"_blank\" rel=\"noreferrer\">政府統計の総合窓口(e-Stat)</a>。「令和2年国勢調査 小地域(町丁・字等別)境界データ」[総務省統計局]を加工して作成",
-    "住所の地番: 「<a href=\"https://nlftp.mlit.go.jp/isj/\" target=\"_blank\" rel=\"noreferrer\">街区レベル位置参照情報</a>」[国土交通省]を加工して作成",
+    "住所: 「<a href=\"https://www.digital.go.jp/policies/base_registry_address/\" target=\"_blank\" rel=\"noreferrer\">アドレス・ベース・レジストリ</a>」（デジタル庁）の町字マスター・住居表示の街区マスター・位置参照拡張を加工して作成 (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",
+    "住所の境界: 出典 <a href=\"https://www.e-stat.go.jp/\" target=\"_blank\" rel=\"noreferrer\">政府統計の総合窓口(e-Stat)</a>。「令和2年国勢調査 小地域(町丁・字等別)境界データ」（総務省統計局）を加工して作成",
+    "住所の地番: 「<a href=\"https://nlftp.mlit.go.jp/isj/\" target=\"_blank\" rel=\"noreferrer\">街区レベル位置参照情報</a>」（国土交通省）を加工して作成",
     "地点: <a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noreferrer\">Overture Maps Foundation</a>の名前のある地点を、種類で分け近くの同じ店をまとめて加工。Data from Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall, OpenTravel Alliance (<a href=\"https://cdla.dev/permissive-2-0/\" target=\"_blank\" rel=\"noreferrer\">CDLA Permissive 2.0</a>), Foursquare (Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under <a href=\"/licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noreferrer\">Apache 2.0</a>. Foursquare data was transformed to the Overture schema. Changed: 2026-03-18. <a href=\"/licenses/foursquare-places-NOTICE.txt\" target=\"_blank\" rel=\"noreferrer\">NOTICE</a>), AllThePlaces (<a href=\"https://creativecommons.org/publicdomain/zero/1.0/\" target=\"_blank\" rel=\"noreferrer\">CC0 1.0</a>)",
-    "寺社: ジャパンサーチ「<a href=\"https://jpsearch.go.jp/database/bunka\" target=\"_blank\" rel=\"noreferrer\">文化遺産オンライン[文化庁・国立情報学研究所]</a>」のメタデータを改変して利用[所有者で寺社ごとにまとめた]"
+    "寺社: ジャパンサーチ「<a href=\"https://jpsearch.go.jp/database/bunka\" target=\"_blank\" rel=\"noreferrer\">文化遺産オンライン（文化庁・国立情報学研究所）</a>」のメタデータを、所有者で寺社ごとにまとめて改変して利用"
   ],
   "noDataDash": [
     1,

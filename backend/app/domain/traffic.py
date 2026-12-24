@@ -101,7 +101,7 @@ BARRIER_VALUES: dict[str, BarrierValue] = {
     "turnstile": BarrierValue("回転式の改札", True),
     "wall": BarrierValue("壁", False),
     "wicket_gate": BarrierValue("人だけが通る小門", True),
-    "yes": BarrierValue("柵・車止め等[種類不明]", True),
+    "yes": BarrierValue("柵・車止め等（種類不明）", True),
 }
 _BARRIER_STOP_VALUES = frozenset(value for value, spec in BARRIER_VALUES.items() if spec.stops)
 

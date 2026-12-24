@@ -80,12 +80,12 @@ openapi-fetchのmiddlewareの`onError`で包み直し、本文の解析の失敗
 
 `x-request-id`とHTTPステータスは失敗のdebugLogに残す。`x-request-id`は投げる`Error`の`message`には入れない。
 HTTPステータスが`message`に入るのは、応答に`detail`が無い（JSONでない本文を含む）ときに`messages.failure`へ
-`[HTTP <状態>]`を添える場合だけで、`detail`があればその文言だけを`message`にする。リクエストIDは開発者向け（debugLog・`BackendLogsPanel`）の情報で、画面へ出す文言に混ぜると
+`（HTTP <状態>）`を添える場合だけで、`detail`があればその文言だけを`message`にする。リクエストIDは開発者向け（debugLog・`BackendLogsPanel`）の情報で、画面へ出す文言に混ぜると
 利用者に意味が無いまま長くなり、狭い幅のレイアウト（常設ヘッダー）を溢れさせる。
 
 **暗黙の前提**: 骨格を各クライアントへ写経すると、片方だけ改良された非対称が静かに生まれる
 （`error.cause`のログがPOST系1箇所にしか無い状態が実際に生まれていた）。
-通信エラーは常に`messages.failure`へ`[通信エラー]`を添えた
+通信エラーは常に`messages.failure`へ`（通信エラー）`を添えた
 日本語の`Error`へ包み直し、ブラウザ由来の英語の文言（`Failed to fetch`）は
 `cause`とdebugLogにだけ残す——呼び出し元の多くが`error.message`をそのまま画面へ出すため、
 包むかどうかを呼び出し元に選ばせると、選び忘れた経路から英語が本文へ漏れる。
@@ -165,7 +165,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
    （常設ヘッダーの`WeatherPanel`）では、状態（失敗であること）を短い文字の印「未取得」で示し、
    原因の詳細（`detail`）は印を押して開く小窓に出す（警報と同じ部品`features/conditions/NotFetchedMark/NotFetchedMark.tsx: NotFetchedMark`）。
 4. **原因の粒度は、利用者の次の行動が変わる単位まで。** 混雑（429）と通信エラーはどちらも
-   「待って再試行」だが、backendの`detail`と`[通信エラー]`で区別されて届くため、`Error`を
+   「待って再試行」だが、backendの`detail`と`（通信エラー）`で区別されて届くため、`Error`を
    そのまま出す経路ではそのまま見せる。**地図タイル（MapLibreの`error`イベント。レンズのタイルも含む）は
    原因を落とし、汎用の「取得に失敗しました。
    しばらくしてから再読み込みしてください」に揃える**。タイルの`error`イベントが運ぶ

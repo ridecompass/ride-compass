@@ -17,7 +17,7 @@ HIGHWAY_VALUE_LABELS: dict[str, str] = {
     "tertiary_link": "2車線の道の連絡路",
     "unclassified": "未区分の道路",
     "residential": "住宅街の道路",
-    "living_street": "住宅街の道[歩行者優先]",
+    "living_street": "住宅街の道（歩行者優先）",
     "service": "施設内通路",
     "road": "種別不明の道路",
     "cycleway": "自転車専用道",
@@ -31,42 +31,42 @@ HIGHWAY_VALUE_LABELS: dict[str, str] = {
 
 SURFACE_VALUE_LABELS: dict[str, str] = {
     "asphalt": "アスファルト",
-    "paved": "舗装[種別不明]",
+    "paved": "舗装（種別不明）",
     "chipseal": "チップシール舗装",
     "concrete": "コンクリート",
     "concrete:plates": "コンクリート版",
-    "concrete:lanes": "コンクリート帯[タイヤの通る所だけ舗装]",
-    "paving_stones": "石畳[切石]",
+    "concrete:lanes": "コンクリート帯（タイヤの通る所だけ舗装）",
+    "paving_stones": "石畳（切石）",
     "bricks": "レンガ舗装",
     "compacted": "固めた砂利",
     "fine_gravel": "細砂利",
     "gravel": "砂利",
     "pebblestone": "小石敷き",
     "rock": "岩盤",
-    "unpaved": "未舗装[種別不明]",
+    "unpaved": "未舗装（種別不明）",
     "dirt": "土",
-    "ground": "地面[土・砂利混合]",
-    "earth": "土[地表面]",
+    "ground": "地面（土・砂利混合）",
+    "earth": "土（地表面）",
     "mud": "泥",
     "sand": "砂",
     "grass": "芝・草地",
     "woodchips": "ウッドチップ",
-    "sett": "石畳[玉石]",
+    "sett": "石畳（玉石）",
     "cobblestone": "玉石舗装",
-    "unhewn_cobblestone": "玉石舗装[未加工]",
+    "unhewn_cobblestone": "玉石舗装（未加工）",
 }
 
 #: 呼び名はOSMの定義（Key:tracktype）の路面の中身から付ける。並びは固い路面から柔らかい路面への順。
 TRACKTYPE_VALUE_LABELS: dict[str, str] = {
     "grade1": "1 舗装・固く締まる",
-    "grade2": "2 砂利[未舗装]",
+    "grade2": "2 砂利（未舗装）",
     "grade3": "3 砂利と土が半々",
     "grade4": "4 土・草が主",
     "grade5": "5 土・草・砂",
 }
 
 SMOOTHNESS_VALUE_LABELS: dict[str, str] = {
-    "excellent": "非常に良好[ロードバイク推奨]",
+    "excellent": "非常に良好（ロードバイク推奨）",
     "good": "良好",
     "intermediate": "普通",
     "bad": "悪い",
@@ -127,7 +127,7 @@ ACCESS_VALUE_LABELS: dict[str, str] = {
     "private": "関係者だけ",
 }
 CYCLEWAY_VALUE_LABELS: dict[str, str] = {
-    "track": "自転車道[車道と分離]",
+    "track": "自転車道（車道と分離）",
     "lane": "自転車レーン",
     "shared_lane": "車と共用の帯",
     "share_busway": "バスと共用の帯",
@@ -162,7 +162,7 @@ CLASS_BICYCLE_VALUE_LABELS: dict[str, str] = {
     "1": "選ぶとよい",
     "0": "ほかの道と変わらない",
     "-1": "ほかの道を選ぶほうがよい",
-    "-2": "目的地へ行くときだけ使う[向かない]",
+    "-2": "目的地へ行くときだけ使う（向かない）",
     "-3": "どうしても避ける",
 }
 

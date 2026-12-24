@@ -20,8 +20,8 @@ TAG_VALUES = ("dual", "triple", "2")
 
 #: 説明の文が判定を指す言い方。距離は値ではなく較正値の名前で指す（値は管理画面で変わる）。
 DIVIDED_ROAD_NOTE = (
-    f"上下線が分かれているだけの道[逆向きの一方通行が較正値の「{TUNING_PARAMETERS_BY_ID[DIVIDED_GEOMETRIC_GAP_ID].label}」"
-    f"以内、同じ路線番号・名前なら「{TUNING_PARAMETERS_BY_ID[DIVIDED_NAMED_GAP_ID].label}」以内を並走する道]"
+    f"上下線が分かれているだけの道（逆向きの一方通行が較正値の「{TUNING_PARAMETERS_BY_ID[DIVIDED_GEOMETRIC_GAP_ID].label}」"
+    f"以内、同じ路線番号・名前なら「{TUNING_PARAMETERS_BY_ID[DIVIDED_NAMED_GAP_ID].label}」以内を並走する道）"
 )
 
 

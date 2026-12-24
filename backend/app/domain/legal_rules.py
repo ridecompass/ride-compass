@@ -45,7 +45,7 @@ def _regulated(kind: RegulationKind, label: str, description: str) -> LegalRule:
 PROHIBITED_RULES: dict[str, LegalRule] = {
     "motorway": LegalRule(
         "高速道路・自動車専用道路",
-        "高速道路と、自動車専用の一般道[バイパス等]。自転車は通れず、いつも外します。",
+        "高速道路と、バイパスなど自動車専用の一般道。自転車は通れず、いつも外します。",
         [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
     ),
     "closure": _regulated(
