@@ -17,7 +17,7 @@ import numpy as np
 from app.domain.errors import RoutingError
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.graph import LeanEdge, node_key, parse_edge_id
-from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at
+from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at, shape_along
 from app.domain.route import (
     Coordinates,
     DISTANCE_KM_DECIMALS,
@@ -135,6 +135,11 @@ class FixedLegs:
 def slice_row_of(context: RoadGraphContext, index: int) -> int:
     """区間の番号→切り出した区間の行（探索の材料の表・表示用配列の行）。"""
     return int(context.lazy_graph.edge_rows[index])
+
+
+def shape_of_path(context: RoadGraphContext, indices: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """区間の番号の列を順に走る道の形と標高（`domain/road_network.py: shape_along`）。"""
+    return shape_along(context.road.network, context.road.rows[context.lazy_graph.edge_rows[indices]])
 
 
 def network_row_of(context: RoadGraphContext, index: int) -> int:

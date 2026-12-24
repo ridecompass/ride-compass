@@ -81,6 +81,7 @@ from app.services.road_graph_context import (
     resolve_end,
     shortest_edges,
     snap_point,
+    shape_of_path,
 )
 from app.services.route_selection import SelectedRoutes, fastest_route, select_routes
 
@@ -463,11 +464,9 @@ class RoadGraphEngine:
     def loop_shapes(self, context: RoadGraphContext, traced: list[TracedLoop]) -> list[LoopShape]:
         """候補ごとの周回の形の測り（`domain/loop_routing.py: loop_shape`）。"""
         shapes = []
-        lazy_graph = context.lazy_graph
         for candidate in traced:
-            nodes = np.append(lazy_graph.edge_from[candidate.data], lazy_graph.edge_to[candidate.data[-1]])
-            latitudes, longitudes = context.node_lat[nodes], context.node_lon[nodes]
-            use = RoadUse.of(latitudes, longitudes, context.origin, same_place_m(context.tuning))
+            latitudes, longitudes, elevations_m = shape_of_path(context, np.array(candidate.data))
+            use = RoadUse.of(latitudes, longitudes, elevations_m, context.origin, same_place_m(context.tuning))
             length_m = float(context.statics.edge_length_m[candidate.data].sum())
             shapes.append(loop_shape(latitudes, longitudes, length_m, use.repeated_m / length_m if length_m > 0 else 0.0))
         return shapes

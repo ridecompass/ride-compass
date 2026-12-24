@@ -9,6 +9,7 @@
 - `RoadNetwork.numeric_means`: 欠けた数値の材料を埋める、取込範囲全体の平均（組むときに`domain/road_network_build.py`が求める）
 - `elevation_attribute`: 1区間の標高属性（断面から組むときに求めた値）
 - `edge_shape`・`edge_profile`: 1区間の形と断面の点を、走る向きに並べたもの
+- `shape_along`: 区間の列を順に走る道の形と標高
 - `edge_row_of`: `(道, 区間番号, 向き)`から区間の行
 
 ここで見ないもの:
@@ -41,6 +42,7 @@ from app.domain.road_network import (
     road_class_columns,
     rows_in_bbox,
     rows_in_disc,
+    shape_along,
     slice_rows,
     transposed_rows,
 )
@@ -241,6 +243,33 @@ def test_both_directions_of_an_edge_read_one_shape_and_profile_in_the_order_they
     assert edge_profile(whole, forward) == ((0.0, 10.0), (1.0, 22.0))
     assert edge_profile(whole, backward) == ((0.0, 22.0), (1.0, 10.0))
     assert edge_profile(whole, edge_row_of(whole, 30, 0, True)) == ()  # 標高の無い区間は点を持たない
+
+
+@pytest.mark.parametrize(("edges", "longitudes", "elevations"), [
+    # 道10を行って戻り、標高の無い区間を挟んで次の区間へ。
+    ([(10, 0, True), (10, 0, False), (30, 0, True), (30, 1, True)],
+     [139.0, 139.004, 139.004, 139.0, 139.1, 139.12, 139.12, 139.14], [10.0, 22.0, 22.0, 10.0, 10.0, 7.0, 7.0, 10.0]),
+    ([(30, 0, True)], [139.1, 139.12], [0.0, 0.0]),
+], ids=["標高の無い所は前後を結ぶ", "どこにも標高が無い"])
+def test_the_shape_of_a_path_follows_the_ride_and_carries_the_elevation(edges, longitudes, elevations):
+    whole = network()
+
+    latitude, longitude, elevation_m = shape_along(whole, np.array([edge_row_of(whole, *edge) for edge in edges]))
+
+    assert latitude == pytest.approx([35.0] * len(longitudes))
+    assert longitude == pytest.approx(longitudes)
+    assert elevation_m == pytest.approx(elevations, abs=1e-3)
+
+
+def test_a_missing_point_of_the_profile_is_bridged_by_the_points_around_it():
+    whole = network()
+    rows = np.array([edge_row_of(whole, 10, 0, True), edge_row_of(whole, 30, 1, True)])
+    missing = whole.profile_elevation_m.copy()
+    missing[whole.edge_profile_start[rows[0]] + 1] = np.nan
+
+    *_, elevation_m = shape_along(replace(whole, profile_elevation_m=missing), rows)
+
+    assert elevation_m == pytest.approx([10.0, 7.0, 7.0, 10.0], abs=1e-3)
 
 
 @pytest.mark.parametrize(

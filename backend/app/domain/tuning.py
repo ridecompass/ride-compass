@@ -255,9 +255,10 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     ),
     # --- 上下線 ---
     TuningParameter(
-        DIVIDED_NAMED_GAP_ID, "上下線の相方を同じ路線番号・名前で探す距離", "m", TuningEffect.DERIVE_REBUILD,
+        DIVIDED_NAMED_GAP_ID, "上下線の相方を同じ路線番号・名前で探す距離・同じ所とみなす幅", "m", TuningEffect.DERIVE_REBUILD,
         "一方通行の道に、同じ路線番号か名前の逆向きの一方通行がこの距離以内を並走していれば、上下線の分かれた道の片側とみなし、"
-        "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。",
+        "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。ルート生成も、この距離以内を通る道を"
+        "同じ所とみなして、往復と候補どうしの重なりを数える（次の生成から反映）。広げるほど、並んだ別の道や川の両岸も同じ所になる。",
     ),
     TuningParameter(
         DIVIDED_GEOMETRIC_GAP_ID, "上下線の相方を形だけで探す距離", "m", TuningEffect.DERIVE_REBUILD,
@@ -442,12 +443,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "距離なしで、一番軽い道の費用の何倍までの道を候補にするか（伸び率は長さでなく"
         "費用で測る。Abraham ら 2010 は伸び率の上限を1.25に置く）。"
         "上げるほど費用の高い候補が並ぶ。1以上。",
-    ),
-    TuningParameter(
-        "search.same_place_m",
-        "同じ所を走るとみなす幅", "m", TuningEffect.IMMEDIATE,
-        "候補どうしの重なりと、1本の中で同じ所を2回走る長さを、この幅より近い道は同じ所として数える。広げるほど並んだ道や川の両岸を"
-        "同じ所とみなし、似た候補が減る。0より大きい。",
     ),
     TuningParameter(
         "search.loop_max_overlap_ratio",

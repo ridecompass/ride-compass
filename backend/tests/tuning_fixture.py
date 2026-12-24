@@ -69,7 +69,6 @@ TUNING = {
     'avoidance.avoid_cost_multiplier': 2.0,
     'avoidance.prefer_cost_multiplier': 0.8,
     'avoidance.ride_band_cost_multiplier': 0.6,
-    'search.same_place_m': 100.0,
     'search.loop_max_overlap_ratio': 0.5,
     'search.two_relay_first_separation_ratio': 0.05,
     'search.detour_window_ratio': 0.15,

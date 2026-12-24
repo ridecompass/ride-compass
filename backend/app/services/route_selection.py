@@ -49,6 +49,7 @@ from app.services.road_graph_context import (
     origin_states,
     path_km,
     seconds_per_m,
+    shape_of_path,
     shortest_edges,
 )
 
@@ -361,10 +362,9 @@ class _Selector:
 
     def road_use(self, path: _Path, rules: RouteRules) -> RoadUse:
         """アプリが道を選ぶ部分が通る所。"""
-        context, chosen = self.context, path.pieces[path.chosen]
-        edges = path.edges[chosen.start:chosen.stop]
-        nodes = np.append(self._edge_from[edges[:1]], self._edge_to[edges])
-        return RoadUse.of(context.node_lat[nodes], context.node_lon[nodes], context.origin, rules.same_place_m)
+        chosen = path.pieces[path.chosen]
+        shape = shape_of_path(self.context, path.edges[chosen.start:chosen.stop])
+        return RoadUse.of(*shape, self.context.origin, rules.same_place_m)
 
     def makes_detour(self, path: _Path, rules: RouteRules) -> bool:
         context, graph = self.context, self.context.lazy_graph
