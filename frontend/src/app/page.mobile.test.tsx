@@ -329,7 +329,7 @@ describe("スマホの板", () => {
     expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
-  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと、窓を閉じて板に道路の行だけを出し、選ぶたびに地図の塗りが変わる。板はつまみで閉じて開き直せ、「詳細設定へ戻る」は窓へ、✕ は条件の板へ戻し、どちらも地図の色を元に戻す", async () => {
+  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと、窓を閉じて板に道路の避け方だけを出し、選ぶたびに地図の塗りが変わる。板はつまみで閉じて開き直せ、✕ は窓へ戻して地図の色を元に戻す", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -371,11 +371,10 @@ describe("スマホの板", () => {
     await showOnMap();
     expect(detailsWindow()).toBeNull();
     const roads = within(roadsBoard()!);
-    expect(roads.getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
+    expect(roads.getByRole("heading", { name: translate("route.roadsOnMap.title") })).toHaveFocus();
     expect(roads.queryByRole("heading", { name: translate("route.settingsTabs.weights") })).toBeNull();
     await waitFor(() => expect(painted()).toBe(true));
     // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。その間、板は出たまま。
-    await user.click(roads.getByRole("button", { name: /^路面/ }));
     const choose = (key: Parameters<typeof avoidanceLevelName>[0]) =>
       user.click(roads.getByRole("radio", { name: avoidanceLevelName(key) }));
     await choose("pass");
@@ -385,26 +384,17 @@ describe("スマホの板", () => {
 
     pullGripDown();
     expect(boardLevel(roadsBoard()!)).toBe("closed");
-    expect(roads.queryByRole("button", { name: /^路面/ })).toBeNull();
+    expect(roads.queryByRole("radio", { name: "砂利" })).toBeNull();
     expect(painted()).toBe(true);
     await user.click(grip());
-    expect(roads.getByRole("button", { name: /^路面/ })).toBeVisible();
+    expect(roads.getByRole("radio", { name: "砂利" })).toBeVisible();
 
-    await user.click(
-      roads.getByRole("button", { name: translate("route.detailsWindow.back", { details: detailsName }) }),
-    );
+    await close(roadsBoard()!);
     expect(roadsBoard()).toBeNull();
     expect(within(detailsWindow()!).getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
     await waitFor(() => expect(painted()).toBe(false));
 
-    await showOnMap();
-    await close(roadsBoard()!);
-    expect(detailsWindow()).toBeNull();
-    expect(boardLevel(settingsBoard())).toBe(level);
-    await waitFor(() => expect(painted()).toBe(false));
-
-    // 地図の一覧で層を出し入れすると、一覧の設定を効かせるために色が外れるので、道路の行も閉じる。
-    await openWindow();
+    // 地図の一覧で層を出し入れすると、一覧の設定を効かせるために色が外れるので、道路の避け方の板も閉じる。
     await showOnMap();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(

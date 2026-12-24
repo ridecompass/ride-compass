@@ -378,10 +378,14 @@
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
     "detailsWindow": {
-      "closeUsage": "{details}を閉じます。",
-      "stopUsage": "この一覧を閉じ、地図の道の色を元に戻します。",
-      "back": "{details}へ戻る",
-      "backUsage": "{details}の画面を開き、地図の道の色を元に戻します。"
+      "closeUsage": "{details}を閉じます。"
+    },
+    "roadsOnMap": {
+      "title": "道路の避け方",
+      "closeUsage": "{details}の画面へ戻り、地図の道の色を元に戻します。",
+      "sectionUsage": "避け方を選ぶ道のグループを切り替えます。",
+      "roadUsage": "避け方を選ぶ道を選びます。丸の色は、いまの避け方です。",
+      "levelUsage": "選んだ道の避け方を選びます。地図の道の色もすぐに変わります。"
     },
     "shape": {
       "loop": "周回",

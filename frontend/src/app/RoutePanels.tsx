@@ -22,9 +22,9 @@ export interface RoutePanelsProps {
     ProfileConditions;
   /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
   mapTheme: MapTheme;
-  /** 詳細設定の開け閉め（PC は地図の上の板、スマホは画面いっぱいの窓か、地図の下の板の道路の行で出す）。 */
+  /** 詳細設定の開け閉め（PC は地図の上の板、スマホは画面いっぱいの窓か、地図の下の板の道路の避け方で出す）。 */
   details: DetailsShown;
-  /** 詳細設定を閉じる（PC の「条件へ戻る」・スマホの窓と道路の行の板の ✕）。 */
+  /** 詳細設定を閉じる（PC の「条件へ戻る」・スマホの窓の ✕）。 */
   onDetailsClose: () => void;
   /** 条件（`features/route/RouteForm/RouteForm.tsx: RouteForm`）。 */
   conditionsBody: ReactNode;

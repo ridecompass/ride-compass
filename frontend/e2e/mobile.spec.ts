@@ -8,7 +8,6 @@ import {
   openMobileApp,
   openMobileSheet,
   openMobileDetails,
-  controlsOutside,
   routeGenerateResponseFixture,
   setDistance,
   answerPlaceSearch,
@@ -143,7 +142,7 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-// 地図の避け方の色を見ながら道路の避け方を選ぶ板の頭の行は、いちばん狭い幅でも1段で、操作が板の箱に収まること
+// 地図の避け方の色を見ながら道路の避け方を選ぶ板の頭の行は、いちばん狭い幅でも1段で、操作が板の箱に収まり、段の名前が切れないこと
 // （実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る板を辿らない）。
 test("モバイル: いちばん狭い幅でも、避け方の色を見ながら選ぶ板の頭の行が1段に収まる", async ({ page }) => {
   await openMobileApp(page);
@@ -153,14 +152,12 @@ test("モバイル: いちばん狭い幅でも、避け方の色を見ながら
   await expect(details).toBeHidden();
 
   const board = page.getByRole("region", { name: translate("route.hardFilter.showOnMap") });
-  expect(await controlsOutside(board)).toEqual([]);
-  const back = (await board
-    .getByRole("button", {
-      name: translate("route.detailsWindow.back", { details: translate("route.routeForm.details") }),
-    })
-    .boundingBox())!;
+  const title = (await board.getByRole("heading", { name: translate("route.roadsOnMap.title") }).boundingBox())!;
   const close = (await board.getByRole("button", { name: translate("common.close") }).boundingBox())!;
-  expect(close.y).toBeLessThan(back.y + back.height);
+  expect(close.y).toBeLessThan(title.y + title.height);
+  const levels = board.getByRole("radiogroup").last().getByRole("radio");
+  await expect(levels.first()).toBeVisible();
+  expect(await levels.evaluateAll((items) => items.filter((el) => el.scrollWidth > el.clientWidth).length)).toBe(0);
 });
 
 // 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは

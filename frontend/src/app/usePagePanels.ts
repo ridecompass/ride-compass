@@ -18,7 +18,7 @@ const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-open";
 /** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
 export type Panel = "routeSettings" | "routeOutcome";
 
-/** 詳細設定の出し方（閉じている・窓か左の列の板で出している・スマホで窓を閉じ、地図の下の板に道路の行だけを出している）。 */
+/** 詳細設定の出し方（閉じている・窓か左の列の板で出している・スマホで窓を閉じ、地図の下の板に道路の避け方だけを出している）。 */
 export type DetailsShown = "closed" | "open" | "map";
 
 /**
@@ -42,7 +42,7 @@ const INITIAL_SCREEN = {
   /** スマホの「ルートの候補」の板の段。候補を見比べる間は地図を広く残すよう、候補が出るたびに閉じた段から始める。 */
   outcomeLevel: "closed" as SheetLevel,
   details: "closed" as DetailsShown,
-  /** スマホで道路の行だけを出す板の段。選びながら見るために出すので、出すたびに開いた段から始める。 */
+  /** スマホで道路の避け方だけを出す板の段。選びながら見るために出すので、出すたびに開いた段から始める。 */
   roadsLevel: "open" as SheetLevel,
   /** 道路を避け方の色で表示しているか（詳細設定を出している間だけ）。 */
   roadsOnMap: false,
@@ -174,7 +174,7 @@ export function usePagePanels({
     },
     [update],
   );
-  // 道路を避け方の色で表示するのは、スマホでは地図の下に道路の行を出している間だけ（窓は地図を覆う）。
+  // 道路を避け方の色で表示するのは、スマホでは地図の下に道路の避け方を出している間だけ（窓は地図を覆う）。
   const showDetails = (details: DetailsShown) =>
     update((current) => ({
       details,
@@ -208,8 +208,8 @@ export function usePagePanels({
       update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), { navigating: true }),
     rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), { navigating: false }),
     showDetails,
-    // 表示が外れたら、スマホで地図の下に出した道路の行も閉じる（色の出ない地図の下に残さない）。PC の幅で外したときは、詳細設定を
-    // 出したまま、スマホの幅に戻っても道路の行だけの板にしない。
+    // 表示が外れたら、スマホで地図の下に出した道路の避け方も閉じる（色の出ない地図の下に残さない）。PC の幅で外したときは、詳細設定を
+    // 出したまま、スマホの幅に戻っても道路の避け方だけの板にしない。
     pressRoadsOnMap: (roadsOnMap: boolean) =>
       update((current) => {
         if (roadsOnMap || current.details !== "map") return { roadsOnMap };

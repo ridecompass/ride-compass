@@ -4,6 +4,7 @@ import type { Ref } from "react";
 
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel, { type OnMapToggle } from "@/features/route/RouteSettingsPanel/HardFilterPanel";
+import RoadAvoidancePicker from "@/features/route/RouteSettingsPanel/RoadAvoidancePicker";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import type { CostPreference, RoadAvoidanceOverride } from "@/types/route";
@@ -49,11 +50,10 @@ interface RouteDetailsFormProps {
   roadsHeadingRef: Ref<HTMLHeadingElement>;
 }
 
-/** 道路の避け方の行だけを、生成の条件につないで描く（スマホで、地図の避け方の色を見ながら選ぶ間）。 */
-export function RoadAvoidanceRows({ conditions }: Pick<RouteDetailsFormProps, "conditions">) {
+/** 道を1つ選んで避け方を替える面を、生成の条件につないで描く（スマホで、地図の避け方の色を見ながら選ぶ間）。 */
+export function RoadsOnMapForm({ conditions }: Pick<RouteDetailsFormProps, "conditions">) {
   return (
-    <HardFilterPanel
-      rowsOnly
+    <RoadAvoidancePicker
       avoidance={useClientConfig().roadClasses.avoidance}
       roadAvoidance={conditions.roadAvoidance}
       onRoadAvoidanceChange={conditions.setRoadAvoidance}

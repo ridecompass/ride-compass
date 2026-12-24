@@ -2,12 +2,11 @@
 
 import type { ReactNode, Ref } from "react";
 import { useTranslations } from "next-intl";
-import { BackButton, CloseButton } from "@/components/ui/Button/Button";
+import { CloseButton } from "@/components/ui/Button/Button";
 import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
 import RouteProfilePicker from "@/features/route/RouteProfilePicker/RouteProfilePicker";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { cn } from "@/lib/cn";
 import type { RoutePanelsProps } from "./RoutePanels";
 
@@ -56,33 +55,31 @@ export function MobileDetailsWindow({
 }
 
 /**
- * スマホで「避け方の色で表示」を押し、窓を閉じて地図の下の板に道路の行だけを出した間の、板の頭の1行。左に詳細設定の窓へ戻る口、
- * 続けて何の行かの見出し、右に板を閉じる印を置く。
+ * スマホで「避け方の色で表示」を押し、窓を閉じて地図の下の板に道路の避け方だけを出した間の、板の頭の1行。詳細設定の窓と同じ形で、
+ * 左に題、右に閉じる印を置く。閉じると詳細設定の窓へ戻る。
  */
 export function RoadsOnMapHeader({
   headingRef,
-  onBack,
   onClose,
 }: {
   headingRef: Ref<HTMLHeadingElement>;
-  onBack: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations();
-  const details = t("route.routeForm.details");
   return (
     <SplitRow
       start={
-        <>
-          <BackButton usage={t("route.detailsWindow.backUsage", { details })} onClick={onBack}>
-            {t("route.detailsWindow.back", { details })}
-          </BackButton>
-          <h3 ref={headingRef} tabIndex={-1} className={cn(textVariants({ variant: "heading" }), "m-0")}>
-            {MAP_OVERLAY_GROUP_LABELS.road}
-          </h3>
-        </>
+        <h3 ref={headingRef} tabIndex={-1} className={cn(textVariants({ variant: "heading" }), "m-0")}>
+          {t("route.roadsOnMap.title")}
+        </h3>
       }
-      end={<CloseButton usage={t("route.detailsWindow.stopUsage")} aria-label={t("common.close")} onClick={onClose} />}
+      end={
+        <CloseButton
+          usage={t("route.roadsOnMap.closeUsage", { details: t("route.routeForm.details") })}
+          aria-label={t("common.close")}
+          onClick={onClose}
+        />
+      }
     />
   );
 }
