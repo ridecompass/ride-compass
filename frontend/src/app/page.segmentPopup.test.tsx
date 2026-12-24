@@ -177,7 +177,7 @@ describe("区間の小窓", () => {
     );
   });
 
-  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、坂の言葉と、平均と最大の勾配を出す", async () => {
+  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、平均と最大の勾配を出す", async () => {
     // ルートの2つ目の区間（点ごとの道のりはルートの始まりから）。登って下るので平均はほぼ0で、最大の勾配が坂を伝える。
     const segment = makeRouteSegment({
       geometry: {
@@ -202,43 +202,48 @@ describe("区間の小窓", () => {
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
 
     const panel = screen.getByRole("tabpanel");
-    expect(panel).toHaveTextContent(translate("route.segment.slopeWithin", { steep: "true" }));
     expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "+0.2%" }));
     expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "-6.0%" }));
     // 形の線は区間の始まりを左端、終わりを右端に描く。
-    const line = panel.querySelector("svg path:last-child")!.getAttribute("d")!;
-    const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map((match) => Number(match[1]));
+    const line = panel.querySelector("svg polyline")!.getAttribute("points")!;
+    const xs = line.split(" ").map((point) => Number(point.split(",")[0]));
     const width = Number(panel.querySelector("svg")!.getAttribute("width"));
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("坂の言葉は、平均がほぼ平坦でも途中に坂があれば平坦と言わず、平均がゆるくても途中に急な坂があればそれを添える", async () => {
-    const slopeWithin = translate("route.segment.slopeWithin", { steep: "false" });
-    const steepWithin = translate("route.segment.slopeWithin", { steep: "true" });
-    const gentleUp = translate("route.segment.slope", { step: "gentle", up: "true" });
-    const steepDown = translate("route.segment.slope", { step: "steep", up: "false" });
-    const cases = [
-      { mean: 0.9, steepest: 2.9, word: translate("route.segment.slopeFlat") },
-      { mean: 0.9, steepest: -3, word: slopeWithin },
-      { mean: -0.9, steepest: -6, word: steepWithin },
-      { mean: 1, steepest: 5.9, word: gentleUp },
-      { mean: 1, steepest: 6, word: `${gentleUp}・${steepWithin}` },
-      { mean: -6, steepest: -12, word: steepDown },
+  it("標高の形は、坂の所だけを急なほど濃く塗り、登りも下りも塗り、勾配の値の無い所は塗らない", async () => {
+    const cases: { grades: (number | null)[]; levels: string[] }[] = [
+      { grades: [2.9, -2.9], levels: [] },
+      { grades: [1, 3, 5.9, 1, -6, -5], levels: ["1", "2", "1"] },
+      { grades: [1, null, 1], levels: [] },
     ];
-    const { user } = renderHome();
-    const segments = cases.map(({ mean, steepest }) =>
-      makeRouteSegment({ average_gradient_percent: mean, sustained_gradient_percent: steepest }),
+    const segments = cases.map(({ grades }) =>
+      makeRouteSegment({
+        geometry: { type: "LineString", coordinates: [0, ...grades].map((_, i) => [0, i / 1000, 10 + (i % 2)]) },
+        point_distances_m: [0, ...grades].map((_, i) => i * 100),
+        point_grades_percent: [null, ...grades],
+        average_gradient_percent: 0,
+        sustained_gradient_percent: 0,
+      }),
     );
+    const { user } = renderHome();
     jobs.respond([route("one", { segments })], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
-    for (const [i, { word }] of cases.entries()) {
+    const shades = new Map<string | null, number>();
+    for (const [i, { levels }] of cases.entries()) {
       clickSegment(mapOnScreen().sourceFeatures("route-segments")[i], HERE);
       await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
-      expect(within(screen.getByRole("tabpanel")).getByText(word)).toBeInTheDocument();
+      const slopes = [...screen.getByRole("tabpanel").querySelectorAll("[data-slope-level]")];
+      expect(slopes.map((slope) => slope.getAttribute("data-slope-level"))).toEqual(levels);
+      slopes.forEach((slope) =>
+        shades.set(slope.getAttribute("data-slope-level"), Number(slope.getAttribute("opacity"))),
+      );
     }
+    // 急な段ほど濃い。
+    expect(shades.get("2")).toBeGreaterThan(shades.get("1")!);
   });
 
   it("規制のタブは、ルートが従う規制と参考の規制を1つの並びにし、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、参考の行だけに札を付け、その所に同じ番号の印を地図に出し、参考の行を並べている間は警察の規制の出典を地図に出す", async () => {

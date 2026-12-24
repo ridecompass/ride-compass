@@ -20,7 +20,7 @@ export const RIDE_SESSION_TTL_MS = 12 * HOUR_MS;
  * 保存したルートの形の版。ルートの候補（`RouteCandidate`）の形が変わる版では1つ上げ、前の版の保存を補わずに読まないようにする
  * （前の版の保存は、出してから`RIDE_SESSION_TTL_MS`の内にしか残らない）。
  */
-const RIDE_ROUTE_VERSION = 7;
+const RIDE_ROUTE_VERSION = 8;
 
 /** 走行中のルート。 */
 export interface RideSession {
