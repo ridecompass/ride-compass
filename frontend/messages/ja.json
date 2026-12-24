@@ -205,7 +205,7 @@
       "chipUsage": "このルートでのこの負荷の合計です。押すと、グラフにこの負荷を出す・消すを切り替えます。",
       "other": "ほか {count, number} ▾",
       "otherUsage": "行に入らない負荷と、1分に満たない負荷の札を開きます。",
-      "slope": "{label} {value}・{km}km・上り {gain}m",
+      "slope": "{label} {value}・{km}km・登り {gain}m",
       "elevation": "標高",
       "showWhole": "全体を表示",
       "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。"
@@ -356,6 +356,7 @@
       "roadShare": "区間の{percent, number}%",
       "slope": "{step, select, gentle {ゆるい} steep {急な} other {}}{up, select, true {登り} false {下り} other {坂}}",
       "slopeFlat": "ほぼ平坦",
+      "slopeWithin": "途中に{steep, select, true {急な} other {}}坂あり",
       "slopeUnknown": "勾配の情報なし",
       "stopCount": "{label} {count, number}か所",
       "burdenNone": "目立つ負荷なし",
