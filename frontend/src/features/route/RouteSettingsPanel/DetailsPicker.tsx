@@ -17,6 +17,7 @@ import {
   axisSettingOf,
   withAxisSetting,
 } from "@/lib/costPreference";
+import { cn } from "@/lib/cn";
 import { avoidanceLevelOf, avoidanceSections, type AvoidanceLevel } from "@/lib/roadAvoidance";
 import type { CostPreference, RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import type { ScaleLevel } from "./LevelRow";
@@ -180,7 +181,6 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
   const t = useTranslations();
   const [chosenKey, setChosenKey] = useState(items[0].key);
   const item = items.find(({ key }) => key === chosenKey) ?? items[0];
-  const chosenLevel = item.levels.find(({ key }) => key === item.value);
   return (
     <>
       <div className="flex items-center gap-2">
@@ -208,11 +208,21 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
         </InfoPopover>
       </div>
       <div className="flex flex-col gap-1">
-        {/* 段の名前は、並びの両端と、選んでいる段だけを出す（全部を書くと、狭い幅で色の並びが読みにくい）。 */}
-        <div aria-hidden="true" className="text-caption grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 text-muted">
-          <span>{item.levels[0].label}</span>
-          <span className="text-hint font-bold text-foreground">{chosenLevel?.label}</span>
-          <span className="text-right">{item.levels.at(-1)?.label}</span>
+        {/* 段の名前は、並びの両端と、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で色の並びが読みにくい）。
+            ボタンより長い名前は、板の外や隣の端の名前へ出ないよう、並びの中央の側へ伸ばす。 */}
+        <div aria-hidden="true" className="text-caption grid auto-cols-fr grid-flow-col gap-1 text-muted">
+          {item.levels.map(({ key, label }, index) => (
+            <span
+              key={key}
+              className={cn("flex min-w-0 whitespace-nowrap", index >= item.levels.length / 2 && "flex-row-reverse")}
+            >
+              {(key === item.value || index === 0 || index === item.levels.length - 1) && (
+                <span className={cn("mx-auto flex-none", key === item.value && "font-bold text-foreground")}>
+                  {label}
+                </span>
+              )}
+            </span>
+          ))}
         </div>
         <ToggleGroup
           variant="chips"
