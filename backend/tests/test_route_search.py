@@ -68,7 +68,7 @@ def test_concat_edge_geometries_offsets_slice_back_to_each_edge():
         lean_edge("e1", geometry=[[35.0, 139.0], [35.1, 139.1], [35.2, 139.2]]),
         lean_edge("e2", geometry=[[35.2, 139.2], [35.3, 139.3]]),
     ]
-    geometry, offsets, distances = concat_edge_geometries(edges)
+    geometry, offsets, distances, _ = concat_edge_geometries(edges)
     coordinates = geometry["coordinates"]
 
     assert coordinates[offsets[0]:offsets[1] + 1] == [[139.0, 35.0], [139.1, 35.1], [139.2, 35.2]]
@@ -83,7 +83,7 @@ def test_the_profile_points_are_inserted_into_the_line_with_their_elevation():
     edge = lean_edge("e1", geometry=[[35.0, 139.0], [35.0, 139.002]],
                      profile=((0.0, 10.0), (0.25, 12.0), (0.5, None), (1.0, 20.0)))
 
-    geometry, _, distances = concat_edge_geometries([edge])
+    geometry, _, distances, _ = concat_edge_geometries([edge])
 
     assert geometry["coordinates"] == [
         [139.0, 35.0, 10.0], [pytest.approx(139.0005), pytest.approx(35.0), 12.0],

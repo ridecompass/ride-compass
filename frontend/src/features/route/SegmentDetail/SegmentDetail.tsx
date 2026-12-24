@@ -79,7 +79,6 @@ type SlopeShape = { readonly level: number; readonly points: string[] };
 
 /**
  * 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ線）と、その中の坂。標高の無い区間は null。
- * 坂の段は区間の一番急な坂の段を超えない。近い点どうしの間は、標高の端数だけで急に見えるため。
  */
 function elevationShape(segment: SectionFacts): { points: string[]; slopes: readonly SlopeShape[] } | null {
   const meters = segment.point_distances_m;
@@ -97,12 +96,10 @@ function elevationShape(segment: SectionFacts): { points: string[]; slopes: read
     const y = SPARK_HEIGHT - 2 - ((height - low) / span) * (SPARK_HEIGHT - 4);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
-  const highest = slopeLevel(segment.sustained_gradient_percent ?? 0);
   const slopes: SlopeShape[] = [];
   let before = 0;
   for (let i = 1; i < points.length; i += 1) {
-    const run = meters[i] - meters[i - 1];
-    const level = run > 0 ? Math.min(slopeLevel(((heights[i] - heights[i - 1]) / run) * 100), highest) : 0;
+    const level = slopeLevel(segment.point_grades_percent?.[i] ?? 0);
     if (level > 0 && level === before) slopes[slopes.length - 1].points.push(points[i]);
     else if (level > 0) slopes.push({ level, points: [points[i - 1], points[i]] });
     before = level;

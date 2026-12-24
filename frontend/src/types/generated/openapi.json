@@ -6863,6 +6863,27 @@
             ],
             "title": "Point Distances M"
           },
+          "point_grades_percent": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Grades Percent"
+          },
           "start_latitude": {
             "type": "number",
             "title": "Start Latitude"
@@ -6974,6 +6995,7 @@
         "required": [
           "geometry",
           "point_distances_m",
+          "point_grades_percent",
           "start_latitude",
           "start_longitude",
           "end_latitude",
@@ -7121,6 +7143,27 @@
             ],
             "title": "Point Distances M"
           },
+          "point_grades_percent": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Grades Percent"
+          },
           "start_latitude": {
             "type": "number",
             "title": "Start Latitude"
@@ -7186,6 +7229,7 @@
         "required": [
           "geometry",
           "point_distances_m",
+          "point_grades_percent",
           "start_latitude",
           "start_longitude",
           "end_latitude",

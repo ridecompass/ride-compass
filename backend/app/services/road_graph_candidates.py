@@ -182,10 +182,10 @@ def _build_candidate(
     add_elapsed_ms(context.evaluate_steps_ms, "ride", ride_started)
     passages = ridden.passages
     segments_started = start_timer()
-    geometry, edge_point_offsets, point_distances_m = concat_edge_geometries(edges_in_path)
+    geometry, edge_point_offsets, point_distances_m, point_grades = concat_edge_geometries(edges_in_path)
     along_km = along_route_km(point_distances_m, edge_point_offsets)
     path_turns = turns_along(context.turn_structure, ridden.entries)
-    segments = _build_segment_details(ridden, (geometry["coordinates"], point_distances_m, edge_point_offsets),
+    segments = _build_segment_details(ridden, (geometry["coordinates"], point_distances_m, edge_point_offsets, point_grades),
                                       elevation_by_edge, context, start_time, path_turns)
     elevation_gain_m = elevation_gain(np.array([
         attribute.elevation_gain_m if (attribute := elevation_by_edge.get(edge.edge_id)) is not None else np.nan
@@ -238,14 +238,14 @@ _SegmentPenalty = tuple[dict[str, float], float, float, float, tuple[str, Avoida
 
 def _build_segment_details(
     ridden: _Ridden,
-    line: tuple[list[list[float]], list[float], list[int]],
+    line: tuple[list[list[float]], list[float], list[int], list[float | None]],
     elevation_by_edge: dict,
     context: RoadGraphContext,
     start_time: datetime,
     path_turns: list[PathTurn],
 ) -> list[EdgeSegment]:
-    """区間ごとの表示値（ビンへ畳む前の、Edge単位の区間）。区間の線と点ごとの道のりは、ルート全体の線（`line`は
-    `concat_edge_geometries`の点・道のり・Edgeの境界の位置）からEdgeの境界で切り出す——別に組むと、区間と全体の点がずれる。
+    """区間ごとの表示値（ビンへ畳む前の、Edge単位の区間）。区間の線と点ごとの道のり・勾配は、ルート全体の線（`line`は
+    `concat_edge_geometries`の点・道のり・Edgeの境界の位置・勾配）からEdgeの境界で切り出す——別に組むと、区間と全体の点がずれる。
 
     代償の秒は値の組（`_Ridden.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """

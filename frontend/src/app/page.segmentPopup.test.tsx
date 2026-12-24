@@ -211,23 +211,21 @@ describe("区間の小窓", () => {
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("標高の形は、坂の所だけを急なほど濃く塗り、登りも下りも塗り、「最大」より急な段では塗らない", async () => {
-    // 100mごとの高さの差（m）＝勾配（%）。
-    const cases = [
-      { rises: [2.9, -2.9], steepest: 2.9, levels: [] },
-      { rises: [1, 3, 3, 1, -6, -5], steepest: -6, levels: ["1", "2", "1"] },
-      { rises: [1, 20, 1], steepest: 3.5, levels: ["1"] },
-      { rises: [1, 20, 1], steepest: 1, levels: [] },
+  it("標高の形は、坂の所だけを急なほど濃く塗り、登りも下りも塗り、勾配の値の無い所は塗らない", async () => {
+    const cases: { grades: (number | null)[]; levels: string[] }[] = [
+      { grades: [2.9, -2.9], levels: [] },
+      { grades: [1, 3, 5.9, 1, -6, -5], levels: ["1", "2", "1"] },
+      { grades: [1, null, 1], levels: [] },
     ];
-    const segments = cases.map(({ rises, steepest }) => {
-      const heights = rises.reduce((all, rise) => [...all, all[all.length - 1] + rise], [10]);
-      return makeRouteSegment({
-        geometry: { type: "LineString", coordinates: heights.map((height, i) => [0, i / 1000, height]) },
-        point_distances_m: heights.map((_, i) => i * 100),
+    const segments = cases.map(({ grades }) =>
+      makeRouteSegment({
+        geometry: { type: "LineString", coordinates: [0, ...grades].map((_, i) => [0, i / 1000, 10 + (i % 2)]) },
+        point_distances_m: [0, ...grades].map((_, i) => i * 100),
+        point_grades_percent: [null, ...grades],
         average_gradient_percent: 0,
-        sustained_gradient_percent: steepest,
-      });
-    });
+        sustained_gradient_percent: 0,
+      }),
+    );
     const { user } = renderHome();
     jobs.respond([route("one", { segments })], LOOP_CONDITIONS);
     await generate(user);
