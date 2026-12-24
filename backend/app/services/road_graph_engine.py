@@ -46,7 +46,7 @@ from app.domain.route import (
     EvaluatedRoute,
     DISTANCE_KM_DECIMALS,
 )
-from app.domain.route_rules import RoadUse
+from app.domain.route_rules import RoadUse, same_place_m
 from app.domain.route_search import LengthBand
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics, build_lazy_road_graph, build_search_graph_statics
 from app.domain.node_spatial_index import NodeSpatialIndex, build_node_spatial_index, snap_to_accessible_node
@@ -81,6 +81,7 @@ from app.services.road_graph_context import (
     resolve_end,
     shortest_edges,
     snap_point,
+    shape_of_path,
 )
 from app.services.route_selection import SelectedRoutes, fastest_route, select_routes
 
@@ -463,12 +464,11 @@ class RoadGraphEngine:
     def loop_shapes(self, context: RoadGraphContext, traced: list[TracedLoop]) -> list[LoopShape]:
         """候補ごとの周回の形の測り（`domain/loop_routing.py: loop_shape`）。"""
         shapes = []
-        lazy_graph = context.lazy_graph
         for candidate in traced:
-            use = RoadUse.of(np.array(candidate.data), context.statics.reverse_edge, context.statics.edge_length_m)
-            nodes = np.append(lazy_graph.edge_from[candidate.data], lazy_graph.edge_to[candidate.data[-1]])
-            shapes.append(loop_shape(context.node_lat[nodes], context.node_lon[nodes], use.total_m,
-                                     use.repeated_m / use.total_m if use.total_m > 0 else 0.0))
+            latitudes, longitudes, elevations_m = shape_of_path(context, np.array(candidate.data))
+            use = RoadUse.of(latitudes, longitudes, elevations_m, context.origin, same_place_m(context.tuning))
+            length_m = float(context.statics.edge_length_m[candidate.data].sum())
+            shapes.append(loop_shape(latitudes, longitudes, length_m, use.repeated_m / length_m if length_m > 0 else 0.0))
         return shapes
 
     async def evaluate_loops(

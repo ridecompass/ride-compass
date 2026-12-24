@@ -1,9 +1,11 @@
 """探索のJITを、イメージの組み立てで焼く。"""
 import numpy as np
 from app.domain.connectivity import largest_strongly_connected_nodes, nodes_reached_without_retracing
+from app.domain.geo import LatLonPoint
 from app.domain.leg_costs import compile_leg_cost_kernels
 from app.domain.road_network import transposed_rows
 from app.domain.route_joining import FirstRelayCheck, JoinedPaths, join_at_nodes, well_travelled_nodes
+from app.domain.route_rules import RoadUse
 from app.domain.routing import Entries, PathSearch, RelayTree, Transitions, build_tree, shortest_lengths_to
 from app.domain.search_graph import build_lazy_road_graph, build_search_graph_statics
 from app.domain.tuning import TUNING_PARAMETERS_BY_ID, Tuning
@@ -52,6 +54,8 @@ def compile_search_kernels() -> None:
         JoinedPaths.of(nodes, tree, after)
     check.detours(np.array([0]), np.array([0]), np.array([0.0, 1.0]), 1.0, 0.5, slim, entries, cost, before, relay)
     well_travelled_nodes(before, after, edge_from, edge_to, np.zeros(2), np.zeros(2), np.arange(2))
+    use = RoadUse.of(np.array([0.0, 0.01]), np.zeros(2), np.zeros(2), LatLonPoint(0.0, 0.0), 100.0)
+    use.overlap_ratio(use)
     # 道路網の材料の行列は読むだけのメモリマップで、JITは読むだけの配列を別の型として焼く。
     for dtype in (np.float32, np.int16):
         matrix = np.zeros((2, 1), dtype=dtype)

@@ -1,4 +1,4 @@
-"""候補のルートが守る決まり: 同じ道を2回走る長さ・候補どうしの重なり・遠回り。
+"""候補のルートが守る決まり: 同じ所を2回走る長さ・候補どうしの重なり・遠回り。
 
 どれも、出発地から最後に置いた点まで（頼まれた部分）ではなく、アプリが道を選ぶ部分を見る。長さの基準は、長さの指定があれば目標の
 長さ、無ければ選ぶ部分の一番軽い道の長さ（`RouteRules.of`へ渡す）。
@@ -9,9 +9,17 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numba import njit
 
+from app.domain.geo import LatLon, plane_m
 from app.domain.routing import Entries, PathSearch, Transitions
-from app.domain.tuning import Tuning
+from app.domain.search_graph import kernel_array
+from app.domain.tuning import DIVIDED_NAMED_GAP_ID, Tuning
+
+
+def same_place_m(tuning: Tuning) -> float:
+    """同じ所とみなす幅（m）。同じ道路の上り線と下り線とみなす間隔と同じ値——来た道を戻れる道路を往復すれば、同じ所を2回走る。"""
+    return tuning.checked(DIVIDED_NAMED_GAP_ID, lambda v: v > 0, "0より大きい")
 
 
 @dataclass(frozen=True)
@@ -21,7 +29,9 @@ class RouteRules:
     # 遠回りを見る区間の長さと、その区間の費用のうち、一番軽い道に替えて減らせる割合の上限。
     detour_window_m: float
     detour_max_ratio: float
-    # 同じ道を2度目以降に走る長さの上限。
+    # 同じ所とみなす幅。
+    same_place_m: float
+    # 一度離れてから同じ所へ戻って走る長さの上限。
     retrace_max_m: float
     # 候補どうしの重なりの上限（割合）。
     max_overlap_ratio: float
@@ -35,38 +45,78 @@ class RouteRules:
 
         return RouteRules(
             detour_window_m=base_m * ratio("search.detour_window_ratio"), detour_max_ratio=ratio("search.detour_max_ratio"),
-            retrace_max_m=base_m * ratio("search.retrace_max_ratio"), max_overlap_ratio=ratio("search.loop_max_overlap_ratio"),
+            same_place_m=same_place_m(tuning), retrace_max_m=base_m * ratio("search.retrace_max_ratio"), max_overlap_ratio=ratio("search.loop_max_overlap_ratio"),
             join_m=base_m * ratio("search.relay_join_ratio"),
         )
 
 
+#: 通る所を表す点の間隔（同じ所とみなす幅に対する割合）。
+_POINT_STEP = 0.5
+#: 戻ってきたとみなすまでに走る長さ（同じ所とみなす幅の倍数）。続けて走っているだけの前後の点を、戻ったと数えない。
+_RETURN_AFTER = 3.0
+#: 同じ所とみなす高さの差（m）。つづら折りの坂の隣の段は、横に近くても高さが違うので、戻ったと数えない（差がまだ小さい、折り返しの
+#: 近くは数える。段が短く坂が緩いほど長い）。
+_SAME_HEIGHT_M = 10.0
+
+
+@njit(cache=True, nogil=True)
+def _comes_near(point: np.ndarray, others: np.ndarray, width_m: float, step_m: float) -> bool:
+    """道に沿って`step_m`ごとに並ぶ`others`のどれかが、`point`と同じ所か（東・北・高さ、m）。高さがNaNなら横だけで決める。"""
+    at = 0
+    while at < len(others):
+        apart_m = math.hypot(others[at, 0] - point[0], others[at, 1] - point[1])
+        if apart_m <= width_m and not abs(others[at, 2] - point[2]) >= _SAME_HEIGHT_M:
+            return True
+        # 隣の点は`step_m`より離れないので、幅まで近づくのに要る数だけ飛ばせる。
+        at += max(int((apart_m - width_m) / step_m), 1)
+    return False
+
+
+@njit(cache=True, nogil=True)
+def _count_near(points: np.ndarray, others: np.ndarray, width_m: float, step_m: float) -> int:
+    """`others`のどれかと同じ所にある`points`の数。"""
+    found = 0
+    for i in range(len(points)):
+        found += _comes_near(points[i], others, width_m, step_m)
+    return found
+
+
+@njit(cache=True, nogil=True)
+def _count_returned(points: np.ndarray, apart: int, width_m: float, step_m: float) -> int:
+    """`apart`個以上手前の点のどれかと同じ所にある点の数。"""
+    found = 0
+    for i in range(apart, len(points)):
+        found += _comes_near(points[i], points[:i - apart + 1], width_m, step_m)
+    return found
+
+
 @dataclass(frozen=True)
 class RoadUse:
-    """道の列が使う道を、進む向きを問わずに数えたもの。"""
+    """道の列が通る所を、道に沿って等間隔に取った点で表す。同じ所を通るかは、道の番号でなく場所で見る——すぐ隣に並ぶ道は、番号が
+    違っても、走る人には同じ所になる。"""
 
-    # 道ごとの番号（両向きの区間を同じ番号にしたもの。昇順、重複なし）。
-    roads: np.ndarray
-    total_m: float
-    # 同じ道を2度目以降に走る長さ。
+    # 点ごとの東・北・高さ（m）。
+    points: np.ndarray
+    # 同じ所とみなす幅。
+    same_place_m: float
+    # 一度離れてから同じ所へ戻って走る長さ。
     repeated_m: float
-    _road_of_edge: np.ndarray
-    _length_m: np.ndarray
 
     @staticmethod
-    def of(edges: np.ndarray, reverse_edge: np.ndarray, length_m: np.ndarray) -> "RoadUse":
-        edges = np.asarray(edges, dtype=np.int64)
-        reverse = reverse_edge[edges]
-        road = np.where(reverse >= 0, np.minimum(edges, reverse), edges)
-        lengths = length_m[edges]
-        roads, first = np.unique(road, return_index=True)
-        total = float(lengths.sum())
-        return RoadUse(roads, total, total - float(lengths[first].sum()), road, lengths)
+    def of(latitudes: np.ndarray, longitudes: np.ndarray, elevations_m: np.ndarray, origin: LatLon, same_place_m: float) -> "RoadUse":
+        """`latitudes`・`longitudes`・`elevations_m`は道の形の点の並び。`origin`は、比べる`RoadUse`どうしで同じものを渡す。"""
+        x, y = plane_m(latitudes, longitudes, origin)
+        along_m = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+        width_m = float(same_place_m)
+        step_m = width_m * _POINT_STEP
+        at_m = np.arange(0.0, along_m[-1], step_m)
+        points = kernel_array(np.column_stack([np.interp(at_m, along_m, values) for values in (x, y, elevations_m)]), np.float64)
+        return RoadUse(points, width_m, _count_returned(points, round(_RETURN_AFTER / _POINT_STEP), width_m, step_m) * step_m)
 
     def overlap_ratio(self, other: "RoadUse") -> float:
-        """全長のうち、`other`も使う道を走る長さの割合（0〜1）。"""
-        if self.total_m <= 0:
-            return 0.0
-        return float(self._length_m[np.isin(self._road_of_edge, other.roads)].sum()) / self.total_m
+        """`other`と同じ所を走る長さの、全長に占める割合（0〜1）。"""
+        width_m = self.same_place_m
+        return _count_near(self.points, other.points, width_m, width_m * _POINT_STEP) / max(len(self.points), 1)
 
 
 @dataclass(frozen=True)

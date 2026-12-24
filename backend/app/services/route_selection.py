@@ -49,6 +49,7 @@ from app.services.road_graph_context import (
     origin_states,
     path_km,
     seconds_per_m,
+    shape_of_path,
     shortest_edges,
 )
 
@@ -359,10 +360,11 @@ class _Selector:
 
     # --- 確かめる ---
 
-    def road_use(self, path: _Path) -> RoadUse:
-        """アプリが道を選ぶ部分で使う道。"""
+    def road_use(self, path: _Path, rules: RouteRules) -> RoadUse:
+        """アプリが道を選ぶ部分が通る所。"""
         chosen = path.pieces[path.chosen]
-        return RoadUse.of(path.edges[chosen.start:chosen.stop], self.context.statics.reverse_edge, self._length_m)
+        shape = shape_of_path(self.context, path.edges[chosen.start:chosen.stop])
+        return RoadUse.of(*shape, self.context.origin, rules.same_place_m)
 
     def makes_detour(self, path: _Path, rules: RouteRules) -> bool:
         context, graph = self.context, self.context.lazy_graph
@@ -381,19 +383,21 @@ class _Selector:
     # --- 選ぶ ---
 
     def select(self) -> list[_Path]:
-        taken = _Taken(self)
+        lightest = None
         if self.distance_km is not None:
             base_m, cost_limit = self.distance_km * 1000, math.inf
         else:
             lightest = self.lightest()
             if lightest is None:
                 return []
-            taken.keep(lightest)
             base_m = lightest.length_m - self.fixed.length_m
             cost_limit = alternative_cost_limit(lightest.cost - self._fixed_cost, self.context.tuning)
+        rules = RouteRules.of(base_m, self.context.tuning)
+        taken = _Taken(self, rules)
+        if lightest is not None:
+            taken.keep(lightest)
             if taken.full:
                 return taken.paths
-        rules = RouteRules.of(base_m, self.context.tuning)
         self.grow(cost_limit)
         self._run_queue(taken, rules, cost_limit)
         return taken.paths
@@ -432,7 +436,7 @@ class _Selector:
                     push_from(firsts.batch(item), 0)
                     continue
                 if isinstance(item, _Path):
-                    taken.consider(item, key, rules)
+                    taken.consider(item, key)
                     continue
                 batch, at = item
                 push_from(batch, at + 1)
@@ -444,7 +448,7 @@ class _Selector:
                     if turned_key < key:
                         push(key, path)
                         continue
-                taken.consider(path, key, rules)
+                taken.consider(path, key)
         add_elapsed_ms(self.tally.steps_ms, "queue", started)
 
     def traced(self, path: _Path) -> TracedLoop:
@@ -460,8 +464,8 @@ class _Selector:
 class _Taken:
     """採った経路。列の鍵には見込みが混ざるので、あとから軽い道が来ることがある。似た道どうしと、本数が埋まったあとは、軽いほうを残す。"""
 
-    def __init__(self, selector: _Selector):
-        self._selector = selector
+    def __init__(self, selector: _Selector, rules: RouteRules):
+        self._selector, self._rules = selector, rules
         self._kept: list[tuple[float, _Path, RoadUse]] = []
         self._seen: set[bytes] = set()
 
@@ -479,17 +483,17 @@ class _Taken:
 
     def keep(self, path: _Path) -> None:
         """確かめずに採り、入れ替えない（途中の点を置かない一番軽い道）。"""
-        self._kept.append((-math.inf, path, self._selector.road_use(path)))
+        self._kept.append((-math.inf, path, self._selector.road_use(path, self._rules)))
 
-    def consider(self, path: _Path, key: float, rules: RouteRules) -> None:
+    def consider(self, path: _Path, key: float) -> None:
         """決まりに合えば採る。"""
-        selector, tally = self._selector, self._selector.tally
+        selector, rules, tally = self._selector, self._rules, self._selector.tally
         roads = path.edges.tobytes()
         if roads in self._seen or key >= self.worst:
             return
         self._seen.add(roads)
         tally.add("examined")
-        use = selector.road_use(path)
+        use = selector.road_use(path, rules)
         if use.repeated_m > rules.retrace_max_m:
             tally.add("retraced")
             return
