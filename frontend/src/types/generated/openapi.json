@@ -2584,13 +2584,25 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "key",
-          "label"
+          "label",
+          "short_label"
         ],
         "title": "AvoidanceSectionView"
       },
@@ -5943,6 +5955,18 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5970,6 +5994,7 @@
         "type": "object",
         "required": [
           "label",
+          "short_label",
           "description",
           "is_published",
           "classes",

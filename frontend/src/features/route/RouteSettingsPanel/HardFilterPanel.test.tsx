@@ -25,10 +25,10 @@ import HardFilterPanel from "./HardFilterPanel";
 const AVOIDANCE: RoadAvoidanceView = {
   levels: AVOIDANCE_LEVELS,
   sections: [
-    { key: "legal", label: "決まり" },
-    { key: "surface", label: "路面" },
-    { key: "empty", label: "行の無い節" },
-    { key: "access", label: "通行" },
+    { key: "legal", label: "決まり", short_label: null },
+    { key: "surface", label: "路面", short_label: null },
+    { key: "empty", label: "行の無い節", short_label: null },
+    { key: "access", label: "通行", short_label: null },
   ],
   rows: [
     avoidanceRow("fixed.motorway", "fixed", {
