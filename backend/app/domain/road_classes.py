@@ -50,6 +50,8 @@ class RoadClassGroup(StrictModel):
 
 class RoadClassification(StrictModel):
     label: str
+    #: 狭い所に出す短い名前（`RoadClass.short_label`と同じ扱い）。
+    short_label: Annotated[str, Field(min_length=1)] | None
     description: str
     is_published: bool
     classes: dict[str, RoadClass]

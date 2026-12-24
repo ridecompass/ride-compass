@@ -822,6 +822,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
         };
         /** AvoidanceStretch */
         AvoidanceStretch: {
@@ -838,9 +840,23 @@ export interface components {
             seconds: number;
         };
         /** AxisPresentation */
-        AxisPresentation: {
+        "AxisPresentation-Input": {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label?: string | null;
+            /** Description */
+            description: string;
+            /** Icon Id */
+            icon_id: string;
+            scale: components["schemas"]["LensScale"];
+        };
+        /** AxisPresentation */
+        "AxisPresentation-Output": {
+            /** Label */
+            label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -860,9 +876,25 @@ export interface components {
             right: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
         };
         /** BurdenAxis */
-        BurdenAxis: {
+        "BurdenAxis-Input": {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label?: string | null;
+            /** Description */
+            description: string;
+            /** Icon Id */
+            icon_id: string;
+            scale: components["schemas"]["LensScale"];
+            /** Burden */
+            burden: components["schemas"]["CategoricalBurden"] | components["schemas"]["LinearBurden"];
+        };
+        /** BurdenAxis */
+        "BurdenAxis-Output": {
+            /** Label */
+            label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -983,6 +1015,8 @@ export interface components {
             ledger: "effort" | "burden";
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -999,16 +1033,28 @@ export interface components {
             total_lens: components["schemas"]["TotalLens"];
         };
         /** CostAxisDefinitions */
-        CostAxisDefinitions: {
+        "CostAxisDefinitions-Input": {
             /** Effort */
             effort: {
-                [key: string]: components["schemas"]["AxisPresentation"];
+                [key: string]: components["schemas"]["AxisPresentation-Input"];
             };
             /** Burden */
             burden: {
-                [key: string]: components["schemas"]["BurdenAxis"];
+                [key: string]: components["schemas"]["BurdenAxis-Input"];
             };
-            total_lens: components["schemas"]["AxisPresentation"];
+            total_lens: components["schemas"]["AxisPresentation-Input"];
+        };
+        /** CostAxisDefinitions */
+        "CostAxisDefinitions-Output": {
+            /** Effort */
+            effort: {
+                [key: string]: components["schemas"]["AxisPresentation-Output"];
+            };
+            /** Burden */
+            burden: {
+                [key: string]: components["schemas"]["BurdenAxis-Output"];
+            };
+            total_lens: components["schemas"]["AxisPresentation-Output"];
         };
         /** CostPreference */
         "CostPreference-Input": {
@@ -1816,6 +1862,8 @@ export interface components {
         RoadClassification: {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Is Published */
@@ -2265,6 +2313,8 @@ export interface components {
             lens_id: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -3277,7 +3327,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CostAxisDefinitions"];
+                    "application/json": components["schemas"]["CostAxisDefinitions-Output"];
                 };
             };
         };
@@ -3291,7 +3341,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CostAxisDefinitions"];
+                "application/json": components["schemas"]["CostAxisDefinitions-Input"];
             };
         };
         responses: {
@@ -3301,7 +3351,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CostAxisDefinitions"];
+                    "application/json": components["schemas"]["CostAxisDefinitions-Output"];
                 };
             };
             /** @description Validation Error */

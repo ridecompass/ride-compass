@@ -70,6 +70,8 @@ class RoadClassificationRow(Base):
 
     classification_key: Mapped[str] = mapped_column(String, primary_key=True)
     label: Mapped[str] = mapped_column(String, nullable=False)
+    #: 狭い所に出す短い名前。Noneは名前をそのまま出す。
+    short_label: Mapped[str | None] = mapped_column(String, nullable=True)
     description: Mapped[str] = mapped_column(String, nullable=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False)
     classes: Mapped[dict[str, "RoadClassRow"]] = _children("class_key", "RoadClassRow.class_key")

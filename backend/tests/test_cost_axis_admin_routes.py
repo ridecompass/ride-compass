@@ -34,12 +34,13 @@ def _surface(*classes: str) -> dict:
 
 SURFACE = _surface("paved", "gravel")
 DEFINITIONS = {
-    "effort": {axis_id: {"label": axis_id, "description": "", "icon_id": "icon",
+    "effort": {axis_id: {"label": axis_id, "short_label": None, "description": "", "icon_id": "icon",
                          "scale": rolling_scale("paved") if axis_id == ROLLING_AXIS else SCALE} for axis_id in EFFORT_AXES},
-    "burden": {"vibration": {"label": "振動", "description": "", "icon_id": "icon", "scale": {"green": "paved", "red": "paved"},
+    "burden": {"vibration": {"label": "振動", "short_label": "揺れ", "description": "", "icon_id": "icon",
+                             "scale": {"green": "paved", "red": "paved"},
                              "burden": {"kind": "categorical", "material": "class:surface_estimate",
                                         "per_km": {"paved": 0.0, "gravel": 0.6}}}},
-    "total_lens": {"label": "総合", "description": "", "icon_id": "icon", "scale": SCALE},
+    "total_lens": {"label": "総合", "short_label": None, "description": "", "icon_id": "icon", "scale": SCALE},
 }
 
 

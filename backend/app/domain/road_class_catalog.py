@@ -82,6 +82,8 @@ class AvoidanceSectionView(StrictModel):
 
     key: str
     label: str
+    #: 狭い所に出す短い名前（分け方の略名）。Noneは`label`をそのまま出す。
+    short_label: str | None
 
 
 class AvoidanceRowView(StrictModel):
@@ -205,9 +207,15 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
                 for level in sorted(AVOIDANCE_LEVELS, key=multipliers.__getitem__)
             ],
             sections=[
-                AvoidanceSectionView(key=BICYCLE_RESTRICTION_LAYER_ID, label=BICYCLE_RESTRICTION_LABEL),
-                *(AvoidanceSectionView(key=key, label=definitions.classifications[key].label)
-                  for key in dict.fromkeys(row.classification_key for row in avoidance)),
+                AvoidanceSectionView(key=BICYCLE_RESTRICTION_LAYER_ID, label=BICYCLE_RESTRICTION_LABEL, short_label=None),
+                *(
+                    AvoidanceSectionView(
+                        key=key,
+                        label=definitions.classifications[key].label,
+                        short_label=definitions.classifications[key].short_label,
+                    )
+                    for key in dict.fromkeys(row.classification_key for row in avoidance)
+                ),
             ],
             rows=rows,
         ),

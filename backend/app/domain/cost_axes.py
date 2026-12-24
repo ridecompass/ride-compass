@@ -118,6 +118,8 @@ class AxisPresentation(StrictModel):
     """軸の見せ方（どの軸にも共通。値なのでJSONが持つ）。"""
 
     label: str = Field(min_length=1)
+    #: 狭い所に出す短い名前。Noneは短い名前の無い軸（出す所は`label`を使う）。
+    short_label: Annotated[str, Field(min_length=1)] | None = None
     description: str
     icon_id: str
     #: 色の物差し。
@@ -271,6 +273,7 @@ class CostAxisCatalogEntry(StrictModel):
     #: 軸の費目を書く帳簿。体力（`effort`）は走行の模型の物理の費目、道のストレス（`burden`）は材料 × 1kmあたりの重さ。
     ledger: Literal["effort", "burden"]
     label: str
+    short_label: str | None
     description: str
     icon_id: str
     #: 軸の識別色（どの画面でも同じ軸は同じ色）。軸の数で決まるので、一覧と一緒に配る。
@@ -285,8 +288,8 @@ def cost_axis_catalog(definitions: CostAxisDefinitions, bands: Mapping[str, Lens
     entries = []
     for axis_id, color in zip(axis_ids, cost_series_colors(len(axis_ids)), strict=True):
         ledger, axis = ("effort", definitions.effort[axis_id]) if axis_id in EFFORT_AXES else ("burden", definitions.burden[axis_id])
-        entries.append(CostAxisCatalogEntry(axis_id=axis_id, ledger=ledger, label=axis.label, description=axis.description,
-                                            icon_id=axis.icon_id, color=color, lens=bands[axis_id]))
+        entries.append(CostAxisCatalogEntry(axis_id=axis_id, ledger=ledger, label=axis.label, short_label=axis.short_label,
+                                            description=axis.description, icon_id=axis.icon_id, color=color, lens=bands[axis_id]))
     return entries
 
 

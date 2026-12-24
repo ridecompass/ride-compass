@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import { BURDEN_TAB } from "@/features/route/RouteSettingsPanel/DetailsPicker";
+import type { DetailsTab } from "@/features/route/RouteSettingsPanel/DetailsPicker";
 import type { OpenedPopup } from "@/features/map/MapView/useMapPopups";
 import type { PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
@@ -21,9 +21,6 @@ export type Panel = "routeSettings" | "routeOutcome";
 
 /** 詳細設定の出し方。 */
 export type DetailsShown = "closed" | "open";
-
-/** スマホの詳細設定で、道路の最初の見出しのタブを開く値（見出しは画面の設定が配るので、鍵を名指さない）。 */
-export const ROADS_TAB = "roads";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
@@ -49,7 +46,7 @@ const INITIAL_SCREEN = {
   /** スマホの詳細設定の板の段。出すたびに開いた段から始める。 */
   detailsLevel: "open" as SheetLevel,
   /** スマホの詳細設定で開いているタブ。閉じても覚えておき、開き直したら同じタブから始める。 */
-  detailsTab: BURDEN_TAB as string,
+  detailsTab: "burden" as DetailsTab,
   /** PC の詳細設定で「避け方の色で表示」を押しているか（詳細設定を出している間だけ）。 */
   roadsOnMap: false,
   /** 押して開いた地図の小窓。 */
@@ -90,7 +87,7 @@ function viewOf(screen: PageScreen, { navigating, isMobile, hasRoutes }: Surroun
   const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
   const details: DetailsShown = detailsReachable ? screen.details : "closed";
   // 地図の道を避け方の色で塗るか。スマホは、色を見ながら選ぶ道路のタブを開いている間いつも塗る。
-  const roadsOnMap = details === "open" && (isMobile ? screen.detailsTab !== BURDEN_TAB : screen.roadsOnMap);
+  const roadsOnMap = details === "open" && (isMobile ? screen.detailsTab === "roads" : screen.roadsOnMap);
   return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner, details, roadsOnMap };
 }
 
@@ -182,7 +179,7 @@ export function usePagePanels({
     },
     [update],
   );
-  const showDetails = (details: DetailsShown, detailsTab?: string) =>
+  const showDetails = (details: DetailsShown, detailsTab?: DetailsTab) =>
     update(() => ({
       ...(details === "closed" ? CLOSED : { details, detailsLevel: "open" }),
       ...(detailsTab === undefined ? {} : { detailsTab }),
@@ -216,7 +213,7 @@ export function usePagePanels({
       update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), { navigating: true }),
     rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), { navigating: false }),
     showDetails,
-    showDetailsTab: (detailsTab: string) => update(() => ({ detailsTab })),
+    showDetailsTab: (detailsTab: DetailsTab) => update(() => ({ detailsTab })),
     // 地図の一覧の操作で表示を外すと、スマホは道路のタブを開いた詳細設定を閉じる（色の出ない地図の下に残さない）。
     pressRoadsOnMap: (pressed: boolean) =>
       update((current) => {
@@ -248,7 +245,7 @@ export function usePagePanels({
     },
     // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
     // パネルを出す。`next`を渡せば詳細設定をその出し方にし、`detailsTab`はスマホで開くタブ。
-    showRouteSettings: (next?: DetailsShown, detailsTab?: string) => {
+    showRouteSettings: (next?: DetailsShown, detailsTab?: DetailsTab) => {
       choosePanel("routeSettings");
       // 段は出している顔のものを変えるので、詳細設定の出し方を先に決める。
       if (next) showDetails(next, detailsTab);

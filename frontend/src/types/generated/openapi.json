@@ -1486,7 +1486,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CostAxisDefinitions"
+                  "$ref": "#/components/schemas/CostAxisDefinitions-Output"
                 }
               }
             }
@@ -1507,7 +1507,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CostAxisDefinitions"
+                "$ref": "#/components/schemas/CostAxisDefinitions-Input"
               }
             }
           },
@@ -1519,7 +1519,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CostAxisDefinitions"
+                  "$ref": "#/components/schemas/CostAxisDefinitions-Output"
                 }
               }
             }
@@ -2584,13 +2584,25 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "key",
-          "label"
+          "label",
+          "short_label"
         ],
         "title": "AvoidanceSectionView"
       },
@@ -2631,12 +2643,24 @@
         ],
         "title": "AvoidanceStretch"
       },
-      "AxisPresentation": {
+      "AxisPresentation-Input": {
         "properties": {
           "label": {
             "type": "string",
             "minLength": 1,
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           },
           "description": {
             "type": "string",
@@ -2654,6 +2678,48 @@
         "type": "object",
         "required": [
           "label",
+          "description",
+          "icon_id",
+          "scale"
+        ],
+        "title": "AxisPresentation"
+      },
+      "AxisPresentation-Output": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "icon_id": {
+            "type": "string",
+            "title": "Icon Id"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/LensScale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "short_label",
           "description",
           "icon_id",
           "scale"
@@ -2813,12 +2879,24 @@
         ],
         "title": "Binary"
       },
-      "BurdenAxis": {
+      "BurdenAxis-Input": {
         "properties": {
           "label": {
             "type": "string",
             "minLength": 1,
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           },
           "description": {
             "type": "string",
@@ -2854,6 +2932,67 @@
         "type": "object",
         "required": [
           "label",
+          "description",
+          "icon_id",
+          "scale",
+          "burden"
+        ],
+        "title": "BurdenAxis"
+      },
+      "BurdenAxis-Output": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "icon_id": {
+            "type": "string",
+            "title": "Icon Id"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/LensScale"
+          },
+          "burden": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CategoricalBurden"
+              },
+              {
+                "$ref": "#/components/schemas/LinearBurden"
+              }
+            ],
+            "title": "Burden",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "categorical": "#/components/schemas/CategoricalBurden",
+                "linear": "#/components/schemas/LinearBurden"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "short_label",
           "description",
           "icon_id",
           "scale",
@@ -3305,6 +3444,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -3330,6 +3480,7 @@
           "axis_id",
           "ledger",
           "label",
+          "short_label",
           "description",
           "icon_id",
           "color",
@@ -3359,24 +3510,53 @@
         ],
         "title": "CostAxisCatalogResponse"
       },
-      "CostAxisDefinitions": {
+      "CostAxisDefinitions-Input": {
         "properties": {
           "effort": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/AxisPresentation"
+              "$ref": "#/components/schemas/AxisPresentation-Input"
             },
             "type": "object",
             "title": "Effort"
           },
           "burden": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/BurdenAxis"
+              "$ref": "#/components/schemas/BurdenAxis-Input"
             },
             "type": "object",
             "title": "Burden"
           },
           "total_lens": {
-            "$ref": "#/components/schemas/AxisPresentation"
+            "$ref": "#/components/schemas/AxisPresentation-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "effort",
+          "burden",
+          "total_lens"
+        ],
+        "title": "CostAxisDefinitions"
+      },
+      "CostAxisDefinitions-Output": {
+        "properties": {
+          "effort": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AxisPresentation-Output"
+            },
+            "type": "object",
+            "title": "Effort"
+          },
+          "burden": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BurdenAxis-Output"
+            },
+            "type": "object",
+            "title": "Burden"
+          },
+          "total_lens": {
+            "$ref": "#/components/schemas/AxisPresentation-Output"
           }
         },
         "additionalProperties": false,
@@ -5943,6 +6123,18 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5970,6 +6162,7 @@
         "type": "object",
         "required": [
           "label",
+          "short_label",
           "description",
           "is_published",
           "classes",
@@ -7481,6 +7674,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -7501,6 +7705,7 @@
         "required": [
           "lens_id",
           "label",
+          "short_label",
           "description",
           "icon_id",
           "lens",

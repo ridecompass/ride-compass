@@ -24,7 +24,7 @@ DEFINITIONS = CostAxisDefinitions.model_validate({
                for axis_id in reversed(list(EFFORT_AXES))},
     "burden": {"steep": {"label": "急坂", "description": "", "icon_id": "slope", "scale": SCALE,
                          "burden": {"kind": "linear", "material": "gradient_percent", "points": [(0.0, 0.0)]}},
-               "vibration": {"label": "振動", "description": "揺れる", "icon_id": "wave", "scale": {"green": "paved", "red": "paved"},
+               "vibration": {"label": "振動", "short_label": "揺れ", "description": "揺れる", "icon_id": "wave", "scale": {"green": "paved", "red": "paved"},
                              "burden": {"kind": "categorical", "material": "class:surface_estimate",
                                         "per_km": {"paved": 0.0}}}},
     "total_lens": {"label": "総合", "description": "", "icon_id": "sum", "scale": SCALE},
@@ -46,8 +46,8 @@ def test_the_catalog_lists_the_effort_axes_in_the_code_order_then_the_burden_axe
     assert [(axis["axis_id"], axis["ledger"]) for axis in body["axes"]] == [
         *((axis_id, "effort") for axis_id in EFFORT_AXES), ("steep", "burden"), ("vibration", "burden")]
     vibration = {key: value for key, value in body["axes"][-1].items() if key != "map_lens"}
-    assert vibration == {"axis_id": "vibration", "ledger": "burden", "label": "振動", "description": "揺れる",
-                         "icon_id": "wave", "color": cost_series_colors(len(body["axes"]))[-1],
+    assert vibration == {"axis_id": "vibration", "ledger": "burden", "label": "振動", "short_label": "揺れ",
+                         "description": "揺れる", "icon_id": "wave", "color": cost_series_colors(len(body["axes"]))[-1],
                          "lens": {"thresholds": []}}
 
 

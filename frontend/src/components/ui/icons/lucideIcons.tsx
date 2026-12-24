@@ -1,5 +1,6 @@
 // 意味の決まった汎用の形（lucide-react）を、自前の形と同じ呼び方と線の太さへ包んで書き出す。
 import {
+  Check,
   Mountain,
   NotebookText,
   Road,
@@ -139,6 +140,8 @@ export const RideLogIcon = fromLucide(NotebookText);
 /** 利用規約。 */
 export const TermsIcon = fromLucide(FileText);
 /** プライバシーポリシー。 */
+/** 並びの中で今選んでいるもの。 */
+export const ChosenIcon = fromLucide(Check);
 export const PrivacyIcon = fromLucide(ShieldCheck);
 /** 地図で選んでいる区間の地点。 */
 export const SelectedSpotIcon = fromLucide(MapPin);

@@ -128,7 +128,7 @@ describe("区間の小窓", () => {
           ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "highway", label: "道路の種類" }],
+            sections: [{ key: "highway", label: "道路の種類", short_label: null }],
             rows: [avoidanceRow("highway.primary", "highway", { label: "主要地方道", short_label: "主要" })],
           },
         }),

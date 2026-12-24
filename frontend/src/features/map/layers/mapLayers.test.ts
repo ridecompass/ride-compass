@@ -70,9 +70,9 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
           map_layers: [roadMapLayer("early"), roadMapLayer("late")],
           avoidance: {
             sections: [
-              { key: "late", label: "" },
-              { key: secondStatic!, label: "" },
-              { key: "early", label: "" },
+              { key: "late", label: "", short_label: null },
+              { key: secondStatic!, label: "", short_label: null },
+              { key: "early", label: "", short_label: null },
             ],
           },
         }),

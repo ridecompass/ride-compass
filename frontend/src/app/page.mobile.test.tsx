@@ -5,7 +5,7 @@
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 候補の板の上の行に「走行開始」を置き、カードの下に獲得標高と負荷の1行を出し、その行を押すと板が開いてグラフを出し、板を閉じるとグラフも
  * 閉じること・条件を変える口は「条件変更」1つで、変えた間はその名前で知らせること・地図でルートの区間を押しても板の段は変わらないこと・
- * 詳細設定の窓と、道路の避け方を地図の色を見ながら選ぶ板を行き来すること・
+ * 詳細設定を板の顔で開き、道路の避け方を地図の色を見ながら選んで、条件へ戻ること・
  * 地点の検索の画面を開いている間に候補が出ても、検索の画面と打ちかけの文字が残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
@@ -34,6 +34,7 @@ import {
 } from "@/testing/clientConfig";
 import { ROAD_AVOIDANCE_ROLE, ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
 import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
+import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   ELSEWHERE,
@@ -329,7 +330,7 @@ describe("スマホの板", () => {
     expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
-  it("詳細設定は地図の下の板の顔で開き、道路のタブを開いている間だけ、選ぶたびに変わる避け方の色で地図を塗る。板はつまみで閉じて開き直せ、「条件へ戻る」で条件の顔へ戻ると塗りも消え、開き直すと同じタブから始める", async () => {
+  it("詳細設定は地図の下の板の顔で開き、道路のタブを開いている間だけ、選ぶたびに変わる避け方の色で地図を塗る。板はつまみで閉じて開き直せ、閉じたままでも「条件へ戻る」で条件の顔へ戻れて塗りも消え、開き直すと同じタブから始める", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -342,7 +343,7 @@ describe("スマホの板", () => {
           ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" })],
           },
         }),
@@ -356,16 +357,21 @@ describe("スマホの板", () => {
     const painted = () => mapOnScreen().visibleLayerIds().includes(paintId);
 
     await openDetails(user);
-    expect(within(detailsBoard()!).getByRole("button", { name: translate("route.generate.name") })).toBeVisible();
     expect(painted()).toBe(false);
-    await user.click(tab("路面"));
+    await user.click(tab(MAP_OVERLAY_GROUP_LABELS.road));
     await waitFor(() => expect(painted()).toBe(true));
     // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。標準から変えた項目の数をタブに出す。
-    const choose = (key: Parameters<typeof avoidanceLevelName>[0]) =>
-      user.click(within(detailsBoard()!).getByRole("radio", { name: avoidanceLevelName(key) }));
+    // 道を押すと避け方の一覧が開き、選ぶと閉じて、道が今の避け方を名乗る。
+    const gravel = () => within(detailsBoard()!).getByRole("button", { name: /^砂利/ });
+    const choose = async (key: Parameters<typeof avoidanceLevelName>[0]) => {
+      await user.click(gravel());
+      await user.click(screen.getByRole("radio", { name: avoidanceLevelName(key) }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(gravel()).toHaveAccessibleName(expect.stringContaining(avoidanceLevelName(key)));
+    };
     await choose("pass");
     await waitFor(() => expect(painted()).toBe(false));
-    expect(tab("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
+    expect(tab(MAP_OVERLAY_GROUP_LABELS.road)).toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
     await choose("exclude");
     await waitFor(() => expect(painted()).toBe(true));
 
@@ -374,15 +380,16 @@ describe("スマホの板", () => {
     expect(within(detailsBoard()!).queryByRole("tab")).toBeNull();
     expect(painted()).toBe(true);
     await user.click(grip());
-    expect(tab("路面")).toBeVisible();
+    expect(tab(MAP_OVERLAY_GROUP_LABELS.road)).toBeVisible();
 
+    pullGripDown();
     await backToConditions(user);
     expect(detailsBoard()).toBeNull();
     await waitFor(() => expect(painted()).toBe(false));
 
     // 地図の一覧で層を出し入れすると、一覧の設定を効かせるために色が外れるので、詳細設定も閉じる。
     await openDetails(user);
-    expect(tab("路面")).toHaveAttribute("aria-selected", "true");
+    expect(tab(MAP_OVERLAY_GROUP_LABELS.road)).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(painted()).toBe(true));
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(

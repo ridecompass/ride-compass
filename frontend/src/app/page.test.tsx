@@ -163,7 +163,7 @@ describe("ルートを作る", () => {
         road_classes: roadClassCatalog({
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [avoidanceRow("surface.gravel", "surface")],
           },
         }),
@@ -297,7 +297,7 @@ describe("ルートを作る", () => {
           ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [
               avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" }),
               avoidanceRow("surface.paved", "surface", { label: "舗装" }),

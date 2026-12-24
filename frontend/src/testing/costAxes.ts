@@ -17,6 +17,7 @@ export function costAxisEntry(axisId: string, overrides: Partial<CostAxisEntry> 
     axis_id: axisId,
     ledger: "effort",
     label: `軸${axisId}`,
+    short_label: null,
     description: `${axisId}の説明`,
     icon_id: "",
     color: axisIdColor(axisId),
@@ -51,6 +52,7 @@ export function costAxisCatalog(...axes: CostAxisEntry[]): CostAxisCatalogRespon
     total_lens: {
       lens_id: "total",
       label: "総合の負荷",
+      short_label: null,
       description: "負荷の秒の和",
       icon_id: "",
       lens: { thresholds: [10] },

@@ -218,7 +218,10 @@
   小見出しは見せ方だけで、振り分け・段の決め方・行の鍵には効かない。
 - **区分の略名は区分の行が持つ**（`road_classes.short_label`。Noneは略名の無い区分）。狭い所に出す名前で、凡例の区分
   （`domain/road_class_catalog.py: RoadClassView.short_label`）と道路タブの行（`domain/road_class_catalog.py: AvoidanceRowView.short_label`）に同じ値を配り、
-  どこで略名を使うかは受け取る側が決める。全体の型の欄に既定を持たないので、欄を省いた入れ替えは断る（省いた全体を書くと略名が消える）。
+  どこで略名を使うかは受け取る側が決める。分け方の略名（`road_classifications.short_label`）も同じ扱いで、道路タブの見出し
+  （`domain/road_class_catalog.py: AvoidanceSectionView.short_label`）に配る。全体の型の欄に既定を持たないので、欄を省いた入れ替えは断る（省いた全体を書くと略名が消える）。
+- **費用の軸と総合の略名は、軸の見せ方が持つ**（`domain/cost_axes.py: AxisPresentation.short_label`。Noneは略名の無い軸）。`GET /api/cost-axes`が名前と並べて配り、
+  使う所は受け取る側が決める。欄は省けて、省いた全体を書くと略名は消える（管理APIの`GET`の全体を直して`PUT`する）。
 - **地図の線の層の値もbackendが決める**（`domain/road_classes.py: layer_columns`）。値は区分の鍵か「データなし」で、地図の線
   （路面タイルに焼く）とルートの区間の帯が同じ値を読む。地図は条件を当てない。
 - **本番へは管理APIで全体を入れる**（`PUT /api/admin/road-classes`・`PUT /api/admin/cost-axes`）。全体のJSONは本番の今の全体

@@ -231,8 +231,8 @@ describe("useMapView", () => {
             avoidance: {
               levels: AVOIDANCE_LEVELS,
               sections: [
-                { key: "legal", label: "決まり" },
-                { key: "surface", label: "路面" },
+                { key: "legal", label: "決まり", short_label: null },
+                { key: "surface", label: "路面", short_label: null },
               ],
               rows: [
                 avoidanceRow("fixed.motorway", "fixed", { heading: "legal", default: "exclude", selectable: false }),

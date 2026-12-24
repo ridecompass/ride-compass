@@ -57,7 +57,7 @@ describe("AdminPage ひな形", () => {
         road_classes: roadClassCatalog({
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [avoidanceRow("surface.gravel", "surface")],
           },
         }),
