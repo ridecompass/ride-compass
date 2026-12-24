@@ -202,6 +202,10 @@ class SectionFacts(StrictModel):
     # `geometry.coordinates`の点ごとの、ルートの始まりからの道のり（m）。点と同じ並び（RFC 7946 は位置を3つより伸ばさない
     # よう求めるので、点の4つ目にしない）。`geometry`が無ければNone。
     point_distances_m: list[float] | None = None
+    # `geometry.coordinates`の点ごとの、前の点からその点までの勾配（%、走る向きの符号つき）。点と同じ並びで、最初の点はNone。
+    # 標高が無い所と、標高データの読み違いとして勾配に数えない所もNone。点の標高（丸めた値）から計算し直すと、近い点の間が
+    # 端数だけで急に見える。`geometry`が無ければNone。
+    point_grades_percent: list[float | None] | None = None
     start_latitude: float
     start_longitude: float
     end_latitude: float
@@ -255,6 +259,7 @@ class EdgeFacts:
 
     geometry: dict | None
     point_distances_m: list[float] | None
+    point_grades_percent: list[float | None] | None
     start_latitude: float
     start_longitude: float
     end_latitude: float
@@ -442,27 +447,34 @@ def _merge_shared_point(coordinates: list[list[float]], points: list[list[float]
     return 1
 
 
-def _concat_segment_lines(segments: Sequence[EdgeFacts]) -> tuple[list[list[float]], list[float]]:
-    """区間の線の点と点ごとの道のりを、境界の点を重ねずにつなぐ。"""
+def _concat_segment_lines(segments: Sequence[EdgeFacts]) -> tuple[list[list[float]], list[float], list[float | None]]:
+    """区間の線の点と、点ごとの道のりと勾配を、境界の点を重ねずにつなぐ。"""
     coordinates: list[list[float]] = []
     distances: list[float] = []
+    grades: list[float | None] = []
     for segment in segments:
-        if segment.geometry is None or segment.point_distances_m is None:
+        if segment.geometry is None or segment.point_distances_m is None or segment.point_grades_percent is None:
             continue
         skip = _merge_shared_point(coordinates, segment.geometry["coordinates"])
         coordinates.extend(segment.geometry["coordinates"][skip:])
         distances.extend(segment.point_distances_m[skip:])
-    return coordinates, distances
+        grades.extend(segment.point_grades_percent[skip:])
+    return coordinates, distances, grades
 
 
 def _concat_segment_geometries(segments: Sequence[EdgeFacts]) -> dict | None:
-    coordinates, _ = _concat_segment_lines(segments)
+    coordinates, _, _ = _concat_segment_lines(segments)
     return {"type": "LineString", "coordinates": coordinates} if len(coordinates) >= 2 else None
 
 
 def _concat_segment_point_distances(segments: Sequence[EdgeFacts]) -> list[float] | None:
-    coordinates, distances = _concat_segment_lines(segments)
+    coordinates, distances, _ = _concat_segment_lines(segments)
     return distances if len(coordinates) >= 2 else None
+
+
+def _concat_segment_point_grades(segments: Sequence[EdgeFacts]) -> list[float | None] | None:
+    coordinates, _, grades = _concat_segment_lines(segments)
+    return grades if len(coordinates) >= 2 else None
 
 
 
@@ -569,6 +581,7 @@ def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
 FACT_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeFacts]], object]] = {
     "geometry": _concat_segment_geometries,
     "point_distances_m": _concat_segment_point_distances,
+    "point_grades_percent": _concat_segment_point_grades,
     "start_latitude": lambda segments: segments[0].start_latitude,
     "start_longitude": lambda segments: segments[0].start_longitude,
     "end_latitude": lambda segments: segments[-1].end_latitude,
@@ -611,33 +624,45 @@ def merge_section_facts(edges: Sequence[EdgeFacts]) -> SectionFacts:
     return SectionFacts.model_validate({name: merge(edges) for name, merge in FACT_FIELD_MERGERS.items()})
 
 
+def _counted_grade(grade: float | None, steepest: float | None) -> float | None:
+    """表示の桁の勾配（%）。道の続く坂の最大（`steepest_signed_percent`。表示の桁に丸めた値）より1目盛りを超えて急な間は、最大を
+    求めるときに標高データの読み違いとして外した間なのでNone。"""
+    if grade is None or steepest is None or abs(grade) > abs(steepest) + 10 ** -GRADIENT_VALUE_DECIMALS:
+        return None
+    return round(grade, GRADIENT_VALUE_DECIMALS) + 0.0  # 丸めて-0になった値を0にする
+
+
 def facts_of_edges(
     edges: list[LeanEdge],
-    line: tuple[list[list[float]], list[float], list[int]],
+    line: tuple[list[list[float]], list[float], list[int], list[float | None]],
     elevation: Sequence[ElevationAttribute | None],
     road_classes: Sequence[dict[str, str | None]],
     regulations: Sequence[tuple[RegulationNote, ...]],
 ) -> list[EdgeFacts]:
-    """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のりは、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
-    道の境界の位置）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
+    """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のり・勾配は、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
+    道の境界の位置・勾配）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
     （層のid→区分）と`regulations`（`domain/road_network.py: regulation_notes_along`）は道の並びと同じ並び。"""
-    coordinates, point_distances_m, offsets = line
+    coordinates, point_distances_m, offsets, point_grades = line
     facts = []
     for index, edge in enumerate(edges):
         # 2点未満の道は形状にならないためNone（フロントは始点・終点の直線で代替描画する）。
         cut = slice(offsets[index], offsets[index + 1] + 1)
         points = coordinates[cut]
         attribute = elevation[index]
+        steepest = steepest_signed_percent(attribute)
         facts.append(EdgeFacts(
             geometry={"type": "LineString", "coordinates": points} if len(points) >= 2 else None,
             point_distances_m=point_distances_m[cut] if len(points) >= 2 else None,
+            # 最初の点の勾配は、手前の道のもの。
+            point_grades_percent=[None, *(_counted_grade(grade, steepest) for grade in point_grades[cut][1:])]
+            if len(points) >= 2 else None,
             start_latitude=edge.geometry[0][0],
             start_longitude=edge.geometry[0][1],
             end_latitude=edge.geometry[-1][0],
             end_longitude=edge.geometry[-1][1],
             distance_km=round(edge.distance_m / 1000, DISTANCE_KM_DECIMALS),
             length_m=edge.distance_m,
-            sustained_gradient_percent=steepest_signed_percent(attribute),
+            sustained_gradient_percent=steepest,
             average_gradient_percent=attribute.average_grade if attribute else None,
             road_classes=road_classes[index],
             regulations=regulations[index],
@@ -681,8 +706,9 @@ def _between(positions: list[float], values: list[float], at: float) -> float:
     return values[i] + (values[i + 1] - values[i]) * t
 
 
-def _edge_points(edge: LeanEdge, shape_at: list[float]) -> list[tuple[list[float], float]]:
-    """道1本の、走る向きに並べた線の点（RFC 7946 の位置）と、点ごとの道の長さに対する位置（始まりが0、終わりが1）。
+def _edge_points(edge: LeanEdge, shape_at: list[float]) -> list[tuple[list[float], float, float | None]]:
+    """道1本の、走る向きに並べた線の点（RFC 7946 の位置）と、点ごとの道の長さに対する位置（始まりが0、終わりが1）と、点の手前の、
+    丸める前の断面の勾配（%。標高が無ければNone）。
     `shape_at`は道の形の点の位置（`_shape_positions`）。
 
     道の形の点（OSM の点。道の向きが変わる所にある）と断面の点（標高の折れ目にある。`LeanEdge.profile`）を位置の順に合わせる。
@@ -705,6 +731,15 @@ def _edge_points(edge: LeanEdge, shape_at: list[float]) -> list[tuple[list[float
             return None
         return round(_between(profile_at[i:i + 2], [lower, upper], at), ELEVATION_M_DECIMALS)
 
+    def grade_before(at: float) -> float | None:
+        # 断面の位置は単精度で持つので、断面の点と同じ点がわずかに先にずれても手前の間に入れる。
+        i = bisect_left(profile_at, at - _SAME_POSITION) - 1
+        if not 0 <= i < len(profile_at) - 1:
+            return None
+        (lower_at, lower), (upper_at, upper) = edge.profile[i:i + 2]
+        length_m = edge.distance_m * (upper_at - lower_at)
+        return None if lower is None or upper is None or not length_m > 0 else (upper - lower) / length_m * 100
+
     points: dict[float, tuple[float, float, float | None]] = {
         at: (lon, lat, elevation_at(at)) for at, lat, lon in zip(shape_at, lats, lons)}
     for at, elevation_m in edge.profile:
@@ -718,12 +753,12 @@ def _edge_points(edge: LeanEdge, shape_at: list[float]) -> list[tuple[list[float
             lon = round(_between(shape_at, lons, at), _INSERTED_DEGREE_DECIMALS)
             lat = round(_between(shape_at, lats, at), _INSERTED_DEGREE_DECIMALS)
         points[at] = (lon, lat, None if elevation_m is None else round(elevation_m, ELEVATION_M_DECIMALS))
-    return [([lon, lat] if m is None else [lon, lat, m], at) for at, (lon, lat, m) in sorted(points.items())]
+    return [([lon, lat] if m is None else [lon, lat, m], at, grade_before(at)) for at, (lon, lat, m) in sorted(points.items())]
 
 
-def concat_edge_geometries(edges: list[LeanEdge]) -> tuple[dict, list[int], list[float]]:
-    """経路上のEdge群を、ひとつながりのGeoJSON LineStringと、Edgeの境界点の位置と、点ごとのルートの始まりからの道のり（m）へ
-    変換する。線の点は`_edge_points`（形の点と断面の点を合わせ、標高を持つ）。点ごとの道のりは、Edgeの始まりまでの長さの和に、
+def concat_edge_geometries(edges: list[LeanEdge]) -> tuple[dict, list[int], list[float], list[float | None]]:
+    """経路上のEdge群を、ひとつながりのGeoJSON LineStringと、Edgeの境界点の位置と、点ごとのルートの始まりからの道のり（m）と、
+    点ごとの手前の断面の勾配（%、`_edge_points`）へ変換する。線の点は`_edge_points`（形の点と断面の点を合わせ、標高を持つ）。点ごとの道のりは、Edgeの始まりまでの長さの和に、
     Edgeの中の位置×Edgeの長さを足したもの。
 
     隣接するEdgeの境界点（前Edgeの終端＝次Edgeの始端）は重複させないため、**座標列だけ
@@ -736,18 +771,20 @@ def concat_edge_geometries(edges: list[LeanEdge]) -> tuple[dict, list[int], list
     """
     coordinates: list[list[float]] = []
     distances: list[float] = []
+    grades: list[float | None] = []
     offsets: list[int] = []
     start_m = 0.0
     for edge, shape_at in zip(edges, _shape_positions(edges)):
         offsets.append(max(len(coordinates) - 1, 0))
         points = _edge_points(edge, shape_at)
-        skip = _merge_shared_point(coordinates, [point for point, _ in points[:1]])
-        for point, at in points[skip:]:
+        skip = _merge_shared_point(coordinates, [point for point, _, _ in points[:1]])
+        for point, at, grade in points[skip:]:
             coordinates.append(point)
+            grades.append(grade)
             distances.append(round(start_m + at * edge.distance_m, POINT_DISTANCE_M_DECIMALS))
         start_m += edge.distance_m
     offsets.append(max(len(coordinates) - 1, 0))
-    return {"type": "LineString", "coordinates": coordinates}, offsets, distances
+    return {"type": "LineString", "coordinates": coordinates}, offsets, distances, grades
 
 
 def elevation_gain(gains: np.ndarray) -> float | None:

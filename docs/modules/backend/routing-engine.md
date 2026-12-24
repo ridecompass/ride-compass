@@ -624,6 +624,9 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   `point_distances_m`で持つ（RFC 7946 は位置を3つより伸ばさないよう求める）。差し込みと道の形の点の標高は
   `domain/route.py: _edge_points`が決め、道の断面は道の形と一緒に道路網の配列から読む。
   区間の線と道のりは、ルート全体の線からEdgeの境界で切り出す——別に組むと、区間と全体の点がずれる。
+  区間は、点ごとの手前の勾配（`point_grades_percent`）も点と同じ並びで持つ。勾配は丸める前の断面から出し、標高の読み違いとして
+  勾配に数えない間は値を持たせない（`domain/route.py: _counted_grade`）——点の標高から画面が計算し直すと、近い点の間が標高の端数だけで
+  急に見え、数えない間も坂に見える。
 - **`RouteCandidate.edge_point_offsets`は、その経路のEdgeが`geometry.coordinates`の
   どこで切り替わるか**を`edge_ids`より1件多く持つ。隣接Edgeの境界点は重複させずに連結する
   （`concat_edge_geometries`）ため、**座標列だけからはEdgeの境目を復元できない**。

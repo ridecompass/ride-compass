@@ -346,7 +346,7 @@
         "regulation": "規制"
       },
       "tabUsage": {
-        "elevation": "この区間の標高の形と、坂の言葉・勾配を出します。次に押した区間もこのタブで開きます。",
+        "elevation": "この区間の標高の形と、平均と最大の勾配を出します。塗った所は{slope}%以上の坂で、{steep}%以上は濃く塗ります。次に押した区間もこのタブで開きます。",
         "burden": "この区間の負荷を、1kmあたりの値で大きい順に出します。種類ごとに見て小さいものは出しません。次に押した区間もこのタブで開きます。",
         "road": "この区間の道路の種類・路面等の区分と、区間に占める長さを出します。次に押した区間もこのタブで開きます。",
         "regulation": "この区間で自転車にかかる交通規制を、種類とかかる時間で出します。次に押した区間もこのタブで開きます。"
@@ -354,9 +354,6 @@
       "roadUnknown": "道路の種類の情報なし",
       "roadLevel": "（{level}）",
       "roadShare": "区間の{percent, number}%",
-      "slope": "{step, select, gentle {ゆるい} steep {急な} other {}}{up, select, true {登り} false {下り} other {坂}}",
-      "slopeFlat": "ほぼ平坦",
-      "slopeWithin": "途中に{steep, select, true {急な} other {}}坂あり",
       "slopeUnknown": "勾配の情報なし",
       "stopCount": "{label} {count, number}か所",
       "burdenNone": "目立つ負荷なし",

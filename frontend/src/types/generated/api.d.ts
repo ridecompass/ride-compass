@@ -2073,6 +2073,8 @@ export interface components {
             } | null;
             /** Point Distances M */
             point_distances_m: number[] | null;
+            /** Point Grades Percent */
+            point_grades_percent: (number | null)[] | null;
             /** Start Latitude */
             start_latitude: number;
             /** Start Longitude */
@@ -2145,6 +2147,8 @@ export interface components {
             } | null;
             /** Point Distances M */
             point_distances_m: number[] | null;
+            /** Point Grades Percent */
+            point_grades_percent: (number | null)[] | null;
             /** Start Latitude */
             start_latitude: number;
             /** Start Longitude */

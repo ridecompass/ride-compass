@@ -13,7 +13,7 @@ import { roadLayerIcon } from "@/components/ui/icons/mapLayerIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { textVariants } from "@/components/ui/Text/Text";
 import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
-import { lensLevel } from "@/features/route/RouteProfile/burdenProfile";
+import { lensLevel, levelShade } from "@/features/route/RouteProfile/burdenProfile";
 import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/cn";
 import { costLensColorOf, LENS_SECONDS_UNIT } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
 import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
-import { pendingCatalogLabel } from "@/lib/routePenalty";
+import { costAxisColor, pendingCatalogLabel } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
 import { vocabulary } from "@/types/generated/vocabulary";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
@@ -66,52 +66,50 @@ const TABS = ["elevation", "burden", "road", REGULATION_TAB] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
 const FACT_TABS = ["elevation", "road", REGULATION_TAB] as const;
 type SegmentTab = (typeof TABS)[number];
-/** 坂の言葉の区切り（勾配の絶対値、%）。平均勾配は、区切りの間を「ゆるい」「（言葉なし）」「急な」の順に呼ぶ。 */
-const SLOPE_STEPS = [1, 3, 6] as const;
+/** 絵で塗る坂の段の下限（勾配の絶対値、%）。急な段ほど濃く塗る。 */
+const SLOPE_STEPS = [3, 6] as const;
+const slopeLevel = (grade: number) => lensLevel(SLOPE_STEPS, Math.abs(grade));
 /** 区間の周りの様子を上の帯の語で示すのは、その区分が区間のこの割合以上を占めるときだけ。 */
 const SURROUNDINGS_SHARE = 0.3;
 const SPARK_WIDTH = 160;
+/** 絵の高さの上限。高低差の小さい区間は、余りを切って低くする。 */
 const SPARK_HEIGHT = 48;
 
-/**
- * 区間の坂の言葉。平均勾配の言葉（ほぼ平坦・ゆるい登り・登り・急な登り、下りも同じ。走る向きが決まっていなければ登りと下りを言わず「坂」）に、
- * 途中の急な坂を添える。平均は登って下る区間で打ち消し合うので、平均がほぼ平坦なら、途中の坂だけを言う。
- */
-function slopeWord(
-  t: ReturnType<typeof useTranslations<"route.segment">>,
-  mean: number,
-  steepest: number | null,
-  signed: boolean,
-): string {
-  const [flatBelow, gentleBelow, steepFrom] = SLOPE_STEPS;
-  const size = Math.abs(mean);
-  const peak = Math.abs(steepest ?? mean);
-  const within = t("slopeWithin", { steep: String(peak >= steepFrom) });
-  if (size < flatBelow) return peak < gentleBelow ? t("slopeFlat") : within;
-  const step = size < gentleBelow ? "gentle" : size < steepFrom ? "plain" : "steep";
-  const word = t("slope", { step, up: signed ? String(mean > 0) : "unknown" });
-  return step !== "steep" && peak >= steepFrom ? `${word}・${within}` : word;
-}
+/** 絵の中の坂1つ。`level`は`SLOPE_STEPS`の段（1から）、`points`は坂の上の線の点（svg の座標の文字）。 */
+type SlopeShape = { readonly level: number; readonly points: string[] };
 
-/** 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ）。標高の無い区間は null。 */
-function elevationPath(segment: SectionFacts): string | null {
+/**
+ * 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ線）と、その中の坂。標高の無い区間は null。
+ */
+function elevationShape(
+  segment: SectionFacts,
+): { height: number; points: string[]; slopes: readonly SlopeShape[] } | null {
   const meters = segment.point_distances_m;
-  const points = segment.geometry?.coordinates ?? [];
-  if (meters === null || points.length < 2 || points.some((point) => point.length < 3)) return null;
-  const heights = points.map((point) => point[2]);
+  const coordinates = segment.geometry?.coordinates ?? [];
+  if (meters === null || coordinates.length < 2 || coordinates.some((point) => point.length < 3)) return null;
+  const heights = coordinates.map((point) => point[2]);
   const low = Math.min(...heights);
   // 平らな区間を画面いっぱいの坂に見せないよう、縦の幅は最低でも20mを取る。
-  const span = Math.max(Math.max(...heights) - low, 20);
+  const rise = Math.max(...heights) - low;
+  const span = Math.max(rise, 20);
+  const height = Math.ceil((rise / span) * (SPARK_HEIGHT - 4)) + 4;
   // 点ごとの道のりはルートの始まりからなので、区間の始まりを左端にする。
   const start = meters[0];
   const length = meters[meters.length - 1] - start || 1;
-  return heights
-    .map((height, i) => {
-      const x = ((meters[i] - start) / length) * SPARK_WIDTH;
-      const y = SPARK_HEIGHT - 2 - ((height - low) / span) * (SPARK_HEIGHT - 4);
-      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const points = heights.map((elevation, i) => {
+    const x = ((meters[i] - start) / length) * SPARK_WIDTH;
+    const y = height - 2 - ((elevation - low) / span) * (SPARK_HEIGHT - 4);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const slopes: SlopeShape[] = [];
+  let before = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const level = slopeLevel(segment.point_grades_percent?.[i] ?? 0);
+    if (level > 0 && level === before) slopes[slopes.length - 1].points.push(points[i]);
+    else if (level > 0) slopes.push({ level, points: [points[i - 1], points[i]] });
+    before = level;
+  }
+  return { height, points, slopes };
 }
 
 /** 道の事実の行（「路面 アスファルト」の項目と値）。 */
@@ -214,25 +212,45 @@ function RegulationTab({ segment }: { segment: SectionFacts }) {
   );
 }
 
+/** 線の点`points`の下から絵の下端`height`までの面の点。 */
+function areaUnder(points: readonly string[], height: number): string {
+  const xOf = (point: string) => point.split(",")[0];
+  return `${xOf(points[0])},${height} ${points.join(" ")} ${xOf(points[points.length - 1])},${height}`;
+}
+
 function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: boolean }) {
   const t = useTranslations("route.segment");
   const mean = segment.average_gradient_percent;
-  const path = elevationPath(segment);
+  const shape = elevationShape(segment);
+  const slopeColor = costAxisColor(useCostAxisCatalog(), vocabulary.climbAxisId);
   if (mean === null) return <p className="text-muted">{t("slopeUnknown")}</p>;
   return (
     <div className="flex flex-col gap-1">
-      {path !== null && (
-        <svg aria-hidden="true" width={SPARK_WIDTH} height={SPARK_HEIGHT} className="text-muted-strong">
-          <path d={`${path} L${SPARK_WIDTH},${SPARK_HEIGHT} L0,${SPARK_HEIGHT} Z`} className="fill-surface-hover" />
-          <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} />
+      {shape !== null && (
+        <svg aria-hidden="true" width={SPARK_WIDTH} height={shape.height} className="text-muted-strong">
+          <polygon points={areaUnder(shape.points, shape.height)} className="fill-surface-hover" />
+          {shape.slopes.map(({ level, points }, index) => (
+            // 短い坂も見えるよう、面の縁も同じ色で描く。
+            <polygon
+              key={index}
+              data-slope-level={level}
+              points={areaUnder(points, shape.height)}
+              fill={slopeColor}
+              stroke={slopeColor}
+              strokeWidth={1}
+              opacity={levelShade(level, SLOPE_STEPS.length + 1) ?? 0}
+            />
+          ))}
+          <polyline points={shape.points.join(" ")} fill="none" stroke="currentColor" strokeWidth={1.5} />
         </svg>
       )}
-      <span className="font-bold">{slopeWord(t, mean, segment.sustained_gradient_percent, signed)}</span>
-      {/* 平均は登って下る区間で打ち消し合うので、続く坂の最大を添えて坂の強さを伝える。 */}
+      {/* 平均は登って下る区間で打ち消し合うので、一番急な坂を目立たせる。 */}
       <span className={cn(textVariants({ variant: "hint" }), "inline-flex gap-2")}>
         <span>{t("mean", { grade: formatGrade(mean, signed) })}</span>
         {segment.sustained_gradient_percent !== null && (
-          <span>{t("max", { grade: formatGrade(segment.sustained_gradient_percent, signed) })}</span>
+          <span className="font-bold text-foreground">
+            {t("max", { grade: formatGrade(segment.sustained_gradient_percent, signed) })}
+          </span>
         )}
       </span>
     </div>
@@ -281,7 +299,7 @@ function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; mapThem
 }
 
 /** 選んだ区間の小窓。上の帯に到着予定、その下に「標高・負荷・道路・規制」のタブ。1つのタブは1つのことだけを1つの形で
- * 見せる（標高＝区間の標高の形と坂の言葉、負荷＝地図の線と同じ1kmあたりの値と段の色、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
+ * 見せる（標高＝坂を塗った区間の標高の形、負荷＝地図の線と同じ1kmあたりの値と段の色、道路＝区分と占める長さ、規制＝区間にかかる警察の台帳の
  * 写しの規制の種類と効く時）。タブの中身の大きさは中身に合わせ、幅はタブの列が入る幅から小窓の幅の上限まで（超える文は折り返す）。
  * 選んだタブは端末に覚え、次に押した区間でも同じタブで開く。 */
 export default function SegmentDetail({
@@ -352,7 +370,14 @@ export default function SegmentDetail({
               <TabsTrigger
                 key={value}
                 value={value}
-                usage={t(`route.segment.tabUsage.${value}`)}
+                usage={
+                  value === "elevation"
+                    ? t("route.segment.tabUsage.elevation", {
+                        slope: String(SLOPE_STEPS[0]),
+                        steep: String(SLOPE_STEPS[1]),
+                      })
+                    : t(`route.segment.tabUsage.${value}`)
+                }
                 className="rounded-xs"
               >
                 {t(`route.segment.tab.${value}`)}

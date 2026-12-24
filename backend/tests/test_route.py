@@ -1,7 +1,7 @@
 """`domain/route.py`——区間（交差点の間）を`SEGMENT_BIN_DISTANCE_KM`ごとのビンへ束ねる`aggregate_segments_into_bins`と、
 区間の続く坂の斜度と平均勾配。
 
-入口は`aggregate_segments_into_bins`（ビンの地図のレンズと同じ量も）・`steepest_signed_percent`。
+入口は`aggregate_segments_into_bins`（ビンの地図のレンズと同じ量も）・`steepest_signed_percent`・`facts_of_edges`（点ごとの勾配）。
 応答の型（`RouteCandidate`等）の検証はPydanticが持つ。
 
 ここで見ないもの:
@@ -17,6 +17,7 @@ from hypothesis import strategies as st
 
 from app.domain import route
 from app.domain.attributes import ElevationAttribute
+from app.domain.graph import LeanEdge
 from app.domain.lens_total import lens_band_edges
 from app.domain.route import EdgeSegment, RouteSegmentDetail
 
@@ -31,8 +32,8 @@ def _segments(distances: list[float], **fields_per_segment) -> list[EdgeSegment]
             start_latitude=35.0, start_longitude=139.0 + i * 0.01,
             end_latitude=35.0, end_longitude=139.0 + (i + 1) * 0.01,
             distance_km=distance,
-            **({"length_m": distance * 1000, "geometry": None, "point_distances_m": None, "sustained_gradient_percent": None,
-                "average_gradient_percent": None, "estimated_arrival_time": "2026-09-22T08:10:00+09:00",
+            **({"length_m": distance * 1000, "geometry": None, "point_distances_m": None, "point_grades_percent": None,
+                "sustained_gradient_percent": None, "average_gradient_percent": None, "estimated_arrival_time": "2026-09-22T08:10:00+09:00",
                 "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0, "ride_band_seconds": 0.0,
                 "deciding_row": None,
                 "road_classes": {}, "regulations": (), "regulation_margin": False, "stops": {}}
@@ -114,6 +115,23 @@ def test_a_road_shows_the_steeper_of_its_climb_and_descent(gain, loss, expected)
     assert repr(route.steepest_signed_percent(elevation)) == repr(expected)
 
 
+def test_the_grade_before_each_point_is_that_of_the_unrounded_profile_and_drops_what_the_steepest_slope_dropped():
+    """区間の小窓の絵はこの値で坂を塗る。断面の間に形の点があっても同じ勾配で、標高の無い間と、道の一番急な坂を求めるときに
+    読み違いとして外した間（一番急な坂より急な間）は値を持たない。最初の点に手前は無い。"""
+    # 形の点は道の真ん中（位置0.5）と、断面の点の間（位置0.1）。
+    edge = LeanEdge(edge_id="1:0:f", from_node_id="n0", to_node_id="n1", distance_m=100.0, osm_way_id=1, segment_index=0,
+                    forward=True, geometry=[[0.0, 0.0], [0.0, 0.0001], [0.0, 0.0005], [0.0, 0.001]],
+                    profile=((0.0, 10.0), (0.2, 10.66), (0.5, 8.86), (0.7, 20.0), (0.9, 20.04), (1.0, None)))
+    attribute = ElevationAttribute(edge_id="1:0:f", start_elevation_m=0.0, end_elevation_m=0.0, elevation_gain_m=0.0,
+                                   elevation_loss_m=0.0, average_grade=None, steepest_gain_percent=3.3, steepest_loss_percent=6.0)
+    geometry, offsets, distances, grades = route.concat_edge_geometries([edge])
+
+    [facts] = route.facts_of_edges([edge], (geometry["coordinates"], distances, offsets, grades), [attribute], [{}], [()])
+
+    assert facts.point_distances_m == [0.0, 10.0, 20.0, 50.0, 70.0, 90.0, 100.0]
+    assert facts.point_grades_percent == [None, 3.3, 3.3, -6.0, None, 0.2, None]
+
+
 @pytest.mark.parametrize(
     ("sustained", "expected"),
     [
@@ -148,7 +166,7 @@ def test_a_bin_shows_the_average_slope_of_its_roads_weighted_by_distance(distanc
 
 
 def test_the_shape_of_a_bin_joins_the_segment_shapes_without_repeating_shared_points():
-    """境界の点は経度・緯度で同じなら1つにする（前後の道で標高が違いうる）。点ごとの道のりも同じ点を落として並べる。"""
+    """境界の点は経度・緯度で同じなら1つにする（前後の道で標高が違いうる）。点ごとの道のりと勾配も同じ点を落として並べる。"""
     bins = _binned(_segments(
         [0.1, 0.1, 0.1, 0.3],
         geometry=[
@@ -158,11 +176,13 @@ def test_the_shape_of_a_bin_joins_the_segment_shapes_without_repeating_shared_po
             {"type": "LineString", "coordinates": [[3.0, 0.0], [4.0, 0.0]]},  # 前と離れた区間はそのまま続ける
         ],
         point_distances_m=[[0.0, 100.0], None, [100.0, 200.0], [300.0, 600.0]],
+        point_grades_percent=[[None, 1.0], None, [None, 2.0], [None, 3.0]],
     ))
 
     assert bins[0].geometry == {"type": "LineString", "coordinates": [
         [0.0, 0.0, 5.0], [1.0, 0.0, 6.0], [2.0, 0.0], [3.0, 0.0], [4.0, 0.0]]}
     assert bins[0].point_distances_m == [0.0, 100.0, 200.0, 300.0, 600.0]
+    assert bins[0].point_grades_percent == [None, 1.0, 2.0, None, 3.0]
 
 
 def test_a_bin_lists_the_road_classes_of_its_segments_joining_equal_neighbours_and_dropping_empty_ones():

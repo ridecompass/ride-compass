@@ -472,11 +472,11 @@ def feature_section(network: RoadNetwork, rows: list[int], classes: SegmentClass
     台帳の写しの規制は、区間に当たったものを向きによらず全部出す。
     走る向きが決まらないので、続く坂は大きさだけにする。"""
     edges = [lean_edge_at(network, row) for row in rows]
-    geometry, offsets, distances = concat_edge_geometries(edges)
+    geometry, offsets, distances, grades = concat_edge_geometries(edges)
     position = {row: index for index, row in enumerate(classes.road.rows.tolist())}
     elevations = [elevation_attribute(network, row, edge.edge_id) for row, edge in zip(rows, edges, strict=True)]
     facts = merge_section_facts(facts_of_edges(
-        edges, (geometry["coordinates"], distances, offsets), elevations,
+        edges, (geometry["coordinates"], distances, offsets, grades), elevations,
         [classes.values_at(position[row], None) for row in rows], regulation_notes_along(network, rows, directed=False),
     ))
     steepest = facts.sustained_gradient_percent
