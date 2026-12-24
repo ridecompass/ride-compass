@@ -2,6 +2,7 @@ import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import cached_property
+from typing import overload
 
 import numpy as np
 from numba import njit
@@ -122,6 +123,12 @@ class WeatherForecastSeries:
         raw = nearest_hour(start_offset_hours + np.asarray(passage_hours, dtype=float))
         index = np.clip(raw, 0, len(self.times) - 1)
         return index, index != raw
+
+    @overload
+    def time_index(self, start: datetime, passage_hours: float) -> int: ...
+
+    @overload
+    def time_index(self, start: datetime, passage_hours: np.ndarray) -> np.ndarray: ...
 
     def time_index(self, start: datetime, passage_hours: float | np.ndarray) -> int | np.ndarray:
         """`start`（タイムゾーン無しのローカル時刻）から`passage_hours`時間後に最も近い予報の時刻の添字（`passage_hours`が

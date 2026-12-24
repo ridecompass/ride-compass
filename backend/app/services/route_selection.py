@@ -237,7 +237,7 @@ class _Selector:
 
     # --- 組む ---
 
-    def _key(self, cost: np.ndarray, length_m: np.ndarray) -> np.ndarray:
+    def _key[T: (float, np.ndarray)](self, cost: T, length_m: T) -> T:
         """列の鍵: 長さの指定があれば1kmあたりの費用、無ければ合計の費用。"""
         return cost if self.band is None else cost / (length_m / 1000.0)
 
@@ -439,7 +439,7 @@ class _Selector:
                 path = self.assembled(batch, int(batch.order[at]))
                 turned = self.turned_around(path)
                 if turned is not None:
-                    turned_key = float(self._key(np.float64(turned.cost), np.float64(turned.length_m)))
+                    turned_key = self._key(turned.cost, turned.length_m)
                     push(turned_key, turned)
                     if turned_key < key:
                         push(key, path)
