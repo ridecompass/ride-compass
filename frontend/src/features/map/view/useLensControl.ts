@@ -119,15 +119,18 @@ export function useLensControl({
       ),
       catalogNotice: !costCatalog.loaded
         ? costCatalog.failed
-          ? t("map.lens.catalogFailed")
-          : t("map.lens.catalogLoading")
+          ? { text: t("map.lens.catalogFailed"), tone: "danger" }
+          : { text: t("map.lens.catalogLoading"), tone: "info" }
         : totalCounted
           ? null
-          : t("map.lens.noCountedAxis", {
-              details: t("route.routeForm.details"),
-              total: totalLens?.label ?? "",
-              disabled: DISABLED_LABEL,
-            }),
+          : {
+              text: t("map.lens.noCountedAxis", {
+                details: t("route.routeForm.details"),
+                total: totalLens?.label ?? "",
+                disabled: DISABLED_LABEL,
+              }),
+              tone: "info",
+            },
       // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。
       dataStatus: paintedLens
         ? lensTileUrl === null

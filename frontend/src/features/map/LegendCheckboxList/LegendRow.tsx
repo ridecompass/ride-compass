@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
+import { calloutVariants } from "@/components/ui/Callout/Callout";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { DisclosureMark } from "@/components/ui/icons/marks";
 
@@ -34,7 +34,7 @@ export function useRowDescription(label: string, description: string | undefined
       </Button>
     ),
     text: open && (
-      <p id={id} className={cn(textVariants({ variant: "hint" }), "mb-1 whitespace-normal", indented && "pl-6")}>
+      <p id={id} className={cn(calloutVariants({ tone: "info" }), "mb-1 whitespace-normal", indented && "ml-6")}>
         <GuideText text={description} />
       </p>
     ),

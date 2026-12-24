@@ -9,6 +9,7 @@ import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { getDebugStats } from "@/features/admin/adminApi";
 import { frontendVersionQuery } from "@/services/versionApi";
 import { getQueryClient } from "@/lib/queryClient";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { Table, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table/Table";
 import { Badge } from "@/components/ui/Badge/Badge";
@@ -47,7 +48,7 @@ function VersionCard({
   return (
     <div className="flex flex-col gap-0.5 px-2 py-1.5 rounded-sm border border-border bg-surface">
       <span className={SECTION_HEADING_CLASS}>{title}</span>
-      {error && <span className="text-danger-text">{t("failed", { message: error })}</span>}
+      {error && <Callout tone="danger">{t("failed", { message: error })}</Callout>}
       {version && (
         <>
           <span className="wrap-anywhere font-bold">{version.commit ?? t("localCommit")}</span>

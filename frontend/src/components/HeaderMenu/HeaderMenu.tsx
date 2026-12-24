@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MoreMenu, MoreMenuItem } from "@/components/MoreMenu/MoreMenu";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button, buttonVariants } from "@/components/ui/Button/Button";
 import { LogIcon } from "@/components/ui/icons/icons";
 import {
@@ -101,7 +102,7 @@ function RideMetricsCopy() {
         <CopyIcon />
         {t("rideMetrics", { copied: String(copied) })}
       </Button>
-      {error !== null && <p className={textVariants({ variant: "error" })}>{error}</p>}
+      {error !== null && <Callout tone="danger">{error}</Callout>}
     </>
   );
 }
@@ -117,7 +118,7 @@ function AppIdentity() {
   return (
     <div className="flex flex-col px-2 pt-1 pb-1.5">
       <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{t("appName")}</p>
-      {error && <p className={cn(textVariants({ variant: "error" }), "m-0")}>{error.message}</p>}
+      {error && <Callout tone="danger">{error.message}</Callout>}
       {!data && !error && (
         <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("headerMenu.versionLoading")}</p>
       )}
