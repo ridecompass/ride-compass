@@ -194,9 +194,10 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
         >
           {items.map((option) => (
             <ToggleGroupItem key={option.key} value={option.key} className="flex-none">
-              <LevelColor
-                level={option.levels.find(({ key }) => key === option.value)}
-                className="size-2.5 rounded-full"
+              <span
+                aria-hidden="true"
+                className="size-2.5 flex-none rounded-full"
+                style={{ background: levelColor(option.levels.find(({ key }) => key === option.value)) }}
               />
               {option.label}
               {option.changed && <Badge>{t("route.detailsPicker.changed")}</Badge>}
@@ -211,18 +212,27 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
         {/* 段の名前は、並びの両端と、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で色の並びが読みにくい）。
             ボタンより長い名前は、板の外や隣の端の名前へ出ないよう、並びの中央の側へ伸ばす。 */}
         <div aria-hidden="true" className="text-caption grid auto-cols-fr grid-flow-col gap-1 text-muted">
-          {item.levels.map(({ key, label }, index) => (
-            <span
-              key={key}
-              className={cn("flex min-w-0 whitespace-nowrap", index >= item.levels.length / 2 && "flex-row-reverse")}
-            >
-              {(key === item.value || index === 0 || index === item.levels.length - 1) && (
-                <span className={cn("mx-auto flex-none", key === item.value && "font-bold text-foreground")}>
-                  {label}
-                </span>
-              )}
-            </span>
-          ))}
+          {item.levels.map(({ key, label }, index) => {
+            const isEnd = index === 0 || index === item.levels.length - 1;
+            return (
+              <span
+                key={key}
+                className={cn("flex min-w-0 whitespace-nowrap", index >= item.levels.length / 2 && "flex-row-reverse")}
+              >
+                {(key === item.value || isEnd) && (
+                  <span
+                    className={cn(
+                      "mx-auto flex-none",
+                      !isEnd && "px-1",
+                      key === item.value && "font-bold text-foreground",
+                    )}
+                  >
+                    {label}
+                  </span>
+                )}
+              </span>
+            );
+          })}
         </div>
         <ToggleGroup
           variant="chips"
@@ -239,7 +249,10 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
               aria-label={level.label}
               className="min-w-0 justify-center px-0"
             >
-              <LevelColor level={level} className="h-1.5 w-6 rounded-full" />
+              {/* `svg`で描く（長押し・重ねたときの名前の吹き出しは、アイコンだけの部品に出る）。 */}
+              <svg aria-hidden="true" className="h-1.5! w-6!">
+                <rect width="100%" height="100%" rx="3" fill={levelColor(level)} />
+              </svg>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -248,13 +261,7 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
   );
 }
 
-/** 段の色の印。色を持たない段（標準・指定なし）は目立たない色。 */
-function LevelColor({ level, className }: { level: ScaleLevel<string> | undefined; className: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex-none ${className}`}
-      style={{ background: level?.color ?? "var(--color-muted)" }}
-    />
-  );
+/** 段の色。色を持たない段（標準・指定なし）は目立たない色。 */
+function levelColor(level: ScaleLevel<string> | undefined): string {
+  return level?.color ?? "var(--color-muted)";
 }
