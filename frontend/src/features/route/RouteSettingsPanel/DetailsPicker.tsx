@@ -9,7 +9,6 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { WeightsIcon } from "@/components/ui/icons/icons";
 import { BanIcon } from "@/components/ui/icons/lucideIcons";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
-import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -206,15 +205,15 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
           onValueChange={setChosenKey}
         >
           {items.map((option) => (
-            <ToggleGroupItem key={option.key} value={option.key} className="relative flex-none [&_svg]:size-auto">
+            <ToggleGroupItem
+              key={option.key}
+              value={option.key}
+              aria-label={option.changed ? t("route.detailsPicker.changedName", { name: option.label }) : option.label}
+              className="relative flex-none [&_svg]:size-auto"
+            >
               <LevelMark item={option} levelKey={option.value} place="chip" />
-              <ShortLabel label={option.label} short={option.shortLabel} />
-              {option.changed && (
-                <>
-                  <Dot tone="warning" placement="corner" aria-hidden="true" />
-                  <span className="sr-only">{t("route.detailsPicker.changed")}</span>
-                </>
-              )}
+              {option.shortLabel ?? option.label}
+              {option.changed && <Dot tone="warning" placement="corner" aria-hidden="true" />}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
