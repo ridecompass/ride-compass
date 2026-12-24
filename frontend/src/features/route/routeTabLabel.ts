@@ -33,11 +33,6 @@ export function candidateMeasure(
   }
 }
 
-/** おすすめの順（backend の`domain/route_search.py: candidate_order`）が1kmあたりの費用で比べる形か。周回はそう、目的地へ行く経路は費用の合計で比べる。 */
-export function ordersPerKm(kind: RouteCandidate["kind"]): boolean {
-  return kind === "loop";
-}
-
 /** 距離で並べるときの基準: 生成した候補が周回なら頼んだ距離（近い順）、それ以外は null（短い順）。 */
 export function distanceGoalOf(generated: readonly Pick<RouteCandidate, "kind">[], requestedKm: number | null) {
   return generated.length > 0 && generated.every((route) => route.kind === "loop") ? requestedKm : null;

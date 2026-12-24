@@ -32,32 +32,14 @@ UNREACHABLE_DESTINATION_REASON = (
 )
 
 
-def no_turnaround_reason(distance_km: float, ring_m: tuple[float, float] | None) -> str:
-    """距離ありの生成で、全長が目標に合う折返し地点が1つも無かったとき。`ring_m`は経由地を置かない周回の、出発地からの
-    片道の範囲[m]（下限, 上限）。それ以外（経由地か目的地がある）ならNone。"""
-    if ring_m is not None:
-        lower_m, upper_m = ring_m
+def no_route_of_length_reason(distance_km: float, closes_alone: bool) -> str:
+    """長さの指定に合う経路が1本も無かったとき。`closes_alone`は経由地も目的地も置かない周回か。"""
+    if closes_alone:
         return (
-            f"出発地から片道{lower_m / 1000:.1f}〜{upper_m / 1000:.1f}kmで到達できる折返し地点が見つかりませんでした。"
+            f"出発地から回って全長{distance_km:.1f}km前後で戻れる経路が見つかりませんでした。"
             f"距離や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
         )
     return (
         f"置いた地点を通って全長{distance_km:.1f}km前後になる経路が見つかりませんでした。"
         f"距離や地点、「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
     )
-
-
-def no_traced_reason(failed: int, filtered_out: int, distance_km: float, distance_tolerance_km: float) -> str:
-    """折返し地点はあったが、帰り道が見つからないか全長が目標から外れて、周回が1本も残らなかったときの要約。
-
-    折返し地点が1つ以上あって1本も残らないのは、失敗か距離外れが1件以上あるときだけ（1本目は似すぎを問わず、求める本数は
-    1以上）なので、どちらも0で呼ばれることは無い。
-    """
-    parts = []
-    if failed:
-        parts.append(f"{failed}件の折り返し地点で、帰り道が見つかりませんでした[「{_ROAD_SETTINGS_TAB}」の設定をご確認ください]")
-    if filtered_out:
-        parts.append(
-            f"{filtered_out}件の周回候補は指定距離[{distance_km:.1f}km±{distance_tolerance_km:.1f}km]から外れました"
-        )
-    return "、".join(parts) + f"。距離や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"

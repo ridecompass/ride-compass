@@ -31,6 +31,7 @@ from tests.route_world import (
     BAD_MATERIAL,
     BASE_LAT,
     BASE_LON,
+    CENTER,
     CALM,
     COORDINATES,
     DEPARTURE,
@@ -123,7 +124,7 @@ async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the
     なる。区間に入らないと、区間を塗るグラフの帯と地図のルートの線が候補の合計と合わず、曲がる所の多い道の負荷が出ない。格子の道は
     停止要因を持たないので、停止の軸の秒は漕ぎ出しの分だけになる。"""
     candidates = (await (await engine_over(grid_network())).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+        at(SOUTH_WEST), [], destination=at(CENTER), max_routes=3, start_time=DEPARTURE)).candidates
 
     turned = [candidate for candidate in candidates if candidate.turns]
     assert turned
@@ -206,7 +207,7 @@ async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
     generator = await engine_over(grid_network())
 
     candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+        at(SOUTH_WEST), [], destination=at(CENTER), max_routes=3, start_time=DEPARTURE)).candidates
 
     assert any(candidate.turns for candidate in candidates)
     for candidate in candidates:
@@ -283,6 +284,24 @@ async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_rou
     forest, waterside = await ride_north("trees_percent"), await ride_north("water_percent")
 
     assert forest.estimated_duration_seconds < waterside.estimated_duration_seconds
+
+
+async def test_the_road_after_a_waypoint_is_ridden_on_the_wind_of_the_time_it_is_reached(engine_over):
+    """北へ20km走って経由地を通り、東へ10km、南へ20km走って出発地の東で終わる1本道を、時速20kmで走る。10時からの北風は、10時頃から
+    走る帰りの南向きの道を押すので、無風より早く着く。帰りを出発からの時刻で見積もると、出発地に近い道なので吹き出す前になり、早くならない。"""
+    points = {1: (0, 0), 2: (20, 0), 3: (20, 10), 4: (0, 10)}
+    coordinates = {node: (BASE_LAT + row * LAT_STEP, BASE_LON + col * LON_STEP) for node, (row, col) in points.items()}
+    network = road_network({1: (1, 2), 2: (2, 3), 3: (3, 4)}, coordinates)
+    origin, waypoint, _, end = (Coordinates(latitude=lat, longitude=lon) for lat, lon in coordinates.values())
+    from_ten = replace(CALM, speed_ms=np.where(np.array(CALM.times) >= datetime(2026, 9, 22, 10), 6.0, CALM.speed_ms))
+
+    async def duration(wind) -> float:
+        generator = await engine_over(network, wind=wind)
+        (candidate, *_) = (await generator.generate_via_waypoints(
+            origin, [waypoint], destination=end, max_routes=1, start_time=DEPARTURE)).candidates
+        return candidate.estimated_duration_seconds
+
+    assert await duration(from_ten) < await duration(CALM)
 
 
 async def test_each_segment_carries_the_road_classes_of_the_roads_it_rides(engine_over):

@@ -13,7 +13,6 @@
 
 ここで見ないもの:
 - 道路網をDBから組み立てて置いておくこと → `test_road_network_store.py`
-- 材料の列の型（`EdgeMaterialArrays`・`CategoricalColumn`・`ElevationAttribute`）の振る舞い → `test_attributes.py`
 - 切り出した範囲で経路を探すこと → `test_route_generation_behavior.py`
 
 道路網は`tests/east_west_network.py: network`。

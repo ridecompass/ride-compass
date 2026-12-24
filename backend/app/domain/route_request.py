@@ -111,7 +111,7 @@ class SplicedTarget:
     edge_ids: tuple[str, *tuple[str, ...]]
 
 
-# 検証を通った要求が何を生成するか。距離の有無（仕上げの戦略）は要求の検証がここで1回だけ選び、生成は型だけを見る。
+# 検証を通った要求が何を生成するか。長さの指定があるかは要求の検証がここで1回だけ選び、生成は型だけを見る。
 # 距離はどの型でも全長の目標で、置いた点の有無で意味を変えない。
 RouteTarget = DistanceTarget | NoDistanceTarget | SplicedTarget
 

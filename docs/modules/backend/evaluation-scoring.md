@@ -149,7 +149,7 @@
   軸や区分を消す書き込みは、同じ取引でひな形からその設定を外し（`domain/route_profiles.py: without_missing_axes`・
   `domain/route_profiles.py: without_missing_rows`）、外したものを警告のログに出す——消した軸・行を指すひな形が残ると、次の起動が
   止まる。画面へは公開のものだけを`GET /api/client-config`の`route_profiles`で配り、書いていない軸・行は標準として扱われる。
-- **合成**: `domain/leg_costs.py: LegCostComposer`は、ビンごとの費用を「避け方の倍率 × 所要時間 ＋ 代償の秒」で組む。代償の体力は走行の模型が
+- **合成**: `domain/leg_costs.py: LegCostComposer`は、レグごとの費用を「避け方の倍率 × 所要時間 ＋ 代償の秒」で組む。代償の体力は走行の模型が
   点の間ごとに重みを掛けて返し（`domain/cycling_speed.py: SegmentSpeedModel.ride`）、道のストレスは時刻に依らないのでリクエストに1回
   だけ求める。曲がる所の費用も同じ換算で組み（`LegCostComposer.transition_costs`）、探索へは`RoadGraphContext.transition_cost`
   で渡る。
@@ -163,7 +163,7 @@
   道のストレスの1kmあたりの重さ（`domain/leg_costs.py: burden_weights`）は、材料の列（材料id→区間の列）から組む関数で、探索の合成と
   地図のレンズ（[レンズ・フィーチャー値配信](dynamic-way-values.md)「費用の軸のレンズ」）が同じものを呼ぶ。代償の秒は軸ごとの内訳
   （`domain/ledger_costs.py: LedgerCosts.penalty_by_axis`）を持ち、その和が区間の代償の秒（`LedgerCosts.penalty_seconds`）になる。
-- **ルートの内訳**: 経路の区間の代償は、探索がその区間に使ったビンの風で、経路上の行だけを解き直して求める
+- **ルートの内訳**: 経路の区間の代償は、探索がその区間に使った時刻の風で、経路上の行だけを解き直して求める
   （`domain/leg_costs.py: LegCostComposer.values_at_rows`が`domain/ledger_costs.py: LedgerCosts.row_seconds`を呼び、走行の模型は
   `SegmentSpeedModel.ride`に行を渡すとその行の点の間だけを解く）。行ごとの計算は互いに依らない（勢いは行の中でだけ持ち越す）ので、全部を解いた探索の
   値と同じになり、所要時間と内訳の和が探索の費用に合う。避け方の秒は、避け方の倍率と1の差 × 区間の所要時間

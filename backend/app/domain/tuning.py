@@ -119,11 +119,9 @@ _PREFERENCE_DEFINITION = "物理の較正値ではなく、標準の人の好み
 RIDER_HEIGHT_ID = "wind.rider_height_m"
 ROUGHNESS_CAP_ID = "wind.roughness_cap_m"
 SNAP_CORRECTION_ID = "search.max_snap_correction_km"
+#: 候補の決まりの長さを割合で決める較正値の、説明の末尾。
+_SEARCH_BASE_LENGTH = "基準の長さは、距離ありなら目標の距離、距離なしならアプリが道を選ぶ部分の一番軽い道の長さ。0より大きく1以下。"
 LENS_SCALE_STEPS_ID = "lens.scale_steps"
-_TURNAROUND_OVERLAP_ID = "search.turnaround_max_overlap_ratio"
-_TURNAROUND_RELAXED_OVERLAP_ID = "search.turnaround_relaxed_overlap_ratio"
-_LOOP_RATIO_MIN_ID = "search.loop_to_outbound_ratio_min"
-_LOOP_RATIO_MAX_ID = "search.loop_to_outbound_ratio_max"
 _DISTANCE_TOLERANCE_ID = "search.distance_tolerance_ratio"
 #: 派生の段だけが読む較正値のid。
 SIGNAL_MATCH_RADIUS_ID = "signal.match_radius_m"
@@ -426,111 +424,58 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "置いた点から出て戻れる道の点までがこの距離を超えると、寄せずに断る。広げるほど、利用者が指した覚えのない場所を通りやすい。",
     ),
     TuningParameter(
-        _TURNAROUND_OVERLAP_ID,
-        "折返し点の往路の重なりの上限", "", TuningEffect.IMMEDIATE,
-        "採用済みの折返し点と往路が、距離の割合でこれより重なる折返し点は飛ばす。同じ道筋の折返し点が上位を"
-        "占め、往路の大半が同じ周回が並ぶのを防ぐ。距離なしの目的地の代替経路も、経路全体の重なりに同じ値を使う。",
-    ),
-    TuningParameter(
-        _TURNAROUND_RELAXED_OVERLAP_ID,
-        "折返し点の往路の重なりの緩めた上限", "", TuningEffect.IMMEDIATE,
-        f"{_TURNAROUND_OVERLAP_ID}で候補の数が埋まらないとき、この上限まで緩めてやり直す。"
-        f"{_TURNAROUND_OVERLAP_ID}以上にする。",
-    ),
-    TuningParameter(
-        "search.min_turnaround_separation_km",
-        "折返し点どうしの最小の間隔", "km", TuningEffect.IMMEDIATE,
-        "採用済みの折返し点からこれより近い折返し点は飛ばす。近い折返し点は同じ周回の変種にしかならない。",
-    ),
-    TuningParameter(
-        "search.loop_max_overlap_ratio",
-        "周回どうしの重なりの上限", "", TuningEffect.IMMEDIATE,
-        "帰りまで継いだ周回が、採用済みの周回と進む向きによらず距離の割合でこれより重なれば捨てる。"
-        "同じ周回の逆回りや、往路は違うが帰りが同じ裏道へ収まる周回を除く。"
-        f"往路だけを見る{_TURNAROUND_OVERLAP_ID}より緩い、最後の確かめ。",
-    ),
-    TuningParameter(
-        "search.two_relay_first_min_ratio",
-        "中継点2つの周回の1つ目の近さの下限", "倍", TuningEffect.IMMEDIATE,
-        "経由地の無い周回で、中継点2つを回る周回（出発→1つ目→2つ目→出発）の1つ目に試す点の、出発地からの往路の長さの下限を"
-        "目標の距離の何倍にするか。近すぎる1つ目は、1つ目から2つ目までと帰りで全長のほとんどを走ることになる。",
-    ),
-    TuningParameter(
-        "search.two_relay_first_max_ratio",
-        "中継点2つの周回の1つ目の遠さの上限", "倍", TuningEffect.IMMEDIATE,
-        "中継点2つを回る周回の1つ目に試す点の、出発地からの往路の長さの上限を目標の距離の何倍にするか。"
-        "全長の半分に近い1つ目は、折返しの周回と同じ形にしかならない。下限以上。",
-    ),
-    TuningParameter(
-        "search.two_relay_first_separation_ratio",
-        "中継点2つの周回の1つ目どうしの間隔", "倍", TuningEffect.IMMEDIATE,
-        "中継点2つを回る周回の1つ目を見込みの安い順に試すとき、先に採った1つ目から直線でこの距離（目標の距離の何倍か）より"
-        "近い点を飛ばす。近い1つ目からは、2つ目を選び直しても同じ周回の変種しかできない。0より大きい。",
-    ),
-    TuningParameter(
-        _LOOP_RATIO_MIN_ID,
-        "周回の全長の見込みの下限", "倍", TuningEffect.IMMEDIATE,
-        "周回の全長が往路の何倍になるかの見込みの下限。帰りは往路を避けて探すが、往路は費用の最も低い道で最短とは限らないので、"
-        "帰りは往路より短くもなりうる。"
-        "全長が目標±許容に入るよう、折返し点を探す往路の長さの範囲をこの見込みで決める。"
-        "置いた点を通る・目的地で終わるときの帰りは、終点までの最短のこの値−1倍以上（最短を下回らない）と見込む。",
-    ),
-    TuningParameter(
-        _LOOP_RATIO_MAX_ID,
-        "周回の全長の見込みの上限", "倍", TuningEffect.IMMEDIATE,
-        f"{_LOOP_RATIO_MIN_ID}の上限側。{_LOOP_RATIO_MIN_ID}以上にする。",
-    ),
-    TuningParameter(
-        "search.alternative_max_cost_stretch",
-        "目的地への代わりの道の費用の上限", "倍", TuningEffect.IMMEDIATE,
-        "距離なしで目的地へ向かうとき、合成の費用が最も低い道の費用の何倍までの道を代わりの道の候補にするか（伸び率は長さでなく"
-        "費用で測る。Abraham ら 2010 は伸び率の上限を1.25に置く）。"
-        "上げるほど費用の高い候補が並ぶ。",
-    ),
-    TuningParameter(
-        "search.pareto_distance_quantum_m",
-        "候補の距離を同じとみなす粒度", "m", TuningEffect.IMMEDIATE,
-        "候補（折返し点・目的地への道の経由のNode）を並べるとき、距離の鍵がこの刻みの中で違うだけなら同じ距離とみなす。細かすぎると"
-        "互いに劣らない候補が全件残って間引けず、粗すぎると候補が減りすぎる。",
-    ),
-    TuningParameter(
         "search.turnaround_radius_ratio",
         "距離ありの探索範囲の半径の比", "倍", TuningEffect.IMMEDIATE,
-        "距離ありで道路網を切り出す範囲の半径を、自由に選ぶ部分（目標から置いた点の間の長さを引いた残り）の"
-        "何倍にするか。折返し点の往路は、自由に選ぶ部分の半分より短い。"
-        "上げると範囲の面積が二乗で増え、生成の準備の時間とメモリが増える。足りなければ折返し点の候補が欠ける。",
+        "距離ありで道路網を切り出す範囲の半径を、アプリが道を選ぶ部分（目標から置いた点の間の長さを引いた残り）の"
+        "何倍にするか。出発地から一番遠い所までの道のりは、その半分より短い。"
+        "上げると範囲の面積が二乗で増え、生成の準備の時間とメモリが増える。足りなければ、遠くを回る候補が欠ける。",
     ),
     TuningParameter(
         _DISTANCE_TOLERANCE_ID,
         "全長の目標の許容の割合", "", TuningEffect.IMMEDIATE,
-        "距離ありで、全長が目標からその目標のこの割合の長さの中に入る候補だけを返す（0.15なら30kmで±4.5km）。"
-        "折返し点を探す往路の長さの範囲もこの幅から決める。",
+        "距離ありで、全長が目標からその目標のこの割合の長さの中に入る候補だけを返す（0.15なら30kmで±4.5km）。",
         shown_to_users=True,
     ),
     TuningParameter(
-        "search.retrace_penalty_multiplier",
-        "往路の道を帰りに通るときの割り増し", "倍", TuningEffect.IMMEDIATE,
-        "帰りを探す間、それまでに走った道（逆向きを含む）の探索の費用に、その道の所要時間にこの倍率から1を引いた数を掛けた"
-        "秒を足す。好む・避けるの段に依らず、所要時間が同じ道は同じだけ割り増す。1は避けない。"
-        "有限なので、走った道を戻るほかに道が無い所（袋小路等）は通れる。",
+        "search.alternative_max_cost_stretch",
+        "目的地への代わりの道の費用の上限", "倍", TuningEffect.IMMEDIATE,
+        "距離なしで、一番軽い道の費用の何倍までの道を候補にするか（伸び率は長さでなく"
+        "費用で測る。Abraham ら 2010 は伸び率の上限を1.25に置く）。"
+        "上げるほど費用の高い候補が並ぶ。1以上。",
     ),
     TuningParameter(
-        "search.relay_shortcut_window_ratio",
-        "中継点の前後を探し直す窓の割合", "倍", TuningEffect.IMMEDIATE,
-        "距離ありの周回で、中継点の前後を探し直す窓の片側の道のりを、周回の長さのこの割合にする（前後で2倍の道のり）。"
-        "中継点で区画を回る・行って戻る輪を切る。広げると周回の形まで削り、周回が縮んで目標の距離に届かないものが増える。0は探し直さない。",
+        "search.loop_max_overlap_ratio",
+        "候補どうしの重なりの上限", "", TuningEffect.IMMEDIATE,
+        "アプリが道を選ぶ部分が、採用済みの候補と進む向きによらず距離の割合でこれより重なる候補は出さない。0より大きく1以下。",
     ),
     TuningParameter(
-        "search.relay_shortcut_depth",
-        "中継点の前後を探し直す段の数", "段", TuningEffect.IMMEDIATE,
-        "探し直して置き換えた道の継ぎ目を新しい中継点として、中継点から数えてこの段まで探し直しを繰り返す。"
-        "継ぎ目に出た輪も切れるが、段ごとに周回が縮み、探し直しの時間が増える。0は探し直さない。",
+        "search.retrace_max_ratio",
+        "同じ道を2回走る長さの上限の割合", "", TuningEffect.IMMEDIATE,
+        "アプリが道を選ぶ部分で、同じ道（逆向きを含む）を2度目以降に走る長さが、基準の長さのこの割合を超える候補は出さない。" + _SEARCH_BASE_LENGTH,
     ),
     TuningParameter(
-        "search.relay_selection_stretch",
-        "中継点を選ぶときの目標の距離の倍率", "倍", TuningEffect.IMMEDIATE,
-        "距離ありで中継点を選ぶ段にだけ、目標の距離をこの倍率で伸ばして渡す。中継点の前後を探し直すと周回が縮むのを見込む。"
-        "組み立てた周回を残すかは、伸ばす前の目標で決める。",
+        "search.detour_window_ratio",
+        "遠回りを見る区間の長さの割合", "", TuningEffect.IMMEDIATE,
+        "候補のどこについても、基準の長さのこの割合の区間を取り出し、同じ所を結ぶ一番軽い道と比べる。長くするほど大きな回り道まで"
+        "見つけるが、周回の形そのものも遠回りとみなしやすくなる。" + _SEARCH_BASE_LENGTH,
+    ),
+    TuningParameter(
+        "search.detour_max_ratio",
+        "遠回りの上限の割合", "", TuningEffect.IMMEDIATE,
+        "取り出した区間の費用のうち、一番軽い道に替えて減らせる割合がこれ以上の候補は出さない。下げるほど無駄の無い候補だけが残り、"
+        "候補の数が減る。0より大きく1以下。",
+    ),
+    TuningParameter(
+        "search.relay_join_ratio",
+        "途中の点の前後で道の自然さを見る長さの割合", "", TuningEffect.IMMEDIATE,
+        "アプリが置く途中の点の前後で、基準の長さのこの割合の所まで、その点へ寄らなくても通る一番軽い道になっている組だけを候補に"
+        "する。点へ寄るためだけに折れ曲がる道を除く。" + _SEARCH_BASE_LENGTH,
+    ),
+    TuningParameter(
+        "search.two_relay_first_separation_ratio",
+        "1つ目の途中の点どうしの間隔の割合", "", TuningEffect.IMMEDIATE,
+        "距離ありで、アプリが置く1つ目の途中の点を軽い順に試すとき、先に並べた点から直線で目標の距離のこの割合より近い点を"
+        "後へ回す。候補が足りなければ、間隔を半分にして回した点を試す。0より大きい。",
     ),
     # --- 地図の評価 ---
     # どちらも backend が費用の軸の一覧（`/api/cost-axes`）を組むときに読み、画面は値そのものを読まない（画面へ配らない）。

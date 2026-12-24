@@ -5,7 +5,6 @@
 """
 
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 
@@ -13,60 +12,24 @@ from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, haversine_distan
 
 
 @dataclass
-class LoopTurnaround:
-    """`select_loop_turnarounds`が返す折返し点候補。
-
-    `bearing`は起点から見た折返し点の方位で、表示ラベル用であり候補選定には使わない。
-    `data`は復路探索に使う中間データで、型は探索の実装が決める。
-    """
-
-    bearing: int
-    data: Any
-
-
-@dataclass
-class LoopTurnarounds:
-    """`select_loop_turnarounds`の結果。`singles`は中継点1つの周回の候補を試す順に並べたもの。`pairs`は中継点2つの
-    周回の組を段ごとに引き出すための計画で、型は探索の実装が決める（作らないときはNone）。"""
-
-    singles: list[LoopTurnaround]
-    pairs: Any
-
-
-@dataclass
-class PairStage:
-    """`select_pair_turnarounds`の1段の結果。`turnarounds`はこの段で新しく組み立てる組。`all_firsts`は、1つ目の点を
-    すべて出し切り、1つ目の数を倍にしても新しい1つ目が無いこと。`exhausted`は、1つ目の点も1つ目ごとの2つ目もすべて
-    出し切り、数を倍にしても新しい組が無いこと。"""
-
-    turnarounds: list[LoopTurnaround]
-    all_firsts: bool
-    exhausted: bool
-
-
-@dataclass
 class TracedLoop:
-    """`trace_loops_from_turnaround`/`select_via_nodes`等、探索が確定した1本の経路。距離フィルタに必要な情報と、
+    """探索が確定した1本の経路。長さと、
     `evaluate_loops`が`EvaluatedRoute`を組み立てるための経路（探索用グラフの区間の番号列。
     戦略層は中身を読まない）を運ぶ。
     """
 
-    # 出発地から見た中継点の方位。名前（`direction_label`）にだけ使い、方位を持たない経路（目的地で終わる・
-    # 距離なしの代わりの道）はNone。
+    # 出発地から見た途中の点の方位。名前（`direction_label`）にだけ使い、方位を持たない経路（目的地で終わる・
+    # 長さの指定が無い）はNone。
     bearing: int | None
     distance_km: float
     data: list[int]
-    # 経路上の各Edgeがどのレグ（`services/road_graph_context.py: RoadGraphContext.legs`の添字。前段の区間ごとのレグのあとに往路・帰り）の
+    # 経路上の各Edgeがどのレグ（`services/road_graph_context.py: RoadGraphContext.legs`の添字。前段の区間ごとのレグのあとに、道を選ぶ部分のレグ）の
     # コスト配列で探索されたか。区間表示が探索と同じ配列から値を読むために使う。既定値を持たせない——省略できると、
-    # 帰りまで往路の時刻で評価した区間表示が黙って出る（探索と表示が別の配列を読む）。
+    # 終わりぎわまで走り出しの時刻で評価した区間表示が黙って出る（探索と表示が別の配列を読む）。
     leg_of_edge: list[int]
     # 置いた経由地を通る所（経路の区間の列での位置。その経由地より前の区間の数）。置いた順に並ぶ。既定値を持たせない——
     # 省略できると、経由地を通る経路が経由地の道のりを持たないまま黙って出る。
     waypoint_offsets: list[int]
-    # 逆に回った経路も作って比べてよいか。組むときに回る向きを選んでおらず、出発地へ戻り、逆に回っても置いた経由地を
-    # 置いた順に通るとき（経由地が1つ以下）だけ真（`road_graph_candidates.py: _build_best_candidate`）。置いた順は利用者の
-    # 意図なので崩さない。
-    reversible: bool
 
 
 def waypoint_offsets_along(nodes: list[int], waypoint_nodes: list[int | None]) -> list[int]:

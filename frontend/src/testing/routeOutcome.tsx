@@ -28,7 +28,14 @@ export function resultsOf(
   state: Partial<
     Pick<
       RouteResults,
-      "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment" | "sort" | "distanceGoalKm"
+      | "generated"
+      | "edits"
+      | "selectedRouteId"
+      | "reusedRouteId"
+      | "selectedRouteSegment"
+      | "sort"
+      | "distanceGoalKm"
+      | "ordersPerKm"
     >
   > = {},
 ): RouteResults {
@@ -50,6 +57,7 @@ export function resultsOf(
     sort,
     setSort: vi.fn(),
     distanceGoalKm,
+    ordersPerKm: state.ordersPerKm ?? false,
     nameOf: (routeId) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,

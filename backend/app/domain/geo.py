@@ -184,8 +184,6 @@ def haversine_distance_km_array(lat: np.ndarray, lon: np.ndarray, target: LatLon
     """`haversine_distance_km`を多数の地点へまとめて求める。
 
     `lat`/`lon`は複数地点の緯度経度配列（同一形状）、`target`は単一の目的地。
-    A*ヒューリスティック（`domain/route_search.py: straight_distances_m`）が、向かう先ごとにグラフ上の
-    全Nodeとの距離を1回のnumpy演算で求めるために使う。
     """
     return haversine_distance_km_pairs(lat, lon, np.asarray(target.latitude), np.asarray(target.longitude))
 

@@ -6,7 +6,6 @@
 
 ここで見ないもの:
 - 区間ごとの頂点列と標高を作り、結果を派生の表へ書くこと → `test_derive_elevation.py`
-- `ElevationAttribute.reversed_as`そのものの入れ替え → `test_attributes.py`
 - 橋・トンネルの区間を両端の2点だけで測ること → `test_derive_elevation.py`
 """
 

@@ -21,6 +21,7 @@ from app.batch import derive_counts, derive_elevation
 from app.domain import cycling_speed, ledger_costs, route_search, traffic
 from app.domain.cost_preference import CostPreference
 from app.domain.road_avoidance import level_multipliers
+from app.domain.route_rules import RouteRules
 from app.domain.tuning import (
     ELEVATION_PROFILE_STEP_ID,
     ELEVATION_PROFILE_TOLERANCE_ID,
@@ -69,12 +70,6 @@ def _speed_model() -> None:
                                     np.array([1000.0]), np.array([TUNING["speed.crr"]]), np.zeros(1), tuning)
 
 
-def _pareto() -> None:
-    one = np.zeros(1)
-    route_search.rank_by_pareto_layers(np.array([0]), one, one, np.ones(1),
-                                       max_items=1, max_examined=1, tuning=current_tuning())
-
-
 #: 使う所（入口が写した束を受ける計算）と、そこで計算が成り立たない値。
 _UNUSABLE = [
     ("cost.effort_alpha", -1.0, lambda: ledger_costs.ledger_parameters(CostPreference(), current_tuning())),
@@ -88,14 +83,14 @@ _UNUSABLE = [
     ("speed.max_climb_power_ratio", 0.5, _speed_model),
     ("speed.walking_kmh", 0.0, _speed_model),
     ("speed.carrying_kmh", 0.0, _speed_model),
-    ("search.retrace_penalty_multiplier", 0.5, lambda: route_search.retrace_penalized(np.zeros(1), np.zeros(1), current_tuning())),
-    ("search.pareto_distance_quantum_m", 0.0, _pareto),
-    ("search.two_relay_first_min_ratio", -0.1, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),
-    ("search.two_relay_first_max_ratio", 0.0, lambda: route_search.two_relay_first_range_m(20.0, current_tuning())),
-    ("search.two_relay_first_separation_ratio", 0.0, lambda: route_search.two_relay_firsts(
-        *(np.zeros(0),) * 6, 20.0, current_tuning())),
-    ("search.alternative_max_cost_stretch", 0.5,
-     lambda: route_search.alternative_via_nodes(np.ones(1), np.ones(1, dtype=bool), current_tuning())),
+    ("search.detour_window_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
+    ("search.detour_max_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
+    ("search.retrace_max_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
+    ("search.loop_max_overlap_ratio", 1.5, lambda: RouteRules.of(20_000.0, current_tuning())),
+    ("search.relay_join_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
+    ("search.two_relay_first_separation_ratio", 0.0,
+     lambda: route_search.two_relay_first_separation_km(20.0, current_tuning())),
+    ("search.alternative_max_cost_stretch", 0.5, lambda: route_search.alternative_cost_limit(1.0, current_tuning())),
     ("avoidance.avoid_cost_multiplier", 0.5, lambda: level_multipliers(current_tuning())),
     ("avoidance.prefer_cost_multiplier", 1.5, lambda: level_multipliers(current_tuning())),
 ]

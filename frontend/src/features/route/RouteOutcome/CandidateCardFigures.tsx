@@ -8,7 +8,7 @@ import {
   LightestRouteIcon,
   RecommendedRouteIcon,
 } from "@/components/ui/icons/lucideIcons";
-import { candidateMeasure, ordersPerKm, type CandidateSort } from "@/features/route/routeTabLabel";
+import { candidateMeasure, type CandidateSort } from "@/features/route/routeTabLabel";
 import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
@@ -133,17 +133,24 @@ function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
 
 /**
  * カードの見比べる値。2列の格子の項目として、1行目の右の列に所要時間（どの並べ方でも出す）、2行目に、距離で並べている間は距離、
- * おすすめ順の間はおすすめの順を決めた費用（周回は1kmあたり、目的地へ行く経路は合計）、ほかは負荷を置く。今の並べ方の値を強める。
+ * おすすめ順の間はおすすめの順を決めた費用（`perKm`なら1kmあたり、でなければ合計）、ほかは負荷を置く。今の並べ方の値を強める。
  * `sort`が null（並べ替えない組み合わせたルートと、比べる相手の無い1本）なら、負荷を強めずに置く。
  */
-export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort | null }) {
+export function CandidateCardFigures({
+  route,
+  sort,
+  perKm,
+}: {
+  route: RouteCandidate;
+  sort: CandidateSort | null;
+  perKm: boolean;
+}) {
   const t = useTranslations("route");
   const duration = route.estimated_duration_seconds;
   // 所要時間の無い候補は、費用に時間が入らず比べられないので値を出さない。
   const orderFigure = () => {
     if (duration === null || route.distance_km <= 0) return "—";
-    if (!ordersPerKm(route.kind))
-      return t("outcome.sort.figure.total", { value: formatDurationShort(route.cost_seconds) });
+    if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(route.cost_seconds) });
     return formatMetric(
       { digits: 1, unit: t("outcome.sort.figure.unit") },
       route.cost_seconds / route.distance_km / 60,

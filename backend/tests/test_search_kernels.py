@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 from numba.core import event
 
-from app.domain import routing, search_kernels
+from app.domain import search_kernels
+from app.domain.routing import Entries, PathSearch, Transitions, build_tree
 from tests.search_graph_world import build_all, make_grid, out_states
 
 
@@ -24,29 +25,22 @@ def test_searches_compile_nothing_after_baking_whatever_arrays_the_caller_passes
     キャッシュはJITを定義したファイルを書き換えると無効になるため、型を揃え損ねた変更は最初の実行でここに出る。"""
     search_kernels.compile_search_kernels()
     lazy, statics, structure = build_all(make_grid(3))
-    state_count = structure.state_count
-    read_only = np.ones((2, state_count))
+    count = structure.state_count
+    read_only = np.ones(count)
     read_only.flags.writeable = False
     costs = [
-        np.ones(state_count, dtype=np.float32),
-        np.ones((state_count, 2)).T,  # C順でない
+        np.ones(count),
+        np.ones((count, 2))[:, 0],  # 隙間のある並び
         read_only,
     ]
-    origin_states = out_states(lazy, "n0_0").astype(np.int32)
+    edge_to = lazy.graph.edge_to.astype(np.int64)
     with event.install_recorder("numba:compile") as compiled:
+        turns = Transitions.of(structure.indptr.astype(np.int64), structure.target_state, structure.turn_seconds.astype(np.float64))
+        entries = Entries.of(out_states(lazy, "n0_0"))
         for cost in costs:
-            routing.build_turn_expanded_tree(
-                structure, cost, statics.edge_length_m.astype(np.float32), origin_states, lazy.node_count,
-                edge_seconds=cost, bin_seconds=3600.0, transition_cost=structure.turn_seconds
-            )
-            routing.turn_expanded_shortest_path(
-                structure, cost, np.zeros(lazy.node_count, dtype=np.float32), origin_states,
-                lazy.node_id_to_index["n2_2"], edge_seconds=cost, bin_seconds=3600.0, transition_cost=structure.turn_seconds
-            )
-        routing.build_turn_expanded_tree(
-            structure, costs[0], statics.edge_length_m, origin_states, lazy.node_count,
-            reverse=True, edge_seconds=costs[0], transition_cost=structure.turn_seconds
-        )
+            build_tree(turns, cost, statics.edge_length_m.astype(np.float32), entries, edge_to, lazy.node_count)
+            PathSearch(np.zeros(lazy.node_count, dtype=np.float32), np.zeros(lazy.node_count), edge_to).shortest(
+                turns, cost, entries, lazy.node_id_to_index["n2_2"], 0)
 
     assert compiled.buffer == []
 

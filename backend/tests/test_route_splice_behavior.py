@@ -30,8 +30,10 @@ from tests.route_world import (
     SOUTH_EAST,
     SOUTH_WEST,
     STRAIGHT_THROUGH_THE_CENTER,
+    WAYS,
     assert_connected,
     at,
+    edges_along,
     generator_for,
     grid_network,
     lattice_at,
@@ -130,24 +132,11 @@ async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped
         at(SOUTH_WEST), FixedPoints(waypoints=[], destination=nowhere), candidate.edge_ids, start_time=DEPARTURE)).candidates == []
 
 
-def _spliced_at_a_shared_node(candidates) -> list[str]:
-    """候補の1本の前半と、別の1本の後半を、両方が途中で通るノードでつないだ経路（どちらの候補とも違うもの）。"""
-    for first in candidates:
-        for second in candidates:
-            for i, node in enumerate(first.node_ids[1:-1], start=1):
-                for j, other in enumerate(second.node_ids[1:-1], start=1):
-                    edges = [*first.edge_ids[:i], *second.edge_ids[j:]]
-                    if node == other and edges not in ([*c.edge_ids] for c in candidates):
-                        return edges
-    raise AssertionError("途中で同じノードを通る候補の組が無い")
-
-
 async def test_loops_spliced_together_are_evaluated_as_one_route_back_to_the_origin(road_network_root):
-    """周回の候補どうしを途中で乗り換えた経路も、出発地から出て出発地へ戻る1本として、送ったとおりに評価する。"""
+    """周回どうしを途中で乗り換えた形の経路（出発地の中央から北東と北西の区画を続けて回って戻る）も、出発地から出て
+    出発地へ戻る1本として、送ったとおりに評価する。"""
     generator = await generator_for(road_network_root, grid_network())
-    candidates = (await generator.generate_loops(
-        at(CENTER), 4.0, 1.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
-    edges = _spliced_at_a_shared_node(candidates)
+    edges = edges_along(WAYS, [CENTER, NODE_OF[1, 2], NORTH_EAST, NODE_OF[2, 1], NODE_OF[2, 0], NODE_OF[1, 0], CENTER])
 
     (spliced,) = (await generator.generate_spliced_route(at(CENTER), NO_POINTS, tuple(edges), start_time=DEPARTURE)).candidates
 
