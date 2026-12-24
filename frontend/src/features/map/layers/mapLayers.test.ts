@@ -133,8 +133,9 @@ describe("layerDataStatusNotice（取得状態を開いた先で読ませる文�
   it.each([
     [undefined, null],
     ["loading", null],
-    ["error", LAYER_DATA_STATUS_LABELS.error],
-  ] as const)("状態が%sなら%sを出す（読み込み中は絞り込みのたびに揺れるので出さない）", (status, notice) => {
-    expect(layerDataStatusNotice(status)).toBe(notice);
+    ["empty", { text: LAYER_DATA_STATUS_LABELS.empty, tone: "info" }],
+    ["error", { text: LAYER_DATA_STATUS_LABELS.error, tone: "danger" }],
+  ] as const)("状態が%sなら%oを出す（読み込み中は絞り込みのたびに揺れるので出さない）", (status, notice) => {
+    expect(layerDataStatusNotice(status)).toEqual(notice);
   });
 });

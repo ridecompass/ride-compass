@@ -5,7 +5,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
-import { LAYER_DATA_STATUS_LABELS, layerDataStatusNotice, type LayerDataStatus } from "@/features/map/layers/mapLayers";
+import {
+  LAYER_DATA_STATUS_LABELS,
+  layerDataStatusNotice,
+  type LayerDataStatus,
+  type StatusNotice,
+} from "@/features/map/layers/mapLayers";
 import { UNSELECTED_LENS_ID, LENS_NEUTRAL_COLOR, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { Button } from "@/components/ui/Button/Button";
 import { ToggleGroup } from "@/components/ui/ToggleGroup/ToggleGroup";
@@ -32,7 +37,7 @@ interface LensControlProps {
   /** 周りの道の塗りが引いている値の扱いの但し書き（前に出た予報の風で塗っている等）。無ければnull。 */
   caveat: string | null;
   /** 選べるレンズが無い理由（費用の軸の一覧が届くまで・取れない間）。届いていればnull。 */
-  catalogNotice: string | null;
+  catalogNotice: StatusNotice | null;
   /** 今のレンズの取得の状態（塗っている間だけ）。塗りは失敗でもデータ無しでも同じ無彩色なので、印で見分ける。 */
   dataStatus?: LayerDataStatus;
 }
@@ -122,8 +127,8 @@ export default function LensControl({
           <p className="mb-1.5 font-bold">{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
-            <Callout tone="info" className="mb-1.5" role="status">
-              {statusNotice}
+            <Callout tone={statusNotice.tone} className="mb-1.5" role="status">
+              {statusNotice.text}
             </Callout>
           )}
           {caveat && (
@@ -132,8 +137,8 @@ export default function LensControl({
             </Callout>
           )}
           {catalogNotice !== null && (
-            <Callout tone="info" className="mb-1.5" role="status">
-              {catalogNotice}
+            <Callout tone={catalogNotice.tone} className="mb-1.5" role="status">
+              {catalogNotice.text}
             </Callout>
           )}
           <ToggleGroup

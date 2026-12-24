@@ -84,8 +84,8 @@ function panelContentFor(layer: OverlayLayerChip, handlers: LegendHandlers): Rea
   return (
     <>
       {status && (
-        <Callout tone="info" className="mb-2" role="status">
-          {status}
+        <Callout tone={status.tone} className="mb-2" role="status">
+          {status.text}
         </Callout>
       )}
       {caveat && (
