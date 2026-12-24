@@ -177,7 +177,7 @@ describe("区間の小窓", () => {
     );
   });
 
-  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、坂の言葉と、平均と最大の勾配を出す", async () => {
+  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、平均と最大の勾配を出す", async () => {
     // ルートの2つ目の区間（点ごとの道のりはルートの始まりから）。登って下るので平均はほぼ0で、最大の勾配が坂を伝える。
     const segment = makeRouteSegment({
       geometry: {
@@ -202,42 +202,50 @@ describe("区間の小窓", () => {
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
 
     const panel = screen.getByRole("tabpanel");
-    expect(panel).toHaveTextContent(translate("route.segment.slopeWithin", { steep: "true" }));
     expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "+0.2%" }));
     expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "-6.0%" }));
     // 形の線は区間の始まりを左端、終わりを右端に描く。
-    const line = panel.querySelector("svg path:last-child")!.getAttribute("d")!;
-    const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map((match) => Number(match[1]));
+    const line = panel.querySelector("svg polyline")!.getAttribute("points")!;
+    const xs = line.split(" ").map((point) => Number(point.split(",")[0]));
     const width = Number(panel.querySelector("svg")!.getAttribute("width"));
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("坂の言葉は、平均がほぼ平坦でも途中に坂があれば平坦と言わず、平均がゆるくても途中に急な坂があればそれを添える", async () => {
-    const slopeWithin = translate("route.segment.slopeWithin", { steep: "false" });
-    const steepWithin = translate("route.segment.slopeWithin", { steep: "true" });
-    const gentleUp = translate("route.segment.slope", { step: "gentle", up: "true" });
-    const steepDown = translate("route.segment.slope", { step: "steep", up: "false" });
+  it("標高の形は、坂の所だけを急なほど濃く塗り、登りも下りも塗り、「最大」より急な段では塗らない", async () => {
+    // 100mごとの高さの差（m）＝勾配（%）。
     const cases = [
-      { mean: 0.9, steepest: 2.9, word: translate("route.segment.slopeFlat") },
-      { mean: 0.9, steepest: -3, word: slopeWithin },
-      { mean: -0.9, steepest: -6, word: steepWithin },
-      { mean: 1, steepest: 5.9, word: gentleUp },
-      { mean: 1, steepest: 6, word: `${gentleUp}・${steepWithin}` },
-      { mean: -6, steepest: -12, word: steepDown },
+      { rises: [2.9, -2.9], steepest: 2.9, levels: [] },
+      { rises: [1, 3, 3, 1, -6, -5], steepest: -6, levels: ["1", "2", "1"] },
+      { rises: [1, 20, 1], steepest: 3.5, levels: ["1"] },
+      { rises: [1, 20, 1], steepest: 1, levels: [] },
     ];
+    const segments = cases.map(({ rises, steepest }) => {
+      const heights = rises.reduce((all, rise) => [...all, all[all.length - 1] + rise], [10]);
+      return makeRouteSegment({
+        geometry: { type: "LineString", coordinates: heights.map((height, i) => [0, i / 1000, height]) },
+        point_distances_m: heights.map((_, i) => i * 100),
+        average_gradient_percent: 0,
+        sustained_gradient_percent: steepest,
+      });
+    });
     const { user } = renderHome();
-    const segments = cases.map(({ mean, steepest }) =>
-      makeRouteSegment({ average_gradient_percent: mean, sustained_gradient_percent: steepest }),
-    );
     jobs.respond([route("one", { segments })], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
-    for (const [i, { word }] of cases.entries()) {
+    for (const [i, { levels }] of cases.entries()) {
       clickSegment(mapOnScreen().sourceFeatures("route-segments")[i], HERE);
       await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
-      expect(within(screen.getByRole("tabpanel")).getByText(word)).toBeInTheDocument();
+      const slopes = [...screen.getByRole("tabpanel").querySelectorAll("[data-slope-level]")];
+      expect(slopes.map((slope) => slope.getAttribute("data-slope-level"))).toEqual(levels);
+      // 急な段ほど濃い。
+      const shades = slopes.map((slope) => [
+        slope.getAttribute("data-slope-level"),
+        Number(slope.getAttribute("opacity")),
+      ]);
+      if (levels.includes("2"))
+        expect(Object.fromEntries(shades)["2"]).toBeGreaterThan(Object.fromEntries(shades)["1"]);
     }
   });
 
