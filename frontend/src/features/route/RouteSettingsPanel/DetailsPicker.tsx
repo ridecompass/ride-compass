@@ -22,7 +22,7 @@ import {
   withAxisSetting,
 } from "@/lib/costPreference";
 import { cn } from "@/lib/cn";
-import { avoidanceLevelOf, avoidanceSections, type AvoidanceLevel } from "@/lib/roadAvoidance";
+import { avoidanceLevelOf, avoidanceSections, type AvoidanceLevel, type AvoidanceRow } from "@/lib/roadAvoidance";
 import type { CostPreference, RoadAvoidanceOverride, RoadAvoidanceView } from "@/types/route";
 import type { ScaleLevel } from "./LevelRow";
 import { AXIS_SCALE, AxesUnusedNote, CostCatalogNotice, STRENGTH_SCALE } from "./RouteSettingsPanel";
@@ -82,6 +82,11 @@ export default function DetailsPicker({
       ),
     },
   ];
+  // 配られていない段（端末に残った消えた段）の道は、どの行にも入らず選び直せなくなるので、既定の行に出す。
+  const levelOf = (row: AvoidanceRow) => {
+    const level = avoidanceLevelOf(row, roadAvoidance);
+    return avoidance.levels.some(({ key }) => key === level) ? level : row.default;
+  };
   for (const { key, label, short_label: shortLabel, rows } of avoidanceSections(avoidance)) {
     const selectable = rows.filter((row) => row.selectable);
     if (selectable.length === 0) continue;
@@ -89,13 +94,13 @@ export default function DetailsPicker({
       key,
       label,
       shortLabel,
-      changed: selectable.filter((row) => avoidanceLevelOf(row, roadAvoidance) !== row.default).length,
+      changed: selectable.filter((row) => levelOf(row) !== row.default).length,
       body: (
         <RoadLevels
           levels={avoidance.levels}
           rows={selectable}
-          roadAvoidance={roadAvoidance}
-          onRoadAvoidanceChange={onRoadAvoidanceChange}
+          levelOf={levelOf}
+          onLevelChange={(row, level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
         />
       ),
     });
@@ -103,7 +108,7 @@ export default function DetailsPicker({
   const active = (groups.find(({ key }) => key === tab) ?? groups[1] ?? groups[0]).key;
   return (
     <Tabs value={active} onValueChange={onTabChange}>
-      <TabsList className="grid auto-cols-fr grid-flow-col gap-0">
+      <TabsList className="grid auto-cols-[minmax(max-content,1fr)] grid-flow-col gap-0">
         {groups.map(({ key, label, shortLabel, changed }) => (
           <TabsTrigger
             key={key}
@@ -179,17 +184,18 @@ function useBurdens(costPreference: CostPreference, onChange: (next: CostPrefere
   ];
 }
 
-/** 負荷ごとに分銅を積んだ列。底をそろえて並べ、列の高さで重く見る度合いを比べさせる。先頭の総合は全部に掛かるので線で分ける。 */
+/** 負荷ごとに分銅を積んだ列。底をそろえて並べ、列の高さで重く見る度合いを比べさせる。先頭の総合は全部に掛かるので線で分ける。
+ * 収まらない数なら横へ送る。 */
 function BurdenStacks({ burdens }: { burdens: readonly Burden[] }) {
   const t = useTranslations();
   return (
-    <div className="flex items-end">
+    <div className="flex items-end overflow-x-auto">
       {burdens.map(({ key, label, description, scaleLabel, levels, value, onChange, changed }) => {
         const at = levels.findIndex((level) => level.key === value);
         return (
           <div
             key={key}
-            className="flex min-w-0 flex-auto flex-col items-center gap-0.5 not-first:pl-1 first:border-r first:border-border first:pr-1"
+            className="flex min-w-6 shrink-0 grow flex-col items-center gap-0.5 not-first:pl-1 first:border-r first:border-border first:pr-1"
           >
             <ToggleGroup
               variant="bare"
@@ -237,81 +243,96 @@ function BurdenStacks({ burdens }: { burdens: readonly Burden[] }) {
 function RoadLevels({
   levels,
   rows,
-  roadAvoidance,
-  onRoadAvoidanceChange,
-}: Pick<DetailsPickerProps, "roadAvoidance" | "onRoadAvoidanceChange"> & Pick<RoadAvoidanceView, "levels" | "rows">) {
+  levelOf,
+  onLevelChange,
+}: Pick<RoadAvoidanceView, "levels" | "rows"> & {
+  levelOf: (row: AvoidanceRow) => AvoidanceLevel;
+  onLevelChange: (row: AvoidanceRow, level: AvoidanceLevel) => void;
+}) {
   const t = useTranslations();
   const [chosenKey, setChosenKey] = useState(rows[0].key);
   const chosen = rows.find(({ key }) => key === chosenKey) ?? rows[0];
   return (
-    <ToggleGroup
-      variant="bare"
+    <div
       className="text-caption grid grid-cols-[max-content_1fr] overflow-hidden rounded-sm border border-border"
-      aria-label={t("route.hardFilter.scale", { label: chosen.label })}
-      usage={t("route.detailsPicker.levelUsage")}
-      value={avoidanceLevelOf(chosen, roadAvoidance)}
-      onValueChange={(next) => onRoadAvoidanceChange({ ...roadAvoidance, [chosen.key]: next as AvoidanceLevel })}
+      style={{ gridTemplateRows: `repeat(${levels.length}, auto)` }}
     >
-      {levels.map((level) => (
-        <div
-          key={level.key}
-          className="relative col-span-2 grid grid-cols-subgrid items-start gap-x-2 border-border not-first:border-t"
-        >
-          {/* 行の全部を押せる所にし、道の名前だけをその上に重ねる。 */}
+      {/* 行は全部を押せる所にし、道の名前をその上に重ねる。段の組の中に道のボタンを入れると、組へ入ったフォーカスが選んだ段へ送られ、
+          Shift+Tab で前へ抜けられない。 */}
+      <ToggleGroup
+        variant="bare"
+        className="col-span-2 col-start-1 row-start-1 -row-end-1 grid grid-cols-subgrid grid-rows-subgrid"
+        aria-label={t("route.hardFilter.scale", { label: chosen.label })}
+        usage={t("route.detailsPicker.levelUsage")}
+        value={levelOf(chosen)}
+        onValueChange={(next) => onLevelChange(chosen, next as AvoidanceLevel)}
+      >
+        {levels.map((level, index) => (
           <ToggleGroupItem
+            key={level.key}
             value={level.key}
-            aria-label={level.name}
-            className="absolute inset-0 border-l-5 data-[state=on]:bg-accent-soft"
+            className={cn(
+              "col-span-2 grid grid-cols-subgrid items-start border-l-5 text-left data-[state=on]:bg-accent-soft",
+              index > 0 && "border-t border-t-border",
+            )}
             // 色を持たない段（通る）は目立たない色。
             style={{ borderLeftColor: level.color ?? "var(--color-muted)" }}
-          />
-          <span aria-hidden="true" className="pointer-events-none relative pl-3 leading-6 font-bold whitespace-nowrap">
-            {level.name}
-          </span>
-          <span className="pointer-events-none relative flex min-w-0 flex-wrap">
-            {rows
-              .filter((row) => avoidanceLevelOf(row, roadAvoidance) === level.key)
-              .map((row) => {
-                const isChosen = row.key === chosen.key;
-                const isChanged = level.key !== row.default;
-                return (
-                  <span
-                    key={row.key}
-                    className={cn(
-                      "pointer-events-auto relative inline-flex items-center rounded-sm",
-                      isChosen && "bg-accent pr-1 font-bold text-white",
-                    )}
+          >
+            <span className="px-2 leading-6 font-bold whitespace-nowrap">{level.name}</span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {levels.map((level, index) => (
+        <div
+          key={level.key}
+          className={cn(
+            "pointer-events-none relative col-start-2 flex min-w-0 flex-wrap",
+            index > 0 && "border-t border-transparent",
+          )}
+          style={{ gridRow: index + 1 }}
+        >
+          {rows
+            .filter((row) => levelOf(row) === level.key)
+            .map((row) => {
+              const isChosen = row.key === chosen.key;
+              const isChanged = level.key !== row.default;
+              return (
+                <span
+                  key={row.key}
+                  className={cn(
+                    "pointer-events-auto relative inline-flex items-center rounded-sm",
+                    isChosen && "bg-accent pr-1 font-bold text-white",
+                  )}
+                >
+                  <Button
+                    variant="ghost"
+                    size="bare"
+                    aria-pressed={isChosen}
+                    aria-label={isChanged ? t("route.detailsPicker.changedName", { name: row.label }) : row.label}
+                    usage={t("route.detailsPicker.roadUsage")}
+                    className="px-1.25 font-[inherit] text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit"
+                    onClick={() => setChosenKey(row.key)}
                   >
-                    <Button
-                      variant="ghost"
-                      size="bare"
-                      aria-pressed={isChosen}
-                      aria-label={isChanged ? t("route.detailsPicker.changedName", { name: row.label }) : row.label}
-                      usage={t("route.detailsPicker.roadUsage")}
-                      className="px-1.25 font-[inherit] text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit"
-                      onClick={() => setChosenKey(row.key)}
+                    {row.short_label ?? row.label}
+                  </Button>
+                  {isChosen && (
+                    <InfoPopover
+                      triggerAriaLabel={t("common.infoOf", { name: row.label })}
+                      triggerClassName="text-inherit aria-expanded:text-inherit"
                     >
-                      {row.short_label ?? row.label}
-                    </Button>
-                    {isChosen && (
-                      <InfoPopover
-                        triggerAriaLabel={t("common.infoOf", { name: row.label })}
-                        triggerClassName="text-inherit aria-expanded:text-inherit"
-                      >
-                        {/* 表の名前は略すことがあるので、元の名前から出す。 */}
-                        <span className="block font-bold">{row.label}</span>
-                        <GuideText text={row.description} />
-                      </InfoPopover>
-                    )}
-                    {isChanged && (
-                      <Dot tone="warning" placement="corner" className="top-0.5 right-0 size-1.5" aria-hidden="true" />
-                    )}
-                  </span>
-                );
-              })}
-          </span>
+                      {/* 表の名前は略すことがあるので、元の名前から出す。 */}
+                      <span className="block font-bold">{row.label}</span>
+                      <GuideText text={row.description} />
+                    </InfoPopover>
+                  )}
+                  {isChanged && (
+                    <Dot tone="warning" placement="corner" className="top-0.5 right-0 size-1.5" aria-hidden="true" />
+                  )}
+                </span>
+              );
+            })}
         </div>
       ))}
-    </ToggleGroup>
+    </div>
   );
 }
