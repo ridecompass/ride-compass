@@ -89,7 +89,7 @@ export function CostCatalogNotice() {
 }
 
 /** 総合が無効で、どの軸も数えない間の知らせ。 */
-export function AxesUnusedNote({ costPreference }: { costPreference: CostPreference }) {
+function AxesUnusedNote({ costPreference }: { costPreference: CostPreference }) {
   const t = useTranslations();
   const catalog = useCostAxisCatalog();
   const totalLens = catalog.lenses?.totalLens ?? null;

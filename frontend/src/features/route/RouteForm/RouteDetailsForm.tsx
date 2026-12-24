@@ -4,7 +4,7 @@ import type { ComponentProps, Ref } from "react";
 
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel, { type OnMapToggle } from "@/features/route/RouteSettingsPanel/HardFilterPanel";
-import DetailsPicker from "@/features/route/RouteSettingsPanel/DetailsPicker";
+import DetailsPicker, { DetailsTabs } from "@/features/route/RouteSettingsPanel/DetailsPicker";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import type { CostPreference, RoadAvoidanceOverride } from "@/types/route";
@@ -51,19 +51,29 @@ interface RouteDetailsFormProps {
 }
 
 /** スマホの詳細設定の中身を、生成の条件につないで描く。 */
-export function MobileDetailsForm({
-  conditions,
-  ...tabs
-}: Pick<RouteDetailsFormProps, "conditions"> &
-  Pick<ComponentProps<typeof DetailsPicker>, "tab" | "onTabChange" | "activeTabRef">) {
+export function MobileDetailsForm({ conditions }: Pick<RouteDetailsFormProps, "conditions">) {
   return (
     <DetailsPicker
-      {...tabs}
       costPreference={conditions.costPreference}
       onCostPreferenceChange={conditions.setCostPreference}
       avoidance={useClientConfig().roadClasses.avoidance}
       roadAvoidance={conditions.roadAvoidance}
       onRoadAvoidanceChange={conditions.setRoadAvoidance}
+    />
+  );
+}
+
+/** スマホの詳細設定のタブの列を、生成の条件につないで描く。 */
+export function MobileDetailsTabs({
+  conditions,
+  ...tabs
+}: Pick<RouteDetailsFormProps, "conditions"> & Pick<ComponentProps<typeof DetailsTabs>, "tab" | "activeTabRef">) {
+  return (
+    <DetailsTabs
+      {...tabs}
+      costPreference={conditions.costPreference}
+      avoidance={useClientConfig().roadClasses.avoidance}
+      roadAvoidance={conditions.roadAvoidance}
     />
   );
 }

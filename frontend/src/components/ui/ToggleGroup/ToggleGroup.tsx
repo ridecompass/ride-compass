@@ -20,7 +20,7 @@ const groupVariants = cva("inline-flex", {
       chips: "w-full flex-wrap gap-1",
       /** 縦に並ぶ行から1つ選ぶ（行の頭に`RadioMark`を置く）。 */
       radioList: "w-full flex-col",
-      /** 並べ方も項目の見た目も、呼ぶ側が決める（段の行・積んだ分銅）。 */
+      /** 並べ方も項目の見た目も、呼ぶ側が決める（積んだ分銅）。 */
       bare: "",
       /** 1本の目盛りの上の点から選ぶ（並びに大小の向きがある段）。目盛りの線を項目の後ろに引き、項目の中身は呼ぶ側が描く。 */
       scale:

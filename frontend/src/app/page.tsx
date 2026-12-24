@@ -7,7 +7,7 @@ import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
-import RouteDetailsForm, { MobileDetailsForm } from "@/features/route/RouteForm/RouteDetailsForm";
+import RouteDetailsForm, { MobileDetailsForm, MobileDetailsTabs } from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
 import { placeAreaQuery } from "@/features/route/usePlaceAreas";
@@ -36,7 +36,7 @@ import HomeMapPane from "./HomeMapPane";
 import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
 import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
-import { mapTapModeOf, ROADS_TAB, usePagePanels } from "./usePagePanels";
+import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
 import AccountGate from "@/features/account/AccountGate/AccountGate";
@@ -127,7 +127,7 @@ function HomeMap({ open }: { open: boolean }) {
   const roadsHeadingRef = useRef<HTMLHeadingElement>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
   function openRoadSettings() {
-    flushSync(() => panels.showRouteSettings("open", ROADS_TAB));
+    flushSync(() => panels.showRouteSettings("open", "roads"));
     (detailsTabRef.current ?? roadsHeadingRef.current)?.focus();
   }
 
@@ -266,13 +266,9 @@ function HomeMap({ open }: { open: boolean }) {
         }
       />
     ),
+    detailsTabs: <MobileDetailsTabs conditions={conditions} tab={panels.detailsTab} activeTabRef={detailsTabRef} />,
     detailsBody: isMobile ? (
-      <MobileDetailsForm
-        conditions={conditions}
-        tab={panels.detailsTab}
-        onTabChange={panels.showDetailsTab}
-        activeTabRef={detailsTabRef}
-      />
+      <MobileDetailsForm conditions={conditions} />
     ) : (
       <RouteDetailsForm conditions={conditions} roadsHeadingRef={roadsHeadingRef} roadsOnMap={mapView.roadsOnMap} />
     ),

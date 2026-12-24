@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
+import { DISABLED_LABEL } from "@/lib/costPreference";
+import { costAxisCatalog, TWO_COST_AXES } from "@/testing/costAxes";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -147,6 +149,38 @@ test("モバイル: プリセットの一覧から詳細設定を開くと、開
   await openMobileApp(page);
   const board = await openMobileDetails(page);
   await expect(board.getByRole("tab", { selected: true })).toBeFocused();
+});
+
+// 観点1（収まる）と3（カスケード）: 負荷の列は、名前の長さによらず同じ幅で分銅の底がそろう（列の高さで重く見る度合いを比べる）。
+// 総合を含めないと、使わないほかの列だけが淡くなる。
+test("モバイル: 詳細設定の負荷の列は名前の長さによらず同じ幅で底がそろい、総合を含めない間はほかの列だけ淡くなる", async ({
+  page,
+}) => {
+  const [first, ...rest] = TWO_COST_AXES.axes;
+  const costAxes = costAxisCatalog({ ...first, label: "路面の抵抗と段差の多さ" }, ...rest);
+  await openMobileApp(page, {
+    routes: (page) => page.route("**/api/cost-axes*", (route) => route.fulfill({ json: costAxes })),
+  });
+  const stacks = (await openMobileDetails(page)).getByRole("radiogroup");
+  await expect(stacks).toHaveCount(1 + costAxes.axes.length);
+  const boxes = await stacks.evaluateAll((groups) =>
+    groups.map((group) => ({
+      width: group.parentElement!.getBoundingClientRect().width,
+      bottom: group.getBoundingClientRect().bottom,
+    })),
+  );
+  for (const box of boxes) {
+    expect(box.width).toBeCloseTo(boxes[0].width, 0);
+    expect(box.bottom).toBeCloseTo(boxes[0].bottom, 0);
+  }
+
+  const opacities = () =>
+    stacks.evaluateAll((groups) => groups.map((group) => Number(getComputedStyle(group.parentElement!).opacity)));
+  expect(new Set(await opacities())).toEqual(new Set([1]));
+  await stacks.first().getByRole("radio", { name: DISABLED_LABEL }).click();
+  const [total, ...axes] = await opacities();
+  expect(total).toBe(1);
+  expect(Math.max(...axes)).toBeLessThan(1);
 });
 
 // 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは

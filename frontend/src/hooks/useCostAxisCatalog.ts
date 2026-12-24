@@ -17,6 +17,8 @@ interface CostAxis {
   /** 軸の費目を書く帳簿。 */
   ledger: CostAxisEntry["ledger"];
   label: string;
+  /** 狭い所に見せる短い名前（無ければnull）。 */
+  shortLabel: string | null;
   description: string;
   iconId: string;
   /** 地図のレンズの段（境目は標準の人の1kmあたりの代償の秒、名前は事実の値の範囲）。 */
@@ -27,7 +29,7 @@ interface CostAxis {
 
 /** 地図のレンズのうち、軸に属さないもの（総合のレンズ）。総合は軸と同じ見せ方の欄と塗る決まりを持つ。 */
 export interface CostLensCatalog {
-  totalLens: Pick<CostAxis, "axisId" | "label" | "description" | "iconId" | "lens" | "mapLens">;
+  totalLens: Pick<CostAxis, "axisId" | "label" | "shortLabel" | "description" | "iconId" | "lens" | "mapLens">;
 }
 
 export interface CostAxisCatalog {
@@ -57,6 +59,7 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
     axisId: entry.axis_id,
     ledger: entry.ledger,
     label: entry.label,
+    shortLabel: entry.short_label,
     description: entry.description,
     iconId: entry.icon_id,
     lens: entry.lens,
@@ -69,6 +72,7 @@ export function costAxisCatalogFromResponse(response: CostAxisCatalogResponse): 
       totalLens: {
         axisId: response.total_lens.lens_id,
         label: response.total_lens.label,
+        shortLabel: response.total_lens.short_label,
         description: response.total_lens.description,
         iconId: response.total_lens.icon_id,
         lens: response.total_lens.lens,

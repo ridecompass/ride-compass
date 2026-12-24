@@ -12,7 +12,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ROADS_TAB, usePagePanels } from "./usePagePanels";
+import { usePagePanels } from "./usePagePanels";
 
 afterEach(() => localStorage.clear());
 
@@ -107,7 +107,7 @@ describe("usePagePanels", () => {
     // 候補を見ていて全部消すと、選んだ区分は「ルートの候補」のまま条件の顔が出る。
     act(() => panels().choosePanel("routeOutcome"));
     hook.rerender(false);
-    act(() => panels().showDetails("open", ROADS_TAB));
+    act(() => panels().showDetails("open", "roads"));
     act(() => panels().notifyRouteOutcome("fresh"));
     hook.rerender(true);
     expect([panels().shownPanel, panels().sheetLevel, panels().roadsOnMap]).toEqual(["routeOutcome", "closed", false]);
