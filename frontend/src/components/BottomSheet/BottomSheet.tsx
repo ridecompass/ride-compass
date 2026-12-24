@@ -189,7 +189,8 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
           {header}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3">
+      {/* 閉じた段で中身を全部隠す顔では、見出しの行の下に余白だけを残さない。 */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3 not-has-[>:not([hidden])]:hidden">
         <SheetContext value={sheet}>{children}</SheetContext>
       </div>
     </section>

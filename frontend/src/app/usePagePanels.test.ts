@@ -5,6 +5,8 @@
  *
  * 地図の選びが属す区分が別になると、どの操作（選び直す・走り出す・止める・候補が出た・非同期の結果）でも前の区分の選びを外すこと。
  *
+ * 幅や候補の有無が変わっても、スマホの道路の行だけの板を地図の色と一緒に出し入れし、板の段の操作が出している板に効くこと。
+ *
  * ここで見ないもの: 区分の選び直しで詳細設定と小窓を閉じることと、止めたあとの板は、ページのテスト（`app/page.mobile.test.tsx`・`app/page.map.test.tsx`）が見る。
  */
 import { act, renderHook } from "@testing-library/react";
@@ -93,5 +95,39 @@ describe("usePagePanels", () => {
       null,
       1,
     ]);
+  });
+
+  it("スマホの道路の行だけの板は、PC の幅で避け方の色を外したあとスマホの幅に戻しても、色の無い地図の下に残らない", () => {
+    const hook = renderHook(
+      (isMobile: boolean) =>
+        usePagePanels({ navigating: false, isMobile, hasRoutes: false, splicePanel: null, onSwitch: () => {} }),
+      { initialProps: true },
+    );
+    const panels = () => hook.result.current;
+    act(() => panels().showDetails("map"));
+    hook.rerender(false);
+    expect(panels().roadsOnMap).toBe(true);
+    act(() => panels().pressRoadsOnMap(false));
+    expect([panels().details, panels().roadsOnMap]).toEqual(["open", false]);
+    hook.rerender(true);
+    expect([panels().details, panels().roadsOnMap]).toEqual(["open", false]);
+  });
+
+  it("道路の行だけの板を出している間に候補が出ても、候補の板をつまみで開ける", () => {
+    const hook = renderHook(
+      (hasRoutes: boolean) =>
+        usePagePanels({ navigating: false, isMobile: true, hasRoutes, splicePanel: null, onSwitch: () => {} }),
+      { initialProps: true },
+    );
+    const panels = () => hook.result.current;
+    // 候補を見ていて全部消すと、選んだ区分は「ルートの候補」のまま条件の顔が出る。
+    act(() => panels().choosePanel("routeOutcome"));
+    hook.rerender(false);
+    act(() => panels().showDetails("map"));
+    act(() => panels().notifyRouteOutcome("fresh"));
+    hook.rerender(true);
+    expect([panels().shownPanel, panels().sheetLevel, panels().roadsOnMap]).toEqual(["routeOutcome", "closed", false]);
+    act(() => panels().setSheetLevel("open"));
+    expect(panels().sheetLevel).toBe("open");
   });
 });

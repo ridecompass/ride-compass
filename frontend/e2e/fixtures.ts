@@ -147,12 +147,12 @@ export async function expandMobileSheet(sheet: Locator) {
 }
 
 /** 箱の位置は小数の px で返るので、箱の中かを比べるときに許す丸めの分。 */
-export const BOX_SLACK = 0.5;
+const BOX_SLACK = 0.5;
 
-/** `frame`の中の操作（ボタン・リンク）のうち、`frame`の箱から出ているものの名前。操作が1つも無ければ落とす。 */
+/** `frame`の中の見えている操作（ボタン・リンク）のうち、`frame`の箱から出ているものの名前。操作が1つも無ければ落とす。 */
 export async function controlsOutside(frame: Locator): Promise<string[]> {
   const outer = (await frame.boundingBox())!;
-  const controls = await frame.locator("button, a").all();
+  const controls = await frame.locator("button:visible, a:visible").all();
   expect(controls.length).toBeGreaterThan(0);
   const outside: string[] = [];
   for (const control of controls) {

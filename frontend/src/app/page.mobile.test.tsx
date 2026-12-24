@@ -5,6 +5,7 @@
  * 候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補の板へ移り、作り直しをやめると条件の板に残ること・
  * 候補の板の上の行に「走行開始」を置き、カードの下に獲得標高と負荷の1行を出し、その行を押すと板が開いてグラフを出し、板を閉じるとグラフも
  * 閉じること・条件を変える口は「条件変更」1つで、変えた間はその名前で知らせること・地図でルートの区間を押しても板の段は変わらないこと・
+ * 詳細設定の窓と、道路の避け方を地図の色を見ながら選ぶ板を行き来すること・
  * 地点の検索の画面を開いている間に候補が出ても、検索の画面と打ちかけの文字が残ること・
  * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
@@ -21,7 +22,18 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { translate } from "@/i18n/config";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies, onBackend } from "@/testing/backendServer";
+import { heldReplies, onBackend, serveClientConfig } from "@/testing/backendServer";
+import {
+  AVOIDANCE_LEVELS,
+  avoidanceLevelName,
+  avoidanceRow,
+  clientConfigResponse,
+  roadClass,
+  roadClassCatalog,
+  roadMapLayer,
+} from "@/testing/clientConfig";
+import { ROAD_AVOIDANCE_ROLE, ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
+import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   ELSEWHERE,
@@ -317,57 +329,92 @@ describe("スマホの板", () => {
     expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
-  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと窓を閉じて板を閉じた段へ下げ、地図の上の札から窓を開き直すと道路の見出しへ移る。表示は窓の中で押し直すか札の ✕ でやめる", async () => {
+  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと、窓を閉じて板に道路の行だけを出し、選ぶたびに地図の塗りが変わる。板はつまみで閉じて開き直せ、「詳細設定へ戻る」は窓へ、✕ は条件の板へ戻し、どちらも地図の色を元に戻す", async () => {
+    serveClientConfig(
+      clientConfigResponse({
+        road_classes: roadClassCatalog({
+          map_layers: [
+            roadMapLayer("surface", {
+              label: "路面",
+              category: "roadCondition",
+              classes: [roadClass("gravel", { label: "砂利" })],
+            }),
+          ],
+          avoidance: {
+            levels: AVOIDANCE_LEVELS,
+            sections: [{ key: "surface", label: "路面" }],
+            rows: [avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" })],
+          },
+        }),
+      }),
+    );
     useMobileLayout();
     const { user } = renderHome();
     const detailsName = translate("route.routeForm.details");
-    const detailsWindow = () => screen.getByRole("dialog", { name: detailsName });
-    const notice = () =>
-      screen.queryByRole("group", {
-        name: translate("route.detailsWindow.roadsShowing", { road: MAP_OVERLAY_GROUP_LABELS.road }),
-      });
-    const onMap = (pressed: boolean) =>
-      within(detailsWindow()).getByRole("button", {
-        name: translate(pressed ? "route.hardFilter.showingOnMap" : "route.hardFilter.showOnMap"),
-      });
+    const detailsWindow = () => screen.queryByRole("dialog", { name: detailsName });
+    const openWindow = () => user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
+    const showOnMap = () =>
+      user.click(within(detailsWindow()!).getByRole("button", { name: translate("route.hardFilter.showOnMap") }));
+    const roadsBoard = () => screen.queryByRole("region", { name: translate("route.hardFilter.showOnMap") });
+    const close = (scope: HTMLElement) =>
+      user.click(within(scope).getByRole("button", { name: translate("common.close") }));
+    const paintId = sceneLayerId(ROAD_LINE_SOURCE_ID, ROAD_AVOIDANCE_ROLE);
+    const painted = () => mapOnScreen().visibleLayerIds().includes(paintId);
     const level = boardLevel(settingsBoard());
 
-    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
-    await user.click(within(detailsWindow()).getByRole("button", { name: translate("common.close") }));
-    expect(screen.queryByRole("dialog", { name: detailsName })).toBeNull();
+    await openWindow();
+    await close(detailsWindow()!);
+    expect(detailsWindow()).toBeNull();
     expect(boardLevel(settingsBoard())).toBe(level);
 
-    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
-    await user.click(onMap(false));
-    expect(screen.queryByRole("dialog", { name: detailsName })).toBeNull();
-    expect(boardLevel(settingsBoard())).toBe("closed");
-    await user.click(
-      within(notice()!).getByRole("button", { name: translate("route.detailsWindow.open", { details: detailsName }) }),
-    );
-    expect(onMap(true)).toHaveAttribute("aria-pressed", "true");
-    expect(within(detailsWindow()).getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
-    expect(notice()).toBeNull();
+    await openWindow();
+    await showOnMap();
+    expect(detailsWindow()).toBeNull();
+    const roads = within(roadsBoard()!);
+    expect(roads.getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
+    expect(roads.queryByRole("heading", { name: translate("route.settingsTabs.weights") })).toBeNull();
+    await waitFor(() => expect(painted()).toBe(true));
+    // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。その間、板は出たまま。
+    await user.click(roads.getByRole("button", { name: /^路面/ }));
+    const choose = (key: Parameters<typeof avoidanceLevelName>[0]) =>
+      user.click(roads.getByRole("radio", { name: avoidanceLevelName(key) }));
+    await choose("pass");
+    await waitFor(() => expect(painted()).toBe(false));
+    await choose("exclude");
+    await waitFor(() => expect(painted()).toBe(true));
 
-    // 窓の中で押し直すと、窓に残ったまま表示をやめる。
-    await user.click(onMap(true));
-    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
-    await user.click(onMap(false));
-    await user.click(within(notice()!).getByRole("button", { name: translate("common.close") }));
-    expect(notice()).toBeNull();
+    pullGripDown();
+    expect(boardLevel(roadsBoard()!)).toBe("closed");
+    expect(roads.queryByRole("button", { name: /^路面/ })).toBeNull();
+    expect(painted()).toBe(true);
     await user.click(grip());
-    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
-    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
+    expect(roads.getByRole("button", { name: /^路面/ })).toBeVisible();
 
-    // 地図に表示したまま「ルート生成」で候補の顔へ移ると、詳細設定を閉じ、札も地図の道の色も外す（候補の間は生成の設定を出さない）。
-    await user.click(onMap(false));
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await screen.findByRole("region", { name: translate("route.outcome.list") });
-    expect(notice()).toBeNull();
-    await user.click(within(outcomeBoard()).getByRole("button", { name: CHANGE_CONDITIONS }));
-    expect(notice()).toBeNull();
-    await user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
-    expect(onMap(false)).toHaveAttribute("aria-pressed", "false");
+    await user.click(
+      roads.getByRole("button", { name: translate("route.detailsWindow.back", { details: detailsName }) }),
+    );
+    expect(roadsBoard()).toBeNull();
+    expect(within(detailsWindow()!).getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
+    await waitFor(() => expect(painted()).toBe(false));
+
+    await showOnMap();
+    await close(roadsBoard()!);
+    expect(detailsWindow()).toBeNull();
+    expect(boardLevel(settingsBoard())).toBe(level);
+    await waitFor(() => expect(painted()).toBe(false));
+
+    // 地図の一覧で層を出し入れすると、一覧の設定を効かせるために色が外れるので、道路の行も閉じる。
+    await openWindow();
+    await showOnMap();
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: translate("map.overlay.listName") })).getByRole("checkbox", {
+        name: "路面",
+      }),
+    );
+    await user.keyboard("{Escape}");
+    expect(roadsBoard()).toBeNull();
+    expect(settingsBoard()).toBeInTheDocument();
   });
 
   it("スマホで板を開いている間は、地図の左下の全体図を出さず、閉じると出す", async () => {

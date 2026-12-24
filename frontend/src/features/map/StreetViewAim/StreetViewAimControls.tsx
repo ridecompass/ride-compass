@@ -45,7 +45,7 @@ export function StreetViewAimBar({ aim, onEnd }: { aim: StreetViewAim; onEnd: ()
   const tCommon = useTranslations("common");
   useEscapeToClose(true, onEnd);
   return (
-    <FloatBar label={t("bar")} lead="control">
+    <FloatBar label={t("bar")}>
       <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("bar") })}>{t("hint")}</InfoPopover>
       {/* 押す前に決まったリンクにする（押してから開くと、iPhone の Safari が新しい窓を止め、Android の Chrome がアプリを開かない）。
           帯に入らない狭い画面では、名前を折り返す。 */}
