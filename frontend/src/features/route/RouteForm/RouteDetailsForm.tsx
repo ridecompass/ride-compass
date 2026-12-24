@@ -1,9 +1,10 @@
 "use client";
 
-import type { Ref } from "react";
+import type { ComponentProps, Ref } from "react";
 
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel, { type OnMapToggle } from "@/features/route/RouteSettingsPanel/HardFilterPanel";
+import DetailsPicker from "@/features/route/RouteSettingsPanel/DetailsPicker";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import type { CostPreference, RoadAvoidanceOverride } from "@/types/route";
@@ -49,11 +50,17 @@ interface RouteDetailsFormProps {
   roadsHeadingRef: Ref<HTMLHeadingElement>;
 }
 
-/** 道路の避け方の行だけを、生成の条件につないで描く（スマホで、地図の避け方の色を見ながら選ぶ間）。 */
-export function RoadAvoidanceRows({ conditions }: Pick<RouteDetailsFormProps, "conditions">) {
+/** スマホの詳細設定の中身を、生成の条件につないで描く。 */
+export function MobileDetailsForm({
+  conditions,
+  ...tabs
+}: Pick<RouteDetailsFormProps, "conditions"> &
+  Pick<ComponentProps<typeof DetailsPicker>, "tab" | "onTabChange" | "activeTabRef">) {
   return (
-    <HardFilterPanel
-      rowsOnly
+    <DetailsPicker
+      {...tabs}
+      costPreference={conditions.costPreference}
+      onCostPreferenceChange={conditions.setCostPreference}
       avoidance={useClientConfig().roadClasses.avoidance}
       roadAvoidance={conditions.roadAvoidance}
       onRoadAvoidanceChange={conditions.setRoadAvoidance}
@@ -61,7 +68,7 @@ export function RoadAvoidanceRows({ conditions }: Pick<RouteDetailsFormProps, "c
   );
 }
 
-/** 詳細設定の中身を、生成の条件につないで描く。 */
+/** PC の詳細設定の中身を、生成の条件につないで描く。 */
 export default function RouteDetailsForm({ conditions, roadsOnMap, roadsHeadingRef }: RouteDetailsFormProps) {
   return (
     <DetailsGroups

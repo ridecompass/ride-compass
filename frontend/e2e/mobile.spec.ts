@@ -8,14 +8,12 @@ import {
   openMobileApp,
   openMobileSheet,
   openMobileDetails,
-  controlsOutside,
   routeGenerateResponseFixture,
   setDistance,
   answerPlaceSearch,
   choosePlace,
   OJI_CANDIDATE,
 } from "./fixtures";
-import { WIDTHS } from "./states";
 
 // モバイル（390px）で、要素が幅に収まり押せること（パターン4 観点1）。要素は画面外へ
 // 出てもアクセシビリティツリーに残るため、役割・名前では捕まらない。幅と座標を実測する。
@@ -143,24 +141,12 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-// 地図の避け方の色を見ながら道路の避け方を選ぶ板の頭の行は、いちばん狭い幅でも1段で、操作が板の箱に収まること
-// （実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る板を辿らない）。
-test("モバイル: いちばん狭い幅でも、避け方の色を見ながら選ぶ板の頭の行が1段に収まる", async ({ page }) => {
+// 開いた吹き出しのボタンは板の顔が替わると隠れるので、閉じた吹き出しがフォーカスを戻せない。隠れた部品がフォーカスを受けないことは、
+// 単体テストでは見えない。
+test("モバイル: プリセットの一覧から詳細設定を開くと、開いたタブへフォーカスが移る", async ({ page }) => {
   await openMobileApp(page);
-  await page.setViewportSize(WIDTHS.mobile);
-  const details = await openMobileDetails(page);
-  await details.getByRole("button", { name: translate("route.hardFilter.showOnMap"), exact: true }).click();
-  await expect(details).toBeHidden();
-
-  const board = page.getByRole("region", { name: translate("route.hardFilter.showOnMap") });
-  expect(await controlsOutside(board)).toEqual([]);
-  const back = (await board
-    .getByRole("button", {
-      name: translate("route.detailsWindow.back", { details: translate("route.routeForm.details") }),
-    })
-    .boundingBox())!;
-  const close = (await board.getByRole("button", { name: translate("common.close") }).boundingBox())!;
-  expect(close.y).toBeLessThan(back.y + back.height);
+  const board = await openMobileDetails(page);
+  await expect(board.getByRole("tab", { selected: true })).toBeFocused();
 });
 
 // 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは

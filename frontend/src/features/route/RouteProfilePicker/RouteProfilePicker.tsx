@@ -3,8 +3,9 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ValueTile } from "@/components/ValueChip/ValueChip";
 import { Button } from "@/components/ui/Button/Button";
-import { DisclosureMark } from "@/components/ui/icons/marks";
+import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { RadioMark, ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
@@ -33,33 +34,20 @@ export type ProfileConditions = Pick<
   "costPreference" | "setCostPreference" | "roadAvoidance" | "setRoadAvoidance"
 >;
 
-/** 負荷と道路の今の設定が、標準からいくつ変わっているか（配るプリセットの有無に依らない）。 */
-export function useStandardChanges(conditions: ProfileConditions) {
-  const rows = useClientConfig().roadClasses.avoidance.rows;
-  const axisIds = useCostAxisCatalog().axes.map((axis) => axis.axisId);
-  const current: ProfileSettings = {
-    cost_preference: conditions.costPreference,
-    road_avoidance: conditions.roadAvoidance,
-  };
-  return profileDifferenceCount(current, STANDARD_PROFILE_SETTINGS, axisIds, rows);
-}
-
 /**
  * 今の設定がどのプリセットか。選んだひな形を別に覚えず、今の設定と一致するもの（標準を先に見る）から導き、どれとも違えば
- * カスタムにする。配るひな形が無ければ null（選び手を出さない）。
+ * カスタムにする。
  */
 function useProfileChoice(conditions: ProfileConditions) {
   const t = useTranslations("route");
   const profiles = useClientConfigSelect(selectRouteProfiles).data ?? NO_PROFILES;
   const rows = useClientConfig().roadClasses.avoidance.rows;
   const axisIds = useCostAxisCatalog().axes.map((axis) => axis.axisId);
-  const standardChanges = useStandardChanges(conditions);
-  if (profiles.length === 0) return null;
-
   const current: ProfileSettings = {
     cost_preference: conditions.costPreference,
     road_avoidance: conditions.roadAvoidance,
   };
+  const standardChanges = profileDifferenceCount(current, STANDARD_PROFILE_SETTINGS, axisIds, rows);
   const matched =
     standardChanges === 0
       ? undefined
@@ -98,24 +86,39 @@ function ProfileRow({ value, name, description }: { value: string; name: string;
 }
 
 /**
- * 「プリセット {名前} ▾」。押すと負荷と道路のプリセットの一覧（標準・配るひな形・今の設定がどれとも違えば押された形のカスタム）を開き、
- * 選ぶと負荷と道路をまとめて入れ替えて閉じる（形は候補数の選び手`features/route/GenerateRouteActions/RouteCountPicker.tsx: RouteCountPicker`にそろえる）。
+ * 帯の「プリセット」の区画。押すと負荷と道路のプリセットの一覧（標準・配るひな形・今の設定がどれとも違えば押された形のカスタム）を開き、
+ * 選ぶと負荷と道路をまとめて入れ替えて閉じる。ほとんどの人は選ぶだけで済むので、1つずつ決める詳細設定への口は一覧の末に控えめに置く。
  */
-export default function RouteProfilePicker({ conditions }: { conditions: ProfileConditions }) {
+export default function RouteProfilePicker({
+  conditions,
+  onOpenDetails,
+}: {
+  conditions: ProfileConditions;
+  onOpenDetails: () => void;
+}) {
   const t = useTranslations("route");
   const choice = useProfileChoice(conditions);
   const [open, setOpen] = useState(false);
-  if (choice === null) return null;
   const label = t("profilePicker.value", { name: choice.name });
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" usage={t("profilePicker.buttonUsage")}>
-          {label}
-          <DisclosureMark className="text-muted" />
-        </Button>
+        <ValueTile
+          className="shrink"
+          caption={t("profilePicker.caption")}
+          value={
+            // 字より高い印で区画が高くならないよう、字の高さに固定する。
+            <span className="inline-flex h-[1em] min-w-0 items-center gap-0.5">
+              {/* 省くための切り取りで字の上下が欠けないよう、行の高さを変えずに内の余白を足す。 */}
+              <span className="-my-1 min-w-0 truncate py-1">{choice.name}</span>
+              <DisclosureMark />
+            </span>
+          }
+          aria-label={label}
+          usage={t("profilePicker.buttonUsage")}
+        />
       </PopoverTrigger>
-      <PopoverContent scroll className="w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5" side="bottom" align="start">
+      <PopoverContent scroll className="w-[min(24rem,calc(100vw-1.5rem))] px-3 py-2.5" side="top" align="end">
         {/* 一覧の読み上げの名前は、開いたボタンの語にする。 */}
         <ToggleGroup
           variant="radioList"
@@ -130,7 +133,7 @@ export default function RouteProfilePicker({ conditions }: { conditions: Profile
           <ProfileRow
             value={STANDARD_VALUE}
             name={t("settings.standard")}
-            description={t("profilePicker.standardUsage")}
+            description={t("profilePicker.standardHint")}
           />
           {choice.profiles.map((profile) => (
             <ProfileRow
@@ -147,6 +150,21 @@ export default function RouteProfilePicker({ conditions }: { conditions: Profile
             />
           )}
         </ToggleGroup>
+        <div className="mt-1 border-t border-border pt-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-between text-muted"
+            usage={t("profilePicker.detailsUsage")}
+            onClick={() => {
+              setOpen(false);
+              onOpenDetails();
+            }}
+          >
+            {t("profilePicker.openDetails", { details: t("routeForm.details") })}
+            <ForwardMark />
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );

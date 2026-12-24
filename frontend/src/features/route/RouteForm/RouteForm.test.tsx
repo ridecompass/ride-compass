@@ -110,17 +110,3 @@ describe("RouteForm 距離の目標", () => {
     expect(setDistanceInput).not.toHaveBeenCalled();
   });
 });
-
-describe("RouteForm 詳細設定の区画", () => {
-  it.each([
-    ["標準のままなら「標準」", 1, "route.settings.standard"],
-    ["プリセットが配られていなくても、標準から変えれば「変更あり」", 1.5, "route.routeForm.detailsChanged"],
-  ] as const)("%s と値を出す", async (_case, strength, valueKey) => {
-    renderForm({ costPreference: { strength, multipliers: {}, disabled_axes: [] } });
-    expect(
-      await screen.findByRole("button", {
-        name: translate("route.routeForm.detailsNamedValue", { value: translate(valueKey) }),
-      }),
-    ).toBeVisible();
-  });
-});

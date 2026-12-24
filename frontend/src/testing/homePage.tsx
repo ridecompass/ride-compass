@@ -339,12 +339,17 @@ export async function clearAll(user: User, scope: HTMLElement = document.body) {
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }
 
-/** 条件の帯の「詳細設定」の区画（読み上げの名前は値まで含むので、頭で当てる）。 */
-export const DETAILS_TILE_NAME = new RegExp(`^${translate("route.routeForm.details")} `);
-
-/** 「詳細設定」の区画を押して、詳細設定（PC は2枚目の板、スマホは窓）を開く。 */
+/** 条件の帯の「プリセット」の一覧の末から、詳細設定（PC は2枚目の板、スマホは地図の下の板の顔）を開く。 */
 export async function openDetails(user: User) {
-  await user.click(screen.getByRole("button", { name: DETAILS_TILE_NAME }));
+  // 区画の読み上げの名前は今のプリセットの名前まで含むので、頭で当てる。
+  await user.click(
+    screen.getByRole("button", { name: new RegExp(`^${translate("route.profilePicker.value", { name: "" })}`) }),
+  );
+  await user.click(
+    screen.getByRole("button", {
+      name: translate("route.profilePicker.openDetails", { details: translate("route.routeForm.details") }),
+    }),
+  );
 }
 
 /** 2枚目の板の「条件へ戻る」を押す（PC）。 */

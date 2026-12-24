@@ -42,7 +42,6 @@ interface RouteProfilesPanelProps {
  * 全体はbackendが断り、その文をここに出す。 */
 export default function RouteProfilesPanel({ standard, renderSettingsEditor }: RouteProfilesPanelProps) {
   const t = useTranslations("admin");
-  const tRouteForm = useTranslations("route.routeForm");
   const client = getQueryClient();
   const query = useQuery({ queryKey: ROUTE_PROFILES_QUERY_KEY, queryFn: getRouteProfiles }, client);
   const saved = query.data ?? null;
@@ -83,7 +82,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         <span className="flex items-center gap-1">
           <h2 className={textVariants({ variant: "heading" })}>{t("tabs.routeProfiles")}</h2>
           <InfoPopover triggerAriaLabel={t("infoLabel", { name: t("tabs.routeProfiles") })}>
-            <p>{t("routeProfiles.info", { details: tRouteForm("details") })}</p>
+            <p>{t("routeProfiles.info")}</p>
           </InfoPopover>
         </span>
         {saved && (
