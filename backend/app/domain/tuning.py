@@ -444,14 +444,20 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "上げるほど費用の高い候補が並ぶ。1以上。",
     ),
     TuningParameter(
+        "search.same_place_m",
+        "同じ所を走るとみなす幅", "m", TuningEffect.IMMEDIATE,
+        "候補どうしの重なりと、1本の中で同じ所を2回走る長さを、この幅より近い道は同じ所として数える。広げるほど並んだ道や川の両岸を"
+        "同じ所とみなし、似た候補が減る。0より大きい。",
+    ),
+    TuningParameter(
         "search.loop_max_overlap_ratio",
         "候補どうしの重なりの上限", "", TuningEffect.IMMEDIATE,
-        "アプリが道を選ぶ部分が、採用済みの候補と進む向きによらず距離の割合でこれより重なる候補は出さない。0より大きく1以下。",
+        "アプリが道を選ぶ部分が、採用済みの候補と進む向きによらず距離の割合でこれより同じ所を走る候補は出さない。0より大きく1以下。",
     ),
     TuningParameter(
         "search.retrace_max_ratio",
-        "同じ道を2回走る長さの上限の割合", "", TuningEffect.IMMEDIATE,
-        "アプリが道を選ぶ部分で、同じ道（逆向きを含む）を2度目以降に走る長さが、基準の長さのこの割合を超える候補は出さない。" + _SEARCH_BASE_LENGTH,
+        "同じ所を2回走る長さの上限の割合", "", TuningEffect.IMMEDIATE,
+        "アプリが道を選ぶ部分で、一度離れてから同じ所へ戻って走る長さ（逆向きを含む）が、基準の長さのこの割合を超える候補は出さない。" + _SEARCH_BASE_LENGTH,
     ),
     TuningParameter(
         "search.detour_window_ratio",

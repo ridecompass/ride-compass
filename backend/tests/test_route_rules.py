@@ -11,16 +11,18 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude
 from app.domain.route_joining import FirstRelayCheck
 from app.domain.route_rules import DetourCheck, LegWeights, Piece, RoadUse, RouteRules
 from app.domain.routing import Entries, PathSearch, RelayTree, Transitions, build_tree
 from tests.random_road_world import RandomWorld, path_cost, plain_costs, random_world, turn_cost
 
 SEEDS = st.integers(0, 2**32 - 1)
+ORIGIN = LatLonPoint(35.76, 139.74)
 
 
 def _rules(window_m: float) -> RouteRules:
-    return RouteRules(detour_window_m=window_m, detour_max_ratio=0.15, retrace_max_m=0.0, max_overlap_ratio=1.0, join_m=1.0)
+    return RouteRules(detour_window_m=window_m, detour_max_ratio=0.15, same_place_m=1.0, retrace_max_m=0.0, max_overlap_ratio=1.0, join_m=1.0)
 
 
 def _entries_after(world: RandomWorld, path: list[int], start: int, transitions: Transitions) -> Entries:
@@ -116,12 +118,32 @@ def test_the_early_check_at_the_first_relay_drops_only_detours(seed, window_m):
             assert _holds_detour(world, whole, (Piece(0, len(whole), False),), rules)
 
 
-def test_the_length_ridden_twice_and_the_shared_length_ignore_the_direction():
-    """道0と1、道2と3は同じ道の両向き。0→2→3→1は、100mと50mの道を行って戻る。"""
-    reverse, length_m = np.array([1, 0, 3, 2, -1]), np.array([100.0, 100.0, 50.0, 50.0, 30.0])
-    there_and_back = RoadUse.of(np.array([0, 2, 3, 1]), reverse, length_m)
-    other = RoadUse.of(np.array([1, 4]), reverse, length_m)
+def _use(east_north_m: list[tuple[float, float]]) -> RoadUse:
+    """平面での位置（m）の列を通る道の、100m以内を同じ所とみなす数え。"""
+    east, north = np.array(east_north_m, dtype=float).T
+    return RoadUse.of(ORIGIN.latitude + north / 1000 / KM_PER_DEGREE_LATITUDE,
+                      ORIGIN.longitude + east / 1000 / km_per_degree_longitude(ORIGIN.latitude), ORIGIN, 100.0)
 
-    assert (there_and_back.total_m, there_and_back.repeated_m) == (300.0, 150.0)
-    assert there_and_back.overlap_ratio(other) == pytest.approx(200.0 / 300.0)
-    assert other.overlap_ratio(there_and_back) == pytest.approx(100.0 / 130.0)
+
+@pytest.mark.parametrize("apart_m, shared", [(0.0, 1.0), (60.0, 1.0), (400.0, 0.0)])
+def test_roads_side_by_side_are_the_same_place_and_the_far_bank_of_a_river_is_not(apart_m, shared):
+    """`other`は`road`の隣を逆向きに走ってから、北へ離れる。"""
+    road = _use([(0, 0), (4000, 0)])
+    other = _use([(4000, apart_m), (0, apart_m), (0, 12_000)])
+
+    assert road.overlap_ratio(other) == pytest.approx(shared, abs=0.03)
+    assert other.overlap_ratio(road) == pytest.approx(shared * 4000 / (16_000 - apart_m), abs=0.03)
+
+
+@pytest.mark.parametrize("path, repeated_m", [
+    ([(0, 0), (3000, 0), (3000, 3000), (0, 3000)], 0.0),
+    # 60m隣の道を戻る。
+    ([(0, 0), (3000, 0), (3000, 60), (0, 60)], 3000.0),
+    # 川の向こう岸を戻る。
+    ([(0, 0), (3000, 0), (3000, 400), (0, 400)], 0.0),
+    # 途中で800mの枝を行って戻る。
+    ([(0, 0), (3000, 0), (3000, 800), (3000, 0), (6000, 0)], 800.0),
+], ids=["回る", "隣の道を戻る", "向こう岸を戻る", "枝を行って戻る"])
+def test_the_length_ridden_twice_is_counted_by_place(path, repeated_m):
+    # 折り返す所では、離れて戻ったと数え始めるまでの分だけ短く出る。
+    assert _use(path).repeated_m == pytest.approx(repeated_m, abs=250)

@@ -86,6 +86,7 @@ _UNUSABLE = [
     ("search.detour_window_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
     ("search.detour_max_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
     ("search.retrace_max_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
+    ("search.same_place_m", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
     ("search.loop_max_overlap_ratio", 1.5, lambda: RouteRules.of(20_000.0, current_tuning())),
     ("search.relay_join_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
     ("search.two_relay_first_separation_ratio", 0.0,

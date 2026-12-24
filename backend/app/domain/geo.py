@@ -72,6 +72,12 @@ def km_per_degree_longitude(latitude: float) -> float:
     return KM_PER_DEGREE_LATITUDE * max(math.cos(math.radians(latitude)), 1e-6)
 
 
+def plane_m(latitudes: np.ndarray, longitudes: np.ndarray, origin: LatLon) -> tuple[np.ndarray, np.ndarray]:
+    """`origin`を原点にした平面での東・北の位置（m）。`origin`のまわり数十kmの目安用途。比べる点どうしは同じ`origin`で測る。"""
+    return ((longitudes - origin.longitude) * km_per_degree_longitude(origin.latitude) * 1000,
+            (latitudes - origin.latitude) * KM_PER_DEGREE_LATITUDE * 1000)
+
+
 #: `degrees_covering_m`の箱が距離の判定を覆う緯度の上限（度）。これより極に近い所では箱が距離より狭くなり、
 #: 前置フィルタが黙って取りこぼす。
 COVERED_LATITUDE_LIMIT = 60.0
