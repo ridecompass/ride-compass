@@ -117,9 +117,11 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "自転車が通れない道と、走れる向き・曲がれる向きです。時間を決めた規制は、出発時刻のものを出します。"
+        "自転車が通れない道と、走れる向き・曲がれる向きです"
       ],
-      "panelHint": null,
+      "panelHint": [
+        "・時間を決めた規制は、出発時刻のものを出します。"
+      ],
       "hideMissingRows": false,
       "segmentSeries": null
     },
@@ -244,8 +246,8 @@ export const mapDisplay = {
         "交通事故の起きた場所です",
         {
           "name": "accidentYears",
-          "before": "[",
-          "after": "]"
+          "before": "（",
+          "after": "）"
         }
       ],
       "panelHint": [

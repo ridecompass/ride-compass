@@ -279,7 +279,7 @@ LayerTextSlotName = Literal["accidentYears"]
 
 
 class LayerTextSlot(NamedTuple):
-    """説明の文の差し込み口。値が空なら、前後の文（`before`・`after`）ごと出さない——収録年が届く前に空の[]を出さない。"""
+    """説明の文の差し込み口。値が空なら、前後の文（`before`・`after`）ごと出さない——収録年が届く前に空の（）を出さない。"""
 
     name: LayerTextSlotName
     before: str = ""
@@ -377,7 +377,8 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "roadCondition",
         initially_shown=True,
         label=BICYCLE_RESTRICTION_LABEL,
-        description=("自転車が通れない道と、走れる向き・曲がれる向きです。時間を決めた規制は、出発時刻のものを出します。",),
+        description=("自転車が通れない道と、走れる向き・曲がれる向きです",),
+        panel_hint=("・時間を決めた規制は、出発時刻のものを出します。",),
     ),
     # 警察の交通規制情報は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
@@ -433,7 +434,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "accident_point",
         "trafficSafety",
         initially_shown=False,
-        description=("交通事故の起きた場所です", LayerTextSlot("accidentYears", "[", "]")),
+        description=("交通事故の起きた場所です", LayerTextSlot("accidentYears", "（", "）")),
         panel_hint=(f"・{_size_text('accident_point')}",),
     ),
     "precipitationNowcast": MapLayerSpec(
