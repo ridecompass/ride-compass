@@ -31,12 +31,12 @@
     {
       "value": 1.5,
       "label": "強め",
-      "color": "#c2410c"
+      "color": "#f97316"
     },
     {
       "value": 2.0,
       "label": "とても強め",
-      "color": "#c2410c"
+      "color": "#f97316"
     }
   ],
   "cost_multiplier_levels": [
@@ -53,7 +53,7 @@
     {
       "value": 2.0,
       "label": "重く見る",
-      "color": "#c2410c"
+      "color": "#f97316"
     }
   ],
   "disabled_label": "含めない",

@@ -188,8 +188,8 @@ export default function BottomSheet({
             size="bare"
             className={cn(
               "relative w-full cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']",
-              // 右の切り替えの帯を、板の上の縁に付けずに収める。
-              gripEnd ? "h-8" : "h-7",
+              // 操作を載せる行は、指で押せる高さにする。
+              gripStart || gripEnd ? "h-11" : "h-7",
             )}
             aria-label={t("bottomSheet.handle")}
             aria-expanded={level === "open"}
@@ -200,7 +200,7 @@ export default function BottomSheet({
             onClick={handleClick}
           />
           {gripStart && <div className="absolute inset-y-0 left-4 flex items-center">{gripStart}</div>}
-          {gripEnd && <div className="absolute right-4 bottom-0 flex">{gripEnd}</div>}
+          {gripEnd && <div className="absolute inset-y-0 right-4 flex items-center">{gripEnd}</div>}
         </div>
         {header !== null && (
           <div

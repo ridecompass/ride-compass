@@ -183,6 +183,17 @@ test("モバイル: 詳細設定の負荷の列は名前の長さによらず同
   expect(Math.max(...axes)).toBeLessThan(1);
 });
 
+// 観点1（収まる）: 詳細設定の板は、2つのタブで同じ高さにし、切り替えてもタブの位置が動かない（中身の量は道のほうが多い）。
+test("モバイル: 詳細設定のタブを切り替えても、板の高さとタブの位置が変わらない", async ({ page }) => {
+  await openMobileApp(page);
+  const board = await openMobileDetails(page);
+  const boxes = () => Promise.all([board.boundingBox(), board.getByRole("tablist").boundingBox()]);
+  const before = await boxes();
+  await board.getByRole("tab", { selected: false }).click();
+  await expect(board.getByRole("radiogroup")).toHaveCount(0);
+  expect(await boxes()).toEqual(before);
+});
+
 // 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは
 // 字の実寸で決まり、画面の全状態の走査はデバッグモードへ切り替えず、切る（`overflow: hidden`）見出しも見ない。
 test("モバイル: いちばん狭い幅でも、デバッグログの板の見出しが切れず、見出しの行の操作が板に収まる", async ({
