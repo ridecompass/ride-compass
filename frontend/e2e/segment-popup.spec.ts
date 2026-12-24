@@ -252,7 +252,7 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
       ],
       avoidance: {
         levels: AVOIDANCE_LEVELS,
-        sections: [{ key: "highway", label: "道路の種類" }],
+        sections: [{ key: "highway", label: "道路の種類", short_label: null }],
         rows: [avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" })],
       },
     }),

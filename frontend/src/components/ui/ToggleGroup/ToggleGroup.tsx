@@ -20,6 +20,8 @@ const groupVariants = cva("inline-flex", {
       chips: "w-full flex-wrap gap-1",
       /** 縦に並ぶ行から1つ選ぶ（行の頭に`RadioMark`を置く）。 */
       radioList: "w-full flex-col",
+      /** 並べ方も項目の見た目も、呼ぶ側が決める（段の行・積んだ分銅）。 */
+      bare: "",
       /** 1本の目盛りの上の点から選ぶ（並びに大小の向きがある段）。目盛りの線を項目の後ろに引き、項目の中身は呼ぶ側が描く。 */
       scale:
         "relative items-center before:absolute before:inset-x-3 before:top-1/2 before:h-px before:-translate-y-1/2 before:bg-muted",
@@ -37,6 +39,7 @@ const itemVariants = cva(cn(pressable, "border-0 disabled:opacity-50"), {
         "text-hint min-h-7 shrink justify-center bg-transparent px-2.5 text-center font-semibold whitespace-normal text-foreground data-[state=on]:bg-accent data-[state=on]:text-white",
       chips:
         "min-h-9 gap-1 whitespace-nowrap rounded-sm border border-border bg-transparent px-3 text-inherit hover:bg-surface-hover data-[state=on]:border-accent data-[state=on]:bg-accent-soft data-[state=on]:font-bold",
+      bare: "justify-center bg-transparent p-0 hover:bg-surface-hover [&_svg]:size-auto",
       scale: "relative justify-center bg-transparent p-0 [&_svg]:size-auto",
       radioList:
         "group min-h-9 justify-start gap-1.5 bg-transparent px-1 py-1 text-left whitespace-normal hover:bg-surface-hover data-[state=on]:bg-accent-bg data-[state=on]:font-bold",

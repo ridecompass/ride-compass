@@ -822,6 +822,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
         };
         /** AvoidanceStretch */
         AvoidanceStretch: {
@@ -1816,6 +1818,8 @@ export interface components {
         RoadClassification: {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Is Published */

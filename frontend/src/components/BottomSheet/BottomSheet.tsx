@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
+import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
 /** 板の止まる段。閉じるは見出しの行と主役の1行、開くはその続きまでを見せる。段ごとに何を出すかは中身が決め、
@@ -20,6 +21,8 @@ interface BottomSheetProps {
   title: string;
   level: SheetLevel;
   onLevelChange: (level: SheetLevel) => void;
+  /** つまみの行の左の端に重ねる操作（閉じた段でも押せる）。見出しの行を持たない顔が、高さを増やさずに出口を置く。 */
+  gripStart?: React.ReactNode;
   /** つまみの下の見出しの行に置くもの（無ければ見出しの行を出さない）。 */
   header: React.ReactNode | null;
   children: React.ReactNode;
@@ -56,11 +59,11 @@ export function SheetOpenContent({ children }: { children: React.ReactNode }) {
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
 
 /**
- * モバイルの地図の下に置く板。閉じる・開くの2段で止まり、閉じても見出しの行と主役の1行は残す（地図だけにしても、開き直す口と
- * 主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
+ * モバイルの地図の下に置く板。閉じる・開くの2段で止まり、閉じてもつまみと見出しの行と主役の1行は残す（地図だけにしても、
+ * 開き直す口と主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
  * その向きの段へ動き、つまみを押すと閉じると開くを切り替える。
  */
-export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
+export default function BottomSheet({ title, level, onLevelChange, gripStart, header, children }: BottomSheetProps) {
   const t = useTranslations("common");
   const mapOverlayEdge = useMapOverlayEdge();
   const titleId = useId();
@@ -165,21 +168,24 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
       <h2 id={titleId} className="sr-only">
         {title}
       </h2>
-      {/* つまみの帯は見た目を細く（24px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
+      {/* つまみの帯は見た目を細く（28px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
           押す所に重なる）。 */}
-      <Button
-        usage={t("bottomSheet.handleUsage")}
-        variant="ghost"
-        size="bare"
-        className="relative h-6 min-h-6 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
-        aria-label={t("bottomSheet.handle")}
-        aria-expanded={level === "open"}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onClick={handleClick}
-      />
+      <div className="relative flex-shrink-0">
+        <Button
+          usage={t("bottomSheet.handleUsage")}
+          variant="ghost"
+          size="bare"
+          className="relative h-7 w-full cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
+          aria-label={t("bottomSheet.handle")}
+          aria-expanded={level === "open"}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onClick={handleClick}
+        />
+        {gripStart && <div className="absolute inset-y-0 left-4 flex items-center">{gripStart}</div>}
+      </div>
       {header !== null && (
         <div
           className="flex flex-shrink-0 touch-pan-x flex-col gap-1 border-b border-border px-4 pb-1"
@@ -190,7 +196,12 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
         </div>
       )}
       {/* 閉じた段で中身を全部隠す顔では、見出しの行の下に余白だけを残さない。 */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3 not-has-[>:not([hidden])]:hidden">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pb-3 not-has-[>:not([hidden])]:hidden",
+          header !== null && "pt-2",
+        )}
+      >
         <SheetContext value={sheet}>{children}</SheetContext>
       </div>
     </section>

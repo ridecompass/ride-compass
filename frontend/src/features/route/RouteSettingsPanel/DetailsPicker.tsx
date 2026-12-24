@@ -3,12 +3,13 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useState } from "react";
 
-import { Badge } from "@/components/ui/Badge/Badge";
+import { Button } from "@/components/ui/Button/Button";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
-import { WeightsIcon } from "@/components/ui/icons/icons";
+import { WeightIcon } from "@/components/ui/icons/icons";
 import { BanIcon } from "@/components/ui/icons/lucideIcons";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -29,24 +30,6 @@ import { AXIS_SCALE, AxesUnusedNote, CostCatalogNotice, STRENGTH_SCALE } from ".
 /** 負荷のタブ。ほかの値は道路の見出しで、配られた見出しに無ければ最初の見出しを開く。 */
 export const BURDEN_TAB = "burden";
 
-/** 段を選ぶ項目（負荷の総合・負荷の種類・道の区分）。 */
-interface PickerItem {
-  key: string;
-  label: string;
-  /** 札に見せる短い名前。無ければ`label`を見せる。 */
-  shortLabel?: string | null;
-  description: string;
-  /** 段の並びの読み上げの名前。 */
-  scaleLabel: string;
-  levels: readonly ScaleLevel<string>[];
-  value: string;
-  onChange: (value: string) => void;
-  /** 段の印。負荷は0から増えるだけなので分銅の数、道路は好むと避けるで向きが逆なので段の色。 */
-  mark: "weights" | "color";
-  /** 標準から変えたか。 */
-  changed: boolean;
-}
-
 interface DetailsPickerProps {
   tab: string;
   onTabChange: (tab: string) => void;
@@ -59,67 +42,111 @@ interface DetailsPickerProps {
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
 }
 
+interface DetailsGroup {
+  key: string;
+  label: string;
+  shortLabel: string | null;
+  /** 標準から変えた項目の数。 */
+  changed: number;
+  body: ReactNode;
+}
+
 /**
- * スマホの詳細設定の中身。地図を広く残して色を見ながら決められるよう、行を縦に並べず、まとまりをタブ、項目を横に送る札、選んだ項目の段を
- * 印だけのボタンの1行にする。選べない道の行は出さない。
+ * スマホの詳細設定の中身。まとまりをタブにし、1つのタブで全部の項目と今の段を見渡して、その場で変える: 負荷は積んだ分銅の高さ、
+ * 道路は避け方の行に入っている道の名前。選べない道は出さない。
  */
-export default function DetailsPicker({ tab, onTabChange, activeTabRef, ...settings }: DetailsPickerProps) {
+export default function DetailsPicker({
+  tab,
+  onTabChange,
+  activeTabRef,
+  costPreference,
+  onCostPreferenceChange,
+  avoidance,
+  roadAvoidance,
+  onRoadAvoidanceChange,
+}: DetailsPickerProps) {
   const t = useTranslations("route");
-  const burdenItems = useBurdenItems(settings.costPreference, settings.onCostPreferenceChange);
-  const roadGroups = useRoadGroups(settings);
-  const groups = [
+  const burdens = useBurdens(costPreference, onCostPreferenceChange);
+  const groups: DetailsGroup[] = [
     {
       key: BURDEN_TAB,
       label: t("settingsTabs.weights"),
-      items: burdenItems,
-      notes: (
+      shortLabel: null,
+      changed: burdens.filter(({ changed }) => changed).length,
+      body: (
         <>
           <CostCatalogNotice />
-          <AxesUnusedNote costPreference={settings.costPreference} />
+          <AxesUnusedNote costPreference={costPreference} />
+          <BurdenStacks burdens={burdens} />
         </>
       ),
     },
-    ...roadGroups,
   ];
+  for (const { key, label, short_label: shortLabel, rows } of avoidanceSections(avoidance)) {
+    const selectable = rows.filter((row) => row.selectable);
+    if (selectable.length === 0) continue;
+    groups.push({
+      key,
+      label,
+      shortLabel,
+      changed: selectable.filter((row) => avoidanceLevelOf(row, roadAvoidance) !== row.default).length,
+      body: (
+        <RoadLevels
+          levels={avoidance.levels}
+          rows={selectable}
+          roadAvoidance={roadAvoidance}
+          onRoadAvoidanceChange={onRoadAvoidanceChange}
+        />
+      ),
+    });
+  }
   const active = (groups.find(({ key }) => key === tab) ?? groups[1] ?? groups[0]).key;
   return (
     <Tabs value={active} onValueChange={onTabChange}>
-      <TabsList className="[scrollbar-width:none]">
-        {groups.map(({ key, label, items }) => {
-          const changed = items.filter((item) => item.changed).length;
-          return (
-            <TabsTrigger
-              key={key}
-              ref={key === active ? activeTabRef : undefined}
-              value={key}
-              usage={t("detailsPicker.tabUsage")}
-              className="gap-1"
-            >
-              {label}
-              {changed > 0 && (
-                <>
-                  <Badge variant="count" aria-hidden="true">
-                    {changed}
-                  </Badge>
-                  <span className="sr-only">{t("hardFilter.changed", { count: String(changed) })}</span>
-                </>
-              )}
-            </TabsTrigger>
-          );
-        })}
+      <TabsList className="grid auto-cols-fr grid-flow-col gap-0">
+        {groups.map(({ key, label, shortLabel, changed }) => (
+          <TabsTrigger
+            key={key}
+            ref={key === active ? activeTabRef : undefined}
+            value={key}
+            usage={t("detailsPicker.tabUsage")}
+            className="relative min-h-7.5 justify-center px-0"
+          >
+            <ShortLabel label={label} short={shortLabel} />
+            {changed > 0 && (
+              <>
+                <Dot tone="warning" className="absolute top-1 right-1 size-1.5" aria-hidden="true" />
+                <span className="sr-only">{t("hardFilter.changed", { count: String(changed) })}</span>
+              </>
+            )}
+          </TabsTrigger>
+        ))}
       </TabsList>
-      {groups.map(({ key, label, items, notes }) => (
-        <TabsContent key={key} value={key} className="flex flex-col gap-2 pt-2">
-          {notes}
-          {items.length > 0 && <ItemPicker label={label} items={items} />}
+      {groups.map(({ key, body }) => (
+        <TabsContent key={key} value={key} className="flex flex-col gap-2 pt-1.5">
+          {body}
         </TabsContent>
       ))}
     </Tabs>
   );
 }
 
-/** 負荷の総合と、費用の軸ごとの項目（一覧が届くまで無い）。 */
-function useBurdenItems(costPreference: CostPreference, onChange: (next: CostPreference) => void): PickerItem[] {
+/** 重く見る度合いを決める負荷1つ。 */
+interface Burden {
+  key: string;
+  label: string;
+  description: string;
+  /** 段の並びの読み上げの名前。 */
+  scaleLabel: string;
+  /** 数えない段を先頭に、軽い順。 */
+  levels: readonly ScaleLevel<string>[];
+  value: string;
+  onChange: (value: string) => void;
+  changed: boolean;
+}
+
+/** 負荷の総合と、費用の軸ごとの負荷（一覧が届くまで無い）。 */
+function useBurdens(costPreference: CostPreference, onChange: (next: CostPreference) => void): Burden[] {
   const t = useTranslations("route.settings");
   const catalog = useCostAxisCatalog();
   const total = catalog.lenses?.totalLens;
@@ -131,7 +158,6 @@ function useBurdenItems(costPreference: CostPreference, onChange: (next: CostPre
       description: t("totalGuide", { disabled: DISABLED_LABEL }),
       scaleLabel: t("totalScale", { total: total.label }),
       levels: STRENGTH_SCALE,
-      mark: "weights",
       value: String(costPreference.strength),
       onChange: (key) => onChange({ ...costPreference, strength: Number(key) }),
       changed: costPreference.strength !== STANDARD_COST_PREFERENCE.strength,
@@ -144,7 +170,6 @@ function useBurdenItems(costPreference: CostPreference, onChange: (next: CostPre
         description: axis.description,
         scaleLabel: t("axisScale", { axis: axis.label }),
         levels: AXIS_SCALE,
-        mark: "weights" as const,
         value: String(setting),
         onChange: (key: string) =>
           onChange(withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key))),
@@ -154,135 +179,139 @@ function useBurdenItems(costPreference: CostPreference, onChange: (next: CostPre
   ];
 }
 
-/** 道路の見出しごとの、選べる行の項目。 */
-function useRoadGroups({
-  avoidance,
-  roadAvoidance,
-  onRoadAvoidanceChange,
-}: Pick<DetailsPickerProps, "avoidance" | "roadAvoidance" | "onRoadAvoidanceChange">) {
-  const t = useTranslations("route.hardFilter");
-  const levels = avoidance.levels.map(({ key, name, color }) => ({ key, label: name, color }));
-  return avoidanceSections(avoidance)
-    .map(({ key, label, rows }) => ({
-      key,
-      label,
-      notes: null as ReactNode,
-      items: rows
-        .filter((row) => row.selectable)
-        .map((row): PickerItem => {
-          const level = avoidanceLevelOf(row, roadAvoidance);
-          return {
-            key: row.key,
-            label: row.label,
-            shortLabel: row.short_label,
-            description: row.description,
-            scaleLabel: t("scale", { label: row.label }),
-            levels,
-            mark: "color",
-            value: level,
-            onChange: (next) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: next as AvoidanceLevel }),
-            changed: level !== row.default,
-          };
-        }),
-    }))
-    .filter(({ items }) => items.length > 0);
-}
-
-function ItemPicker({ label, items }: { label: string; items: readonly PickerItem[] }) {
+/** 負荷ごとに分銅を積んだ列。底をそろえて並べ、列の高さで重く見る度合いを比べさせる。先頭の総合は全部に掛かるので線で分ける。 */
+function BurdenStacks({ burdens }: { burdens: readonly Burden[] }) {
   const t = useTranslations();
-  const [chosenKey, setChosenKey] = useState(items[0].key);
-  const item = items.find(({ key }) => key === chosenKey) ?? items[0];
   return (
-    <>
-      <div className="flex items-center gap-2">
-        <ToggleGroup
-          variant="chips"
-          // 上と右の余白は、札の角からはみ出す点の分（横へ送る並びは縦にはみ出した所も切る）。
-          className="-mt-1 min-w-0 flex-1 flex-nowrap overflow-x-auto pt-1 pr-1 [scrollbar-width:none]"
-          aria-label={label}
-          usage={t("route.detailsPicker.itemUsage")}
-          value={item.key}
-          onValueChange={setChosenKey}
-        >
-          {items.map((option) => (
-            <ToggleGroupItem
-              key={option.key}
-              value={option.key}
-              aria-label={option.changed ? t("route.detailsPicker.changedName", { name: option.label }) : option.label}
-              className="relative flex-none [&_svg]:size-auto"
+    <div className="flex items-end">
+      {burdens.map(({ key, label, description, scaleLabel, levels, value, onChange, changed }) => {
+        const at = levels.findIndex((level) => level.key === value);
+        return (
+          <div
+            key={key}
+            className="flex min-w-0 flex-auto flex-col items-center gap-0.5 not-first:pl-1 first:border-r first:border-border first:pr-1"
+          >
+            <ToggleGroup
+              variant="bare"
+              className="flex w-full flex-col"
+              aria-label={changed ? t("route.detailsPicker.changedName", { name: scaleLabel }) : scaleLabel}
+              usage={t("route.detailsPicker.weightUsage", { disabled: DISABLED_LABEL })}
+              value={value}
+              onValueChange={onChange}
             >
-              <LevelMark item={option} levelKey={option.value} place="chip" />
-              {option.shortLabel ?? option.label}
-              {option.changed && <Dot tone="warning" placement="corner" aria-hidden="true" />}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <InfoPopover triggerAriaLabel={t("common.infoOf", { name: item.label })}>
-          {/* 札の名前は略すことがあるので、元の名前から出す。 */}
-          <span className="block font-bold">{item.label}</span>
-          <GuideText text={item.description} />
-        </InfoPopover>
-      </div>
-      <div className="flex flex-col gap-1">
-        {/* 段の名前は、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で印の並びが読みにくい）。
-            ボタンより長い名前は、板の外へ出ないよう、並びの中央の側へ伸ばす。 */}
-        <div aria-hidden="true" className="text-caption grid auto-cols-fr grid-flow-col gap-1 font-bold">
-          {item.levels.map(({ key, label }, index) => (
-            <span
-              key={key}
-              className={cn("flex min-w-0 whitespace-nowrap", index >= item.levels.length / 2 && "flex-row-reverse")}
-            >
-              {key === item.value && <span className="mx-auto flex-none">{label}</span>}
+              {levels
+                .map((level, index) => {
+                  const on = level.off ? at === index : index <= at;
+                  return (
+                    <ToggleGroupItem
+                      key={level.key}
+                      value={level.key}
+                      aria-label={level.label}
+                      className={on ? "text-foreground" : "text-border-strong"}
+                    >
+                      {level.off ? <BanIcon size={14} /> : <WeightIcon filled={on} />}
+                    </ToggleGroupItem>
+                  );
+                })
+                // 重い段を上に置く（矢印キーの向きも見た目に合う）。
+                .reverse()}
+            </ToggleGroup>
+            <span className="relative inline-flex">
+              <InfoPopover
+                triggerAriaLabel={t("common.infoOf", { name: label })}
+                triggerClassName="text-caption text-foreground shrink whitespace-normal underline decoration-dotted underline-offset-2"
+                triggerContent={label}
+              >
+                <GuideText text={description} />
+              </InfoPopover>
+              {changed && <Dot tone="warning" placement="corner" className="-right-1.5 size-1.5" aria-hidden="true" />}
             </span>
-          ))}
-        </div>
-        <ToggleGroup
-          variant="chips"
-          className="grid auto-cols-fr grid-flow-col"
-          aria-label={item.scaleLabel}
-          usage={t("route.detailsPicker.levelUsage")}
-          value={item.value}
-          onValueChange={item.onChange}
-        >
-          {item.levels.map((level) => (
-            <ToggleGroupItem
-              key={level.key}
-              value={level.key}
-              aria-label={level.label}
-              className="min-w-0 justify-center px-0 [&_svg]:size-auto"
-            >
-              <LevelMark item={item} levelKey={level.key} place="button" />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-    </>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
-const LEVEL_MARK_PX = {
-  chip: { weights: 18, color: { width: 10, height: 10 } },
-  button: { weights: 26, color: { width: 24, height: 6 } },
-} as const;
-
-/** 項目の1つの段の印。札には今の段、段のボタンにはその段を、同じ印で出す。`svg`で描く（長押し・重ねたときの名前の吹き出しは、
- * アイコンだけの部品に出る）。 */
-function LevelMark({ item, levelKey, place }: { item: PickerItem; levelKey: string; place: "chip" | "button" }) {
-  const index = item.levels.findIndex(({ key }) => key === levelKey);
-  const level = item.levels[index];
-  const px = LEVEL_MARK_PX[place];
-  if (item.mark === "weights") {
-    return (
-      <span className={cn("inline-flex flex-none", level?.off && "text-muted")}>
-        {/* 負荷の段は、数えない段を先頭に、軽い順に並ぶ。 */}
-        {level?.off ? <BanIcon size={px.weights} /> : <WeightsIcon count={index} size={px.weights} />}
-      </span>
-    );
-  }
+/** 避け方の行に、その避け方にした道の名前を入れた表。道を選んで行を押すと、その行へ移る。 */
+function RoadLevels({
+  levels,
+  rows,
+  roadAvoidance,
+  onRoadAvoidanceChange,
+}: Pick<DetailsPickerProps, "roadAvoidance" | "onRoadAvoidanceChange"> & Pick<RoadAvoidanceView, "levels" | "rows">) {
+  const t = useTranslations();
+  const [chosenKey, setChosenKey] = useState(rows[0].key);
+  const chosen = rows.find(({ key }) => key === chosenKey) ?? rows[0];
   return (
-    <svg aria-hidden="true" className="flex-none" {...px.color}>
-      {/* 色を持たない段（通る）は目立たない色。 */}
-      <rect width="100%" height="100%" rx={px.color.height / 2} fill={level?.color ?? "var(--color-muted)"} />
-    </svg>
+    <ToggleGroup
+      variant="bare"
+      className="text-caption grid grid-cols-[max-content_1fr] overflow-hidden rounded-sm border border-border"
+      aria-label={t("route.hardFilter.scale", { label: chosen.label })}
+      usage={t("route.detailsPicker.levelUsage")}
+      value={avoidanceLevelOf(chosen, roadAvoidance)}
+      onValueChange={(next) => onRoadAvoidanceChange({ ...roadAvoidance, [chosen.key]: next as AvoidanceLevel })}
+    >
+      {levels.map((level) => (
+        <div
+          key={level.key}
+          className="relative col-span-2 grid grid-cols-subgrid items-start gap-x-2 border-border not-first:border-t"
+        >
+          {/* 行の全部を押せる所にし、道の名前だけをその上に重ねる。 */}
+          <ToggleGroupItem
+            value={level.key}
+            aria-label={level.name}
+            className="absolute inset-0 border-l-5 data-[state=on]:bg-accent-soft"
+            // 色を持たない段（通る）は目立たない色。
+            style={{ borderLeftColor: level.color ?? "var(--color-muted)" }}
+          />
+          <span aria-hidden="true" className="pointer-events-none relative pl-3 leading-6 font-bold whitespace-nowrap">
+            {level.name}
+          </span>
+          <span className="pointer-events-none relative flex min-w-0 flex-wrap">
+            {rows
+              .filter((row) => avoidanceLevelOf(row, roadAvoidance) === level.key)
+              .map((row) => {
+                const isChosen = row.key === chosen.key;
+                const isChanged = level.key !== row.default;
+                return (
+                  <span
+                    key={row.key}
+                    className={cn(
+                      "pointer-events-auto relative inline-flex items-center rounded-sm",
+                      isChosen && "bg-accent pr-1 font-bold text-white",
+                    )}
+                  >
+                    <Button
+                      variant="ghost"
+                      size="bare"
+                      aria-pressed={isChosen}
+                      aria-label={isChanged ? t("route.detailsPicker.changedName", { name: row.label }) : row.label}
+                      usage={t("route.detailsPicker.roadUsage")}
+                      className="px-1.25 font-[inherit] text-inherit hover:enabled:bg-transparent hover:enabled:text-inherit"
+                      onClick={() => setChosenKey(row.key)}
+                    >
+                      {row.short_label ?? row.label}
+                    </Button>
+                    {isChosen && (
+                      <InfoPopover
+                        triggerAriaLabel={t("common.infoOf", { name: row.label })}
+                        triggerClassName="text-inherit aria-expanded:text-inherit"
+                      >
+                        {/* 表の名前は略すことがあるので、元の名前から出す。 */}
+                        <span className="block font-bold">{row.label}</span>
+                        <GuideText text={row.description} />
+                      </InfoPopover>
+                    )}
+                    {isChanged && (
+                      <Dot tone="warning" placement="corner" className="top-0.5 right-0 size-1.5" aria-hidden="true" />
+                    )}
+                  </span>
+                );
+              })}
+          </span>
+        </div>
+      ))}
+    </ToggleGroup>
   );
 }

@@ -329,7 +329,7 @@ describe("スマホの板", () => {
     expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
-  it("詳細設定は地図の下の板の顔で開き、道路のタブを開いている間だけ、選ぶたびに変わる避け方の色で地図を塗る。板はつまみで閉じて開き直せ、「条件へ戻る」で条件の顔へ戻ると塗りも消え、開き直すと同じタブから始める", async () => {
+  it("詳細設定は地図の下の板の顔で開き、道路のタブを開いている間だけ、選ぶたびに変わる避け方の色で地図を塗る。板はつまみで閉じて開き直せ、閉じたままでも「条件へ戻る」で条件の顔へ戻れて塗りも消え、開き直すと同じタブから始める", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -342,7 +342,7 @@ describe("スマホの板", () => {
           ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" })],
           },
         }),
@@ -356,7 +356,6 @@ describe("スマホの板", () => {
     const painted = () => mapOnScreen().visibleLayerIds().includes(paintId);
 
     await openDetails(user);
-    expect(within(detailsBoard()!).getByRole("button", { name: translate("route.generate.name") })).toBeVisible();
     expect(painted()).toBe(false);
     await user.click(tab("路面"));
     await waitFor(() => expect(painted()).toBe(true));
@@ -376,6 +375,7 @@ describe("スマホの板", () => {
     await user.click(grip());
     expect(tab("路面")).toBeVisible();
 
+    pullGripDown();
     await backToConditions(user);
     expect(detailsBoard()).toBeNull();
     await waitFor(() => expect(painted()).toBe(false));
