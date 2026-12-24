@@ -21,7 +21,7 @@
 | `features/map/MapOverlayControls/LegendDetails.tsx` | ▾の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
 | `features/map/MapOverlayControls/AvoidanceLevelChecks.tsx` | 道路の色を避け方ごとにしている間の、避け方の段ごとのチェックと全部の段のチェックの並び。押した段の名前を短く出す（下記「道路の色」） |
 | `features/map/view/avoidanceLevelChecks.ts` | 段ごとのチェックの状態を、凡例で隠す鍵の保存先に覚えた塗らない段から読み（`features/map/view/avoidanceLevelChecks.ts: levelChecksOf`）、押したあとの塗らない段を返す（`features/map/view/avoidanceLevelChecks.ts: hiddenAfterLevelCheck`） |
-| `features/map/view/useRoadAvoidanceColoring.ts` | 道路の色を避け方ごとにするか（一覧の切り替えと詳細設定の道路の「避け方の色で表示」）と、している間に地図の道へ塗る避け方・層の表示・段ごとのチェック（下記「道路の色」） |
+| `features/map/view/useRoadAvoidanceColoring.ts` | 道路の色を避け方ごとにするか（一覧の切り替えと、詳細設定の道路の「避け方の色で表示」・スマホの道路のタブ）と、している間に地図の道へ塗る避け方・層の表示・段ごとのチェック（下記「道路の色」） |
 | `features/map/MapOverlayControls/ItemChooser.tsx`・`useOverlayGroupChoices.ts` | 群ごとに一覧へ並べる項目を選ぶ一覧と、群のたたみ・外した項目の保存（下記「最上位グルーピング」の保存の鍵） |
 | `features/map/scene/legends.ts` | 上の宣言から凡例の行を作る（色と分類の正本はグループにしかない）。災害チップの要素ごとの表示切替の行も、源泉の要素の宣言（backend `domain/weather_elements.py: WEATHER_ELEMENTS`の`features/map/scene/legends.ts: label`、色見本は塗る段`level_scale`）から作る |
 | `lib/mapDisplay/legendFilter.ts` | 凡例の行の型（`lib/mapDisplay/legendFilter.ts: LegendEntry`）と、凡例で隠した行を落とす絞り込み式の組み立て（ルート線のモードが使う） |
@@ -127,7 +127,7 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 ## 道路の色
 
 詳細設定の道路（[ルート設定・結果パネル](route-settings-and-results.md)「除外」）は避け方を選ぶだけで、選んだ避け方を地図で見るのは項目のタブの
-道路の層が持つ（詳細設定の道路の「避け方の色で表示」は、詳細設定を出している間だけ同じ塗り方を借りる。下記「行き来」。詳細設定の道路の行は項目のタブの道路の層の
+道路の層が持つ（詳細設定の道路の「避け方の色で表示」〔スマホは道路のタブ〕は、詳細設定を出している間だけ同じ塗り方を借りる。下記「行き来」。詳細設定の道路の行は項目のタブの道路の層の
 凡例の行と同じなので、別のタブに同じ並びを持たない）。避け方はここでは変えない——避け方はルートを変え、凡例のチェックは地図の見え方だけを変える。
 
 - **切り替え**: 詳細設定の道路に避け方の行のある層（画面の設定の`road_classes.avoidance.rows`の`section`が層のid）を持つ群の見出しの下に、
@@ -148,8 +148,8 @@ ONにしても何も塗られない。「データが無い地域」と区別で
   押したチェックの上に短く出す（6つの段の名前を並べると、スマホの一覧の幅に1行で収まらない）。
   警察の規制情報は分け方によらない。
 - **行き来**: 避け方ごとの間は、群の末尾の「避け方を変える」が一覧を閉じて詳細設定を開き、道路のまとまりを見える所へ送る。詳細設定の道路の見出しの行の「避け方の色で表示」を
-  押している間は、端末に覚えた分け方と層の表示を変えずに避け方ごとに塗り（スマホは押すと詳細設定の窓を閉じ、地図の下の板に道路の避け方だけを出す。一覧は開かない）、避け方の層を
-  1つも出していなければ、塗る行のある層も地図にだけ出す（出さないと何も塗られない）。もう一度押す・詳細設定を閉じる（スマホは道路の避け方の板の ✕）・一覧で分け方を選ぶ・層を出し入れすると外れる（スマホは道路の避け方の板も閉じる）。
+  押している間（スマホは道路のタブを開いている間）は、端末に覚えた分け方と層の表示を変えずに避け方ごとに塗り（一覧は開かない）、避け方の層を
+  1つも出していなければ、塗る行のある層も地図にだけ出す（出さないと何も塗られない）。もう一度押す・詳細設定を閉じる（スマホは負荷のタブへ移っても）・一覧で分け方を選ぶ・層を出し入れすると外れる（スマホは詳細設定も閉じる）。
 
 ## 最上位グルーピング（道路/環境/スポット）
 

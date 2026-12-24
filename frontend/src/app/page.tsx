@@ -7,7 +7,7 @@ import GenerationNotice from "@/features/route/GenerationNotice/GenerationNotice
 import { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import RouteForm from "@/features/route/RouteForm/RouteForm";
 import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
-import RouteDetailsForm, { RoadsOnMapForm } from "@/features/route/RouteForm/RouteDetailsForm";
+import RouteDetailsForm, { MobileDetailsForm } from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
 import { placeAreaQuery } from "@/features/route/usePlaceAreas";
@@ -35,9 +35,8 @@ import HomeHeader from "./HomeHeader";
 import HomeMapPane from "./HomeMapPane";
 import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
-import { RoadsOnMapHeader } from "./MobileDetailsWindow";
 import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
-import { mapTapModeOf, usePagePanels } from "./usePagePanels";
+import { mapTapModeOf, ROADS_TAB, usePagePanels } from "./usePagePanels";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
 import AccountGate from "@/features/account/AccountGate/AccountGate";
@@ -124,11 +123,12 @@ function HomeMap({ open }: { open: boolean }) {
     onSwitch: () => results.selectSegment(null),
   });
 
-  // 詳細設定の「道路」を見せる: 窓を開いて描き切ってから、道路の見出しへフォーカスを移す（直す所へ目と読み上げを移す）。
+  // 詳細設定を開いて描き切ってから、直す所（PC は道路の見出し、スマホは開いたタブ）へフォーカスを移す（目と読み上げを移す）。
   const roadsHeadingRef = useRef<HTMLHeadingElement>(null);
-  function showRoads(open: () => void) {
-    flushSync(open);
-    roadsHeadingRef.current?.focus();
+  const detailsTabRef = useRef<HTMLButtonElement>(null);
+  function openRoadSettings() {
+    flushSync(() => panels.showRouteSettings("open", ROADS_TAB));
+    (detailsTabRef.current ?? roadsHeadingRef.current)?.focus();
   }
 
   // スマホで地図の下の板を開いているか。
@@ -196,7 +196,7 @@ function HomeMap({ open }: { open: boolean }) {
     now: ride.departure.now,
     costPreference: mapCostPreference,
     roadAvoidance: conditions.roadAvoidance,
-    onOpenRoadSettings: () => showRoads(() => panels.showRouteSettings("open")),
+    onOpenRoadSettings: openRoadSettings,
     roadsOnMap: panels.roadsOnMap,
     onRoadsOnMapChange: (on) => panels.pressRoadsOnMap(on),
     onZoomTo: (zoom) => showOnMap({ kind: "zoom", zoom }),
@@ -235,7 +235,10 @@ function HomeMap({ open }: { open: boolean }) {
       <RouteForm
         conditions={conditions}
         generation={route.generation}
-        onOpenDetails={() => panels.showDetails("open")}
+        onOpenDetails={() => {
+          flushSync(() => panels.showDetails("open"));
+          detailsTabRef.current?.focus();
+        }}
         origin={location}
         originManual={originManual}
         originLocated={originLocated}
@@ -263,24 +266,16 @@ function HomeMap({ open }: { open: boolean }) {
         }
       />
     ),
-    detailsBody: (
-      <RouteDetailsForm
+    detailsBody: isMobile ? (
+      <MobileDetailsForm
         conditions={conditions}
-        roadsHeadingRef={roadsHeadingRef}
-        // 押したら、スマホは窓を閉じて地図の下の板に道路の避け方だけを出し、地図の色を見ながら選べるようにする。
-        roadsOnMap={{
-          pressed: mapView.roadsOnMap.pressed,
-          onPressedChange: (pressed) => {
-            if (pressed && isMobile) showRoads(() => panels.showDetails("map"));
-            else mapView.roadsOnMap.onPressedChange(pressed);
-          },
-        }}
+        tab={panels.detailsTab}
+        onTabChange={panels.showDetailsTab}
+        activeTabRef={detailsTabRef}
       />
+    ) : (
+      <RouteDetailsForm conditions={conditions} roadsHeadingRef={roadsHeadingRef} roadsOnMap={mapView.roadsOnMap} />
     ),
-    roadsHeader: (
-      <RoadsOnMapHeader headingRef={roadsHeadingRef} onClose={() => showRoads(() => panels.showDetails("open"))} />
-    ),
-    roadsBody: <RoadsOnMapForm conditions={conditions} />,
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
     onRide: navigating

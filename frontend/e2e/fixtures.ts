@@ -167,12 +167,16 @@ export async function controlsOutside(frame: Locator): Promise<string[]> {
   return outside;
 }
 
-/** 地図の下の板を「ルート設定」の顔の開いた段にし、「詳細設定」を押して、開いた詳細設定の窓を返す。 */
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、「プリセット」の一覧の末から開いた詳細設定の板を返す。 */
 export async function openMobileDetails(page: Page): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
-  await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")} `) }).click();
-  const details = page.getByRole("dialog", { name: translate("route.routeForm.details") });
+  await sheet
+    .getByRole("button", { name: new RegExp(`^${translate("route.profilePicker.value", { name: "" })}`) })
+    .click();
+  const name = translate("route.routeForm.details");
+  await page.getByRole("button", { name: translate("route.profilePicker.openDetails", { details: name }) }).click();
+  const details = page.getByRole("region", { name });
   await expect(details).toBeVisible();
   return details;
 }

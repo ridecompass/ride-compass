@@ -377,15 +377,11 @@
       "backToGenerate": "条件へ戻る",
       "backToGenerateUsage": "ルートの形・距離の目標と、通る地点の画面へ戻ります。"
     },
-    "detailsWindow": {
-      "closeUsage": "{details}を閉じます。"
-    },
-    "roadsOnMap": {
-      "title": "道路の避け方",
-      "closeUsage": "{details}の画面へ戻り、地図の道の色を元に戻します。",
-      "sectionUsage": "避け方を選ぶ道のグループを切り替えます。",
-      "roadUsage": "避け方を選ぶ道を選びます。丸の色は、いまの避け方です。",
-      "levelUsage": "選んだ道の避け方を選びます。地図の道の色もすぐに変わります。"
+    "detailsPicker": {
+      "tabUsage": "決める項目のグループを切り替えます。道路のグループを開いている間は、地図の道を避け方の色で表示します。",
+      "itemUsage": "決める項目を選びます。",
+      "levelUsage": "選んだ項目の段を選びます。",
+      "changed": "変更"
     },
     "shape": {
       "loop": "周回",
@@ -461,10 +457,7 @@
       "distanceGuide": "ルート全体の距離の目標です{tolerance}。目的地へ向かうときは「{noDistance}」も選べます。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
-      "details": "詳細設定",
-      "detailsNamedValue": "詳細設定 {value}",
-      "detailsChanged": "変更あり",
-      "detailsUsage": "負荷・道路の避け方と、そのプリセットを決めます。"
+      "details": "詳細設定"
     },
     "settings": {
       "fetchFailed": "{label}を取得できませんでした。{effect}",
@@ -491,10 +484,13 @@
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
     },
     "profilePicker": {
+      "caption": "プリセット",
       "value": "プリセット {name}",
       "buttonUsage": "負荷と道路の設定をまとめたプリセットを選びます。",
       "usage": "選ぶと、負荷と道路の設定をまとめて入れ替えます。いまの設定と同じものが押された状態になります。",
-      "standardUsage": "負荷の設定と、道路の避け方を、すべて標準に戻します。",
+      "standardHint": "迷ったらこれ。負荷も道の選び方もおまかせ",
+      "openDetails": "{details}で細かく調整する",
+      "detailsUsage": "負荷と道路の避け方を、1つずつ決めます。",
       "custom": "カスタム",
       "customChanged": "カスタム（標準から{count}件を変更）"
     },
@@ -1165,7 +1161,7 @@
       "unsavedCount": "{count}件が未保存"
     },
     "routeProfiles": {
-      "info": "名前を付けた負荷と道路の設定です。公開にしたものが、利用者の画面の「{details}」の頭のプリセットに並び、選ぶとその設定へまとめて入れ替わります。書いていない種類と道路は標準です。",
+      "info": "名前を付けた負荷と道路の設定です。公開にしたものを利用者が選べ、選ぶとその設定へまとめて入れ替わります。書いていない種類と道路は標準です。",
       "add": "プリセットを足す",
       "unsaved": "未保存",
       "empty": "プリセットはまだありません。",

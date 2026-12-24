@@ -142,22 +142,23 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-// 地図の避け方の色を見ながら道路の避け方を選ぶ板の頭の行は、いちばん狭い幅でも1段で、操作が板の箱に収まり、段の名前が切れないこと
-// （実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る板を辿らない）。
-test("モバイル: いちばん狭い幅でも、避け方の色を見ながら選ぶ板の頭の行が1段に収まる", async ({ page }) => {
+// 詳細設定の板は、いちばん狭い幅でも頭の行の操作が1段に並び、どのタブでも段の名前が切れないことと、開いたタブへフォーカスが移ること
+// （実寸と、隠れた部品がフォーカスを受けないことは、単体テストでは見えない。画面の全状態の走査は、タブの中の札を押して出る段を辿らない）。
+test("モバイル: いちばん狭い幅でも、詳細設定の板の頭の行が1段に収まり、段の名前が切れない", async ({ page }) => {
   await openMobileApp(page);
   await page.setViewportSize(WIDTHS.mobile);
-  const details = await openMobileDetails(page);
-  await details.getByRole("button", { name: translate("route.hardFilter.showOnMap"), exact: true }).click();
-  await expect(details).toBeHidden();
-
-  const board = page.getByRole("region", { name: translate("route.hardFilter.showOnMap") });
-  const title = (await board.getByRole("heading", { name: translate("route.roadsOnMap.title") }).boundingBox())!;
-  const close = (await board.getByRole("button", { name: translate("common.close") }).boundingBox())!;
-  expect(close.y).toBeLessThan(title.y + title.height);
-  const levels = board.getByRole("radiogroup").last().getByRole("radio");
-  await expect(levels.first()).toBeVisible();
-  expect(await levels.evaluateAll((items) => items.filter((el) => el.scrollWidth > el.clientWidth).length)).toBe(0);
+  const board = await openMobileDetails(page);
+  await expect(board.getByRole("tab", { selected: true })).toBeFocused();
+  const back = board.getByRole("button", { name: translate("route.settingsTabs.backToGenerate") });
+  const generate = board.getByRole("button", { name: translate("route.generate.name") });
+  const [left, right] = [(await back.boundingBox())!, (await generate.boundingBox())!];
+  expect(right.y).toBeLessThan(left.y + left.height);
+  for (const tab of await board.getByRole("tab").all()) {
+    await tab.click();
+    const levels = board.getByRole("radiogroup").last().getByRole("radio");
+    await expect(levels.first()).toBeVisible();
+    expect(await levels.evaluateAll((items) => items.filter((el) => el.scrollWidth > el.clientWidth).length)).toBe(0);
+  }
 });
 
 // 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは

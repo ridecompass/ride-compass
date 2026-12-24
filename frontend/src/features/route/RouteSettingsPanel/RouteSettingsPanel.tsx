@@ -39,9 +39,9 @@ function scaleLevels(levels: readonly CostLevel[]): ScaleLevel<string>[] {
   return levels.map(({ value, label, color }) => ({ key: String(value), label, color, off: value === 0 }));
 }
 
-const STRENGTH_SCALE = scaleLevels(COST_STRENGTH_LEVELS);
+export const STRENGTH_SCALE = scaleLevels(COST_STRENGTH_LEVELS);
 /** 軸ごとの段: 無効（数えない）を先に、続けて倍率の段。 */
-const AXIS_SCALE: ScaleLevel<string>[] = [
+export const AXIS_SCALE: ScaleLevel<string>[] = [
   { key: AXIS_OFF, label: DISABLED_LABEL, color: null, off: true },
   ...scaleLevels(COST_MULTIPLIER_LEVELS),
 ];
@@ -56,11 +56,55 @@ interface RouteSettingsPanelProps {
 // 行の頭の絵を印の列に置き、名前を名前の列から始める（並びの間は印の列の後だけ広げる）。
 const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
 
+/** 費用の軸の一覧を取れない・待っている間の知らせ。倍率を触っている人へ、何が起きるかと再試行を見せる。 */
+export function CostCatalogNotice() {
+  const t = useTranslations();
+  const catalog = useCostAxisCatalog();
+  const catalogFailure = costAxisCatalogFetchFailure(catalog);
+  return (
+    <>
+      {catalogFailure !== null && (
+        <p
+          className={cn(calloutVariants({ tone: "warning" }), "text-caption flex flex-wrap items-center gap-2")}
+          role="status"
+        >
+          <span>{t("route.settings.fetchFailed", { label: catalogFailure.label, effect: catalogFailure.effect })}</span>
+          <Button
+            usage={t("route.settings.retryUsage", { label: COST_AXIS_CATALOG_LABEL })}
+            variant="warning"
+            onClick={retryCostAxisCatalogFetch}
+          >
+            <RetryIcon />
+            {t("common.retry")}
+          </Button>
+        </p>
+      )}
+      {!catalog.loaded && !catalog.failed && (
+        <p className={textVariants({ variant: "hint" })}>
+          {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** 総合が無効で、どの軸も数えない間の知らせ。 */
+export function AxesUnusedNote({ costPreference }: { costPreference: CostPreference }) {
+  const t = useTranslations();
+  const catalog = useCostAxisCatalog();
+  const totalLens = catalog.lenses?.totalLens ?? null;
+  if (countsCosts(costPreference) || totalLens === null || catalog.axes.length === 0) return null;
+  return (
+    <p className={textVariants({ variant: "hint" })} role="status">
+      {t("route.settings.axesUnused", { total: totalLens.label, disabled: DISABLED_LABEL })}
+    </p>
+  );
+}
+
 /** 詳細設定の「負荷」のまとまり。一番上の総合のレンズの行で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
 export default function RouteSettingsPanel({ costPreference, onCostPreferenceChange }: RouteSettingsPanelProps) {
   const t = useTranslations();
   const catalog = useCostAxisCatalog();
-  const catalogFailure = costAxisCatalogFetchFailure(catalog);
   const standard = catalog.axes.every((axis) => axisSettingOf(costPreference, axis.axisId) === STANDARD_COST_FACTOR);
   // 総合の行の名前は一覧が持つので、行は一覧が届いてから出す（軸の行と同じ）。
   const totalLens = catalog.lenses?.totalLens ?? null;
@@ -84,28 +128,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           )
         }
       />
-      {/* 倍率を触っている人へ、何が起きるかと再試行を見せる。 */}
-      {catalogFailure !== null && (
-        <p
-          className={cn(calloutVariants({ tone: "warning" }), "text-caption flex flex-wrap items-center gap-2")}
-          role="status"
-        >
-          <span>{t("route.settings.fetchFailed", { label: catalogFailure.label, effect: catalogFailure.effect })}</span>
-          <Button
-            usage={t("route.settings.retryUsage", { label: COST_AXIS_CATALOG_LABEL })}
-            variant="warning"
-            onClick={retryCostAxisCatalogFetch}
-          >
-            <RetryIcon />
-            {t("common.retry")}
-          </Button>
-        </p>
-      )}
-      {!catalog.loaded && !catalog.failed && (
-        <p className={textVariants({ variant: "hint" })}>
-          {t("route.settings.loading", { label: COST_AXIS_CATALOG_LABEL })}
-        </p>
-      )}
+      <CostCatalogNotice />
       {totalLens !== null && (
         <LevelRow
           className="pb-1.5 border-b border-border"
@@ -128,11 +151,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           }
         />
       )}
-      {!countsCosts(costPreference) && totalLens !== null && catalog.axes.length > 0 && (
-        <p className={textVariants({ variant: "hint" })} role="status">
-          {t("route.settings.axesUnused", { total: totalLens.label, disabled: DISABLED_LABEL })}
-        </p>
-      )}
+      <AxesUnusedNote costPreference={costPreference} />
       <List className={cn(!countsCosts(costPreference) && "opacity-50")}>
         {catalog.axes.map((axis) => {
           const setting = axisSettingOf(costPreference, axis.axisId);

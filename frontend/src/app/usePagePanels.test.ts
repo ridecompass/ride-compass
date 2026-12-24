@@ -12,7 +12,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { usePagePanels } from "./usePagePanels";
+import { ROADS_TAB, usePagePanels } from "./usePagePanels";
 
 afterEach(() => localStorage.clear());
 
@@ -97,23 +97,7 @@ describe("usePagePanels", () => {
     ]);
   });
 
-  it("スマホの道路の避け方だけの板は、PC の幅で避け方の色を外したあとスマホの幅に戻しても、色の無い地図の下に残らない", () => {
-    const hook = renderHook(
-      (isMobile: boolean) =>
-        usePagePanels({ navigating: false, isMobile, hasRoutes: false, splicePanel: null, onSwitch: () => {} }),
-      { initialProps: true },
-    );
-    const panels = () => hook.result.current;
-    act(() => panels().showDetails("map"));
-    hook.rerender(false);
-    expect(panels().roadsOnMap).toBe(true);
-    act(() => panels().pressRoadsOnMap(false));
-    expect([panels().details, panels().roadsOnMap]).toEqual(["open", false]);
-    hook.rerender(true);
-    expect([panels().details, panels().roadsOnMap]).toEqual(["open", false]);
-  });
-
-  it("道路の避け方だけの板を出している間に候補が出ても、候補の板をつまみで開ける", () => {
+  it("詳細設定の道路のタブを出している間に候補が出ても、候補の板をつまみで開ける", () => {
     const hook = renderHook(
       (hasRoutes: boolean) =>
         usePagePanels({ navigating: false, isMobile: true, hasRoutes, splicePanel: null, onSwitch: () => {} }),
@@ -123,7 +107,7 @@ describe("usePagePanels", () => {
     // 候補を見ていて全部消すと、選んだ区分は「ルートの候補」のまま条件の顔が出る。
     act(() => panels().choosePanel("routeOutcome"));
     hook.rerender(false);
-    act(() => panels().showDetails("map"));
+    act(() => panels().showDetails("open", ROADS_TAB));
     act(() => panels().notifyRouteOutcome("fresh"));
     hook.rerender(true);
     expect([panels().shownPanel, panels().sheetLevel, panels().roadsOnMap]).toEqual(["routeOutcome", "closed", false]);

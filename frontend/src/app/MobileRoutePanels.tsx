@@ -10,14 +10,13 @@ import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplice
 import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { outcomeParts, type RoutePanelsProps } from "./RoutePanels";
-import { MobileDetailsWindow } from "./MobileDetailsWindow";
+import { DetailsBackButton, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
  * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
  * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
- * 詳細設定の道路を避け方の色で表示している間は、道路の避け方だけの顔にする。
+ * 詳細設定も同じ板の顔で、左に「条件へ戻る」を置く（決めたらそのまま「ルート生成」を押せる）。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -29,10 +28,10 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
   const settingsFace = panels.shownPanel === "routeSettings";
-  const roadsFace = details === "map";
+  const detailsFace = details === "open";
   let header: ReactNode;
-  if (roadsFace) {
-    header = props.roadsHeader;
+  if (detailsFace) {
+    header = <SplitRow start={<DetailsBackButton onClose={onDetailsClose} />} end={generate} />;
   } else if (settingsFace) {
     const backToOutcome = results.hasRoutes && (
       <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>
@@ -69,25 +68,17 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   // 条件は、候補の顔の間も隠すだけで同じ位置に残す（開いている地点の検索と打ちかけの文字を、顔が替わっても失わない）。
-  // 詳細設定は板の上に重ねる窓で開く（板は開いたときの段のまま残る）。地図の色を見ながら選ぶ道路の避け方だけは、地図を覆わない板に出す。
   return (
-    <>
-      <BottomSheet
-        {...sheetProps}
-        title={t(
-          roadsFace ? "route.hardFilter.showOnMap" : settingsFace ? "route.settingsTabs.label" : "route.outcome.list",
-        )}
-        header={header}
-      >
-        <div hidden={!settingsFace || roadsFace}>{conditionsBody}</div>
-        {roadsFace && <SheetOpenContent>{props.roadsBody}</SheetOpenContent>}
-        {outcome?.body}
-      </BottomSheet>
-      {details === "open" && (
-        <MobileDetailsWindow conditions={props.conditions} onClose={onDetailsClose}>
-          {detailsBody}
-        </MobileDetailsWindow>
+    <BottomSheet
+      {...sheetProps}
+      title={t(
+        detailsFace ? "route.routeForm.details" : settingsFace ? "route.settingsTabs.label" : "route.outcome.list",
       )}
-    </>
+      header={header}
+    >
+      <div hidden={!settingsFace || detailsFace}>{conditionsBody}</div>
+      {detailsFace && <SheetOpenContent>{detailsBody}</SheetOpenContent>}
+      {outcome?.body}
+    </BottomSheet>
   );
 }

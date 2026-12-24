@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SheetLevel } from "@/components/BottomSheet/BottomSheet";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
+import { BURDEN_TAB } from "@/features/route/RouteSettingsPanel/DetailsPicker";
 import type { OpenedPopup } from "@/features/map/MapView/useMapPopups";
 import type { PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
@@ -18,8 +19,11 @@ const SHEET_LEVEL_STORAGE_KEY = "ridecompass:sheet-open";
 /** パネルの区分（モバイルは板の顔、デスクトップは左のパネルの区分）。 */
 export type Panel = "routeSettings" | "routeOutcome";
 
-/** 詳細設定の出し方（閉じている・窓か左の列の板で出している・スマホで窓を閉じ、地図の下の板に道路の避け方だけを出している）。 */
-export type DetailsShown = "closed" | "open" | "map";
+/** 詳細設定の出し方。 */
+export type DetailsShown = "closed" | "open";
+
+/** スマホの詳細設定で、道路の最初の見出しのタブを開く値（見出しは画面の設定が配るので、鍵を名指さない）。 */
+export const ROADS_TAB = "roads";
 
 /**
  * 地図を押したときの意味を、効いているパネルから決める（地図を触った副作用で、いま見ていない面の状態が変わらない）。
@@ -42,9 +46,11 @@ const INITIAL_SCREEN = {
   /** スマホの「ルートの候補」の板の段。候補を見比べる間は地図を広く残すよう、候補が出るたびに閉じた段から始める。 */
   outcomeLevel: "closed" as SheetLevel,
   details: "closed" as DetailsShown,
-  /** スマホで道路の避け方だけを出す板の段。選びながら見るために出すので、出すたびに開いた段から始める。 */
-  roadsLevel: "open" as SheetLevel,
-  /** 道路を避け方の色で表示しているか（詳細設定を出している間だけ）。 */
+  /** スマホの詳細設定の板の段。出すたびに開いた段から始める。 */
+  detailsLevel: "open" as SheetLevel,
+  /** スマホの詳細設定で開いているタブ。閉じても覚えておき、開き直したら同じタブから始める。 */
+  detailsTab: BURDEN_TAB as string,
+  /** PC の詳細設定で「避け方の色で表示」を押しているか（詳細設定を出している間だけ）。 */
   roadsOnMap: false,
   /** 押して開いた地図の小窓。 */
   popup: null as OpenedPopup | null,
@@ -83,7 +89,9 @@ function viewOf(screen: PageScreen, { navigating, isMobile, hasRoutes }: Surroun
   // 詳細設定は「ルート設定」の条件を出している顔（スマホの「ルート設定」の顔、PC の出した左の列）でだけ出す（幅が変わったときも）。
   const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
   const details: DetailsShown = detailsReachable ? screen.details : "closed";
-  return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner, details };
+  // 地図の道を避け方の色で塗るか。スマホは、色を見ながら選ぶ道路のタブを開いている間いつも塗る。
+  const roadsOnMap = details === "open" && (isMobile ? screen.detailsTab !== BURDEN_TAB : screen.roadsOnMap);
+  return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner, details, roadsOnMap };
 }
 
 /**
@@ -137,13 +145,13 @@ export function usePagePanels({
     (patch: Partial<PageScreen["ride"]>) => update((current) => ({ ride: { ...current.ride, ...patch } })),
     [update],
   );
-  const { shownPanel, panelsShown, desktopPanels, activePanel, details } = viewOf(screen, {
+  const { shownPanel, panelsShown, desktopPanels, activePanel, details, roadsOnMap } = viewOf(screen, {
     navigating,
     isMobile,
     hasRoutes,
   });
   let sheetLevel = chosenLevel;
-  if (details === "map") sheetLevel = screen.roadsLevel;
+  if (details === "open") sheetLevel = screen.detailsLevel;
   else if (navigating) sheetLevel = screen.ride.levels[shownPanel];
   else if (shownPanel === "routeOutcome") sheetLevel = screen.outcomeLevel;
 
@@ -152,7 +160,7 @@ export function usePagePanels({
     (level: SheetLevel) => {
       const { screen: current, surroundings } = latest.current;
       const { shownPanel, details } = viewOf(current, surroundings);
-      if (surroundings.isMobile && details === "map") update(() => ({ roadsLevel: level }));
+      if (surroundings.isMobile && details === "open") update(() => ({ detailsLevel: level }));
       else if (surroundings.navigating) updateRide({ levels: { ...current.ride.levels, [shownPanel]: level } });
       else if (shownPanel === "routeOutcome") update(() => ({ outcomeLevel: level }));
       else setChosenLevel(level);
@@ -174,12 +182,10 @@ export function usePagePanels({
     },
     [update],
   );
-  // 道路を避け方の色で表示するのは、スマホでは地図の下に道路の避け方を出している間だけ（窓は地図を覆う）。
-  const showDetails = (details: DetailsShown) =>
-    update((current) => ({
-      details,
-      roadsLevel: "open",
-      roadsOnMap: details === "map" || (details === "open" && !isMobile && current.roadsOnMap),
+  const showDetails = (details: DetailsShown, detailsTab?: string) =>
+    update(() => ({
+      ...(details === "closed" ? CLOSED : { details, detailsLevel: "open" }),
+      ...(detailsTab === undefined ? {} : { detailsTab }),
     }));
   // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔の閉じた段で見せる。
   // 候補が出たときは、出たあとの周り（候補がある）で区分が替わるかを決める（出た直後は、まだ候補の無い周りしか読めない）。
@@ -208,12 +214,14 @@ export function usePagePanels({
       update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), { navigating: true }),
     rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), { navigating: false }),
     showDetails,
-    // 表示が外れたら、スマホで地図の下に出した道路の避け方も閉じる（色の出ない地図の下に残さない）。PC の幅で外したときは、詳細設定を
-    // 出したまま、スマホの幅に戻っても道路の避け方だけの板にしない。
-    pressRoadsOnMap: (roadsOnMap: boolean) =>
+    showDetailsTab: (detailsTab: string) => update(() => ({ detailsTab })),
+    // 地図の一覧の操作で表示を外すと、スマホは道路のタブを開いた詳細設定を閉じる（色の出ない地図の下に残さない）。
+    pressRoadsOnMap: (pressed: boolean) =>
       update((current) => {
-        if (roadsOnMap || current.details !== "map") return { roadsOnMap };
-        return isMobile ? CLOSED : { roadsOnMap, details: "open" };
+        const { surroundings } = latest.current;
+        return surroundings.isMobile && viewOf(current, surroundings).roadsOnMap && !pressed
+          ? CLOSED
+          : { roadsOnMap: pressed };
       }),
     openPopup: (popup: OpenedPopup | null) => update(() => ({ popup })),
     placeAim: (aim: PlacedAim | null) => update(() => ({ aim })),
@@ -237,11 +245,11 @@ export function usePagePanels({
       }));
     },
     // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
-    // パネルを出す。`next`を渡せば詳細設定をその出し方にする。
-    showRouteSettings: (next?: DetailsShown) => {
+    // パネルを出す。`next`を渡せば詳細設定をその出し方にし、`detailsTab`はスマホで開くタブ。
+    showRouteSettings: (next?: DetailsShown, detailsTab?: string) => {
       choosePanel("routeSettings");
       // 段は出している顔のものを変えるので、詳細設定の出し方を先に決める。
-      if (next) showDetails(next);
+      if (next) showDetails(next, detailsTab);
       setSheetLevel("open");
       if (latest.current.surroundings.navigating) updateRide({ open: true });
       update(() => ({ sidebarCollapsed: false }));
@@ -260,6 +268,7 @@ export function usePagePanels({
       onFocusCapture: touch(panel),
     }),
     details,
-    roadsOnMap: details !== "closed" && screen.roadsOnMap,
+    detailsTab: screen.detailsTab,
+    roadsOnMap,
   };
 }

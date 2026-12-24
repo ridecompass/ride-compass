@@ -41,7 +41,7 @@ export function ValueTile({ caption, value, quiet = false, className, ...props }
       <span className="text-caption text-muted leading-none">{caption}</span>
       <span
         className={cn(
-          "text-body inline-flex items-center gap-0.5 leading-none tabular-nums",
+          "text-body inline-flex h-[1em] max-w-full items-center gap-0.5 leading-none tabular-nums",
           quiet ? "text-muted" : "font-semibold text-accent-text",
         )}
       >

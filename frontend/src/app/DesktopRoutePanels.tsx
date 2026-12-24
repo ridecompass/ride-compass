@@ -2,17 +2,16 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { BackButton, Button } from "@/components/ui/Button/Button";
+import { Button } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
-import RouteProfilePicker from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import { PANEL_NEUTRAL_ATTRIBUTE, type Panel } from "./usePagePanels";
 import { CloseMark, MenuMark } from "@/components/ui/icons/marks";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
-import { outcomeParts, type RoutePanelsProps } from "./RoutePanels";
+import { DetailsBackButton, outcomeParts, type RoutePanelsProps } from "./RoutePanels";
 
 /**
- * デスクトップの左の列と、詳細設定の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳細設定は帯の「詳細設定」から
+ * デスクトップの左の列と、詳細設定の板。列は上から条件（「ルート生成」まで）・候補を流れの順に並べ、詳細設定は帯の「プリセット」の一覧から
  * 地図の上に2枚目の板として開く（列の条件を見たまま決める）。
  */
 export function DesktopRoutePanels(props: RoutePanelsProps) {
@@ -68,15 +67,9 @@ export function DesktopRoutePanels(props: RoutePanelsProps) {
           {...panels.touchPanel("routeSettings")}
           className="group/panel absolute top-(--map-top-left-second) left-[calc(var(--app-sidebar-width)+var(--map-top-left-inset))] z-(--z-map-control) flex max-h-[calc(100%-var(--map-top-left-second)-var(--map-top-left-inset))] w-(--app-sidebar-width) flex-col gap-2 overflow-y-auto rounded-md border border-border bg-surface p-4 shadow-float"
         >
-          {/* 左に条件へ戻る口、右に負荷と道路をまとめて入れ替えるプリセットを1行に置く。 */}
-          <SplitRow
-            start={
-              <BackButton usage={t("route.settingsTabs.backToGenerateUsage")} onClick={onDetailsClose}>
-                {t("route.settingsTabs.backToGenerate")}
-              </BackButton>
-            }
-            end={<RouteProfilePicker conditions={props.conditions} />}
-          />
+          <div>
+            <DetailsBackButton onClose={onDetailsClose} />
+          </div>
           {detailsBody}
         </section>
       )}

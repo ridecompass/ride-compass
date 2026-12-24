@@ -1,9 +1,10 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { BackButton } from "@/components/ui/Button/Button";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
-import type { ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import RouteOutcomeHeaderActions, { ClearRoutesButton } from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
 import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
@@ -17,24 +18,29 @@ export interface RoutePanelsProps {
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
   /** 生成の条件（スマホの板の見出しの形の選び手と、「クリア」で消す地点）。 */
-  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] &
-    Pick<GenerationConditionsState, "clearPoints"> &
-    ProfileConditions;
+  conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] & Pick<GenerationConditionsState, "clearPoints">;
   /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
   mapTheme: MapTheme;
-  /** 詳細設定の開け閉め（PC は地図の上の板、スマホは画面いっぱいの窓か、地図の下の板の道路の避け方で出す）。 */
+  /** 詳細設定の開け閉め（PC は地図の上の板、スマホは地図の下の板の顔で出す）。 */
   details: DetailsShown;
-  /** 詳細設定を閉じる（PC の「条件へ戻る」・スマホの窓の ✕）。 */
+  /** 詳細設定を閉じて条件へ戻る。 */
   onDetailsClose: () => void;
   /** 条件（`features/route/RouteForm/RouteForm.tsx: RouteForm`）。 */
   conditionsBody: ReactNode;
-  /** 詳細設定の中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`）。 */
+  /** 詳細設定の中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`・`MobileDetailsForm`）。 */
   detailsBody: ReactNode;
-  /** スマホで、地図の避け方の色を見ながら選ぶ板の頭の行（`app/MobileDetailsWindow.tsx: RoadsOnMapHeader`）と中身。 */
-  roadsHeader: ReactNode;
-  roadsBody: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
+}
+
+/** 詳細設定から条件へ戻る口。 */
+export function DetailsBackButton({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("route.settingsTabs");
+  return (
+    <BackButton usage={t("backToGenerateUsage")} onClick={onClose}>
+      {t("backToGenerate")}
+    </BackButton>
+  );
 }
 
 /**
