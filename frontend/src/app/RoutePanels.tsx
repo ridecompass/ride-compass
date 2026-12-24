@@ -29,6 +29,8 @@ export interface RoutePanelsProps {
   conditionsBody: ReactNode;
   /** 詳細設定の中身（`features/route/RouteForm/RouteDetailsForm.tsx: RouteDetailsForm`・`MobileDetailsForm`）。 */
   detailsBody: ReactNode;
+  /** スマホの詳細設定のタブの列（板のつまみの行に置く）。 */
+  detailsTabs: ReactNode;
   /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
   onRide?: (routeId: string) => void;
 }
