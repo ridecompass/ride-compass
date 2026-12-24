@@ -18,7 +18,7 @@
 import dataclasses
 import math
 from contextlib import ExitStack
-from itertools import accumulate
+from itertools import accumulate, combinations
 
 import numpy as np
 import pytest
@@ -456,7 +456,8 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
 
 async def test_the_freely_chosen_part_hardly_rides_a_road_twice_and_the_placed_legs_stay_direct(engine_over):
     """距離を決めた周回で、アプリが道を選ぶ部分（最後の経由地から先）は、出発地と経由地の間の素直な道が一番易しくても、同じ道を
-    2回走って長さを合わせない（較正値の上限まで）。置いた点どうしの区間は、長さを合わせるための遠回りをしない。"""
+    2回走って長さを合わせず、ほかの候補とほとんど同じ道にもしない（どちらも較正値の上限まで）。置いた点どうしの区間は、長さを
+    合わせるための遠回りをしない。"""
     easy_row = 4 * TOWN_BLOCKS_PER_KM
     ways = lattice_ways(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1)
     on_easy_row = {lattice_node(easy_row, col) for col in range(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1)}
@@ -468,7 +469,8 @@ async def test_the_freely_chosen_part_hardly_rides_a_road_twice_and_the_placed_l
         town_at(4, 3), 10.0, 1.5, max_routes=3, start_time=DEPARTURE,
         points=FixedPoints(waypoints=[town_at(4, 6)], destination=None))).candidates
 
-    assert candidates
+    assert len(candidates) == 3
+    ridden: list[list[frozenset[int]]] = []
     for candidate in candidates:
         assert passes_in_order(candidate.node_ids, origin, [waypoint], origin)
         # 経由地が1つの周回は軽い向きで出るので、逆に回ると置いた点どうしの区間が最後に来る。
@@ -480,6 +482,10 @@ async def test_the_freely_chosen_part_hardly_rides_a_road_twice_and_the_placed_l
         chosen = [frozenset(pair) for pair in zip(nodes[direct:], nodes[direct + 1:])]
         ridden_twice_km = (len(chosen) - len(set(chosen))) / TOWN_BLOCKS_PER_KM
         assert ridden_twice_km <= 10.0 * current_tuning().value("search.retrace_max_ratio")
+        ridden.append(chosen)
+    for one, other in combinations(ridden, 2):
+        shared = min(sum(road in b for road in a) / len(a) for a, b in ((one, other), (other, one)))
+        assert shared <= current_tuning().value("search.loop_max_overlap_ratio")
 
 
 #: 1周8kmの輪。出発地Oから北のAを通って北東のWまで2km、反対回り（南西の4点）でWまで6km。O→A→Wの向きだけ

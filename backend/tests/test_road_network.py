@@ -246,30 +246,21 @@ def test_both_directions_of_an_edge_read_one_shape_and_profile_in_the_order_they
 
 
 @pytest.mark.parametrize(("edges", "longitudes", "elevations"), [
-    ([(10, 0, True), (10, 0, False)], [139.0, 139.004, 139.0], [10.0, 22.0, 10.0]),
+    ([(10, 0, True), (10, 0, False)], [139.0, 139.001, 139.004, 139.001, 139.0], [10.0, 22.0, 22.0, 22.0, 10.0]),
     ([(30, 0, True), (30, 1, True)], [139.1, 139.12, 139.14], [7.0, 7.0, 10.0]),
     ([(30, 0, True)], [139.1, 139.12], [np.nan, np.nan]),
 ], ids=["行って戻る", "標高の無い区間は隣と結ぶ", "どこにも標高が無い"])
 def test_the_shape_of_a_path_follows_the_ride_and_carries_the_elevation(edges, longitudes, elevations):
     whole = network()
+    position = whole.profile_position.copy()
+    position[whole.edge_profile_start[edge_row_of(whole, 10, 0, True)] + 1] = 0.25  # 形の点の間で、標高22mへ登り切る
+    whole = replace(whole, profile_position=position)
 
     latitude, longitude, elevation_m = shape_along(whole, np.array([edge_row_of(whole, *edge) for edge in edges]))
 
     assert latitude == pytest.approx([35.0] * len(longitudes))
     assert longitude == pytest.approx(longitudes)
     assert elevation_m == pytest.approx(elevations, abs=1e-3, nan_ok=True)
-
-
-def test_a_rise_between_the_points_of_the_shape_is_kept():
-    whole = network()
-    row = edge_row_of(whole, 10, 0, False)
-    position = whole.profile_position.copy()
-    position[whole.edge_profile_start[row] + 1] = 0.25  # 道の順に4分の1の所で、標高22m
-
-    _, longitude, elevation_m = shape_along(replace(whole, profile_position=position), np.array([row]))
-
-    assert longitude == pytest.approx([139.004, 139.001, 139.0])
-    assert elevation_m == pytest.approx([22.0, 22.0, 10.0], abs=1e-3)
 
 
 @pytest.mark.parametrize(
