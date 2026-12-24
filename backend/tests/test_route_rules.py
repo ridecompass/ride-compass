@@ -118,11 +118,12 @@ def test_the_early_check_at_the_first_relay_drops_only_detours(seed, window_m):
             assert _holds_detour(world, whole, (Piece(0, len(whole), False),), rules)
 
 
-def _use(east_north_m: list[tuple[float, float]], grade: float = 0.0) -> RoadUse:
-    """平面での位置（m）の列を通る道の、40m以内を同じ所とみなす数え。北へ1m進むごとに`grade`m登る。"""
+def _use(east_north_m: list[tuple[float, float]], rises: list[float] | None = None) -> RoadUse:
+    """平面での位置（m）の列を通る道の、40m以内を同じ所とみなす数え。`rises`は点ごとの高さ（無ければ平ら）。"""
     east, north = np.array(east_north_m, dtype=float).T
     return RoadUse.of(ORIGIN.latitude + north / 1000 / KM_PER_DEGREE_LATITUDE,
-                      ORIGIN.longitude + east / 1000 / km_per_degree_longitude(ORIGIN.latitude), north * grade, ORIGIN, 40.0)
+                      ORIGIN.longitude + east / 1000 / km_per_degree_longitude(ORIGIN.latitude),
+                      np.zeros(len(east)) if rises is None else np.array(rises), ORIGIN, 40.0)
 
 
 @pytest.mark.parametrize("apart_m, shared", [(0.0, 1.0), (35.0, 1.0), (400.0, 0.0)])
@@ -135,22 +136,33 @@ def test_roads_side_by_side_are_the_same_place_and_the_far_bank_of_a_river_is_no
     assert other.overlap_ratio(road) == pytest.approx(shared * 4000 / (16_000 - apart_m), abs=0.03)
 
 
-#: 1段350m・段の間30mのつづら折りを12段登る。
+#: 1段350m・段の間30mのつづら折りを12段登る道と、その点ごとの道のり。
 SWITCHBACKS = [(350 * ((step + 1) // 2 % 2), 30 * (step // 2)) for step in range(24)]
+CLIMBED_M = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.array(SWITCHBACKS, dtype=float), axis=0).T))])
+SWITCHBACK_M = CLIMBED_M[-1]
 
 
-@pytest.mark.parametrize("path, grade, repeated_m", [
-    ([(0, 0), (3000, 0), (3000, 3000), (0, 3000)], 0.0, 0.0),
+@pytest.mark.parametrize("path, rises, repeated_m", [
+    ([(0, 0), (3000, 0), (3000, 3000), (0, 3000)], None, 0.0),
     # 35m隣の道を戻る。
-    ([(0, 0), (3000, 0), (3000, 35), (0, 35)], 0.0, 3000.0),
+    ([(0, 0), (3000, 0), (3000, 35), (0, 35)], None, 3000.0),
     # 川の向こう岸を戻る。
-    ([(0, 0), (3000, 0), (3000, 400), (0, 400)], 0.0, 0.0),
+    ([(0, 0), (3000, 0), (3000, 400), (0, 400)], None, 0.0),
     # 途中で800mの枝を行って戻る。
-    ([(0, 0), (3000, 0), (3000, 800), (3000, 0), (6000, 0)], 0.1, 800.0),
-    # 1段ごとに15m高くなる。
-    (SWITCHBACKS, 0.5, 0.0),
-    ([*SWITCHBACKS, *SWITCHBACKS[-2::-1]], 0.5, 4530.0),
-], ids=["回る", "隣の道を戻る", "向こう岸を戻る", "坂の枝を行って戻る", "つづら折りを登る", "つづら折りを登って同じ道を下る"])
-def test_the_length_ridden_twice_is_counted_by_place(path, grade, repeated_m):
+    ([(0, 0), (3000, 0), (3000, 800), (3000, 0), (6000, 0)], [0, 0, 80, 0, 0], 800.0),
+    # 高さの分からない道は、横だけで見る。
+    ([(0, 0), (3000, 0), (0, 0)], [np.nan] * 3, 3000.0),
+    # 下りの全部と、登りの折り返しのすぐ近く。
+    ([*SWITCHBACKS, *SWITCHBACKS[-2::-1]], [*CLIMBED_M * 0.06, *CLIMBED_M[-2::-1] * 0.06], 1.1 * SWITCHBACK_M),
+], ids=["回る", "隣の道を戻る", "向こう岸を戻る", "坂の枝を行って戻る", "高さの分からない道を戻る", "つづら折りを登って同じ道を下る"])
+def test_the_length_ridden_twice_is_counted_by_place(path, rises, repeated_m):
     # 折り返す所では、続けて走っているだけとみなす分だけ短く出る。
-    assert _use(path, grade).repeated_m == pytest.approx(repeated_m, abs=150)
+    assert _use(path, rises).repeated_m == pytest.approx(repeated_m, abs=150)
+
+
+def test_climbing_switchbacks_once_is_hardly_counted_as_riding_twice():
+    """折り返しのすぐ近くは隣の段との高さの差が小さく、少しは数える。平らな蛇行なら、ほとんどを数える。"""
+    climbing, flat = _use(SWITCHBACKS, list(CLIMBED_M * 0.06)), _use(SWITCHBACKS)
+
+    assert climbing.repeated_m < 0.15 * SWITCHBACK_M
+    assert flat.repeated_m > 0.8 * SWITCHBACK_M

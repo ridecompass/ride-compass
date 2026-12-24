@@ -54,17 +54,18 @@ class RouteRules:
 _POINT_STEP = 0.5
 #: 戻ってきたとみなすまでに走る長さ（同じ所とみなす幅の倍数）。続けて走っているだけの前後の点を、戻ったと数えない。
 _RETURN_AFTER = 3.0
-#: 同じ所とみなす高さの差（m）。つづら折りの坂の隣の段は、横に近くても高さが違うので、登るだけでは戻ったと数えない。
+#: 同じ所とみなす高さの差（m）。つづら折りの坂の隣の段は、横に近くても高さが違うので、戻ったと数えない（折り返しのすぐ近くの、差が
+#: まだ小さい所は数える）。
 _SAME_HEIGHT_M = 10.0
 
 
 @njit(cache=True, nogil=True)
 def _comes_near(point: np.ndarray, others: np.ndarray, width_m: float, step_m: float) -> bool:
-    """道に沿って`step_m`ごとに並ぶ`others`のどれかが、`point`と同じ所か（東・北・高さ、m）。"""
+    """道に沿って`step_m`ごとに並ぶ`others`のどれかが、`point`と同じ所か（東・北・高さ、m）。高さがNaNなら横だけで決める。"""
     at = 0
     while at < len(others):
         apart_m = math.hypot(others[at, 0] - point[0], others[at, 1] - point[1])
-        if apart_m <= width_m and abs(others[at, 2] - point[2]) < _SAME_HEIGHT_M:
+        if apart_m <= width_m and not abs(others[at, 2] - point[2]) >= _SAME_HEIGHT_M:
             return True
         # 隣の点は`step_m`より離れないので、幅まで近づくのに要る数だけ飛ばせる。
         at += max(int((apart_m - width_m) / step_m), 1)

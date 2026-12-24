@@ -59,8 +59,8 @@ class TuningEffect(Enum):
     #: 次のリクエストから効く（リクエストごとのコスト合成が読む）。
     IMMEDIATE = ("immediate", "次のルート生成から反映")
     #: 派生の作り直し（`batch/derive_cli.py`）をやり直さないと効かない。派生バッチは作り直しを始めるときに値を読み、
-    #: 段の較正値はそれを読む段を選んで作り直すと効き、道路網の配列の較正値は配列を作り直すと効く。派生の外で同じ値を読む所は、
-    #: 作り直しに使った値（`infrastructure/derived_data_meta.py: DerivedTuningRow`）を読む。
+    #: 段の較正値はそれを読む段を選んで作り直すと効き、道路網の配列の較正値は配列を作り直すと効く。派生の外でも、派生の値と
+    #: 数や文を合わせる所は、作り直しに使った値（`infrastructure/derived_data_meta.py: DerivedTuningRow`）を読む。
     DERIVE_REBUILD = ("derive_rebuild", "派生データを作り直すまで反映されない")
     #: 画面を読み込み直すと効く（フロントが起動時のカタログ取得で受け取る値）。
     CLIENT_RELOAD = ("client_reload", "画面を再読み込みすると反映")
@@ -255,10 +255,10 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     ),
     # --- 上下線 ---
     TuningParameter(
-        DIVIDED_NAMED_GAP_ID, "上下線の相方を同じ路線番号・名前で探す距離・同じ所とみなす幅", "m", TuningEffect.DERIVE_REBUILD,
+        DIVIDED_NAMED_GAP_ID, "上下線の相方を同じ路線番号・名前で探す距離", "m", TuningEffect.DERIVE_REBUILD,
         "一方通行の道に、同じ路線番号か名前の逆向きの一方通行がこの距離以内を並走していれば、上下線の分かれた道の片側とみなし、"
         "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。ルート生成も、この距離以内を通る道を"
-        "同じ所とみなして、往復と候補どうしの重なりを数える（次の生成から反映）。広げるほど、並んだ別の道や川の両岸も同じ所になる。",
+        "同じ所とみなして、往復と候補どうしの重なりを数える（こちらは作り直さなくても、次の生成から効く）。広げるほど、並んだ別の道や川の両岸も同じ所になる。0より大きい。",
     ),
     TuningParameter(
         DIVIDED_GEOMETRIC_GAP_ID, "上下線の相方を形だけで探す距離", "m", TuningEffect.DERIVE_REBUILD,

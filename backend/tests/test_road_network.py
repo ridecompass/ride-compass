@@ -246,11 +246,10 @@ def test_both_directions_of_an_edge_read_one_shape_and_profile_in_the_order_they
 
 
 @pytest.mark.parametrize(("edges", "longitudes", "elevations"), [
-    # 道10を行って戻り、標高の無い区間を挟んで次の区間へ。
-    ([(10, 0, True), (10, 0, False), (30, 0, True), (30, 1, True)],
-     [139.0, 139.004, 139.004, 139.0, 139.1, 139.12, 139.12, 139.14], [10.0, 22.0, 22.0, 10.0, 10.0, 7.0, 7.0, 10.0]),
-    ([(30, 0, True)], [139.1, 139.12], [0.0, 0.0]),
-], ids=["標高の無い所は前後を結ぶ", "どこにも標高が無い"])
+    ([(10, 0, True), (10, 0, False)], [139.0, 139.004, 139.0], [10.0, 22.0, 10.0]),
+    ([(30, 0, True), (30, 1, True)], [139.1, 139.12, 139.14], [7.0, 7.0, 10.0]),
+    ([(30, 0, True)], [139.1, 139.12], [np.nan, np.nan]),
+], ids=["行って戻る", "標高の無い区間は隣と結ぶ", "どこにも標高が無い"])
 def test_the_shape_of_a_path_follows_the_ride_and_carries_the_elevation(edges, longitudes, elevations):
     whole = network()
 
@@ -258,18 +257,19 @@ def test_the_shape_of_a_path_follows_the_ride_and_carries_the_elevation(edges, l
 
     assert latitude == pytest.approx([35.0] * len(longitudes))
     assert longitude == pytest.approx(longitudes)
-    assert elevation_m == pytest.approx(elevations, abs=1e-3)
+    assert elevation_m == pytest.approx(elevations, abs=1e-3, nan_ok=True)
 
 
-def test_a_missing_point_of_the_profile_is_bridged_by_the_points_around_it():
+def test_a_rise_between_the_points_of_the_shape_is_kept():
     whole = network()
-    rows = np.array([edge_row_of(whole, 10, 0, True), edge_row_of(whole, 30, 1, True)])
-    missing = whole.profile_elevation_m.copy()
-    missing[whole.edge_profile_start[rows[0]] + 1] = np.nan
+    row = edge_row_of(whole, 10, 0, False)
+    position = whole.profile_position.copy()
+    position[whole.edge_profile_start[row] + 1] = 0.25  # 道の順に4分の1の所で、標高22m
 
-    *_, elevation_m = shape_along(replace(whole, profile_elevation_m=missing), rows)
+    _, longitude, elevation_m = shape_along(replace(whole, profile_position=position), np.array([row]))
 
-    assert elevation_m == pytest.approx([10.0, 7.0, 7.0, 10.0], abs=1e-3)
+    assert longitude == pytest.approx([139.004, 139.001, 139.0])
+    assert elevation_m == pytest.approx([22.0, 22.0, 10.0], abs=1e-3)
 
 
 @pytest.mark.parametrize(
