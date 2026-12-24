@@ -51,10 +51,10 @@ import {
   serveHome,
   useMobileLayout,
   pointRowName,
-  DETAILS_TILE_NAME,
+  backToConditions,
+  openDetails,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import { formatPenalty } from "@/lib/routePenalty";
 
 /** 地点の呼び名。 */
@@ -329,7 +329,7 @@ describe("スマホの板", () => {
     expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
-  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと、窓を閉じて板に道路の行だけを出し、選ぶたびに地図の塗りが変わる。板はつまみで閉じて開き直せ、「詳細設定へ戻る」は窓へ、✕ は条件の板へ戻し、どちらも地図の色を元に戻す", async () => {
+  it("詳細設定は地図の下の板の顔で開き、道路のタブを開いている間だけ、選ぶたびに変わる避け方の色で地図を塗る。板はつまみで閉じて開き直せ、「条件へ戻る」で条件の顔へ戻ると塗りも消え、開き直すと同じタブから始める", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -350,62 +350,40 @@ describe("スマホの板", () => {
     );
     useMobileLayout();
     const { user } = renderHome();
-    const detailsName = translate("route.routeForm.details");
-    const detailsWindow = () => screen.queryByRole("dialog", { name: detailsName });
-    const openWindow = () => user.click(within(settingsBoard()).getByRole("button", { name: DETAILS_TILE_NAME }));
-    const showOnMap = () =>
-      user.click(within(detailsWindow()!).getByRole("button", { name: translate("route.hardFilter.showOnMap") }));
-    const roadsBoard = () => screen.queryByRole("region", { name: translate("route.hardFilter.showOnMap") });
-    const close = (scope: HTMLElement) =>
-      user.click(within(scope).getByRole("button", { name: translate("common.close") }));
+    const detailsBoard = () => screen.queryByRole("region", { name: translate("route.routeForm.details") });
+    const tab = (name: string) => within(detailsBoard()!).getByRole("tab", { name: new RegExp(`^${name}`) });
     const paintId = sceneLayerId(ROAD_LINE_SOURCE_ID, ROAD_AVOIDANCE_ROLE);
     const painted = () => mapOnScreen().visibleLayerIds().includes(paintId);
-    const level = boardLevel(settingsBoard());
 
-    await openWindow();
-    await close(detailsWindow()!);
-    expect(detailsWindow()).toBeNull();
-    expect(boardLevel(settingsBoard())).toBe(level);
-
-    await openWindow();
-    await showOnMap();
-    expect(detailsWindow()).toBeNull();
-    const roads = within(roadsBoard()!);
-    expect(roads.getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
-    expect(roads.queryByRole("heading", { name: translate("route.settingsTabs.weights") })).toBeNull();
+    await openDetails(user);
+    expect(within(detailsBoard()!).getByRole("button", { name: translate("route.generate.name") })).toBeVisible();
+    expect(painted()).toBe(false);
+    await user.click(tab("路面"));
     await waitFor(() => expect(painted()).toBe(true));
-    // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。その間、板は出たまま。
-    await user.click(roads.getByRole("button", { name: /^路面/ }));
+    // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。標準から変えた項目の数をタブに出す。
     const choose = (key: Parameters<typeof avoidanceLevelName>[0]) =>
-      user.click(roads.getByRole("radio", { name: avoidanceLevelName(key) }));
+      user.click(within(detailsBoard()!).getByRole("radio", { name: avoidanceLevelName(key) }));
     await choose("pass");
     await waitFor(() => expect(painted()).toBe(false));
+    expect(tab("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
     await choose("exclude");
     await waitFor(() => expect(painted()).toBe(true));
 
     pullGripDown();
-    expect(boardLevel(roadsBoard()!)).toBe("closed");
-    expect(roads.queryByRole("button", { name: /^路面/ })).toBeNull();
+    expect(boardLevel(detailsBoard()!)).toBe("closed");
+    expect(within(detailsBoard()!).queryByRole("tab")).toBeNull();
     expect(painted()).toBe(true);
     await user.click(grip());
-    expect(roads.getByRole("button", { name: /^路面/ })).toBeVisible();
+    expect(tab("路面")).toBeVisible();
 
-    await user.click(
-      roads.getByRole("button", { name: translate("route.detailsWindow.back", { details: detailsName }) }),
-    );
-    expect(roadsBoard()).toBeNull();
-    expect(within(detailsWindow()!).getByRole("heading", { name: MAP_OVERLAY_GROUP_LABELS.road })).toHaveFocus();
+    await backToConditions(user);
+    expect(detailsBoard()).toBeNull();
     await waitFor(() => expect(painted()).toBe(false));
 
-    await showOnMap();
-    await close(roadsBoard()!);
-    expect(detailsWindow()).toBeNull();
-    expect(boardLevel(settingsBoard())).toBe(level);
-    await waitFor(() => expect(painted()).toBe(false));
-
-    // 地図の一覧で層を出し入れすると、一覧の設定を効かせるために色が外れるので、道路の行も閉じる。
-    await openWindow();
-    await showOnMap();
+    // 地図の一覧で層を出し入れすると、一覧の設定を効かせるために色が外れるので、詳細設定も閉じる。
+    await openDetails(user);
+    expect(tab("路面")).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(painted()).toBe(true));
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(
       within(screen.getByRole("dialog", { name: translate("map.overlay.listName") })).getByRole("checkbox", {
@@ -413,7 +391,7 @@ describe("スマホの板", () => {
       }),
     );
     await user.keyboard("{Escape}");
-    expect(roadsBoard()).toBeNull();
+    expect(detailsBoard()).toBeNull();
     expect(settingsBoard()).toBeInTheDocument();
   });
 

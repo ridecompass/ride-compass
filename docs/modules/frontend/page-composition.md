@@ -16,7 +16,7 @@
 
 | レイヤー | ファイル |
 |---|---|
-| app | `page.tsx`（機能のフックをつなぎ、下の枠へ渡す。全体をログインと同意の門`features/account/AccountGate/AccountGate.tsx`で包む）・`HomeHeader.tsx`（ヘッダー［走行中は走りの帯］と、取れていないことの印・開発者向けのログ）・`HomeMapPane.tsx`（地図と、地図の上に重ねる操作・走行中の下端）・`DesktopRoutePanels.tsx`（デスクトップの左のパネルと、その右の地図の上に開く詳細設定の板。パネルは「ルート設定」「ルートの候補」の2つを出す）・`MobileRoutePanels.tsx`（モバイルの地図の下の板。「ルート設定」「ルートの候補」を顔として出し分ける）・`MobileDetailsWindow.tsx`（モバイルの板の上に開く詳細設定の窓と、道路の行だけを板に出した間の頭の1行）・`RoutePanels.tsx`（その2つが使う、受け取るものの型と「ルートの候補」の中身と見出しの操作）・`useRideGuidance.ts`（走行モードの間の進み・次に曲がる所・残り）・`usePagePanels.ts`（画面の枠: デスクトップの左の列の出し入れ・モバイルの板の顔と段・地図で効いているパネルと、地図を押したときの意味の決まり）・`layout.tsx`・`error.tsx`・`terms/page.tsx`と`privacy/page.tsx`（利用規約とプライバシーポリシー）・`ride-log/page.tsx`（走行ログ。走行ログの部品へ地図を描く関数を渡す）。どれも[開発者機能](developer-tools.md)の対象ファイル表 |
+| app | `page.tsx`（機能のフックをつなぎ、下の枠へ渡す。全体をログインと同意の門`features/account/AccountGate/AccountGate.tsx`で包む）・`HomeHeader.tsx`（ヘッダー［走行中は走りの帯］と、取れていないことの印・開発者向けのログ）・`HomeMapPane.tsx`（地図と、地図の上に重ねる操作・走行中の下端）・`DesktopRoutePanels.tsx`（デスクトップの左のパネルと、その右の地図の上に開く詳細設定の板。パネルは「ルート設定」「ルートの候補」の2つを出す）・`MobileRoutePanels.tsx`（モバイルの地図の下の板。「ルート設定」・詳細設定・「ルートの候補」を顔として出し分ける）・`RoutePanels.tsx`（その2つが使う、受け取るものの型と「ルートの候補」の中身と見出しの操作）・`useRideGuidance.ts`（走行モードの間の進み・次に曲がる所・残り）・`usePagePanels.ts`（画面の枠: デスクトップの左の列の出し入れ・モバイルの板の顔と段・地図で効いているパネルと、地図を押したときの意味の決まり）・`layout.tsx`・`error.tsx`・`terms/page.tsx`と`privacy/page.tsx`（利用規約とプライバシーポリシー）・`ride-log/page.tsx`（走行ログ。走行ログの部品へ地図を描く関数を渡す）。どれも[開発者機能](developer-tools.md)の対象ファイル表 |
 | hooks | `useAccountStatus.ts`（自分の状態とログイン。[開発者機能](developer-tools.md)の対象ファイル表）・`useStoredState.ts`・`useIsMobile.ts`・`useVisualViewport.ts`・`useLocation.ts`・`useDebouncedValue.ts`・`useIsomorphicLayoutEffect.ts`・`useCramped.ts`（行が収まりきらない間だけ詰めた形にする印）・`useMapOverlayEdge.ts`（地図の上に重ねる部品へ付ける覆う辺の印。地図に走りたい所を描いている間〔`page.tsx`が context で渡す〕は、印の付いた部品を全部隠して地図を画面いっぱいに出す） |
 | features/map/view | `useMapView.ts`（地図の見え方の状態と、地図・操作部品へ渡す値）・`useLensControl.ts`（レンズの選びと、そこから導くレンズのタイル・道の値を取る走る条件・レンズの操作部品への値）・`mapLook.ts`（地図へ渡す見え方の値の型）・`lens.ts`（選んだレンズから全道路を塗るレンズ・凡例を導く）・`overlayChips.ts`（地図上チップの状態とレイヤー表示の保存形式）・`legendFilters.ts`（凡例で隠した行の保存先の読み書き） |
 | features/map/MapView | `useLayerDataStatus.ts`（MapLibreのソースイベントからレイヤーごとの取得状態を算出して渡す）・`useMapLifecycle.ts`（地図を作り、読み込み・失敗・動かした範囲・向き・ソースの取得のイベントを状態と知らせ先へつなぐ。「地図を描き直す」のスタイルの取り直しも持つ）・`erroredTileRetry.ts`（取得に失敗したベクタタイルを、そのソースの中身が替わり始めたとき〔時刻の枠の切り替えの`setTiles`等〕に取り直させる）・`MapLoadStatus.tsx`（基礎地図が描けるまで地図の中央に出す読み込み中の札〔`components/BaseMap/MapLoadingBadge.tsx`〕と、地図が白紙のまま止まったときの案内）・`mapCamera.ts`（ルート・選んだ区間を収める・地点へ寄せるときに、地図の上に重ねた部品を避ける。線が見えている所に入るかも同じ避け方で測る）・`useSectionFocus.ts`（頼まれたときだけ形へ寄せ〔小窓の寄せるアイコンとグラフの寄せるボタンと、区間の小窓の入る所を作るときが同じ手続きを使う〕、選んだ区間が見えている所の外にあるかを知らせる）・`useRouteNameTag.tsx`（選んでいる候補の道のりの真ん中に、カードと同じ名前の札を出す。押せず、走っている間は出さない）・`useMapMarker.ts`（地図の地点に印を置き、中身を描く器を返す。名前の札と曲がる所の札が使う） |
@@ -285,7 +285,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 |---|---|
 | 地図本体 | `features/map/MapView/MapView`（全静的/動的レイヤーのMapLibre実装本体） |
 | 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル） |
-| ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札と「詳細設定」の帯・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
+| ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札と「プリセット」の帯・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
 | ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる2行の値と、今の並べ方の値の強め）・`RouteOutcome/CandidateSortControl.tsx: CandidateSortMenu`（候補の並べ方を選ぶ小窓）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意） |
 | レイアウト | `BottomSheet`（モバイルの地図の下の板） |
 
@@ -323,8 +323,8 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 次の値に入れる。部品は渡された値を読んで描き、値と出来事の移り変わり（走り終えた・顔が替わった）を見つけて自分の値を戻す形にしない
 ——戻す所が部品ごとに散り、戻し忘れた部品が出たまま残る。導ける値は持たずに描くときに計算する。
 
-ページの画面の状態は1つの値（`app/usePagePanels.ts: PageScreen`。左の列の畳み・走る前に効く区分・詳細設定の開け閉め・道路を避け方の色で
-表示しているか・押して開いた地図の小窓・Street View の矢印・走行中の画面）で持ち、操作の手続きが次の値を作る。地図の小窓
+ページの画面の状態は1つの値（`app/usePagePanels.ts: PageScreen`。左の列の畳み・走る前に効く区分・詳細設定の開け閉めとスマホで開いているタブ・PC で道路を避け方の色で
+表示しているか（スマホは開いているタブから導く）・押して開いた地図の小窓・Street View の矢印・走行中の画面）で持ち、操作の手続きが次の値を作る。地図の小窓
 （`features/map/MapView/useMapPopups.ts`）・道路の表示（`features/map/view/useRoadAvoidanceColoring.ts`）・音声案内
 （`features/ride/useTurnVoice.ts`）は、値と変える手続きを受ける。
 
@@ -660,8 +660,8 @@ JSはその旗を読むだけで数値を写さない:
 - モバイル: 地図の下の板1枚（`app/MobileRoutePanels.tsx: MobileRoutePanels`）。生成の前は条件（「ルート設定」）、候補が出たら候補
   （「ルートの候補」）の顔で出し、顔の間は見出しの行の「条件変更」「候補へ戻る」で移る（「候補へ戻る」は候補がある間だけ出し、
   候補が無い間は条件の顔で出す。作り直しをやめたら条件の顔に残る）。地図に重ねる板を1つにして下のタブを持たないのは、地図の見える所を広く残し、どちらを見ているかを
-  板の中身で示すため。条件の顔は`RouteForm`をスマホの並びで描き、帯の「詳細設定」で板の上に画面いっぱいの詳細設定の窓（`app/MobileDetailsWindow.tsx`）を重ね
-  （板は開いたときの段のまま残る）、「ルート生成」を本文の下に貼り付ける（[route-settings-and-results.md](route-settings-and-results.md)
+  板の中身で示すため。条件の顔は`RouteForm`をスマホの並びで描き、帯の「プリセット」の一覧の末から詳細設定の顔へ移り
+  （「条件へ戻る」で条件の顔が元の段で戻る）、「ルート生成」を本文の下に貼り付ける（[route-settings-and-results.md](route-settings-and-results.md)
   「スマホの条件の顔」）。候補の顔の見出しの行は
   左に「条件変更」と「クリア」（下記「ルート結果の中身」。どちらも流れを前へ戻る操作）、右に「走行開始」と、右端に候補への
   ほかの操作の「その他」（下記「ルート結果の中身」）を並べ、横に入らない間は操作の組ごと次の段の右へ下げる（ボタンは押せる大きさのまま）。候補の顔は
@@ -685,7 +685,7 @@ JSはその旗を読むだけで数値を写さない:
 閉じた段から始める（候補を見比べる間、地図を広く残す）。板の顔は、生成の候補が出たときのほかは利用者のボタン
 （「条件変更」「候補へ戻る」・旅程の帯・地図の「避け方を変える」・帯の「ルート」）か、利用者が地点を選んだ・出発地の無いまま「ルート生成」を押した結果でだけ替わる。
 段が自動で替わるのは次の場面だけで、どれも利用者の操作の結果を見せるため: 候補が出た（候補の顔を閉じた段で見せる）・条件の板へ移した
-（開く。置いた地点の行を見せる）・走行中に帯の「ルート」で板を出した（候補の顔の閉じた段から）。詳細設定の窓で道路の「避け方の色で表示」を押した間は、板を道路の行だけの顔に替え（開いた段から始める）、閉じると条件の顔が元の段で戻る。中身が上限に収まらなければ、
+（開く。置いた地点の行を見せる）・走行中に帯の「ルート」で板を出した（候補の顔の閉じた段から）。詳細設定の顔は、出すたびに開いた段から始める。中身が上限に収まらなければ、
 本文の中で縦に送る。見出しの文字は読み上げ（板の名前）だけに残して画面に出さない——どちらの顔かは見出しの行の操作で分かり、
 空いた幅を操作に回す。地図の操作ボタンは右上の列にあり、開いた段ではその下側から順に板の裏へ隠れる。板の高さは板が測って
 CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の全体図（と、その上の中央に積む目的地を置く案内）はそのぶん上へ上げる（全体図は開いた段の間は出さない）。
