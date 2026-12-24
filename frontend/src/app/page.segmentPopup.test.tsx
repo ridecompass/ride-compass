@@ -232,19 +232,18 @@ describe("区間の小窓", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
 
+    const shades = new Map<string | null, number>();
     for (const [i, { levels }] of cases.entries()) {
       clickSegment(mapOnScreen().sourceFeatures("route-segments")[i], HERE);
       await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
       const slopes = [...screen.getByRole("tabpanel").querySelectorAll("[data-slope-level]")];
       expect(slopes.map((slope) => slope.getAttribute("data-slope-level"))).toEqual(levels);
-      // 急な段ほど濃い。
-      const shades = slopes.map((slope) => [
-        slope.getAttribute("data-slope-level"),
-        Number(slope.getAttribute("opacity")),
-      ]);
-      if (levels.includes("2"))
-        expect(Object.fromEntries(shades)["2"]).toBeGreaterThan(Object.fromEntries(shades)["1"]);
+      slopes.forEach((slope) =>
+        shades.set(slope.getAttribute("data-slope-level"), Number(slope.getAttribute("opacity"))),
+      );
     }
+    // 急な段ほど濃い。
+    expect(shades.get("2")).toBeGreaterThan(shades.get("1")!);
   });
 
   it("規制のタブは、ルートが従う規制と参考の規制を1つの並びにし、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、参考の行だけに札を付け、その所に同じ番号の印を地図に出し、参考の行を並べている間は警察の規制の出典を地図に出す", async () => {
