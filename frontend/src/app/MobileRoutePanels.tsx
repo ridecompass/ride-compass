@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import BottomSheet from "@/components/BottomSheet/BottomSheet";
+import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
@@ -17,7 +17,7 @@ import { MobileDetailsWindow } from "./MobileDetailsWindow";
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
  * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
  * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
- * 詳細設定の道路を避け方の色で表示している間は、道路の行だけの顔（段を持たない）にする。
+ * 詳細設定の道路を避け方の色で表示している間は、道路の行だけの顔にする。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -78,10 +78,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
           roadsFace ? "route.hardFilter.showOnMap" : settingsFace ? "route.settingsTabs.label" : "route.outcome.list",
         )}
         header={header}
-        fixed={roadsFace}
       >
         <div hidden={!settingsFace || roadsFace}>{conditionsBody}</div>
-        {roadsFace && props.roadsBody}
+        {roadsFace && <SheetOpenContent>{props.roadsBody}</SheetOpenContent>}
         {outcome?.body}
       </BottomSheet>
       {details === "open" && (

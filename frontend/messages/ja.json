@@ -380,7 +380,7 @@
     "detailsWindow": {
       "closeUsage": "{details}を閉じます。",
       "stopUsage": "この一覧を閉じ、地図の道の色を元に戻します。",
-      "back": "{details}へ",
+      "back": "{details}へ戻る",
       "backUsage": "{details}の画面を開き、地図の道の色を元に戻します。"
     },
     "shape": {

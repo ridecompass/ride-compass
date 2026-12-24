@@ -42,6 +42,8 @@ const INITIAL_SCREEN = {
   /** スマホの「ルートの候補」の板の段。候補を見比べる間は地図を広く残すよう、候補が出るたびに閉じた段から始める。 */
   outcomeLevel: "closed" as SheetLevel,
   details: "closed" as DetailsShown,
+  /** スマホで道路の行だけを出す板の段。選びながら見るために出すので、出すたびに開いた段から始める。 */
+  roadsLevel: "open" as SheetLevel,
   /** 道路を避け方の色で表示しているか（詳細設定を出している間だけ）。 */
   roadsOnMap: false,
   /** 押して開いた地図の小窓。 */
@@ -137,8 +139,7 @@ export function usePagePanels({
   const detailsReachable = isMobile ? panelsShown && shownPanel === "routeSettings" : desktopPanels;
   const details: DetailsShown = detailsReachable ? screen.details : "closed";
   let sheetLevel = chosenLevel;
-  // 道路の行を出す板は段を持たず、いつも開いている（条件の顔の段は変えずに残す）。
-  if (details === "map") sheetLevel = "open";
+  if (details === "map") sheetLevel = screen.roadsLevel;
   else if (navigating) sheetLevel = screen.ride.levels[shownPanel];
   else if (shownPanel === "routeOutcome") sheetLevel = screen.outcomeLevel;
 
@@ -147,7 +148,8 @@ export function usePagePanels({
     (level: SheetLevel) => {
       const { screen: current, surroundings } = latest.current;
       const { shownPanel } = viewOf(current, surroundings);
-      if (surroundings.navigating) updateRide({ levels: { ...current.ride.levels, [shownPanel]: level } });
+      if (surroundings.isMobile && current.details === "map") update(() => ({ roadsLevel: level }));
+      else if (surroundings.navigating) updateRide({ levels: { ...current.ride.levels, [shownPanel]: level } });
       else if (shownPanel === "routeOutcome") update(() => ({ outcomeLevel: level }));
       else setChosenLevel(level);
     },
@@ -172,6 +174,7 @@ export function usePagePanels({
   const showDetails = (details: DetailsShown) =>
     update((current) => ({
       details,
+      roadsLevel: "open",
       roadsOnMap: details === "map" || (details === "open" && !isMobile && current.roadsOnMap),
     }));
   // 「ルートの候補」を地図で効かせ、モバイルの板を候補の顔の閉じた段で見せる。
@@ -201,9 +204,9 @@ export function usePagePanels({
       update(() => ({ ...CLOSED, popup: null, aim: null, ride: INITIAL_SCREEN.ride }), { navigating: true }),
     rideEnded: () => update(() => ({ ...CLOSED, popup: null, ride: INITIAL_SCREEN.ride }), { navigating: false }),
     showDetails,
-    // 地図の一覧の操作で表示が外れたら、地図の下に出した道路の行も閉じる（色の出ない地図の下に残さない）。
+    // 地図の一覧の操作で表示が外れたら、スマホで地図の下に出した道路の行も閉じる（色の出ない地図の下に残さない）。
     pressRoadsOnMap: (roadsOnMap: boolean) =>
-      update((current) => (!roadsOnMap && current.details === "map" ? CLOSED : { roadsOnMap })),
+      update((current) => (!roadsOnMap && isMobile && current.details === "map" ? CLOSED : { roadsOnMap })),
     openPopup: (popup: OpenedPopup | null) => update(() => ({ popup })),
     placeAim: (aim: PlacedAim | null) => update(() => ({ aim })),
     // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では効く区分を変えない（「生成」を
@@ -229,10 +232,11 @@ export function usePagePanels({
     // パネルを出す。`next`を渡せば詳細設定をその出し方にする。
     showRouteSettings: (next?: DetailsShown) => {
       choosePanel("routeSettings");
+      // 段は出している顔のものを変えるので、詳細設定の出し方を先に決める。
+      if (next) showDetails(next);
       setSheetLevel("open");
       if (latest.current.surroundings.navigating) updateRide({ open: true });
       update(() => ({ sidebarCollapsed: false }));
-      if (next) showDetails(next);
     },
     panelsShown,
     desktopPanels,

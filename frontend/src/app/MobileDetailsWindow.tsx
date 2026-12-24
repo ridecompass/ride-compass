@@ -77,7 +77,7 @@ export function RoadsOnMapHeader({
           <BackButton usage={t("route.detailsWindow.backUsage", { details })} onClick={onBack}>
             {t("route.detailsWindow.back", { details })}
           </BackButton>
-          <h3 ref={headingRef} tabIndex={-1} className={cn(textVariants({ variant: "label" }), "m-0")}>
+          <h3 ref={headingRef} tabIndex={-1} className={cn(textVariants({ variant: "heading" }), "m-0")}>
             {MAP_OVERLAY_GROUP_LABELS.road}
           </h3>
         </>

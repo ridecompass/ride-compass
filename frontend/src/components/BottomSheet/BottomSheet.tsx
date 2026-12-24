@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
-import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
 /** 板の止まる段。閉じるは見出しの行と主役の1行、開くはその続きまでを見せる。段ごとに何を出すかは中身が決め、
@@ -13,9 +12,6 @@ export type SheetLevel = "closed" | "open";
 
 /** 板の高さの上限（画面の高さに対する割合）。開いた段でも地図を4割残し、越える中身は板の中で送る。 */
 const MAX_HEIGHT_RATIO = 0.6;
-
-/** 段を持たない板の高さの上限。地図と板を見比べるので、地図を半分残す。 */
-const FIXED_MAX_HEIGHT_RATIO = 0.5;
 
 const SWIPE_THRESHOLD_PX = 60;
 
@@ -26,8 +22,6 @@ interface BottomSheetProps {
   onLevelChange: (level: SheetLevel) => void;
   /** つまみの下の見出しの行に置くもの（無ければ見出しの行を出さない）。 */
   header: React.ReactNode | null;
-  /** 段を持たない板にする（つまみを出さず、見出しの行を払っても動かない）。地図と見比べながら使い、閉じる口は見出しの行に置く。 */
-  fixed?: boolean;
   children: React.ReactNode;
 }
 
@@ -66,14 +60,7 @@ const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
  * 主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
  * その向きの段へ動き、つまみを押すと閉じると開くを切り替える。
  */
-export default function BottomSheet({
-  title,
-  level,
-  onLevelChange,
-  header,
-  fixed = false,
-  children,
-}: BottomSheetProps) {
+export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
   const t = useTranslations("common");
   const mapOverlayEdge = useMapOverlayEdge();
   const titleId = useId();
@@ -171,7 +158,7 @@ export default function BottomSheet({
       data-level={level}
       {...mapOverlayEdge("bottom")}
       style={{
-        maxHeight: `${(fixed ? FIXED_MAX_HEIGHT_RATIO : MAX_HEIGHT_RATIO) * 100}vh`,
+        maxHeight: `${MAX_HEIGHT_RATIO * 100}vh`,
         height: draggingPx === null ? undefined : `${draggingPx}px`,
       }}
     >
@@ -180,34 +167,30 @@ export default function BottomSheet({
       </h2>
       {/* つまみの帯は見た目を細く（24px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
           押す所に重なる）。 */}
-      {!fixed && (
-        <Button
-          usage={t("bottomSheet.handleUsage")}
-          variant="ghost"
-          size="bare"
-          className="relative h-6 min-h-6 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
-          aria-label={t("bottomSheet.handle")}
-          aria-expanded={level === "open"}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
-          onClick={handleClick}
-        />
-      )}
+      <Button
+        usage={t("bottomSheet.handleUsage")}
+        variant="ghost"
+        size="bare"
+        className="relative h-6 min-h-6 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
+        aria-label={t("bottomSheet.handle")}
+        aria-expanded={level === "open"}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onClick={handleClick}
+      />
       {header !== null && (
         <div
-          className={cn(
-            "flex flex-shrink-0 touch-pan-x flex-col gap-1 border-b border-border px-4 pb-1",
-            fixed && "pt-1",
-          )}
-          onTouchStart={fixed ? undefined : handleTouchStart}
-          onTouchEnd={fixed ? undefined : handleTouchEnd}
+          className="flex flex-shrink-0 touch-pan-x flex-col gap-1 border-b border-border px-4 pb-1"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
         >
           {header}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3">
+      {/* 閉じた段で中身を全部隠す顔では、見出しの行の下に余白だけを残さない。 */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pt-2 pb-3 not-has-[>:not([hidden])]:hidden">
         <SheetContext value={sheet}>{children}</SheetContext>
       </div>
     </section>

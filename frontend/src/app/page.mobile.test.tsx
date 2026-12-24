@@ -329,7 +329,7 @@ describe("スマホの板", () => {
     expect(boardLevel(outcomeBoard())).toBe("closed");
   });
 
-  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと、窓を閉じて板に道路の行だけを出し、選ぶたびに地図の塗りが変わる。「詳細設定へ」は窓へ、✕ は条件の板へ戻し、どちらも地図の色を元に戻す", async () => {
+  it("詳細設定は板の上の窓で開き、閉じると板は元の段のまま。道路の「避け方の色で表示」を押すと、窓を閉じて板に道路の行だけを出し、選ぶたびに地図の塗りが変わる。板はつまみで閉じて開き直せ、「詳細設定へ戻る」は窓へ、✕ は条件の板へ戻し、どちらも地図の色を元に戻す", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -382,6 +382,13 @@ describe("スマホの板", () => {
     await waitFor(() => expect(painted()).toBe(false));
     await choose("exclude");
     await waitFor(() => expect(painted()).toBe(true));
+
+    pullGripDown();
+    expect(boardLevel(roadsBoard()!)).toBe("closed");
+    expect(roads.queryByRole("button", { name: /^路面/ })).toBeNull();
+    expect(painted()).toBe(true);
+    await user.click(grip());
+    expect(roads.getByRole("button", { name: /^路面/ })).toBeVisible();
 
     await user.click(
       roads.getByRole("button", { name: translate("route.detailsWindow.back", { details: detailsName }) }),
