@@ -7,6 +7,7 @@ import {
   WindDirectionArrowIcon,
   WindIcon,
 } from "@/components/ui/icons/lucideIcons";
+import { Callout } from "@/components/ui/Callout/Callout";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cardinalLabel, downwindOnMapDeg } from "@/lib/cardinalLabel";
@@ -150,7 +151,9 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
         </table>
       </div>
       {showsPreviousRun && (
-        <p className={cn(textVariants({ variant: "warning" }), "mt-1")}>{previousRunNotice(today.latest_run_end)}</p>
+        <Callout tone="warning" className="mt-1">
+          {previousRunNotice(today.latest_run_end)}
+        </Callout>
       )}
     </section>
   );

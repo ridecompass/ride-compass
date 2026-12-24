@@ -3,6 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { Card } from "@/components/ui/Card/Card";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
@@ -17,7 +18,6 @@ import {
 } from "@/features/admin/adminApi";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
-import { cn } from "@/lib/cn";
 import { getQueryClient } from "@/lib/queryClient";
 
 const ROUTE_PROFILES_QUERY_KEY = ["route-profiles"];
@@ -105,14 +105,14 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
       </div>
 
       {error && (
-        <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
+        <Callout tone="danger" className="flex flex-wrap items-center gap-2">
           {error}
           {saved === null && (
             <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
               {t("reload")}
             </Button>
           )}
-        </p>
+        </Callout>
       )}
 
       {saved && profiles.length === 0 && (
