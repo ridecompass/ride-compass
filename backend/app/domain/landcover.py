@@ -65,7 +65,7 @@ LANDCOVER_CLASSES: tuple[LandcoverClass, ...] = (
     ),
     LandcoverClass(
         "crops_percent", "農地", "#E0C066",
-        "人が植えた、木の高さにならない作物の畑。休耕地を含む。",
+        "人が植えた作物の畑。木の高さになるものは含まず、休耕地は含む。",
     ),
     LandcoverClass(
         "rangeland_percent", "草地", "#C3B78F",

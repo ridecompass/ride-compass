@@ -183,7 +183,7 @@ export const primaryAttributes = [
               "level_crossing",
               "railway_crossing"
             ],
-            "description": "路面電車を含む、線路を渡る所。車道の踏切も歩道・自転車道の踏切も入る。",
+            "description": "線路を渡る所。路面電車の線路も、車道・歩道・自転車道のどの踏切も入る。",
             "glyph": "railway",
             "color": "#016f6b"
           },

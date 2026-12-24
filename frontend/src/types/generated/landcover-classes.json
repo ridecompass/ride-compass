@@ -19,7 +19,7 @@
     "percent_field": "crops_percent",
     "label": "農地",
     "color": "#E0C066",
-    "description": "人が植えた、木の高さにならない作物の畑。休耕地を含む。",
+    "description": "人が植えた作物の畑。木の高さになるものは含まず、休耕地は含む。",
     "painted": true,
     "assumed": false
   },

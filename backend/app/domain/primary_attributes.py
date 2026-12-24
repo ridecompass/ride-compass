@@ -72,7 +72,7 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
                         "level_crossing",
                         "踏切",
                         ("level_crossing", "railway_crossing"),
-                        "路面電車を含む、線路を渡る所。車道の踏切も歩道・自転車道の踏切も入る",
+                        "線路を渡る所。路面電車の線路も、車道・歩道・自転車道のどの踏切も入る",
                         glyph="railway",
                     ),
                     _kind_row(

@@ -405,7 +405,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         description=f"自転車が片方向にしか辿れない一方通行の区間かどうか。物理で片向きにしか走れない道（ランプ・環状交差点）と、"
                     "OSM のタグ（`oneway`等）から作った、普通自転車も対象とする一方通行の規制が片向きだけに当たる区間（時間帯のある規制は、"
                     "時刻を選んだ地図ではその時刻に効く間だけ、選ばない地図では一日中効く規制だけを数える）。"
-                    f"{DIVIDED_ROAD_NOTE}の片側は一方通行に数えない。",
+                    f"上下線が分かれているだけの道の片側は一方通行に数えない。{DIVIDED_ROAD_NOTE}",
         dtype="boolean",
         tile_property="oneway",
         primary_attribute=ATTR_ONEWAY,
