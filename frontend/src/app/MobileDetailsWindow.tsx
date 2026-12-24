@@ -1,9 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslations } from "next-intl";
-import { Button, CloseButton } from "@/components/ui/Button/Button";
-import { FloatBar } from "@/components/ui/FloatNotice/FloatNotice";
+import { BackButton, CloseButton } from "@/components/ui/Button/Button";
 import { DialogRoot, ScreenDialogContent } from "@/components/ui/Dialog/Dialog";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -56,23 +55,34 @@ export function MobileDetailsWindow({
   );
 }
 
-/** 詳細設定の窓から「避け方の色で表示」で地図へ出た間の、地図の上の札。何を塗っているかを示し、窓を開き直す口と、塗るのをやめる印を置く。 */
-export function RoadsOnMapNotice({ onOpen, onStop }: { onOpen: () => void; onStop: () => void }) {
+/**
+ * スマホで「避け方の色で表示」を押し、窓を閉じて地図の下の板に道路の行だけを出した間の、板の頭の1行。左に詳細設定の窓へ戻る口、
+ * 続けて何の行かの見出し、右に板を閉じる印を置く。
+ */
+export function RoadsOnMapHeader({
+  headingRef,
+  onBack,
+  onClose,
+}: {
+  headingRef: Ref<HTMLHeadingElement>;
+  onBack: () => void;
+  onClose: () => void;
+}) {
   const t = useTranslations();
   const details = t("route.routeForm.details");
-  const showing = t("route.detailsWindow.roadsShowing", { road: MAP_OVERLAY_GROUP_LABELS.road });
   return (
-    <FloatBar label={showing} lead="label">
-      <span className="min-w-0 font-bold">{showing}</span>
-      <Button
-        variant="text"
-        size="sm"
-        usage={t("route.detailsWindow.openUsage", { details, road: MAP_OVERLAY_GROUP_LABELS.road })}
-        onClick={onOpen}
-      >
-        {t("route.detailsWindow.open", { details })}
-      </Button>
-      <CloseButton usage={t("route.detailsWindow.stopUsage")} aria-label={t("common.close")} onClick={onStop} />
-    </FloatBar>
+    <SplitRow
+      start={
+        <>
+          <BackButton usage={t("route.detailsWindow.backUsage", { details })} onClick={onBack}>
+            {t("route.detailsWindow.back", { details })}
+          </BackButton>
+          <h3 ref={headingRef} tabIndex={-1} className={cn(textVariants({ variant: "label" }), "m-0")}>
+            {MAP_OVERLAY_GROUP_LABELS.road}
+          </h3>
+        </>
+      }
+      end={<CloseButton usage={t("route.detailsWindow.stopUsage")} aria-label={t("common.close")} onClick={onClose} />}
+    />
   );
 }

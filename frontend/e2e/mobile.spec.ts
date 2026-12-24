@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -145,9 +144,9 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-// 詳細設定の道路を避け方の色で表示した間の札は、右の列に重ならない幅に縛る。いちばん狭い幅でも、札が右の列の手前で終わり、中の操作が札の
-// 箱から出ないこと（実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る札を辿らない）。
-test("モバイル: いちばん狭い幅でも、詳細設定の道路を避け方の色で表示した間の札は右の列に重ならず、中の操作が札の箱に収まる", async ({
+// 地図の避け方の色を見ながら道路の避け方を選ぶ板は、行を開いても地図を半分残す。いちばん狭い幅でも、頭の行の操作が板の箱に収まること
+// （実寸で決まり、単体テストでは見えない。画面の全状態の走査は、窓の中の切り替えを押して出る板を辿らない）。
+test("モバイル: いちばん狭い幅でも、避け方の色を見ながら選ぶ板は画面の半分までに収まり、頭の行の操作が板に収まる", async ({
   page,
 }) => {
   await openMobileApp(page);
@@ -156,15 +155,11 @@ test("モバイル: いちばん狭い幅でも、詳細設定の道路を避け
   await details.getByRole("button", { name: translate("route.hardFilter.showOnMap"), exact: true }).click();
   await expect(details).toBeHidden();
 
-  const notice = page.getByRole("group", {
-    name: translate("route.detailsWindow.roadsShowing", { road: MAP_OVERLAY_GROUP_LABELS.road }),
-  });
-  const frame = (await notice.boundingBox())!;
-  const column = (await page
-    .getByRole("button", { name: translate("map.navigation.zoomIn"), exact: true })
-    .boundingBox())!;
-  expect(frame.x + frame.width).toBeLessThanOrEqual(column.x + BOX_SLACK);
-  expect(await controlsOutside(notice)).toEqual([]);
+  const board = page.getByRole("region", { name: translate("route.hardFilter.showOnMap") });
+  expect(await controlsOutside(board)).toEqual([]);
+  for (const section of await board.getByRole("button", { expanded: false }).all()) await section.click();
+  const frame = (await board.boundingBox())!;
+  expect(frame.height).toBeLessThanOrEqual(WIDTHS.mobile.height / 2 + BOX_SLACK);
 });
 
 // 観点1（収まる）: デバッグログの板は、いちばん狭い幅でも見出しを切らず、見出しの行の操作が板の箱に収まる。見出しが切れるかは

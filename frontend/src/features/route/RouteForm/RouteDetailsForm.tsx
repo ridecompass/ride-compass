@@ -49,6 +49,18 @@ interface RouteDetailsFormProps {
   roadsHeadingRef: Ref<HTMLHeadingElement>;
 }
 
+/** 道路の避け方の行だけを、生成の条件につないで描く（スマホで、地図の避け方の色を見ながら選ぶ間）。 */
+export function RoadAvoidanceRows({ conditions }: Pick<RouteDetailsFormProps, "conditions">) {
+  return (
+    <HardFilterPanel
+      rowsOnly
+      avoidance={useClientConfig().roadClasses.avoidance}
+      roadAvoidance={conditions.roadAvoidance}
+      onRoadAvoidanceChange={conditions.setRoadAvoidance}
+    />
+  );
+}
+
 /** 詳細設定の中身を、生成の条件につないで描く。 */
 export default function RouteDetailsForm({ conditions, roadsOnMap, roadsHeadingRef }: RouteDetailsFormProps) {
   return (

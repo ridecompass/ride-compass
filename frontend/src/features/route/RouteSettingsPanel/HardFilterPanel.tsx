@@ -36,6 +36,8 @@ export interface OnMapToggle {
 }
 
 interface HardFilterPanelProps {
+  /** 見出しの行（名前・地図に表示する切り替え・「標準に戻す」）を出さず、行だけを並べる（名前は呼ぶ側が見せる）。 */
+  rowsOnly?: boolean;
   /** 見出しの要素（呼ぶ側が見出しへフォーカスを移して、まとまりを見せる）。 */
   headingRef?: Ref<HTMLHeadingElement>;
   /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
@@ -48,6 +50,7 @@ interface HardFilterPanelProps {
 }
 
 export default function HardFilterPanel({
+  rowsOnly = false,
   headingRef,
   avoidance,
   roadAvoidance,
@@ -63,35 +66,37 @@ export default function HardFilterPanel({
   return (
     <div className="flex flex-col gap-1">
       {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、見出しの行に地図に表示する切り替えと「標準に戻す」を置く。 */}
-      <DetailsGroupHeader
-        title={MAP_OVERLAY_GROUP_LABELS.road}
-        headingRef={headingRef}
-        actions={
-          <>
-            {onMap !== undefined && (
-              <Toggle
-                usage={t("route.hardFilter.showOnMapUsage", { details: t("route.routeForm.details") })}
+      {!rowsOnly && (
+        <DetailsGroupHeader
+          title={MAP_OVERLAY_GROUP_LABELS.road}
+          headingRef={headingRef}
+          actions={
+            <>
+              {onMap !== undefined && (
+                <Toggle
+                  usage={t("route.hardFilter.showOnMapUsage", { details: t("route.routeForm.details") })}
+                  variant="text"
+                  pressed={onMap.pressed}
+                  onClick={() => onMap.onPressedChange(!onMap.pressed)}
+                >
+                  {/* 押している間は、印を地図から目へ、文字を「避け方の色で表示中」へ替える（色だけで伝えない）。 */}
+                  {onMap.pressed ? <ListedIcon /> : <OverviewMapIcon />}
+                  {t(onMap.pressed ? "route.hardFilter.showingOnMap" : "route.hardFilter.showOnMap")}
+                </Toggle>
+              )}
+              <Button
+                usage={t("route.hardFilter.resetUsage")}
                 variant="text"
-                pressed={onMap.pressed}
-                onClick={() => onMap.onPressedChange(!onMap.pressed)}
+                size="sm"
+                disabled={standard}
+                onClick={() => onRoadAvoidanceChange(STANDARD_ROAD_AVOIDANCE)}
               >
-                {/* 押している間は、印を地図から目へ、文字を「避け方の色で表示中」へ替える（色だけで伝えない）。 */}
-                {onMap.pressed ? <ListedIcon /> : <OverviewMapIcon />}
-                {t(onMap.pressed ? "route.hardFilter.showingOnMap" : "route.hardFilter.showOnMap")}
-              </Toggle>
-            )}
-            <Button
-              usage={t("route.hardFilter.resetUsage")}
-              variant="text"
-              size="sm"
-              disabled={standard}
-              onClick={() => onRoadAvoidanceChange(STANDARD_ROAD_AVOIDANCE)}
-            >
-              {t("route.settings.reset")}
-            </Button>
-          </>
-        }
-      />
+                {t("route.settings.reset")}
+              </Button>
+            </>
+          }
+        />
+      )}
       <List>
         {sections.map(({ key, label, rows }) => {
           const changed = rows.filter(customized).length;

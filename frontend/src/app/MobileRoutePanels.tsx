@@ -17,6 +17,7 @@ import { MobileDetailsWindow } from "./MobileDetailsWindow";
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
  * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
  * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
+ * 詳細設定の道路を避け方の色で表示している間は、道路の行だけの顔（段を持たない）にする。
  * 走行中は、帯の「ルート」で出している間だけ出す。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
@@ -28,8 +29,11 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
   const settingsFace = panels.shownPanel === "routeSettings";
+  const roadsFace = details === "map";
   let header: ReactNode;
-  if (settingsFace) {
+  if (roadsFace) {
+    header = props.roadsHeader;
+  } else if (settingsFace) {
     const backToOutcome = results.hasRoutes && (
       <BackButton usage={t("route.panels.backToOutcomeUsage")} onClick={() => panels.choosePanel("routeOutcome")}>
         {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
@@ -65,15 +69,19 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
     );
   }
   // 条件は、候補の顔の間も隠すだけで同じ位置に残す（開いている地点の検索と打ちかけの文字を、顔が替わっても失わない）。
-  // 詳細設定は板の顔にせず、板の上に重ねる窓で開く（板は開いたときの段のまま残る）。
+  // 詳細設定は板の上に重ねる窓で開く（板は開いたときの段のまま残る）。地図の色を見ながら選ぶ道路の行だけは、地図を覆わない板に出す。
   return (
     <>
       <BottomSheet
         {...sheetProps}
-        title={t(settingsFace ? "route.settingsTabs.label" : "route.outcome.list")}
+        title={t(
+          roadsFace ? "route.hardFilter.showOnMap" : settingsFace ? "route.settingsTabs.label" : "route.outcome.list",
+        )}
         header={header}
+        fixed={roadsFace}
       >
-        <div hidden={!settingsFace}>{conditionsBody}</div>
+        <div hidden={!settingsFace || roadsFace}>{conditionsBody}</div>
+        {roadsFace && props.roadsBody}
         {outcome?.body}
       </BottomSheet>
       {details === "open" && (
