@@ -72,6 +72,7 @@ const slopeLevel = (grade: number) => lensLevel(SLOPE_STEPS, Math.abs(grade));
 /** 区間の周りの様子を上の帯の語で示すのは、その区分が区間のこの割合以上を占めるときだけ。 */
 const SURROUNDINGS_SHARE = 0.3;
 const SPARK_WIDTH = 160;
+/** 絵の高さの上限。高低差の小さい区間は、余りを切って低くする。 */
 const SPARK_HEIGHT = 48;
 
 /** 絵の中の坂1つ。`level`は`SLOPE_STEPS`の段（1から）、`points`は坂の上の線の点（svg の座標の文字）。 */
@@ -80,20 +81,24 @@ type SlopeShape = { readonly level: number; readonly points: string[] };
 /**
  * 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ線）と、その中の坂。標高の無い区間は null。
  */
-function elevationShape(segment: SectionFacts): { points: string[]; slopes: readonly SlopeShape[] } | null {
+function elevationShape(
+  segment: SectionFacts,
+): { height: number; points: string[]; slopes: readonly SlopeShape[] } | null {
   const meters = segment.point_distances_m;
   const coordinates = segment.geometry?.coordinates ?? [];
   if (meters === null || coordinates.length < 2 || coordinates.some((point) => point.length < 3)) return null;
   const heights = coordinates.map((point) => point[2]);
   const low = Math.min(...heights);
   // 平らな区間を画面いっぱいの坂に見せないよう、縦の幅は最低でも20mを取る。
-  const span = Math.max(Math.max(...heights) - low, 20);
+  const rise = Math.max(...heights) - low;
+  const span = Math.max(rise, 20);
+  const height = Math.ceil((rise / span) * (SPARK_HEIGHT - 4)) + 4;
   // 点ごとの道のりはルートの始まりからなので、区間の始まりを左端にする。
   const start = meters[0];
   const length = meters[meters.length - 1] - start || 1;
-  const points = heights.map((height, i) => {
+  const points = heights.map((elevation, i) => {
     const x = ((meters[i] - start) / length) * SPARK_WIDTH;
-    const y = SPARK_HEIGHT - 2 - ((height - low) / span) * (SPARK_HEIGHT - 4);
+    const y = height - 2 - ((elevation - low) / span) * (SPARK_HEIGHT - 4);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   });
   const slopes: SlopeShape[] = [];
@@ -104,7 +109,7 @@ function elevationShape(segment: SectionFacts): { points: string[]; slopes: read
     else if (level > 0) slopes.push({ level, points: [points[i - 1], points[i]] });
     before = level;
   }
-  return { points, slopes };
+  return { height, points, slopes };
 }
 
 /** 道の事実の行（「路面 アスファルト」の項目と値）。 */
@@ -207,10 +212,10 @@ function RegulationTab({ segment }: { segment: SectionFacts }) {
   );
 }
 
-/** 線の点`points`の下から絵の下端までの面の点。 */
-function areaUnder(points: readonly string[]): string {
+/** 線の点`points`の下から絵の下端`height`までの面の点。 */
+function areaUnder(points: readonly string[], height: number): string {
   const xOf = (point: string) => point.split(",")[0];
-  return `${xOf(points[0])},${SPARK_HEIGHT} ${points.join(" ")} ${xOf(points[points.length - 1])},${SPARK_HEIGHT}`;
+  return `${xOf(points[0])},${height} ${points.join(" ")} ${xOf(points[points.length - 1])},${height}`;
 }
 
 function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: boolean }) {
@@ -222,14 +227,14 @@ function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: bool
   return (
     <div className="flex flex-col gap-1">
       {shape !== null && (
-        <svg aria-hidden="true" width={SPARK_WIDTH} height={SPARK_HEIGHT} className="text-muted-strong">
-          <polygon points={areaUnder(shape.points)} className="fill-surface-hover" />
+        <svg aria-hidden="true" width={SPARK_WIDTH} height={shape.height} className="text-muted-strong">
+          <polygon points={areaUnder(shape.points, shape.height)} className="fill-surface-hover" />
           {shape.slopes.map(({ level, points }, index) => (
             // 短い坂も見えるよう、面の縁も同じ色で描く。
             <polygon
               key={index}
               data-slope-level={level}
-              points={areaUnder(points)}
+              points={areaUnder(points, shape.height)}
               fill={slopeColor}
               stroke={slopeColor}
               strokeWidth={1}
