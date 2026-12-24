@@ -266,3 +266,38 @@ export function CompassNeedleIcon({ size = 16 }: IconProps) {
     </svg>
   );
 }
+
+/** 分銅の置き場（左上の点）。底をそろえて並べ、3つ目からは上に載せる。 */
+const WEIGHT_SPOTS: Record<number, readonly (readonly [number, number])[]> = {
+  1: [[5.5, 11]],
+  2: [
+    [0.5, 11],
+    [10.5, 11],
+  ],
+  3: [
+    [5.5, 0],
+    [0.5, 11],
+    [10.5, 11],
+  ],
+  4: [
+    [0.5, 0],
+    [10.5, 0],
+    [0.5, 11],
+    [10.5, 11],
+  ],
+};
+
+/** 重く見る度合いを、分銅の数（1〜4）で表す。小さく出してもつぶれないよう、胴を塗る。 */
+export function WeightsIcon({ count, size = 16 }: IconProps & { count: number }) {
+  return (
+    <svg {...svgProps} width={size} height={size} fill="currentColor" fillRule="evenodd" stroke="none">
+      {WEIGHT_SPOTS[count]?.map(([x, y]) => (
+        <path
+          key={`${x},${y}`}
+          transform={`translate(${x} ${y})`}
+          d="M4.5 0A1.9 1.9 0 0 1 5.9 3.2H6.9A.7 .7 0 0 1 7.5 3.6L8.9 8A.7 .7 0 0 1 8.3 9H.7A.7 .7 0 0 1 .1 8L1.5 3.6A.7 .7 0 0 1 2.1 3.2H3.1A1.9 1.9 0 0 1 4.5 0ZM4.5 1.1A.8 .8 0 0 0 4.5 2.7A.8 .8 0 0 0 4.5 1.1Z"
+        />
+      ))}
+    </svg>
+  );
+}

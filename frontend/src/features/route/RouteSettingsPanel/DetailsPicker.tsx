@@ -4,8 +4,12 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge/Badge";
+import { Dot } from "@/components/ui/Dot/Dot";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
+import { WeightsIcon } from "@/components/ui/icons/icons";
+import { BanIcon } from "@/components/ui/icons/lucideIcons";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
+import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -30,12 +34,16 @@ export const BURDEN_TAB = "burden";
 interface PickerItem {
   key: string;
   label: string;
+  /** 札に見せる短い名前。無ければ`label`を見せる。 */
+  shortLabel?: string | null;
   description: string;
   /** 段の並びの読み上げの名前。 */
   scaleLabel: string;
   levels: readonly ScaleLevel<string>[];
   value: string;
   onChange: (value: string) => void;
+  /** 段の印。負荷は0から増えるだけなので分銅の数、道路は好むと避けるで向きが逆なので段の色。 */
+  mark: "weights" | "color";
   /** 標準から変えたか。 */
   changed: boolean;
 }
@@ -54,7 +62,7 @@ interface DetailsPickerProps {
 
 /**
  * スマホの詳細設定の中身。地図を広く残して色を見ながら決められるよう、行を縦に並べず、まとまりをタブ、項目を横に送る札、選んだ項目の段を
- * 色だけのボタンの1行にする。選べない道の行は出さない。
+ * 印だけのボタンの1行にする。選べない道の行は出さない。
  */
 export default function DetailsPicker({ tab, onTabChange, activeTabRef, ...settings }: DetailsPickerProps) {
   const t = useTranslations("route");
@@ -124,6 +132,7 @@ function useBurdenItems(costPreference: CostPreference, onChange: (next: CostPre
       description: t("totalGuide", { disabled: DISABLED_LABEL }),
       scaleLabel: t("totalScale", { total: total.label }),
       levels: STRENGTH_SCALE,
+      mark: "weights",
       value: String(costPreference.strength),
       onChange: (key) => onChange({ ...costPreference, strength: Number(key) }),
       changed: costPreference.strength !== STANDARD_COST_PREFERENCE.strength,
@@ -136,6 +145,7 @@ function useBurdenItems(costPreference: CostPreference, onChange: (next: CostPre
         description: axis.description,
         scaleLabel: t("axisScale", { axis: axis.label }),
         levels: AXIS_SCALE,
+        mark: "weights" as const,
         value: String(setting),
         onChange: (key: string) =>
           onChange(withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key))),
@@ -165,9 +175,11 @@ function useRoadGroups({
           return {
             key: row.key,
             label: row.label,
+            shortLabel: row.short_label,
             description: row.description,
             scaleLabel: t("scale", { label: row.label }),
             levels,
+            mark: "color",
             value: level,
             onChange: (next) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: next as AvoidanceLevel }),
             changed: level !== row.default,
@@ -186,30 +198,34 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
       <div className="flex items-center gap-2">
         <ToggleGroup
           variant="chips"
-          className="min-w-0 flex-1 flex-nowrap overflow-x-auto [scrollbar-width:none]"
+          // 上と右の余白は、札の角からはみ出す点の分（横へ送る並びは縦にはみ出した所も切る）。
+          className="-mt-1 min-w-0 flex-1 flex-nowrap overflow-x-auto pt-1 pr-1 [scrollbar-width:none]"
           aria-label={label}
           usage={t("route.detailsPicker.itemUsage")}
           value={item.key}
           onValueChange={setChosenKey}
         >
           {items.map((option) => (
-            <ToggleGroupItem key={option.key} value={option.key} className="flex-none">
-              <span
-                aria-hidden="true"
-                className="size-2.5 flex-none rounded-full"
-                style={{ background: levelColor(option.levels.find(({ key }) => key === option.value)) }}
-              />
-              {option.label}
-              {option.changed && <Badge>{t("route.detailsPicker.changed")}</Badge>}
+            <ToggleGroupItem key={option.key} value={option.key} className="relative flex-none [&_svg]:size-auto">
+              <LevelMark item={option} levelKey={option.value} place="chip" />
+              <ShortLabel label={option.label} short={option.shortLabel} />
+              {option.changed && (
+                <>
+                  <Dot tone="warning" placement="corner" aria-hidden="true" />
+                  <span className="sr-only">{t("route.detailsPicker.changed")}</span>
+                </>
+              )}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         <InfoPopover triggerAriaLabel={t("common.infoOf", { name: item.label })}>
+          {/* 札の名前は略すことがあるので、元の名前から出す。 */}
+          <span className="block font-bold">{item.label}</span>
           <GuideText text={item.description} />
         </InfoPopover>
       </div>
       <div className="flex flex-col gap-1">
-        {/* 段の名前は、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で色の並びが読みにくい）。
+        {/* 段の名前は、選んでいる段だけを、そのボタンの真上に出す（全部を書くと、狭い幅で印の並びが読みにくい）。
             ボタンより長い名前は、板の外へ出ないよう、並びの中央の側へ伸ばす。 */}
         <div aria-hidden="true" className="text-caption grid auto-cols-fr grid-flow-col gap-1 font-bold">
           {item.levels.map(({ key, label }, index) => (
@@ -234,12 +250,9 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
               key={level.key}
               value={level.key}
               aria-label={level.label}
-              className="min-w-0 justify-center px-0"
+              className="min-w-0 justify-center px-0 [&_svg]:size-auto"
             >
-              {/* `svg`で描く（長押し・重ねたときの名前の吹き出しは、アイコンだけの部品に出る）。 */}
-              <svg aria-hidden="true" className="h-1.5! w-6!">
-                <rect width="100%" height="100%" rx="3" fill={levelColor(level)} />
-              </svg>
+              <LevelMark item={item} levelKey={level.key} place="button" />
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -248,7 +261,29 @@ function ItemPicker({ label, items }: { label: string; items: readonly PickerIte
   );
 }
 
-/** 段の色。色を持たない段（標準・指定なし）は目立たない色。 */
-function levelColor(level: ScaleLevel<string> | undefined): string {
-  return level?.color ?? "var(--color-muted)";
+const LEVEL_MARK_PX = {
+  chip: { weights: 18, color: { width: 10, height: 10 } },
+  button: { weights: 26, color: { width: 24, height: 6 } },
+} as const;
+
+/** 項目の1つの段の印。札には今の段、段のボタンにはその段を、同じ印で出す。`svg`で描く（長押し・重ねたときの名前の吹き出しは、
+ * アイコンだけの部品に出る）。 */
+function LevelMark({ item, levelKey, place }: { item: PickerItem; levelKey: string; place: "chip" | "button" }) {
+  const index = item.levels.findIndex(({ key }) => key === levelKey);
+  const level = item.levels[index];
+  const px = LEVEL_MARK_PX[place];
+  if (item.mark === "weights") {
+    return (
+      <span className={cn("inline-flex flex-none", level?.off && "text-muted")}>
+        {/* 負荷の段は、数えない段を先頭に、軽い順に並ぶ。 */}
+        {level?.off ? <BanIcon size={px.weights} /> : <WeightsIcon count={index} size={px.weights} />}
+      </span>
+    );
+  }
+  return (
+    <svg aria-hidden="true" className="flex-none" {...px.color}>
+      {/* 色を持たない段（通る）は目立たない色。 */}
+      <rect width="100%" height="100%" rx={px.color.height / 2} fill={level?.color ?? "var(--color-muted)"} />
+    </svg>
+  );
 }
