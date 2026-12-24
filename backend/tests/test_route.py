@@ -99,13 +99,13 @@ def test_bins_cover_the_route_without_gaps_or_overlaps(distances):
 @pytest.mark.parametrize(
     ("gain", "loss", "expected"),
     [
-        pytest.param(8.0, 12.0, 8.0, id="登りがあれば下りより急でも登り"),
-        pytest.param(0.0, 4.0, -4.0, id="登りが無ければ下りを負の値で"),
-        pytest.param(0.0, 0.0, 0.0, id="平らなら0（-0にしない）"),
+        pytest.param(8.0, 12.0, -12.0, id="下りのほうが急なら、登りがあっても下りを負の値で"),
+        pytest.param(12.0, 8.0, 12.0, id="登りのほうが急なら登り"),
+        pytest.param(0.0, 0.04, 0.0, id="丸めて0になる下りは0（-0にしない）"),
         pytest.param(None, 3.0, None, id="値が無ければ値が無い"),
     ],
 )
-def test_a_road_shows_its_steepest_climb_or_else_its_steepest_descent(gain, loss, expected):
+def test_a_road_shows_the_steeper_of_its_climb_and_descent(gain, loss, expected):
     elevation = ElevationAttribute(edge_id="1:0:f", start_elevation_m=0.0, end_elevation_m=0.0, elevation_gain_m=0.0,
                                    elevation_loss_m=0.0, average_grade=None,
                                    steepest_gain_percent=gain, steepest_loss_percent=loss)
@@ -117,15 +117,14 @@ def test_a_road_shows_its_steepest_climb_or_else_its_steepest_descent(gain, loss
 @pytest.mark.parametrize(
     ("sustained", "expected"),
     [
-        pytest.param([8.0, -12.0], 8.0, id="登って下っても打ち消し合わない"),
-        pytest.param([3.0, 8.0, -12.0], 8.0, id="登りがあれば下りより急でも登りの最大"),
-        pytest.param([-2.0, -4.0, 0.0], -4.0, id="登りが無ければ一番急な下り"),
+        pytest.param([12.0, -8.0], 12.0, id="登って下っても打ち消し合わない"),
+        pytest.param([3.0, 8.0, -12.0], -12.0, id="下りのほうが急なら、登りがあっても下り"),
         pytest.param([None, 5.0], 5.0, id="値の無い区間は飛ばす"),
         pytest.param([None], None, id="値が無ければ値が無い"),
     ],
 )
 def test_a_bin_shows_the_steepest_slope_of_its_roads(sustained, expected):
-    """勾配のレンズの色と区間の小窓の「最大」はこの値を出す。平均では登って下る区間が平坦に見える。ならす幅は道の断面の
+    """区間の小窓の「最大」はこの値を出す。平均では登って下る区間が平坦に見える。ならす幅は道の断面の
     刻みが持つ（`test_elevation_values.py`）。"""
     [bin_] = _binned(_segments([0.1] * len(sustained), sustained_gradient_percent=sustained))
 

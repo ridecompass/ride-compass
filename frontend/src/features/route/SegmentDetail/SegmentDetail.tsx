@@ -66,19 +66,31 @@ const TABS = ["elevation", "burden", "road", REGULATION_TAB] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
 const FACT_TABS = ["elevation", "road", REGULATION_TAB] as const;
 type SegmentTab = (typeof TABS)[number];
-/** 坂の言葉の区切り（平均勾配の絶対値、%）。区切りの間は「ゆるい」「（言葉なし）」「急な」の順。 */
+/** 坂の言葉の区切り（勾配の絶対値、%）。平均勾配は、区切りの間を「ゆるい」「（言葉なし）」「急な」の順に呼ぶ。 */
 const SLOPE_STEPS = [1, 3, 6] as const;
 /** 区間の周りの様子を上の帯の語で示すのは、その区分が区間のこの割合以上を占めるときだけ。 */
 const SURROUNDINGS_SHARE = 0.3;
 const SPARK_WIDTH = 160;
 const SPARK_HEIGHT = 48;
 
-/** 区間の平均勾配の言葉（ほぼ平坦・ゆるい登り・登り・急な登り、下りも同じ）。走る向きが決まっていなければ登りと下りを言わない（坂）。 */
-function slopeWord(t: ReturnType<typeof useTranslations<"route.segment">>, mean: number, signed: boolean): string {
+/**
+ * 区間の坂の言葉。平均勾配の言葉（ほぼ平坦・ゆるい登り・登り・急な登り、下りも同じ。走る向きが決まっていなければ登りと下りを言わず「坂」）に、
+ * 途中の急な坂を添える。平均は登って下る区間で打ち消し合うので、平均がほぼ平坦なら、途中の坂だけを言う。
+ */
+function slopeWord(
+  t: ReturnType<typeof useTranslations<"route.segment">>,
+  mean: number,
+  steepest: number | null,
+  signed: boolean,
+): string {
+  const [flatBelow, gentleBelow, steepFrom] = SLOPE_STEPS;
   const size = Math.abs(mean);
-  if (size < SLOPE_STEPS[0]) return t("slopeFlat");
-  const step = size < SLOPE_STEPS[1] ? "gentle" : size < SLOPE_STEPS[2] ? "plain" : "steep";
-  return t("slope", { step, up: signed ? String(mean > 0) : "unknown" });
+  const peak = Math.abs(steepest ?? mean);
+  const within = t("slopeWithin", { steep: String(peak >= steepFrom) });
+  if (size < flatBelow) return peak < gentleBelow ? t("slopeFlat") : within;
+  const step = size < gentleBelow ? "gentle" : size < steepFrom ? "plain" : "steep";
+  const word = t("slope", { step, up: signed ? String(mean > 0) : "unknown" });
+  return step !== "steep" && peak >= steepFrom ? `${word}・${within}` : word;
 }
 
 /** 区間の標高の形（形の点の標高を点ごとの道のりで結ぶ）。標高の無い区間は null。 */
@@ -215,7 +227,7 @@ function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: bool
           <path d={path} fill="none" stroke="currentColor" strokeWidth={1.5} />
         </svg>
       )}
-      <span className="font-bold">{slopeWord(t, mean, signed)}</span>
+      <span className="font-bold">{slopeWord(t, mean, segment.sustained_gradient_percent, signed)}</span>
       {/* 平均は登って下る区間で打ち消し合うので、続く坂の最大を添えて坂の強さを伝える。 */}
       <span className={cn(textVariants({ variant: "hint" }), "inline-flex gap-2")}>
         <span>{t("mean", { grade: formatGrade(mean, signed) })}</span>

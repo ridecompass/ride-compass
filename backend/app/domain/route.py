@@ -487,24 +487,14 @@ def _merge_road_classes(segments: Sequence[EdgeFacts]) -> dict[str, list[RoadCla
 
 
 def steepest_signed_percent(elevation: ElevationAttribute | None) -> float | None:
-    """道1本の続く坂の斜度（%、走る向きの符号つき）。一番急な登りがあればその値、無ければ一番急な下りを負の値で、
+    """道1本の続く坂の斜度（%、走る向きの符号つき）。一番急な登りと一番急な下りのうち急なほうで、下りは負の値、同じ急さなら登り、
     どちらも無ければ0（-0にしない）。区間の中で計算し直さず道の値（区間の標高の表）から出す。
     値が無ければNone。"""
     if elevation is None or elevation.steepest_gain_percent is None or elevation.steepest_loss_percent is None:
         return None
-    if elevation.steepest_gain_percent > 0:
+    if elevation.steepest_gain_percent >= elevation.steepest_loss_percent:
         return round(elevation.steepest_gain_percent, GRADIENT_VALUE_DECIMALS)
-    if elevation.steepest_loss_percent > 0:
-        return round(-elevation.steepest_loss_percent, GRADIENT_VALUE_DECIMALS)
-    return 0.0
-
-
-def steepest_grade_percent(elevation: ElevationAttribute | None) -> float | None:
-    """道1本の続く坂の斜度の大きさ（%）。走る向きの決まらない道では、登りと下りのうち急なほう（どちら向きに走っても出会う坂）。
-    値が無ければNone。"""
-    if elevation is None or elevation.steepest_gain_percent is None or elevation.steepest_loss_percent is None:
-        return None
-    return round(max(elevation.steepest_gain_percent, elevation.steepest_loss_percent), GRADIENT_VALUE_DECIMALS)
+    return round(-elevation.steepest_loss_percent, GRADIENT_VALUE_DECIMALS) + 0.0  # 丸めて-0になった値を0にする
 
 
 def _merge_avoidance_stretches(segments: Sequence[EdgeSegment]) -> list[AvoidanceStretch]:
@@ -531,13 +521,9 @@ def _merge_stops(segments: Sequence[EdgeSegment]) -> list[StopCount]:
 
 
 def _merge_sustained_gradients(segments: Sequence[EdgeFacts]) -> float | None:
-    """区間の続く坂の斜度をビンへ畳む。登りの区間があれば登りの最大、無ければ一番急な下り（最も負の値）。
-    区間の値は「登りがあれば登り」で作ってあるので、区間の値だけから道全体で同じ決まりの値になる。値が無ければNone。"""
+    """区間の続く坂の斜度をビンへ畳む。登りと下りを通して一番急なもの（同じ急さなら登り）。値が無ければNone。"""
     values = [segment.sustained_gradient_percent for segment in segments if segment.sustained_gradient_percent is not None]
-    if not values:
-        return None
-    steepest_climb = max(values)
-    return steepest_climb if steepest_climb > 0 else min(values)
+    return max(values, key=lambda value: (abs(value), value), default=None)
 
 
 def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
