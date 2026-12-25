@@ -18,6 +18,7 @@
 """
 
 import asyncio
+import logging
 import re
 import threading
 import time
@@ -461,7 +462,7 @@ async def test_a_poll_that_may_wait_returns_when_the_job_finishes_or_at_the_limi
     assert (await asyncio.wait_for(poll, timeout=1)).json()["status"] == "done"
 
 
-async def test_a_failed_job_says_so_without_leaking_its_internals(client, world):
+async def test_a_failed_job_says_so_without_leaking_its_internals(client, world, caplog):
     """例外の中身（接続先・SQL）はログだけに残す。失敗しても同時実行の枠は返る（上限より多く続けて投げても受け付ける）。"""
     await world.serve(None)
 
@@ -469,6 +470,8 @@ async def test_a_failed_job_says_so_without_leaking_its_internals(client, world)
 
     assert {s["status"] for s in statuses} == {"failed"}
     assert all("置き場" not in s["error"] and s["error"] for s in statuses)
+    traced = [r for r in caplog.records if r.levelno == logging.ERROR and r.exc_info]
+    assert len(traced) == len(statuses)
 
 
 async def test_jobs_beyond_the_concurrency_limit_wait_their_turn_and_beyond_the_queue_are_refused(client, world):

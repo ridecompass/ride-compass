@@ -1,6 +1,7 @@
 """ルート生成のジョブ（`POST /api/routes/generate`が起動し、応答の送出後も走る）の本体と、その結果の形。"""
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
@@ -22,6 +23,8 @@ from app.infrastructure.debug_log import record_rate_limit_rejection
 from app.infrastructure.heap_release import release_freed_heap
 from app.services.generation_slots import GenerationSlots
 from app.services.route_generation_setup import RouteGenerationSetup, generate_route_candidates
+
+logger = logging.getLogger("ridecompass.route_generation_job")
 
 
 class RoadAvoidanceOverride(RootModel[dict[str, AvoidanceLevel]]):
@@ -161,15 +164,16 @@ async def run_route_generation_job(
         # 取り消しはここで止める（このタスクを待つ者はいない）。打ち切りの時間切れは`asyncio.timeout`が TimeoutError に替える。
         job_registry.set_failed(job_id, GENERATION_CANCELLED_MESSAGE)
     # ジョブの例外は何であれジョブの失敗としてポーリングへ返す（握りつぶさない）。
-    except Exception as exc:  # noqa: BLE001
-        # 決め方に無い例外（実装の誤り等）は、文に接続先やSQLが混じりうるので決まった文を返す。
-        reply = failure_reply(exc)
-        job_registry.set_failed(
-            job_id,
-            f"ルート生成が{job_registry.JOB_TTL_SECONDS:.0f}秒のうちに終わりませんでした" if deadline.expired()
-            else reply[1] if reply is not None
-            else "ルート生成に失敗しました。時間をおいて再度お試しください。",
-        )
+    except Exception as exc:
+        if deadline.expired():
+            message = f"ルート生成が{job_registry.JOB_TTL_SECONDS:.0f}秒のうちに終わりませんでした"
+        elif (reply := failure_reply(exc)) is not None:
+            message = reply[1]
+        else:
+            # 決め方に無い例外（実装の誤り等）は、文に接続先やSQLが混じりうるので決まった文を返し、原因はログに残す。
+            logger.exception("ルート生成が想定外の例外で失敗しました job_id=%s", job_id)
+            message = "ルート生成に失敗しました。時間をおいて再度お試しください。"
+        job_registry.set_failed(job_id, message)
     finally:
         if acquired:
             slots.release()
