@@ -34,9 +34,10 @@ async def _fetch_tile(client: httpx.AsyncClient, path: str) -> bytes | None:
 
 
 async def fetch_tiles(client: httpx.AsyncClient, name: str, tiles: list[tuple[int, int]], path: Callable[[int, int], str],
-                      write: Callable[[int, int, bytes], None]) -> int:
-    """`tiles`を取って`write`で置く。置いた数を返す。配信元に無いタイルは置かず、ほかの失敗は止まる。`name`はログに出す名前。"""
-    counts = {"取得": 0, "区域外": 0}
+                      write: Callable[[int, int, bytes], None], readable: Callable[[bytes], bool] | None = None) -> int:
+    """`tiles`を取って`write`で置く。置いた数を返す。配信元に無いタイルは置かず、ほかの失敗は止まる。`name`はログに出す名前。
+    `readable`を渡すと、置いたうちの読み手が読めない本文の枚数を完了の行に出す（読めない本文も置く）。"""
+    counts = {"取得": 0, "区域外": 0} | ({"読めない": 0} if readable else {})
     semaphore = asyncio.Semaphore(_MAX_CONCURRENT)
     started = time.perf_counter()
     logger.info("地理院タイル %s: 道の通る%d枚", name, len(tiles))
@@ -49,6 +50,8 @@ async def fetch_tiles(client: httpx.AsyncClient, name: str, tiles: list[tuple[in
         else:
             write(x, y, fetched)
             counts["取得"] += 1
+            if readable and not readable(fetched):
+                counts["読めない"] += 1
 
     last_report = started
     for start in range(0, len(tiles), _CHUNK):
@@ -56,7 +59,7 @@ async def fetch_tiles(client: httpx.AsyncClient, name: str, tiles: list[tuple[in
         now = time.perf_counter()
         if now - last_report >= PROGRESS_INTERVAL_SECONDS:
             last_report = now
-            logger.info("進捗 %s %s", name, format_progress(sum(counts.values()), len(tiles), now - started, "枚"))
+            logger.info("進捗 %s %s", name, format_progress(counts["取得"] + counts["区域外"], len(tiles), now - started, "枚"))
     logger.info("完了 %s: %s / %.1f秒", name, " / ".join(f"{k} {v:,}" for k, v in counts.items()), time.perf_counter() - started)
     return counts["取得"]
 
