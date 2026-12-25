@@ -11,7 +11,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
-import RouteProfilePicker, { type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import RouteProfilePicker from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import type { ProfileConditions } from "@/features/route/useProfileChoice";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";

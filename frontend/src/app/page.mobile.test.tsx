@@ -360,7 +360,7 @@ describe("スマホの板", () => {
     expect(painted()).toBe(false);
     await user.click(tab(MAP_OVERLAY_GROUP_LABELS.road));
     await waitFor(() => expect(painted()).toBe(true));
-    // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。標準から変えた項目の数をタブに出す。
+    // 色の無い「通る」にすると地図の塗りが消え、避ける段に替えるとまた塗る。選んだプリセットから変えた項目の数をタブに出す。
     // 道を押すと避け方の一覧が開き、選ぶと閉じて、道が今の避け方を名乗る。
     const gravel = () => within(detailsBoard()!).getByRole("button", { name: /^砂利/ });
     const choose = async (key: Parameters<typeof avoidanceLevelName>[0]) => {

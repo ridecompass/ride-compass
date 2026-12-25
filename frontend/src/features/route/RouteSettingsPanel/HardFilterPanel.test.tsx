@@ -49,13 +49,18 @@ const AVOIDANCE: RoadAvoidanceView = {
   ],
 };
 
-function renderPanel(roadAvoidance: RoadAvoidanceOverride = {}, avoidance: RoadAvoidanceView = AVOIDANCE) {
+function renderPanel(
+  roadAvoidance: RoadAvoidanceOverride = {},
+  avoidance: RoadAvoidanceView = AVOIDANCE,
+  base: RoadAvoidanceOverride = {},
+) {
   const onRoadAvoidanceChange = vi.fn();
   const view = render(
     <HardFilterPanel
       avoidance={avoidance}
       roadAvoidance={roadAvoidance}
       onRoadAvoidanceChange={onRoadAvoidanceChange}
+      base={base}
       onMap={{ pressed: false, onPressedChange: vi.fn() }}
     />,
   );
@@ -132,8 +137,8 @@ describe("HardFilterPanel", () => {
     expect(under("未舗装")).toEqual([translate("route.hardFilter.scale", { label: "砂利" })]);
   });
 
-  it("既定から変えた行がある節は、畳んだ見出しに変えた行の数を出す", () => {
-    renderPanel({ gravel: "avoid", unpaved: "exclude", private: "exclude" });
+  it("選んだプリセットから変えた行がある節は、畳んだ見出しに変えた行の数を出す（既定の段へ変えた行も数える）", () => {
+    renderPanel({ gravel: "avoid", private: "exclude" }, AVOIDANCE, { unpaved: "exclude" });
 
     expect(sectionTrigger("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "2" }));
     expect(sectionTrigger("通行")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));

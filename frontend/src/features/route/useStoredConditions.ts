@@ -17,8 +17,9 @@ const DISTANCE_STORAGE_KEY = "ridecompass:distance-km";
 const MAX_ROUTES_STORAGE_KEY = "ridecompass:max-routes";
 const COST_PREFERENCE_STORAGE_KEY = "ridecompass:cost-preference";
 const ROAD_AVOIDANCE_STORAGE_KEY = "ridecompass:road-avoidance";
+const PROFILE_NAME_STORAGE_KEY = "ridecompass:route-profile";
 
-/** 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方。 */
+/** 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方・選んだプリセット。 */
 export function useStoredConditions() {
   const t = useTranslations();
   // 周回か（終点を出発地にする）。
@@ -62,6 +63,12 @@ export function useStoredConditions() {
     t("route.generation.stored.roadAvoidance"),
     STANDARD_ROAD_AVOIDANCE,
   );
+  // 選んだひな形の名前（標準は`null`）。自分で変えた項目を、これとの差で見せる。生成には送らない。
+  const [profileName, setProfileName] = useStoredState<string | null>(
+    PROFILE_NAME_STORAGE_KEY,
+    t("route.generation.stored.profileName"),
+    null,
+  );
 
   return {
     loop,
@@ -77,5 +84,7 @@ export function useStoredConditions() {
     setCostPreference,
     roadAvoidance,
     setRoadAvoidance,
+    profileName,
+    setProfileName,
   };
 }

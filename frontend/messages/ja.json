@@ -481,7 +481,7 @@
       "showOnMapUsage": "{details}を開いている間、道路の種類ごとの避け方を地図の道の色で表示します。もう一度押すか、{details}を閉じると、元の地図の色に戻ります。",
       "sectionUsage": "このグループの行ごとの避け方を開きます。",
       "resetUsage": "道路の種類ごとの避け方を、すべて標準に戻します。",
-      "changed": "標準から{count}件変更",
+      "changed": "{count}件変更",
       "scale": "{label}の避け方",
       "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通り、遠回りでも選びやすくなります。} other {}}\n・右ほど避け、遠回りが小さければ別の道を通ります。\n・右端は経路から完全に外します。"
     },
@@ -489,12 +489,13 @@
       "caption": "プリセット",
       "value": "プリセット {name}",
       "buttonUsage": "負荷と道路の設定をまとめたプリセットを選びます。",
-      "usage": "選ぶと、負荷と道路の設定をまとめて入れ替えます。いまの設定と同じものが押された状態になります。",
+      "usage": "選ぶと、負荷と道路の設定をまとめて入れ替えます。詳細設定で変えたあとも、選んだものが押された状態のままです。",
       "standardHint": "迷ったらこれ。負荷も道の選び方もおまかせ",
       "openDetails": "{details}で細かく調整する",
       "detailsUsage": "負荷と道路の避け方を、1つずつ決めます。",
-      "custom": "カスタム",
-      "customChanged": "カスタム（標準から{count}件を変更）"
+      "changedName": "{name}（{count}件変更）",
+      "revert": "変更した{count}件を元に戻す",
+      "revertUsage": "詳細設定で自分で変えた分を、選んだプリセットのとおりに戻します。"
     },
     "generation": {
       "conditionsDirty": "生成条件が変更されています",
@@ -521,7 +522,8 @@
         "distance": "距離",
         "maxRoutes": "候補数",
         "costPreference": "負荷の種類ごとの割合",
-        "roadAvoidance": "避け方"
+        "roadAvoidance": "避け方",
+        "profileName": "選んだプリセット"
       }
     },
     "tabLabel": {
@@ -1168,6 +1170,8 @@
       "unsaved": "未保存",
       "empty": "プリセットはまだありません。",
       "name": "名前",
+      "shortLabel": "略した名前",
+      "shortLabelPlaceholder": "略した名前（2文字ほど）",
       "publish": "{name}を公開",
       "published": "公開",
       "openSettings": "設定を開く",

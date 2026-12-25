@@ -1,5 +1,5 @@
 /**
- * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方を返す。
+ * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方・選んだプリセットを返す。
  * 保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
  * 今の軸のものだけを送る。名前を付けて端末に保存していたコースの値は、読み込みのときに消す。
  *
@@ -96,5 +96,15 @@ describe("道ごとの避け方", () => {
     act(() => first.result.current.setRoadAvoidance({ gravel: "exclude" }));
 
     expect(reopen(first).result.current.roadAvoidance).toEqual({ gravel: "exclude" });
+  });
+});
+
+describe("選んだプリセット", () => {
+  it("選んだ名前は開き直しても残る", () => {
+    const first = renderConditions();
+
+    act(() => first.result.current.setProfileName("夜"));
+
+    expect(reopen(first).result.current.profileName).toBe("夜");
   });
 });

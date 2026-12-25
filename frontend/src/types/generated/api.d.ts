@@ -1599,6 +1599,8 @@ export interface components {
         PublishedRouteProfile: {
             /** Name */
             name: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             cost_preference: components["schemas"]["CostPreference-Output"];
@@ -2077,6 +2079,8 @@ export interface components {
         "RouteProfile-Input": {
             /** Name */
             name: string;
+            /** Short Label */
+            short_label?: string | null;
             /** Description */
             description: string;
             cost_preference: components["schemas"]["CostPreference-Input"];
@@ -2091,6 +2095,8 @@ export interface components {
         "RouteProfile-Output": {
             /** Name */
             name: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             cost_preference: components["schemas"]["CostPreference-Output"];

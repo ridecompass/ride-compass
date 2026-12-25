@@ -34,7 +34,8 @@
 | `features/route/PlaceSearch/CandidatesMap.tsx` | 地点の検索結果を番号のピンで並べ、現在地の印を添えた小さな地図（候補と現在地が全部入る範囲へ寄せ、ピンを押すとその候補を選ぶ。下記「住所・施設名で検索」） |
 | `features/route/PlaceSearch/KnownPlaces.tsx` | 地点を探す小窓に出す、保存した地点・検索の履歴の一覧（行の「保存をやめる」「削除」で1件ずつ消せる。下記「保存済みの地点」）と、小窓の一覧の1行（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceRow`。保存した地点・履歴・住所と施設の候補が同じ行を使い、右に置く操作だけを渡す）と、候補の名前に辺りと現在地からの距離と方角を控えめに添える書き方（`features/route/PlaceSearch/KnownPlaces.tsx: PlaceName`）と、地図のピンと行が共有する番号の印の形（`features/route/PlaceSearch/KnownPlaces.tsx: CANDIDATE_NUMBER_CLASS`）と、一覧の代わりに出す状態の文（`features/route/PlaceSearch/KnownPlaces.tsx: StatusText`） |
 | `components/PinMark/PointMark.tsx` | 地点の一覧・探す小窓・道のりのグラフの経由地の印に出す、地図のピンと同じ図形の丸（`components/PinMark/PinMark.tsx`の中身に背景色を付けたもの。ルートの機能と地図の機能の両方が描くので共有の層に置く） |
-| `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 負荷と道路のプリセットの選び手。条件の帯の「プリセット」の区画で、一覧（「標準」・運営が配るひな形［画面の設定の`route_profiles`］の名前と場面の説明）を開く。選ぶと負荷と道の段をまとめて入れ替えて閉じる。今のプリセットは、いまの設定と一致するもの（標準を先に見る）から導き（選んだひな形を別に覚えない）、どれとも違えば名前を「カスタム」にし、一覧の末に標準から変えた数を添えた「カスタム」を押された形で出す。その下に詳細設定への口を置く（下記「スマホの条件の顔」） |
+| `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 負荷と道路のプリセットの選び手。条件の帯の「プリセット」の区画で、一覧（「標準」・運営が配るひな形［画面の設定の`route_profiles`］の名前と場面の説明）を開く。選ぶと負荷と道の段をまとめて入れ替えて閉じる。選んだあとに自分で変えた間は、区画に点を、一覧の名前に変えた数を添え、その下に元に戻す口を出す。一覧の末に詳細設定への口を置く（下記「スマホの条件の顔」） |
+| `features/route/useProfileChoice.ts` | 選んだプリセット（標準かひな形。名前を端末に覚える）と、そこから自分で変えた項目の数と、選んで入れ替える操作。覚えた名前のひな形が配られていなければ、今の設定と同じひな形、それも無ければ標準を選んでいることにする。詳細設定の「変えた項目」もここの設定との差で出す |
 | `features/route/routeProfiles.ts` | ひな形が入れ替える設定の形と標準、2つの設定が今の軸と行の上で違う項目の数（`features/route/routeProfiles.ts: profileDifferenceCount`。総合のつまみ・軸ごとの倍率と無効・道の段の行のそれぞれを1件と数え、書いていない軸・行は標準として比べる。0なら同じ選び方） |
 | `features/route/RouteSettingsPanel/RouteSettingsPanel.tsx` | 詳細設定の負荷のまとまり: 一番上の総合の行（名前は費用の軸の一覧の`total_lens.label`）で総合のつまみの段を、その下で費用の軸ごとに倍率の段か無効を選ぶ（下記参照）。無効の軸も行として残す（無効から戻す所） |
 | `features/route/costPreference.ts` | つまみと倍率の値の扱い: 段（値と名前）・説明の文・今の軸の一覧に無い軸を捨てる |
@@ -92,7 +93,7 @@
 | `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`app/RoutePanels.tsx: outcomeParts`が「ルートの候補」の見出しの行に置き、走っている間は出さない）と、合成［始められるときだけ。押すと区間の選択を外す］・GPX出力の「その他（⋮）」の項目を返す`RouteCandidateActions`。後者は`RouteOutcomeHeaderActions.tsx`が自分の「その他」の奥に置く。編集の間は出さない（「その他」ごと出さない） |
 | `features/route/RouteOutcome/RouteOutcomeHeaderActions.tsx` | 「ルートの候補」の見出しの行の右: 右端の「その他」の奥の、選んでいる候補1本へのほかの操作。最初からやり直す「クリア」のボタン（`ClearRoutesButton`。確認の窓で「クリア」を押したときだけ、置き場の`app/RoutePanels.tsx: outcomeParts`から受けた消す操作を呼ぶ） |
 | `features/route/useGenerationConditions.ts` | 生成の条件（「ルート設定」の入力）: 端末に保存する条件（`features/route/useStoredConditions.ts`）と地点（`features/route/usePointPlacement.ts`）を合わせて返し、生成の入力はそれを読む。形の切り替え（`features/route/useGenerationConditions.ts: switchShape`。選んでいる地点を既定へ戻す）を持つ。出発地は位置の取得と同じ持ち主（`hooks/useLocation.ts`）が持ち、地図で置いた出発地は呼び出し側へ渡す |
-| `features/route/useStoredConditions.ts` | 端末に保存する生成の条件: 周回か・距離の目標を決めるか（返すのは送るか。周回の間はいつも送り、目的地へ向かうときに選んだ値は周回の間も覚えておく）・距離・候補数・つまみと倍率・除外・道の行ごとの避け方。保存する値は読むときに今の画面が受け付ける範囲・今の項目へ揃え、倍率は今の費用の軸のものだけを送る（下記「RouteSettingsPanel.tsx」） |
+| `features/route/useStoredConditions.ts` | 端末に保存する生成の条件: 周回か・距離の目標を決めるか（返すのは送るか。周回の間はいつも送り、目的地へ向かうときに選んだ値は周回の間も覚えておく）・距離・候補数・つまみと倍率・除外・道の行ごとの避け方・選んだプリセットの名前（生成には送らない）。保存する値は読むときに今の画面が受け付ける範囲・今の項目へ揃え、倍率は今の費用の軸のものだけを送る（下記「RouteSettingsPanel.tsx」） |
 | `features/route/usePointPlacement.ts` | 地点（出発地以外。保存しない）: 経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/usePointPlacement.ts: destination`はnull）・通る順の並び（`features/route/usePointPlacement.ts: pointSequence`。地点の一覧の行と並べ替えの番号が読む）と入れ替え（並びの席を動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/usePointPlacement.ts: reorderPoints`）・地点を役に置いて選ぶこと（住所の検索・保存した地点・地図の小窓のどれから置くときも同じ口。`features/route/usePointPlacement.ts: placePoint`）・置いた経由地と目的地をまとめて消し、選んでいる地点を既定へ戻すこと（`features/route/usePointPlacement.ts: clearPoints`） |
 | `features/route/useRouteGeneration.ts` | ルート生成: 今の条件で作れない理由（`features/route/useRouteGeneration.ts: blocked`。ある間は、作っている最中に押せるボタンからでも送らない）と送信・実行中の進み方とやめる口（`cancel`。やめた生成は結果も案内も出さずに作る前へ戻し、作っている間に押し直すと前の生成をやめる）・直近の案内（候補0件の理由・失敗の文言）・表示中の候補を作った条件と、そこからいまのフォームで条件を変えたか（`features/route/useRouteGeneration.ts: conditionsDirty`。作り直している間は変えていないとする。比べるのは`features/route/generationRequest.ts: changedConditions`）。生成の入力は生成と「条件が変わったか」の判定が同じ関数で組み立て、目的地が補正されたら補正後の地点で組み直す。補正後の地点で目的地のピンを書き換えるのは、生成を待つ間に目的地を置き直していないときだけ。候補の一覧と選択は持たず、結果を`features/route/useRouteGeneration.ts: onGenerated`で呼び出し側へ渡す（前の候補がある間の候補0件は渡さず、前の候補と作った条件と目的地のピンを残す）。押した「生成」1回ごとに結果の種類（新しい結果か候補0件か失敗か）を`features/route/useRouteGeneration.ts: onOutcome`で1度だけ知らせる——候補が出たときも、候補0件・失敗と同じく知らせる |
 | `features/route/useRoutePlanner.ts` | ルートを作る機能の入口。結果・生成・区間の乗り換えをつなぐ: 生成と乗り換えが作った候補を結果へ入れ、全消去は結果と生成を一緒に消し（乗り換えの編集は生成に結びつくので一緒に終わる）、乗り換えで作り始めると直前の生成の失敗の文言を消す。生成と乗り換えの結果は1本の`features/route/useRoutePlanner.ts: onOutcome`で呼び出し側へ知らせる。地図に描くルート（`features/route/useRoutePlanner.ts: mapRoutes`。編集で作ったルートを選んでいる間は元と2本だけ）もここが決める。作り直すと、それまで出していた候補は新しい候補に入れ替わり、取っておかない |
@@ -277,8 +278,8 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 
 値の札の帯（`components/ValueChip/ValueChip.tsx: ValueTileStrip`）は、区画を1行に並べ、両端を板の端にそろえて間を等しく空ける。区画は箱と
 区切りの線を持たず、上に何の値かの名前、下に今の値を押せる文字の色で出す（高さは行の段の 36px。▽ は付けない）。距離は、目的地へ向かう間は
-距離を決めずに作るのがふつうなので値をうすくする。帯の終わりの「プリセット」の区画は、値を今のプリセットの
-名前で出す（帯の幅に収まらない名前は途中で省き、一覧で全部を見せる）。
+距離を決めずに作るのがふつうなので値をうすくする。帯の終わりの「プリセット」の区画は、値を選んだプリセットの
+略名で出す（略名が無ければ名前で、帯の幅に収まらなければ途中で省く。一覧と読み上げは元の名前）。
 
 - **閉じた段**: 旅程を横の1本の帯にする: 出発の印 → 経由地 → 終わりの印を線でつなぎ、右に出発時刻・巡航速度・距離の札を開いた段と同じ区画で
   並べる。経由地は件数の丸1つ（2件以上は重ねた形）にまとめ、押すと開いた段へ開く。
@@ -309,7 +310,8 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 同じ（どちらも画面の設定の`road_classes`の見出しから出す）で、見出しと同じ名前の道1つだけの見出し（トンネル）は、見出しを書かずに前の行の続きに置く。道を押すと、元の名前・説明と避け方の一覧が開き、
 1つ押すと決めて閉じる。一覧は画面の下の縁に付けて開き、色の変わる地図を隠さない。
 負荷・道・道の見出しの名前は、費用の軸・道の区分・分け方の略名（読み上げは元の名前。略名が無ければ元の名前）。
-標準から変えた項目は、タブと項目の右上の点で見せ（条件を変えたことを知らせる点と同じ。読み上げは「変更」と件数）、まとめて戻すのはプリセットの「標準」。
+選んだプリセットから自分で変えた項目は、タブと項目の右上の点で見せ（避け方の色と紛れないよう文字の色。読み上げは「変更」と件数）、まとめて戻すのはプリセットの一覧の「変更したN件を元に戻す」。
+プリセットが標準から変えている分には点を付けない（どこを自分で変えたかが埋もれる）。
 道路のタブを開いている間は、板を閉じていても、地図の道を避け方の色で塗る。板は出すたびに開いた段から始め、タブは前に開いていたものから始める。
 候補を作ったときから条件を変えたことは、「ルート生成」の角の印で知らせる。
 
