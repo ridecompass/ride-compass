@@ -24,7 +24,9 @@ async def insert_ground_m_srs(conn: AsyncConnection) -> None:
     """行を置く（まっさらな DB 向け）。表へ書く権限が無ければ、何を打てばよいかを告げて止まる。"""
     if await _read_proj(conn) == GROUND_M_PROJ:
         return
-    if not (await conn.execute(text("SELECT has_table_privilege('spatial_ref_sys', 'INSERT, UPDATE')"))).scalar_one():
+    # `ON CONFLICT DO UPDATE`は両方の権限が要る（`has_table_privilege`に並べて渡すと、どちらか1つで真になる）。
+    if not (await conn.execute(text("SELECT has_table_privilege('spatial_ref_sys', 'INSERT') "
+                                    "AND has_table_privilege('spatial_ref_sys', 'UPDATE')"))).scalar_one():
         raise RuntimeError(f"このDBの利用者は spatial_ref_sys へ書けません。スーパーユーザーで先に実行してください: {UPSERT_SQL};")
     await conn.execute(text(UPSERT_SQL))
 
