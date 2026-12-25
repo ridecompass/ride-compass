@@ -95,12 +95,18 @@ def degrees_covering_m(radius_m: float) -> float:
 #: 地面の m で測る平面（日本の中ほどを中心にした正距方位図法）。中心から1,500km（北海道・沖縄）でも、近くの2点の間の
 #: 距離の誤差は1%に満たない。経度・緯度を点ごとの緯度の cos で縮める形は、縮めが原点のまわりにかかるため、南北に
 #: ずれた2点の間に原点からの遠さに比例した横のずれが乗る（関東で南北に20mの2点が約31mになる）。
-_GROUND_M_PROJ = "+proj=aeqd +lat_0=36 +lon_0=138 +datum=WGS84 +units=m +no_defs"
+GROUND_M_PROJ = "+proj=aeqd +lat_0=36 +lon_0=138 +datum=WGS84 +units=m +no_defs"
+#: `GROUND_M_PROJ`を DB の`spatial_ref_sys`に置く行の番号。PostGIS は投影を文字列で渡すと点ごとに組み直すので（公式の文書の
+#: `ST_Transform`は`these methods are not optimized`とする）、番号で渡す。PostGIS が利用者に空けている範囲（999000 未満）の値。
+GROUND_M_SRID = 990000
 
 
 def ground_m_sql(geom_expr: str) -> str:
-    """経度・緯度の幾何（SRID 4326）を、2点の間が地面の m になる平面へ写す式。`ST_ClusterDBSCAN`等の平面の演算へ渡す。"""
-    return f"ST_Transform({geom_expr}, '{_GROUND_M_PROJ}')"
+    """経度・緯度の幾何（SRID 4326）を、2点の間が地面の m になる平面へ写す式。`ST_ClusterDBSCAN`等の平面の演算へ渡す。
+
+    DB の`spatial_ref_sys`に`GROUND_M_SRID`の行が要る。
+    """
+    return f"ST_Transform({geom_expr}, {GROUND_M_SRID})"
 
 
 def bearing_sql(start: str, end: str) -> str:

@@ -44,6 +44,9 @@ paths:
 - **較正値を宣言（`app/domain/tuning.py: TUNING_PARAMETERS`）に足したら、本番の表`tuning_overrides`にその行を入れてから
   masterへ入れる（マージする）**。値の正本は表だけで、行が無いと本番の backend が起動しない（今のコードは宣言に無いidの行を
   読まないので、先に入れてよい）。宣言から消したら、出したあとに本番の行を消す。入れ方・消し方は上の表を足す・消すときと同じ。
+- **地面の m の投影（`app/domain/geo.py: GROUND_M_PROJ`・`app/domain/geo.py: GROUND_M_SRID`）を変えたら、本番の`spatial_ref_sys`の行を
+  DBの管理者として書き直してから masterへ入れる（マージする）**。アプリの利用者は表を読めるだけで、行が無い・違うと本番の backend が
+  起動しない。打つ文は`app/infrastructure/ground_m_srs.py: UPSERT_SQL`から出す。
 - **既存DBの行データを新しいコードが読めなくなる変更（Pydanticモデルの破壊的変更等）を
   含む`backend/**`の変更は、本番DBのデータ移行を完了させてからmasterへ入れる（マージする）**。
   masterに入ってCI（`.github/workflows/ci.yml`）が通ると、backendは本番へ自動デプロイされ、止める仕組みは無い

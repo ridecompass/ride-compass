@@ -51,7 +51,8 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | services | `ride_track_service.py` | 走り1回を書く取引。送り直し（同じ id の行がある）なら地形の標高を引かずに終え、無ければ標高を置き場の標高タイルから引いて（`infrastructure/dem_elevation.py: ground_elevations_m`。道から離れた点は値を持たない）GPX に直し、一覧に出す距離とかかった時間を1回だけ求めて書く。接続は1本を長く持つ工場のもの |
 | api | `ride_tracks.py` | 走りを受ける口`POST /api/rides`。ログインして今の版に同意した人の走りだけを受け、その人と受けたサーバーの版を添えて書く。gzip で縮めた本文は戻して読む（戻した大きさに上限） |
 | infrastructure | `tuning_overrides.py` | 較正値の値（宣言の全idの行をDBへ持つ。値の正本）の読み書き。プロセス内の値へは書かない |
-| services | `definitions_loading.py` | DBの定義（道の区分・軸定義・較正値）をプロセスへ読み込む1つの入口と、その順。起動時と、起動を通らない道具が呼ぶ |
+| infrastructure | `ground_m_srs.py` | 地面の m の投影を PostGIS の`spatial_ref_sys`の1行として置く（表を作るとき）・照らす（起動と派生の作り直しの頭）。アプリの利用者は表を読めるだけなので、今の DB へは DB の管理者が入れ、行が無い・投影が違えば打つ文を出して止める |
+| services | `definitions_loading.py` | DBの定義（道の区分・軸定義・較正値）をプロセスへ読み込む1つの入口と、その順。読んだあとに地面の m の投影の行を照らす。起動時と、起動を通らない道具が呼ぶ |
 | services | `tuning_service.py` | 較正値の書き込みの取引境界（構造仕様7）と、プロセス内の値への反映（起動時の読み込みと、書いた直後） |
 | api | `tuning_admin.py` | 較正値の一覧・更新（管理画面用、`api/admin_auth.py: require_admin_basic_auth`の内側）。並べる項目も、効き方ごとの見出しと並び順も宣言から導く。名前は`domain/tuning_labels.py: tuning_label`が付ける |
 | ops | `admin_data_backup.sh` | 本番VMのホストで、DBの全体を`pg_dump`し、Object Storageの非公開バケットの前の1個と入れ替え、置けた時刻を書く |
@@ -106,7 +107,8 @@ FastAPI(lifespan=lifespan)
         ├─ (1) services/definitions_loading.py: refresh_definitions を1回呼び、道の区分 → 費用の軸の定義
         │       （[費用・材料](evaluation-scoring.md)参照）→ 較正値（[ルーティングエンジン](routing-engine.md)参照）の
         │       順に読む。費用の軸は区分から作る材料を指せるので、区分が先。費用の軸の定義の行が無いか
-        │       通らないと、ここで捕捉されず起動自体が失敗する。較正値も、宣言にあるidの行が無ければ起動しない
+        │       通らないと、ここで捕捉されず起動自体が失敗する。較正値も、宣言にあるidの行が無ければ起動しない。
+        │       最後に地面の m の投影の行（`infrastructure/ground_m_srs.py: check_ground_m_srs`）を照らし、無い・違えば起動しない
         ├─ (1') 全体のGCを1回回してから`gc.freeze()`で、ここまでに読み込んだオブジェクト（モジュール・定義）を
         │       恒久の世代へ移す。世代2のGCは追う全オブジェクトを走査してその間イベントループを止めるので、
         │       長生きのものを外して1回を短くする。先に集めるのは、凍らせたゴミは二度と集められないため
