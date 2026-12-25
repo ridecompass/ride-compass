@@ -183,22 +183,18 @@ CANDIDATE_ORDER_WORDING = {
 
 def candidate_order(candidate: EvaluatedRoute, *, per_km: bool) -> float:
     """候補を返す並びの鍵。どの形も探索が最小にした費用（所要時間と代償の和）で比べ、先頭が最も良い候補という契約で配る。
-    長さの指定があれば、長さが目標の幅の中でばらつくので1kmあたり（`per_km`。`PER_KM_QUANTUM`の刻みで同点）、無ければ合計で比べる。
-    所要時間か長さの無い候補は、費用に時間が入らず比べられないので1kmあたりの並びの末尾へ回す。"""
+    長さの指定があれば、長さが目標の幅の中でばらつくので1kmあたり（`per_km`。`PER_KM_QUANTUM`の刻みで同点）、無ければ合計で比べる。"""
     if not per_km:
         return candidate.cost_seconds
-    if candidate.estimated_duration_seconds is None or not candidate.distance_km > 0:
-        return float("inf")
     return float(_per_km_key(seconds_per_km(candidate.cost_seconds, candidate.distance_km * 1000.0)))
 
 
 def quickest_route(drafts: list[EvaluatedRoute]) -> EvaluatedRoute | None:
-    """最速の印を付ける1本。見積もりの所要時間がいちばん短い候補（同着は並びの先の方）。所要時間のある候補が2本に満たない
-    なら、比べる相手が無いのでNone。"""
-    timed = [(draft, draft.estimated_duration_seconds) for draft in drafts if draft.estimated_duration_seconds is not None]
-    if len(timed) < 2:
+    """最速の印を付ける1本。見積もりの所要時間がいちばん短い候補（同着は並びの先の方）。候補が2本に満たないなら、比べる相手が
+    無いのでNone。"""
+    if len(drafts) < 2:
         return None
-    return min(timed, key=lambda pair: pair[1])[0]
+    return min(drafts, key=lambda draft: draft.estimated_duration_seconds)
 
 
 def keep_routes_with_baseline(

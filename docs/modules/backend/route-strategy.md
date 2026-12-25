@@ -164,7 +164,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
 返す`RouteCandidate`一覧は、長さの指定があれば1kmあたりの費用（`cost_seconds`を道のりで割ったもの）、無ければ費用の小さい順に並べる
 （`domain/route_search.py: candidate_order`）。費用は探索が最小にした値（区間の費用と曲がる所の費用の和、`domain/route_search.py: route_cost`）で、
 道の選びが比べた値と同じなので、先頭が探索の考え方でいちばん良い候補になる。長さの指定があると道のりが目標の幅の中で
-ばらつき、総量で並べると短いルートが先頭に寄るので、1kmあたりにならす。所要時間の無い候補は、1kmあたりの並びでは比べられないので末尾へ回す。
+ばらつき、総量で並べると短いルートが先頭に寄るので、1kmあたりにならす。
 この並びを、おすすめの順として返す。並べ方を利用者に言う文（`domain/route_search.py: CANDIDATE_ORDER_WORDING`）も、同じ分け方で持つ。
 
 ## 応答の候補のid・種類・最速の印

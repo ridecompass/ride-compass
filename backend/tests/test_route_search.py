@@ -132,12 +132,6 @@ def test_loops_count_the_time_as_well_as_the_penalty():
     assert sorted([slow, quick], key=lambda c: candidate_order(c, per_km=True)) == [quick, slow]
 
 
-def test_a_loop_without_a_duration_goes_last():
-    unknown, known = draft(10.0, None, 0.0), draft(10.0, 1800.0, 9000.0)
-
-    assert sorted([unknown, known], key=lambda c: candidate_order(c, per_km=True)) == [known, unknown]
-
-
 # --------------------------------------------------------------------------------------
 # 経路の区間ごとの時刻
 # --------------------------------------------------------------------------------------

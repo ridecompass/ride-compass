@@ -17,7 +17,7 @@ import type { RouteCandidate } from "@/types/route";
 
 import { distanceGoalOf, routeListEntries } from "./routeTabLabel";
 
-function route(id: string, seconds: number | null, overrides: Partial<RouteCandidate> = {}) {
+function route(id: string, seconds: number, overrides: Partial<RouteCandidate> = {}) {
   return makeRouteCandidate({ id, direction_label: `${id}の方位`, estimated_duration_seconds: seconds, ...overrides });
 }
 
@@ -43,7 +43,7 @@ describe("routeListEntries", () => {
   });
 
   it.each([
-    ["速い順は所要時間の短い順にし、所要時間の無い候補は後ろへ置く", "duration", null, ["c", "b", "a", "n"]],
+    ["速い順は所要時間の短い順にする", "duration", null, ["c", "b", "n", "a"]],
     ["距離の目標があれば、目標に近い順にする", "distance", 20, ["b", "c", "n", "a"]],
     ["距離の目標が無ければ、短い順にする", "distance", null, ["a", "n", "b", "c"]],
   ] as const)("%s。名前はおすすめの順のまま", (_, sort, goal, expected) => {
@@ -51,7 +51,7 @@ describe("routeListEntries", () => {
       route("a", 900, { distance_km: 15 }),
       route("b", 600, { distance_km: 20.5 }),
       route("c", 500, { distance_km: 22 }),
-      route("n", null, { distance_km: 16 }),
+      route("n", 800, { distance_km: 16 }),
     ];
     const entries = routeListEntries(generated, [], sort, goal);
     expect(entries.map((entry) => entry.route.id)).toEqual(expected);

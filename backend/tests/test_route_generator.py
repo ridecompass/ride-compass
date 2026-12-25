@@ -218,8 +218,6 @@ async def test_loops_without_a_route_say_so(caplog):
         (NO_POINTS, {"hard": 100.0, "easy": 100.0, "mid": 100.0}, ["easy"]),
         # 1本だけなら比べる相手が無いので付けない
         (NO_POINTS, {"easy": 100.0}, []),
-        # 所要時間のある候補が1本だけでも、比べる相手が無いので付けない
-        (NO_POINTS, {"easy": None, "mid": 100.0}, []),
     ],
 )
 async def test_distance_routes_mark_the_quickest_of_their_own_as_fastest(points, durations, fastest):
@@ -227,7 +225,7 @@ async def test_distance_routes_mark_the_quickest_of_their_own_as_fastest(points,
     engine = FakeEngine(
         selected=[_route(k) for k in durations],
         routes={
-            k: _candidate(k, penalties[k], estimated_duration_seconds=d, cost_seconds=(d or 100.0) + penalties[k])
+            k: _candidate(k, penalties[k], estimated_duration_seconds=d, cost_seconds=d + penalties[k])
             for k, d in durations.items()
         },
     )
