@@ -228,10 +228,20 @@ _ONE_WAY = partial(route.RegulationNote, label="一方通行", when="いつも",
     # 指す所の違う一方通行は、続く道に当たっても別の規制。
     ([(_ONE_WAY(longitude=139.005, followed=True),), (_ONE_WAY(longitude=139.015, followed=False),)],
      [_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.015, followed=False)]),
-], ids=["同じ区間", "続く区間", "指す所が違う"])
+    # 出どころで当たる区間の範囲がずれても、重なる区間で同じなら1件。
+    ([(_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.005, followed=False)),
+      (_ONE_WAY(longitude=139.015, followed=True),), (_ONE_WAY(longitude=139.025, followed=True),)],
+     [_ONE_WAY(longitude=139.015, followed=True)]),
+    ([(_ONE_WAY(longitude=139.005, followed=False),), (_ONE_WAY(longitude=139.015, followed=False),),
+      (_ONE_WAY(longitude=139.025, followed=True), _ONE_WAY(longitude=139.025, followed=False))],
+     [_ONE_WAY(longitude=139.025, followed=True)]),
+    # 重なる区間で向きが違えば、別の規制。
+    ([(_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.005, bearing_deg=270.0, followed=False)), ()],
+     [_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.005, bearing_deg=270.0, followed=False)]),
+], ids=["同じ区間", "続く区間", "指す所が違う", "範囲がずれる", "参考が先に始まる", "向きが違う"])
 def test_a_regulation_both_followed_and_referenced_is_one_followed_row(regulations, expected):
     """ルートが従う規制と同じ参考の規制は、ルートが従う1件にまとめる——両方を出すと、同じ規制が参考の札の有り無しで2行に並ぶ。
     同じでない規制は、続く道に当たっても別の行——1つにまとめると、片方の印が消えてルートが参考の規制に従っているように読める。"""
-    bins = _binned(_segments([0.1] * 2, regulations=regulations))
+    bins = _binned(_segments([0.1] * len(regulations), regulations=regulations))
 
     assert bins[0].regulations == expected
