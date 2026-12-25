@@ -8,7 +8,6 @@
 - 値の無い材料・欠けた値はNaN（JSONでは材料を載せない）。算術はNaNを伝え、比べはNaNを偽とする。
 - 真偽は1.0/0.0の値で表し、真偽として読むときはNaNでも0でもない値を真とする（`Case`・`Binary`の論理・`Unary`の否定）。
 - 剰余（`mod`）は割られる数の符号に従う（`np.fmod`）。
-- 丸め（`Round`）はPythonの`round`と同じ値（2進の値で正確に中点に乗ったときだけ偶数の側）。
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -19,7 +18,6 @@ import numpy as np
 from numpy.typing import ArrayLike
 from pydantic import ConfigDict, Field
 
-from app.domain.axis_templates import evaluate_breakpoint_linear
 from app.domain.strict_model import StrictModel
 
 _NODE_CONFIG = ConfigDict(frozen=True, allow_inf_nan=False)
@@ -39,14 +37,6 @@ class Constant(StrictModel):
 
     op: Literal["const"] = "const"
     value: float
-
-
-class Missing(StrictModel):
-    """値の無いこと（NaN）。"""
-
-    model_config = _NODE_CONFIG
-
-    op: Literal["missing"] = "missing"
 
 
 class FeatureValue(StrictModel):
@@ -72,7 +62,7 @@ class Unary(StrictModel):
 
     model_config = _NODE_CONFIG
 
-    op: Literal["neg", "abs", "sin", "cos", "sqrt", "not", "is_missing"]
+    op: Literal["abs", "sin", "cos", "not", "is_missing"]
     arg: "FormulaNode"
 
 
@@ -81,7 +71,7 @@ class Binary(StrictModel):
 
     model_config = _NODE_CONFIG
 
-    op: Literal["add", "sub", "mul", "div", "mod", "lt", "le", "gt", "ge", "and", "or"]
+    op: Literal["add", "sub", "mul", "mod", "lt", "le", "ge", "and"]
     left: "FormulaNode"
     right: "FormulaNode"
 
@@ -97,32 +87,12 @@ class Case(StrictModel):
     otherwise: "FormulaNode"
 
 
-class Interpolate(StrictModel):
-    """折れ線（`stops`は横軸の昇順の`(x, y)`）。両端の外は端の値で頭打ちにする。"""
-
-    model_config = _NODE_CONFIG
-
-    op: Literal["interpolate"] = "interpolate"
-    input: "FormulaNode"
-    stops: list[tuple[float, float]] = Field(min_length=1)
-
-
-class Round(StrictModel):
-    """小数`decimals`桁への丸め。"""
-
-    model_config = _NODE_CONFIG
-
-    op: Literal["round"] = "round"
-    arg: "FormulaNode"
-    decimals: int = Field(ge=0)
-
-
 FormulaNode = Annotated[
-    Union[Constant, Missing, FeatureValue, Condition, Unary, Binary, Case, Interpolate, Round],
+    Union[Constant, FeatureValue, Condition, Unary, Binary, Case],
     Field(discriminator="op"),
 ]
 
-for _model in (Unary, Binary, Case, Interpolate, Round):
+for _model in (Unary, Binary, Case):
     _model.model_rebuild()
 
 
@@ -135,7 +105,6 @@ class WayValueFormula(StrictModel):
 
 
 TRUE = Constant(value=1.0)
-FALSE = Constant(value=0.0)
 
 
 def const(value: float) -> Constant:
@@ -166,11 +135,6 @@ def case(when: FormulaNode, then: FormulaNode, otherwise: FormulaNode) -> Case:
     return Case(when=when, then=then, otherwise=otherwise)
 
 
-def any_of(nodes: Sequence[FormulaNode]) -> FormulaNode:
-    """どれかが真なら真（空なら偽）。"""
-    return reduce(lambda left, right: Binary(op="or", left=left, right=right), nodes) if nodes else FALSE
-
-
 def all_of(nodes: Sequence[FormulaNode]) -> FormulaNode:
     """どれもが真なら真（空なら真）。"""
     return reduce(lambda left, right: Binary(op="and", left=left, right=right), nodes) if nodes else TRUE
@@ -185,11 +149,9 @@ def _flag(mask: np.ndarray) -> np.ndarray:
 
 
 _UNARY: dict[str, Callable[[np.ndarray], np.ndarray]] = {
-    "neg": np.negative,
     "abs": np.abs,
     "sin": np.sin,
     "cos": np.cos,
-    "sqrt": np.sqrt,
     "not": lambda values: _flag(~_truth(values)),
     "is_missing": lambda values: _flag(np.isnan(values)),
 }
@@ -198,14 +160,11 @@ _BINARY: dict[str, Callable[[np.ndarray, np.ndarray], np.ndarray]] = {
     "add": np.add,
     "sub": np.subtract,
     "mul": np.multiply,
-    "div": np.divide,
     "mod": np.fmod,
     "lt": lambda a, b: _flag(np.less(a, b)),
     "le": lambda a, b: _flag(np.less_equal(a, b)),
-    "gt": lambda a, b: _flag(np.greater(a, b)),
     "ge": lambda a, b: _flag(np.greater_equal(a, b)),
     "and": lambda a, b: _flag(_truth(a) & _truth(b)),
-    "or": lambda a, b: _flag(_truth(a) | _truth(b)),
 }
 
 
@@ -226,8 +185,6 @@ def evaluate_formula(
 def _evaluate(node: FormulaNode, features: Mapping[str, ArrayLike], conditions: Mapping[str, float]) -> np.ndarray:
     if isinstance(node, Constant):
         return np.asarray(node.value, dtype=float)
-    if isinstance(node, Missing):
-        return np.asarray(np.nan)
     if isinstance(node, FeatureValue):
         return np.asarray(features.get(node.name, np.nan), dtype=float)
     if isinstance(node, Condition):
@@ -236,14 +193,8 @@ def _evaluate(node: FormulaNode, features: Mapping[str, ArrayLike], conditions: 
         return _UNARY[node.op](_evaluate(node.arg, features, conditions))
     if isinstance(node, Binary):
         return _BINARY[node.op](_evaluate(node.left, features, conditions), _evaluate(node.right, features, conditions))
-    if isinstance(node, Case):
-        return np.where(
-            _truth(_evaluate(node.when, features, conditions)),
-            _evaluate(node.then, features, conditions),
-            _evaluate(node.otherwise, features, conditions),
-        )
-    if isinstance(node, Interpolate):
-        return evaluate_breakpoint_linear(_evaluate(node.input, features, conditions), node.stops)
-    values = _evaluate(node.arg, features, conditions)
-    # `np.float64`の`round`はnumpyの丸め（10の冪を掛けて丸める）で、Pythonの`round`と値が食い違いうる。
-    return np.vectorize(lambda value: round(float(value), node.decimals), otypes=[float])(values)
+    return np.where(
+        _truth(_evaluate(node.when, features, conditions)),
+        _evaluate(node.then, features, conditions),
+        _evaluate(node.otherwise, features, conditions),
+    )

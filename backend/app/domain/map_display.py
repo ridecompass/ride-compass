@@ -309,9 +309,6 @@ class MapLayerSpec(NamedTuple):
     description: LayerText = ()
     #: ⓘで短い説明に続ける補足。1文ずつ「・」で始まる行にし（画面が箇条書きにする）、短い説明を繰り返さない。
     panel_hint: LayerText = ()
-    #: 値の無い道の行（データなし・該当なし）を、最初は凡例で隠しておくか。値のある道が少なく、無い道の線が
-    #: 地図を覆う道の線の層だけが持つ（利用者は凡例のチェックで出せる）。
-    hide_missing_rows: bool = False
     #: 描き始める縮尺。情報源がタイルを配る縮尺より寄ってから描く層だけが持つ。
     draw_min_zoom: int | None = None
     #: ルートの区間がこの層のidを鍵に区分の並びを持つなら、その値の語彙。道の線の層の並びは区分の配りが持つので、ここには書かない。
@@ -329,7 +326,6 @@ def _tile_layer(
     panel_hint: LayerText = (),
     initially_shown: bool,
     label: str | None = None,
-    hide_missing_rows: bool = False,
 ) -> MapLayerSpec:
     """タイルで配る一次属性のレイヤー。情報源と描き始める縮尺は属性自身の宣言から決める。"""
     attr = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
@@ -342,7 +338,6 @@ def _tile_layer(
         label=label,
         description=description,
         panel_hint=panel_hint,
-        hide_missing_rows=hide_missing_rows,
         draw_min_zoom=attr.point_min_zoom,
     )
 
@@ -594,6 +589,15 @@ ROUTE_LINE_OPACITIES: dict[str, float] = {
     "travelled": 0.35,
 }
 
+#: 区間の小窓が標高の形の中に塗る坂の段の下限（勾配の絶対値、%。昇順）。急な段ほど濃く塗る。
+SLOPE_GRADE_STEPS_PERCENT: tuple[float, ...] = (3, 6)
+#: 道のりのグラフが標高の図に塗る坂: 登坂の軸の秒がこれ以上の区間（ビン）を坂に数える。
+SLOPE_SEGMENT_MIN_SECONDS = 20
+#: 坂の途中で、坂に数えない区間をいくつまで挟んでつなぐか。
+SLOPE_GAP_SEGMENTS = 1
+#: つないだ区間の登坂の秒の合計がこれ以上なら坂として塗る。
+SLOPE_MIN_SECONDS = 60
+
 #: 破線の刻み。実線との違いが読める最小の組み合わせ。
 ROUTE_SPLICE_DASH: tuple[float, ...] = (2, 1.5)
 
@@ -714,9 +718,12 @@ POINT_COUNT_TEXT_HALO_WIDTH_PX = 1.5
 POINT_CLUSTER_CELLS_PER_TILE = 16
 #: 代表点が束ねた点の数を持つタイルのプロパティ。
 POINT_COUNT_PROPERTY = "count"
-#: 代表点が束ねた名前のある点（代表点そのものも入る）を持つタイルのプロパティ。2点以上を束ねたときだけ持ち、
+#: 代表点が束ねた名前のある点（代表点そのものも入りうる）を持つタイルのプロパティ。2点以上を束ねたときだけ持ち、
 #: 値は`[名前, 経度, 緯度, 元データの鍵]`の並びのJSONの文字列（MVTの属性は配列を持てない）。
 POINT_MEMBERS_PROPERTY = "members"
+#: 1つの代表点が`POINT_MEMBERS_PROPERTY`に並べる名前のある点の数の上限。残りは束ねた数`POINT_COUNT_PROPERTY`にだけ入る。
+#: 上限が無いと、タイルの大きさが1つの升に入る点の数に比例して膨らむ。
+POINT_MEMBERS_LIMIT = 20
 #: 点を作った元データの鍵（OpenStreetMap の点は`node/<id>`、ほかは`<ソース>/<そのソースの鍵>`。いくつかの元データを1点にまとめた
 #: 点は、空白で区切って全部）。点の情報が違うとき、元データの側で同じ点を引くためのもので、1点だけの代表点だけが持つ。
 POINT_SOURCE_KEY_PROPERTY = "source_key"
@@ -737,7 +744,8 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
     1点だけなら元データの鍵`POINT_SOURCE_KEY_PROPERTY`を持つ。
 
     行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
-    重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。
+    重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。束ねた点に並べる名前のある点も、
+    同じ選び順（同じ所なら名前・元データの鍵の順）の先頭から`POINT_MEMBERS_LIMIT`件までを選び、名前の順に並べる。
     """
     row_columns = ", ".join(f"celled.{c}" for c in rows)
     selected = ", ".join(f"celled.{c} AS {c}" for c in properties)
@@ -746,13 +754,20 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
         grid AS (
             SELECT {envelope} AS env, {cells} AS cells
         ),
-        celled AS (
+        gridded AS (
             SELECT points.*, m.geom AS geom_3857,
                    floor((ST_X(m.geom) - ST_XMin(grid.env)) * grid.cells
                          / (ST_XMax(grid.env) - ST_XMin(grid.env))) AS cell_x,
                    floor((ST_Y(m.geom) - ST_YMin(grid.env)) * grid.cells
                          / (ST_YMax(grid.env) - ST_YMin(grid.env))) AS cell_y
             FROM points CROSS JOIN grid CROSS JOIN LATERAL (SELECT ST_Transform(points.geom, 3857) AS geom) m
+        ),
+        celled AS (
+            SELECT celled.*,
+                   row_number() OVER (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y, celled.name IS NULL
+                                      ORDER BY {preference}, ST_X(celled.geom), ST_Y(celled.geom),
+                                               celled.name, celled.source_key) AS member_rank
+            FROM gridded celled
         )
         -- 升ごとの件数と中身は、升の点の行へ窓関数で載せる。升の集計と点を結び付け直すと、凡例の行（NULLを含みうる）を
         -- IS NOT DISTINCT FROM で比べることになり、PostgreSQL は総当たりでしか結べず、点の密なタイルで時間切れになる。
@@ -766,7 +781,7 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
                 (json_agg(json_build_array(celled.name, round(ST_X(celled.geom)::numeric, {COORDINATE_DECIMALS}),
                                            round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS}),
                                            celled.source_key))
-                     FILTER (WHERE celled.name IS NOT NULL) OVER members)::text
+                     FILTER (WHERE celled.name IS NOT NULL AND celled.member_rank <= {POINT_MEMBERS_LIMIT}) OVER members)::text
             END AS {POINT_MEMBERS_PROPERTY}
         FROM celled
         WINDOW cell AS (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y),

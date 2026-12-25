@@ -5,7 +5,7 @@
 // 打ち直させる。書いたあとに読み直し、印が残っていなければ（同じ時に書いたものに上書きされた）そう出して 1 で終わる。
 // 使い方: node .claude/skills/task-work/scripts/check.mjs <issue の番号> <条件の文の頭> [<条件の文の頭> ...]
 import { bot, closesUnder, config, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
-import { bodyFacts, checkByText, misboundSteps, norm, remaining } from "../../../../tools/flow-gate/src/body.js";
+import { bodyFacts, checkByText, misboundSteps, misboundText, norm, remaining } from "../../../../tools/flow-gate/src/body.js";
 
 // 印を付けて、書いたことか書かなかった理由を返す。
 async function check(gh, number, heads) {
@@ -21,7 +21,7 @@ async function check(gh, number, heads) {
   });
   // 当たらない行き先が残ると、条件が全部済んでもゲートが閉じずに実装担当へ戻すので、印を付ける前に直させる。
   const misbound = misboundSteps(before, Number(number));
-  if (misbound.length) return { error: `印を付けない: ${misbound.join("・")} の行き先が、完了の条件の文の頭・#<番号>・見送り（<理由>）のどれにも当たらない（行き先を直してから打ち直す）` };
+  if (misbound.length) return { error: `印を付けない: 行き先が当たらない: ${misboundText(misbound)}（行き先を直してから打ち直す）` };
   if (result.problems) return { error: `印を付けない: ${result.problems.join("・")}` };
   if (closesUnder(f, d)) return { error: `印を付けない: 付けるとゲートが閉じるが、担当の実行が動いている（${closesUnder(f, d)}。終わってから打ち直す）` };
   if (lacks(d)) return { error: `印を付けない: ${lacks(d)}ので、印を付けるとゲートが確かめを問わず・閉じずに実装担当へ戻す（行き先を書いてから打ち直す）` };

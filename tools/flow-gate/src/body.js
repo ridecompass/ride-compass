@@ -105,28 +105,37 @@ function items(body) {
   }
   return all;
 }
-// 行き先が当たるか: 今の完了の条件の文の頭に当たる「完了の条件「<条件の文の頭>」」か、ほかの issue の「#<番号>」か、理由を添えた「見送り（<理由>）」。
-// unboundSteps は行き先を名指していない項目の name（ゲートは、これが残る間は完成で閉じない）。
+// 行き先の行が当たらない理由（当たれば null）。当たるのは、今の完了の条件の文の頭に当たる「完了の条件「<条件の文の頭>」」か、ほかの issue の
+// 「#<番号>」か、理由を添えた「見送り（<理由>）」。理由は、直す担当が知らせだけで行を直せるように、どの形のどこが外れたかを言う。
 const conditionHead = (to) => /^完了の条件「(.+)」$/.exec(to)?.[1];
 function naming(body, number) {
   const texts = conditions(body).map((c) => c.text);
   return (to) => {
-    const c = conditionHead(to);
-    if (c) return texts.some((t) => t.startsWith(c));
+    if (to.startsWith("完了の条件「")) {
+      const c = conditionHead(to);
+      if (!to.endsWith("」")) return "「」の後ろに文が続くか、「」が閉じていない（行き先の行には行き先だけを書く）";
+      if (!c) return "「」の中が空";
+      return texts.some((t) => t.startsWith(c)) ? null : "今の完了の条件に、この頭で始まる文が無い";
+    }
     const n = /^#(\d+)(?!\d)/.exec(to);
-    return n ? Number(n[1]) !== number : /^見送り（.+）$/.test(to);
+    if (n) return Number(n[1]) !== number ? null : "この issue 自身の番号";
+    if (to.startsWith("見送り（")) return /^見送り（.+）$/.test(to) ? null : "（<理由>）の理由が空か、後ろに文が続くか、閉じていない";
+    return "完了の条件「<条件の文の頭>」・#<番号>・見送り（<理由>）のどの形でもない";
   };
 }
+// 行き先を名指していない項目の name（ゲートは、これが残る間は完成で閉じない）。
 export function unboundSteps(body, number) {
-  const named = naming(body, number);
-  return items(body).filter((s) => !s.to.some(named)).map((s) => s.name);
+  const missed = naming(body, number);
+  return items(body).filter((s) => s.to.every(missed)).map((s) => s.name);
 }
-// 行き先を書いたのに、どれも当たらない項目の name（書いた時点で照らす: 起票の new-issue.mjs と、条件に印を付ける check.mjs）。
-// 行き先がまだ無い項目は数えない（起票のときに決まらなければ、着手した実装担当が書く）。
+// 行き先を書いたのに、どれも当たらない項目（name と、行ごとに当たらない理由を並べた why）。書いた時点で照らす（起票の new-issue.mjs・
+// 本文を書く body.mjs・条件に印を付ける check.mjs）ほか、ゲートが行き先の無い項目を知らせるときに添える。行き先がまだ無い項目は数えない
+// （起票のときに決まらなければ、着手した実装担当が書く）。
 export function misboundSteps(body, number) {
-  const named = naming(body, number);
-  return items(body).filter((s) => s.to.length && !s.to.some(named)).map((s) => s.name);
+  const missed = naming(body, number);
+  return items(body).filter((s) => s.to.length && s.to.every(missed)).map((s) => ({ name: s.name, why: s.to.map((t) => `「${t}」は${missed(t)}`).join("・") }));
 }
+export const misboundText = (list) => list.map((s) => `${s.name}（${s.why}）`).join("・");
 // 本文（bodyRest）の行を書き換えた本文。本文の頭の回答のボタンは残す。
 const withRest = (body, lines) => (splitBody(body).foreign.length ? "" : (BLOCK.exec(norm(body))?.[0] ?? "")) + lines.join("\n");
 // 本文の完了の条件の行に値（チェック）を書いた本文。marks は [条件の行, 済んだか] の並び。同じ文の条件が2つあっても、指した行にだけ付ける。

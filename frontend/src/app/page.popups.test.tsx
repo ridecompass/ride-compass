@@ -128,7 +128,7 @@ describe("地図の小窓", () => {
     // 名前の無い点だけの小窓も、上の帯に種類を出す。
     clickMap(ELSEWHERE, [toilet]);
     await waitFor(() => expect(header(translate("map.popup.pointHeader"))).toHaveTextContent(/トイレ$/));
-    // 束ねた代表点は、中の名前のある店を1行ずつ、名前の無い残りを数を添えた1行で並べる。
+    // 束ねた代表点は、中の名前のある店を1行ずつ、名前を並べなかった残りを「ほか」の数の1行で並べる。
     clickMap(ELSEWHERE, [
       supplyPoint({
         name: "角の店",
@@ -142,7 +142,7 @@ describe("地図の小窓", () => {
     ]);
     await waitFor(() => expect(pointPopupNames()).toEqual(["角の店", "駅前の店"]));
     expect(
-      within(pointPopup()).getByText(translate("common.mapPopup.facilityCount", { count: "2" }), { exact: false }),
+      within(pointPopup()).getByText(translate("common.mapPopup.facilityRest", { count: 2 }), { exact: false }),
     ).toBeInTheDocument();
     // ルートを作った後は出発・経由・目的に置けず、保存だけを出す。束ねた点は、行を押して選ぶまで保存できず、選ぶとその点の元データの鍵を出す。
     expect(

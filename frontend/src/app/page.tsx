@@ -10,13 +10,8 @@ import { ClosedItinerary } from "@/features/route/RouteForm/Itinerary";
 import RouteDetailsForm, { MobileDetailsForm, MobileDetailsTabs } from "@/features/route/RouteForm/RouteDetailsForm";
 import { useGenerationConditions } from "@/features/route/useGenerationConditions";
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
-import { placeAreaQuery } from "@/features/route/usePlaceAreas";
-import { getQueryClient } from "@/lib/queryClient";
 import { savedPlaceAt } from "@/features/route/savedPlaces";
 import { waypointsFull } from "@/features/route/usePointPlacement";
-import type { Coordinates, PinRole, PlaceCandidate, PointTarget, SpotPlacement } from "@/types/route";
-import { pointCandidate } from "@/lib/placeCandidate";
-import { translate } from "@/i18n/config";
 import { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
@@ -37,6 +32,7 @@ import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
 import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
+import { usePointPlacing } from "./usePointPlacing";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
 import AccountGate from "@/features/account/AccountGate/AccountGate";
@@ -88,6 +84,14 @@ function HomeMap({ open }: { open: boolean }) {
   const ridingWayConditions = useRideWayConditions(riding.map, ride.speedKmh);
   // 保存した地点（地点の検索の小窓で保存し、その小窓に出す）。
   const savedPlaces = useSavedPlaces();
+  // 画面の枠（`panels`）は後で作るが、地点を置く・出発地を聞くのは操作のあとなので、そのときには作ってある。
+  const { placeAt, placeSpot, askOrigin, originAsked, originRowRef } = usePointPlacing({
+    conditions,
+    savedPlaces,
+    showOnMap,
+    showConditions,
+    openConditions,
+  });
 
   // 説明を見る状態（ヘッダーのメニューの「使い方を見る」で入る）。
   const [usageGuideActive, setUsageGuideActive] = useState(false);
@@ -141,44 +145,6 @@ function HomeMap({ open }: { open: boolean }) {
     if (isMobile && !panels.panelsShown) return;
     openConditions();
   }
-  // 地点を置いたら、どの画面からでも「ルート設定」の条件へ移り、置いた地点を選んでその行を見せ、地図をそこへ寄せる（ピンを地図で
-  // つかんで直すため。足した経由地は`conditions.placePoint`が選ぶ）。目的地は、周回なら目的地へ向かう形に替えてから置く。
-  function placePoint(role: PinRole, at: Coordinates, spot: PlaceCandidate | null, waypointIndex: number | null) {
-    if (role === "destination" && conditions.loop) conditions.switchShape(false);
-    conditions.placePoint(role, at, spot, waypointIndex);
-    // 出発地は、置いた知らせ（`onOriginPlace`）が見せる。
-    if (role !== "origin") showOnMap({ kind: "point", point: at });
-    showConditions();
-  }
-  // 探した・保存した地点を、地点の一覧の行`target`に置く。
-  function placeAt(target: PointTarget, candidate: PlaceCandidate) {
-    const at = { latitude: candidate.latitude, longitude: candidate.longitude };
-    placePoint(target.role, at, candidate, target.role === "waypoint" ? target.index : null);
-  }
-  // 地図の小窓のボタンで置く。保存は、地点を変えずにこの端末に保存する（保存済みなら保存をやめる）。
-  async function placeSpot(at: Coordinates, name: string | null, as: SpotPlacement) {
-    if (as !== "save") return placePoint(as, at, name === null ? null : pointCandidate(at, name), null);
-    const saved = savedPlaceAt(savedPlaces.places, at);
-    if (saved !== null) return savedPlaces.remove(saved);
-    // 辺りを添え、名前の無い所は辺りを名前にする（同じ名前の保存は置き換わるので、決まった名前で保存すると前の保存が消える）。
-    const area = await getQueryClient()
-      .fetchQuery(placeAreaQuery(at))
-      .catch(() => null);
-    savedPlaces.save(pointCandidate(at, name ?? area ?? translate("route.points.mapPlaced"), area));
-  }
-  // 出発地が仮の地点のまま「生成」を押したか。出発地が実際の位置になるまで、出発地の行を強調する。
-  const [originAsked, setOriginAsked] = useState(false);
-  // 出発地の行を「ルート設定」の条件に出して描き切り、その行へフォーカスを移す（直す所へ目と読み上げを移す。押すたびに移す）。
-  const originRowRef = useRef<HTMLLIElement>(null);
-  function askOrigin() {
-    flushSync(() => {
-      conditions.selectPoint({ role: "origin" });
-      openConditions();
-      setOriginAsked(true);
-    });
-    originRowRef.current?.focus();
-  }
-
   const guidance = useRideGuidance({
     riding,
     results,

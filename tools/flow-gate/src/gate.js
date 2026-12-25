@@ -92,7 +92,8 @@ const branch = (config, ref) => (ref?.startsWith(config.branchPrefix) && /^\d+$/
 const FAILED = ["failure", "timed_out", "startup_failure"];
 // master の最新のコミットの検査（push の実行）が落ちたら、落ちた master を直す issue を1件だけ置き、その番号を返す（開いていれば使い回す）。
 // マージしたタスクは落ちても検査で待つ（src/decide.js: rows）ので、落ちた master の持ち主はこの issue の担当になる。最新でないコミットの落ちは、
-// 後の実行が通れば覆うので置かない。
+// 後の実行が通れば覆うので置かない。打ち直した実行（run_attempt が2以上）の落ちも置かない（落ちを見て打ち直した者が持ち主で、直す issue が
+// あればそれが持つ）。
 async function masterFailure(gh, config, w) {
   if (!FAILED.includes(w.conclusion) || w.event !== "push") return null;
   if ((await gh.rest("GET", `/repos/${config.code}/commits/${config.base}`)).sha !== w.head_sha) return null;
@@ -102,6 +103,7 @@ async function masterFailure(gh, config, w) {
     search(query:$q,type:ISSUE,first:10){nodes{...on Issue{number title}}}}`, { o, n, q: `repo:${config.tasks} is:issue is:open in:title "${title}"` });
   const found = r.search.nodes.find((x) => x.title === title);
   if (found) return found.number;
+  if (w.run_attempt > 1) return null;
   const body = `master の検査（${config.checks.workflow}）の最新の実行が落ちている。落ちたジョブを読んで直す。` +
     "変更と関係なく揺れて落ちた・外の要因で落ちたなら、打ち直して通す（本番への書き込み待ち等で担当に直せなければ、原因を持つ issue を前提に張る）。\n\n" +
     "<details><summary>不具合: 起きていること</summary>\n\n" +

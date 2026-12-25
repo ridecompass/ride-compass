@@ -122,7 +122,6 @@ export const mapDisplay = {
       "panelHint": [
         "・時間を決めた規制は、出発時刻のものを出します。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -137,7 +136,6 @@ export const mapDisplay = {
         "警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -152,7 +150,6 @@ export const mapDisplay = {
         "ルートに使っていない、歩く人のための道です"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -167,7 +164,6 @@ export const mapDisplay = {
         "土地の高さを色で見られます"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -182,7 +178,6 @@ export const mapDisplay = {
         "畑・草地・林・水辺など、土地の使われ方を色で見られます"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": "landcoverClass"
     },
     {
@@ -197,7 +192,6 @@ export const mapDisplay = {
         "信号・一時停止・踏切など、止まったり減速したりする所です"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -214,7 +208,6 @@ export const mapDisplay = {
       "panelHint": [
         "・コンビニはチェーンの店だけです。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -231,7 +224,6 @@ export const mapDisplay = {
       "panelHint": [
         "・寺社は国の文化財の建物を持つものです。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -253,7 +245,6 @@ export const mapDisplay = {
       "panelHint": [
         "・死亡事故は円を大きく表示します。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -270,7 +261,6 @@ export const mapDisplay = {
       "panelHint": [
         "・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -287,7 +277,6 @@ export const mapDisplay = {
       "panelHint": [
         "・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -304,7 +293,6 @@ export const mapDisplay = {
       "panelHint": [
         "・危険の無いときは何も出ません。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     }
   ],
@@ -354,8 +342,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/hrpns/{z}/{x}/{y}.png",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 60
+          "dataDelayMinutes": 0
         },
         {
           "id": "rasrf",
@@ -365,8 +352,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/rasrf/{basetime}/{member}/{validtime}/surf/rasrf/{z}/{x}/{y}.png",
           "reader": "latestFullRun",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 900
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -416,8 +402,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/rasrf/{basetime}/{member}/{validtime}/surf/sjfcstmap/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -450,8 +435,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/slmcs_unify/data.geojson?id=slmcs_unify",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 10,
-          "forecastMinutes": null
+          "dataDelayMinutes": 10
         }
       ],
       "tile": null
@@ -479,8 +463,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/slmcs_unifyfcst/data.geojson?id=slmcs_unifyfcst",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 10,
-          "forecastMinutes": 30
+          "dataDelayMinutes": 10
         }
       ],
       "tile": null
@@ -525,8 +508,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/rain_mesh/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -559,8 +541,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/land/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -593,8 +574,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/inund/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -627,8 +607,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/thns/{z}/{x}/{y}.png",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 60
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -661,8 +640,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/trns/{z}/{x}/{y}.png",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 60
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -695,8 +673,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/flood/{z}/{x}/{y}.pbf",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -729,8 +706,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/liden/data.geojson?id=liden",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": null
@@ -1141,5 +1117,14 @@ export const mapDisplay = {
     "numberDiscRadiusPx": 11,
     "numberDiscStrokeWidthPx": 2,
     "numberTextSizePx": 13
+  },
+  "slope": {
+    "gradeStepsPercent": [
+      3,
+      6
+    ],
+    "segmentMinSeconds": 20,
+    "gapSegments": 1,
+    "minSeconds": 60
   }
 } as const;

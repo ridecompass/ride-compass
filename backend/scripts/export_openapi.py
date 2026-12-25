@@ -40,15 +40,10 @@ from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.main import app
-from app.domain.address_area import ADDRESS_AREA_LEVELS
 from app.domain.geo import COMPASS_LABELS, EARTH_RADIUS_KM
 from app.domain.place_search import (
-    PLACE_KIND_LABELS,
-    PLACE_MATCH_LEVEL_LABELS,
     PLACE_PREDICTION_DELAY_SECONDS,
     PLACE_PREDICTION_MIN_LENGTH,
-    PlaceKind,
-    PlaceMatchLevel,
 )
 from cross_language_expectations import EXPECTATIONS
 from app.domain.weather_elements import (
@@ -79,6 +74,10 @@ from app.domain.map_display import (
     ROUTE_ARROW_SPACING_PX,
     ROUTE_CASING_WIDTHS_PX,
     ROUTE_LINE_OPACITIES,
+    SLOPE_GAP_SEGMENTS,
+    SLOPE_GRADE_STEPS_PERCENT,
+    SLOPE_MIN_SECONDS,
+    SLOPE_SEGMENT_MIN_SECONDS,
     ROUTE_LINE_WIDTHS_PX,
     ROUTE_SPLICE_DASH,
     ROUTE_SPLICE_END_PX,
@@ -164,8 +163,8 @@ from app.domain.landcover import (
     LANDCOVER_TILE_SIZE_PX,
 )
 from app.infrastructure.cache_identity import LANDCOVER_TILE_VERSION
-from app.domain.jma_tile_specs import JMA_ELEMENTS, JMA_RASTER_TILE_SIZE_PX, JMA_TILE_MIN_ZOOM, effective_max_zoom
-from app.domain.material_catalog import MATERIAL_CATALOG, display_axis_missing_semantics
+from app.domain.jma_tile_specs import JMA_RASTER_TILE_SIZE_PX, JMA_TILE_MIN_ZOOM, effective_max_zoom
+from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.material_coverage_spec import MISSING_SEMANTICS_DISPLAY, POPULATION_LABELS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.region import (
@@ -308,8 +307,6 @@ def _weather_element_entry(element: WeatherElement) -> dict:
                 "reader": delivery.reader,
                 "refreshIntervalMs": delivery.refresh_interval_seconds * 1000,
                 "dataDelayMinutes": delivery.data_delay_minutes,
-                # 予測が届く先（分）。凡例が「実況〜N分先」と書く。
-                "forecastMinutes": JMA_ELEMENTS[delivery.element_id].forecast_minutes,
             }
             for delivery in weather_element_deliveries(element)
         ],
@@ -430,7 +427,7 @@ def main() -> None:
                 for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),
-            # 地図に載るものの、描き方以外の宣言（種別・情報源・性質・最初に隠す行）。
+            # 地図に載るものの、描き方以外の宣言（種別・情報源・性質）。
             "layers": [
                 {
                     "id": layer_id,
@@ -438,7 +435,6 @@ def main() -> None:
                     **_map_layer_entry(spec),
                     "description": _layer_text(spec.description),
                     "panelHint": _layer_text(spec.panel_hint) or None,
-                    "hideMissingRows": spec.hide_missing_rows,
                     "segmentSeries": spec.segment_series,
                 }
                 for layer_id, spec in MAP_LAYERS
@@ -529,6 +525,13 @@ def main() -> None:
                 "arrowSizeByZoom": [list(pair) for pair in ROUTE_ARROW_SIZE_BY_ZOOM],
             },
             "band": RIDE_BAND_DISPLAY,
+            # 坂とみなす区切り（区間の小窓の勾配の段と、道のりのグラフが塗る坂の登坂の秒）。
+            "slope": {
+                "gradeStepsPercent": list(SLOPE_GRADE_STEPS_PERCENT),
+                "segmentMinSeconds": SLOPE_SEGMENT_MIN_SECONDS,
+                "gapSegments": SLOPE_GAP_SEGMENTS,
+                "minSeconds": SLOPE_MIN_SECONDS,
+            },
         },
     )
     # backendの語彙に付く、画面に出す名前と色。画面は写しを持たずこれを読む。キーで引く画面側の表（アイコン等）が
@@ -549,13 +552,6 @@ def main() -> None:
             ],
             # 取込のrunの状態の呼び名（DB状態の「最後の取込」）。宣言に無い状態は画面が生のまま出す。
             "sourceRunStatuses": [{"key": key, "label": label} for key, label in SOURCE_RUN_STATUS_LABELS.items()],
-            # 地点の検索の候補の種類と、当たった段（粗い→細かい）の呼び名。
-            "placeKinds": [{"key": key, "label": PLACE_KIND_LABELS[key]} for key in get_args(PlaceKind)],
-            # `area`は住所の区画の段で、位置は区画の代表点（行きたい所から離れうる）。
-            "placeMatchLevels": [
-                {"key": key, "label": PLACE_MATCH_LEVEL_LABELS[key], "area": key in ADDRESS_AREA_LEVELS}
-                for key in get_args(PlaceMatchLevel)
-            ],
             # 道のりのグラフが標高の図に塗る負荷の軸（坂を上る重力の費目を持つ体力の軸）。
             "climbAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity"),
             # 区間の小窓が止まる所の数を添える負荷の軸（漕ぎ出しの費目を持つ体力の軸）。
@@ -625,7 +621,6 @@ def main() -> None:
                 "value_labels": dict(spec.value_labels) if spec.value_labels else None,
                 # 路面タイルがこの材料を載せる属性の名前（載せない材料はnull）。
                 "tile_property": spec.tile_property,
-                "osm_key": spec.osm_key,
                 "not_applicable_values": sorted(spec.not_applicable_values),
                 "road_fact": spec.road_fact.model_dump() if spec.road_fact else None,
             }
@@ -643,16 +638,12 @@ def main() -> None:
         "primaryAttributes",
         # 一次属性カタログ（地図レイヤー階層の次数反転）。宣言
         # （`domain/primary_attributes.py: PRIMARY_ATTRIBUTES`）だけから決まり、DBを読まない。
-        # 宣言をそのまま配る。色だけは宣言に無いので`resolved_display_axes`が決め、値が欠けたときの意味は
-        # その値を載せる材料の宣言から引く（地図の凡例が「不明」を出すかを決める）。
+        # 宣言をそのまま配る。色だけは宣言に無いので`resolved_display_axes`が決める。
         [
             {
                 # 点の不透明度は地図の見た目の宣言として`mapDisplay`の`point.opacityByLayer`が配る。
                 **attr.model_dump(exclude={"display_axes", "point_opacity"}),
-                "display_axes": [
-                    {**axis, "missing_semantics": display_axis_missing_semantics(attr, axis["property"])}
-                    for axis in resolved_display_axes(attr)
-                ],
+                "display_axes": resolved_display_axes(attr),
             }
             for attr in PRIMARY_ATTRIBUTES
         ],

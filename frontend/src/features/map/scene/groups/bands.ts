@@ -50,7 +50,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       data: {
         type: "FeatureCollection",
         features: bands.map((band, index) => {
-          const metersPerPx = groundMetersPerPixel(band.path[0]?.latitude ?? 0, 0);
+          const metersPerPx = groundMetersPerPixel(band.path[0].latitude, 0);
           return {
             type: "Feature",
             geometry: { type: "LineString", coordinates: band.path.map((p) => [p.longitude, p.latitude]) },
@@ -68,17 +68,11 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       spec: { type: "geojson" },
       data: {
         type: "FeatureCollection",
-        features: bands.flatMap((band, index) =>
-          band.path.length === 0
-            ? []
-            : [
-                {
-                  type: "Feature" as const,
-                  geometry: { type: "Point" as const, coordinates: [band.path[0].longitude, band.path[0].latitude] },
-                  properties: { [NUMBER]: index + 1 },
-                },
-              ],
-        ),
+        features: bands.map((band, index) => ({
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: [band.path[0].longitude, band.path[0].latitude] },
+          properties: { [NUMBER]: index + 1 },
+        })),
       },
     },
   ],

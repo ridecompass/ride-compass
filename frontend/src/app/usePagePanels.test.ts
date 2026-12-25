@@ -86,7 +86,7 @@ describe("usePagePanels", () => {
       { initialProps: false },
     );
     const panels = () => hook.result.current;
-    act(() => panels().openPopup({ kind: "spot", lngLat: [139.7, 35.7], shape: [[139.7, 35.7]], segment: null }));
+    act(() => panels().openPopup({ kind: "spot", lngLat: [139.7, 35.7], shape: [[139.7, 35.7]] }));
     // 生成の終わりは、候補を入れたのと同じ流れで知らせる（まだ候補の無い描画のまま）。
     act(() => panels().notifyRouteOutcome("fresh"));
     hook.rerender(true);
