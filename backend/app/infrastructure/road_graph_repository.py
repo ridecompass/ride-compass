@@ -44,6 +44,7 @@ from app.domain.traffic_regulation import (
 )
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, TURN_BEARING_DISTANCE_ID, require_tuning
 from app.infrastructure import derived_data_meta
+from app.infrastructure.ground_m_srs import insert_ground_m_srs
 from app.infrastructure.material_joins import material_from_clause
 from app.infrastructure.orm_base import declared_metadata
 from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_MVT_SQL, WAY_NAMES_SQL
@@ -70,7 +71,7 @@ REQUIRED_EXTENSIONS = ("postgis", "postgis_raster", "pg_trgm", "btree_gist")
 
 
 async def create_tables(engine: AsyncEngine) -> None:
-    """ORMが宣言するスキーマを作る（まっさらなDB向け）。
+    """ORMが宣言するスキーマと、地面の m の投影の行を作る（まっさらなDB向け）。
 
     実DBとの差は`backend/scripts/schema_gap.py`が測る。積み上げ式のmigrationは持たない
     ——正本は実DBで、ORMの宣言は「あるべき姿」である。
@@ -89,6 +90,7 @@ async def create_tables(engine: AsyncEngine) -> None:
                 f"スーパーユーザーで先に実行してください: {commands}")
         await conn.run_sync(declared_metadata().create_all)
         await derived_data_meta.insert_first_revision(conn)
+        await insert_ground_m_srs(conn)
 
 
 # --- 区間粒度の材料 -----------------------------------------------------------

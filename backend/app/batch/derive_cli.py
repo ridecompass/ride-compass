@@ -72,6 +72,7 @@ from app.batch.common import (
     format_duration,
     run_batch_cli,
 )
+from app.infrastructure.ground_m_srs import check_ground_m_srs
 from app.infrastructure.road_class_repository import read_road_classes
 from app.infrastructure.tuning_overrides import load_tuning_values
 from app.infrastructure import (
@@ -316,9 +317,10 @@ async def _swap(conn: asyncpg.Connection, tables: list[str]) -> None:
 
 
 async def _read_definitions(database_url: str) -> tuple[dict[str, float], RoadClassDefinitions]:
-    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。"""
+    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。読む前に地面の m の投影の行を照らす。"""
     async with batch_session_factory(database_url) as session_factory:
         async with session_factory() as session:
+            await check_ground_m_srs(session)
             return await load_tuning_values(session), await read_road_classes(session)
 
 
