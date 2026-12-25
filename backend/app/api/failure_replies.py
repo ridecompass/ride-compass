@@ -14,7 +14,8 @@ import httpx
 from fastapi import FastAPI, Request, status
 from google.auth.exceptions import TransportError as GoogleTransportError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import DBAPIError, StatementError
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.tuning import TuningValueError
@@ -31,16 +32,17 @@ logger = logging.getLogger("ridecompass.failure_replies")
 
 
 def _db_failure_reply(exc: Exception) -> tuple[int, str]:
-    """原因は種類・DBの例外の種類・SQLSTATEで残す。問い合わせを持つ失敗の文は、SQLと引数（座標・OSMのidが乗りうる）を
-    含むので載せず、接続・プールの段の失敗（問い合わせを持たない）だけ文の1行目を載せる。"""
+    """原因は種類・ドライバの例外の種類・SQLSTATEで残す。例外の文は、接続とプールの段の失敗（問い合わせを持たない）だけ1行目を
+    載せる。ほかの文はSQLと引数・ORMの対象（座標・OSMのidが乗りうる）を含みうる。"""
     orig = exc.orig if isinstance(exc, DBAPIError) else None
-    has_statement = isinstance(exc, StatementError) and exc.statement is not None
+    connecting = isinstance(exc, (OSError, PoolTimeoutError)) or (isinstance(exc, DBAPIError) and exc.statement is None)
     logger.warning(
-        "DBへのアクセスに失敗しました error=%s dbapi_error=%s sqlstate=%s detail=%s",
+        "DBへのアクセスに失敗しました error=%s driver_error=%s sqlstate=%s detail=%s",
         error_type_label(exc),
-        None if orig is None else error_type_label(orig),
+        # asyncpgの方言は、ドライバの例外を汎用の例外で包み、元を`__cause__`に持つ。
+        None if orig is None else error_type_label(orig.__cause__ or orig),
         getattr(orig, "sqlstate", None),
-        None if has_statement else next(iter(str(exc).splitlines()), None),
+        next(iter(str(exc).splitlines()), None) if connecting else None,
     )
     return (status.HTTP_503_SERVICE_UNAVAILABLE,
             "DBへのアクセスに失敗しました。DB接続と、テーブルが作られているかを確認してください。")

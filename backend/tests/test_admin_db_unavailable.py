@@ -13,7 +13,8 @@ import logging
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError, InvalidRequestError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -72,28 +73,38 @@ def test_a_database_failure_becomes_a_503_on_every_admin_route_that_reads_it(
         assert "DBへのアクセスに失敗しました" in response.json()["detail"]
         # 利用者への文に載せない原因（どの接続で何が起きたか）は、本番のログで追えるようにサーバーに残す。
         logged = [r.getMessage() for r in caplog.records if r.name == "ridecompass.failure_replies"]
-        assert len(logged) == 1 and "127.0.0.1" in logged[0]
+        assert len(logged) == 1 and make_url(UNREACHABLE_DATABASE_URL).host in logged[0]
 
 
 class _DriverError(Exception):
-    sqlstate = "42P01"
+    pass
 
 
-# 問い合わせを持つ失敗の文はSQLと引数（座標・OSMのid）を含み、常時出るログに載せられない。
-@pytest.mark.parametrize(("statement", "logged", "withheld"), [
-    ("SELECT * FROM road_nodes WHERE osm_id = :id", ["DBAPIError", "_DriverError", "42P01"],
-     ["road_nodes", "osm-node-123", "35.68", "relation missing"]),
-    (None, ["DBAPIError", "_DriverError", "42P01", "relation missing"], []),
+def _wrapped_driver_error(message):
+    """asyncpgの方言の形——SQLSTATEを持つ汎用の例外が、ドライバの例外を`__cause__`に持つ。"""
+    wrapped = Exception(message)
+    wrapped.sqlstate = "42P01"  # type: ignore[attr-defined]
+    wrapped.__cause__ = _DriverError(message)
+    return wrapped
+
+
+# 問い合わせ・ORMの対象を持つ失敗の文はSQLと引数（座標・OSMのid）を含みうり、常時出るログに載せられない。
+@pytest.mark.parametrize(("exc", "kinds", "message"), [
+    (DBAPIError("SELECT * FROM road_nodes WHERE osm_id = :id", {"id": "osm-node-123", "lat": 35.681236},
+                _wrapped_driver_error("osm-node-123")),
+     ["DBAPIError", "_DriverError", "42P01"], None),
+    (InvalidRequestError("Instance <RoadNode osm-node-123> is not persistent"), ["InvalidRequestError"], None),
+    (DBAPIError(None, None, _wrapped_driver_error("too many connections")),
+     ["DBAPIError", "_DriverError", "42P01"], "too many connections"),
 ])
-def test_a_database_failure_logs_its_cause_but_not_the_query(caplog, statement, logged, withheld):
-    exc = DBAPIError(statement, {"id": "osm-node-123", "lat": 35.681236}, _DriverError("relation missing"))
-
+def test_a_database_failure_logs_its_cause_but_not_the_query(caplog, exc, kinds, message):
     assert failure_reply(exc) is not None
 
     [record] = [r for r in caplog.records if r.name == "ridecompass.failure_replies"]
     assert record.levelno == logging.WARNING
-    assert all(word in record.getMessage() for word in logged)
-    assert not any(word in record.getMessage() for word in withheld)
+    assert all(kind in record.getMessage() for kind in kinds)
+    assert "osm-node-123" not in record.getMessage() and "35.68" not in record.getMessage()
+    assert message is None or message in record.getMessage()
 
 
 def test_an_implementation_error_stays_an_unhandled_error():
