@@ -48,7 +48,7 @@ export function DetailsBackButton({ onClose }: { onClose: () => void }) {
 /**
  * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出し、「走行開始」の
  * 右の端に「その他」を置く（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）。
- * 「クリア」は作った候補と置いた経由地・目的地を消し、最初からやり直せるようにする（出発地と条件は残る）。置き場は呼ぶ側が決める。
+ * 「クリア」は作った候補と置いた経由地・目的地・走りたい所を消し、最初からやり直せるようにする（出発地と条件は残る）。置き場は呼ぶ側が決める。
  */
 export function outcomeParts({ route, conditions, mapTheme, onRide, isMobile }: RoutePanelsProps) {
   const { results, generation, splice } = route;
