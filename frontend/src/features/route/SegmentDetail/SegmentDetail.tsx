@@ -6,7 +6,7 @@ import { PopupHeader, PopupTab, REGULATION_TAB } from "@/components/MapPopup/Map
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { textVariants } from "@/components/ui/Text/Text";
-import { segmentBandShares, type BandLayer } from "@/features/route/RouteProfile/profileLayers";
+import type { BandLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
@@ -16,7 +16,7 @@ import { BurdenTab } from "./BurdenTab";
 import { ElevationTab, SLOPE_STEPS } from "./ElevationTab";
 import { RegulationTab } from "./RegulationTab";
 import { RoadTab, type RoadFactLine } from "./RoadTab";
-import { segmentRoadRows } from "./segmentSummary";
+import { segmentRoadRows, spokenShares } from "./segmentSummary";
 
 const TABS = ["elevation", "burden", "road", REGULATION_TAB] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
@@ -64,8 +64,7 @@ export default function SegmentDetail({
     segment &&
     layers
       .filter((layer) => !roadLayerIds.includes(layer.id))
-      .flatMap((layer) => segmentBandShares(segment, layer))
-      .find(({ row, share }) => share >= SURROUNDINGS_SHARE && row.assumed !== true)?.row;
+      .flatMap((layer) => spokenShares(segment, layer, SURROUNDINGS_SHARE))[0]?.row;
   return (
     <div className="flex flex-col gap-1 tabular-nums">
       <PopupHeader label={label ?? t("route.segment.header")}>

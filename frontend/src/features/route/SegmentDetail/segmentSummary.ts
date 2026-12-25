@@ -26,6 +26,10 @@ export type SegmentRoadRow = {
   readonly level: string | null;
 };
 
+/** 区間に`minShare`以上を占め、言わなくても前提でない区分（`assumed`でない行）を、割合の多い順に。 */
+export const spokenShares = (segment: Pick<SectionFacts, "road_classes">, layer: BandLayer, minShare: number) =>
+  segmentBandShares(segment, layer).filter(({ row, share }) => share >= minShare && row.assumed !== true);
+
 /** 上限の数だけ行を残す。好む・避けるにした道の行を先に残し、並びは変えない（地図の両脇の線の理由を、割合の多い道より先に名指す）。 */
 const keepAvoidanceFirst = (rows: readonly SegmentRoadRow[], max: number): SegmentRoadRow[] => {
   const kept = new Set([...rows].sort((a, b) => Number(a.level === null) - Number(b.level === null)).slice(0, max));
@@ -47,20 +51,18 @@ export function segmentRoadRows(
   const roads = layers
     .filter((layer) => roadLayerIds.includes(layer.id))
     .flatMap((layer) =>
-      segmentBandShares(segment, layer)
-        .filter(({ row, share }) => share >= MIN_SHARE && row.assumed !== true)
-        .map(({ row, share }): SegmentRoadRow => {
-          const key = `${layer.id}.${row.key}`;
-          return {
-            key,
-            layer: layer.id,
-            label: row.label,
-            shortLabel: row.shortLabel,
-            color: row.color,
-            share,
-            level: levelOf.get(key) ?? null,
-          };
-        }),
+      spokenShares(segment, layer, MIN_SHARE).map(({ row, share }): SegmentRoadRow => {
+        const key = `${layer.id}.${row.key}`;
+        return {
+          key,
+          layer: layer.id,
+          label: row.label,
+          shortLabel: row.shortLabel,
+          color: row.color,
+          share,
+          level: levelOf.get(key) ?? null,
+        };
+      }),
     );
   const unlisted = stretches.flatMap((stretch): SegmentRoadRow[] => {
     if (roads.some((row) => row.key === stretch.row_key)) return [];
