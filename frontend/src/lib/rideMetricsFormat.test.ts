@@ -24,7 +24,7 @@ describe("走行の計測の写す形", () => {
     };
 
     expect(formatRideMetrics(log as unknown as Parameters<typeof formatRideMetrics>[0]).split("\n")).toEqual([
-      "# 走行の記録 2026-10-31T19:49 JST 393x873 x2.75 Android  Chrome",
+      "# 走行中の動作ログ 2026-10-31T19:49 JST 393x873 x2.75 Android  Chrome",
       "at,status,batteryPct,charging,renderReasons,topScripts",
       "19:49,following,-,0,fade:hillshade=30;end=2,Worker.onmessage a.js=40",
       "19:50,following,-,0,-,",

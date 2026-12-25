@@ -11,7 +11,7 @@
  * ここで見ないもの: デバッグモードそのもののON/OFF → `features/admin/DebugPanel/DebugPanel.tsx`（このメニューは呼び出し側から受け取るだけ）。
  * 説明を見る状態で部品の使い方が出ること → `components/UsageGuide/UsageGuide.test.tsx`（メニューのボタンの使い方の文は宣言）。
  * 「走行ログとアカウント」「利用規約」「プライバシーポリシー」の行き先——固定のリンクの宣言。
- * 版をどこから読むか → `app/api/version/route.test.ts`。走行の記録の中身 → `lib/rideMetrics.test.ts`。
+ * 版をどこから読むか → `app/api/version/route.test.ts`。走行中の動作ログの中身 → `lib/rideMetrics.test.ts`。
  */
 import { translate } from "@/i18n/config";
 import { render, screen, waitFor } from "@testing-library/react";
