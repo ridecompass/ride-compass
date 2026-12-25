@@ -1089,5 +1089,14 @@ export const mapDisplay = {
         1.6
       ]
     ]
+  },
+  "slope": {
+    "gradeStepsPercent": [
+      3,
+      6
+    ],
+    "segmentMinSeconds": 20,
+    "gapSegments": 1,
+    "minSeconds": 60
   }
 } as const;
