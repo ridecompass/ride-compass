@@ -24,19 +24,23 @@ const pointLayerId = (role: string) =>
 describe("点（事故・停止要因POI・補給休憩POI）", () => {
   it("同じタイルを分け合う点は互いの種別を混ぜない", () => {
     const { map, handle } = createRecordingMap();
+    const roles = ["stop_poi", "supply_poi"];
 
-    rebuild(map, shown({ stop_poi: true }));
+    rebuild(map, shown(Object.fromEntries(roles.map((role) => [role, true]))));
 
     // 停止要因と補給は同じタイルを分け合う。分ける条件を持たないと、補給の点が停止要因の色で出る。
-    const filter = handle.layer(pointLayerId("stop_poi"))?.filter;
-    const firstValueOf = (role: string) => {
+    const valuesOf = (role: string) => {
       const [axis] = POINT_LAYERS.find((layer) => layer.attr_id === role)!.display_axes;
-      return { [axis.property]: axis.categories[0].values[0] };
+      return axis.categories.flatMap((category) => category.values.map((value) => ({ [axis.property]: value })));
     };
-    expect(["stop_poi", "supply_poi"].map((role) => matchesFilter(filter, firstValueOf(role), 1))).toEqual([
-      true,
-      false,
-    ]);
+    for (const role of roles) {
+      const filter = handle.layer(pointLayerId(role))?.filter;
+      for (const other of roles) {
+        for (const properties of valuesOf(other)) {
+          expect(matchesFilter(filter, properties, 1), `${role} ${JSON.stringify(properties)}`).toBe(other === role);
+        }
+      }
+    }
   });
 
   // 東西に1kmずつ離れた2本の線。緯度0.001度（約110m）より近い点だけを通す。
