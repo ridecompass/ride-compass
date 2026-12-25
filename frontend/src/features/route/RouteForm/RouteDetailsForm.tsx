@@ -58,6 +58,18 @@ interface RouteDetailsFormProps {
   roadsHeadingRef: Ref<HTMLHeadingElement>;
 }
 
+/** 詳細設定の項目を、生成の条件（と、選んだプリセットとの差）につなぐ。 */
+function useDetailsValues(conditions: GenerationConditionsState) {
+  const { chosen, setCostPreference, setRoadAvoidance } = useProfileChoice(conditions);
+  return {
+    costPreference: conditions.costPreference,
+    onCostPreferenceChange: setCostPreference,
+    roadAvoidance: conditions.roadAvoidance,
+    onRoadAvoidanceChange: setRoadAvoidance,
+    base: chosen,
+  };
+}
+
 /** スマホの詳細設定の中身を、生成の条件につないで描く。 */
 export function MobileDetailsForm({
   conditions,
@@ -65,13 +77,9 @@ export function MobileDetailsForm({
 }: Pick<RouteDetailsFormProps, "conditions"> & Pick<ComponentProps<typeof DetailsPicker>, "mapTheme">) {
   return (
     <DetailsPicker
+      {...useDetailsValues(conditions)}
       mapTheme={mapTheme}
-      costPreference={conditions.costPreference}
-      onCostPreferenceChange={conditions.setCostPreference}
       avoidance={useClientConfig().roadClasses.avoidance}
-      roadAvoidance={conditions.roadAvoidance}
-      onRoadAvoidanceChange={conditions.setRoadAvoidance}
-      base={useProfileChoice(conditions).base}
     />
   );
 }
@@ -81,28 +89,19 @@ export function MobileDetailsTabs({
   conditions,
   ...tabs
 }: Pick<RouteDetailsFormProps, "conditions"> & Pick<ComponentProps<typeof DetailsTabs>, "tab" | "activeTabRef">) {
+  const { costPreference, roadAvoidance, base } = useDetailsValues(conditions);
   return (
     <DetailsTabs
       {...tabs}
-      costPreference={conditions.costPreference}
+      costPreference={costPreference}
       avoidance={useClientConfig().roadClasses.avoidance}
-      roadAvoidance={conditions.roadAvoidance}
-      base={useProfileChoice(conditions).base}
+      roadAvoidance={roadAvoidance}
+      base={base}
     />
   );
 }
 
 /** PC の詳細設定の中身を、生成の条件につないで描く。 */
 export default function RouteDetailsForm({ conditions, roadsOnMap, roadsHeadingRef }: RouteDetailsFormProps) {
-  return (
-    <DetailsGroups
-      costPreference={conditions.costPreference}
-      onCostPreferenceChange={conditions.setCostPreference}
-      roadAvoidance={conditions.roadAvoidance}
-      onRoadAvoidanceChange={conditions.setRoadAvoidance}
-      base={useProfileChoice(conditions).base}
-      roadsOnMap={roadsOnMap}
-      roadsHeadingRef={roadsHeadingRef}
-    />
-  );
+  return <DetailsGroups {...useDetailsValues(conditions)} roadsOnMap={roadsOnMap} roadsHeadingRef={roadsHeadingRef} />;
 }

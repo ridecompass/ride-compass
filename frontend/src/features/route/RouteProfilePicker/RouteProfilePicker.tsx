@@ -41,7 +41,7 @@ export default function RouteProfilePicker({
   onOpenDetails: () => void;
 }) {
   const t = useTranslations("route");
-  const { profiles, listed, changes, labelOf, pick } = useProfileChoice(conditions);
+  const { profiles, listed, chosen, changes, labelOf, pick } = useProfileChoice(conditions);
   const [open, setOpen] = useState(false);
   const count = String(changes);
   const name = labelOf(listed);
@@ -75,10 +75,9 @@ export default function RouteProfilePicker({
         <ToggleGroup
           variant="radioList"
           value={valueOf(listed.name)}
-          onValueChange={(value) => {
-            const next = profiles.find(({ name }) => valueOf(name) === value);
-            if (next) pickAndClose(next);
-          }}
+          // 選んでいる行を押すと、配り直された中身に入れ替える（自分で変えた間は、変えた分を黙って消さないよう何もしない）。
+          deselectable={changes === 0}
+          onValueChange={(value) => pickAndClose(profiles.find(({ name }) => valueOf(name) === value) ?? listed)}
           aria-label={label}
           usage={t("profilePicker.usage")}
         >
@@ -95,7 +94,7 @@ export default function RouteProfilePicker({
                   size="sm"
                   className="self-start pl-6"
                   usage={t("profilePicker.revertUsage")}
-                  onClick={() => pickAndClose(profile)}
+                  onClick={() => pickAndClose(chosen)}
                 >
                   {t("profilePicker.revert", { count })}
                 </Button>
