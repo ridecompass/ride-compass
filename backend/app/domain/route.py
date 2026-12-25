@@ -550,12 +550,15 @@ def _merge_average_gradients(segments: Sequence[EdgeFacts]) -> float | None:
 def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
     """道の並びの規制（同じものは1つ、道の並びの順）。区間を通る間の指す所のある規制（一方通行）は続く区間ごとに当たり、区間ごとに
     指す所が違うので、種類と効く時とルートが従うかが同じものが続けて当たる区間の塊を1つにし、塊の真ん中の区間のものの指す所を使う。間を置いてまた
-    当たれば別の塊。ルートが従う規制と参考の規制の両方にある規制（ルートが従うかのほかが同じもの）は、ルートが従う1件にする。"""
+    当たれば別の塊。ルートが従う規制と参考の規制の両方にある規制（ルートが従うかのほかが同じもの）は、ルートが従う1件にする。出どころごとに
+    当たる区間の範囲はずれうるので、参考の塊は、どこか1つの区間でルートが従う同じ規制と重なれば、塊ごとルートが従う側にまとめる。"""
     runs: list[list[RegulationNote]] = []
     seen: set[RegulationNote] = set()
     open_runs: dict[tuple[str, str, bool], list[RegulationNote]] = {}
+    covered: set[int] = set()
     for segment in segments:
         continued: dict[tuple[str, str, bool], list[RegulationNote]] = {}
+        here = set(segment.regulations)
         for note in segment.regulations:
             if note.place is not RegulationPlace.EDGE or note.latitude is None:
                 if note not in seen:
@@ -563,16 +566,17 @@ def _merge_regulations(segments: Sequence[EdgeFacts]) -> list[RegulationNote]:
                     runs.append([note])
                 continue
             key = (note.label, note.when, note.followed)
-            if key in continued:
-                continue
-            run = open_runs.get(key)
-            if run is None:
-                run = []
-                runs.append(run)
-            run.append(note)
-            continued[key] = run
+            if key not in continued:
+                run = open_runs.get(key)
+                if run is None:
+                    run = []
+                    runs.append(run)
+                run.append(note)
+                continued[key] = run
+            if not note.followed and note.model_copy(update={"followed": True}) in here:
+                covered.add(id(continued[key]))
         open_runs = continued
-    notes = [run[len(run) // 2] for run in runs]
+    notes = [run[len(run) // 2] for run in runs if id(run) not in covered]
     followed = {note for note in notes if note.followed}
     return [note for note in notes if note.followed or note.model_copy(update={"followed": True}) not in followed]
 
