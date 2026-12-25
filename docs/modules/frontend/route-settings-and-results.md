@@ -48,7 +48,7 @@
 | `features/route/RouteSettingsPanel/RoadTable.tsx` | スマホの詳細設定の道路のタブ: 避け方の色を付けた道の名前を見出しごとに並べ、押すと避け方の一覧を開く |
 | `features/route/RouteSettingsPanel/useBurdens.ts` | 詳細設定の負荷の項目（総合と費用の軸ごと）: 名前・説明・段の表と、好みから段を読む・段を好みへ入れる。PC の負荷の行とスマホの分銅の列が同じものを読む |
 | `lib/roadAvoidance.ts` | 画面に出す行の段を決める（`lib/roadAvoidance.ts: avoidanceLevelOf`。地図の道路の層の凡例と、地図の道へ塗る避け方も同じ決め方で読む。選んでいなければ既定の段）。要求には選んだ段をそのまま送り、行の増減はbackendが揃える |
-| `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除と、☆の押下で保存するか保存をやめるかの切り替え（`features/route/useSavedPlaces.ts: toggleSaved`） |
+| `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除と、☆・地図の小窓の「保存」の押下で保存するか保存をやめるかの切り替え（`features/route/useSavedPlaces.ts: toggleSaved`） |
 | `features/route/savedPlaces.ts` | 保存した地点の形（探した候補と同じ形）と、同じ名前と同じ位置の置き換え・打った文字での絞り込み。検索で選んだ地点の履歴の入れ方（同じ位置の置き換えと件数の上限）・消し方・出す件（保存した地点と同じ位置を除く） |
 | `features/route/usePlaceHistory.ts` | 検索で選んだ地点の履歴（この端末の`localStorage`。保存した地点と同じ読み方）と、入れる・1件を消す。地点を探す小窓（`PlaceSearch/PointSearch.tsx`）が使う |
 | `features/route/generationConditions.ts` | ルートの形の名前。距離の刻み（`DISTANCE_STEP_KM`。5km刻みで、下限も1刻み分）は画面だけの値で、`RouteForm`のルーラーのコマも読む。候補数の下限・上限は生成物`route-generate-config.json`から読む |
@@ -428,7 +428,7 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
 - **地図で置く**: 地図の何も無い所（道の上も）とピンを押すと、地点の小窓を開く（[地図: 押したときと地図の小窓](map-popups.md)「小窓の中身」）。
   置く・保存するのは小窓の「出発」「経由」「目的」「保存」のボタンだけで、区間の小窓と名前のある点の小窓にも同じボタンを置く——押しただけでは
   ピンを立てず動かさない（押す所によってピンが立つ・動く・小窓が開くと分かれると、押す前に結果を読み分けなければならない）。どの画面から置いても
-  「ルート設定」の条件へ移る（`app/page.tsx: placePoint`）。周回の間に「目的」で置くと、目的地へ向かう形に替えてから置く。「経由」は経由地を足す
+  「ルート設定」の条件へ移る（`app/usePointPlacing.ts: placePoint`）。周回の間に「目的」で置くと、目的地へ向かう形に替えてから置く。「経由」は経由地を足す
   （上限なら押せない）。「保存」は、その所を保存した地点に入れる（名前のある点はその名前、ほかは辺り。保存済みなら外す）。小窓を開いている間に
   何も無い所を押すと、小窓を閉じるだけにする（閉じるつもりの押しで次の小窓が開かないように）。
 - 出発地の行にも「出発地を現在地に戻す」が出るため、**動かせること自体が画面に現れる**（地図のマーカーを
