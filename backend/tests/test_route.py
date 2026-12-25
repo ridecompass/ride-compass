@@ -20,6 +20,7 @@ from app.domain.attributes import ElevationAttribute
 from app.domain.graph import LeanEdge
 from app.domain.lens_total import lens_band_edges
 from app.domain.route import EdgeSegment, RouteSegmentDetail
+from app.domain.route_line import concat_edge_geometries
 
 WIDTH = route.SEGMENT_BIN_DISTANCE_KM
 
@@ -123,7 +124,7 @@ def test_the_grade_before_each_point_is_that_of_the_unrounded_profile_and_drops_
                     profile=((0.0, 10.0), (0.2, 10.66), (0.5, 8.86), (0.7, 20.0), (0.9, 20.04), (1.0, None)))
     attribute = ElevationAttribute(edge_id="1:0:f", start_elevation_m=0.0, end_elevation_m=0.0, elevation_gain_m=0.0,
                                    elevation_loss_m=0.0, average_grade=None, steepest_gain_percent=3.3, steepest_loss_percent=6.0)
-    geometry, offsets, distances, grades = route.concat_edge_geometries([edge])
+    geometry, offsets, distances, grades = concat_edge_geometries([edge])
 
     [facts] = route.facts_of_edges([edge], (geometry["coordinates"], distances, offsets, grades), [attribute], [{}], [()])
 

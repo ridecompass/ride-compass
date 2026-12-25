@@ -24,7 +24,7 @@ from app.api import dependencies
 from app.api.cache_policy import BATCH_TILE
 from app.api.dependencies import get_region_service, get_road_inspector_service
 from app.config import settings
-from app.domain.road_features import RoadInspection
+from app.domain.road_inspection import RoadInspection
 from app.domain.region import (
     ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,

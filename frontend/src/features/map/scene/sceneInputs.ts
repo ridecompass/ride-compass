@@ -36,7 +36,8 @@ import type { AxisLineState } from "./groups/axisLines";
 import type { WayConditions } from "./wayValueFormula";
 import { POINT_TILE_LAYERS } from "./groups/points";
 import { FOOTPATH } from "./groups/footpaths";
-import { ROAD_LINE_TILE_LAYER, roadTilesFrom } from "./groups/roadLines";
+import { ROAD_LINE_TILE_LAYER } from "./groups/roadLines";
+import { roadTilesFrom } from "./groups/roadTiles";
 import type { AvoidanceChoice, LevelPaint } from "@/lib/roadAvoidance";
 import type { RouteState } from "./groups/routes";
 import { weatherElementKey, type WeatherState } from "./groups/weather";
@@ -85,8 +86,6 @@ export interface SceneLook {
   readonly roadAvoidance: AvoidanceChoice;
   /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かず、避け方の色で塗る。 */
   readonly roadColorByAvoidance: boolean;
-  /** 道の区分ごとの避け方を道に塗っているか（避け方ごとの間に、出している層に塗る行がある）。 */
-  readonly roadAvoidanceShown: boolean;
   /** 歩行者用の道に塗る、この道の扱いの段（`mapDisplay.footpath.avoidanceLevel`）。道路の色を避け方ごとにしていないか、段のチェックでその段を外していれば null。 */
   readonly footpathAvoidance: LevelPaint | null;
   /** 塗っているレンズのタイルのURL（`lensTiles.ts: useLensTileUrl`。取れない間はnullかundefined）。 */
@@ -256,10 +255,9 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       hiddenKeys,
       avoidance: props.look.roadAvoidance,
       byAvoidance: props.look.roadColorByAvoidance,
-      avoidanceShown: props.look.roadAvoidanceShown,
-      inspectedShape: props.inspectedShape,
       basemapRoadWidth: props.basemapRoadWidth,
     },
+    inspected: { shape: props.inspectedShape },
     regulation: {
       tiles: roadTiles,
       visible,

@@ -8,7 +8,8 @@ from functools import partial
 import numpy as np
 import shapely
 
-from app.domain.road_features import RoadInspection
+from app.domain.drawn_roads import undrawn_edges
+from app.domain.road_inspection import RoadInspection, feature_rows, feature_section
 from app.domain.map_display import FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
@@ -26,8 +27,6 @@ from app.domain.road_network import RoadNetwork, rows_in_bbox, rows_in_bounds, s
 from app.domain.route import SectionFacts
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.road_features import (
-    feature_rows,
-    feature_section,
     drawn_regulation_variant,
     feature_lines,
     feature_materials,
@@ -41,7 +40,6 @@ from app.domain.road_features import (
     road_layer_columns,
     road_surface_tile,
     travel_rows,
-    undrawn_edges,
 )
 from app.domain.model_settings import current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
@@ -159,7 +157,7 @@ class RegionService:
 
     async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
         """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。
-        そのズームの路面タイルが描かない区間（`domain/road_features.py: undrawn_edges`）の規制は載せない（自転車の通行規制の層と同じ道に描く）。"""
+        そのズームの路面タイルが描かない区間（`domain/drawn_roads.py: undrawn_edges`）の規制は載せない（自転車の通行規制の層と同じ道に描く）。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))
@@ -302,7 +300,7 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
 
 class RoadInspectorService:
     """道の窓。押したフィーチャー（押した線の区間）の道の一次属性（OSMのタグ）と、その区間をつないだ道の事実（ルートの区間と同じ
-    部品で作る。`domain/road_features.py: feature_section`）。"""
+    部品で作る。`domain/road_inspection.py: feature_section`）。"""
 
     def __init__(self, region_service: RegionService):
         self._region_service = region_service

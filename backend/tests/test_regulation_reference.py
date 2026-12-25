@@ -12,7 +12,7 @@ from app.domain.regulation_reference import (
     ReferenceHit,
     reference_features,
 )
-from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationSlot
 
 CLOSURE, ONE_WAY, STOP, TURN = (RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY, RegulationKind.STOP,

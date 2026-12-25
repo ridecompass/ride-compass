@@ -19,7 +19,7 @@ import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
 import { formatPenalty } from "@/lib/routePenalty";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
-import { SectionOnMapButton } from "@/features/route/SegmentDetail/SegmentDetail";
+import { SectionOnMapButton } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import {
   CandidateCardFigures,
   CandidateMarkLegend,
