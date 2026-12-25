@@ -29,11 +29,11 @@ async function stopReason(gh, config, runs) {
 }
 // 同じ issue の担当の実行が、担当のワークフローの concurrency の group（名前は config.runGroup と issue の番号）で動いているか待っているか。
 // group で待つ実行は、実行の一覧（recentRuns）に出ないことがあるので、group の顔ぶれを GitHub の concurrency group の口から読む。
-// 実行の無い group は 404 を返すので、空に数える。
-async function queued(gh, config, number) {
+// 一覧（runs）で終わっている実行は、group に残って見えても数えない（終わった出来事で次の担当を起こすとき）。実行の無い group は 404 を返すので、空に数える。
+async function queued(gh, config, number, runs) {
   const group = await gh.rest("GET", `/repos/${config.code}/actions/concurrency_groups/${encodeURIComponent(`${config.runGroup}${number}`)}`)
-    .catch((e) => { if (e.status === 404) return { total_count: 0 }; throw e; });
-  return group.total_count > 0;
+    .catch((e) => { if (e.status === 404) return { group_members: [] }; throw e; });
+  return group.group_members.some((m) => !runs.some((r) => r.id === m.run_id && !r.active));
 }
 // 枠に空きがあり、止めていなければ、振り出せるタスクを急ぎ・優先度の順に枠の数まで振り出す。settled は決め直したばかりの
 // タスク、kinds は空きを検証担当の種類（定時と、担当が終わったとき）。runs は出来事1件につき1回読んだ担当の実行の一覧、tasks は
@@ -49,10 +49,10 @@ export async function dispatch(gh, config, settled, kinds, runs, tasks = null) {
     .sort((a, b) => b.urgent - a.urgent || rank(a) - rank(b) || a.number - b.number)
     .slice(0, Math.max(0, free[kind])).map((t) => ({ number: t.number, kind, key: `${t.number}-${Date.now()}` })));
   // 一覧のステータスは前に決めた値で、決め直しの前に事実が動いている（問いを出した直後の実装・master が進んでぶつかった PR 等）。この出来事で
-  // 決め直していないものは、起こす前に今の事実で決め直し、同じ担当がまだ要るものだけを起こす。どれも、同じ issue の実行が group で動いて
-  // いるか待っていれば起こさない（queued）。外れた枠は次の出来事か定時が埋める。
-  const fresh = await Promise.all(picked.map(async (p) => !(await queued(gh, config, p.number)) && (settled.some((t) => t.number === p.number)
-    || dispatchKind(await settle(gh, config, p.number, runs)) === p.kind)));
+  // 決め直していないものは、起こす前に今の事実で決め直し、同じ担当がまだ要るものだけを起こす。残ったものも、同じ issue の実行が group で
+  // 動いているか待っていれば起こさない（queued）。外れた枠は次の出来事か定時が埋める。
+  const fresh = await Promise.all(picked.map(async (p) => (settled.some((t) => t.number === p.number)
+    || dispatchKind(await settle(gh, config, p.number, runs)) === p.kind) && !(await queued(gh, config, p.number, runs))));
   const results = await Promise.allSettled(picked.filter((_, i) => fresh[i]).map((p) => gh.rest("POST", `/repos/${config.code}/actions/workflows/${config.workflow}/dispatches`,
     { ref: config.base, inputs: { issue: String(p.number), kind: p.kind, key: p.key } })));
   const failed = results.find((r) => r.status === "rejected");
