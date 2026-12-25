@@ -118,6 +118,7 @@
       "backToSegmentUsage": "選んでいる区間のポップアップへ戻ります。",
       "facilityLinkUsage": "この施設を別のタブの地図で開きます。",
       "facilityCount": "{count}か所",
+      "facilityRest": "ほか{count, number}件（地図を寄せると見られます）",
       "ahead": "あと{distance}",
       "behind": "{distance}手前",
       "openOutside": "外の地図で見る",
