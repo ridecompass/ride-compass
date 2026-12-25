@@ -128,6 +128,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       source: SOURCE.lines,
       type: "symbol",
       visible: bands.length > 0,
+      // 帯の向きはルートの線の向きと同じ印として読ませるので、矢印の絵と間隔をルートの矢印の宣言から引く。
       layout: {
         "icon-image": ROUTE_ARROW_IMAGE.id,
         "symbol-placement": "line",
