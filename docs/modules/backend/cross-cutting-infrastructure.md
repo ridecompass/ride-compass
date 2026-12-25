@@ -468,7 +468,7 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
 完了（`JobDone`。結果）・失敗（`JobFailed`。理由）のうち終わった2つだけが終わった時刻を持つ。完了
 （done/failed）から`JOB_TTL_SECONDS`秒経過したジョブは、次の`create_job()`
 呼び出し時に掃除する（専用の定期タスクは新設せず、`rate_limiter.py`と同じ「呼ばれた
-ついでに掃除」方式）。ルート生成のジョブも同じ時間で打ち切る（`services/route_generation_job.py: run_route_generation_job`）。ジョブの失敗の文は、口と同じ`api/failure_replies.py: failure_reply`で決める（決め方に無い例外だけは、文に接続先やSQLが混じりうるので決まった文）。ルート生成に特化させず`result: Any`型で汎用化してあるため、
+ついでに掃除」方式）。ルート生成のジョブも同じ時間で打ち切る（`services/route_generation_job.py: run_route_generation_job`）。ジョブの失敗の文は、口と同じ`api/failure_replies.py: failure_reply`で決める（決め方に無い例外だけは、文に接続先やSQLが混じりうるので決まった文にし、原因はスタックトレースつきの ERROR でログに残す）。ルート生成に特化させず`result: Any`型で汎用化してあるため、
 本モジュール自体はルート生成の型を知らない（`routes.py`との循環import回避）。
 
 ジョブを打ち切る時間は、生成の最悪の所要を安全マージン込みで上回る値にする。根拠にする最悪ケースは本番の実測
