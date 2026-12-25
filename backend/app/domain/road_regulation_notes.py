@@ -1,7 +1,6 @@
 """道路網の区間の行に当たった、自転車に効く規制を、道と区間の事実の「規制」に出す形（文と、地図で指す所と向き）で集める。
 
-このファイルは道路網の置き場とタイルの焼き直しの署名に入らないので、置き場やタイルの中身を決めるコードを置かない（置くと、それを
-変えても置き場とタイルが作り直されず、前の中身を配り続ける）。
+置いた道路網の配列を読んで見せる形にするだけで、置き場とタイルの中身を決めない。それらの中身を決めるコードはここへ置かない。
 """
 
 from collections.abc import Sequence
@@ -15,6 +14,7 @@ from app.domain.route import ROAD_BEARING_DEG_DECIMALS, RegulationNote
 from app.domain.traffic_regulation import (
     REGULATION_KINDS, REGULATION_SPECS, RegulationKind, RegulationPlace, RegulationSlot,
 )
+
 
 def regulation_notes_along(network: RoadNetwork, rows: Sequence[int], *, directed: bool) -> list[tuple[RegulationNote, ...]]:
     """区間の行の並び`rows`の行ごとの、自転車に効く規制（ルートが従う OSM の規制を先に、警察の台帳の写しの参考の規制を後に、同じものは

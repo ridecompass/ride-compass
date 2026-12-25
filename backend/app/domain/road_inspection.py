@@ -1,7 +1,6 @@
 """道の小窓（地図の道を押すと出る）の中身: 押したフィーチャーの区間の行と、それをつないだ道の事実。
 
-このファイルは道路網の置き場とタイルの焼き直しの署名に入らないので、置き場やタイルの中身を決めるコードを置かない（置くと、それを
-変えても置き場とタイルが作り直されず、前の中身を配り続ける）。
+置いた道路網の配列を読んで見せる形にするだけで、置き場とタイルの中身を決めない。それらの中身を決めるコードはここへ置かない。
 """
 
 from app.domain.road_features import parse_feature_key
@@ -10,6 +9,7 @@ from app.domain.road_regulation_notes import regulation_notes_along
 from app.domain.route import SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.strict_model import StrictModel
+
 
 class RoadInspection(StrictModel):
     """道の窓（地図の道を押すと出る）。押した道の一次属性（OSMのタグ）と、押したフィーチャーの道の事実（区間が道路網に無ければ
