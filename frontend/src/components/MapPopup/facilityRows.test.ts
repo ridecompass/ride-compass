@@ -19,7 +19,7 @@ import { distinctFacilities, facilityOf, facilityPosition } from "./facilityRows
 const AT = [139.6497, 35.7053] as const;
 
 function member(name: string | null = null, at: readonly [number, number] = AT, count = 1) {
-  return { name, at: [at[0], at[1]] as [number, number], count, sourceKey: null };
+  return { name, at: [at[0], at[1]] as [number, number], count, sourceKey: null, rest: false };
 }
 
 function axis(property: string, categories: [string, (string | boolean)[]][]): PointAxis {
