@@ -13,9 +13,11 @@ import { makeRouteSegment } from "@/testing/routeFixtures";
 
 import { segmentRoadRows } from "./segmentSummary";
 
+// 小窓の上限を超える行の数は、層に2行ずつ並ぶ層の数で作る。
+const CROWDED_LAYERS = Math.floor(POPUP_ROWS_MAX / 2) + 1;
 // 道の線の層は画面の設定が配るので、テストが組む。どの層も区分を4つ持つ。
-const ROAD_LAYERS = ["highway", "surface", "cycleway"].map((id) =>
-  roadMapLayer(id, { classes: ["a", "b", "c", "d"].map((key) => roadClass(key)) }),
+const ROAD_LAYERS = Array.from({ length: CROWDED_LAYERS }, (_, index) =>
+  roadMapLayer(`layer${index}`, { classes: ["a", "b", "c", "d"].map((key) => roadClass(key)) }),
 );
 const LAYERS = profileLayers(ROAD_LAYERS, { levels: [], rows: [] });
 const AVOIDANCE_ROWS = ROAD_LAYERS.flatMap((layer) =>
@@ -44,21 +46,22 @@ function rowsOf(lengths: Lengths, avoided: string) {
 }
 
 describe("segmentRoadRows", () => {
-  // 小窓の上限を超える行の数は、層に2行ずつ並ぶ層の数で作る。
-  const crowdedLayers = Math.floor(POPUP_ROWS_MAX / 2) + 1;
   it.each<[string, Lengths, string]>([
-    ["同じ層の区分が3つ以上あり、避ける道の割合が3番目", { highway: { a: 0.4, b: 0.3, c: 0.2, d: 0.1 } }, "highway.c"],
+    ["同じ層の区分が3つ以上あり、避ける道の割合が3番目", { layer0: { a: 0.4, b: 0.3, c: 0.2, d: 0.1 } }, "layer0.c"],
     [
       "避ける道の割合が1割に満たず、同じ層に割合で出る区分が2つある",
-      { highway: { a: 0.5, b: 0.47, c: 0.03 } },
-      "highway.c",
+      { layer0: { a: 0.5, b: 0.47, c: 0.03 } },
+      "layer0.c",
     ],
     [
       "層をまたいで道の行が小窓の上限を超え、避ける道が最後の層にある",
-      Object.fromEntries(ROAD_LAYERS.slice(0, crowdedLayers).map((layer) => [layer.id, { a: 0.6, b: 0.4 }])),
-      `${ROAD_LAYERS[crowdedLayers - 1].id}.b`,
+      Object.fromEntries(ROAD_LAYERS.map((layer) => [layer.id, { a: 0.6, b: 0.4 }])),
+      `${ROAD_LAYERS[CROWDED_LAYERS - 1].id}.b`,
     ],
   ])("%s: 避けるにした道の行が出る", (_, lengths, avoided) => {
-    expect(rowsOf(lengths, avoided).find((row) => row.key === avoided)?.level).toBe("avoid");
+    expect(rowsOf(lengths, avoided).find((row) => row.key === avoided)).toMatchObject({
+      layer: avoided.split(".")[0],
+      level: "avoid",
+    });
   });
 });

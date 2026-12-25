@@ -85,7 +85,7 @@ export function segmentRoadRows(
   });
   const surroundings = bands
     .filter((layer) => !roadLayerIds.includes(layer.id))
-    .flatMap((layer) => keepAvoidanceFirst(rowsOf(layer, true), MAX_PER_LAYER));
+    .flatMap((layer) => rowsOf(layer, true).slice(0, MAX_PER_LAYER));
   const layerOrder = (row: SegmentRoadRow) => roadLayerIds.indexOf(row.layer);
   const grouped = [...roads, ...unlisted].sort((a, b) => layerOrder(a) - layerOrder(b));
   const perLayer = [...new Set(grouped.map((row) => row.layer))].flatMap((layer) =>
