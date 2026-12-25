@@ -1,10 +1,11 @@
 // チャットで決めたことを、今の問いへの答えの形で記録する。組み立てと照らしは回答フォームと同じ（tools/flow-gate/src/questions.js:
 // answerProblem・answerBody）。合わなければ書かずに理由を出して 1 で終わる。書く前に、答えたあとの事実でゲートの決め方を下見し
 // （tools/flow-gate/src/gate.js: preview）、行き先の無い項目・言葉が残ってゲートが確かめを問わず・閉じずに実装担当へ戻すなら断る。
-// 使い方: node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--text <書いた文のファイル>]
-//   --next は回答フォームの「この issue を」。--yes は確かめること・済ませることのうちユーザーが YES と答えた行（行ごとに1つ。ほかは NO）。
-//   --yes と --plan は、行と案を文の頭で指す（ちょうど1つに当たる頭だけを受ける）。
-//   確かめることの値は、答えと同じ1回の要求で本文の約束へ書く（回答フォームと同じ。tools/flow-gate/src/questions.js: withValues）。書いた文のファイルには、ユーザーの言葉の引用を含めて書く。
+// 使い方: node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--no <行>]... [--text <書いた文のファイル>]
+//   --next は回答フォームの「この issue を」。--yes は確かめること・済ませることのうちユーザーが YES と答えた行（行ごとに1つ。済ませることのほかの行は NO）。
+//   確かめることを続けるときは、どの行も --yes か --no で名指す（答えていない行を NO と書かない）。--yes・--no・--plan は、行と案を文の頭で指す（ちょうど1つに当たる頭だけを受ける）。
+//   確かめることの値は、答えと同じ1回の要求で本文の約束へ書く（回答フォームと同じ。tools/flow-gate/src/questions.js: withValues）。書いた文のファイルには、ユーザーの言葉の引用を「- 「…」」で始まる行に書く（続けるときに NO の行があれば要る。ゲートはこの引用だけを本文の「ユーザーの言葉」に足す。
+//   tools/flow-gate/src/questions.js: quotesOf）。
 import { readFileSync } from "node:fs";
 import { bot, closesUnder, comment, config, graphqlData, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
 import { norm } from "../../../../tools/flow-gate/src/body.js";
@@ -27,15 +28,16 @@ function read(gh, number) {
   return { id: first.id, body: first.body, nodes };
 }
 
-const USAGE = "node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--text <書いた文のファイル>]";
+const USAGE = "node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--no <行>]... [--text <書いた文のファイル>]";
 
 async function main() {
   const [number, ...rest] = process.argv.slice(2);
-  const opts = { yes: [] };
+  const opts = { yes: [], no: [] };
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--next" && rest[i + 1] !== undefined) opts.next = rest[++i];
     else if (rest[i] === "--plan" && rest[i + 1] !== undefined) opts.plan = rest[++i];
     else if (rest[i] === "--yes" && rest[i + 1] !== undefined) opts.yes.push(rest[++i]);
+    else if (rest[i] === "--no" && rest[i + 1] !== undefined) opts.no.push(rest[++i]);
     else if (rest[i] === "--text" && rest[i + 1] !== undefined) opts.text = norm(readFileSync(rest[++i], "utf8")).trim();
     else opts.bad = rest[i];
   }
@@ -50,6 +52,8 @@ async function main() {
     console.error(`#${number} に、答えていない問いがありません`);
     process.exit(1);
   }
+  // 確かめることを続けるときだけ、行ごとに YES か NO かを名指させる（済ませることは YES でない行を NO と読む）。
+  if (q.header !== "### 確かめること" && !opts.no.length) opts.no = null;
   const problem = answerProblem(q, Object.assign(opts, byHeads(q, opts)));
   if (problem) {
     console.error(`答えを書かない: ${problem}`);

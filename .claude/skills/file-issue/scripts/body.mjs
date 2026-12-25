@@ -6,7 +6,7 @@
 //         node .claude/skills/file-issue/scripts/body.mjs <issue の番号> <ファイル>
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { bot, closesUnder, config, isNumber, lacks, preview, usage } from "../../../../tools/flow-gate/src/bot.js";
-import { bodyFacts, misboundSteps, norm, splitBody } from "../../../../tools/flow-gate/src/body.js";
+import { bodyFacts, misboundSteps, misboundText, norm, splitBody } from "../../../../tools/flow-gate/src/body.js";
 
 const USAGE = "node .claude/skills/file-issue/scripts/body.mjs <issue の番号> [--pull] <ファイル>";
 // gh の -q は本文の後ろに改行を足して出すので、落としてから比べ・書き戻す。
@@ -22,7 +22,7 @@ async function write(gh, number, file) {
   const after = trim(before.slice(0, before.length - rest(before).length) + rest(readFileSync(file, "utf8")));
   if (after === before) return { error: "本文が読んだ時と同じなので書かない" };
   const misbound = misboundSteps(after, Number(number));
-  if (misbound.length) return { error: `書かない: ${misbound.join("・")} の行き先が、完了の条件の文の頭・#<番号>・見送り（<理由>）のどれにも当たらない（行き先を直してから打ち直す）` };
+  if (misbound.length) return { error: `書かない: 行き先が当たらない: ${misboundText(misbound)}（行き先を直してから打ち直す）` };
   let now;
   const { facts: f, decision: d } = await preview(gh, number, (f) => {
     now = trim(f.body);
