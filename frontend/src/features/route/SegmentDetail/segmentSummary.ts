@@ -7,13 +7,13 @@ import type { RoadAvoidanceView, RouteSegmentDetail, SectionFacts } from "@/type
 
 /** 区間の中で、この割合に満たない区分は出さない（通り過ぎるだけの短い道で、区間の様子を言わない）。 */
 const MIN_SHARE = 0.1;
-/** 1つの層から出す区分の数の上限（道の種類だけでタブが埋まらず、路面・自転車レーン・周りの行が残る）。 */
+/** 1つの層から出す区分の数の上限（道の種類だけでタブが埋まらず、路面・自転車レーンの行が残る）。 */
 const MAX_PER_LAYER = 2;
 
 export type SegmentRoadRow = {
   /** 層のidと区分の鍵を`.`でつないだもの（好む・避けるの行の鍵`row_key`と同じ形）。 */
   readonly key: string;
-  /** 区分の層のid（道の線の層か、周りの様子の層）。 */
+  /** 区分の層のid。 */
   readonly layer: string;
   readonly label: string;
   /** 見せる短い名前（区分の略名）。無ければ`label`を見せる。 */
@@ -22,11 +22,13 @@ export type SegmentRoadRow = {
   readonly color: string;
   /** 区間に占める割合。好む・避けるにした道で、区分の並びに出てこないものはnull。 */
   readonly share: number | null;
-  /** 周りの様子（公園・水辺）の区分か。道そのものでないので「沿い」を付けて言う。 */
-  readonly surroundings: boolean;
   /** 好む・避けるにした道なら、その段の鍵。 */
   readonly level: string | null;
 };
+
+/** 区間に`minShare`以上を占め、言わなくても前提でない区分（`assumed`でない行）を、割合の多い順に。 */
+export const spokenShares = (segment: Pick<SectionFacts, "road_classes">, layer: BandLayer, minShare: number) =>
+  segmentBandShares(segment, layer).filter(({ row, share }) => share >= minShare && row.assumed !== true);
 
 /** 上限の数だけ行を残す。好む・避けるにした道の行を先に残し、並びは変えない（地図の両脇の線の理由を、割合の多い道より先に名指す）。 */
 const keepAvoidanceFirst = (rows: readonly SegmentRoadRow[], max: number): SegmentRoadRow[] => {
@@ -34,22 +36,22 @@ const keepAvoidanceFirst = (rows: readonly SegmentRoadRow[], max: number): Segme
   return rows.filter((row) => kept.has(row));
 };
 
-/** 「道路」のタブの行を、道の層（画面の設定の並び）ごとに割合の多い順、そのあとに周りの様子を。好む・避けるにした道で割合では出ないものは、
+/** 「道路」のタブの行を、道の層（画面の設定の並び）ごとに割合の多い順に。好む・避けるにした道で割合では出ないものは、
  * 同じ層の行の後ろに足す（地図の両脇の線の理由を、道路のタブで名指す）。1つの層は、足した道を含めて上限の行まで、道の行の全体は
  * 小窓の上限の行までで、どちらも好む・避けるにした道の行を先に残す。 */
 export function segmentRoadRows(
   segment: Pick<SectionFacts, "road_classes"> & Partial<Pick<RouteSegmentDetail, "avoidance_stretches">>,
   layers: readonly BandLayer[],
   avoidanceRows: RoadAvoidanceView["rows"],
-  /** 道の線の層のid（画面の設定の`road_classes.map_layers`）。ほかの帯の層は道の周りの様子。 */
+  /** 道の線の層のid（画面の設定の`road_classes.map_layers`）。ほかの帯の層は見ない。 */
   roadLayerIds: readonly string[],
 ): SegmentRoadRow[] {
   const stretches = segment.avoidance_stretches ?? [];
   const levelOf = new Map(stretches.map((stretch) => [stretch.row_key, stretch.level]));
-  const rowsOf = (layer: BandLayer, surroundings: boolean): SegmentRoadRow[] => {
-    return segmentBandShares(segment, layer)
-      .filter(({ row, share }) => share >= MIN_SHARE && row.assumed !== true)
-      .map(({ row, share }) => {
+  const roads = layers
+    .filter((layer) => roadLayerIds.includes(layer.id))
+    .flatMap((layer) =>
+      spokenShares(segment, layer, MIN_SHARE).map(({ row, share }): SegmentRoadRow => {
         const key = `${layer.id}.${row.key}`;
         return {
           key,
@@ -58,12 +60,10 @@ export function segmentRoadRows(
           shortLabel: row.shortLabel,
           color: row.color,
           share,
-          surroundings,
           level: levelOf.get(key) ?? null,
         };
-      });
-  };
-  const roads = layers.filter((layer) => roadLayerIds.includes(layer.id)).flatMap((layer) => rowsOf(layer, false));
+      }),
+    );
   const unlisted = stretches.flatMap((stretch): SegmentRoadRow[] => {
     if (roads.some((row) => row.key === stretch.row_key)) return [];
     const row = avoidanceRows.find((candidate) => candidate.key === stretch.row_key);
@@ -75,14 +75,10 @@ export function segmentRoadRows(
         shortLabel: row?.short_label,
         color: "",
         share: null,
-        surroundings: false,
         level: stretch.level,
       },
     ];
   });
-  const surroundings = layers
-    .filter((layer) => !roadLayerIds.includes(layer.id))
-    .flatMap((layer) => rowsOf(layer, true).slice(0, MAX_PER_LAYER));
   const layerOrder = (row: SegmentRoadRow) => roadLayerIds.indexOf(row.layer);
   const grouped = [...roads, ...unlisted].sort((a, b) => layerOrder(a) - layerOrder(b));
   const perLayer = [...new Set(grouped.map((row) => row.layer))].flatMap((layer) =>
@@ -91,5 +87,5 @@ export function segmentRoadRows(
       MAX_PER_LAYER,
     ),
   );
-  return [...keepAvoidanceFirst(perLayer, POPUP_ROWS_MAX), ...surroundings];
+  return keepAvoidanceFirst(perLayer, POPUP_ROWS_MAX);
 }

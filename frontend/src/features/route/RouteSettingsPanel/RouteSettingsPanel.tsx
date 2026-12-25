@@ -45,6 +45,7 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
   const t = useTranslations();
   const { total, axes } = useBurdens();
   const standard = axes.every((axis) => axis.valueOf(costPreference) === String(STANDARD_COST_FACTOR));
+  const unused = !countsCosts(costPreference);
 
   return (
     <div className="text-body flex flex-col gap-2">
@@ -88,12 +89,12 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
           }
         />
       )}
-      {!countsCosts(costPreference) && total !== null && axes.length > 0 && (
+      {unused && total !== null && axes.length > 0 && (
         <Callout tone="info" role="status">
           {t("route.settings.axesUnused", { total: total.label, disabled: DISABLED_LABEL })}
         </Callout>
       )}
-      <List className={cn(!countsCosts(costPreference) && "opacity-50")}>
+      <List className={cn(unused && "opacity-50")}>
         {axes.map((axis) => {
           const value = axis.valueOf(costPreference);
           return (

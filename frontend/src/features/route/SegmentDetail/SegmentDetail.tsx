@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useContext, useMemo, type ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { PopupHeader, PopupTab, REGULATION_TAB } from "@/components/MapPopup/MapPopupParts";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
@@ -16,12 +16,7 @@ import { BurdenTab } from "./BurdenTab";
 import { ElevationTab, SLOPE_STEPS } from "./ElevationTab";
 import { RegulationTab } from "./RegulationTab";
 import { RoadTab, type RoadFactLine } from "./RoadTab";
-import { segmentRoadRows } from "./segmentSummary";
-
-/** 区間へ入る見込みの時刻（日本時間）。無ければ null。 */
-function formatSegmentArrivalTime(iso: string | null): string | null {
-  return iso === null ? null : formatJstHourMinute(new Date(iso));
-}
+import { segmentRoadRows, spokenShares } from "./segmentSummary";
 
 const TABS = ["elevation", "burden", "road", REGULATION_TAB] as const;
 /** ルートで決まるもの（負荷）を持たない道の並びのタブ。 */
@@ -61,23 +56,15 @@ export default function SegmentDetail({
   const tabs = route === null ? FACT_TABS : TABS;
   const { tab: chosen, onTabChange } = useContext(PopupTab);
   const tab = (tabs as readonly string[]).includes(chosen) ? (chosen as SegmentTab) : "road";
-  const arrival = formatSegmentArrivalTime(route?.estimated_arrival_time ?? null);
+  const arrival = route?.estimated_arrival_time ?? null;
   const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
-  // 「道路」のタブの行と、区間の周りの様子（公園・水辺）の一番多い区分。
-  const { roads, surroundings } = useMemo(() => {
-    if (segment === null) return { roads: [], surroundings: null };
-    const rows = segmentRoadRows(
-      segment,
-      layers,
-      avoidance.rows,
-      roadLayers.map((layer) => layer.id),
-    );
-    return {
-      roads: rows.filter((row) => !row.surroundings),
-      surroundings:
-        rows.find((row) => row.surroundings && row.share !== null && row.share >= SURROUNDINGS_SHARE) ?? null,
-    };
-  }, [segment, layers, avoidance.rows, roadLayers]);
+  const roadLayerIds = roadLayers.map((layer) => layer.id);
+  // 区間の周りの様子（公園・水辺）の一番多い区分。道そのものでないので「沿い」を付けて言う。
+  const surroundings =
+    segment &&
+    layers
+      .filter((layer) => !roadLayerIds.includes(layer.id))
+      .flatMap((layer) => spokenShares(segment, layer, SURROUNDINGS_SHARE))[0]?.row;
   return (
     <div className="flex flex-col gap-1 tabular-nums">
       <PopupHeader label={label ?? t("route.segment.header")}>
@@ -85,7 +72,7 @@ export default function SegmentDetail({
         {arrival !== null && (
           <span className={cn(textVariants({ variant: "hint" }), "whitespace-nowrap")}>
             <span className="sr-only">{t("route.segment.arrivalPrefix")}</span>
-            {t("route.figures.arrival", { time: arrival })}
+            {t("route.figures.arrival", { time: formatJstHourMinute(new Date(arrival)) })}
           </span>
         )}
         {surroundings && (
@@ -118,7 +105,7 @@ export default function SegmentDetail({
           </TabsList>
           <div className="mt-1.5">
             <TabsContent value="road">
-              <RoadTab rows={roads} facts={facts} />
+              <RoadTab rows={segmentRoadRows(segment, layers, avoidance.rows, roadLayerIds)} facts={facts} />
             </TabsContent>
             <TabsContent value="elevation">
               <ElevationTab segment={segment} signed={route !== null} />
