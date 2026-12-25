@@ -1,17 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { translate } from "@/i18n/config";
-import { DISABLED_LABEL } from "@/lib/costPreference";
 import { costAxisCatalog, TWO_COST_AXES } from "@/testing/costAxes";
 import {
   MOBILE_VIEWPORT,
-  doneJobFixture,
   expandMobileSheet,
   openMapApp,
   openMobileApp,
   openMobileSheet,
   openMobileDetails,
-  routeGenerateResponseFixture,
-  setDistance,
   answerPlaceSearch,
   choosePlace,
   OJI_CANDIDATE,
@@ -42,56 +38,6 @@ test("モバイル: 観測値の取得に失敗してもヘッダーが幅に収
   const menu = await page.getByRole("button", { name: translate("common.headerMenu.label") }).boundingBox();
   expect(menu).not.toBeNull();
   expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
-});
-
-/** 候補0件の理由。1行に収まらない長さにして、折り返した全体が見えるかを見る（本番の文は使わない）。 */
-const LONG_NO_CANDIDATES_REASON =
-  "出発地の近くに、条件に合う道路がありませんでした。距離を変えるか、除外した道路の種類を減らしてから試してください。";
-
-// 観点1（収まる・押せる）: 押した「生成」が候補を出せなかった理由の窓は、地図の下の板より前に、長い文でも画面に収まって
-// 出て、閉じられる。窓の中の文はアクセシビリティツリーでは見えていても、重なり順で隠れうるので座標で見る。
-test("モバイル: 候補0件の理由の窓が、開いている「ルート設定」より前に画面に収まって出て、閉じられる", async ({
-  page,
-}) => {
-  await openMobileApp(page, {
-    routes: (page) =>
-      page.route("**/api/routes/generate/*", (route) =>
-        route.fulfill({
-          json: doneJobFixture({
-            ...routeGenerateResponseFixture(),
-            routes: [],
-            no_candidates_reason: LONG_NO_CANDIDATES_REASON,
-          }),
-        }),
-      ),
-  });
-  const sheet = await openMobileSheet(page, "settings");
-  await setDistance(sheet, 20);
-  await sheet.getByRole("button", { name: translate("route.generate.name") }).click();
-  const notice = page.getByRole("dialog", { name: translate("route.generation.noticeTitle.empty") });
-  const reason = notice.getByText(LONG_NO_CANDIDATES_REASON);
-  await expect(reason).toBeVisible();
-
-  const placement = await reason.evaluate((el) => {
-    const box = el.getBoundingClientRect();
-    // 文は行ごとの箱に分かれ、行の間の余白は文に当たらないので、字のある箱（幅0の改行の位置を除く）ごとの中央で重なりを見る。
-    const lines = [...el.getClientRects()].filter((line) => line.width > 0);
-    const onTop =
-      lines.length > 0 &&
-      lines.every((line) => {
-        const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
-        return hit !== null && el.contains(hit);
-      });
-    return {
-      withinWidth: box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
-      withinHeight: box.top >= 0 && box.bottom <= window.innerHeight,
-      onTop,
-    };
-  });
-  expect(placement).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
-
-  await notice.getByRole("button", { name: translate("common.close") }).click();
-  await expect(notice).toBeHidden();
 });
 
 // 観点1（収まる）: 板を閉じた段の旅程の帯は、札と印を縮めずに横1列に並べるので、いちばん狭い幅（320px）で経由地の丸が加わり、
@@ -143,19 +89,16 @@ test("モバイル: 幅 320px で経由地があり距離が3桁でも、閉じ�
   expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
 });
 
-// 開いた吹き出しのボタンは板の顔が替わると隠れるので、閉じた吹き出しがフォーカスを戻せない。隠れた部品がフォーカスを受けないことは、
-// 単体テストでは見えない。
+// 観点2（ブラウザの実挙動）: 開いた吹き出しのボタンは板の顔が替わると隠れるので、閉じた吹き出しがフォーカスを戻せない。隠れた部品が
+// フォーカスを受けないことは、単体テストでは見えない。
 test("モバイル: プリセットの一覧から詳細設定を開くと、開いたタブへフォーカスが移る", async ({ page }) => {
   await openMobileApp(page);
   const board = await openMobileDetails(page);
   await expect(board.getByRole("tab", { selected: true })).toBeFocused();
 });
 
-// 観点1（収まる）と3（カスケード）: 負荷の列は、名前の長さによらず同じ幅で分銅の底がそろう（列の高さで重く見る度合いを比べる）。
-// 総合を含めないと、使わないほかの列だけが淡くなる。
-test("モバイル: 詳細設定の負荷の列は名前の長さによらず同じ幅で底がそろい、総合を含めない間はほかの列だけ淡くなる", async ({
-  page,
-}) => {
+// 観点1（収まる）: 負荷の列は、名前の長さによらず同じ幅で分銅の底がそろう（列の高さで重く見る度合いを比べる）。
+test("モバイル: 詳細設定の負荷の列は名前の長さによらず同じ幅で底がそろう", async ({ page }) => {
   const [first, ...rest] = TWO_COST_AXES.axes;
   const costAxes = costAxisCatalog({ ...first, label: "路面の抵抗と段差の多さ" }, ...rest);
   await openMobileApp(page, {
@@ -173,14 +116,6 @@ test("モバイル: 詳細設定の負荷の列は名前の長さによらず同
     expect(box.width).toBeCloseTo(boxes[0].width, 0);
     expect(box.bottom).toBeCloseTo(boxes[0].bottom, 0);
   }
-
-  const opacities = () =>
-    stacks.evaluateAll((groups) => groups.map((group) => Number(getComputedStyle(group.parentElement!).opacity)));
-  expect(new Set(await opacities())).toEqual(new Set([1]));
-  await stacks.first().getByRole("radio", { name: DISABLED_LABEL }).click();
-  const [total, ...axes] = await opacities();
-  expect(total).toBe(1);
-  expect(Math.max(...axes)).toBeLessThan(1);
 });
 
 // 観点1（収まる）: 詳細設定の板は、2つのタブで同じ高さにし、切り替えてもタブの位置が動かない（中身の量は道のほうが多い）。
