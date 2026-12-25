@@ -8,6 +8,7 @@ import itertools
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from numba import njit
@@ -38,6 +39,20 @@ def _tile_path(x: int, y: int) -> Path:
     return TILE_ROOT / str(x) / f"{y}.geojson.gz"
 
 
+def _features(content: bytes) -> list[dict[str, Any]]:
+    """配信元の本文の線。配信元の本文には JSON の数でない「30.」が混じることがあり、そのときは`json.JSONDecodeError`。"""
+    return json.loads(content)["features"]
+
+
+def readable(content: bytes) -> bool:
+    """配信元の本文を、読み手が線として読めるか。"""
+    try:
+        _features(content)
+    except json.JSONDecodeError:
+        return False
+    return True
+
+
 def write_tile(x: int, y: int, content: bytes) -> None:
     """一時ファイルへ書いてから移す。半端なファイルが「取得済み」に見えないように。"""
     path = _tile_path(x, y)
@@ -49,11 +64,11 @@ def write_tile(x: int, y: int, content: bytes) -> None:
 
 def _segments(x: int, y: int) -> NDArray[np.float64]:
     """タイルの線を1本ずつの線分にした、両端の経度・緯度と、`ROAD_CENTERLINE_STATES`の番号（ほかの状態は-1）の行。置き場に無い
-    タイルと、JSON として読めないタイル（配信元の本文に、JSON の数でない「30.」が混じることがある）は0行。"""
+    タイルと、JSON として読めないタイルは0行。"""
     path = _tile_path(x, y)
     rows = []
     try:
-        features = json.loads(gzip.decompress(path.read_bytes()))["features"] if path.exists() else []
+        features = _features(gzip.decompress(path.read_bytes())) if path.exists() else []
     except json.JSONDecodeError as error:
         logger.warning("道路中心線のタイル %d/%d が JSON として読めないので使わない: %s", x, y, error)
         features = []
