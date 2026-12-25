@@ -20,7 +20,7 @@ import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { costLensColorOf, LENS_SECONDS_UNIT } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
-import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
+import { regulationRows } from "@/lib/regulationRows";
 import { costAxisColor, pendingCatalogLabel } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -337,7 +337,7 @@ export default function SegmentDetail({
       roadLayers.map((layer) => layer.id),
     );
     return {
-      roads: rows.filter((row) => !row.surroundings).slice(0, POPUP_ROWS_MAX),
+      roads: rows.filter((row) => !row.surroundings),
       surroundings:
         rows.find((row) => row.surroundings && row.share !== null && row.share >= SURROUNDINGS_SHARE) ?? null,
     };
