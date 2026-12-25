@@ -200,7 +200,7 @@ def _build_candidate(
     elevation_gain_m = elevation_gain(bin_.elevation_gain_m for bin_ in bins)
     add_elapsed_ms(context.evaluate_steps_ms, "bins", bins_started)
 
-    duration_seconds = passages[-1].elapsed_seconds + passages[-1].seconds if passages else None
+    duration_seconds = passages[-1].elapsed_seconds + passages[-1].seconds
     return EvaluatedRoute(
         # 方位を持たない経路の名前は、種類と一緒に`route_generator.py: _label`が付ける。
         direction_label=compass_label(traced.bearing) if traced.bearing is not None else "",
@@ -218,15 +218,11 @@ def _build_candidate(
         segments=bins,
         cost_seconds=round(ridden.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
-        penalty_seconds_per_km=penalty_seconds_per_km(
-            penalty.burden_seconds, duration_seconds, sum(edge.distance_m for edge in edges_in_path)),
+        penalty_seconds_per_km=penalty_seconds_per_km(penalty.burden_seconds, sum(edge.distance_m for edge in edges_in_path)),
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
-        wind_previous_run_from=context.composer.previous_run_from((duration_seconds or 0.0) / 3600),
-        missing_travel_data_share=(
-            context.composer.missing_travel_data_share(np.asarray(ridden.rows, dtype=np.int64))
-            if ridden.rows else None
-        ),
+        wind_previous_run_from=context.composer.previous_run_from(duration_seconds / 3600),
+        missing_travel_data_share=context.composer.missing_travel_data_share(np.asarray(ridden.rows, dtype=np.int64)),
         elevation_gain_m=elevation_gain_m,
         ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
                       for km in context.composer.ride_bands.km_on(ridden.rows, context.composer.distance_m)],

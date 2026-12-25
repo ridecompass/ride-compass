@@ -263,7 +263,7 @@ export default function RouteProfile({
             <ProfileChart {...chartProps(true)} height={BAND_HEIGHT}>
               {scale.columns.map((column) => {
                 const shade = levelShade(
-                  lensLevel(axis.lens.thresholds, column.segment.lens_seconds_per_km?.[axis.axisId]),
+                  lensLevel(axis.lens.thresholds, column.segment.lens_seconds_per_km[axis.axisId]),
                   levelCount,
                 );
                 return (

@@ -6238,14 +6238,7 @@
             "title": "Segments"
           },
           "estimated_duration_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Estimated Duration Seconds"
           },
           "wind_previous_run_from": {
@@ -6267,25 +6260,11 @@
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
           "penalty_seconds_per_km": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Penalty Seconds Per Km"
           },
           "missing_travel_data_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Missing Travel Data Share"
           },
           "edge_ids": {
@@ -6902,17 +6881,10 @@
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
           "lens_seconds_per_km": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "number"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
             "title": "Lens Seconds Per Km"
           },
           "avoidance_stretches": {

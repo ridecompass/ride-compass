@@ -15,14 +15,14 @@ type CandidateMeasure = Exclude<CandidateSort, "recommended">;
 type MeasuredRoute = Pick<RouteCandidate, "distance_km" | "estimated_duration_seconds" | "penalty">;
 
 /**
- * 並べ方ごとの、小さいほど前に置く値（無ければ null）。距離は、周回で頼んだ距離（`distanceGoalKm`）があればそこからの差、
+ * 並べ方ごとの、小さいほど前に置く値。距離は、周回で頼んだ距離（`distanceGoalKm`）があればそこからの差、
  * 無ければ距離そのもの（目的地へ行く経路は短い順）。
  */
 export function candidateMeasure(
   measure: CandidateMeasure,
   route: MeasuredRoute,
   distanceGoalKm: number | null,
-): number | null {
+): number {
   switch (measure) {
     case "duration":
       return route.estimated_duration_seconds;
@@ -63,7 +63,7 @@ export function routeListEntries<T extends MeasuredRoute>(
     name: translate("route.tabLabel.generated", { number: String(index + 1) }),
   }));
   if (sort !== "recommended") {
-    const valueOf = (route: T) => candidateMeasure(sort, route, distanceGoalKm) ?? Infinity;
+    const valueOf = (route: T) => candidateMeasure(sort, route, distanceGoalKm);
     numbered.sort((a, b) => valueOf(a.route) - valueOf(b.route));
   }
   const spliced = edits.map(({ route, number }) => ({
