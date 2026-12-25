@@ -52,15 +52,7 @@ describe("UsageGuide 終える・説明を閉じる", () => {
   });
 
   describe("キー操作", () => {
-    it("Escを押すと、説明を出す前でも終える操作が上がる", async () => {
-      const { onEnd } = renderScreen();
-
-      await userEvent.keyboard("{Escape}");
-
-      expect(onEnd).toHaveBeenCalledTimes(1);
-    });
-
-    it("描き直して終える操作が変わっても、新しいほうへ上げる", async () => {
+    it("Escを押すと、説明を出す前でも終える操作が上がる（描き直して操作が変わっても、新しいほうへ）", async () => {
       const onEnd = vi.fn();
       const latest = vi.fn();
       // 同じ木の形で描き直す（形が変わると部品が作り直され、新しい操作で始まるので、入れ替えを見なくなる）。

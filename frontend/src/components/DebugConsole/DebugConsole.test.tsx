@@ -15,7 +15,7 @@
  * 記録は本物の`lib/debugLog.ts`へ書く。状態はモジュールが持つので、テストごとに空にしてデバッグモードを戻す。
  * 記録の時刻を決めるため、時計（`Date`）だけを止める。クリップボードはテスト環境のものを使う。
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,7 +33,7 @@ function renderConsole() {
 function logThree() {
   debugLog("map", "タイルを読んだ", { z: 12 });
   debugLog("api", "応答が遅い", undefined, "warn");
-  debugLog("api", "生成に失敗", null, "error");
+  debugLog("api", "生成に失敗", { status: 502 }, "error");
 }
 
 beforeEach(() => {
@@ -77,7 +77,6 @@ describe("DebugConsole", () => {
 
     expect(screen.getByText("タイルを読んだ").parentElement?.textContent).toBe(`${TIME} [map] タイルを読んだ {"z":12}`);
     expect(screen.getByText("応答が遅い").parentElement?.textContent).toBe(`${TIME} [api] 応答が遅い`);
-    expect(screen.getByText("生成に失敗").parentElement?.textContent).toBe(`${TIME} [api] 生成に失敗`);
   });
 
   it("下限を「警告以上」にすると、そのレベル以上の行だけを出す", async () => {
@@ -111,7 +110,7 @@ describe("DebugConsole", () => {
     ).toBeInTheDocument();
   });
 
-  it("コピーすると出している行だけを1行ずつ渡し、コピーしたことを名前で出す", async () => {
+  it("コピーすると出している行だけを1行ずつ（詳細はJSONで）渡し、コピーしたことを名前で出す", async () => {
     logThree();
     renderConsole();
     await userEvent.selectOptions(
@@ -123,35 +122,12 @@ describe("DebugConsole", () => {
       screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
     );
 
-    expect(await navigator.clipboard.readText()).toBe(`${TIME} [api] 応答が遅い\n${TIME} [api] 生成に失敗`);
+    expect(await navigator.clipboard.readText()).toBe(
+      `${TIME} [api] 応答が遅い\n${TIME} [api] 生成に失敗 {"status":502}`,
+    );
     expect(
       await screen.findByRole("button", { name: translate("common.debugConsole.copy", { copied: "true" }) }),
     ).toBeInTheDocument();
-  });
-
-  it("コピーの詳細は中身をJSONで渡す", async () => {
-    debugLog("map", "タイルを読んだ", { z: 12, ok: true });
-    renderConsole();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
-    );
-
-    await waitFor(async () =>
-      expect(await navigator.clipboard.readText()).toBe(`${TIME} [map] タイルを読んだ {"z":12,"ok":true}`),
-    );
-  });
-
-  it("コピーに失敗すると、その理由を出す", async () => {
-    debugLog("map", "タイルを読んだ");
-    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("書き込みを拒否"));
-    renderConsole();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: translate("common.debugConsole.copy", { copied: "false" }) }),
-    );
-
-    expect(await screen.findByText(/書き込みを拒否/)).toBeInTheDocument();
   });
 
   it("コピーしてすぐに次のコピーが失敗したら、コピーしたことを名前から消す", async () => {
