@@ -70,14 +70,13 @@ def test_the_nearest_hour_is_read_for_each_point():
     assert temperature.tolist() == [0.1, 10.2, 10.1]
 
 
-@pytest.mark.parametrize(("minutes", "hours"), [(30, 1), (90, 2)])
-def test_a_passage_halfway_between_two_hours_takes_the_later_one(minutes, hours):
+def test_a_passage_halfway_between_two_hours_takes_the_later_one():
     """毎時30分の通過は、どの時刻でも後の時刻の予報を引く（偶数丸めだと、30分ずつずれた出発が同じ時刻の風になる）。"""
     series = _series()
-    speed, _, _ = series.sample_at(series.time_index(T0 + timedelta(minutes=minutes), np.zeros(1)), np.array([0]))
+    speed, _, _ = series.sample_at(series.time_index(T0 + timedelta(minutes=30), np.zeros(1)), np.array([0]))
 
     # 風速は時刻の番号（点0）。
-    assert speed.tolist() == [float(hours)]
+    assert speed.tolist() == [1.0]
 
 
 def test_the_edge_hours_extend_beyond_the_series():

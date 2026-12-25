@@ -38,7 +38,7 @@ def _service(upstream) -> WarningTimelineService:
 
 
 async def test_the_route_gets_the_thunder_levels_of_each_area_it_passes_as_the_agency_gave_them(boundary_path):
-    """完了の条件2: 段は気象庁のコマのまま（補間も読み替えもせず）、コードと注意報級かを添えて返る。区域の名前は地域マスタの
+    """段は気象庁のコマのまま（補間も読み替えもせず）、コードと注意報級かを添えて返る。区域の名前は地域マスタの
     名前で、画面はこれを注意報級の時間帯の見出しに出す。"""
     upstream = area_lookup_upstream(boundary_path, timeline_document=TIMELINE_DOCUMENT)
     route = [CHIYODA_POINT, NEAR_CHIYODA_POINT, OFFSHORE_POINT]
