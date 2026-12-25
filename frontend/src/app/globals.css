@@ -378,8 +378,10 @@ html[data-consented] [data-account-gate="loading"] {
 }
 
 /* 地図ポップアップの×に、脇の操作の段（28px四方）の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。MapLibreは×を
-   本文の器（.maplibregl-popup-content）の中の右上に置くので、本文の上の帯は×の幅だけ右を空ける。 */
+   本文の器（.maplibregl-popup-content）の中の右上に置くので、本文の上の帯は×の幅だけ右を空ける。上の帯は流れた中身の上に重なる
+   （`components/MapPopup/MapPopupParts.tsx: PopupHeader`）ので、×にも帯より上の重なり順を持たせる（持たせないと帯の面に隠れる）。 */
 .maplibregl-popup-content > .maplibregl-popup-close-button {
+  z-index: 2;
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
