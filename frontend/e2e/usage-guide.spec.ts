@@ -6,11 +6,11 @@ import { INTRO_CLOSED, seedStoredState } from "./fixtures";
 import { installPageHelpers } from "./pageHelpers";
 import { WIDTHS, openApp, type WidthName } from "./states";
 
-// 使い方の説明の「中を見る」で開いた浮きパネルの中の部品を押しても、浮きパネルが閉じないこと（パターン4 観点2）。浮きパネルは
+// 使い方の説明の「中を表示」で開いた浮きパネルの中の部品を押しても、浮きパネルが閉じないこと（パターン4 観点2）。浮きパネルは
 // 外への押し操作とフォーカスで閉じ、その出来事の届き方は実際のブラウザでしか確かめられない。生成前の基本の画面で説明を見る状態に入り、
-// 押せる部品（押す点＝中心点のヒットテストが部品自身か子孫を返すもの）のうち浮きパネルの開くボタンを1つずつ「中を見る」で
+// 押せる部品（押す点＝中心点のヒットテストが部品自身か子孫を返すもの）のうち浮きパネルの開くボタンを1つずつ「中を表示」で
 // 開き、中の部品を1つずつ押して、説明が出て浮きパネルが開いたままかを見る。中の部品が使い方の文を持つことは`app/page.header.test.tsx`が見る。
-// 折りたたみ・選ばれていないタブ等の「中を見る」は開くだけで、開いた先は今の画面の部品と同じ扱いなので、ここでは開かない
+// 折りたたみ・選ばれていないタブ等の「中を表示」は開くだけで、開いた先は今の画面の部品と同じ扱いなので、ここでは開かない
 // （出す部品の見分けと開くことは単体テスト）。
 
 interface Part {
@@ -58,7 +58,7 @@ async function press(page: Page, part: Part) {
 }
 
 for (const width of Object.keys(WIDTHS) as WidthName[]) {
-  test(`使い方の説明: ${width} で、「中を見る」で開いた浮きパネルの中の部品を押しても浮きパネルが閉じない`, async ({
+  test(`使い方の説明: ${width} で、「中を表示」で開いた浮きパネルの中の部品を押しても浮きパネルが閉じない`, async ({
     browser,
   }) => {
     test.setTimeout(240_000);
@@ -85,7 +85,7 @@ for (const width of Object.keys(WIDTHS) as WidthName[]) {
     // 部品の集め方が空振りすると、何も見ずに通る。
     expect(openers.length, "浮きパネルの開くボタンが見つからない").toBeGreaterThan(3);
 
-    // 開くボタンごとに「中を見る」で浮きパネルを開き、中の部品を1つずつ押す。浮きパネルは終えたあとも開いたまま残り、
+    // 開くボタンごとに「中を表示」で浮きパネルを開き、中の部品を1つずつ押す。浮きパネルは終えたあとも開いたまま残り、
     // 次の開くボタンを覆うことがあるので、開くボタンごとに×で終えて Esc で閉じ、入り直す。
     const panel = page.getByRole("dialog", { name: translate("common.usageGuide.popover") });
     const opened = page.locator('[data-usage-opens][aria-expanded="true"]');

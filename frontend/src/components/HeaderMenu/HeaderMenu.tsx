@@ -90,7 +90,7 @@ export default function HeaderMenu({
   );
 }
 
-/** 直近の走行の記録（`lib/rideMetrics.ts`）を写す行。メニューを開いたときに読む（走り終えてから開いて写す）。写したことは行の名前で見せるので、押しても閉じない。 */
+/** 直近の走行中の動作ログ（`lib/rideMetrics.ts`）を写す行。メニューを開いたときに読む（走り終えてから開いて写す）。写したことは行の名前で見せるので、押しても閉じない。 */
 function RideMetricsCopy() {
   const t = useTranslations("common.headerMenu");
   const { copied, error, copy } = useCopyToClipboard();
