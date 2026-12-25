@@ -11,7 +11,7 @@ vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example"
 import { roadTilesFrom } from "./roadTiles";
 
 describe("道の区間の線のタイルの宣言から作る配信先", () => {
-  // 名簿へ層を足しても、frontend を変えずにその層の配信先とソースが出来る。
+  // 名簿へ層を足しても、frontend を変えずにその層の配信先が出来る。
   const declarations = {
     ...regionTileConfig.road_layers,
     trial: { source_layer: "trial_lines", min_zoom: 9, timed: false, attribution: "試しの出典" },
