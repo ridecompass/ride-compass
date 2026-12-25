@@ -28,11 +28,8 @@ from app.domain.material_catalog import (
     ONEWAY,
 )
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_TILE_MAX_ZOOM
+from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.road_features import (
-    HIGHWAY_PROPERTY,
-    ONE_WAY_AGAINST,
-    ONE_WAY_ALONG,
-    ONE_WAY_PROPERTY,
     feature_materials,
     map_edges,
     materials_at,
