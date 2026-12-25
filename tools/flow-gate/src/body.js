@@ -113,12 +113,13 @@ function naming(body, number) {
   return (to) => {
     if (to.startsWith("完了の条件「")) {
       const c = conditionHead(to);
-      if (!c) return "「」の後ろに文が続く（行き先の行には行き先だけを書く）";
+      if (!to.endsWith("」")) return "「」の後ろに文が続くか、「」が閉じていない（行き先の行には行き先だけを書く）";
+      if (!c) return "「」の中が空";
       return texts.some((t) => t.startsWith(c)) ? null : "今の完了の条件に、この頭で始まる文が無い";
     }
     const n = /^#(\d+)(?!\d)/.exec(to);
     if (n) return Number(n[1]) !== number ? null : "この issue 自身の番号";
-    if (to.startsWith("見送り（")) return /^見送り（.+）$/.test(to) ? null : "（<理由>）の後ろに文が続く";
+    if (to.startsWith("見送り（")) return /^見送り（.+）$/.test(to) ? null : "（<理由>）の理由が空か、後ろに文が続くか、閉じていない";
     return "完了の条件「<条件の文の頭>」・#<番号>・見送り（<理由>）のどの形でもない";
   };
 }

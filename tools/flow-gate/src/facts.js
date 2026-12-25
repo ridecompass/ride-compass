@@ -17,7 +17,8 @@ export const relationsOf = (body = false) => `blockedBy(first:20){nodes{number s
 const parentGone = (config, p) => p.state === "CLOSED"
   && !(p.stateReason === "COMPLETED" && p.timelineItems.nodes[0]?.actor?.login !== config.user);
 // 完成でなく閉じた（見送り・重複）相手は、その結果を当てにできないので、続けるかを問う側に数える。
-const dropped = (x) => x.state === "CLOSED" && ["NOT_PLANNED", "DUPLICATE"].includes(x.stateReason);
+export const DROPPED = ["NOT_PLANNED", "DUPLICATE"]; // 見送りに数える閉じ方（重複も、この issue ではやらない）
+const dropped = (x) => x.state === "CLOSED" && DROPPED.includes(x.stateReason);
 // issue の欄とラベルから、欄と待ちを組む（1件を決め直すときも、振り出しの一覧も同じ）。子（親を持つ issue）は、優先度・着手可能日時・
 // 急ぎ・保留を自分では持たず、親の値を見る（親が閉じて子が要らなくなっていれば（parentGone）、閉じるのを待つ子なので振り出さない）。待つ相手は前提と子で、どちらも同じに扱う。
 export function taskOf(config, issue) {
@@ -247,8 +248,10 @@ export async function readFacts(gh, config, number, runs) {
       }
       return false;
     }, ranMoved: async (now) => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(now.body)) };
-  // editedByClaude は、本文を最後に書き換えたのが Claude か。closedByClaude は、最後に閉じたのが Claude か。
-  return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, closedByClaude: i.closer.nodes[0]?.actor?.login === config.claude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
+  // editedByClaude は、本文を最後に書き換えたのが Claude か。closedByClaude は、最後に閉じたのが Claude か、Claude が書いた見送りの答えでゲートが閉じたか。
+  const closer = i.closer.nodes[0]?.actor?.login;
+  const closedByClaude = closer === config.claude || (askerOf(config, closer) === "ゲート" && Boolean(answer) && by(answer, config.claude) && latest?.answer?.decision === "見送り");
+  return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, closedByClaude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
     lastMerged: merged ? { number: merged.number, url: merged.url, images: merged.comments.nodes.flatMap((n) => [...prose(n.body).matchAll(IMAGE)].map((m) => m[1])) } : null,
     fix, unblockedByGate,
     blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, answerApplied, number,

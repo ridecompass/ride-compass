@@ -108,7 +108,7 @@ export const withValues = (body, q, yes) => (q.header !== "### 確かめるこ�
 // 答えの入力が問いに足りているか（回答フォームと、答えの記録 .claude/skills/ask/scripts/answer.mjs が同じに照らす）。足りなければ理由。
 // 次遷移はいつも要り、案は問いの案のどれかか、選ばない（選ばずに次遷移だけでも受ける）。YES の行は問いの YES／NO で答える行のどれか。
 // 確かめを続けるのは、NO の行を直すためなので、YES の行か直したい所の文が要る（どちらも無いと、担当は何を直すか読めない）。
-// no（NO と答えた行）は答えの記録だけが渡し、どの行も YES か NO かを名指させ、NO があれば直したい所のユーザーの言葉の引用（quotesOf）を求める。
+// no（NO と答えた行）は答えの記録だけが渡し、どの行も YES か NO かを名指させ、続けるなら NO の行の直したい所のユーザーの言葉の引用（quotesOf）を求める。
 export function answerProblem(q, { next, plan, yes = [], no = null, text = "" }) {
   if (!Object.hasOwn(NEXT, next ?? "")) return `この issue をどうするか（${Object.values(NEXT).join("・")}）を選んでください。`;
   if (plan && !plansOf(q).includes(plan)) return plansOf(q).length ? `案にない答えです（案: ${plansOf(q).join(" / ")}）。` : "この問いに案はありません。";
@@ -117,7 +117,7 @@ export function answerProblem(q, { next, plan, yes = [], no = null, text = "" })
   if (no) {
     const unnamed = rows.filter((r) => yes.includes(r) === no.includes(r));
     if (unnamed.length) return `YES か NO の片方だけで名指してください: ${unnamed.join(" / ")}`;
-    if (no.length && !quotesOf(text, rows).length) return "NO の行の直したい所を、ユーザーの言葉の引用（「- 「…」」で始まる行）で書いてください。";
+    if (next === "続ける" && no.length && !quotesOf(text, rows).length) return "NO の行の直したい所を、ユーザーの言葉の引用（「- 「…」」で始まる行）で書いてください。";
   }
   if (q.header === "### 確かめること" && next === "続ける" && !yes.length && !text) return "続けるなら、YES の行か、直したい所を書いてください。";
   return null;
@@ -131,7 +131,7 @@ export function byHeads(q, { plan, yes = [], no = null }) {
   return { plan: plan && full(plan), yes: yes.map(full), no: no && no.map(full) };
 }
 // 書いた文の、ユーザーの言葉の引用（「- 「…」」で始まる行の、外側の「」の中身。入れ子の「」は中身に含める）。地の文の「」は語の名指しなので
-// 拾わない。問いの行の文とその頭の引用は、直したい所ではないので除く。
+// 拾わない。問いの行の文そのものの引用は、直したい所ではないので除く。
 export function quotesOf(text, rows = []) {
   return text.split("\n").filter((l) => /^\s*- 「/.test(l)).map((l) => {
     const from = l.indexOf("「");
@@ -141,7 +141,7 @@ export function quotesOf(text, rows = []) {
       else if (l[i] === "」" && --depth === 0) return l.slice(from + 1, i).trim();
     }
     return "";
-  }).filter((t) => t && !rows.some((r) => r.startsWith(t)));
+  }).filter((t) => t && !rows.includes(t));
 }
 // 確かめの答えの直したい所を、本文の「ユーザーの言葉」の1行にする。Claude が書いた答えは、条件の引用や見出しを含むので、ユーザーの言葉の
 // 引用だけを並べる（引用が無ければ全文）。回答フォームの答えはユーザーが書いた文そのものなので、全文を「」で囲む。
