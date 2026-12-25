@@ -3,7 +3,7 @@
 // （tools/flow-gate/src/gate.js: preview）、行き先の無い項目・言葉が残ってゲートが確かめを問わず・閉じずに実装担当へ戻すなら断る。
 // 使い方: node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--no <行>]... [--text <書いた文のファイル>]
 //   --next は回答フォームの「この issue を」。--yes は確かめること・済ませることのうちユーザーが YES と答えた行（行ごとに1つ。済ませることのほかの行は NO）。
-//   確かめることは、どの行も --yes か --no で名指す（答えていない行を NO と書かない）。--yes・--no・--plan は、行と案を文の頭で指す（ちょうど1つに当たる頭だけを受ける）。
+//   確かめることを続けるときは、どの行も --yes か --no で名指す（答えていない行を NO と書かない）。--yes・--no・--plan は、行と案を文の頭で指す（ちょうど1つに当たる頭だけを受ける）。
 //   確かめることの値は、答えと同じ1回の要求で本文の約束へ書く（回答フォームと同じ。tools/flow-gate/src/questions.js: withValues）。書いた文のファイルには、ユーザーの言葉の引用を「- 「…」」で始まる行に書く（続けるときに NO の行があれば要る。ゲートはこの引用だけを本文の「ユーザーの言葉」に足す。
 //   tools/flow-gate/src/questions.js: quotesOf）。
 import { readFileSync } from "node:fs";
@@ -52,7 +52,7 @@ async function main() {
     console.error(`#${number} に、答えていない問いがありません`);
     process.exit(1);
   }
-  // 確かめることだけ、行ごとに YES か NO かを名指させる（済ませることは YES でない行を NO と読む）。
+  // 確かめることを続けるときだけ、行ごとに YES か NO かを名指させる（済ませることは YES でない行を NO と読む）。
   if (q.header !== "### 確かめること" && !opts.no.length) opts.no = null;
   const problem = answerProblem(q, Object.assign(opts, byHeads(q, opts)));
   if (problem) {

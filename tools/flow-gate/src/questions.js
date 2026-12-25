@@ -108,16 +108,17 @@ export const withValues = (body, q, yes) => (q.header !== "### 確かめるこ�
 // 答えの入力が問いに足りているか（回答フォームと、答えの記録 .claude/skills/ask/scripts/answer.mjs が同じに照らす）。足りなければ理由。
 // 次遷移はいつも要り、案は問いの案のどれかか、選ばない（選ばずに次遷移だけでも受ける）。YES の行は問いの YES／NO で答える行のどれか。
 // 確かめを続けるのは、NO の行を直すためなので、YES の行か直したい所の文が要る（どちらも無いと、担当は何を直すか読めない）。
-// no（NO と答えた行）は答えの記録だけが渡し、どの行も YES か NO かを名指させ、続けるなら NO の行の直したい所のユーザーの言葉の引用（quotesOf）を求める。
+// no（NO と答えた行）は答えの記録だけが渡す。続けるときだけ、どの行も YES か NO かを名指させ、NO の行の直したい所のユーザーの言葉の引用（quotesOf）を
+// 求める（保留・見送りは直す行を担当へ渡さないので、名指さずに受ける。名指さない行は NO のまま本文に残る）。
 export function answerProblem(q, { next, plan, yes = [], no = null, text = "" }) {
   if (!Object.hasOwn(NEXT, next ?? "")) return `この issue をどうするか（${Object.values(NEXT).join("・")}）を選んでください。`;
   if (plan && !plansOf(q).includes(plan)) return plansOf(q).length ? `案にない答えです（案: ${plansOf(q).join(" / ")}）。` : "この問いに案はありません。";
   const rows = valued(q) ? q.rows.map((r) => r.text) : [];
   if ([...yes, ...(no ?? [])].some((c) => !rows.includes(c))) return `問いにない行です（文の頭がちょうど1つに当たる行: ${rows.join(" / ") || "YES／NO で答える行はありません"}）。`;
-  if (no) {
+  if (no && next === "続ける") {
     const unnamed = rows.filter((r) => yes.includes(r) === no.includes(r));
     if (unnamed.length) return `YES か NO の片方だけで名指してください: ${unnamed.join(" / ")}`;
-    if (next === "続ける" && no.length && !quotesOf(text, rows).length) return "NO の行の直したい所を、ユーザーの言葉の引用（「- 「…」」で始まる行）で書いてください。";
+    if (no.length && !quotesOf(text, rows).length) return "NO の行の直したい所を、ユーザーの言葉の引用（「- 「…」」で始まる行）で書いてください。";
   }
   if (q.header === "### 確かめること" && next === "続ける" && !yes.length && !text) return "続けるなら、YES の行か、直したい所を書いてください。";
   return null;
