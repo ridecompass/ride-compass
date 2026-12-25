@@ -10,7 +10,6 @@ import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
-import { POPUP_ROWS_MAX } from "@/lib/regulationRows";
 import { formatJstHourMinute } from "@/lib/time";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { BurdenTab } from "./BurdenTab";
@@ -74,7 +73,7 @@ export default function SegmentDetail({
       roadLayers.map((layer) => layer.id),
     );
     return {
-      roads: rows.filter((row) => !row.surroundings).slice(0, POPUP_ROWS_MAX),
+      roads: rows.filter((row) => !row.surroundings),
       surroundings:
         rows.find((row) => row.surroundings && row.share !== null && row.share >= SURROUNDINGS_SHARE) ?? null,
     };
