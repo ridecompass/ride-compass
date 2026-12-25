@@ -1,6 +1,7 @@
 /** 走りたい所として描いた帯。描いた幅（地上の長さ）の太い半透明の線と、見分ける番号（描いた順。走る順ではない）と、描いた向きの矢印で出す。 */
 import type { ExpressionSpecification } from "maplibre-gl";
 
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { RideBand } from "@/types/route";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import type { SemanticColors } from "@/lib/mapTheme";
@@ -12,14 +13,11 @@ import { HIT_WIDTH_PX, ROUTE_ARROW_IMAGE } from "@/features/map/scene/groups/rou
 const SOURCE = { lines: sceneSourceId("ride-bands"), starts: sceneSourceId("ride-band-starts") };
 const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
 
-/** 帯の塗りの不透明度。下のルートの線と基礎地図を透かす。 */
-export const BAND_OPACITY = 0.4;
+const BAND = mapDisplay.band;
 
 const WIDTH_AT_ZOOM_0 = "w0";
 const NUMBER = "n";
 const SELECTED = "s";
-/** 選んだ帯の塗りの不透明度。ほかの帯より濃くして、どれを選んだかを見せる。 */
-const SELECTED_OPACITY = 0.7;
 const IS_SELECTED: ExpressionSpecification = ["==", ["get", SELECTED], 1];
 
 /** 帯を押して選ぶ当たり判定の対象。地物の`n`は1から数えた帯の番号。 */
@@ -94,7 +92,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       layout: ROUND_CAP,
       paint: {
         "line-color": semantic.ride_band,
-        "line-opacity": ["case", IS_SELECTED, SELECTED_OPACITY, BAND_OPACITY],
+        "line-opacity": ["case", IS_SELECTED, BAND.selectedOpacity, BAND.opacity],
         "line-width": BAND_WIDTH,
       },
     },
@@ -107,7 +105,11 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       visible: selected !== null,
       layout: ROUND_CAP,
       filter: IS_SELECTED,
-      paint: { "line-color": semantic.ride_band_mark, "line-width": 3, "line-gap-width": BAND_WIDTH },
+      paint: {
+        "line-color": semantic.ride_band_mark,
+        "line-width": BAND.selectedEdgeWidthPx,
+        "line-gap-width": BAND_WIDTH,
+      },
     },
     // 押す当たりは帯の芯の指の幅だけ（と番号の丸）。帯の幅いっぱいにすると、帯の中の道に地点を置けない。
     {
@@ -129,11 +131,11 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       layout: {
         "icon-image": ROUTE_ARROW_IMAGE.id,
         "symbol-placement": "line",
-        "symbol-spacing": 80,
+        "symbol-spacing": mapDisplay.route.arrowSpacingPx,
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
       },
-      paint: { "icon-color": semantic.ride_band_mark, "icon-opacity": 0.9 },
+      paint: { "icon-color": semantic.ride_band_mark, "icon-opacity": BAND.arrowOpacity },
     },
     {
       role: "bandNumberDisc",
@@ -143,9 +145,9 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       visible: bands.length > 0,
       paint: {
         "circle-color": semantic.ride_band_mark,
-        "circle-radius": 11,
+        "circle-radius": BAND.numberDiscRadiusPx,
         "circle-stroke-color": semantic.mark_stroke,
-        "circle-stroke-width": 2,
+        "circle-stroke-width": BAND.numberDiscStrokeWidthPx,
       },
       hitTargets: [BAND_HIT_TARGET],
     },
@@ -158,7 +160,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       layout: {
         "text-field": ["to-string", ["get", NUMBER]],
         "text-font": ["Noto Sans Bold"],
-        "text-size": 13,
+        "text-size": BAND.numberTextSizePx,
         "text-allow-overlap": true,
         "text-ignore-placement": true,
       },

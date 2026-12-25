@@ -7,7 +7,7 @@ import { TerraDraw, TerraDrawFreehandLineStringMode } from "terra-draw";
 import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 
 import type { Coordinates, RideBand } from "@/types/route";
-import { BAND_OPACITY } from "@/features/map/scene/groups/bands";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -74,7 +74,7 @@ export function useBandDrawing(
           styles: {
             lineStringColor: palette.semantic.ride_band as `#${string}`,
             lineStringWidth: widthPx,
-            lineStringOpacity: BAND_OPACITY,
+            lineStringOpacity: mapDisplay.band.opacity,
           },
         }),
       ],

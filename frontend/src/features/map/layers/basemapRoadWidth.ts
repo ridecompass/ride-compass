@@ -28,8 +28,8 @@ const BASEMAP_CLASS_OF_HIGHWAY: Readonly<Record<string, string>> = {
 /** 種別の分からない道（値の無い道）は、細い道の太さで描く。 */
 const FALLBACK_CLASS = "minor";
 
-/** 背景の地図の道路網の層（`source-layer`）。 */
-const ROAD_NETWORK_SOURCE_LAYER = "transportation";
+/** 基礎地図のベクタタイルが道路網を収めている層（`source-layer`。OpenMapTilesスキーマの語彙で、配色や見せ方を変えても名前は変わらない）。 */
+export const ROAD_NETWORK_SOURCE_LAYER = "transportation";
 /** 橋・トンネルでない道の線の層（縁取りがあれば縁取り。縁取りが道の外側の太さ）。橋・トンネルの層も同じ太さで描く。 */
 const ROAD_LINE_LAYER_ID = /^road_/;
 

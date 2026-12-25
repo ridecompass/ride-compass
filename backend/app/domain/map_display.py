@@ -610,6 +610,18 @@ ROUTE_ARROW_SPACING_PX = 80
 ROUTE_ARROW_HALO_SCALE = 1.5
 ROUTE_ARROW_SIZE_BY_ZOOM = zoom_curve((10, 0.6), (13, 0.8), (16, 1.2), (19, 1.6))
 
+#: 走りたい所として描いた帯（描いた幅の太い線・描いた順の番号の丸・描いた向きの矢印）。帯は下のルートの線と基礎地図を透かす濃さにし、
+#: 選んだ帯だけを濃くして外側を縁取る。
+RIDE_BAND_DISPLAY: dict[str, float] = {
+    "opacity": 0.4,
+    "selectedOpacity": 0.7,
+    "selectedEdgeWidthPx": 3,
+    "arrowOpacity": 0.9,
+    "numberDiscRadiusPx": 11,
+    "numberDiscStrokeWidthPx": 2,
+    "numberTextSizePx": 13,
+}
+
 
 #: 面の濃さ（雨・色別標高図）。下限は最も薄い段が地からΔE（CIE76）15以上、上限は面の下の土地の塗り（水面・公園・建物）が
 #: 見分けられる範囲。**上下から挟まれている**ので片側だけを見て動かさない。
@@ -651,6 +663,11 @@ FLOOD_LINE_WIDTH_BY_ZOOM = zoom_curve((6, 1.5), (10, 3), (14, 5))
 #: （`strokeWidth`と、縁取りはその+2）で、ズームによらない。
 RAINBAND_OUTLINE_WIDTH_PX = 4
 RAINBAND_OUTLINE_CASING_WIDTH_PX = RAINBAND_OUTLINE_WIDTH_PX + 2
+#: 気象の記号の形の線の座標の一辺を描く大きさ（ズーム13・倍率1のときの画面のpx）。風の矢羽根は線が細く羽根がつぶれやすいので
+#: 大きめにし、災害の範囲の印は風の矢印より少し大きくして絵の中が詰まらないようにする。
+WEATHER_MARK_FRAME_PX: dict[str, float] = {"mark": 32, "windMark": 38, "hazardMark": 35}
+#: 災害の範囲の印を置く格子の間（画面のpx）の下限。範囲が画面を覆っても印が数個で済む間にする。
+HAZARD_MARK_SPACING_PX = 360
 
 
 #: 道の線。太さは意味を運ばない（意味は色だけ）ので、分類の線はすべて同じ太さ。
@@ -663,6 +680,12 @@ ROAD_KNOWN_OPACITY = 0.8
 ROAD_UNKNOWN_OPACITY = 0.6
 #: 詳細を見ている1本の強調。元の線が上に乗ったままになる太さにする。
 ROAD_INSPECTED_WIDTH_PX = 8
+#: 地点・点の小窓が指す所の印（px）。選んだ道と同じ色の丸（`radius`）に白い縁（`stroke`）を付け、その外に暗い細線（`halo`）を引く
+#: ——白い縁だけでは淡い地図の地に溶ける。押した所の丸は点の絵の下に隠れるので、一番大きく描いた点の絵（`POINT_ICON_SIZE_PX`）の
+#: 外に`ringGap`だけ空けて輪で囲み、点が密な所でもどの点の小窓かを見せる。
+ROAD_INSPECTED_POINT_PX: dict[str, float] = {"radius": 6, "stroke": 3, "halo": 1, "ringGap": 6}
+#: 輪の線の太さ（px）。暗い細線・白い縁・選んだ道の色の線を、太い順に下へ敷いて重ねる（MapLibre の丸の縁は1本しか描けない）。
+ROAD_INSPECTED_RING_STROKES_PX: dict[str, float] = {"halo": 7, "edge": 5.5, "line": 3}
 
 #: 道路タブで好む・避けるにした道を通ったルートの区間の強調。ルートの線の両脇に細い線を添え、ルートの線の後ろに太く敷く
 #: 選んだ区間の帯（`ROUTE_LINE_WIDTHS_PX["selectedSection"]`）と形で見分ける。好むは実線、避けるは破線で、破線の刻みは値の無い線
@@ -681,6 +704,9 @@ POINT_STROKE_WIDTH_PX = 1
 #: 点の絵の一辺。中の絵を読める大きさにする。
 POINT_ICON_SIZE_PX = 20
 POINT_OPACITY = 0.9
+#: 2点以上を束ねた代表点の、点の絵の右に出す数の字の大きさと縁取りの太さ（px）。
+POINT_COUNT_TEXT_SIZE_PX = 12
+POINT_COUNT_TEXT_HALO_WIDTH_PX = 1.5
 #: 点のタイルが近い点を1つの代表点に束ねる升目の数（タイルの一辺を等分する数）。升目はタイルの端に揃うので、隣り合うタイルで
 #: 同じ点が別々の代表点にならない。地図は1つのタイルを一辺512画素から描くので、一辺の升目は32画素から（点の絵が重なり合わない幅）。
 #: 一番寄った縮尺のタイル（`domain/region.py: ROAD_TILE_MAX_ZOOM`）も同じ数で切る——それより寄った地図はこのタイルを引き伸ばして
