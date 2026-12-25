@@ -11,7 +11,7 @@ from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID, MAP_LAYERS, REGULATION_REFERENCE_LAYER_ID
 from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY
-from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 

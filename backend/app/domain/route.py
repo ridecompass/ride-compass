@@ -220,7 +220,7 @@ class SectionFacts(StrictModel):
     # 分け方（地図の道の線の層のid）と「公園・水辺」の層のid→区間の始まりから並べた、区分が同じまま続く部分。部分の距離の和は区間の距離と丸めの分だけずれうる。
     road_classes: dict[str, list[RoadClassStretch]]
     # 道の並びに当たった自転車に効く規制（同じものは1つ、道の並びの順）。ルートの区間なら、走る向きに効くものと、ルートが
-    # 曲がる所のものだけ（`domain/road_network.py: regulation_notes_along`）。
+    # 曲がる所のものだけ（`domain/road_regulation_notes.py: regulation_notes_along`）。
     regulations: list[RegulationNote]
 
 
@@ -274,7 +274,7 @@ class EdgeFacts:
     average_gradient_percent: float | None
     # 層のid→この道の区分の鍵（区分に入らない道はNone）。道1本の中で区分は変わらない。
     road_classes: dict[str, str | None]
-    # この道の規制（`domain/road_network.py: regulation_notes_along`）。
+    # この道の規制（`domain/road_regulation_notes.py: regulation_notes_along`）。
     regulations: tuple[RegulationNote, ...]
 
 
@@ -647,7 +647,7 @@ def facts_of_edges(
 ) -> list[EdgeFacts]:
     """道の並び`edges`の、道1本ずつの事実。線と点ごとの道のり・勾配は、並び全体の線（`line`は`concat_edge_geometries`の点・道のり・
     道の境界の位置・勾配）から道の境界で切り出す——別に組むと、道と全体の点がずれる。`elevation`（標高属性）と`road_classes`
-    （層のid→区分）と`regulations`（`domain/road_network.py: regulation_notes_along`）は道の並びと同じ並び。"""
+    （層のid→区分）と`regulations`（`domain/road_regulation_notes.py: regulation_notes_along`）は道の並びと同じ並び。"""
     coordinates, point_distances_m, offsets, point_grades = line
     facts = []
     for index, edge in enumerate(edges):

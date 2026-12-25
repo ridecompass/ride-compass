@@ -16,7 +16,7 @@ import { SET_FIELDS, fieldProblems, fieldValues } from "../../../../tools/flow-g
 import { adoptedLine, adoptedOf, conditions, folds, misboundSteps, norm, prose, unboundSteps } from "../../../../tools/flow-gate/src/body.js";
 
 // 畳んだ節の名前と順（2 は種類ごとに1つ）。
-const SECTIONS = [["不具合: 起きていること", "要望: 困りごと", "保守: 背景", "調査: 明らかにしたいこと"], ["ユーザーの言葉"], ["やること", "調べ方"], ["決めること"],
+const SECTIONS = [["不具合: 起きていること", "要望: 困りごと", "保守: 背景", "調査: 明らかにしたいこと", "対話作業: 背景"], ["ユーザーの言葉"], ["やること", "調べ方"], ["決めること"],
   ["完了の条件"], ["経緯"], ["規模と優先度の根拠"]];
 const sectionNames = (text) => folds(text).map((f) => f.name).filter(Boolean);
 
