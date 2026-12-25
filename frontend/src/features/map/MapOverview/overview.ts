@@ -6,6 +6,7 @@ import type {
   SymbolLayerSpecification,
 } from "maplibre-gl";
 
+import { ROAD_NETWORK_SOURCE_LAYER } from "@/features/map/layers/basemapRoadWidth";
 import type { DynamicWeatherRenderPayload } from "@/features/map/layers/dynamicWeather";
 import type { SceneLook } from "@/features/map/scene/sceneInputs";
 import { weatherMarkSizePx } from "@/features/map/scene/groups/weather";
@@ -177,7 +178,6 @@ export function overviewBounds(viewport: MapViewport): MapViewport {
 
 // 基礎地図（OpenMapTilesの語彙）のうち、全体図で消す層。気象の色を読む妨げになる道路・建物と、その上の文字・記号。
 // 道路は高速道路の本線だけを残す（`MOTORWAY_LAYER_ID`）。
-const TRANSPORTATION_SOURCE_LAYER = "transportation";
 const HIDDEN_SOURCE_LAYERS: ReadonlySet<string> = new Set([
   "transportation_name",
   "building",
@@ -221,7 +221,7 @@ export function overviewBasemapEdits(layers: readonly LayerSpecification[]): {
   for (const layer of layers) {
     if (!("source-layer" in layer) || layer["source-layer"] === undefined) continue;
     if (HIDDEN_SOURCE_LAYERS.has(layer["source-layer"])) hidden.push(layer.id);
-    else if (layer["source-layer"] === TRANSPORTATION_SOURCE_LAYER)
+    else if (layer["source-layer"] === ROAD_NETWORK_SOURCE_LAYER)
       (MOTORWAY_LAYER_ID.test(layer.id) ? motorways : hidden).push(layer.id);
     else if (layer["source-layer"] === PLACE_SOURCE_LAYER)
       places.push([

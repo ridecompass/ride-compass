@@ -10,6 +10,7 @@ import type {
 import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { themedPaint } from "@/features/map/basemapTheme";
 import { mergeRoadLines } from "@/features/map/layers/basemapRoadLines";
+import { ROAD_NETWORK_SOURCE_LAYER } from "@/features/map/layers/basemapRoadWidth";
 import { debugLog } from "@/lib/debugLog";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -18,11 +19,6 @@ import palette from "@/types/generated/palette.json";
 /** 「面で塗る」レイヤー種。地図の一区画を色で覆い、下にあるものを隠す描き方をまとめて指す
  * （残りのline/symbol/circle/heatmapは線・記号として、面の上に乗って読まれる側）。 */
 const AREA_LAYER_TYPES: ReadonlySet<string> = new Set(["background", "raster", "fill", "fill-extrusion", "hillshade"]);
-
-/** 基礎地図のベクタタイルが道路網を収めているレイヤー名（OpenMapTilesスキーマ。
- * 基礎地図はこのスキーマのタイルを配る）。スタイルの並び順やレイヤーidと違い、
- * これはスキーマが公開している語彙で、配色や見せ方を変えても名前は変わらない。 */
-const ROAD_NETWORK_SOURCE_LAYER = "transportation";
 
 /** 面で塗るレイヤーを差し込む位置（このidのレイヤーの直前＝下へ入る）。基礎地図が道路網
  * （`source-layer`が`transportation`）を描き始める最初のレイヤーを返す。面はその下、つまり
