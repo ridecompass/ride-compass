@@ -1,5 +1,5 @@
 /** 道の線の層（画面の設定の`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）。地図の線・地図の凡例・
- * 道のりのグラフの帯が同じ行を読む——別々に持つと、同じ道が地図と帯で違う色・呼び名になる。
+ * 区間の小窓の帯が同じ行を読む——別々に持つと、同じ道が地図と帯で違う色・呼び名になる。
  * 層・区分・色・呼び名は配られた層が決め、ここは受け取って行に並べるだけ。 */
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";

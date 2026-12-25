@@ -40,7 +40,7 @@ export default function SegmentDetail({
   /** ルートの区間か、地図で押した道の事実（届く前はnullで、上の帯だけを出す）。押した道はルートで決まるもの（到着予定・負荷・
    * 規制の見込み・走る向き）を持たないので、負荷のタブを出さず、勾配は向きを付けずに言う。 */
   segment: SectionFacts | RouteSegmentDetail | null;
-  /** グラフに重ねられる層の全部（「道路」のタブは、グラフで選んでいるかによらず帯の層の全部から組む）。 */
+  /** 区間の帯の層の全部（「道路」のタブは帯の層の全部から組む）。 */
   layers: readonly BandLayer[];
   /** 地図の地の色（負荷の段の色を、地図の線と同じにする）。 */
   mapTheme: MapTheme;

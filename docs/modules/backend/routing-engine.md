@@ -672,8 +672,8 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
 - **バックグラウンドジョブはリクエストスコープのDBセッションを使えない**。
   ハンドラへは開き方（`api/dependencies.py: get_route_generation_setup_opener`）を注入し、ジョブは要求の条件を
   束ねた開き方を`services/route_generation_setup.py: generate_route_candidates`へ渡す。そこが独立したセッションを開き、
-  対象（周回・経由地と目的地・差し替えた経路）で分岐して候補を作る。ジョブの受付（同時実行の上限・ジョブの記録）と
-  応答の組み立てはルーターに残る。
+  対象（周回・経由地と目的地・差し替えた経路）で分岐して候補を作る。ジョブの受付（`services/route_generation_job.py: admit_route_generation`）と
+  応答の組み立て（`services/route_generation_job.py: generate_route_response`）は、ルーターでなくジョブの側が持つ。
 - **エンジンを組むのは`services/route_generation_setup.py: assemble_route_generation_setup`だけ**。ルート生成の
   ジョブとテストのどれもここを通り、省略された評価条件（利用者の値・巡航速度・避け方）の既定もここで1度だけ決める。
   エンジンは既定を持たず、解決済みの値だけを受け取る——既定を2か所で持つと、経路ごとに
@@ -683,9 +683,9 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。JITの
   そのまま出すため、組み込みの制約の英語の文（`ValueError`なら「Value error, 」の前置き）が利用者に見える。
   件数の制約は契約（OpenAPI）に載せるため残し、制約より先に動く検証（`mode="before"`）で日本語にする。
   画面から届かない値は組み込みの文のままにする。
-- ジョブ失敗時、クライアントへは汎用メッセージのみ返す: 例外の生メッセージ
-  （PostGIS/内部処理のエラー詳細を含みうる）は`logger.exception`でサーバーログに
-  のみ残す。
+- ジョブ失敗時、想定した失敗は`api/failure_replies.py: failure_reply`の文を返し、決め方に無い例外だけは汎用の文を返す
+  （例外の文は接続先・SQLを含みうる）。その例外はERRORで、例外の種類と呼び出しの段だけをログに残し、例外の文は
+  座標・OSMのidが混じりうるので載せない（`services/route_generation_job.py: run_route_generation_job`）。
 
 ### 同時実行の枠と待ち行列
 
