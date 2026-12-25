@@ -109,8 +109,6 @@ export function useRoadAvoidanceColoring({
     layerVisibility,
     byAvoidance,
     choice,
-    /** 避け方を塗る行と、塗る段があるか。 */
-    shown: choice.rows.some((row) => row.shown) && choice.levels.some((level) => level.shown),
     /** 段のチェックで塗らない段があるか（避け方ごとの間だけ）。 */
     levelsFiltered: byAvoidance && levelChecks.all !== true,
     /** 歩行者用の道に塗る段。避け方ごとでないか、段のチェックでその段を外していれば null。 */

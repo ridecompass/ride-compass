@@ -1,13 +1,12 @@
 /** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、道路の色を避け方ごとにしている間に道の区分ごとの避け方を
- * 塗る線と、詳細を見ている道の強調と、地点・点の小窓が指す所の丸と輪。
+ * 塗る線。
  *
  * 道の層の値（区分の鍵か「データなし」）はbackendが決めて路面タイルに焼き（層のidのプロパティ。区分の外の道は持たない）、地図は
  * それを読んで塗るだけにする——ルートの区間の帯と同じ値になる。2つ以上の区分に当たる道（値が区分の組）は、今の避け方の段で
  * 一番強い区分の色・凡例の行で描く。凡例で隠した行は絞り込みで落とし、データなしの道は破線だけの線で描く（実線は落とす）。
  *
  * 道の層の線は**同じ路面タイルのソース**を共有する。レンズの線も同じソースを読むため、
- * ソースの宣言は合成（`composeScene`）が1本へ畳む。道の線は当たり判定を持たない。強調は、詳細を見ている道の線の形と
- * 小窓が指す所を自分のソースで描き、道のタイルを読まない。
+ * ソースの宣言は合成（`composeScene`）が1本へ畳む。道の線は当たり判定を持たない。
  *
  * **同じ道へ複数の線を重ねると後から描いた方が隠す**ので、出ている本数から対称に
  * 横へ割り付ける（1本なら中央）。線の太さは意味を運ばず、線種が運ぶのは値が無いこと（データなし）だけ
@@ -18,13 +17,13 @@ import type { FilterSpecification } from "maplibre-gl";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
-import { sceneSourceId, valueInExpression, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
+import { valueInExpression } from "@/features/map/scene/sceneBuilders";
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY, roadTrackRowsOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import { classKeysByStrength, type AvoidanceChoice } from "@/lib/roadAvoidance";
 import { hasMemberExpression } from "@/lib/valueMembers";
-import { ROAD_TILE_MAX_ZOOM, roadTileUrl } from "@/features/map/regionApi";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
+import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadTiles";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
@@ -34,91 +33,9 @@ const ROAD = mapDisplay.road;
 /** 道の区分ごとの避け方を地図の道に塗る線の役割。 */
 export const ROAD_AVOIDANCE_ROLE = "roadAvoidance";
 
-/** 道の区間の線のタイル（名前`layer`）のソース。同じタイルを読む部品は、このソースを分け合う。 */
-export function roadTileSourceId(layer: string): SceneSourceId {
-  return sceneSourceId(`road-tiles-${layer}`);
-}
-
-/** 道の区間の線のタイル1つの配信先。 */
-export type RoadTiles = {
-  readonly urls: readonly string[];
-  readonly sourceLayer: string;
-  readonly minZoom: number;
-  readonly maxZoom: number;
-  /** そのタイルを読む層を出している間だけ、地図の出典の欄に出す出典。 */
-  readonly attribution?: string;
-};
-
-/** 道の区間の線のタイル1つの宣言（生成物の`road_layers`の値）。 */
-export type RoadTileDeclaration = {
-  readonly source_layer: string;
-  readonly min_zoom: number;
-  /** 時刻で変わる交通規制で焼くか。焼く層だけが路面タイルのコマの印を読む。 */
-  readonly timed: boolean;
-  readonly attribution: string | null;
-};
-
-/** 道の区間の線のタイルの宣言ごとの配信先。路面タイルのコマの印`frame`は、時刻で変わる層のURLにだけ付ける
- * （読まない層へ付けると、コマが変わるたびに同じタイルを引き直す）。 */
-export function roadTilesFrom<L extends string>(
-  layers: Readonly<Record<L, RoadTileDeclaration>>,
-  frame: string | null | undefined,
-): Record<L, RoadTiles> {
-  const tiles = Object.entries<RoadTileDeclaration>(layers).map(([name, layer]) => [
-    name,
-    {
-      urls: [roadTileUrl(name, layer.timed ? frame : null)],
-      sourceLayer: layer.source_layer,
-      minZoom: layer.min_zoom,
-      maxZoom: ROAD_TILE_MAX_ZOOM,
-      ...(layer.attribution === null ? {} : { attribution: layer.attribution }),
-    },
-  ]);
-  return Object.fromEntries(tiles) as Record<L, RoadTiles>;
-}
-
-/** 道の区間の線のタイルの宣言ごとの、地図のソースとsource-layer。 */
-export function roadTileSources<L extends string>(
-  layers: Readonly<Record<L, RoadTileDeclaration>>,
-): Record<L, { readonly sourceId: SceneSourceId; readonly sourceLayer: string }> {
-  const sources = Object.entries<RoadTileDeclaration>(layers).map(([name, layer]) => [
-    name,
-    { sourceId: roadTileSourceId(name), sourceLayer: layer.source_layer },
-  ]);
-  return Object.fromEntries(sources) as Record<L, { readonly sourceId: SceneSourceId; readonly sourceLayer: string }>;
-}
-
-/** 道の区間の線のタイル（名前`layer`）のソースの宣言。 */
-export function roadTileSource(layer: string, tiles: RoadTiles): SceneSourceEntry {
-  return {
-    id: roadTileSourceId(layer),
-    spec: {
-      type: "vector",
-      minzoom: tiles.minZoom,
-      maxzoom: tiles.maxZoom,
-      ...(tiles.attribution === undefined ? {} : { attribution: tiles.attribution }),
-    },
-    tiles: tiles.urls,
-  };
-}
-
 /** 道の線の層が読む道の区間の線のタイル。 */
 export const ROAD_LINE_TILE_LAYER = mapDisplay.axisLayers.road.dataSource;
 export const ROAD_LINE_SOURCE_ID = roadTileSourceId(ROAD_LINE_TILE_LAYER);
-const ROAD_INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
-const INSPECTED_POINT_RADIUS_PX = 6;
-const INSPECTED_POINT_STROKE_PX = 3;
-const INSPECTED_POINT_HALO_PX = 1;
-/** 押した所を囲む輪の、中心から輪の内側の縁までの半径（px。MapLibre の丸の縁は半径の外へ描く）。一番大きく描いた地点の印の外に、隙間を空けて回す。 */
-const INSPECTED_RING_RADIUS_PX = mapDisplay.point.iconSizePx / 2 + 6;
-/** 輪の縁を下から積む順の色と太さ（px）。MapLibre の丸の縁は1本なので、暗い細線・白い縁・選んだ道の色の線を、太い順に下へ敷いて重ねる。 */
-const INSPECTED_RING_STROKES = [
-  { part: "halo", color: palette.semantic.mark_halo, widthPx: 7 },
-  { part: "edge", color: palette.semantic.mark_stroke, widthPx: 5.5 },
-  { part: "line", color: palette.semantic.inspected, widthPx: 3 },
-] as const;
-/** 地点・点の小窓が指す印（丸と、それを囲む輪）の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
-export const INSPECTED_POINT_EXTENT_PX = INSPECTED_RING_RADIUS_PX + INSPECTED_RING_STROKES[0].widthPx;
 
 export type RoadLineState = {
   /** 道の線の層。**画面の設定が届くまでは空**。 */
@@ -133,10 +50,6 @@ export type RoadLineState = {
   readonly avoidance: AvoidanceChoice;
   /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かない（避け方の色の線だけを描く）。 */
   readonly byAvoidance: boolean;
-  /** 避け方を塗る行があるか（`avoidance`の`shown`の行が1つでもある）。ある間は、その行の道を避け方の色で塗る。 */
-  readonly avoidanceShown: boolean;
-  /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（経度, 緯度）。開いていなければ null。 */
-  readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は避け方の段の線を
    * 地図のライブラリの既定の太さで描く。 */
   readonly basemapRoadWidth: BasemapRoadWidth | null;
@@ -242,81 +155,9 @@ function offsetsFor(visibleCount: number): readonly number[] {
 }
 
 export const roadLineGroup = declareGroup<RoadLineState>((state) => {
-  const inspectedSource: SceneSourceEntry = {
-    id: ROAD_INSPECTED_SOURCE_ID,
-    spec: { type: "geojson" },
-    data: {
-      type: "FeatureCollection",
-      features:
-        state.inspectedShape === null
-          ? []
-          : [
-              {
-                type: "Feature",
-                properties: {},
-                geometry:
-                  state.inspectedShape.length === 1
-                    ? { type: "Point", coordinates: state.inspectedShape[0] }
-                    : { type: "LineString", coordinates: state.inspectedShape },
-              },
-            ],
-    },
-  };
-  const inspected: SceneLayerEntry = {
-    role: "inspected",
-    tier: "observedLine",
-    source: ROAD_INSPECTED_SOURCE_ID,
-    type: "line",
-    paint: { "line-color": palette.semantic.inspected, "line-width": ROAD.inspectedWidthPx, "line-opacity": 1 },
-    filter: ["==", ["geometry-type"], "LineString"],
-    visible: state.inspectedShape !== null,
-  };
-  // 地点・点の小窓が指す所。選んだ道と同じ色の丸に白い縁を付け、その外に暗い細線を引く（白い縁だけでは淡い地図の地に溶ける）。
-  // MapLibre の丸の縁は1本なので、暗い細線は一回り大きい丸を下に敷いて描く。
-  const inspectedPointHalo: SceneLayerEntry = {
-    role: "inspectedPointHalo",
-    tier: "observedLine",
-    source: ROAD_INSPECTED_SOURCE_ID,
-    type: "circle",
-    paint: {
-      "circle-color": palette.semantic.mark_halo,
-      "circle-radius": INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX + INSPECTED_POINT_HALO_PX,
-    },
-    filter: ["==", ["geometry-type"], "Point"],
-    visible: state.inspectedShape !== null,
-  };
-  const inspectedPoint: SceneLayerEntry = {
-    role: "inspectedPoint",
-    tier: "observedLine",
-    source: ROAD_INSPECTED_SOURCE_ID,
-    type: "circle",
-    paint: {
-      "circle-color": palette.semantic.inspected,
-      "circle-radius": INSPECTED_POINT_RADIUS_PX,
-      "circle-stroke-color": palette.semantic.mark_stroke,
-      "circle-stroke-width": INSPECTED_POINT_STROKE_PX,
-    },
-    filter: ["==", ["geometry-type"], "Point"],
-    visible: state.inspectedShape !== null,
-  };
-  // 押した所の丸は地点の印の下に隠れるので、印の外を輪で囲んで、印が密な所でもどの印の小窓かを見せる。
-  const inspectedRing: SceneLayerEntry[] = INSPECTED_RING_STROKES.map(({ part, color, widthPx }) => ({
-    role: `inspectedRing-${part}`,
-    tier: "observedLine",
-    source: ROAD_INSPECTED_SOURCE_ID,
-    type: "circle",
-    paint: {
-      "circle-opacity": 0,
-      "circle-radius": INSPECTED_RING_RADIUS_PX,
-      "circle-stroke-color": color,
-      "circle-stroke-width": widthPx,
-    },
-    filter: ["==", ["geometry-type"], "Point"],
-    visible: state.inspectedShape !== null,
-  }));
   const tiles = state.tiles;
 
-  const sources: readonly SceneSourceEntry[] = [inspectedSource, roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
+  const sources: readonly SceneSourceEntry[] = [roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
 
   // 区分の色で描く層。道路の色を避け方ごとにしている間は無い。
   const shown = state.byAvoidance ? [] : state.layers.filter((layer) => state.visible[layer.id] === true);
@@ -364,9 +205,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ];
   });
 
-  // 道の区分ごとの避け方。道ごとの組んだ段の色で不透明に塗る。太さは背景の地図がその道を描く太さに、横に分けて並べた道の線の層を
-  // 覆う幅を足す。
-  const tracksSpread = 2 * Math.max(0, ...offsets.map(Math.abs));
+  // 道の区分ごとの避け方。道ごとの組んだ段の色で、背景の地図がその道を描く太さで不透明に塗る。塗る行と塗る段がある間だけ出す。
   const shownRows = state.avoidance.rows.filter((row) => row.shown);
   const avoidanceLevel = avoidanceLevelExpression(state.avoidance);
   const width = state.basemapRoadWidth;
@@ -384,7 +223,7 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
               ...state.avoidance.levels.flatMap(({ key, color }) => [key, color]),
               palette.semantic.hidden,
             ],
-      ...(width === null ? {} : { "line-width": width((widthPx) => widthPx + tracksSpread) }),
+      ...(width === null ? {} : { "line-width": width() }),
       "line-opacity": 1,
     },
     filter: [
@@ -395,10 +234,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
         state.avoidance.levels.flatMap(({ key, shown }) => (shown ? [key] : [])),
       ),
     ] as unknown as FilterSpecification,
-    visible: state.avoidanceShown,
+    visible: shownRows.length > 0 && state.avoidance.levels.some((level) => level.shown),
   });
-
-  layers.push(inspected, inspectedPointHalo, inspectedPoint, ...inspectedRing);
 
   return { sources, layers };
 });

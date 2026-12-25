@@ -8,7 +8,7 @@ import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import type { LevelPaint } from "@/lib/roadAvoidance";
 
 import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
-import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadLines";
+import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadTiles";
 
 export const FOOTPATH = mapDisplay.footpath;
 
