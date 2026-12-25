@@ -273,12 +273,20 @@ for (const [layout, viewport] of [
     expect(onTop).toBe(true);
     const reason = await notice.getByText(LONG_NO_CANDIDATES_REASON).evaluate((el) => {
       const box = el.getBoundingClientRect();
+      // 文は行ごとの箱に分かれ、行の間の余白は文に当たらないので、字のある箱（幅0の改行の位置を除く）ごとの中央で重なりを見る。
+      const lines = [...el.getClientRects()].filter((line) => line.width > 0);
       return {
         withinWidth: box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
         withinHeight: box.top >= 0 && box.bottom <= window.innerHeight,
+        onTop:
+          lines.length > 0 &&
+          lines.every((line) => {
+            const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+            return hit !== null && el.contains(hit);
+          }),
       };
     });
-    expect(reason).toEqual({ withinWidth: true, withinHeight: true });
+    expect(reason).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
     // 窓が開いている間は後ろの当たり判定が切られ（`pointer-events: none`）、重ならない所の小窓は当たり判定では見えないので、
     // 描く順で比べる。body の直下へ出た層どうしは、計算後の`z-index`、同じなら並びの後ろが前に描かれる。
     const drawOrder = (el: Element) => {
