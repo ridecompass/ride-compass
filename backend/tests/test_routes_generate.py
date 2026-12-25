@@ -463,7 +463,7 @@ async def test_a_poll_that_may_wait_returns_when_the_job_finishes_or_at_the_limi
 
 
 async def test_a_failed_job_says_so_without_leaking_its_internals(client, world, caplog):
-    """例外の中身（接続先・SQL）はログだけに残す。失敗しても同時実行の枠は返る（上限より多く続けて投げても受け付ける）。"""
+    """例外の中身（接続先・SQL）は利用者へ返さず、ログには種類と呼び出しの段を残す。失敗しても同時実行の枠は返る（上限より多く続けて投げても受け付ける）。"""
     await world.serve(None)
 
     statuses = [await _generate(client) for _ in range(settings.generate_max_concurrent + 1)]
