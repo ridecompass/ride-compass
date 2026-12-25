@@ -43,14 +43,14 @@ def road_network(
     segments: Mapping[tuple[int, int], tuple[int, int]],
     *, oneway: Sequence[tuple[int, int]] = (), backward: Sequence[tuple[int, int]] = (), elevation_of: Mapping[tuple[int, int], tuple[float, float]] | None = None,
     numeric: Mapping[str, NumericMaterial] | None = None, categorical: Mapping[str, CategoricalMaterial] | None = None,
-    signal_nodes: Sequence[int] = (), revision: int = 1,
+    signal_nodes: Sequence[int] = (), stop_kinds_of: Mapping[int, int] | None = None, revision: int = 1,
     regulations: NetworkRegulations | None = None, references: ReferenceRegulations | None = None,
 ) -> RoadNetwork:
     """`coordinates`はノード（osm_node_id → (緯度, 経度)）、`segments`は区間（(道, 区間番号) → (始点, 終点)のノード）。
 
     `oneway`の区間は始点→終点の向きだけを、`backward`の区間は終点→始点の向きだけを持つ。`elevation_of`（区間 → (始点, 終点)の標高m）の区間だけ標高を持ち、
     ほかは標高も勾配の値も無い。`numeric`・`categorical`は材料のid → 行ごとの値。集まる道の本数は、区間の端として
-    現れる回数。
+    現れる回数。`stop_kinds_of`（ノード → 中にある停止要因の場所の種別の組）に無いノードは、どの場所の中にも無い。
     `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。`regulations`を渡すと、規制の種類ごとの材料の列を、
     当たった規制の時刻で変わらない値で持つ。`references`は区間と曲がる所に当たった警察の台帳の写しの規制（省くとどの区間にも当たらない）。"""
     node_ids = np.array(sorted({osm for pair in segments.values() for osm in pair}), dtype=np.int64)
@@ -95,6 +95,7 @@ def road_network(
         "node_osm_id": node_ids, "node_lat_e7": to_coordinate_units(lat), "node_lon_e7": to_coordinate_units(lon),
         # 信号の頂点は、それぞれ別の信号の交差点に入る。
         "node_signal_place": np.where(np.isin(node_ids, list(signal_nodes)), np.arange(len(node_ids)), -1).astype(np.int32),
+        "node_stop_kinds": np.array([(stop_kinds_of or {}).get(int(osm), 0) for osm in node_ids], dtype=np.uint8),
         "node_branch_count": np.bincount(
             [row_of[osm] for pair in segments.values() for osm in pair], minlength=len(node_ids)).astype(np.int16),
         "edge_way_id": rows.way, "edge_segment": rows.segment, "edge_forward": rows.forward, "edge_from": tail,

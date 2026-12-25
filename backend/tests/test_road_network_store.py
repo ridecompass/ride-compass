@@ -40,7 +40,7 @@ from app.domain.traffic_regulation import RegulationKind
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
 from app.domain.road_network import RoadNetwork, edge_shape
-from app.domain.traffic import highway_rank
+from app.domain.traffic import SIGNAL_COUNT_KIND, highway_rank, stop_kind_bit
 from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
@@ -277,6 +277,7 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert network.node_lon_e7.tolist() == [_units(_NODES[n][0]) for n in sorted(_NODES)]
         assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in sorted(_NODES)]
         assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in sorted(_NODES)]
+        assert network.node_stop_kinds.tolist() == [stop_kind_bit(SIGNAL_COUNT_KIND) if n == _SIGNAL_NODE else 0 for n in sorted(_NODES)]
 
         # 区間ごとに走れる向きだけ。取り込まれていないノード9を端に持つ道400・600の区間も入る。
         osm = network.node_osm_id

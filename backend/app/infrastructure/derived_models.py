@@ -450,6 +450,19 @@ class SignalPlaceNodeRow(Base):
         Integer, ForeignKey("signal_places.place_id", ondelete="CASCADE"), nullable=False)
 
 
+class StopPlaceNodeRow(Base):
+    """停止要因の場所の中にある頂点と、その場所の数える種別（`domain/traffic.py: POI_COUNT_KINDS`のキー）。頂点と種別の組ごとに1行。
+
+    区間の停止要因の数（`edge_counts`）を決めたのと同じ場所の内側を持つ。
+    """
+
+    __tablename__ = "stop_place_nodes"
+    __table_args__ = (_vocabulary_check("stop_place_nodes", "count_kind", frozenset(POI_COUNT_KINDS)), {"info": DERIVED})
+
+    osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    count_kind: Mapped[str] = mapped_column(String, primary_key=True)
+
+
 class AddressAreaRow(Base):
     """住所の区画1つ（都道府県・市区町村・区・大字/町・丁目/字）。アドレス・ベース・レジストリから作る
     （`batch/derive_addresses.py`）。表示の名前（全名・辺り）は持たず、`parent_id`をたどって組み立てる。"""

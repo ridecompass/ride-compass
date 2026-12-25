@@ -137,7 +137,7 @@ STAGES: tuple[DeriveStage, ...] = (
                 ("node_kinds", "signal_places", "signal_place_nodes"),
                 {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
-                ("topology", "nodes"), ("edge_counts",),
+                ("topology", "nodes"), ("edge_counts", "stop_place_nodes"),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     # 標高の段は、道から区間が橋かトンネルかと階段かだけを読み、標高は置き場の標高タイルと道路中心線（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。

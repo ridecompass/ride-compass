@@ -186,7 +186,7 @@ def build_road_network(
     """`columns`に書いた道の事実から、導く列を同じ`columns`へ書き、道を地図の場所の順に並べ替えて`ordered`へ写した
     `RoadNetwork`を組む。
 
-    書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_branch_count`）、区間（`edge_way_id`から
+    書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_stop_kinds`・`node_branch_count`）、区間（`edge_way_id`から
     `edge_shape_points`までの道の事実と、端のそばの向き。形から決まらない向きはNaN）、形の点、材料（`numeric_values`・
     `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、規制の欄（台帳の写しの規制の当たりも。その文は
     `reference_notes`）。区間の行は道・区間の番号順で、形と断面の
