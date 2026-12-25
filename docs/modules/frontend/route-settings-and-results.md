@@ -43,7 +43,10 @@
 | `hooks/useSharedCatalog.ts` | 画面の総合が読む一覧（画面の設定・費用の軸の一覧）の取得の共通の形: 読み手の間で1つの取得を共有し、マウントのたびに取り直し、届いた応答を後の失敗で巻き戻さない（`hooks/useSharedCatalog.ts: useSharedCatalog`）。まだ届いていないときだけ取り直す再試行（`hooks/useSharedCatalog.ts: retrySharedCatalogFetch`） |
 | `services/costAxisCatalogApi.ts` | 上記フックが叩くbackend APIの薄いラッパー |
 | `features/route/RouteSettingsPanel/HardFilterPanel.tsx` | 詳細設定の道路のまとまり。地図の道のレイヤの凡例の行ごとの避け方を1つの並びに出し、自転車が通れない道の行は「通らない」に固定して鍵を付ける（下記「除外」）。選べる行の鍵・名前・既定の段と行をまとめる節・節の中の小見出し（行の`group`。続く同じ小見出しの行を1つの小見出しの下に並べる。`lib/groupRuns.ts`）は画面の設定の`road_classes.avoidance`が、選べない行（自転車が通れない道）も同じ一覧に`selectable`が偽の行として載り、名前をフロントに持たない——キーと名前を別々に持つと、足した行に名前が無く内部名が出る。画面の設定が届くまでは選べる行を出さない。並びの上に「避け方の色で表示」（押している間、避け方を地図の道の色で表示する切り替え）を置く |
-| `features/route/RouteSettingsPanel/DetailsPicker.tsx` | スマホの詳細設定の中身。負荷と道路のタブで、負荷は積んだ分銅の列、道路は避け方の色を付けた道の名前を見渡しながら変える（下記「スマホの条件の顔」） |
+| `features/route/RouteSettingsPanel/DetailsPicker.tsx` | スマホの詳細設定のタブの列と中身の枠。負荷と道路のタブを同じ升目に重ね、選んだプリセットから変えた項目のあるタブに点を付ける（下記「スマホの条件の顔」） |
+| `features/route/RouteSettingsPanel/BurdenStacks.tsx` | スマホの詳細設定の負荷のタブ: 負荷ごとに分銅を積んだ列 |
+| `features/route/RouteSettingsPanel/RoadTable.tsx` | スマホの詳細設定の道路のタブ: 避け方の色を付けた道の名前を見出しごとに並べ、押すと避け方の一覧を開く |
+| `features/route/RouteSettingsPanel/useBurdens.ts` | 詳細設定の負荷の項目（総合と費用の軸ごと）: 名前・説明・段の表と、好みから段を読む・段を好みへ入れる。PC の負荷の行とスマホの分銅の列が同じものを読む |
 | `lib/roadAvoidance.ts` | 画面に出す行の段を決める（`lib/roadAvoidance.ts: avoidanceLevelOf`。地図の道路の層の凡例と、地図の道へ塗る避け方も同じ決め方で読む。選んでいなければ既定の段）。要求には選んだ段をそのまま送り、行の増減はbackendが揃える |
 | `features/route/useSavedPlaces.ts` | 保存した地点の一覧（この端末の`localStorage`）と、保存・削除と、☆の押下で保存するか保存をやめるかの切り替え（`features/route/useSavedPlaces.ts: toggleSaved`） |
 | `features/route/savedPlaces.ts` | 保存した地点の形（探した候補と同じ形）と、同じ名前と同じ位置の置き換え・打った文字での絞り込み。検索で選んだ地点の履歴の入れ方（同じ位置の置き換えと件数の上限）・消し方・出す件（保存した地点と同じ位置を除く） |
