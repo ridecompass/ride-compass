@@ -16,7 +16,7 @@ import { roadClass, roadMapLayer } from "@/testing/clientConfig";
 import type { RoadMapLayerView } from "@/types/route";
 
 import { regulationGroup } from "./groups/regulationLayers";
-import { roadTilesFrom } from "./groups/roadLines";
+import { roadTilesFrom } from "./groups/roadTiles";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { REGULATION, REGULATION_LAYERS, REGULATION_REST_KEY } from "@/lib/mapDisplay/regulationLayers";
 import { initiallyHiddenLegendKeys, pointLegendAxes, regulationLegendAxes, roadLegendAxes } from "./legends";

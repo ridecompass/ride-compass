@@ -1,10 +1,8 @@
 // @vitest-environment node
 /** 道の線の層と道の区分ごとの避け方の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
  * データなしの破線・避け方の色・凡例で隠した行）。どの行を塗るか（出している層と凡例のチェック）は、塗る行の絞り込みをここで、道路の色の切り替えの操作を `app/page.test.tsx` で見る。
- * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。
- * 道の区間の線のタイルの宣言（生成物の`road_layers`）から、層ごとの配信先と地図のソースを作ること。差し替えるのはタイルのオリジンの
- * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）だけ。 */
-import { describe, expect, it, vi } from "vitest";
+ * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。 */
+import { describe, expect, it } from "vitest";
 
 import { LEGEND_NO_DATA_KEY } from "@/lib/mapDisplay/mapColorLegend";
 import { ROAD_OTHER_KEY } from "@/lib/mapDisplay/roadTracks";
@@ -14,13 +12,9 @@ import { avoidanceChoiceOf, type AvoidanceChoice } from "@/lib/roadAvoidance";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
-import regionTileConfig from "@/types/generated/region-tile-config.json";
 import roadAvoidanceExpectations from "@/types/generated/road-avoidance-expectations.json";
-import { ROAD_TILE_MAX_ZOOM } from "@/features/map/regionApi";
 
-vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example" }));
-
-import { ROAD_AVOIDANCE_ROLE, roadLineGroup, roadTilesFrom, shownRoadTracksOf, type RoadLineState } from "./roadLines";
+import { ROAD_AVOIDANCE_ROLE, roadLineGroup, shownRoadTracksOf, type RoadLineState } from "./roadLines";
 
 const LAYER = roadMapLayer("surface", { has_no_data: true, classes: [roadClass("paved", { color: "#123456" })] });
 
@@ -32,8 +26,6 @@ function build(state: Partial<RoadLineState>) {
     hiddenKeys: {},
     avoidance: { levels: [], rows: [] },
     byAvoidance: false,
-    avoidanceShown: false,
-    inspectedShape: null,
     basemapRoadWidth: null,
     ...state,
   });
@@ -119,11 +111,10 @@ describe("道の区分ごとの避け方の段", () => {
   ];
 
   /** 道ごとに段の線が塗る色（描かない道は null）。線を出していなければ null。 */
-  function paintedColors(choice: AvoidanceChoice, shown = true) {
+  function paintedColors(choice: AvoidanceChoice) {
     const built = build({
       layers: [LAYER, roadMapLayer("highway")],
       avoidance: choice,
-      avoidanceShown: shown,
       basemapRoadWidth: () => ["literal", 1],
     });
     const layer = built.layers.find((candidate) => candidate.role === ROAD_AVOIDANCE_ROLE);
@@ -154,12 +145,12 @@ describe("道の区分ごとの避け方の段", () => {
       ]);
     }
     expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(unset);
-    expect(paintedColors({ levels: [], rows: [] })).toEqual([null, null, null, null, null, null]);
+    expect(paintedColors({ levels: [], rows: [] })).toBeNull();
     // 塗る行に当たる道だけを塗り、色は塗らない行も組んだ段（砂利だけなら、土と幹線だけの道は描かず、砂利と幹線の道は通るの灰）。
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", (row) => row.key === "surface.gravel"))).toEqual(
       [colorOf("prefer"), unset, null, colorOf("exclude"), null, colorOf("exclude")],
     );
-    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN), false)).toBeNull();
+    expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", () => false))).toBeNull();
   });
 
   it("段のチェックは組んだ段で絞る: 行の段と組んだ段が違う道（砂利を好み幹線をなるべく避けて通る）は、組んだ段を隠すと消え、行の段を隠しても残る", () => {
@@ -211,7 +202,6 @@ describe("backend が出す段の組み方の表", () => {
     const layer = build({
       layers: Object.keys(row.road).map((section) => roadMapLayer(section)),
       avoidance: choice,
-      avoidanceShown: true,
       basemapRoadWidth: () => ["literal", 1],
     }).layers.find((candidate) => candidate.role === ROAD_AVOIDANCE_ROLE)!;
     expect(matchesFilter(layer.filter, row.road)).toBe(true);
@@ -281,33 +271,5 @@ describe("2つ以上の区分に当たる道", () => {
       "gravel",
       "paved",
     ]);
-  });
-});
-
-describe("道の区間の線のタイルの宣言から作る配信先", () => {
-  // 名簿へ層を足しても、frontend を変えずにその層の配信先とソースが出来る。
-  const declarations = {
-    ...regionTileConfig.road_layers,
-    trial: { source_layer: "trial_lines", min_zoom: 9, timed: false, attribution: "試しの出典" },
-    trial_timed: { source_layer: "trial_timed_lines", min_zoom: 11, timed: true, attribution: null },
-  };
-
-  it("層ごとに、名前の配信のURL・source-layer・ズーム・出典を持ち、路面タイルのコマの印は時刻で変わる層にだけ付ける", () => {
-    const tiles = roadTilesFrom(declarations, "7-abc");
-
-    expect(Object.keys(tiles)).toEqual(Object.keys(declarations));
-    expect(tiles.trial).toEqual({
-      urls: ["https://tiles.example/api/region/road-tiles/trial/{z}/{x}/{y}.pbf"],
-      sourceLayer: "trial_lines",
-      minZoom: 9,
-      maxZoom: ROAD_TILE_MAX_ZOOM,
-      attribution: "試しの出典",
-    });
-    expect(tiles.trial_timed).toEqual({
-      urls: ["https://tiles.example/api/region/road-tiles/trial_timed/{z}/{x}/{y}.pbf?frame=7-abc"],
-      sourceLayer: "trial_timed_lines",
-      minZoom: 11,
-      maxZoom: ROAD_TILE_MAX_ZOOM,
-    });
   });
 });

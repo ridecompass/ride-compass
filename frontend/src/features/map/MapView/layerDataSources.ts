@@ -1,7 +1,7 @@
 import { isLensLayer, type MapLayerDataSource, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
 import { AREA_SOURCE_ID } from "@/features/map/scene/groups/areaRasters";
-import { roadTileSources } from "@/features/map/scene/groups/roadLines";
+import { roadTileSources } from "@/features/map/scene/groups/roadTiles";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 import { LENS_SOURCE_LAYER, lensSourceId } from "@/features/map/scene/groups/axisLines";
 import type { LayerDataSourceEntry } from "@/features/map/MapView/useLayerDataStatus";

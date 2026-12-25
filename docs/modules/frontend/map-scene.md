@@ -156,7 +156,7 @@ MapLibreがタイルのズームとその1つ上でだけ求めて間を結ぶ�
 **暗黙の前提**: 宣言から辿れない描画は作り直されず、そのレイヤーは押した人の地図から
 消えたまま戻らない（次にそのpropが変わるまで復旧しない）。**対象はsource/layerの追加に
 限らず、filter・visibilityで持つ表示状態も同じ**——たとえば詳細を見ている
-道の強調（`scene/groups/roadLines.ts: inspected`）はレイヤーのfilterとvisibilityだけで表され、ポップアップは
+道の強調（`scene/groups/inspected.ts: inspectedGroup`）はレイヤーのfilterとvisibilityだけで表され、ポップアップは
 開いたままなので、復元しないと「どの線の話か」だけが失われる。そのため
 詳細を見ている道（コンポーネントのstate由来）も宣言の入力に含める。**再描画で失われる
 副作用を持つもの**（source/layerの追加・filter・visibilityの設定）は、

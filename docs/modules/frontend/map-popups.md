@@ -14,7 +14,7 @@
 | `features/map/MapView/mapTapHits.ts` | 地図を押したときの意味ごとに開ける対象と、押した所に重なった地物から開く1つを選ぶ判断 |
 | `features/map/MapView/useMapPopups.ts` | 地図の小窓（地点・点・道・区間）の状態と開閉。**小窓はいつも1つ**で、地点と点と道は押して開き、区間は選んでいる区間から導く（押して開いた中身が無ければ区間の中身。区間の選びが変わると、その区間に属さない中身を閉じる）。選択の持ち主が変わると押して開いた中身を閉じ、閉じる（×・何も無い所を押す）と区間の選びも外す |
 | `features/map/MapView/useMapPopupMount.tsx` | 小窓を地図へ載せて置くこと。MapLibreのPopupを1つ器にしてportalで描き、点の小窓は指す地点と間の幅だけで、区間と道の小窓は線と番号の印に重ならない点と向きで置く（決まりは下記「地図を押したときと地図の小窓」）。上の帯をつまんでずらすことと、見えている所の内側へ押し込めること |
-| `features/map/MapView/usePopupMapMarks.tsx` | 規制のタブを見せている区間・道の番号の印（交差点の規制。`MapView`が小窓の状態と規制の並び`lib/regulationRows.ts: regulationRows`から出す）を地図に置くこと。番号の丸は地図を回しても正立し、入る向き・出る向きのある印は向きの形を地図に合わせて回す |
+| `features/map/MapView/usePopupMapMarks.tsx` | 規制のタブを見せている区間・道の番号の印（交差点の規制）を、規制の並び`lib/regulationRows.ts: regulationRows`から出し（`MapView`が小窓の状態から、規制のタブを見せている間だけ渡す）、地図に置くこと。番号の丸は地図を回しても正立し、入る向き・出る向きのある印は向きの形を地図に合わせて回す |
 | `features/map/MapView/MapPopupContent.tsx` | 小窓の中身（地点・点・道・区間）と、地点・点の小窓に置く「出発」「経由」「目的」「保存」のボタン（区間の小窓は置ける間だけ） |
 | `features/map/MapView/popupPlacement.ts` | 小窓を見えている所の内側へ押し込めたときの左上（画面のpx）。見えている所が無い地図（描く前・隠れている間）では動かさない。線（区間）に重ならない小窓の付け方（線の一番下の点の下か、一番上の点の上）も持つ |
 | `components/MapPopup/MapPopupParts.tsx` | 地図の小窓（点・道・区間）を組む部品。どの小窓も「上の帯」（`components/MapPopup/MapPopupParts.tsx: PopupHeader`）と塊——区間の小窓へ戻る「区間」（`components/MapPopup/MapPopupParts.tsx: BackToSegmentButton`）等——だけで組む。小窓ごとに別の組み方をすると、同じ値が小窓によって違う形に見える。上の帯は右端に器の渡す操作（`components/MapPopup/MapPopupParts.tsx: PopupHeaderAction`。区間の小窓の寄せる操作）を置き、×の幅だけ空ける——×はMapLibreが本文の器の右上に置き、どの中身でも押せる範囲の下限（24px四方）以上の押す所を持つ（`app/globals.css`） |
