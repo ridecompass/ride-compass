@@ -12,7 +12,7 @@
     "cancel": "キャンセル",
     "retry": "再試行",
     "infoOf": "{name}の説明",
-    "appDescription": "ロードバイク向け周回ルート生成アプリ[プロトタイプ]",
+    "appDescription": "ロードバイク向け周回ルート生成アプリ（プロトタイプ）",
     "pageTitle": "{page} | {appName}",
     "backToApp": "{appName} へ戻る",
     "minuteUnit": "分",
@@ -35,20 +35,20 @@
     "api": {
       "getFailure": "{label}の取得に失敗しました",
       "getParseFailure": "{label}の解析に失敗しました",
-      "transportFailure": "{message}[通信エラー]",
-      "httpFailure": "{message}[HTTP {status}]",
+      "transportFailure": "{message}（通信エラー）",
+      "httpFailure": "{message}（HTTP {status}）",
       "version": "フロントエンドのバージョン",
       "placeLink": "外の地図のリンク"
     },
     "stored": {
-      "readFailed": "端末に保存した{label}を読めませんでした[{reason}]",
-      "writeFailed": "端末に保存した{label}を保存できませんでした[{reason}]",
+      "readFailed": "端末に保存した{label}を読めませんでした（{reason}）",
+      "writeFailed": "端末に保存した{label}を保存できませんでした（{reason}）",
       "firstVisitIntroClosed": "初回の案内を閉じたか",
       "debugConsoleShown": "デバッグログの表示",
       "rideMetrics": "走行の計測の記録",
       "rideTrack": "走行ログ"
     },
-    "copyFailed": "クリップボードへコピーできませんでした[httpsまたはlocalhostでのみ利用できます]: {reason}",
+    "copyFailed": "クリップボードへコピーできませんでした（{reason}）。コピーは、httpsまたはlocalhostで開いたときだけ使えます。",
     "costAxisCatalog": {
       "label": "負荷の種類の一覧",
       "effect": "負荷の種類ごとの割合を変えられません。",
@@ -76,7 +76,7 @@
       "below": "{value}{unit}未満",
       "above": "{value}{unit}以上",
       "between": "{lower}〜{upper}{unit}",
-      "labelled": "{label}[{range}]"
+      "labelled": "{label}（{range}）"
     },
     "windFrom": "{direction}の風: ",
     "googleSignInLoadFailed": "Google のログインを読み込めませんでした",
@@ -127,7 +127,7 @@
       "close": "案内を閉じる",
       "closeUsage": "案内を閉じます。",
       "lead": "ロードバイクで走りやすいルートを作ります。",
-      "placeOrigin": "出発地を決める[はじめは現在地。つかんで動かせます]",
+      "placeOrigin": "出発地を決める（はじめは現在地）。旗をつかむと動かせます",
       "generate": "距離を決めて「{generate}」",
       "help": "分からない所は<menu></menu>の「{usageGuide}」",
       "menu": "メニュー",
@@ -150,9 +150,9 @@
       "redrawMap": "地図を描き直す",
       "redrawMapUsage": "地図の表示が欠けたときに、地図だけを描き直します。作ったルートは消えません。",
       "rideMetrics": "{copied, select, true {走行中の動作ログをコピーしました} other {走行中の動作ログをコピー}}",
-      "rideMetricsUsage": "直近の走行中の動作ログ[電池・位置・地図の描き直しの回数などを1分ごとに集計したもの]を、クリップボードにコピーします。",
+      "rideMetricsUsage": "直近の走行中の動作ログを、クリップボードにコピーします。電池・位置・地図の描き直しの回数などを、1分ごとに集計したものです。",
       "versionLoading": "バージョンを読み込み中…",
-      "localVersion": "手元で動いているバージョンです[本番のバージョンではありません]。",
+      "localVersion": "手元で動いているバージョンです。本番のバージョンではありません。",
       "version": "バージョン"
     },
     "debugConsole": {
@@ -168,8 +168,8 @@
       "copyUsage": "絞り込んで出ている行を、文字としてコピーします。",
       "clear": "クリア",
       "clearUsage": "これまでのログをすべて消します。",
-      "waiting": "イベント待機中...[地図を操作するかAPIを呼び出してください]",
-      "noMatch": "条件に一致するログがありません[フィルタを「{all}」に戻すと{total}件表示されます]"
+      "waiting": "イベントを待っています。地図を操作するか、APIを呼び出してください。",
+      "noMatch": "条件に一致するログがありません。フィルタを「{all}」に戻すと{total}件表示されます。"
     }
   },
   "route": {
@@ -293,7 +293,7 @@
       "showOrigin": "元のルートを表示",
       "showOriginUsage": "元にしたルートへ切り替えます。",
       "origin": "元: {name} {distance}",
-      "unknownStretches": "[変えた区間を特定できません]",
+      "unknownStretches": "変えた区間は特定できません",
       "changedStretches": "から{count}区間を変更",
       "stretchRange": "{start}〜{end}km"
     },
@@ -391,7 +391,7 @@
     },
     "points": {
       "mapPlaced": "地図で指定した地点",
-      "currentIn": "現在地[{area}]",
+      "currentIn": "現在地（{area}）",
       "notLocated": "現在地を取得できていません",
       "unset": "未設定",
       "newWaypoint": "新しい経由地",
@@ -448,7 +448,7 @@
       "saveCandidateUsage": "この地点をこの端末に保存します。保存した地点は、地点の検索を開くと出ます。"
     },
     "routeForm": {
-      "tolerance": "[±{percent}%]",
+      "tolerance": "（±{percent}%）",
       "shape": "ルートの種類",
       "shapeUsage": "周回は出発地へ戻るルートを、目的地は目的地へ向かうルートを作ります。",
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
@@ -483,7 +483,7 @@
       "resetUsage": "道路の種類ごとの避け方を、すべて標準に戻します。",
       "changed": "標準から{count}件変更",
       "scale": "{label}の避け方",
-      "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通ります[遠回りでも選びやすくなります]。} other {}}\n・右ほど避けます[遠回りが小さければ別の道を通ります]。\n・右端は経路から完全に外します。"
+      "scaleUsage": "この行に当たる道の{wording}を、目盛りの点を押して選びます。\n・長い目盛りは指定なしです。{prefers, select, true {\n・左ほど好んで通り、遠回りでも選びやすくなります。} other {}}\n・右ほど避け、遠回りが小さければ別の道を通ります。\n・右端は経路から完全に外します。"
     },
     "profilePicker": {
       "caption": "プリセット",
@@ -606,7 +606,7 @@
     "mode": {
       "label": "走行モード",
       "short": "走行",
-      "usage": "押すと走行モードを始め、現在地に地図を合わせ続けます[画面も点けたままにします]。\n・走行中に押すと「{end}」か「{rest}」を選べます。\n・一時停止した後は、地図の下の「{resume}」で再開します。\n・地図を指で動かすと追従が止まり、「{followAgain}」で戻ります。",
+      "usage": "押すと走行モードを始め、現在地に地図を合わせ続けます。その間は、画面も点けたままにします。\n・走行中に押すと「{end}」か「{rest}」を選べます。\n・一時停止した後は、地図の下の「{resume}」で再開します。\n・地図を指で動かすと追従が止まり、「{followAgain}」で戻ります。",
       "choice": "走行モードの操作",
       "resumeUsage": "現在地の取得を再開し、一時停止する前の進み具合から案内を続けます。",
       "rest": "一時停止",
@@ -682,7 +682,7 @@
     "departure": {
       "name": "出発時刻",
       "stepName": "出発時刻の刻み",
-      "usage": "出発する日時を決めます。地図に出す気象と周りの道の負荷[風]の時刻と、ルートの到着予定の時刻に使います。",
+      "usage": "出発する日時を決めます。地図に出す気象、周りの道の風の負荷、ルートの到着予定の時刻に使います。",
       "heading": "出発時刻",
       "input": "出発日時を直接指定",
       "inputUsage": "出発する日時を、日付と時刻で直接入れます。",
@@ -739,14 +739,14 @@
     "weather": {
       "failedLabel": "{mark}: 観測値を取得できていません。押すと詳細を表示",
       "failedMarkUsage": "観測値を取得できていない理由を開きます。",
-      "failedUsage": "現在地の観測値を取得できていません[{error}]。取得は自動で続けており、取得できればここに表示します。",
+      "failedUsage": "現在地の観測値を取得できていません（{error}）。取得は自動で続けており、取得できればここに表示します。",
       "stat": "{term}: ",
       "temperature": "気温",
-      "apparent": "[体感 {value}℃]",
+      "apparent": "（体感 {value}℃）",
       "wind": "風",
       "windValue": "{direction}の風 {speed}m/s",
       "precipitation": "降水量",
-      "precipitationValue": "{value}mm[直近10分間]",
+      "precipitationValue": "{value}mm（直近10分間）",
       "weather": "天気",
       "usage": "ヘッダーの天気を観測した観測所と時刻を開きます。",
       "amedas": "アメダスの観測",
@@ -859,8 +859,8 @@
       "listName": "地図に表示する情報",
       "listUsage": "チェックを入れた情報を地図に重ね、外すと非表示にします。\n・行の右の開閉のアイコンで説明と凡例を開くと、項目ごとに隠せます。\n・絞り込みのアイコンは、一部を隠していることを示します。",
       "buttonShort": "情報",
-      "buttonDescription": "{list}[{count}件を表示中]",
-      "buttonUsage": "地図に重ねる情報[路面・雨雲・補給の店など]と、表示する範囲・地図の色を選ぶ一覧を開きます。数字は現在地図に表示している件数です。",
+      "buttonDescription": "{list}（{count}件を表示中）",
+      "buttonUsage": "路面・雨雲・補給の店など、地図に重ねる情報を選ぶ一覧を開きます。表示する範囲と地図の色も選べます。数字は現在地図に表示している件数です。",
       "groupToggleUsage": "押すと、このグループの中身をたたみ、もう一度押すと開きます。",
       "chooseItems": "項目",
       "chooseItemsWithHidden": "項目（ほかに{count}件）",
@@ -924,8 +924,8 @@
     "lens": {
       "pill": "{name}（タップで変更）",
       "pillWithLabel": "{name}: {label}（タップで変更）",
-      "pillUsage": "地図の道路[ルートを作った後はルートの線]を、選んだ種類の{quantity}で色分けします。\n・横の帯は左ほど小さく、右ほど大きい負荷です。\n・道を押すと、その道の値が出ます。",
-      "listUsage": "地図の道路[ルートを作った後はルートの線]を、押した種類の{quantity}で色分けします。選んでいる行をもう一度押すと外れます。",
+      "pillUsage": "地図の道路を、選んだ種類の{quantity}で色分けします。ルートを作った後は、ルートの線を色分けします。\n・横の帯は左ほど小さく、右ほど大きい負荷です。\n・道を押すと、その道の値が出ます。",
+      "listUsage": "地図の道路を、押した種類の{quantity}で色分けします。ルートを作った後は、ルートの線を色分けします。選んでいる行をもう一度押すと外れます。",
       "rowInfoUsage": "この種類の説明を、行のすぐ下に開きます。",
       "clear": "選択を解除",
       "clearUsage": "選んでいる種類を外します。外すと、ルートを作る前は道路を色分けせず、作った後は{total}で表示します。",

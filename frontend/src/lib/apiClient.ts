@@ -70,7 +70,7 @@ function errorDetail(body: unknown): unknown {
 /**
  * `send`の呼び出しを骨格で包み、成功した応答の本体を返す。失敗は常に日本語の文言の`Error`で投げる。
  *
- * 通信エラーは`messages.failure`へ`[通信エラー]`を添えて包み直し、ブラウザ由来の英語の
+ * 通信エラーは`messages.failure`へ`（通信エラー）`を添えて包み直し、ブラウザ由来の英語の
  * 文言（"Failed to fetch"）は`cause`とdebugLogにだけ残す——呼び出し元の多くは`message`をそのまま
  * 画面へ出す。`x-request-id`は失敗のログに残し、画面へ出す文言には混ぜない。
  */

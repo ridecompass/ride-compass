@@ -140,7 +140,7 @@ export default function OverlayLayerRow({
   ]
     .filter(Boolean)
     .join(translate("common.listSeparator"));
-  const title = notes ? (layer.title ? `${layer.title}[${notes}]` : notes) : layer.title;
+  const title = notes ? (layer.title ? `${layer.title}（${notes}）` : notes) : layer.title;
   return (
     <li className="text-hint flex flex-col">
       <ControlRow

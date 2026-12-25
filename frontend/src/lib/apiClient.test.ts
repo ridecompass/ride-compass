@@ -138,7 +138,7 @@ describe("HTTPの失敗", () => {
 });
 
 describe("応答が届く前の失敗", () => {
-  it("通信の失敗は、呼び出し側の文言に[通信エラー]を添え、ランタイムの英語の文言と失敗の手掛かり（`cause`）は原因と記録にだけ残す", async () => {
+  it("通信の失敗は、呼び出し側の文言に（通信エラー）を添え、ランタイムの英語の文言と失敗の手掛かり（`cause`）は原因と記録にだけ残す", async () => {
     onUrl(URL_A, () => HttpResponse.error());
 
     const error = await rejection(fetchJson(URL_A, OPTIONS));

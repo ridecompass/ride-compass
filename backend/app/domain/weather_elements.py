@@ -121,7 +121,7 @@ _LINEAR_RAINBAND_WINDOW_MINUTES = 3 * 60
 
 #: 大雨キキクルの説明が名前で引く、統合する元の要素の名前。
 _INUNDATION_LABEL = "浸水キキクル"
-_FLOOD_LABEL = "洪水キキクル[河川]"
+_FLOOD_LABEL = "洪水キキクル（河川）"
 
 #: 並びが同じ段（面・線・記号）の中の重なり順になる。災害は面を下に、見落としやすい線（洪水）・
 #: 点（落雷）を上に置き、大雨は土砂・浸水を統合した指標なので個別の2つより下に置く。
@@ -139,8 +139,8 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "線状降水帯予測",
         FrameRule("current", _LINEAR_RAINBAND_WINDOW_MINUTES),
         description=(
-            f"今後{reach_text(_LINEAR_RAINBAND_WINDOW_MINUTES)}以内に大雨のおそれ"
-            f"[矩形の予測領域。現在〜{reach_text(_LINEAR_RAINBAND_WINDOW_MINUTES)}先のみ]"
+            f"今後{reach_text(_LINEAR_RAINBAND_WINDOW_MINUTES)}以内に大雨のおそれがある所。"
+            f"予測の領域を四角で示し、現在から{reach_text(_LINEAR_RAINBAND_WINDOW_MINUTES)}先までだけ出ます。"
         ),
         legend_color=LINEAR_RAINBAND_COLOR,
     ),
@@ -155,8 +155,8 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
             "線状降水帯の雨域",
             _NEAREST,
             description=(
-                "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域"
-                f"[輪郭線。実況〜{forecast_reach('slmcs_unifyfcst')}先のみ]"
+                "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域。"
+                f"輪郭線で示し、実況から{forecast_reach('slmcs_unifyfcst')}先までだけ出ます。"
             ),
             legend_color=LINEAR_RAINBAND_OUTLINE_COLOR,
         )
@@ -187,7 +187,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "土砂災害キキクル",
         FrameRule("current"),
         level_scale="risk_levels",
-        description="大雨による土砂災害[がけ崩れ・土石流など]の危険度の高まりを段階で示す気象庁の情報。",
+        description="がけ崩れ・土石流など、大雨による土砂災害の危険度の高まりを段階で示す気象庁の情報。",
     ),
     WeatherElement(
         "disaster",
@@ -197,7 +197,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         _INUNDATION_LABEL,
         FrameRule("current"),
         level_scale="risk_levels",
-        description="強い雨で、道路や低い土地が水につかる危険度[気象庁]。",
+        description="強い雨で、道路や低い土地が水につかる危険度を示す気象庁の情報。",
     ),
     WeatherElement(
         "disaster",
@@ -207,7 +207,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "雷ナウキャスト",
         _NEAREST,
         level_scale="thunder_activity",
-        description=f"雷の激しさと起こる可能性[気象庁の実況と{forecast_reach('thns')}先の予測]。",
+        description=f"雷の激しさと起こる可能性。気象庁の実況と、{forecast_reach('thns')}先までの予測です。",
     ),
     WeatherElement(
         "disaster",
@@ -217,7 +217,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "竜巻発生確度",
         _NEAREST,
         level_scale="tornado_potential",
-        description=f"竜巻などの突風の起こりやすさ[気象庁の実況と{forecast_reach('trns')}先の予測]。",
+        description=f"竜巻などの突風の起こりやすさ。気象庁の実況と、{forecast_reach('trns')}先までの予測です。",
     ),
     WeatherElement(
         "disaster",
@@ -235,7 +235,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
         "liden",
         "gridMark",
         ("liden",),
-        "落雷[発生地点]",
+        "落雷（発生地点）",
         FrameRule("latestObservation", 20),
         description="気象庁の雷の観測が捉えた、直近の雷の発生地点。",
     ),

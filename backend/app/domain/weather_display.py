@@ -107,11 +107,11 @@ LINEAR_RAINBAND_OUTLINE_CASING_COLOR = "#ffffff"
 #: 赤（警戒・警戒レベル3相当。高齢者等は避難、ほかの人も普段の行動を見合わせ始める）から塗る。タイルの黄は、
 #: 2026-09-07 に東京湾岸で大雨キキクルの黄・赤が出ていた時刻のタイルの画素で`rgb(242,231,0)`だった。
 RISK_LEVEL_COLORS: tuple[RiskLevel, ...] = (
-    RiskLevel(0, "level0", "平常[危険度なし]", "#ffffff", painted=False, tile_color=None, tile_drawn=False),
-    RiskLevel(1, "level1", "注意[黄]", "#f2e700", painted=False, tile_color="#f2e700"),
-    RiskLevel(2, "level2", "警戒[赤]", "#ff2800", painted=True, tile_color=None),
-    RiskLevel(3, "level3", "危険[紫]", "#aa00aa", painted=True, tile_color=None),
-    RiskLevel(4, "level4", "災害切迫[黒]", "#0c000c", painted=True, tile_color=None),
+    RiskLevel(0, "level0", "平常（危険度なし）", "#ffffff", painted=False, tile_color=None, tile_drawn=False),
+    RiskLevel(1, "level1", "注意（黄）", "#f2e700", painted=False, tile_color="#f2e700"),
+    RiskLevel(2, "level2", "警戒（赤）", "#ff2800", painted=True, tile_color=None),
+    RiskLevel(3, "level3", "危険（紫）", "#aa00aa", painted=True, tile_color=None),
+    RiskLevel(4, "level4", "災害切迫（黒）", "#0c000c", painted=True, tile_color=None),
 )
 
 #: 雷の活動度。弱い＝黄→強い＝紫というナウキャスト系の配色慣習に沿う。凡例の色は近似値で、実際のタイル画像の色とは厳密には
@@ -119,10 +119,10 @@ RISK_LEVEL_COLORS: tuple[RiskLevel, ...] = (
 #: タイルの画素で数え、活動度4は気象庁の「雨雲の動き」の画面の凡例（https://www.jma.go.jp/bosai/nowc/images/legend_jp_normal_thns.svg ）
 #: の色（凡例の活動度1は rgb(255,245,0) で、タイルの画素の rgb(250,245,0) と少し違う）。
 THUNDER_ACTIVITY_LEVELS: tuple[LevelColor, ...] = (
-    LevelColor("level1", "活動度1: 雷雲発達の可能性[1時間以内に発雷のおそれ]", "#fde047", painted=False, tile_color="#faf500"),
+    LevelColor("level1", "活動度1: 雷雲発達の可能性（1時間以内に発雷のおそれ）", "#fde047", painted=False, tile_color="#faf500"),
     LevelColor("level2", "活動度2: 雷雲発生、落雷の可能性", "#fb923c", painted=True, tile_color="#ffaa00"),
     LevelColor("level3", "活動度3: 落雷が発生中", "#ef4444", painted=True, tile_color="#ff2800"),
-    LevelColor("level4", "活動度4: 激しい雷[雹に注意]", "#9333ea", painted=True, tile_color="#c800ff"),
+    LevelColor("level4", "活動度4: 激しい雷（雹に注意）", "#9333ea", painted=True, tile_color="#c800ff"),
 )
 
 #: 竜巻発生確度。数字は切迫度ではなく「可能性の程度」の違い（気象庁の注記どおり）。
@@ -131,11 +131,11 @@ THUNDER_ACTIVITY_LEVELS: tuple[LevelColor, ...] = (
 #: 発生確度2（竜巻注意が出る段。頑丈な建物内へ移動するなど身の安全確保を求める）を塗る。
 TORNADO_POTENTIAL_LEVELS: tuple[LevelColor, ...] = (
     LevelColor(
-        "potential1", "発生確度1: 広く注意[見逃しを減らす、的中率1〜7%]", "#faf500", painted=False, tile_color="#faf500"
+        "potential1", "発生確度1: 広く注意（見逃しを減らす、的中率1〜7%）", "#faf500", painted=False, tile_color="#faf500"
     ),
     LevelColor(
         "potential2",
-        "発生確度2: 重点警戒[気象庁「竜巻注意」相当、的中率7〜14%]",
+        "発生確度2: 重点警戒（気象庁「竜巻注意」相当、的中率7〜14%）",
         "#ff2800",
         painted=True,
         tile_color="#ff2800",

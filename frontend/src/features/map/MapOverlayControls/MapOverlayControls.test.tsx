@@ -171,7 +171,7 @@ describe("行の印", () => {
       chip("off", { dataStatus: "error", title: "説明" }),
       chip("normal", { on: true, title: "説明" }),
     ]);
-    expect(rowTitle("on")).toBe(`説明[${LAYER_DATA_STATUS_LABELS.empty}]`);
+    expect(rowTitle("on")).toBe(`説明（${LAYER_DATA_STATUS_LABELS.empty}）`);
     expect(rowTitle("off")).toBe("説明");
     expect(rowTitle("normal")).toBe("説明");
   });

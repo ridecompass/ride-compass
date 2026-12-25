@@ -92,7 +92,7 @@ export function DetailsTabs({
           ref={key === tab ? activeTabRef : undefined}
           value={key}
           usage={t("detailsPicker.tabUsage")}
-          className="relative min-h-6 px-3"
+          className="relative min-h-8 px-4"
         >
           {label}
           {changed > 0 && (
@@ -127,15 +127,16 @@ export default function DetailsPicker({
   mapTheme,
 }: DetailsPickerProps) {
   return (
-    <>
-      <TabsContent value={"burden" satisfies DetailsTab} className="flex flex-col gap-2">
+    // 2つのタブの中身を同じ升目に重ね、板の高さを高いほうにそろえる（切り替えてもタブの位置が動かない）。
+    <div className="grid *:col-start-1 *:row-start-1 *:min-w-0 *:data-[state=inactive]:invisible">
+      <TabsContent forceMount value={"burden" satisfies DetailsTab} className="flex flex-col gap-2">
         <CostCatalogNotice />
         <BurdenStacks
           burdens={useBurdens(costPreference, onCostPreferenceChange)}
           axesUnused={!countsCosts(costPreference)}
         />
       </TabsContent>
-      <TabsContent value={"roads" satisfies DetailsTab} className="pt-0.5">
+      <TabsContent forceMount value={"roads" satisfies DetailsTab} className="pt-0.5">
         <RoadCatalogNotice />
         <RoadTable
           avoidance={avoidance}
@@ -144,7 +145,7 @@ export default function DetailsPicker({
           onLevelChange={(row, level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
         />
       </TabsContent>
-    </>
+    </div>
   );
 }
 
@@ -204,11 +205,15 @@ function useBurdens(costPreference: CostPreference, onChange: (next: CostPrefere
 function BurdenStacks({ burdens, axesUnused }: { burdens: readonly Burden[]; axesUnused: boolean }) {
   const t = useTranslations();
   if (burdens.length === 0) return null;
+  const [totalLevels, axisLevels] = [burdens[0].levels.length, burdens[1]?.levels.length ?? 0];
   return (
-    // 行は上から、総合の列だけが使う空き（知らせを置く）・分銅・名前。
+    // 行は上から、総合の列だけが使う空き（知らせを置く）・分銅・名前。高さが余れば分銅の段を広げ、段の数で配って総合の段とそろえる。
     <div
-      className="text-caption grid overflow-x-auto"
-      style={{ gridTemplateColumns: `repeat(${burdens.length}, minmax(3rem, 1fr))` }}
+      className="text-caption grid flex-1 overflow-x-auto"
+      style={{
+        gridTemplateColumns: `repeat(${burdens.length}, minmax(3rem, 1fr))`,
+        gridTemplateRows: `${totalLevels - axisLevels}fr ${axisLevels}fr auto`,
+      }}
     >
       {burdens.map(({ key, label, shortLabel, description, scaleLabel, levels, value, onChange, changed }, column) => {
         const at = levels.findIndex((level) => level.key === value);
@@ -226,7 +231,7 @@ function BurdenStacks({ burdens, axesUnused }: { burdens: readonly Burden[]; axe
           >
             <ToggleGroup
               variant="bare"
-              className={cn("flex w-full flex-col self-end", isTotal && "row-span-2")}
+              className={cn("flex w-full flex-col", isTotal && "row-span-2")}
               aria-label={changed ? t("route.detailsPicker.changedName", { name: scaleLabel }) : scaleLabel}
               usage={t("route.detailsPicker.weightUsage", { disabled: DISABLED_LABEL })}
               value={value}
@@ -240,7 +245,7 @@ function BurdenStacks({ burdens, axesUnused }: { burdens: readonly Burden[]; axe
                       key={level.key}
                       value={level.key}
                       aria-label={level.label}
-                      className={on ? "text-foreground" : "text-border-strong"}
+                      className={cn("flex-1", on ? "text-foreground" : "text-border-strong")}
                     >
                       {level.off ? <BanIcon size={14} /> : <WeightIcon filled={on} />}
                     </ToggleGroupItem>

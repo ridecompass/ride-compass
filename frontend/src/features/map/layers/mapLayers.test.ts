@@ -43,10 +43,10 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
   });
 
   it("事故の説明は収録年を、連続していれば範囲で言う（年が届くまでは触れない）", () => {
-    expect(layer(withYears([2021, 2019, 2020]), "accident_point").description).toContain("[2019〜2021年]");
-    expect(layer(withYears([2018, 2020]), "accident_point").description).toContain("[2018・2020年]");
-    expect(layer(withYears([2020]), "accident_point").description).toContain("[2020年]");
-    expect(layer(layers, "accident_point").description).not.toContain("[");
+    expect(layer(withYears([2021, 2019, 2020]), "accident_point").description).toContain("（2019〜2021年）");
+    expect(layer(withYears([2018, 2020]), "accident_point").description).toContain("（2018・2020年）");
+    expect(layer(withYears([2020]), "accident_point").description).toContain("（2020年）");
+    expect(layer(layers, "accident_point").description).not.toContain("（");
   });
 
   it("道の線の層は配られた分だけチップになり、知らない中分類はどのグループにも入れず、知らないアイコンの鍵には道路の絵を出す", () => {
