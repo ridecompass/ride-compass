@@ -76,7 +76,7 @@ export type BasemapPoiKinds = { readonly class: readonly string[]; readonly subc
 export const NO_BASEMAP_POI_KINDS: BasemapPoiKinds = { class: [], subclass: [] };
 
 /** 基礎地図の店・施設を描くレイヤーのうち、`kinds`の種類だけを描かないようにする。種類が空なら配信元の絞りへ戻す。
- * 何を隠すかは呼ぶ側が決める（このアプリの点の層が、同じ種類を出している間だけ隠す）。`prepareBasemap`が記録した
+ * 何を隠すかは呼ぶ側が決める。`prepareBasemap`が記録した
  * 配信元の絞りへ足すので、何度当てても絞りを重ねない。基礎地図の絞りは式の形（libertyはそう書いている）を前提にする
  * ——旧い形の絞りと式は1つの`all`に混ぜられない。 */
 export function hideBasemapPois(map: MapLibreMap, kinds: BasemapPoiKinds): void {
@@ -124,7 +124,6 @@ function tagOf(map: MapLibreMap): BasemapTag {
  * - 地上の歩く道の線の直後に、階段を描き直す層を足す（色は地の明るさで`themeBasemap`が替える）
  * - 店・施設を描くレイヤーの配信元の絞りを記録する（隠すのは`hideBasemapPois`）
  * - 面レイヤーの差し込み位置を求めて記録し、基礎地図が道路より後ろに置いている面をその手前へ動かす
- * - 文字に場所を譲る点の差し込み位置を求めて記録する
  * - 描き替えたあとの色の塗りを、明るい地図の色として記録する（見え方を当てるのは`themeBasemap`）
  *
  * 建物を道路より前へ動かすと、基礎地図そのものの見た目も「建物の上に道路」へ変わる。

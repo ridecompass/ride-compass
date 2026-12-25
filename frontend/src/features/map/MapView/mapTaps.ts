@@ -1,7 +1,7 @@
 import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
-import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 import { segmentPath } from "@/lib/routeDistance";
 import { fetchRoadsAt, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
 import type { MapScene } from "@/features/map/scene/mapScene";
@@ -139,7 +139,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     map.on("moveend", () => gestures.handle({ type: "moveend" })),
   ];
 
-  // 長押しは、どの意味の間も、上に点や区間が描かれていても押した所に近い道を開く（どこにでも点が描かれる所で、道を
+  // 長押しは、帯を描く間を除き、上に点や区間が描かれていても押した所に近い道を開く（どこにでも点が描かれる所で、道を
   // 開けなくならないように）。近くに道が無ければ、開いている小窓をそのまま残す。
   function handleLongPress(e: PointedAt) {
     roadAsk += 1;
@@ -157,7 +157,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   }
 
   // その意味が開ける地物を開く。開ける物の無い所を押すと、描く間は帯の選びを外して描く前に開いた小窓を閉じ、ほかは小窓を開いている間は
-  // 閉じるだけにし、開いていなければ地点の意味の間は押した所へ選んでいる地点を置く（道の上を目的地にしたいこともある）。
+  // 閉じるだけにし、開いていなければ開く意味の間は押した所の地点の小窓を開く。
   /** タップですることと、それが開ける地物に当たったか。 */
   function tapAt(e: PointedAt): { hitsTarget: boolean; run: () => void } {
     const features = interactiveFeaturesAt(e.point);

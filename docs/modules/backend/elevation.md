@@ -11,7 +11,7 @@
 |---|---|
 | domain | `elevation_profile.py`（断面から所要時間の点の間と標高・勾配の要約を出す） |
 | infrastructure | `dem_elevation.py`（地点の標高を、置き場の標高タイルのまわりの4画素の双線形補間で、製品の優先の順に引く。値の無い点だけを次の製品で引く。走った地点を引く口も持つ）・`road_centerline.py`（国土地理院の道路中心線の置き場と、道の上の地点が橋・トンネルの上かの読み方）・`binary_copy.py`（表と配列のあいだを二進の`COPY`で運ぶ）・`dem_tile_store.py`（写したタイルの置き場。配信元の本文をそのまま置く） |
-| batch | `source_adapters/gsi_dem_tile.py`（取得だけで、DB へは取り込まない。道の取込の後に、取り込んだ道が通るタイルだけを、プロファイルが挙げた製品ごとに置き場へ写す）・`derive_elevation.py`（派生。区間の断面の点列を間引くSQL`derive_elevation.py: elevation_profile_sql`も持つ）・`source_adapters/gsi_road_tile.py`（取得だけ。橋・トンネルの近くの道路中心線を置き場へ写す）・`road_graph.py`（区間のつながりと、まっすぐ続く先の道）・`structure_gaps.py`（橋・トンネルのまわりの標高を使わず、両側を直線で結ぶ計算）・`road_average.py`（点の標高を道に沿った平均に置き換える計算） |
+| batch | `source_adapters/gsi_tile_fetch.py`（取り込んだ道が通る地理院タイルを選んで取り、置き場へ写す共通の手順。無いタイル［404］は区域の外として置かない）・`source_adapters/gsi_dem_tile.py`（取得だけで、DB へは取り込まない。道の取込の後に、取り込んだ道が通るタイルだけを、プロファイルが挙げた製品ごとに置き場へ写す）・`derive_elevation.py`（派生。区間の断面の点列を間引くSQL`derive_elevation.py: elevation_profile_sql`も持つ）・`source_adapters/gsi_road_tile.py`（取得だけ。橋・トンネルの近くの道路中心線を置き場へ写す）・`road_graph.py`（区間のつながりと、まっすぐ続く先の道）・`structure_gaps.py`（橋・トンネルのまわりの標高を使わず、両側を直線で結ぶ計算）・`road_average.py`（点の標高を道に沿った平均に置き換える計算） |
 
 ## 3段に分かれている
 

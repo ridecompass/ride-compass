@@ -90,6 +90,7 @@
 | モジュール | 内容 |
 |---|---|
 | [ルート設定・結果パネル](frontend/route-settings-and-results.md) | 負荷の倍率・候補一覧・負荷の内訳 |
+| [地点の指定と探す](frontend/route-points.md) | 地点の置き方・並べ替え・名前と辺り・住所と施設で探す・保存した地点・地図のピン |
 | [地図: 軸・ルート色分け](frontend/map-axis-coloring.md) | 式の木と道ごとの材料で塗るレンズの描画 |
 | [地図: 動的気象レイヤー](frontend/dynamic-weather-layers.md) | 降水・キキクル等の地図表示 |
 | [地図: 静的レイヤー・道路表示](frontend/static-map-layers.md) | 路面・道路種別・自転車レーン・POI・事故の地図表示（描く層の宣言） |

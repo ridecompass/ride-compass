@@ -188,7 +188,7 @@ function SelectedBandCard({
 export interface BandEditing {
   /** 描いた帯（描いた順）。 */
   bands: readonly RideBand[];
-  /** 地図に帯を描いている間か（地図を押す・長押し・ピン・小窓を止め、なぞると帯を描く）。 */
+  /** 地図に帯を描いている間か。 */
   drawing: boolean;
   /** 帯を1本描き終えたとき。 */
   onDrawn: (band: RideBand) => void;
@@ -215,7 +215,7 @@ export function useBandEditing(
 ): { onBandSelect: (index: number | null) => void; selectedBand: number | null; pen: boolean; controls: ReactNode } {
   const [chosenBand, setSelectedBand] = useState<number | null>(null);
   const [pen, setPen] = useState(false);
-  // 帯を減らす・ペンを入れる（なぞる間に札を残さない）操作は選びを外す。並びに無い番号は選んでいない。
+  // 戻す・すべて削除・完了と、ペンを入れる（なぞる間に札を残さない）操作は選びを外す。並びに無い番号は選んでいない。
   const selectedBand = chosenBand !== null && chosenBand < bands.length ? chosenBand : null;
   const release = (action: () => void) => () => {
     setSelectedBand(null);
