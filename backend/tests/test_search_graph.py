@@ -50,14 +50,14 @@ def test_statics_carry_edge_length_in_edge_number_order():
 
 
 def test_csr_rows_hold_the_outgoing_edges_of_each_node_in_ascending_order():
-    """CSRの行は「そのNodeから出る区間」で、entry_edge_index経由で区間へ戻れる。
+    """CSRの行は「そのNodeから出る区間」で、エントリの位置が区間の番号。
     行内の遷移先Nodeは昇順（探索の隣接走査がこの並びを前提にする）。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
     csr = search_graph.build_search_graph_statics(lazy.graph, graph.distance_m).csr
     for node_id, node_index in lazy.node_id_to_index.items():
         start, end = int(csr.indptr[node_index]), int(csr.indptr[node_index + 1])
-        row = [(int(csr.indices[k]), lazy.edge_ids[int(csr.entry_edge_index[k])]) for k in range(start, end)]
+        row = [(int(csr.indices[k]), lazy.edge_ids[k]) for k in range(start, end)]
         assert [to_index for to_index, _ in row] == sorted(to_index for to_index, _ in row)
         recovered = {
             (lazy.index_to_node_id[to_index], edge_id) for to_index, edge_id in row

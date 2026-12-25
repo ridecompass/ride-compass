@@ -38,9 +38,9 @@ const EDIT_METRICS: readonly EditMetric[] = [
   { figure: "burden", digits: 0, unit: MINUTE_UNIT, toShown: secondsToMinutes },
 ];
 
-/** 指標1つの元・編集後と差（編集後 − 元）。値を持たない側があれば差はnull。 */
+/** 指標1つの元・編集後と差（編集後 − 元）。編集後がまだ無ければ差はnull。 */
 type MetricDifference = Omit<EditMetric, "toShown"> & {
-  base: number | null;
+  base: number;
   after: number | null;
   delta: number | null;
 };
@@ -55,13 +55,10 @@ export interface EditDifference {
 /** 指標ごとの元・編集後と差。編集後がまだ無ければ（評価する前）元の値だけを持つ。 */
 export function metricDifferences(origin: RouteCandidate, edited: RouteCandidate | null): MetricDifference[] {
   return EDIT_METRICS.map(({ toShown, ...metric }) => {
-    const value = (route: RouteCandidate) => {
-      const figure = ROUTE_FIGURES[metric.figure](route);
-      return figure === null ? null : toShown(figure);
-    };
+    const value = (route: RouteCandidate) => toShown(ROUTE_FIGURES[metric.figure](route));
     const base = value(origin);
     const after = edited === null ? null : value(edited);
-    return { ...metric, base, after, delta: base === null || after === null ? null : after - base };
+    return { ...metric, base, after, delta: after === null ? null : after - base };
   });
 }
 

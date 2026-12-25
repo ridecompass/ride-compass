@@ -188,9 +188,6 @@ def _build_candidate(
     path_turns = turns_along(context.turn_structure, ridden.entries)
     segments = _build_segment_details(ridden, (geometry["coordinates"], point_distances_m, edge_point_offsets, point_grades),
                                       elevation_by_edge, context, start_time, path_turns)
-    elevation_gain_m = elevation_gain(np.array([
-        attribute.elevation_gain_m if (attribute := elevation_by_edge.get(edge.edge_id)) is not None else np.nan
-        for edge in edges_in_path]))
     turns = _route_turns(context.turn_structure, ridden, path_turns, along_km, context.composer.on_foot)
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
@@ -199,9 +196,11 @@ def _build_candidate(
     penalty = merge_penalty_breakdowns(segments, ridden.turn_penalty_seconds)
     # 返すsegmentsは集約する。Edge単位のままだとペイロードとフロントの描画費用が嵩む。
     bins = aggregate_segments_into_bins(segments, ridden.bin_slices)
+    # 候補の獲得標高はビンの登りの和にする（ビンの登りを全部足すと、候補の値と丸めまで一致する）。
+    elevation_gain_m = elevation_gain(bin_.elevation_gain_m for bin_ in bins)
     add_elapsed_ms(context.evaluate_steps_ms, "bins", bins_started)
 
-    duration_seconds = passages[-1].elapsed_seconds + passages[-1].seconds if passages else None
+    duration_seconds = passages[-1].elapsed_seconds + passages[-1].seconds
     return EvaluatedRoute(
         # 方位を持たない経路の名前は、種類と一緒に`route_generator.py: _label`が付ける。
         direction_label=compass_label(traced.bearing) if traced.bearing is not None else "",
@@ -219,15 +218,11 @@ def _build_candidate(
         segments=bins,
         cost_seconds=round(ridden.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
-        penalty_seconds_per_km=penalty_seconds_per_km(
-            penalty.burden_seconds, duration_seconds, sum(edge.distance_m for edge in edges_in_path)),
+        penalty_seconds_per_km=penalty_seconds_per_km(penalty.burden_seconds, sum(edge.distance_m for edge in edges_in_path)),
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
-        wind_previous_run_from=context.composer.previous_run_from((duration_seconds or 0.0) / 3600),
-        missing_travel_data_share=(
-            context.composer.missing_travel_data_share(np.asarray(ridden.rows, dtype=np.int64))
-            if ridden.rows else None
-        ),
+        wind_previous_run_from=context.composer.previous_run_from(duration_seconds / 3600),
+        missing_travel_data_share=context.composer.missing_travel_data_share(np.asarray(ridden.rows, dtype=np.int64)),
         elevation_gain_m=elevation_gain_m,
         ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
                       for km in context.composer.ride_bands.km_on(ridden.rows, context.composer.distance_m)],
@@ -255,9 +250,9 @@ def _build_segment_details(
     kickoffs = [{}, *map(context.composer.turn_penalty_by_axis, ridden.turn_kickoffs)]
     road_classes = SegmentClassReader.of(context.road)
     judgements = [context.legs[leg].judgement for leg in ridden.leg_of_edge]
+    elevation = [elevation_by_edge.get(edge.edge_id) for edge in ridden.edges]
     facts = facts_of_edges(
-        ridden.edges, line,
-        [elevation_by_edge.get(edge.edge_id) for edge in ridden.edges],
+        ridden.edges, line, elevation,
         [road_classes.values_at(row, judgement) for row, judgement in zip(ridden.rows, judgements, strict=True)],
         regulation_notes_along(context.road.network, context.road.rows[ridden.rows].tolist(), directed=True),
     )
@@ -283,6 +278,7 @@ def _build_segment_details(
             deciding_row=deciding_row,
             regulation_margin=judgement is not None and judgement.timed_at(ridden.rows[index]),
             stops={TURN_COUNT_LABEL: int(index in turned), **{label: counts[index] for label, counts in place_counts.items()}},
+            elevation_gain_m=attribute.elevation_gain_m if (attribute := elevation[index]) is not None else None,
         ))
     return segments
 

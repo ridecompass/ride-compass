@@ -6,6 +6,7 @@ import { lensLevel, levelShade } from "@/features/route/RouteProfile/burdenProfi
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { costAxisColor } from "@/lib/routePenalty";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import { vocabulary } from "@/types/generated/vocabulary";
 import type { SectionFacts } from "@/types/route";
 
@@ -14,8 +15,7 @@ const formatGrade = (grade: number, signed: boolean) =>
   signed ? `${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%` : `${Math.abs(grade).toFixed(1)}%`;
 
 /** 絵で塗る坂の段の下限（勾配の絶対値、%）。急な段ほど濃く塗る。 */
-export const SLOPE_STEPS = [3, 6] as const;
-const slopeLevel = (grade: number) => lensLevel(SLOPE_STEPS, Math.abs(grade));
+export const SLOPE_STEPS = mapDisplay.slope.gradeStepsPercent;
 const SPARK_WIDTH = 160;
 const SPARK_HEIGHT = 32;
 
@@ -44,7 +44,7 @@ function elevationShape(segment: SectionFacts): { points: string[]; slopes: read
   const slopes: SlopeShape[] = [];
   let before = 0;
   for (let i = 1; i < points.length; i += 1) {
-    const level = slopeLevel(segment.point_grades_percent?.[i] ?? 0);
+    const level = lensLevel(SLOPE_STEPS, Math.abs(segment.point_grades_percent?.[i] ?? 0));
     if (level > 0 && level === before) slopes[slopes.length - 1].points.push(points[i]);
     else if (level > 0) slopes.push({ level, points: [points[i - 1], points[i]] });
     before = level;

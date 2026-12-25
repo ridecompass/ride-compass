@@ -101,22 +101,18 @@ def seconds_per_km(seconds: np.ndarray | float, length_m: np.ndarray | float) ->
     return np.where(np.isfinite(per_km), per_km, 0.0)
 
 
-def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> dict[str, float] | None:
+def lens_seconds_per_km(axis_seconds: Mapping[str, float], length_m: float) -> dict[str, float]:
     """区間の、地図のレンズと同じ物差しの量（レンズid→1kmあたりの代償の秒。総合`TOTAL_LENS_ID`は軸の和）を、丸める前の軸ごとの秒と
     長さ（m）から求めて1回だけ丸める（丸めた秒と距離から求めると、短い区間ほどずれる）。避け方の秒は軸の値ではないので
-    入れない。長さが0ならNone。"""
-    if not length_m > 0:
-        return None
+    入れない。"""
     per_km = lens_values_with_total(
         {axis_id: float(seconds_per_km(seconds, length_m)) for axis_id, seconds in axis_seconds.items()}, 0.0)
     return dict(zip(per_km, round_lens_values(list(per_km.values())).tolist(), strict=True))
 
 
-def penalty_seconds_per_km(burden_seconds: float, duration_seconds: float | None, length_m: float) -> float | None:
+def penalty_seconds_per_km(burden_seconds: float, length_m: float) -> float:
     """候補全体の1kmあたりの負担の秒（`EvaluatedRoute.penalty_seconds_per_km`）を、負担の秒（`PenaltyBreakdown.burden_seconds`）と
-    長さ（m）から求めて1回だけ丸める。所要時間か長さが無ければNone。"""
-    if duration_seconds is None or not length_m > 0:
-        return None
+    長さ（m）から求めて1回だけ丸める。"""
     return float(round_lens_values(seconds_per_km(burden_seconds, length_m)))
 
 
@@ -239,7 +235,7 @@ class RouteSegmentDetail(SectionFacts):
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
     # 区間の、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。区間の遷移の漕ぎ出しも入る）。ルートの線は地図のレンズと同じ段でこれを塗る。
-    lens_seconds_per_km: dict[str, float] | None
+    lens_seconds_per_km: dict[str, float]
     # 避け方の倍率が所要時間から足し引きした道を、倍率を決めた行ごとに（区間の中で最初に通る順）。秒の和は`penalty`の
     # `preferred_seconds`と`avoided_seconds`の和。地図のルートの両脇の線の理由として、区間の小窓が出す。
     avoidance_stretches: list[AvoidanceStretch]
@@ -249,6 +245,9 @@ class RouteSegmentDetail(SectionFacts):
     regulation_margin: bool
     # 区間にある止まる所（信号・右左折等）の数を、多い順に（0の種類は無い）。区間の境目の所は、先に通る区間だけが持つ。
     stops: list[StopCount]
+    # 区間の中で走る向きに上る高さ（m）。道ごとの獲得標高（標高データの読み違いの間を外したもの）の和で、ルートの
+    # `elevation_gain_m`はこの和。値のある道が無ければNone。
+    elevation_gain_m: float | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,6 +290,8 @@ class EdgeSegment(EdgeFacts):
     regulation_margin: bool
     # 止まる所の種類の名前 → この道の数（`StopCount`）。
     stops: dict[str, int]
+    # 走る向きの獲得標高（m）。値が無ければNone。
+    elevation_gain_m: float | None
 
 
 #: 候補の種類。周回（出発地へ戻る経路。経由地の有無を問わない）・目的地（目的地で終わる経路。経由地の有無を問わない）・
@@ -333,7 +334,7 @@ class EvaluatedRoute(StrictModel):
     segments: list[RouteSegmentDetail]
     # 所要時間の見積もり（秒）。区間の走行時間（`domain/cycling_speed.py`の走行モデルが巡航速度と区間の条件から求めた
     # 速度）＋停止の待ち＋ターンの待ち。経路の選び方には使っておらず、表示のためだけに持つ。
-    estimated_duration_seconds: float | None
+    estimated_duration_seconds: float
     # 出発から着くまでに風の予報の最新のrunの終わりから先の（前に出たrunの）風を引いたなら、その終わりの時刻（この時刻から
     # 先の風が前に出たrunのもの）。引いていなければNone。
     wind_previous_run_from: ForecastTime | None
@@ -344,12 +345,11 @@ class EvaluatedRoute(StrictModel):
     penalty: PenaltyBreakdown
     # 候補全体の1kmあたりの負担の秒（曲がる所の漕ぎ出しを含むルート全体の負担。`penalty_seconds_per_km`）。好む・避ける・走りたい帯・
     # 曲がる所の罰の秒は道の負担でないので入れない——入れると、地図のレンズの総合の段で塗る候補の帯が道の負担とずれる。候補の帯はこれで塗る。
-    # 所要時間か長さが無ければNone。
-    penalty_seconds_per_km: float | None
+    penalty_seconds_per_km: float
 
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は
-    # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。区間が無ければNone。
-    missing_travel_data_share: float | None
+    # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。
+    missing_travel_data_share: float
     # 経路を構成するEdge idの列（起点から順）。フロントは候補どうしの共通部分を集合演算で
     # 求め、別の道を通る区間を出すのに使う（区間の乗り換え）。
     # backendはステートレスのため、乗り換え後の経路もこのidの列で受け取って評価し直す。
@@ -389,7 +389,7 @@ class RouteCandidate(EvaluatedRoute):
     id: str
     # 終点が出発地なら`loop`、ほかの所なら`destination`、区間を乗り換えて作った経路は`spliced`。
     kind: RouteKind
-    # 返す候補のうち見積もりの所要時間がいちばん短い1本。所要時間のある候補が2本以上あるときだけ1本に付く
+    # 返す候補のうち見積もりの所要時間がいちばん短い1本。候補が2本以上あるときだけ1本に付く
     # （`domain/route_search.py: quickest_route`）。
     is_fastest: bool
     # 探索が区間を切り出した道路網の世代（`RoadNetwork.revision`）。`edge_ids`がどの版の道路網の区間かを、後から照らすときに
@@ -603,6 +603,7 @@ BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
     "avoidance_stretches": _merge_avoidance_stretches,
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
     "stops": _merge_stops,
+    "elevation_gain_m": lambda segments: elevation_gain(segment.elevation_gain_m for segment in segments),
     # 区間は道の分で、曲がる所の罰を持たない。
     "penalty": lambda segments: merge_penalty_breakdowns(segments, 0.0),
     "lens_seconds_per_km": lambda segments: lens_seconds_per_km(
@@ -673,8 +674,8 @@ def facts_of_edges(
     return facts
 
 
-def elevation_gain(gains: np.ndarray) -> float | None:
-    """区間ごとの登り（m、NaNは標高が無い）の和（`ELEVATION_M_DECIMALS`の桁）。値が1つも無ければNone（0mと「標高が取れなかった」
+def elevation_gain(gains: Iterable[float | None]) -> float | None:
+    """区間ごとの登り（m、Noneは標高が無い）の和（`ELEVATION_M_DECIMALS`の桁）。値が1つも無ければNone（0mと「標高が取れなかった」
     を分ける）。"""
-    known = gains[~np.isnan(gains)]
-    return round(float(known.sum()), ELEVATION_M_DECIMALS) if len(known) else None
+    known = [gain for gain in gains if gain is not None]
+    return round(sum(known), ELEVATION_M_DECIMALS) if known else None

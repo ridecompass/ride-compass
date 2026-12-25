@@ -26,7 +26,7 @@ export function formatRideMetrics(log: RideMetricsLog): string {
   const { device } = log;
   // 前の版の記録には無い項目もあるので、どれかの行にある項目を、初めて出た順に並べる。
   const columns = [...new Set(log.rows.flatMap((row) => Object.keys(row)))];
-  const head = `# 走行の記録 ${toJstLocalValue(new Date(log.startedAt))} JST ${device.screen} x${device.pixelRatio} ${plain(device.userAgent)}`;
+  const head = `# 走行中の動作ログ ${toJstLocalValue(new Date(log.startedAt))} JST ${device.screen} x${device.pixelRatio} ${plain(device.userAgent)}`;
   const lines = log.rows.map((row) =>
     columns.map((column) => cell(column, (row as Record<string, unknown>)[column])).join(","),
   );

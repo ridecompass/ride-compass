@@ -23,7 +23,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
     spliceEndsOnPin: [],
     inspectedShape: null,
     travelledKm: null,
-    selectedRouteSegment: null,
+    selectedSection: null,
     routePath: null,
     basemapRoadWidth: null,
     bands: [],

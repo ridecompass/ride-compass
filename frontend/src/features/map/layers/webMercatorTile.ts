@@ -23,14 +23,19 @@ export function lonLatToTileIndex(lon: number, lat: number, z: number): [number,
   return [x, y];
 }
 
+/** `lonLatToTilePosition`の逆。小数のタイル座標の緯度経度を返す。 */
+export function tilePositionToLonLat(x: number, y: number, z: number): [number, number] {
+  const n = 2 ** z;
+  return [(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI];
+}
+
 /** タイル(z,x,y)が覆う緯度経度の範囲。 */
 export function tileBoundsLonLat(
   z: number,
   x: number,
   y: number,
 ): { west: number; east: number; north: number; south: number } {
-  const n = 2 ** z;
-  const lonOf = (tileX: number) => (tileX / n) * 360 - 180;
-  const latOf = (tileY: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * tileY) / n))) * 180) / Math.PI;
-  return { west: lonOf(x), east: lonOf(x + 1), north: latOf(y), south: latOf(y + 1) };
+  const [west, north] = tilePositionToLonLat(x, y, z);
+  const [east, south] = tilePositionToLonLat(x + 1, y + 1, z);
+  return { west, east, north, south };
 }

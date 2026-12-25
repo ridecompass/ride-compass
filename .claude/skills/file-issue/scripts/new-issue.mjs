@@ -43,9 +43,9 @@ function issueProblems(body, { type, child = false, size, priority, start }) {
   // 子も自分の約束（完了の条件）を持つ。子は優先度・着手可能日時を持たず、親の値を読む。
   if (!conditions(text).length) problems.push("完了の条件が無い");
   const misbound = misboundSteps(text);
-  problems.push(...misbound.map((n) => `${n} の行き先が、完了の条件の文の頭・#<番号>・見送り（<理由>）のどれにも当たらない`));
+  problems.push(...misbound.map((s) => `${s.name} の行き先が当たらない（${s.why}）`));
   // 対話作業は担当へ振り出されず、行き先を書く実装担当がいないので、起こすときに全部の項目と言葉に行き先を書く。
-  if (type === config.dialogType) problems.push(...unboundSteps(text).filter((n) => !misbound.includes(n)).map((n) => `${n} に行き先が無い（対話作業は担当へ振り出されないので、起こすときに書く）`));
+  if (type === config.dialogType) problems.push(...unboundSteps(text).filter((n) => !misbound.some((s) => s.name === n)).map((n) => `${n} に行き先が無い（対話作業は担当へ振り出されないので、起こすときに書く）`));
   if (child && (priority || start)) problems.push(CHILD_FIELDS);
   if (!child && type !== config.dialogType && (!size || !priority)) problems.push("規模と優先度を入れる（--size・--priority）");
   return [...problems, ...fieldProblems(config, fieldsOf({ size, priority, start }))];

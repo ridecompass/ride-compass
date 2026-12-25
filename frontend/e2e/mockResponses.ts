@@ -37,7 +37,6 @@ function makeSegment(index: number, coordinates: [number, number][], secondsEach
 }
 
 // geometryは往復可能な閉じたループの体裁のみ整える（実座標としての精度は問わない）。
-// 所要時間は本物の生成が必ず付ける（無いと候補の行の所要時間が描かれず、走査がその配置を見ない）。
 function makeRouteCandidate(
   id: string,
   directionLabel: string,

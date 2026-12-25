@@ -164,7 +164,6 @@ describe("選んだ候補の中身", () => {
   });
 
   it.each([
-    [null, false],
     [0.004, false],
     [0.012, true],
   ])(

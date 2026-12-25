@@ -17,7 +17,7 @@ import {
   type LensId,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
-import type { RideBand, RoadMapLayerView, RouteCandidate, SelectedRouteSegment } from "@/types/route";
+import type { RideBand, RoadMapLayerView, RouteCandidate } from "@/types/route";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
@@ -26,6 +26,7 @@ import {
   ROUTE_SEGMENT_INDEX_PROPERTY,
   SPLICE_BAND_FOCUSED_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
+  type RoutePath,
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
 import { ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM, landcoverTileUrl, pointTileUrl } from "@/features/map/regionApi";
@@ -122,8 +123,8 @@ type SceneWiringProps = {
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 選んだ候補の上で走り終えた距離（km）。走っていなければnull。 */
   readonly travelledKm: number | null;
-  /** 道のりのグラフか地図で選んだ地点と、その地点を含む区間。選んでいなければnull。 */
-  readonly selectedRouteSegment: SelectedRouteSegment | null;
+  /** 道のりのグラフか地図で選んだ、選んでいる候補の区間の形。選んでいなければnull。 */
+  readonly selectedSection: RoutePath | null;
   /** 選んでいるルートの線。無ければnull。編集中は、点を`splicedRoute`の線の近くに絞る。 */
   readonly routePath: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまでは null。 */
@@ -145,15 +146,13 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
   const segments = selected?.segments ?? [];
   const bands = props.spliceStretches;
   const composite = props.splicedRoute;
-  const picked = props.selectedRouteSegment;
-  const pickedSegment = picked !== null && segments.includes(picked.segment) ? picked.segment : null;
   // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式が読む値）だけ。押した区間の中身は、
   // 選んでいる候補の同じ番号の区間から引く（`docs/architecture/data-model.md`の、押したときにしか使わない詳しさは載せない決まり）。
   const propertiesOf = (segment: RouteCandidate["segments"][number], index: number) => ({
     [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
     [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
     [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
-    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km ?? {},
+    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km,
   });
   // 編集中は、選んでいるルートの線と区間を作っている途中のルートに替える（入れ替えで外れた元の道は描かない）。
   const spliced = props.splicedSegments;
@@ -192,7 +191,7 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     })),
     spliceReplaced: bands.filter((band) => band.focused).map((band) => ({ path: band.replaced })),
     spliceEnds: spliceEndPoints(bands).map((point, index) => ({ point, onPin: props.spliceEndsOnPin[index] === true })),
-    selectedSection: pickedSegment === null ? null : segmentPath(pickedSegment),
+    selectedSection: props.selectedSection,
     semantic: semanticColorsOn(look.mapTheme),
   };
 }

@@ -82,7 +82,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 
 ## レイヤーを1枚足すときに触る場所
 
-源泉（backendの`domain/map_display.py: _LAYER_SPECS`）へ描き方以外の宣言（種別・情報源・性質・名前・説明・(i)の文・最初に隠す行。
+源泉（backendの`domain/map_display.py: _LAYER_SPECS`）へ描き方以外の宣言（種別・情報源・性質・名前・説明・(i)の文。
 一次属性を描くレイヤーの名前は属性の名前で、書かない）を1件、
 アイコンの表（`components/ui/icons/mapLayerIcons.ts: MAP_LAYER_ICONS`）へ1行足し（表示専用の凡例があれば`readOnlyLegends.ts`の`READ_ONLY_LEGENDS`へも）、そのレイヤーの描き方を
 家族の宣言（`features/map/scene/groups/*.ts`。道路の線なら`roadLines.ts`、点なら`points.ts`、

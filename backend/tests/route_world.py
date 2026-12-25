@@ -342,7 +342,7 @@ def fastest_of(candidates):
     return min(candidates, key=lambda c: c.estimated_duration_seconds)
 
 
-def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | None, cost_seconds: float,
+def evaluated_route(*, distance_km: float, estimated_duration_seconds: float, cost_seconds: float,
                     **fields) -> EvaluatedRoute:
     """並びの鍵が読む距離・所要時間・費用を決めた評価済みの経路。ほかの欄は`fields`で渡したもの以外は空にする
     （応答の欄が増えても、欄の中身を読まないテストは書き換えずに済む）。"""
@@ -351,7 +351,7 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | N
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
         "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
                                     turn_penalty_seconds=0.0),
-        "penalty_seconds_per_km": None, "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
+        "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [], "edge_point_offsets": [],
         "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,

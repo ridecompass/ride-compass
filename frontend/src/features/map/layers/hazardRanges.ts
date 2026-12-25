@@ -2,6 +2,7 @@
 // 画素の段は地図が取ったタイルから読んだもの（`jmaTileMasks.ts`）で、配信元へ取りに行き直さない。
 
 import { tileKey, type TileMask } from "@/features/map/layers/jmaTileMasks";
+import { lonLatToTilePosition, tilePositionToLonLat } from "@/features/map/layers/webMercatorTile";
 import { MAPLIBRE_TILE_PX } from "@/lib/mapScale";
 
 export interface LngLatBounds {
@@ -44,10 +45,9 @@ export function hazardMarkPoints(
 ): HazardMarkPoint[] {
   const world = MAPLIBRE_TILE_PX * 2 ** zoom;
   const n = 2 ** z;
-  const x0 = lngToX(bounds.west) * world;
-  const x1 = lngToX(bounds.east) * world;
-  const y0 = latToY(bounds.north) * world;
-  const y1 = latToY(bounds.south) * world;
+  // 世界の座標は、ズーム0のタイル座標（0〜1）を世界の一辺倍したもの。
+  const [x0, y0] = lonLatToTilePosition(bounds.west, bounds.north, 0).map((value) => value * world);
+  const [x1, y1] = lonLatToTilePosition(bounds.east, bounds.south, 0).map((value) => value * world);
   const points: HazardMarkPoint[] = [];
   for (let y = Math.ceil(y0 / spacingPx) * spacingPx; y <= y1; y += spacingPx) {
     for (let x = Math.ceil((x0 - offsetPx) / spacingPx) * spacingPx + offsetPx; x <= x1; x += spacingPx) {
@@ -58,22 +58,8 @@ export function hazardMarkPoints(
       const px = Math.floor((tx - Math.floor(tx)) * tile.size);
       const py = Math.floor((ty - Math.floor(ty)) * tile.size);
       const level = tile.levels[py * tile.size + px];
-      if (level > 0) points.push({ at: xyToLngLat(x / world, y / world), level });
+      if (level > 0) points.push({ at: tilePositionToLonLat(x / world, y / world, 0), level });
     }
   }
   return points;
-}
-
-/** 経度・緯度を、ウェブメルカトルの世界の0〜1の座標へ（とその逆）。 */
-function lngToX(lng: number): number {
-  return (lng + 180) / 360;
-}
-
-function latToY(lat: number): number {
-  const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
-  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
-}
-
-function xyToLngLat(x: number, y: number): [number, number] {
-  return [x * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI];
 }

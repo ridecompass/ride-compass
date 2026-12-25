@@ -34,7 +34,7 @@ const POPUP_EDGE_PX = 12;
 const POPUP_MAX_WIDTH = `calc(100% - ${POPUP_EDGE_PX * 2}px)`;
 
 /**
- * ずらした小窓が、地図の枠の中で下の板より上に残す、左右どちらかの端からの幅と上からの高さ（px）。幅は上の帯の右端の操作（「この地点を地図の中心に表示」と×。
+ * ずらした小窓が、地図の枠の中で下の板より上に残す、左右どちらかの端からの幅と上からの高さ（px）。幅は上の帯の右端の操作（「地図をこの場所へ移動」と×。
  * `components/MapPopup/MapPopupParts.tsx: PopupHeader`）より広く、高さは上の帯の高さより高く残し、つまんで戻せる所が見えているようにする。
  */
 const DRAGGED_POPUP_KEEP = { width: 224, height: 48 };

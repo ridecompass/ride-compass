@@ -90,9 +90,6 @@ class WbgtService:
 
     async def _current_forecast(self, point: Coordinates, now: datetime) -> WbgtForecast | None:
         points = await fetch_point_master(self._http_client, self._point_master_cache)
-        if not points:
-            return None
-
         nearest_index = nearest_point_index(point, points)
         if nearest_index is None:
             return None

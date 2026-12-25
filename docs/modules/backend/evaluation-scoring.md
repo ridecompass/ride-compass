@@ -246,7 +246,6 @@
 | `value_sql` | その材料の値をDBから求めるSQL式。出どころが`"db"`の材料だけが持つ。揃わない宣言は登録時に断る。タイルへ焼く材料は必ず持つ |
 | `coverage` | 欠損率の測り方。way単位・区間単位・対象外の3択で、**どれかを必ず持つ**（どちらの一覧にも載っていない材料を型として作れなくする） |
 | `value_labels` | categorical材料の値ごとの日本語ラベル対訳表（生成物`material-catalog.json`が届ける） |
-| `osm_key` | 値をそのまま持つOSMのタグのキー。OSMのタグから材料を引く鍵として配り、受け取る側は材料idやタイルの名前からキーを組み立て直さない |
 | `not_applicable_values` | OSMで「これではない」と明記する値（`bridge=no`等）。押した道の窓は当てはまらない事実として出さない |
 | `road_fact` | 押した道の窓に「この道の事実」として出すか、出す順（`domain/material_catalog.py: RoadFact.order`）と、値が無くても「不明」として出すか。出せるのはタイルの名前を持つ分類か真偽の材料 |
 
@@ -343,7 +342,7 @@
   行の有無だけで数えると、値がNULLの行を「データあり」と数えてしまう。判定は探索が実際に読む**列**のNULLまで見る。
 - `missing_semantics`: `"unknown"`（欠損は不明値[NaN/None]として扱われる）／`"definite"`（欠損は確定値[タグ不在=非該当等]として
   扱われる）。宣言はタグの不在の意味で、値の式がそれに合わせて`NULL`か`false`を返し、配列では読み替えない
-  （真偽の材料はどちらでも数値の行列へ載り、`NULL`を`NaN`で持つ）。地図の不明の帯（`domain/material_catalog.py: display_axis_missing_semantics`）もこの宣言から引く。
+  （真偽の材料はどちらでも数値の行列へ載り、`NULL`を`NaN`で持つ）。
 - `CoverageExcluded(reason=...)`: 集計対象外の材料とその理由（NOT NULL列由来の`oneway`、生データの道のCHECK
   `source_features_way_has_kind`でhighwayを必ず持つ`highway`等）。
   欠損し得ない材料を集計対象へ置かない——欠損の判定が常に0件を数える式になり、DBが持つ前提を式の側でもう一度持つことになる。

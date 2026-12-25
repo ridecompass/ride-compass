@@ -21,7 +21,7 @@
 | `lib/mapDisplay/valueScale.ts` | 地図が値を塗る宣言（`lib/mapDisplay/valueScale.ts: MapPaintDeclaration`）・段の並び（`lib/mapDisplay/valueScale.ts: valueBands`）・値が段に入るかの式（`lib/mapDisplay/valueScale.ts: bandCondition`・`lib/mapDisplay/valueScale.ts: bandStep`）。ルート前の道の線・ルート後の色分け・凡例が共有する（下記「valueScale.ts」） |
 | `features/map/scene/groups/axisLines.ts` | ルート確定前にレンズの値で道を塗る線の宣言。塗っているレンズのタイルのソースと、値のある道の段の色の実線・値の無い道の破線（下記「レンズの線」） |
 | `features/map/scene/wayValueFormula.ts` | 式の木をMapLibreの式へ置き換える唯一の所（下記「レンズの線」）。木の中身は持たず、節の種類ごとの置き換え方だけを持つ |
-| `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）が同じ式を通る |
+| `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標とその逆・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）・災害の範囲の印の格子（`hazardRanges.ts`）が同じ式を通る |
 | `lib/mapDisplay/mapColorLegend.ts` | 地図上の色分け凡例（`lib/mapDisplay/mapColorLegend.ts: MapColorLegendBand`型・`lib/mapDisplay/mapColorLegend.ts: buildRangeLegendBands`・`lib/mapDisplay/mapColorLegend.ts: rangeStepLabel`）の共通ロジックと、値が無い行（`lib/mapDisplay/mapColorLegend.ts: NO_DATA_LEGEND_BAND`）。凡例を作る関数（`features/map/view/lens.ts`）・道の属性の凡例（`features/map/scene/legends.ts`）が使う |
 | `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
 | `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の帯（段の数に依らない固定の幅）を示し（帯に数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）、タップで縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの帯の色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
@@ -60,7 +60,7 @@
   凡例・取得の状態はどのレンズも同じ部品が持つ。
 - **段**: backend が色の物差しを事実の値で刻んで配る段（名前は事実の値の範囲）をそのまま塗る。その道の本当の事実は道を押したときの窓に出す。
 - **ルートの線**: backendは区間に代償の内訳（`penalty`）と、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。レンズid→1kmあたりの
-  代償の秒。区間で曲がる所の漕ぎ出しも入る）を載せる。ルートの線のモードはこの値を地図と同じ段で塗る。長さ0の区間は値を持たず、「データなし」の破線になる。
+  代償の秒。区間で曲がる所の漕ぎ出しも入る）を載せる。ルートの線のモードはこの値を地図と同じ段で塗る。
 - **一覧が届く前**（ルートの線のモードが0件の間）と**数える軸が1つも無い間**は、ルートの線を値に依らず中立色の1色で引く
   （`features/map/scene/sceneInputs.ts`）。何も数えていないのに総合で塗ると、評価して1色になったように読める。
 
@@ -124,9 +124,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
   `features/map/mapHeading.ts: WAY_BEARING_STEP_DEG`刻みへ、走行中の速さは`features/ride/useRideWayConditions.ts: RIDING_SPEED_STEP_KMH`
   刻みへ丸める。丸めないと、向き・速さが揺れるたびに塗り直し・取り直しになる。
 - **式の木を地図の式へ置き換えるのは`scene/wayValueFormula.ts: wayValueExpression`だけ。** 値の無いことはNaN
-  （`["/", 0, 0]`）で表し、木の値の約束（backend `domain/way_value_formula.py`の先頭）に合わせる。丸め（`round`）と
-  折れ線（`interpolate`）は、MapLibreの同名の式を使わずに書く——MapLibreの`round`は中点を0から遠い側へ倒し、`interpolate`は
-  NaNで評価が止まり計算の順もnumpyと違う。段の境界で色が分かれるので、最下位の桁のずれがbackendと違う色になる。
+  （`["/", 0, 0]`）で表し、木の値の約束（backend `domain/way_value_formula.py`の先頭）に合わせる。段の境界で色が
+  分かれるので、最下位の桁のずれがbackendと違う色になる。
   backendと同じ値になることは、backendが出す表（`types/generated/way-value-expectations.json`）を
   `scene/wayValueFormula.test.ts`が通して確かめる。
 - **置き換えた式は、材料を読む所を少なく保つ。** MapLibreは`let`で束ねた式を、`var`で読む所ごとに評価し、描画の裏の処理へ

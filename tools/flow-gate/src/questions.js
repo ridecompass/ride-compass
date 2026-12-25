@@ -107,19 +107,49 @@ export const withValues = (body, q, yes) => (q.header !== "### 確かめるこ�
   : markLines(body, conditions(body).filter((c) => c.verify === "ユーザー" && q.rows.some((r) => r.text === c.text)).map((c) => [c.index, yes.includes(c.text)])));
 // 答えの入力が問いに足りているか（回答フォームと、答えの記録 .claude/skills/ask/scripts/answer.mjs が同じに照らす）。足りなければ理由。
 // 次遷移はいつも要り、案は問いの案のどれかか、選ばない（選ばずに次遷移だけでも受ける）。YES の行は問いの YES／NO で答える行のどれか。
-export function answerProblem(q, { next, plan, yes = [] }) {
+// 確かめを続けるのは、NO の行を直すためなので、YES の行か直したい所の文が要る（どちらも無いと、担当は何を直すか読めない）。
+// no（NO と答えた行）は答えの記録だけが渡す。続けるときだけ、どの行も YES か NO かを名指させ、NO の行の直したい所のユーザーの言葉の引用（quotesOf）を
+// 求める（保留・見送りは直す行を担当へ渡さないので、名指さずに受ける。名指さない行は NO のまま本文に残る）。
+export function answerProblem(q, { next, plan, yes = [], no = null, text = "" }) {
   if (!Object.hasOwn(NEXT, next ?? "")) return `この issue をどうするか（${Object.values(NEXT).join("・")}）を選んでください。`;
   if (plan && !plansOf(q).includes(plan)) return plansOf(q).length ? `案にない答えです（案: ${plansOf(q).join(" / ")}）。` : "この問いに案はありません。";
   const rows = valued(q) ? q.rows.map((r) => r.text) : [];
-  return yes.some((c) => !rows.includes(c)) ? `問いにない行です（文の頭がちょうど1つに当たる行: ${rows.join(" / ") || "YES／NO で答える行はありません"}）。` : null;
+  if ([...yes, ...(no ?? [])].some((c) => !rows.includes(c))) return `問いにない行です（文の頭がちょうど1つに当たる行: ${rows.join(" / ") || "YES／NO で答える行はありません"}）。`;
+  if (no && next === "続ける") {
+    const unnamed = rows.filter((r) => yes.includes(r) === no.includes(r));
+    if (unnamed.length) return `YES か NO の片方だけで名指してください: ${unnamed.join(" / ")}`;
+    if (no.length && !quotesOf(text, rows).length) return "NO の行の直したい所を、ユーザーの言葉の引用（「- 「…」」で始まる行）で書いてください。";
+  }
+  if (q.header === "### 確かめること" && next === "続ける" && !yes.length && !text) return "続けるなら、YES の行か、直したい所を書いてください。";
+  return null;
 }
-// 文の頭で指した YES の行と案を、問いの行のちょうど1つへ当てて全文にする。当たらないか2つ以上に当たる頭は全文として残し、answerProblem が断る。
-export function byHeads(q, { plan, yes = [] }) {
+// 文の頭で指した YES・NO の行と案を、問いの行のちょうど1つへ当てて全文にする。当たらないか2つ以上に当たる頭は全文として残し、answerProblem が断る。
+export function byHeads(q, { plan, yes = [], no = null }) {
   const full = (head) => {
     const hits = q.rows.map((r) => r.text).filter((t) => t.startsWith(head.trim()));
     return hits.length === 1 ? hits[0] : head;
   };
-  return { plan: plan && full(plan), yes: yes.map(full) };
+  return { plan: plan && full(plan), yes: yes.map(full), no: no && no.map(full) };
+}
+// 書いた文の、ユーザーの言葉の引用（「- 「…」」で始まる行の、外側の「」の中身。入れ子の「」は中身に含める）。地の文の「」は語の名指しなので
+// 拾わない。問いの行の文そのものの引用は、直したい所ではないので除く。
+export function quotesOf(text, rows = []) {
+  return text.split("\n").filter((l) => /^\s*- 「/.test(l)).map((l) => {
+    const from = l.indexOf("「");
+    let depth = 0;
+    for (let i = from; i < l.length; i++) {
+      if (l[i] === "「") depth++;
+      else if (l[i] === "」" && --depth === 0) return l.slice(from + 1, i).trim();
+    }
+    return "";
+  }).filter((t) => t && !rows.includes(t));
+}
+// 確かめの答えの直したい所を、本文の「ユーザーの言葉」の1行にする。Claude が書いた答えは、条件の引用や見出しを含むので、ユーザーの言葉の
+// 引用だけを並べる（引用が無ければ全文）。回答フォームの答えはユーザーが書いた文そのものなので、全文を「」で囲む。
+export function fixWords(text, rows, byClaude) {
+  const quotes = byClaude ? quotesOf(text, rows) : [];
+  const flat = (t) => t.replace(/\s+/g, " ").trim();
+  return quotes.length ? quotes.map((t) => `「${flat(t)}」`).join("") : byClaude ? flat(text) : `「${flat(text)}」`;
 }
 // 答えのコメント（.claude/skills/ask/SKILL.md「答え」の形）。次遷移・選んだ案・コメントの3つの欄を、空でも省かずに置く。済ませることは、行ごとに値を
 // 「- YES: <行>」「- NO: <行>」で並べる。コメントは「コメント:」の行のあとに形を付けずにそのまま置き、ゲートは読まない。

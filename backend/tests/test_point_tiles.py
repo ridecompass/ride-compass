@@ -28,6 +28,7 @@ from app.batch import derive_places
 from app.domain.map_display import (
     POINT_CLUSTER_CELLS_PER_TILE,
     POINT_COUNT_PROPERTY,
+    POINT_MEMBERS_LIMIT,
     POINT_MEMBERS_PROPERTY,
     POINT_SOURCE_KEY_PROPERTY,
 )
@@ -192,6 +193,21 @@ async def test_points_of_the_same_legend_row_in_one_cell_become_one_point_counti
         ["店B", pytest.approx(first[0], abs=1e-6), pytest.approx(first[1], abs=1e-6), "overture_place/1"],
     ]
     assert POINT_SOURCE_KEY_PROPERTY not in props
+
+
+async def test_a_cell_lists_named_points_only_up_to_the_limit_and_counts_the_rest(road_graph_repository):
+    """名前のある点が上限より多い升は、選び順（確からしさが同じなら経度の小さい方）の先頭から上限までを並べ、残りは数にだけ入れる。
+    小窓は並べた点を1行ずつ出し、残りを数で出す。"""
+    total = POINT_MEMBERS_LIMIT + 1
+    await _ingest_places([
+        overture_place_record(i, LON + CELL / 2 * i / total, LAT, f"店{i:02d}") for i in range(total)])
+
+    [feature] = _features(await _tile(road_graph_repository, "stop_place"), "stop_place")
+
+    props = feature["properties"]
+    assert props[POINT_COUNT_PROPERTY] == total
+    assert [name for name, *_ in json.loads(props[POINT_MEMBERS_PROPERTY])] == [
+        f"店{i:02d}" for i in range(POINT_MEMBERS_LIMIT)]
 
 
 async def test_points_of_different_legend_rows_in_one_cell_stay_apart(road_graph_repository):

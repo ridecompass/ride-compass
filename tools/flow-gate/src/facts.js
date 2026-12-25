@@ -4,7 +4,7 @@ import { originOf } from "./family.js";
 import { FIELDS, startTime, valuesOf } from "./fields.js";
 import { pages } from "./github.js";
 import { bodyFacts, conditions, norm, prose, remaining } from "./body.js";
-import { APPLIED, FIXED, answerText, approvedSplitTitles, askerOf, droppedQuestion, isAnswer, isQuestion, latestQuestion, questionHead, readProblems } from "./questions.js";
+import { APPLIED, FIXED, answerText, approvedSplitTitles, askerOf, droppedQuestion, fixWords, isAnswer, isQuestion, latestQuestion, questionHead, readProblems } from "./questions.js";
 
 // 対話作業か。種類は作るとき（最初に付いた種類）で決まり、あとから境目をまたいで変えても変わらない（types は今より前の種類の古い順）。
 const dialogOf = (config, types, type) => [...types, type].find(Boolean) === config.dialogType;
@@ -17,7 +17,8 @@ export const relationsOf = (body = false) => `blockedBy(first:20){nodes{number s
 const parentGone = (config, p) => p.state === "CLOSED"
   && !(p.stateReason === "COMPLETED" && p.timelineItems.nodes[0]?.actor?.login !== config.user);
 // 完成でなく閉じた（見送り・重複）相手は、その結果を当てにできないので、続けるかを問う側に数える。
-const dropped = (x) => x.state === "CLOSED" && ["NOT_PLANNED", "DUPLICATE"].includes(x.stateReason);
+export const DROPPED = ["NOT_PLANNED", "DUPLICATE"]; // 見送りに数える閉じ方（重複も、この issue ではやらない）
+const dropped = (x) => x.state === "CLOSED" && DROPPED.includes(x.stateReason);
 // issue の欄とラベルから、欄と待ちを組む（1件を決め直すときも、振り出しの一覧も同じ）。子（親を持つ issue）は、優先度・着手可能日時・
 // 急ぎ・保留を自分では持たず、親の値を見る（親が閉じて子が要らなくなっていれば（parentGone）、閉じるのを待つ子なので振り出さない）。待つ相手は前提と子で、どちらも同じに扱う。
 export function taskOf(config, issue) {
@@ -66,6 +67,7 @@ const query = () => `query($to:String!,$tn:String!,$n:Int!,$co:String!,$cn:Strin
   issue(number:$n){id title state stateReason closedAt body author{login} editor{login} issueType{name} assignees(first:10){nodes{login}} labels(first:20){nodes{name}}
   comments(last:40){totalCount nodes{body url createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state}}
   timelineItems(first:50,itemTypes:[ISSUE_TYPE_CHANGED_EVENT]){nodes{...on IssueTypeChangedEvent{prevIssueType{name} issueType{name}}}}
+  closer:timelineItems(last:1,itemTypes:[CLOSED_EVENT]){nodes{...on ClosedEvent{actor{login}}}}
   blockings:timelineItems(last:50,itemTypes:[BLOCKING_ADDED_EVENT,BLOCKING_REMOVED_EVENT]){nodes{__typename
    ...on BlockingAddedEvent{actor{login} blockedIssue{id number state}} ...on BlockingRemovedEvent{actor{login} blockedIssue{id number state}}}}}}
  c:repository(owner:$co,name:$cn){pullRequests(headRefName:$head,first:5,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
@@ -210,8 +212,9 @@ export async function readFacts(gh, config, number, runs) {
   const asker = asked < 0 ? null : askerOf(config, nodes[asked].author?.login);
   const latest = latestQuestion(comments, config.questionForms, asker);
   const question = latest && { ...latest, at: at(nodes[asked]) };
-  // 確かめの問いに続けると答えて書いた文（直したい所）と、出典の答えのコメントの URL。
-  const fix = latest?.kind === "確かめ" && latest.answer?.decision === "続ける" && latest.answer.text ? { text: latest.answer.text, url: answer.url } : null;
+  // 確かめの問いに続けると答えて書いた文（直したい所）を本文の1行にしたものと、出典の答えのコメントの URL。
+  const fix = latest?.kind === "確かめ" && latest.answer?.decision === "続ける" && latest.answer.text
+    ? { words: fixWords(latest.answer.text, latest.rows.map((r) => r.text), by(answer, config.claude)), url: answer.url } : null;
   // ゲートが外したままの前提の、開いた後の issue（後ごとに最後の出来事を見る）。前提が差し戻ったら張り直す（src/decide.js: reblocked）。
   const lastEvent = new Map(i.blockings.nodes.filter((e) => e.blockedIssue).map((e) => [e.blockedIssue.number, e]));
   const unblockedByGate = [...lastEvent.values()].filter((e) => e.__typename === "BlockingRemovedEvent" && askerOf(config, e.actor?.login) === "ゲート"
@@ -245,8 +248,10 @@ export async function readFacts(gh, config, number, runs) {
       }
       return false;
     }, ranMoved: async (now) => handed > Date.parse(ended.from) || (await blockedDuring(gh, config, number, ended.from)) || movedOf(gh, config, number, ended, conditions(now.body)) };
-  // editedByClaude は、本文を最後に書き換えたのが Claude か。
-  return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
+  // editedByClaude は、本文を最後に書き換えたのが Claude か。closedByClaude は、最後に閉じたのが Claude か、Claude が書いた見送りの答えでゲートが閉じたか。
+  const closer = i.closer.nodes[0]?.actor?.login;
+  const closedByClaude = closer === config.claude || (askerOf(config, closer) === "ゲート" && Boolean(answer) && by(answer, config.claude) && latest?.answer?.decision === "見送り");
+  return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, closedByClaude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
     lastMerged: merged ? { number: merged.number, url: merged.url, images: merged.comments.nodes.flatMap((n) => [...prose(n.body).matchAll(IMAGE)].map((m) => m[1])) } : null,
     fix, unblockedByGate,
     blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, answerApplied, number,

@@ -54,7 +54,7 @@ export interface MapPopupContentProps {
 }
 
 /**
- * 地図の小窓の中身: 押した物ごとの中身と「この地点を地図の中心に表示」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
+ * 地図の小窓の中身: 押した物ごとの中身と「地図をこの場所へ移動」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
  * 「地図を押したときと地図の小窓」の「小窓はいつも1つで、作りは同じ」。
  */
 export default function MapPopupContent({
@@ -129,7 +129,7 @@ export default function MapPopupContent({
 }
 
 /** 点の中身。上の帯に地図と同じ印と区分、その下に名前のある点の一覧（行を押すとその点を選ぶ。点が1つなら初めから選んでいる）と
- * 名前の無い点の数、選んだ点を置く・保存するボタン、畳んだ元データの鍵（選んだ点が1か所のときだけ）。地点の情報（一覧・位置・数）は、名前を持ちうる点の層だけが
+ * 名前を並べなかった残りの数、選んだ点を置く・保存するボタン、畳んだ元データの鍵（選んだ点が1か所のときだけ）。地点の情報（一覧・位置・数）は、名前を持ちうる点の層だけが
  * 見せる。区間を選んでいる間に開いたなら、上の帯に区間の中身へ戻る操作を置く。 */
 function PointContent({
   popup,
@@ -158,11 +158,16 @@ function PointContent({
   ];
   const separator = useTranslations("common")("listSeparator");
   // 名前の無い点の行に添える語。種類は上の帯と同じなら書かず、添える語が無ければ行を出さない（上の帯が種類を言う）。
+  // 束ねた点の残りは、名前を並べた行の「ほか」の数として言い、位置を添えない（残りは升の中に散らばり、行の位置は代表点のもの）。
   const unnamedLine = (facility: Facility) =>
     [
       ...(kinds.length > 1 ? [facility.kindLabel] : []),
-      ...(facility.count > 1 ? [tCommon("facilityCount", { count: String(facility.count) })] : []),
-      ...positionOf(facility),
+      ...(facility.rest
+        ? [tCommon("facilityRest", { count: facility.count })]
+        : [
+            ...(facility.count > 1 ? [tCommon("facilityCount", { count: String(facility.count) })] : []),
+            ...positionOf(facility),
+          ]),
     ].join(separator);
   const rows = listed.filter((facility) => facility.name !== null || unnamedLine(facility).length > 0);
   const hint = textVariants({ variant: "hint" });

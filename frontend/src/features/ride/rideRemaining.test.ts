@@ -52,7 +52,6 @@ describe("rideRemaining: ルートの残りと到着予想", () => {
   );
 
   it.each([
-    { case: "所要時間が無い", route: { ...ROUTE, estimated_duration_seconds: null } },
     {
       case: "区間の到達予想が欠けている",
       route: { ...ROUTE, segments: [ROUTE.segments[0], { ...ROUTE.segments[1], estimated_arrival_time: null }] },

@@ -8,12 +8,10 @@ import { hazardMarkPoints, jmaTileZoomAt } from "@/features/map/layers/hazardRan
 import { jmaTileMasksOf, jmaTileMasksVersion, subscribeJmaTileMasks } from "@/features/map/layers/jmaTileMasks";
 import { HAZARD_ELEMENTS, hazardMarkImageId, hazardMarkSizePx } from "@/features/map/scene/groups/weatherDrawings";
 import type { MapViewport } from "@/features/map/view/mapLook";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import weatherScales from "@/types/generated/weather-scales.json";
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
-
-/** 印の格子の間（画面のpx）の下限。範囲が画面を覆っても印が数個で済む間にする。 */
-const MARK_SPACING_PX = 360;
 
 export function useHazardRanges(
   disaster: DynamicWeatherGroupState | undefined,
@@ -26,7 +24,7 @@ export function useHazardRanges(
     // 災害ごとに格子を印1つ分ずつ横へずらし、同じ所に重なった災害の印を横に並べる。
     // 格子の間は、ずらした分の合計より広く取り、寄ったときも隣の格子の印と重ねない。
     const shift = hazardMarkSizePx(viewport.zoom);
-    const spacing = Math.max(MARK_SPACING_PX, (HAZARD_ELEMENTS.length + 1) * shift);
+    const spacing = Math.max(mapDisplay.weather.hazardMarkSpacingPx, (HAZARD_ELEMENTS.length + 1) * shift);
     const features: GeoJSON.Feature[] = HAZARD_ELEMENTS.flatMap((element, index) => {
       const state = disaster[element.source];
       if (!state?.visible || state.payload === undefined || !isTilePayload(state.payload)) return [];

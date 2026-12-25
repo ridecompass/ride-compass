@@ -59,7 +59,8 @@ export function DialogContent({ title, children, layer = "panel" }: DialogConten
           "p-4 text-foreground",
         )}
       >
-        <RadixDialog.Title className={textVariants({ variant: "heading" })}>{title}</RadixDialog.Title>
+        {/* 右上の×に題の終わりが重ならないよう、×の幅だけ右を空ける。 */}
+        <RadixDialog.Title className={cn(textVariants({ variant: "heading" }), "pr-7")}>{title}</RadixDialog.Title>
         <div className="mt-3">{children}</div>
         <RadixDialog.Close asChild>
           <CloseButton usage={t("dialog.closeUsage")} aria-label={t("close")} className="absolute right-2 top-2" />

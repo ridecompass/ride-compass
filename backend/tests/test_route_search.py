@@ -97,12 +97,12 @@ def test_the_profile_points_are_inserted_into_the_line_with_their_elevation():
 @pytest.mark.parametrize(
     ("gains", "expected"),
     [
-        ([10.0, np.nan, np.nan, 2.0], 12.0),  # 標高の無い区間は集計の母集団から外す
-        ([np.nan, np.nan], None),  # 標高が1つも取れなかった経路は、0mではなく「取れなかった」として返す
+        ([10.0, None, None, 2.0], 12.0),  # 標高の無い区間は集計の母集団から外す
+        ([None, None], None),  # 標高が1つも取れなかった経路は、0mではなく「取れなかった」として返す
     ],
 )
 def test_elevation_gain_sums_only_present_values(gains, expected):
-    assert elevation_gain(np.array(gains)) == expected
+    assert elevation_gain(gains) == expected
 
 
 # --------------------------------------------------------------------------------------
@@ -130,12 +130,6 @@ def test_loops_count_the_time_as_well_as_the_penalty():
     slow, quick = draft(10.0, 3000.0, 3100.0), draft(10.0, 1800.0, 2100.0)
 
     assert sorted([slow, quick], key=lambda c: candidate_order(c, per_km=True)) == [quick, slow]
-
-
-def test_a_loop_without_a_duration_goes_last():
-    unknown, known = draft(10.0, None, 0.0), draft(10.0, 1800.0, 9000.0)
-
-    assert sorted([unknown, known], key=lambda c: candidate_order(c, per_km=True)) == [known, unknown]
 
 
 # --------------------------------------------------------------------------------------
