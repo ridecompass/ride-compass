@@ -66,9 +66,9 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 | アドレス・ベース・レジストリ（デジタル庁）の都道府県・市区町村・町字マスター・住居表示の街区マスターと位置参照拡張 | アダプタ`abr` | 配布の一覧（DCAT）がデータセットを CC BY 4.0 とする（2026-10-09 の調べで確認）。リンク先のデジタル庁のサイトの規約は、権利表記の無いコンテンツを公共データ利用規約（PDL1.0。CC BY 4.0 と互換）とし、出典の記載と、加工したら出典とは別に加工した旨を求める。地番マスター・地番マスター位置参照だけに登記所備付地図データ利用規約が掛かり、使う町字マスター・住居表示の街区マスター・位置参照拡張には掛からない（住居表示の街区マスターは規約に別の定めが無い。2026-10-09 に規約で確認） | 可 | 出典（「アドレス・ベース・レジストリ」（デジタル庁）＋リンク）と加工した旨。`backend/app/domain/place_search.py: ADDRESS_AREA_ATTRIBUTIONS`の行が`ALWAYS_SHOWN_ATTRIBUTIONS`に入って満たす | [利用規約](https://www.digital.go.jp/policies/base_registry_address_tos/)・[アドレス・ベース・レジストリ](https://www.digital.go.jp/policies/base_registry_address/) | 2026-10-09 |
 | e-Stat 統計地理情報システムの境界データ（令和2年国勢調査 小地域（町丁・字等）、総務省統計局） | アダプタ`estat_small_area` | e-Stat の利用規約（政府標準利用規約（第2.0版）に準拠。CC BY 4.0 と互換）。統計地理情報システムの規約は、コンテンツの利用条件を e-Stat の利用規約に委ね、境界データに固有の条件を持たない。境界の多角形は画面に出さず、位置を含む境界の市区町村名と町丁・字等の名前をつないで、施設と置いた位置の辺りとして添える（加工に当たる） | 可 | 出典（記載例「出典：政府統計の総合窓口(e-Stat)（https://www.e-stat.go.jp/）」）と、出典とは別に加工した旨（記載例「「○○調査結果」（A省）を加工して作成」）。`ADDRESS_AREA_ATTRIBUTIONS`の行が満たす | [利用規約](https://www.e-stat.go.jp/terms-of-use)・[統計地理情報システムの利用規約](https://www.e-stat.go.jp/gis-terms) | 2026-10-09 |
 | 街区レベル位置参照情報（国土交通省） | アダプタ`isj_block` | 位置参照情報利用約款。無償で使え（第3条）、位置参照情報か、編集・加工した成果物を転載・引用するときは出典を明記する（第2条第3項。例「街区レベル位置参照情報　国土交通省」、できる限り整備年・ファイル名・編集・加工の責任者も）。公共測量など高い精度の測量・証明には使えない（第2条第2項）。商用・再配布の定めは無い | 定めなし（禁止は無い） | 出典（「街区レベル位置参照情報」（国土交通省）＋リンク）と加工した旨。`backend/app/domain/place_search.py: ADDRESS_AREA_ATTRIBUTIONS`の行が`ALWAYS_SHOWN_ATTRIBUTIONS`に入って満たす | [利用約款](https://nlftp.mlit.go.jp/isj/agreement.html)・[位置参照情報ダウンロードサービス](https://nlftp.mlit.go.jp/isj/) | 2026-10-09 |
-| Overture Maps places（Overture Maps Foundation。本番に取り込んだ版 2026-11-18.0 の関東の地点の出どころ（`sources[].dataset`）は meta・Foursquare・AllThePlaces・Microsoft・Uberall・PinMeTo・DAC・OpenTravel と、Overture 自身の`Overture`・`Overture-signals`） | アダプタ`overture_places` | テーマは出どころごとに CDLA Permissive 2.0（Meta・Microsoft・BrightQuery 等）・Apache 2.0（Foursquare）・CC0 1.0（AllThePlaces）。OpenStreetMap のデータを含まず、ODbL の共有の義務がかからない。Foursquare の NOTICE は、ライセンスの写しを渡すこと・変えた所を目立つように示すこと・NOTICE の全文を残すことを求め、API の形で配るなら NOTICE の内容を開発者向けの文書に目立つように載せることを勧める | 可（CDLA Permissive 2.0・Apache 2.0・CC0 1.0 のどれも商用の利用を制限しない） | 出どころごとの表示（取り込んだ地点の`sources[].dataset`に現れる出どころを、Overture の出典の文書の文言で。出典の文書に載る前の新しい出どころは、配布の地点が持つ`sources[].license`でライセンスを見る）。Foursquare は著作権の1行・Apache 2.0・Overture の形へ変えた旨・NOTICE。Overture 自身の出どころ（`Overture-signals`は確からしさ等を補う signal で、出典の文書は出どころに挙げない）は頭の Overture Maps Foundation の表示が覆う。出どころの表`backend/app/domain/map_display.py: OVERTURE_PLACE_SOURCES`の全部から組んだ`ALWAYS_SHOWN_ATTRIBUTIONS`の行（取込は表に無い出どころを見たら止まる）と、そこからリンクする`frontend/public/licenses/`の Apache 2.0 の本文・NOTICE の写し（変えた旨を末尾に足したもの）が満たす | [出典](https://docs.overturemaps.org/attribution/)・[places](https://docs.overturemaps.org/guides/places/)・[Foursquare NOTICE](https://opensource.foursquare.com/places-notice-txt/) | 2026-11-28 |
+| Overture Maps places（Overture Maps Foundation。本番に取り込んだ版 2026-11-18.0 の関東の地点の出どころ（`sources[].dataset`）は meta・Foursquare・AllThePlaces・Microsoft・Uberall・PinMeTo・DAC・OpenTravel と、Overture 自身の`Overture`・`Overture-signals`） | アダプタ`overture_places` | テーマは出どころごとに CDLA Permissive 2.0（Meta・Microsoft・BrightQuery 等）・Apache 2.0（Foursquare）・CC0 1.0（AllThePlaces）。OpenStreetMap のデータを含まず、ODbL の共有の義務がかからない。Foursquare の NOTICE は、ライセンスの写しを渡すこと・変えた所を目立つように示すこと・NOTICE の全文を残すことを求め、API の形で配るなら NOTICE の内容を開発者向けの文書に目立つように載せることを勧める | 可（CDLA Permissive 2.0・Apache 2.0・CC0 1.0 のどれも商用の利用を制限しない） | 出どころごとの表示（取り込んだ地点の`sources[].dataset`に現れる出どころを、Overture の出典の文書の文言で。出典の文書に載る前の新しい出どころは、配布の地点が持つ`sources[].license`でライセンスを見る）。Foursquare は著作権の1行・Apache 2.0・Overture の形へ変えた旨・NOTICE。Overture 自身の出どころ（`Overture-signals`は確からしさ等を補う signal で、出典の文書は出どころに挙げない）は頭の Overture Maps Foundation の表示が覆う。出どころの表`backend/app/domain/attributions.py: OVERTURE_PLACE_SOURCES`の全部から組んだ`ALWAYS_SHOWN_ATTRIBUTIONS`の行（取込は表に無い出どころを見たら止まる）と、そこからリンクする`frontend/public/licenses/`の Apache 2.0 の本文・NOTICE の写し（変えた旨を末尾に足したもの）が満たす | [出典](https://docs.overturemaps.org/attribution/)・[places](https://docs.overturemaps.org/guides/places/)・[Foursquare NOTICE](https://opensource.foursquare.com/places-notice-txt/) | 2026-11-28 |
 | 文化遺産オンライン（文化庁・国立情報学研究所）の国の指定・登録の文化財の建造物を、ジャパンサーチ（国立国会図書館）の簡易Web APIで | アダプタ`bunka_heritages` | ジャパンサーチのサイトポリシー「データの利用について」: メタデータはデータベースの紹介ページの条件に従い、書かれていなければ CC0 1.0。文化遺産オンラインの紹介ページの条件は「解説文：CC BY」だけで、使う項目（名称・位置・所有者・指定の別）に条件は無い（解説文は使わない）。文化遺産オンラインのサイト自体は「無断で転用・引用・改変することを禁じます」と書くが、簡易Web APIで取れるのは連携機関が API での提供を許したものだけ（簡易Web APIガイド 1.2）で、その条件がジャパンサーチの紹介ページに付いているので、それに従う。API は間を空けて打つよう求め、上限の目安は示さない（同 1.4） | 可（CC0・CC BY） | 条件は無いが、サイトポリシーの記載例の形（「ジャパンサーチ「文化遺産オンライン（文化庁・国立情報学研究所）」のメタデータを改変して利用」＋紹介ページのURL）で`ALWAYS_SHOWN_ATTRIBUTIONS`に出す | [サイトポリシー](https://jpsearch.go.jp/policy)・[紹介ページ](https://jpsearch.go.jp/database/bunka)・[簡易Web APIガイド](https://jpsearch.go.jp/static/developer/webapi/ja.html)・[文化遺産オンライン](https://online.bunka.go.jp/about) | 2026-10-08 |
-| 交通規制情報（公益財団法人日本道路交通情報センター（JARTIC）。都道府県警察の交通規制データベースを拡張版標準フォーマットにしたもの） | アダプタ`jartic_regulation` | JARTIC のオープンデータの利用規約。商用を含めて使え、CC BY 4.0 と互換。出典の記載を求め、加工したら出典とは別に加工した旨を求める（記載例「（公益財団法人日本道路交通情報センター）（当該ページの URL）「断面交通量情報」を加工して作成」）。加工した情報を JARTIC や国が作ったように見せて公表することを禁じる（第2条(1)イ）。翻案・公衆送信を自由に認め（第2条）、ライセンスを問わないので、区間と曲がる所に掛かる規制と道の通行方向へ加工して ODbL の派生データベースに含めて配れる | 可 | 出典（公益財団法人日本道路交通情報センター＋「各種情報の提供」のページの URL）と加工した旨。規約の記載例の形（`backend/app/domain/map_display.py: TRAFFIC_REGULATION_ATTRIBUTION`）で、地図の層「警察の規制情報（参考）」のソースの出典に出す（その層を出している間と、道・区間の小窓の「規制」のタブを開いている間だけ出る。ルートと所要時間・派生データベースの値には使わないので、常に出す出典と派生データベースの出典には入れない） | [各種情報の提供](https://www.jartic.or.jp/service/opendata/)・[利用規約](https://www.jartic.or.jp/d/opendata/riyou_kiyaku.pdf) | 2026-11-28 |
+| 交通規制情報（公益財団法人日本道路交通情報センター（JARTIC）。都道府県警察の交通規制データベースを拡張版標準フォーマットにしたもの） | アダプタ`jartic_regulation` | JARTIC のオープンデータの利用規約。商用を含めて使え、CC BY 4.0 と互換。出典の記載を求め、加工したら出典とは別に加工した旨を求める（記載例「（公益財団法人日本道路交通情報センター）（当該ページの URL）「断面交通量情報」を加工して作成」）。加工した情報を JARTIC や国が作ったように見せて公表することを禁じる（第2条(1)イ）。翻案・公衆送信を自由に認め（第2条）、ライセンスを問わないので、区間と曲がる所に掛かる規制と道の通行方向へ加工して ODbL の派生データベースに含めて配れる | 可 | 出典（公益財団法人日本道路交通情報センター＋「各種情報の提供」のページの URL）と加工した旨。規約の記載例の形（`backend/app/domain/attributions.py: TRAFFIC_REGULATION_ATTRIBUTION`）で、地図の層「警察の規制情報（参考）」のソースの出典に出す（その層を出している間と、道・区間の小窓の「規制」のタブを開いている間だけ出る。ルートと所要時間・派生データベースの値には使わないので、常に出す出典と派生データベースの出典には入れない） | [各種情報の提供](https://www.jartic.or.jp/service/opendata/)・[利用規約](https://www.jartic.or.jp/d/opendata/riyou_kiyaku.pdf) | 2026-11-28 |
 
 公共データ利用規約（PDL1.0）は商用利用を認め、CC BY 4.0と互換である
 （[デジタル庁](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)）。
@@ -100,7 +100,7 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
    新しい版で`convenience_store`の地点のうちコンビニのチェーンの語（同じファイルの`CHAIN_WORDS`）に当たらない名前を
    数え、新しいコンビニのチェーン・看板の掛け替え・まとまった表記の崩れがあれば語を足す（当たらない店は補給休憩のコンビニに出ない）。
 2. 取込が表に無い出どころで止まったら、[出典の文書](https://docs.overturemaps.org/attribution/)の文言で
-   `backend/app/domain/map_display.py: OVERTURE_PLACE_SOURCES`へ行を足す（生成物`mapDisplay.ts`を作り直す）。出典の文書と Foursquare の NOTICE の
+   `backend/app/domain/attributions.py: OVERTURE_PLACE_SOURCES`へ行を足す（生成物`mapDisplay.ts`を作り直す）。出典の文書と Foursquare の NOTICE の
    文言が変わっていれば、表の行と`frontend/public/licenses/foursquare-places-NOTICE.txt`を合わせる。
 
 ### 文化財の建造物（文化遺産オンライン）
@@ -128,13 +128,13 @@ git grep -h -o -E "https?://[a-zA-Z0-9.-]+" -- backend/app backend/scripts front
 
 1. [各種情報の提供](https://www.jartic.or.jp/service/opendata/)の利用規約と、拡張版標準フォーマットの説明書（版 k_2.1 は `https://www.jartic.or.jp/d/opendata/typeD_kisei_73_k_2.1.pdf`。一方通行の向きは「線規制(2)：一方通行」、指定方向外進行禁止の進入方向の座標は 3.5.3）の版を読み、
    出典の求めが変わっていれば`ALWAYS_SHOWN_ATTRIBUTIONS`の行を合わせ（生成物`mapDisplay.ts`を作り直す）、列や共通規制種別コードが
-   変わっていればアダプタと種類の読み替え（`backend/app/infrastructure/source_models.py: REGULATION_KIND_CODES`）を合わせる。
+   変わっていればアダプタと種類の読み替え（`backend/app/infrastructure/jartic_regulation_source.py: REGULATION_KIND_CODES`）を合わせる。
 
 **都道府県ごとの配布の差は、コードで吸収しない。** 配布は都道府県警察ごとに作られ、配る規制の種類と書き方が県によって違う
 （例: 神奈川は信号機の設置を配らない・車両進入禁止を配るのは一部の県だけ・指定方向外進行禁止の通れる向きの座標を持たない県がある）。
 読み方は説明書の1通りだけにし、県ごとの読み替え・欠けを他のソースで埋める処理・県ごとの効かせ方の違いを持たない（欠けはその県で
 その規制が無いこととして扱う）。例外は、群馬の一方通行の向きの読み替え
-（`backend/app/infrastructure/source_models.py: _REVERSED_DIRECTION_PREFECTURES`）だけ。群馬の配布は一方通行の向きを説明書の逆に
+（`backend/app/infrastructure/jartic_regulation_source.py: _REVERSED_DIRECTION_PREFECTURES`）だけ。群馬の配布は一方通行の向きを説明書の逆に
 書いており（OSM の一方通行の向きと比べて 95% が逆）、配布どおりに読むと、参考の層が群馬の一方通行を全部逆の向きに描くので、
 JARTIC が直すまで残す。
 
@@ -286,7 +286,7 @@ ODbL 1.0 と指針に**書いてあること**（[ODbL 1.0](https://opendatacomm
   全体を渡せば、較正の値を渡すことは求められない。道の鍵を付けた値の配信は取り出せる形なので、データベースとして扱う。
 - **派生データベースの渡し方**: 公に使う経路が出す道ごとの値（区間の形・長さ・名前と、材料の値）を、派生を作り直すたびに1つのファイル（ODbL の表示と
   OSM 以外の元データの出典・加工した旨を入れた ZIP）に書き出し、認証なし・無償の口 `/api/derived-database` で配る。画面の出典表記
-  （`backend/app/domain/map_display.py: ALWAYS_SHOWN_ATTRIBUTIONS`）がこの口へリンクする。気象の値は道ごとの派生データベースに含めない
+  （`backend/app/domain/attributions.py: ALWAYS_SHOWN_ATTRIBUTIONS`）がこの口へリンクする。気象の値は道ごとの派生データベースに含めない
   （地点・格子ごとの値で、OSM の道に依らない）。書き出しの仕組みは[静的道路属性](../modules/backend/static-road-attributes.md)
   「派生データベースの書き出し」。
 - **較正の値**（人が決めた段の境界・折れ点・区分ごとの1kmあたりの重さ・帳簿を秒に換える換算）は OSM の中身を含まず、独自の層にする。

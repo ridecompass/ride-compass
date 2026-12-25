@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
 
+from app.domain.attributions import TRAFFIC_REGULATION_ATTRIBUTION
 from app.domain.map_display import (
-    FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, TRAFFIC_REGULATION_ATTRIBUTION, RoadTileSource,
+    FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource,
 )
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.registry import TileKind

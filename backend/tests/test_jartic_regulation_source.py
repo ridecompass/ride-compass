@@ -1,4 +1,4 @@
-"""外部ソースの生データの読み替え（`infrastructure/source_models.py`）のうち、SQL の外で値へ戻すもの。
+"""JARTIC の配布の列と番号を値へ戻す読み替え（`infrastructure/jartic_regulation_source.py`）のうち、SQL の外で値へ戻すもの。
 
 コードの値は配布元の説明書（JARTIC の拡張版標準フォーマット k_2.1）の共通コード表から取る。
 
@@ -14,7 +14,7 @@ import pytest
 
 from app.domain.jartic_acceptance import JarticDays, JarticSlot, JarticVehicles
 from app.domain.traffic_regulation import HOLIDAY_BIT, weekday_bits
-from app.infrastructure.source_models import jartic_slots
+from app.infrastructure.jartic_regulation_source import jartic_slots
 
 _NO_VEHICLES = ["", "", "", ""]
 _EMPTY = {"hours_from": "", "hours_to": "", "days": "", "period_from": "", "period_to": "", "vehicles": _NO_VEHICLES,
