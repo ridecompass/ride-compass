@@ -15,7 +15,7 @@ import type { Coordinates, PinRole, PlaceCandidate, PointTarget, SpotPlacement }
 
 /**
  * 地点を置く手続き（地点の一覧の行・地図の小窓のボタン）と、出発地を聞く手続き。
- * `showConditions`は「ルート設定」の条件を見せ（隠している板は出さない）、`openConditions`は必ず開く。
+ * 地点を置いたら`showConditions`、出発地を聞くときは`openConditions`で「ルート設定」の条件を出す。
  */
 export function usePointPlacing({
   conditions,
