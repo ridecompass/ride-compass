@@ -12,7 +12,7 @@ import {
   selectedPoint,
 } from "@/features/route/ProfileChart/profileScale";
 import { useProfileZoom } from "@/features/route/ProfileChart/useProfileZoom";
-import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SegmentDetail/SegmentDetail";
+import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";

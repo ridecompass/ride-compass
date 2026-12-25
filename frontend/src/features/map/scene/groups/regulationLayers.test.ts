@@ -10,7 +10,7 @@ import palette from "@/types/generated/palette.json";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { regulationGroup, type RegulationState } from "./regulationLayers";
-import { roadTilesFrom } from "./roadLines";
+import { roadTilesFrom } from "./roadTiles";
 
 const TILES = roadTilesFrom(regionTileConfig.road_layers, null);
 
