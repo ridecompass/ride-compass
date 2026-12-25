@@ -21,7 +21,7 @@ DBから組むテストは、道とノードを取込の入口から入れ、派
 """
 
 import importlib
-import inspect
+import linecache
 import math
 import os
 import shutil
@@ -33,7 +33,7 @@ from shapely.geometry import LineString
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.batch import derive_cli
-from app.domain import elevation_profile, road_network_build
+from app.domain import elevation_profile, regulation_notes, road_inspection, road_network_build, road_regulation_notes
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
 from app.domain.traffic_regulation import RegulationKind
@@ -168,18 +168,29 @@ async def test_cleaning_up_after_start_removes_only_networks_of_other_shapes(sto
         [road_network_store.directory_name(2), "not-a-network", _other_shape(3)])
 
 
-@pytest.mark.parametrize("module", [road_network_assembly, road_network_build, elevation_profile])
-def test_the_shape_changes_when_the_code_that_builds_the_network_changes(module):
-    """事実から配列を組むコードを直すと、置き場の形の署名が変わる。変わらないと、直したコードのデプロイが、直す前のコードで
-    組んだ置き場を読み続ける。"""
+@pytest.mark.parametrize(("module", "changes"), [
+    (road_network_assembly, True),
+    (road_network_build, True),
+    (elevation_profile, True),
+    (regulation_notes, True),
+    (road_inspection, False),
+    (road_regulation_notes, False),
+])
+def test_the_shape_changes_only_when_the_code_that_builds_the_network_changes(module, changes):
+    """事実から配列を組むコードに補助の関数を足すと、置き場の形の署名が変わる。変わらないと、直したコードのデプロイが、直す前の
+    コードで組んだ置き場を読み続ける。置いた配列を読むだけのコード（道の小窓・規制の読み出し）を変えても署名は変わらない（変わると、
+    見せ方だけの変更のデプロイで道路網を組み直す）。ソースの読み出し（`linecache`）だけを差し替えて、直した版を作る。"""
     before = road_network_store.NETWORK_SHAPE
-    real = inspect.getsource
+    path = module.__file__
+    lines = [*linecache.getlines(path), "\n", "def added_helper() -> int:\n", "    return 1\n"]
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(inspect, "getsource", lambda obj: real(obj) + "# 直した" if obj is module else real(obj))
+        # 更新の時刻を持たない行は、`linecache.checkcache`がディスクと照らさずに使う。
+        patch.setitem(linecache.cache, path, (sum(map(len, lines)), None, lines, path))
         changed = importlib.reload(road_network_store).NETWORK_SHAPE
+    linecache.checkcache(path)
     importlib.reload(road_network_store)
 
-    assert changed != before
+    assert (changed != before) is changes
     assert road_network_store.NETWORK_SHAPE == before
 
 
