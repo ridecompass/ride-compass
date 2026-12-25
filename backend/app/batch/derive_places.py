@@ -186,10 +186,12 @@ ORDER BY kept.normalized_name COLLATE "C"
 
 
 async def derive(conn: asyncpg.Connection, *, chain_merge_radius_m: float, heritage_merge_radius_m: float,
-                 **contact_merge_radius_m: float) -> None:
+                 scenic_contact_merge_radius_m: float) -> None:
     """地点の表を入れ直す。同じチェーンは`chain_merge_radius_m`、寺社の建物は`heritage_merge_radius_m`以内でまとめ、言語違いの
-    同じ場所は群ごとの`contact_merge_radius_m_<群>`以内で寄せる（どれも較正値。`domain/tuning.py`）。"""
-    radii = [contact_merge_radius_m[f"contact_merge_radius_m_{group}"] for group in CONTACT_MERGE_GROUPS]
+    同じ場所は景色・名所なら`scenic_contact_merge_radius_m`、ほかの群は`chain_merge_radius_m`以内で寄せる（どれも較正値。
+    `domain/tuning.py`）。"""
+    radii = [scenic_contact_merge_radius_m if group is StopPlaceGroup.SCENIC else chain_merge_radius_m
+             for group in CONTACT_MERGE_GROUPS]
     started = time.perf_counter()
     async with conn.transaction():
         await conn.execute("DELETE FROM places")
