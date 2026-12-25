@@ -35,7 +35,8 @@ from app.domain.route_request import (
 )
 from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
-from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
+from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
@@ -58,8 +59,8 @@ from app.domain.weather_elements import (
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.attributes import VALUE_SEPARATOR
+from app.domain.attributions import ALWAYS_SHOWN_ATTRIBUTIONS
 from app.domain.map_display import (
-    ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
     AXIS_LAYER_SPECS,
     LayerText,

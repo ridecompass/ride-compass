@@ -111,7 +111,7 @@ CI・フック・開発環境の用意のスクリプト）・`tools/`（アプ�
     （OSMのタグの値・Overtureの分類の語`domain/stop_place.py: OVERTURE_GROUP_WORDS`等）だけで、同じ配信元でも、
     語彙を運ぶ入れ物の形（JSONの入れ子・配列の包み方・列の名前）と、配信元が採番したコード（ABRの町字区分・
     交通規制の時刻と車両のコード・土地被覆の画素値等）は書式で、取りに行く層が値へ戻してから渡す（例:
-    `infrastructure/source_models.py: jartic_slots`・`infrastructure/source_models.py: LULC_CLASS_PIXELS`）。
+    `infrastructure/jartic_regulation_source.py: jartic_slots`・`infrastructure/source_models.py: LULC_CLASS_PIXELS`）。
     タグの値の中の文法（`<タグ>:conditional`の時間帯の書き方等）も、語彙ではなく書式で、取りに行く層が解く（例:
     `infrastructure/osm_conditional.py: read_conditionals`）。`domain/`は解いた値（条件の組・値の並び）に対する判断——
     どの規制を作るか・受け入れるか・読めない条件をどちらへ倒すか——だけを持つ。製品が

@@ -34,7 +34,8 @@ from app.domain.tuning import (
 from app.infrastructure import dem_tile_store
 from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
 from app.domain.traffic_regulation import RegulationKind, RegulationShape
-from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, WAY_KIND_TAG, jartic_approach_wkb
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, jartic_approach_wkb
+from app.infrastructure.source_models import WAY_KIND_TAG
 from tests.conftest import raw_connection
 from tests.tile_images import encode
 from tests.tuning_fixture import TUNING

@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 
 from app.batch import derive_cli
 from app.batch.common import SOURCE_DATA_LOCK
-from app.domain.map_display import ALWAYS_SHOWN_ATTRIBUTIONS, DERIVED_DATABASE_ATTRIBUTIONS
+from app.domain.attributions import ALWAYS_SHOWN_ATTRIBUTIONS, DERIVED_DATABASE_ATTRIBUTIONS
 from app.infrastructure import derived_database_export
 from app.main import app
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
