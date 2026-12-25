@@ -48,8 +48,8 @@ REGULATION_REFERENCE_RING_WIDTH_PX = 2.5
 REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
 REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
 #: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
-REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。"
-REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。"
+REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で自転車が通れない道です。"
+REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で一方通行の道です。"
 REGULATION_REFERENCE_STOP_DESCRIPTION = "交通規制情報で自転車も一時停止する所です。"
 REGULATION_REFERENCE_TURN_DESCRIPTION = "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
 

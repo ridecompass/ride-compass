@@ -124,7 +124,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
     });
   }, []);
 
-  /** 置いた経由地と目的地（周回の間に覚えている目的地も）を消し、選んでいる地点を既定へ戻す。出発地は位置の持ち主が持つので残る。 */
+  /** 置いた経由地・目的地（周回の間に覚えている目的地も）・走りたい所を消し、選んでいる地点を既定へ戻す。出発地は位置の持ち主が持つので残る。 */
   const clearPoints = useCallback(() => {
     setWaypoints([]);
     setBands([]);
