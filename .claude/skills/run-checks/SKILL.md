@@ -61,6 +61,10 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 **masterの結論は、masterの最新コミットに対するものを読む。** masterが赤いままの間は、「CIが通った」を完了の根拠にしない。
 実行中の実行は赤に数えない。打ち切り・時間切れで終わった実行は「通った」に数えない。
 
+**ジョブのログを`gh api repos/ridecompass/ride-compass/actions/jobs/<id>/logs`で読むときは、`--allow-escape-sequences`を付ける。**
+ログはJSONでない本文で、制御文字（色の指定等）が入っていると、`gh`は出力の先が端末でもパイプでも本文を出さずにエラーで終える
+（`gh`のソースの`pkg/cmd/api/api.go`）。
+
 **masterへのpushで実行が作られなかったら**（`gh run list -R ridecompass/ride-compass -w ci.yml --commit <完全なsha>`が15分たっても0件で、
 GitHubの稼働状況が正常）、手動で`ci.yml`を起こしても検査しか走らない（デプロイとゲートの公開のジョブはpushの実行でだけ走る）。
 次のmasterへのpushの実行が、そのコミットを含めて検査して出すので、急がなければそれを待つ。急ぐなら`gh workflow run ci.yml -R ridecompass/ride-compass --ref master`
