@@ -207,8 +207,7 @@ export const primaryAttributes = [
             "glyph": "hump",
             "color": "#5e5f8d"
           }
-        ],
-        "missing_semantics": null
+        ]
       }
     ]
   },
@@ -250,8 +249,7 @@ export const primaryAttributes = [
             "glyph": "crash",
             "color": "#a7865c"
           }
-        ],
-        "missing_semantics": null
+        ]
       },
       {
         "key": "severity",
@@ -276,8 +274,7 @@ export const primaryAttributes = [
             "description": "死者の記録が無い、負傷だけの事故。",
             "radius_px": 3
           }
-        ],
-        "missing_semantics": null
+        ]
       }
     ]
   },
@@ -380,8 +377,7 @@ export const primaryAttributes = [
             "glyph": "parking",
             "color": "#3b97ad"
           }
-        ],
-        "missing_semantics": null
+        ]
       }
     ]
   },
@@ -460,8 +456,7 @@ export const primaryAttributes = [
             "glyph": "gate",
             "color": "#bd606c"
           }
-        ],
-        "missing_semantics": null
+        ]
       }
     ]
   }

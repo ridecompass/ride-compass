@@ -27,7 +27,7 @@ def _passable_csr(csr: CsrGraphStructure, passable: np.ndarray) -> tuple[np.ndar
     """JITへ渡す、CSRの行の始まり・遷移先と、遷移ごとに通れるか（`passable`は区間ごと）。型は`kernel_array`で揃える。"""
     return (
         kernel_array(csr.indptr, np.int64), kernel_array(csr.indices, np.int64),
-        kernel_array(np.asarray(passable)[csr.entry_edge_index], np.bool_),
+        kernel_array(passable, np.bool_),
     )
 
 

@@ -194,7 +194,7 @@ def build_turn_expanded_structure(
     turn_kind = np.empty(total, dtype=np.int8)
     seconds_table, kickoffs_table = _turn_tables(spec)
     _expand_turns(
-        out_start, np.asarray(csr.indices, dtype=np.int64), np.asarray(csr.entry_edge_index, dtype=np.int64),
+        out_start, np.asarray(csr.indices, dtype=np.int64),
         edge_from, edge_to,
         np.asarray(start_bearing_deg, dtype=np.float64), np.asarray(end_bearing_deg, dtype=np.float64),
         np.asarray(edge_rank, dtype=np.int64), np.asarray(node_signal_place, dtype=np.int64),
@@ -219,7 +219,7 @@ _KIND_COUNT = len(TurnKind)
 
 @njit(cache=True)
 def _expand_turns(
-    out_start, out_node, out_state, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
+    out_start, out_node, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
     node_signal_place, node_rank, node_branch_count, on_foot, dismount_seconds, dismount_kickoffs,
     straight_max_deg, branch_threshold, major_rank,
     group_of_facts, inside, seconds_table, kickoffs_table,
@@ -245,10 +245,10 @@ def _expand_turns(
         straightest = np.inf
         for k in range(count):
             if out_node[first + k] != before:
-                gap = abs(_turn_deg(end_bearing_deg[state], start_bearing_deg[out_state[first + k]]))
+                gap = abs(_turn_deg(end_bearing_deg[state], start_bearing_deg[first + k]))
                 straightest = np.nan if np.isnan(gap) or np.isnan(straightest) else min(straightest, gap)
         for k in range(count):
-            target = out_state[first + k]
+            target = first + k
             uturn = out_node[first + k] == before
             delta = _turn_deg(end_bearing_deg[state], start_bearing_deg[target])
             side = _LEFT if delta < 0 else _RIGHT

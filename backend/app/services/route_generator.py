@@ -143,23 +143,6 @@ class RouteGenerator:
     def __init__(self, engine: "RoadGraphEngine"):
         self._engine = engine
 
-    async def _evaluate(
-        self, context: "RoadGraphContext", traced: list[TracedLoop], start_time: datetime
-    ) -> list[EvaluatedRoute]:
-        """エンジンの評価を通す。候補を返す経路はすべてここを通る。
-
-        `evaluate_loops`は入力`traced`と**同じ件数・同じ順**で返すこと。この層は
-        `TracedLoop.data`の中身を読まないため、位置以外で突き合わせる手段が無い。件数が
-        ずれると位置指定が別の候補を指し、印・ラベルが静かに入れ替わる（候補が消えるわけ
-        ではないので結果だけでは気づけない）ため、ここで件数を検査する。
-        """
-        candidates = await self._engine.evaluate_loops(context, traced, start_time)
-        if len(candidates) != len(traced):
-            raise RoutingError(
-                f"evaluate_loopsの戻り値が入力と対応していません traced={len(traced)} candidates={len(candidates)}"
-            )
-        return candidates
-
     async def _prepare(
         self,
         origin: Coordinates,
@@ -302,7 +285,7 @@ class RouteGenerator:
             return _Generated([], selection.no_candidates_reason, corrected)
 
         evaluate_started = start_timer()
-        candidates = selection.arrange(await self._evaluate(context, selection.traced, start_time))
+        candidates = selection.arrange(await self._engine.evaluate_loops(context, selection.traced, start_time))
         evaluate_ms = elapsed_ms(evaluate_started)
         # 候補ごとの周回の形の測り（選んだ順。並べ直す前）。
         shapes = self._engine.loop_shapes(context, selection.traced)
@@ -360,7 +343,7 @@ class RouteGenerator:
             return _Generated([], UNSPLICEABLE_REASON, corrected)
 
         evaluate_started = start_timer()
-        drafts = await self._evaluate(context, [traced], start_time)
+        drafts = await self._engine.evaluate_loops(context, [traced], start_time)
         candidates = _label(drafts, "spliced", SPLICED_ROUTE_NAME)
         evaluate_ms = elapsed_ms(evaluate_started)
         logger.info(

@@ -273,7 +273,7 @@ def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
 def origin_states(statics: SearchGraphStatics, node_index: int) -> np.ndarray:
     """`node_index`から出る有向Edge（＝辺基準の木の始点となる状態）。"""
     csr = statics.csr
-    return csr.entry_edge_index[csr.indptr[node_index]:csr.indptr[node_index + 1]].astype(np.int64)
+    return np.arange(csr.indptr[node_index], csr.indptr[node_index + 1], dtype=np.int64)
 
 
 
