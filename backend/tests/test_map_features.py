@@ -1,5 +1,5 @@
 """地図のフィーチャーの選び方とつなぎ方と形と辿れる向き（`domain/road_features.py`の`map_edges`・`map_features`・`feature_lines`・
-`nearest_features`・`travel_rows`）と、押した道の事実（`feature_rows`・`feature_section`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
+`nearest_features`・`travel_rows`）と、押した道の事実（`domain/road_inspection.py`の`feature_rows`・`feature_section`）。路面タイル・レンズ・押した所の道は、どれもここで選んでつないだ
 フィーチャーを読む（派生データベースの書き出しは区間ごとのフィーチャーを1行ずつ読み、つながない）。
 
 ここで見ないもの:
@@ -15,14 +15,13 @@ from app.domain.material_catalog import HIGHWAY
 from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, ROAD_TILE_MAX_ZOOM
 from app.domain.road_features import (
     feature_lines,
-    feature_rows,
-    feature_section,
     map_edges,
     map_features,
     nearest_features,
     travel_rows,
 )
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
+from app.domain.road_inspection import feature_rows, feature_section
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.map_display import segment_series_layer
 from app.domain.road_network import MAX_KEYED_SEGMENT, MAX_KEYED_WAY, rows_in_bbox, slice_rows

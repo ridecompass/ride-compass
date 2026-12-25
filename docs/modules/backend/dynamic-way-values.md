@@ -10,7 +10,7 @@
 
 | レイヤー | ファイル |
 |---|---|
-| domain | `way_value_formula.py`（中立の式の木の型と、numpyでの評価）・`gradient.py`（道を辿る向きを走行方位で選ぶ木と、勾配の桁）・`lens_values.py`（タイルのフィーチャーと辿る向きで網の行を束ね、1kmあたりの代償の秒にする・地図の式の木）・`lens_equivalents.py`（色の物差しの緑の端〜赤の端を、事実の値で刻んだ段にする）・`lens_total.py`（総合のレンズのidと、軸ごとの値から総合を出す決まりと、レンズの値の丸めと段の境目の切り下げ。ルートの線も読む）・`feature_materials.py`（地図のフィーチャーごとの材料の型と、押した道の小窓へタイルの名前で出す材料）・`time_frames.py`（時刻で変わる値のコマの型と、範囲と、印からコマを引くこと）・`road_features.py`（地図のフィーチャーの区間を道路網の配列から選び、載せる値の同じ隣り合う区間をつなぐこと（範囲・押した所の近く）と形と、配列の行と道の向きに走った材料と、地図の線の層の値。押した鍵の区間の事実は[static-road-attributes.md](static-road-attributes.md)「道の窓」） |
+| domain | `way_value_formula.py`（中立の式の木の型と、numpyでの評価）・`gradient.py`（道を辿る向きを走行方位で選ぶ木と、勾配の桁）・`lens_values.py`（タイルのフィーチャーと辿る向きで網の行を束ね、1kmあたりの代償の秒にする・地図の式の木）・`lens_equivalents.py`（色の物差しの緑の端〜赤の端を、事実の値で刻んだ段にする）・`lens_total.py`（総合のレンズのidと、軸ごとの値から総合を出す決まりと、レンズの値の丸めと段の境目の切り下げ。ルートの線も読む）・`feature_materials.py`（地図のフィーチャーごとの材料の型と、押した道の小窓へタイルの名前で出す材料）・`time_frames.py`（時刻で変わる値のコマの型と、範囲と、印からコマを引くこと）・`drawn_roads.py`（路面タイルと地図の参考の層がズームごとに描く区間の選び方と、両方の層が道に載せるプロパティ。両方の層の焼き直しの署名に入るので、路面タイルだけが読むものを置かない）・`road_features.py`（地図のフィーチャーの区間を道路網の配列から選び、載せる値の同じ隣り合う区間をつなぐこと（範囲・押した所の近く）と形と、配列の行と道の向きに走った材料と、地図の線の層の値。押した鍵の区間の事実は[static-road-attributes.md](static-road-attributes.md)「道の窓」） |
 | services | `lens_service.py`（タイル1枚のレンズの値）・`region_service.py: RegionService.encode_lens_tile`（レンズのタイルを路面タイルと同じ焼き方で組む）・`time_frame_service.py`（時刻で変わる値（路面タイル・レンズ）のコマの一覧と、要求の印を判定の時刻へ戻すこと） |
 | api | `region.py`（`GET /api/region/lens-tiles/{lens_id}/...`）・`dependencies.py`（`dependencies.py: get_lens_service`） |
 

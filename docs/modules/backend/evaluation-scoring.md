@@ -62,7 +62,7 @@
   （`domain/hard_filters.py: HARD_FILTER_PROPERTY`。判定は探索と同じ`hard_filter_column`）、地図は縞で描く。
   区間を片方の向きに通ってはいけない一方通行の逆向きは、向きの通行禁止（`domain/legal_rules.py: DIRECTED_PROHIBITED_RULES`）が持ち、
   事実は区間のその向きの行だけが持つ。路面タイルは縞でなく、生成が辿れる
-  向き（`domain/road_features.py: ONE_WAY_PROPERTY`）で示す。ただし、物理で辿れる向きを全部塞がれた区間（その時刻に両向きとも塞がる区間）は、
+  向き（`domain/drawn_roads.py: ONE_WAY_PROPERTY`）で示す。ただし、物理で辿れる向きを全部塞がれた区間（その時刻に両向きとも塞がる区間）は、
   塞ぐ向きの通行禁止の名前（例: `one_way`）を路面タイルの0次ハードフィルタの名前に載せ、縞で描く（`domain/road_features.py: TravelRows.closed`）。フィルタは区分の宣言とは別に持つ——区分は管理DBで直せるが、
   通れない道を外すことは直してはいけない。
   タグが無い道は除外しない（判断材料が無い区間まで一律に除外すると探索対象が過度に狭まるため、不明な場合は許可し費用の側へ委ねる）。

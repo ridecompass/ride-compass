@@ -11,7 +11,8 @@
 **取ってから、今回置かなかった前のものを消す。** 手元に前のファイルがあっても毎回上流から取り直し、置き場は取っている間も
 前のもので埋まったままにする（置き場は取っている間も読まれうるので、空にも半分にもしない）。取り終えたら、取る前からあって
 置き換わらなかったファイル（前の年の版等）を消す。取ったものの記録（`common.py: FETCH_RECORD_NAME`）だけは取る前に消し、
-途中で落ちた置き場を取り込ませない。触るのは並べたソースの置き場の中のファイルだけで、`backend/data`の下のほかのもの
+途中で落ちた置き場を取り込ませない。上流が1つも出さなかった取得（`common.py: NothingServed`）は失敗にせず、その置き場の前のものを
+消さずに残して、ほかの取得と後ろの段へ進む。触るのは並べたソースの置き場の中のファイルだけで、`backend/data`の下のほかのもの
 （地図のタイルのキャッシュ・道路網の配列等）と置き場のディレクトリには触らない。
 ほかのソースの置いたものを読む取得（住所の代表点から範囲の都道府県を決める等）は、宣言で読む元より後に並べる。
 並べたソースが読む元を並べなければ、手元にある元を読む。
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import httpx
 
-from app.batch.common import FETCH_RECORD_NAME, FetchError, configure_cli_logging
+from app.batch.common import FETCH_RECORD_NAME, FetchError, NothingServed, configure_cli_logging
 from app.batch.ingest import ADAPTERS
 from app.batch.source_profile import SourceProfile, SourceSpec, load_source_profile
 
@@ -93,15 +94,20 @@ def fetch_sources(profile: SourceProfile, source_names: list[str]) -> None:
     # （間で消すと、前のソースが置いたものを消す）。
     last = {store: spec.name for spec, _, stores in fetchers for store in stores}
     before: dict[Path, dict[Path, tuple[int, int]]] = {}
+    kept: set[Path] = set()
     for spec, fetcher, stores in fetchers:
         for store in stores:
             if store not in before:
                 (store / FETCH_RECORD_NAME).unlink(missing_ok=True)
                 before[store] = _files(store)
         logger.info("取得 source=%s", spec.name)
-        fetcher.fetch(spec, profile)
+        try:
+            fetcher.fetch(spec, profile)
+        except NothingServed as served:
+            logger.warning("上流に1つも無いので、前のものを残して進む source=%s: %s", spec.name, served)
+            kept.update(stores)
         for store in stores:
-            if last[store] == spec.name:
+            if last[store] == spec.name and store not in kept:
                 logger.info("今回置かなかった前のものを消した %s %d件", store, _remove_unplaced(before[store]))
 
 

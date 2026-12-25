@@ -23,7 +23,7 @@ from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME, encode_empty
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.services.region_service import RegionService
 from app.domain.material_catalog import ONEWAY
-from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.drawn_roads import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.region import (
     DENSE_POINT_MIN_ZOOM, ROAD_AT_PROPERTIES, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM, tile_bounds_lonlat)
 from app.domain.road_network_build import NetworkRegulations
