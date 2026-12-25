@@ -16,7 +16,7 @@ const labeledValueOf = (materialId: string): [string, string] =>
 
 describe("roadDisplayName", () => {
   it("nameとrefの両方があれば1つへ畳む", () => {
-    expect(roadDisplayName({ name: "明治通り", ref: "R305" })).toBe("明治通り[R305]");
+    expect(roadDisplayName({ name: "明治通り", ref: "R305" })).toBe("明治通り（R305）");
   });
 });
 

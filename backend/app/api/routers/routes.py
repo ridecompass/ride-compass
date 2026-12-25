@@ -213,7 +213,7 @@ async def get_generate_job(
     if record is None:
         raise HTTPException(
             status_code=404,
-            detail="ルート生成の結果が見つかりません[完了から時間が経って消えたか、アプリが再起動した可能性があります]",
+            detail="ルート生成の結果が見つかりません。完了から時間が経って消えたか、アプリが再起動した可能性があります。",
         )
     if isinstance(record, job_registry.JobDone):
         return RouteGenerateJobDone(result=record.result)

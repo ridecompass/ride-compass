@@ -57,15 +57,15 @@ class _LegendSharedRow(NamedTuple):
 LEGEND_SHARED_ROWS: dict[str, _LegendSharedRow] = {
     "other": _LegendSharedRow(
         "その他",
-        "値は書かれているが、上のどの行にも当てはまらない道[まれな種類など]。",
+        "まれな種類など、値は書かれているが上のどの行にも当てはまらない道。",
     ),
     "notApplicable": _LegendSharedRow(
         "該当なし",
-        "この種類に当たらない道[例: トンネルの凡例では、トンネルでない道]。",
+        "この種類に当たらない道。トンネルの凡例なら、トンネルでない道。",
     ),
     "noData": _LegendSharedRow(
         "データなし",
-        "地図のデータに値が無い道です[道が無いのではありません]。",
+        "地図のデータに値が無い道です。道が無いのではありません。",
     ),
 }
 
@@ -147,7 +147,7 @@ ELEVATION_ATTRIBUTION = (
 )
 ACCIDENT_ATTRIBUTION = (
     '<a href="https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html" target="_blank" '
-    'rel="noreferrer">交通事故統計情報</a>[警察庁]を加工して作成'
+    'rel="noreferrer">交通事故統計情報</a>（警察庁）を加工して作成'
 )
 #: CC BY 4.0 はライセンスへのリンクと、変えた旨を求める（3(a)(1)(B)(C)）。
 LANDCOVER_ATTRIBUTION = (
@@ -248,7 +248,7 @@ ALWAYS_SHOWN_ATTRIBUTIONS: tuple[str, ...] = (
     overture_places_attribution(OVERTURE_PLACE_SOURCES.values()),
     # ジャパンサーチのサイトポリシーの出典の記載例（編集・加工して使う場合）の形。
     '寺社: ジャパンサーチ「<a href="https://jpsearch.go.jp/database/bunka" target="_blank" rel="noreferrer">'
-    "文化遺産オンライン[文化庁・国立情報学研究所]</a>」のメタデータを改変して利用[所有者で寺社ごとにまとめた]",
+    "文化遺産オンライン（文化庁・国立情報学研究所）</a>」のメタデータを、所有者で寺社ごとにまとめて改変して利用",
 )
 
 
@@ -279,7 +279,7 @@ LayerTextSlotName = Literal["accidentYears"]
 
 
 class LayerTextSlot(NamedTuple):
-    """説明の文の差し込み口。値が空なら、前後の文（`before`・`after`）ごと出さない——収録年が届く前に空の[]を出さない。"""
+    """説明の文の差し込み口。値が空なら、前後の文（`before`・`after`）ごと出さない——収録年が届く前に空の（）を出さない。"""
 
     name: LayerTextSlotName
     before: str = ""
@@ -377,7 +377,8 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "roadCondition",
         initially_shown=True,
         label=BICYCLE_RESTRICTION_LABEL,
-        description=("自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]",),
+        description=("自転車が通れない道と、走れる向き・曲がれる向きです",),
+        panel_hint=("・時間を決めた規制は、出発時刻のものを出します。",),
     ),
     # 警察の交通規制情報は正しさの保証も直す窓口も無いので、ルートに使わず、利用者が選んだときだけ参考に出す。
     REGULATION_REFERENCE_LAYER_ID: MapLayerSpec(
@@ -433,7 +434,7 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         "accident_point",
         "trafficSafety",
         initially_shown=False,
-        description=("交通事故の起きた場所です", LayerTextSlot("accidentYears", "[", "]")),
+        description=("交通事故の起きた場所です", LayerTextSlot("accidentYears", "（", "）")),
         panel_hint=(f"・{_size_text('accident_point')}",),
     ),
     "precipitationNowcast": MapLayerSpec(

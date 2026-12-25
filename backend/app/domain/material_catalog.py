@@ -294,7 +294,7 @@ def _side_tag_materials(
 ) -> dict[str, MaterialSpec]:
     """キー`key`と、その側ごとのキー（`key:left`等）の値をそれぞれ持つ材料。"""
     materials = (
-        _tag_fact_material(f"{key}{suffix}", f"{label}[{key}{suffix}]", f"{meaning}{note}。", value_labels,
+        _tag_fact_material(f"{key}{suffix}", f"{label}（{key}{suffix}）", f"{meaning}{note}。", value_labels,
                            primary_attribute, missing_semantics)
         for suffix, note in _SIDE_NOTES.items()
     )
@@ -344,7 +344,7 @@ _PROFILE_COVERAGE = NetworkMaterialCoverageSpec(source="道路網の配列の値
 MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     GRADIENT_PERCENT: MaterialSpec(
         material_id=GRADIENT_PERCENT,
-        label="勾配[符号付き]",
+        label="勾配（符号付き）",
         description="国土地理院の標高データから算出した進行方向の勾配（%）。登り坂はプラス、下り坂はマイナスです。",
         dtype="numeric",
         unit="%",
@@ -405,7 +405,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         description=f"自転車が片方向にしか辿れない一方通行の区間かどうか。物理で片向きにしか走れない道（ランプ・環状交差点）と、"
                     "OSM のタグ（`oneway`等）から作った、普通自転車も対象とする一方通行の規制が片向きだけに当たる区間（時間帯のある規制は、"
                     "時刻を選んだ地図ではその時刻に効く間だけ、選ばない地図では一日中効く規制だけを数える）。"
-                    f"{DIVIDED_ROAD_NOTE}の片側は一方通行に数えない。",
+                    f"上下線が分かれているだけの道の片側は一方通行に数えない。{DIVIDED_ROAD_NOTE}",
         dtype="boolean",
         tile_property="oneway",
         primary_attribute=ATTR_ONEWAY,
@@ -529,7 +529,7 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
     "bridge": _tag_fact_material("bridge", "橋・高架", "道が橋・高架の上を通るか、その種類。", BRIDGE_VALUE_LABELS, None, "definite",
                                  not_applicable_values=_NOT_THIS, road_fact=RoadFact(order=4)),
     "maxspeed": _tag_fact_material(
-        "maxspeed", "制限速度[タグの値]", "制限速度（数の値のほか、単位付きの値・記号の値も含む）。", {}, ATTR_MAXSPEED, "unknown",
+        "maxspeed", "制限速度（タグの値）", "制限速度（数の値のほか、単位付きの値・記号の値も含む）。", {}, ATTR_MAXSPEED, "unknown",
     ),
     "width": _tag_fact_material("width", "道幅", "道の幅（単位の無い値はメートル）。", {}, None, "unknown"),
     "motor_vehicle": _tag_fact_material(

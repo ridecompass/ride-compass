@@ -2,7 +2,7 @@
 export interface FetchFailure {
   id: string;
   label: string;
-  /** 失敗の文言（429の案内・`[通信エラー]`等）。文言を持たない取得では無い。 */
+  /** 失敗の文言（429の案内・`（通信エラー）`等）。文言を持たない取得では無い。 */
   detail?: string;
   /** 取れていない間に何が起きているか（利用者が何を当てにできないか）。 */
   effect: string;

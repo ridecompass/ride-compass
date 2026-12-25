@@ -28,9 +28,9 @@ UPSTREAM_ERRORS: tuple[type[Exception], ...] = (httpx.HTTPError, json.JSONDecode
 def failure_reply(exc: BaseException) -> tuple[int, str] | None:
     """想定した失敗なら、利用者へ返す状態と文。決め方に無い例外ならNone。"""
     if isinstance(exc, UPSTREAM_ERRORS):
-        return status.HTTP_502_BAD_GATEWAY, f"外部の配信元から取得できませんでした[{error_type_label(exc)}]"
+        return status.HTTP_502_BAD_GATEWAY, f"外部の配信元から取得できませんでした（{error_type_label(exc)}）"
     if isinstance(exc, MsmUnavailableError):
-        return status.HTTP_503_SERVICE_UNAVAILABLE, f"気象の数値予報を読めません[{exc}]"
+        return status.HTTP_503_SERVICE_UNAVAILABLE, f"気象の数値予報を読めません（{exc}）"
     if isinstance(exc, AmedasUnavailableError):
         return status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)
     if isinstance(exc, TuningValueError):
@@ -39,7 +39,7 @@ def failure_reply(exc: BaseException) -> tuple[int, str] | None:
         # 画面はコマの一覧を読み直してから求め直す。
         return status.HTTP_409_CONFLICT, "選んだ時刻の情報が古くなりました"
     if isinstance(exc, DB_UNAVAILABLE_ERRORS):
-        return status.HTTP_503_SERVICE_UNAVAILABLE, "DBへのアクセスに失敗しました[DB接続と、テーブルが作られているかを確認してください]"
+        return status.HTTP_503_SERVICE_UNAVAILABLE, "DBへのアクセスに失敗しました。DB接続と、テーブルが作られているかを確認してください。"
     return None
 
 
