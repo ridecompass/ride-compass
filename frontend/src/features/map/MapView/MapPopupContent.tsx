@@ -195,7 +195,7 @@ function PointContent({
                     variant="ghost"
                     size="sm"
                     aria-pressed={facility.key === chosen?.key}
-                    className="min-w-0 flex-1 justify-start text-left text-foreground aria-pressed:bg-accent-soft aria-pressed:font-bold"
+                    className="min-w-0 flex-1 justify-start text-left whitespace-normal text-foreground aria-pressed:bg-accent-soft aria-pressed:font-bold"
                     usage={t("chooseFacilityUsage")}
                     onClick={() => setChosenKey(facility.key)}
                   >

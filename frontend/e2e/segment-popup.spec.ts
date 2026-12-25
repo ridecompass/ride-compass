@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import type { RouteSegmentDetail } from "@/types/route";
 import { AVOIDANCE_LEVELS, avoidanceRow, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
-import { costAxisCatalog, TWO_COST_AXES } from "@/testing/costAxes";
+import { costAxisCatalog, costAxisEntry, TWO_COST_AXES } from "@/testing/costAxes";
 import {
   clickFeature,
   clientConfigFixture,
@@ -315,4 +315,68 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
   await popup.getByRole("tab", { name: translate("route.segment.tab.burden") }).click();
   await expect(rows).toHaveCount(costAxes.axes.length);
   await rowsInside();
+});
+
+// 観点1（押せる）: 小窓の中身を流しても、上の帯は器の上端に見えたまま残り、×の下に来るのは上の帯だけで、中身の押す所は×に塞がれない。
+// ×はMapLibreが器の右上に重ね、中身の流れ方と重なり順は実ブラウザでしか決まらない。どの小窓も同じ上の帯と器を使うので、区間の小窓で見る。
+// 中身は、行の数に上限の無い負荷のタブに軸を並べて、小窓の高さの上限より伸ばす（流れなければ、測る前に落とす）。
+test("モバイル: 区間の小窓の中身を流しても、上の帯が見えたまま残り、×の下に中身が来ない", async ({ page }) => {
+  const costAxes = costAxisCatalog(
+    ...Array.from({ length: 20 }, (_, index) => costAxisEntry(`axis${index}`, { lens: { thresholds: [10] } })),
+  );
+  const generated = routeGenerateResponseFixture();
+  for (const route of generated.routes)
+    for (const segment of route.segments)
+      segment.lens_seconds_per_km = Object.fromEntries(costAxes.axes.map(({ axis_id }) => [axis_id, 100]));
+  await openMobileApp(page, {
+    routes: async (page) => {
+      await page.route("**/api/cost-axes*", (route) => route.fulfill({ json: costAxes }));
+      await page.route("**/api/routes/generate/*", (route) => route.fulfill({ json: doneJobFixture(generated) }));
+    },
+  });
+  await generateRoutes(page);
+  const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
+  await expect.poll(settled, { timeout: 15_000 }).toBe(true);
+  await clickFeature(page, "routeSegment");
+  const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
+  await popup.getByRole("tab", { name: translate("route.segment.tab.burden") }).click();
+  await expect(popup.getByRole("tabpanel").getByRole("listitem")).toHaveCount(costAxes.axes.length);
+  await expect.poll(settled, { timeout: 15_000 }).toBe(true);
+
+  /** 流れる器を`ratio`（0〜1）の所まで流し、上の帯が器の上端にあるかと、×の箱の中で×のすぐ下に上の帯の外の中身がある点を返す
+   * （器の余白に掛かる所は、すぐ下が器そのもので中身ではない）。 */
+  const scrolledTo = (ratio: number) =>
+    popup.evaluate(
+      (element, { ratio, header }) => {
+        const close = element.querySelector(".maplibregl-popup-close-button")!;
+        const band = element.querySelector(`[aria-label='${header}']`)!;
+        const scroller = [...element.querySelectorAll<HTMLElement>(".maplibregl-popup-content *")].find(
+          (candidate) =>
+            candidate.scrollHeight > candidate.clientHeight + 1 && getComputedStyle(candidate).overflowY === "auto",
+        );
+        if (!scroller) return "流れる器が無い（中身が小窓の高さの上限に届かない）";
+        scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) * ratio;
+        const box = close.getBoundingClientRect();
+        const uncovered: string[] = [];
+        for (let x = box.left + 1; x < box.right; x += 4)
+          for (let y = box.top + 1; y < box.bottom; y += 4) {
+            const below = document.elementsFromPoint(x, y).find((hit) => !close.contains(hit));
+            if (below && below !== scroller && scroller.contains(below) && !band.contains(below))
+              uncovered.push(
+                `${Math.round(x)},${Math.round(y)} ${below.tagName} "${below.textContent?.trim().slice(0, 20)}"`,
+              );
+          }
+        // 流す前は器の余白の内側が帯の場所で、流したあとは器の上端（余白の分も中身をのぞかせない）。
+        const top = scroller.getBoundingClientRect().top;
+        const inset = Math.max(0, parseFloat(getComputedStyle(scroller).paddingTop) - scroller.scrollTop);
+        return {
+          bandAtTop: Math.abs(band.getBoundingClientRect().top - (top + inset)) < 0.5,
+          uncovered,
+        };
+      },
+      { ratio, header: SEGMENT_HEADER },
+    );
+
+  for (const ratio of [0, 0.5, 1])
+    expect(await scrolledTo(ratio), `流した割合 ${ratio}`).toEqual({ bandAtTop: true, uncovered: [] });
 });
