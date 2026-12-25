@@ -100,9 +100,9 @@ def queried_group(query: str) -> StopPlaceGroup | None:
     return _GROUP_BY_WORD.get(normalized_form(query))
 
 
-#: 名前に日本語の文字（かな・漢字）が無い地点を、同じ連絡先を持つ日本語の名前の地点へ寄せる群。寄せる距離は、景色・名所は較正値
-#: `domain/tuning.py: PLACE_SCENIC_CONTACT_MERGE_ID`、ほかの群は同じ店をまとめる距離（`domain/tuning.py: PLACE_CHAIN_MERGE_ID`）。
-#: 同じ場所が出どころの中で言語違いの別の行（Facebook のページ等）として重なって入っているのを1つにする。Overture の地点には重なりを結ぶ ID も言語ごとの名前も無い。飲食は入れない——同じ連絡先を持つ
+#: 名前に日本語の文字（かな・漢字）が無い地点を、同じ連絡先を持つ日本語の名前の地点へ寄せる群。寄せる距離は群ごとに
+#: `batch/derive_places.py: derive`が決める。同じ場所が出どころの中で言語違いの別の行（Facebook のページ等）として
+#: 重なって入っているのを1つにする。Overture の地点には重なりを結ぶ ID も言語ごとの名前も無い。飲食は入れない——同じ連絡先を持つ
 #: 近くの店は、同じビル・同じ会社の別の店が多い。値の根拠は docs/modules/backend/static-road-attributes.md「立ち寄り先」。
 CONTACT_MERGE_GROUPS: tuple[StopPlaceGroup, ...] = (
     StopPlaceGroup.SCENIC, StopPlaceGroup.LODGING, StopPlaceGroup.BATH, StopPlaceGroup.BICYCLE)
