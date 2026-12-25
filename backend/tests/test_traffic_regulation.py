@@ -1,7 +1,7 @@
 """交通規制1件が、いつ・誰に効くかの判断（`domain/traffic_regulation.py`）。
 
 ここで見ないもの:
-- 配布のコードを条件の組の値へ読み替えること → `test_source_models.py`
+- 配布のコードを条件の組の値へ読み替えること → `test_jartic_regulation_source.py`
 - 規制を区間へ当てること → `test_derive_traffic_regulations.py`
 """
 

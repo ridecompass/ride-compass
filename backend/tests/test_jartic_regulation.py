@@ -18,7 +18,8 @@ from app.batch.common import write_fetch_record
 from app.batch.ingest import ingest_source
 from app.batch.source_adapters import abr, jartic_regulation
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace, RegulationShape
-from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
+from app.infrastructure.source_models import Source
 from tests.source_ingest import profile_within
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")

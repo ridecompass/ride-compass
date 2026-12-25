@@ -24,7 +24,8 @@ on:
 permissions:
   contents: read
 
-# 1つのタスクの担当は1人。同じ issue の実行は、取り消さずに順に動く。
+# 1つのタスクの担当は1人。同じ issue の実行は、取り消さずに順に動く。group の名前の頭を変えるときは、tools/flow-gate/flow.config.json の
+# runGroup も揃える。
 concurrency:
   group: claude-task-${{ inputs.issue }}
   queue: max

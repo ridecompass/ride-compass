@@ -1,5 +1,5 @@
 """JARTIC の配布の交通規制1件を、区間へ当てる規制として受け入れるかと、その条件の組の判断。配布の列と番号の読み替えは
-取り込む側（`infrastructure/source_models.py: jartic_slots`）が持ち、ここは読み替えた値（`JarticSlot`）だけを受け取る。
+取り込む側（`infrastructure/jartic_regulation_source.py: jartic_slots`）が持ち、ここは読み替えた値（`JarticSlot`）だけを受け取る。
 
 読めない条件は、どれも規制が効く側に倒す（効くはずの時間に効かない規制にしない）。
 """

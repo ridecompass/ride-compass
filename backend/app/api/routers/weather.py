@@ -34,7 +34,6 @@ from app.services.weather_service import WeatherService
 
 router = APIRouter()
 
-# 警報系バッジの失敗の文。画面は出所の名前を前に付けて出す（「警報・注意報: 取得できませんでした。」）。
 @router.get("/api/weather/warnings", response_model=WeatherWarnings)
 async def get_weather_warnings(
     http_request: Request,
@@ -43,7 +42,7 @@ async def get_weather_warnings(
     warning_service: WarningService = Depends(get_warning_service),
 ) -> WeatherWarnings:
     """出発地点近傍のJMA警報・注意報を、サイクリングに関連する種別へ絞ってバッジ用に返す。
-    地点→区域→警報エリアの解決か、警報自体の取得に失敗したら502（空の応答は「警報なし」だけを表す）。"""
+    地点→区域→警報エリアの解決か、警報自体の取得に失敗したら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める。空の応答は「警報なし」だけを表す）。"""
     enforce_rate_limit(http_request, "weather-warnings", settings.weather_warnings_rate_limit_per_minute)
     return await warning_service.get_warnings(Coordinates(latitude=latitude, longitude=longitude))
 
@@ -54,7 +53,7 @@ async def get_route_warning_timeline(
     request: RouteTimelineRequest,
     timeline_service: WarningTimelineService = Depends(get_warning_timeline_service),
 ) -> RouteWarningTimeline:
-    """ルートが通る区域ごとに、気象庁の警報級の時系列の段をコマのまま返す。区域か段を引けなければ502。"""
+    """ルートが通る区域ごとに、気象庁の警報級の時系列の段をコマのまま返す。区域か段を引けなければ失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める）。"""
     enforce_rate_limit(
         http_request, "weather-warning-timeline", settings.weather_warning_timeline_rate_limit_per_minute
     )
@@ -83,7 +82,7 @@ async def get_flood_forecast(
     flood_service: FloodService = Depends(get_flood_service),
 ) -> FloodForecasts:
     """出発地点近傍のJMA指定河川洪水予報（レベル2〜5）をバッジ用に返す。
-    地点解決か洪水予報自体の取得に失敗したら502（空の応答は「予報なし」だけを表す）。"""
+    地点解決か洪水予報自体の取得に失敗したら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める。空の応答は「予報なし」だけを表す）。"""
     enforce_rate_limit(http_request, "weather-flood-forecast", settings.weather_flood_forecast_rate_limit_per_minute)
     return await flood_service.get_forecasts(Coordinates(latitude=latitude, longitude=longitude))
 
@@ -96,7 +95,7 @@ async def get_amedas(
     amedas_service: JmaAmedasService = Depends(get_amedas_service),
 ) -> AmedasObservation:
     """出発地点近傍の最寄りアメダス観測所の直近観測値を返す。
-    観測所解決・取得のいずれかに失敗した場合は502を返す。"""
+    観測所解決・取得のいずれかに失敗したら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める）。"""
     enforce_rate_limit(http_request, "amedas", settings.weather_amedas_rate_limit_per_minute)
     return await amedas_service.get_nearest_observation(Coordinates(latitude=latitude, longitude=longitude))
 
@@ -109,7 +108,7 @@ async def get_weather(
     weather_service: WeatherService = Depends(get_weather_service),
 ) -> GridPointToday:
     """地点に最も近い数値予報モデル（MSM）の格子点の、今日の1時間ごとの気温・降水量・風（格子点の値のまま）と、その格子点の
-    位置・地点からの距離と方位。MSMを読めないか、地点が格子の外なら502。"""
+    位置・地点からの距離と方位。MSMを読めないか、地点が格子の外なら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める）。"""
     enforce_rate_limit(http_request, "weather", settings.weather_rate_limit_per_minute)
     return await weather_service.get_grid_point_today(Coordinates(latitude=latitude, longitude=longitude))
 
@@ -124,7 +123,7 @@ async def get_msm_grid(
     weather_service: WeatherService = Depends(get_weather_service),
 ) -> MsmGridForecast:
     """表示範囲の中の、数値予報モデル（MSM）の格子点ごとの時別の風・降水（格子点の値のまま）。格子点が多ければ、格子の原点から
-    数えて同じ間隔おきの格子点だけを返す。範囲が不正か広すぎれば400、MSMを読めなければ502。"""
+    数えて同じ間隔おきの格子点だけを返す。範囲が不正か広すぎれば400、MSMを読めなければ失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める）。"""
     enforce_rate_limit(http_request, "msm-grid", settings.msm_grid_rate_limit_per_minute)
     try:
         bbox = BoundingBox(min_latitude=min_lat, min_longitude=min_lon, max_latitude=max_lat, max_longitude=max_lon)

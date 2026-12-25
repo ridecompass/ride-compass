@@ -41,9 +41,8 @@ from app.infrastructure.source_models import WAYS_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_elevation")
 
-#: 1つの塊に入れる点の数の目安（点の表・番地の表・値の表がメモリに収まる大きさ）。全部の点を一度に一時の表へ載せると、
-#: 本番（約5,500万点）では3つの表が約14GBになってVM のメモリ（12GB）に収まらず、ディスクを読み書きして点の数の比より
-#: 2〜5倍遅くなった。本番の範囲で340万点までは、点の数に比例する速さで流れることを確かめた。
+#: 1つの塊に入れる点の数の目安。塊の点の配列と一時の表`_profile_point`が VM のメモリに収まる大きさにする。根拠の実測は
+#: docs/modules/backend/elevation.md の派生の段落が持つ。
 CHUNK_POINTS = 3_000_000
 
 #: 区間の形と、種類（`structure_gaps.py`の番号）、断面の刻みの数・区間の番号・塊の番号。`$1`は刻みの上限（m）、`$2`は塊の点の数の目安。

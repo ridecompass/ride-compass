@@ -346,7 +346,7 @@ async def test_a_place_without_a_japanese_name_goes_to_the_japanese_place_with_t
         # 違う群 → 両方
         _place("Hotel Hamarikyu", LON + 4 * APART, hotel, phones=["0335410200"]),
         _place("浜離宮恩賜庭園", LON + 4 * APART + 5 * M, park, phones=["0335410200"]),
-        # 泊まるも、群の距離（30m）以内なら寄る
+        # 泊まるも、同じ店をまとめる距離（30m）以内なら寄る
         _place("Okunikko Kogen Hotel", LON + 5 * APART, hotel, phones=["0288622121"]),
         _place("奥日光高原ホテル", LON + 5 * APART + 10 * M, hotel, phones=["0288622121"]),
         # 飲食 → 両方

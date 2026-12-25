@@ -61,7 +61,7 @@ function addPointMarker(
   return marker;
 }
 
-/** 動かせる間はつかめる形。動かせない間（区間の入れ替え・走行中のロック）は、押しを地図へ通すので押せる形にしない。 */
+/** 動かせる間はつかめる形。動かせない間は、押しを地図へ通すので押せる形にしない。 */
 function pinCursor(editable: boolean): string {
   return editable ? "grab" : "default";
 }
@@ -124,7 +124,7 @@ export function useMapMarkers(
     [],
   );
 
-  // 位置が変わったら出発地点の印を動かす（地図は動かさない。寄せるのは位置を決めた手続き）。印をドラッグで動かした先は「地点を置く」へ渡す。
+  // 位置が変わったら出発地点の印を動かす（地図は動かさない。寄せるのは位置を決めた手続き）。
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -168,8 +168,7 @@ export function useMapMarkers(
     runWhenStyleReady(map, applyWaypointMarkers);
   }, [mapRef, waypoints]);
 
-  // 印を出すか・つかめるかは、印を作り直さずに切り替える——出発地の印を作り直すeffect（上）はカメラ移動を伴うため、
-  // パネルを切り替えるたびに地図が飛んでしまう。
+  // 印を出すか・つかめるかは、印を作り直さずに切り替える。
   useEffect(() => {
     for (const marker of [markerRef.current, ...waypointMarkersRef.current, destinationMarkerRef.current]) {
       if (marker) applyPinState(marker, { shown: pointsShown, editable: pointsEditable });

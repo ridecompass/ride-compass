@@ -29,7 +29,8 @@ from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
 from app.infrastructure.road_class_repository import replace_road_class_rows
-from app.infrastructure.source_models import LULC_CLASS_PIXELS, REGULATION_KIND_CODES, Source
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
+from app.infrastructure.source_models import LULC_CLASS_PIXELS, Source
 from tests.conftest import (
     empty_ingested_tables,
     override_tuning,

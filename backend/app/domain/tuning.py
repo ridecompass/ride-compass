@@ -145,16 +145,12 @@ DIVIDED_GEOMETRIC_GAP_ID = "divided.geometric_gap_m"
 DIVIDED_BEARING_TOLERANCE_ID = "divided.bearing_tolerance_deg"
 #: 土地被覆の割合を出す有効な画素の下限のid（`domain/landcover.py`）。
 LANDCOVER_MIN_VALID_PIXELS_ID = "landcover.min_valid_pixels"
-#: 立ち寄り先をまとめる距離のid（`domain/stop_place.py`）。連絡先で寄せる距離は群ごと（`place_contact_merge_id`）。
+#: 立ち寄り先をまとめる距離のid（`domain/stop_place.py`）。
 PLACE_CHAIN_MERGE_ID = "place.chain_merge_radius_m"
 PLACE_HERITAGE_MERGE_ID = "place.heritage_merge_radius_m"
+PLACE_SCENIC_CONTACT_MERGE_ID = "place.contact_merge_radius_m.scenic"
 #: 道路網の配列を作るとき、断面から勾配と要約を出すのに読む較正値のid（`domain/elevation_profile.py`）。
 MAX_PLAUSIBLE_GRADE_ID = "elevation.max_plausible_grade_percent"
-
-
-def place_contact_merge_id(group: str) -> str:
-    """立ち寄り先の群`group`の、言語違いの同じ場所を連絡先で寄せる距離の較正値のid。"""
-    return f"place.contact_merge_radius_m.{group}"
 #: 区間の標高を拾う間隔の上限のid。
 ELEVATION_PROFILE_STEP_ID = "elevation.profile_step_m"
 #: 拾った標高の揺れを消す閾値のid。
@@ -279,13 +275,13 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     TuningParameter(
         PLACE_CHAIN_MERGE_ID, "同じチェーンの立ち寄り先をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ群・同じチェーンの地点がこの距離以内に並べば、1つの店にまとめる。出どころごとに少しずれた位置で重なって入っている"
-        "同じ店を1つにする。",
+        "同じ店を1つにする。景色・名所の外の群で、言語違いの同じ場所を連絡先で寄せる距離にも使う。",
     ),
-    *(TuningParameter(
-        place_contact_merge_id(group), f"言語違いの同じ場所を連絡先で寄せる距離（{label}）", "m", TuningEffect.DERIVE_REBUILD,
-        f"{label}の地点のうち名前に日本語の文字が無いものを、この距離以内の同じ連絡先を持つ日本語の名前の地点へ寄せる。"
-        "同じ場所が出どころの中で言語違いの別の行として重なって入っているのを1つにする。",
-    ) for group, label in (("scenic", "景色・名所"), ("lodging", "宿"), ("bath", "風呂"), ("bicycle", "自転車"))),
+    TuningParameter(
+        PLACE_SCENIC_CONTACT_MERGE_ID, "言語違いの同じ場所を連絡先で寄せる距離（景色・名所）", "m", TuningEffect.DERIVE_REBUILD,
+        "景色・名所の地点のうち名前に日本語の文字が無いものを、この距離以内の同じ連絡先を持つ日本語の名前の地点へ寄せる。"
+        "公園の行は中心から広く散らばるので、同じ店をまとめる距離より広く取る。",
+    ),
     TuningParameter(
         PLACE_HERITAGE_MERGE_ID, "寺社の建物をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ名前の文化財の建物がこの距離以内に連なれば、1つの寺社にまとめる。境内の建物（本堂・山門・霊廟）は1つにし、同じ名前の"

@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.attributes import CategoricalColumn
 from app.domain.feature_materials import FeatureMaterials
-from app.domain.map_display import DERIVED_DATABASE_ATTRIBUTIONS
+from app.domain.attributions import DERIVED_DATABASE_ATTRIBUTIONS
 from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, MATERIAL_CATALOG, material_array_columns
 from app.domain import road_features
 from app.domain.road_features import MapFeatures, edge_features, feature_lines, feature_materials

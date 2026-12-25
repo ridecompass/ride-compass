@@ -4,7 +4,7 @@
 
 - **線の規制**は、線から探す半径の帯に、区間の長さの一定の割合以上が入り、区間のうち帯に入る部分の向きが線のそばの
   向きと揃う（同じ向きか逆向きの、較正値の向きの差の中）区間へ当てる——線を横切るだけの区間と、長い線の端が交差点の先へ少しはみ出しただけの
-  区間には当てない。向きを持つ規制（一方通行）は、線の走れる向き（`source_models.py: JARTIC_REGULATIONS_SOURCE_SQL`の
+  区間には当てない。向きを持つ規制（一方通行）は、線の走れる向き（`jartic_regulation_source.py: JARTIC_REGULATIONS_SOURCE_SQL`の
   `travel_along`）に区間を物理の通行方向（`way_directions.direction`）で走れる区間にだけ当て、走れる向きの逆に効く。走れる向きの
   読めない線は当てない。帯に入れば上下線の反対側の区間にも当たる。
 - **当てる区間が段の違う別の道へ重なって分かれた線は当てない**——配布の線は段（高架・地上・地下）を持たず、首都高の高架とその下の
@@ -34,12 +34,8 @@ from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
 from app.domain.jartic_acceptance import JarticRefusal, jartic_regulation
 from app.domain.traffic import DIRECTION_BACKWARD, INTERSECTION_DEGREE_THRESHOLD, one_way_sql
 from app.domain.traffic_regulation import RegulationPlace, RegulationShape, RegulationSource
-from app.infrastructure.source_models import (
-    JARTIC_REGULATIONS_SOURCE_SQL,
-    REGULATION_KIND_CODES,
-    ways_lookup_sql,
-    jartic_slots,
-)
+from app.infrastructure.jartic_regulation_source import JARTIC_REGULATIONS_SOURCE_SQL, REGULATION_KIND_CODES, jartic_slots
+from app.infrastructure.source_models import ways_lookup_sql
 
 logger = logging.getLogger("ridecompass.jartic_regulation_hits")
 

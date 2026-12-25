@@ -360,8 +360,8 @@ export default function MapView({
     mapMarks: popupMarks,
     tab: popupTab,
     onTabChange: chooseTab,
-    // 規制のタブを見せる道は、規制を取り終えてから寄せる（印の所を知ってから）。
-    reveal: reveal && !(popupTab === REGULATION_TAB && roadInspection.isFetching),
+    // 道は、事実を取り終えてから寄せる（中身の高さと、規制のタブなら印の所を知ってから）。
+    reveal: reveal && !roadInspection.isFetching,
     onRevealed: revealed,
     onMakeRoom: focus,
     locked: tapsLocked,

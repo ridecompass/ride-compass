@@ -18,7 +18,7 @@ export type SegmentRoadRow = {
   readonly label: string;
   /** 見せる短い名前（区分の略名）。無ければ`label`を見せる。 */
   readonly shortLabel?: string | null;
-  /** 区分の色（地図の道の線・標高グラフの帯と同じ）。 */
+  /** 区分の色（地図の道の線の色）。 */
   readonly color: string;
   /** 区間に占める割合。好む・避けるにした道で、区分の並びに出てこないものはnull。 */
   readonly share: number | null;

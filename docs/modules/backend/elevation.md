@@ -11,7 +11,7 @@
 |---|---|
 | domain | `elevation_profile.py`（断面から所要時間の点の間と標高・勾配の要約を出す） |
 | infrastructure | `dem_elevation.py`（地点の標高を、置き場の標高タイルのまわりの4画素の双線形補間で、製品の優先の順に引く。値の無い点だけを次の製品で引く。走った地点を引く口も持つ）・`road_centerline.py`（国土地理院の道路中心線の置き場と、道の上の地点が橋・トンネルの上かの読み方）・`binary_copy.py`（表と配列のあいだを二進の`COPY`で運ぶ）・`dem_tile_store.py`（写したタイルの置き場。配信元の本文をそのまま置く） |
-| batch | `source_adapters/gsi_dem_tile.py`（取得だけで、DB へは取り込まない。道の取込の後に、取り込んだ道が通るタイルだけを、プロファイルが挙げた製品ごとに置き場へ写す）・`derive_elevation.py`（派生。区間の断面の点列を間引くSQL`derive_elevation.py: elevation_profile_sql`も持つ）・`source_adapters/gsi_road_tile.py`（取得だけ。橋・トンネルの近くの道路中心線を置き場へ写す）・`road_graph.py`（区間のつながりと、まっすぐ続く先の道）・`structure_gaps.py`（橋・トンネルのまわりの標高を使わず、両側を直線で結ぶ計算）・`road_average.py`（点の標高を道に沿った平均に置き換える計算） |
+| batch | `source_adapters/gsi_tile_fetch.py`（取り込んだ道が通る地理院タイルを選んで取り、置き場へ写す共通の手順。無いタイル［404］は区域の外として置かない）・`source_adapters/gsi_dem_tile.py`（取得だけで、DB へは取り込まない。道の取込の後に、取り込んだ道が通るタイルだけを、プロファイルが挙げた製品ごとに置き場へ写す）・`derive_elevation.py`（派生。区間の断面の点列を間引くSQL`derive_elevation.py: elevation_profile_sql`も持つ）・`source_adapters/gsi_road_tile.py`（取得だけ。橋・トンネルの近くの道路中心線を置き場へ写す）・`road_graph.py`（区間のつながりと、まっすぐ続く先の道）・`structure_gaps.py`（橋・トンネルのまわりの標高を使わず、両側を直線で結ぶ計算）・`road_average.py`（点の標高を道に沿った平均に置き換える計算） |
 
 ## 3段に分かれている
 
@@ -168,6 +168,9 @@ DEMが返すのは地表面の標高で、桁や坑道の高さではない—�
 
 派生は、区間の断面の点をDBから二進の`COPY`で出して置き場のタイルで引き、直した値を同じく`COPY`で一時の表へ戻して、SQLで間引く
 （`batch/derive_elevation.py`）。標高は取り込まないので、作り直しの記録（`source_runs`）に標高の回は残らない。
+点は`batch/derive_elevation.py: CHUNK_POINTS`（3000000）を目安にした塊ずつ流す。全部の点を一度に一時の表へ載せると、本番（約5,500万点）では
+一時の表が約14GBになって VM のメモリ（12GB）に収まらず、ディスクを読み書きして点の数の比より2〜5倍遅くなった。本番の範囲で340万点までは
+点の数に比例する速さで流れた。どちらも今の処理の形で測り直した値ではない。
 
 ### 製品ごとの性質（配信元の仕様、コードからは導けない）
 

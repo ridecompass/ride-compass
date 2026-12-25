@@ -2,7 +2,7 @@
 
 規制は条件の組をいくつか持ち、組ごとに対象の時間・曜日・期間と、除外の時間・曜日・期間と、普通自転車も対象かを持つ。
 組を持たない規制は、毎日いつでも全部の車両に効く。組の欄は JARTIC の配布元の説明書（交通規制情報（拡張版_K_2.1）の説明書、
-別記2「共通コード表」）の欄に倣う。書式の読み替えは、JARTIC の配布は`infrastructure/source_models.py: jartic_slots`、OSM の
+別記2「共通コード表」）の欄に倣う。書式の読み替えは、JARTIC の配布は`infrastructure/jartic_regulation_source.py: jartic_slots`、OSM の
 時間帯つきの値は`infrastructure/osm_conditional.py: time_slots`が持ち、読み替えた値から組にする判断は`domain/jartic_acceptance.py`と
 `domain/osm_regulations.py`が持つ。
 
