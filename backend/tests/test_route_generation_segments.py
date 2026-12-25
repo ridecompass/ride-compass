@@ -23,6 +23,7 @@ from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.road_network import RoadNetwork
 from app.domain.route import COST_SECONDS_DECIMALS, Coordinates
 from app.domain.stop_events import STOP_EVENT_KINDS, TURN_COUNT_LABEL
+from app.domain.traffic import POI_COUNT_KINDS, stop_kind_bit
 from app.domain.tuning import BASE_CRR_ID
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
@@ -141,11 +142,16 @@ async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the
                 seconds, abs=rounding), axis_id
 
 
-async def test_a_segment_counts_the_stops_it_rides_through_and_a_stop_between_two_segments_belongs_to_the_first(engine_over):
+@pytest.mark.parametrize("starts_inside", [False, True], ids=["start_outside", "start_inside_every_kind"])
+async def test_a_segment_counts_the_stops_it_rides_through_and_a_stop_between_two_segments_belongs_to_the_first(
+        engine_over, starts_inside):
     """区間は止まる所の数を種類ごとに持つ。区間の境目の信号等は前後の道が半分ずつ持つので、先に通る区間の1か所として数える
-    （両方で数えると、1つの信号が2つに見える）。右左折は、曲がる所の案内の数と同じ。"""
-    half_a_stop = {way: 0.5 / haversine_distance_km(*(at(node) for node in WAYS[way])) for way in (100, 101)}
-    network = grid_network(stop_density_of=half_a_stop)
+    （両方で数えると、1つの信号が2つに見える）。出発点がどの種類の場所の中でも、その場所は数えない（最初の道が出発点の場所の半分も
+    持つ）。右左折は、曲がる所の案内の数と同じ。"""
+    halves = {100: 2 if starts_inside else 1, 101: 1}
+    density = {way: n * 0.5 / haversine_distance_km(*(at(node) for node in WAYS[way])) for way, n in halves.items()}
+    every_kind = sum(stop_kind_bit(kind) for kind in POI_COUNT_KINDS)
+    network = grid_network(stop_density_of=density, stop_kinds_of={SOUTH_WEST: every_kind} if starts_inside else None)
     candidates = (await (await engine_over(network)).generate_via_waypoints(
         at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
 

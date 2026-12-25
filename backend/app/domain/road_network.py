@@ -95,6 +95,8 @@ class RoadNetwork:
     node_lon_e7: NDArray[np.int32]
     # 頂点が入る信号の交差点の番号（`signal_place_nodes.place_id`。入らなければ-1）。番号が同じ頂点は同じ交差点。
     node_signal_place: np.ndarray  # int32
+    # 頂点が中にある停止要因の場所の種別の組（`domain/traffic.py: stop_kind_bit`のビットの和。`stop_place_nodes`）。
+    node_stop_kinds: NDArray[np.uint8]
     # そこに集まる区間の一番高い階級（`edge_rank`の最大。道路網全体で数える）。
     node_max_rank: np.ndarray  # int8
     # そこに集まる道の本数（`road_nodes.branch_count`）。3本以上なら分かれ道。

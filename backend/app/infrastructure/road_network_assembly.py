@@ -99,7 +99,7 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
 _NODE_COLUMNS = {
     "node_osm_id": ("osm_node_id", np.int64), "node_lat_e7": ("latitude", np.float64),
     "node_lon_e7": ("longitude", np.float64), "node_signal_place": ("signal_place", np.int32),
-    "node_branch_count": ("branch_count", np.int16),
+    "node_branch_count": ("branch_count", np.int16), "node_stop_kinds": ("stop_kinds", np.uint8),
 }
 _NODE_COORDINATES = ("node_lat_e7", "node_lon_e7")
 #: 有向の区間の欄 → 型。

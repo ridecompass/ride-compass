@@ -1,5 +1,5 @@
-"""`domain/traffic.py`のうち、Pythonで値を返す入口の道の階級（`highway_rank`）と、道路網に入れる道の決まり（Python と SQL の両方。
-SQL は DB で実行して答えを見る）。
+"""`domain/traffic.py`のうち、Pythonで値を返す入口の道の階級（`highway_rank`）と、経路の区間ごとに通る停止要因の場所の数
+（`places_passed`）と、道路網に入れる道の決まり（Python と SQL の両方。SQL は DB で実行して答えを見る）。
 
 ここで見ないもの:
 - 点のタグから停止要因・補給休憩の種別を引き当てるSQLと、数える種別へ畳むSQL → `test_tag_classification.py`
@@ -12,6 +12,7 @@ SQL は DB で実行して答えを見る）。
 
 import json
 
+import numpy as np
 import pytest
 from sqlalchemy import text
 
@@ -24,6 +25,34 @@ def test_minor_roads_share_one_rank_below_tertiary_and_above_paths():
 
     assert len(minor) == 1
     assert traffic.highway_rank("cycleway") < minor.pop() < traffic.highway_rank("tertiary")
+
+
+#: 経路の4区間の、場所の半分の数。出発点がその場所の中のとき: 出発点の場所の半分・何も無い区間・次の場所へ入る・出る。
+_STARTING_INSIDE = [1, 0, 1, 1]
+#: 出発点が場所の外のとき: 最初の区間の先の端で場所へ入り、次の区間で出る。
+_STARTING_OUTSIDE = [1, 1, 0, 0]
+
+
+@pytest.mark.parametrize(("start_kind", "starting_halves", "expected"), [
+    (None, _STARTING_OUTSIDE, [1, 0, 0, 0]),
+    *((kind, _STARTING_INSIDE, [0, 0, 1, 0]) for kind in traffic.POI_COUNT_KINDS),
+    # 出発点の場所の中を通る区間（両端が中で0）のあと、出る区間が出発点の半分を持つ。
+    (next(iter(traffic.POI_COUNT_KINDS)), [0, 1, 0, 1, 1], [0, 0, 0, 1, 0]),
+    # 出発点の半分を持つ区間より先に値の無い区間があれば、引くと次の場所が1つ先の区間へずれる。
+    (next(iter(traffic.POI_COUNT_KINDS)), [np.nan, 0, 1, 1], [0, 0, 1, 0]),
+], ids=lambda value: value if isinstance(value, str) else None)
+def test_a_place_counts_once_on_the_first_segment_reaching_it_and_the_place_of_the_start_does_not_count(
+        start_kind, starting_halves, expected):
+    """区間の小窓の止まる所の数。出発点がその種類の場所の中なら、その場所は数えず、次の場所は先に通る区間に付く。ほかの種類は出発点の
+    外から数える（出発点の種類を取り違えると、ほかの種類の最初の場所が消えるか、1つ先の区間へずれる）。"""
+    outside = _STARTING_OUTSIDE + [0] * (len(starting_halves) - len(_STARTING_OUTSIDE))
+    halves = {kind: starting_halves if kind == start_kind else outside for kind in traffic.POI_COUNT_KINDS}
+    start_kinds = traffic.stop_kind_bit(start_kind) if start_kind else 0
+
+    counts = traffic.places_passed({kind: np.array(h) for kind, h in halves.items()}, start_kinds)
+
+    assert {kind: c.tolist() for kind, c in counts.items()} == {
+        kind: expected if kind == start_kind else [1] + [0] * (len(expected) - 1) for kind in traffic.POI_COUNT_KINDS}
 
 
 def test_a_stop_event_takes_its_share_of_the_wait_and_of_the_kickoff_and_a_slowdown_only_part_of_the_kickoff():

@@ -12,6 +12,7 @@ import pytest_asyncio
 from app.batch import derive_topology
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
+from app.domain.traffic import SIGNAL_COUNT_KIND
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from tests.source_ingest import (
     WAY_ORIGIN,
@@ -139,3 +140,9 @@ async def test_an_intersection_counts_once_on_a_route_through_it(stop_conn):
     assert await _along(stop_conn, "intersection_count") == {
         name: 1.0 if name in through_intersection else 0.0 for name in ROUTES}
 
+
+async def test_the_nodes_inside_a_stop_place_are_those_whose_roads_carry_its_half(stop_conn):
+    """場所の中の頂点は、区間の数で場所の半分を持つ端と同じ。そこから出る経路は、最初の区間が持つその半分を数えない。道の途中の点
+    （道の途中の信号・複線の踏切）の場所は、頂点を中に持たない。"""
+    rows = await stop_conn.fetch("SELECT osm_node_id, count_kind FROM stop_place_nodes")
+    assert {(r["osm_node_id"], r["count_kind"]) for r in rows} == {(100, SIGNAL_COUNT_KIND), (62, SIGNAL_COUNT_KIND)}

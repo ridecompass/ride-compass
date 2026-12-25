@@ -102,7 +102,7 @@ async def _store_road_classes(engine, definitions: RoadClassDefinitions) -> None
 
 
 async def _ingest_nodes(conn: asyncpg.Connection) -> int:
-    return await ingest_records("osm_node", [point_record(n, *_point(n), {"highway": "traffic_signals"} if n == 2 else None)
+    return await ingest_records("osm_node", [point_record(n, *_point(n), {"highway": "traffic_signals"} if n == 3 else None)
                                       for n in range(1, 5)], conn=conn)
 
 
@@ -249,7 +249,7 @@ async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_wh
     await _ingest_landcover(world)
     await override_tuning(SIGNAL_RADIUS, 150.0)
     await override_tuning(LANDCOVER_RING_OUTER_ID, 50.0)
-    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts"}
+    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts", "stop_place_nodes"}
 
     assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
 

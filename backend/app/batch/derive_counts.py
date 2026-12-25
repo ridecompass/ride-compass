@@ -1,4 +1,5 @@
-"""区間に付く「数」の値（停止要因・交差点）と、区間の上の柵・車止め等の点の種類を埋める（`edge_counts`）。
+"""区間に付く「数」の値（停止要因・交差点）と、区間の上の柵・車止め等の点の種類を埋め（`edge_counts`）、停止要因の場所の中にある頂点を書く
+（`stop_place_nodes`）。
 
 **停止要因は、まとまり1つを道路網の上の1つの場所として数える。**場所に端から入る区間と
 出る区間が0.5ずつ持ち、場所を通り抜ける区間が1を持つので、経路上ではどう通っても合計1回に
@@ -105,24 +106,34 @@ _EDGE_ENDS = """ends AS (
 )"""
 
 #: まとまりが占める場所の内側のノードは、点が乗るノードと、点を途中に持つ区間が2本以上集まる
-#: ノード。区間の値は内側の端の数で決まる（`place_count_sql`）。内側の端を持たない区間は、点を
-#: 途中に持つときだけ数える。
+#: ノード。区間の値は内側の端の数で決まる（`place_count_sql`）。
+_STOP_INSIDE_SQL = """
+CREATE TEMP TABLE _stop_inside ON COMMIT DROP AS
+SELECT count_kind, cluster_id, osm_node_id AS node_id FROM _stop_touches WHERE at_end
+UNION
+SELECT t.count_kind, t.cluster_id, u.node_id
+FROM (SELECT DISTINCT count_kind, cluster_id, osm_way_id, segment_index, from_node_id, to_node_id
+      FROM _stop_touches WHERE NOT at_end) t,
+     unnest(ARRAY[t.from_node_id, t.to_node_id]) AS u(node_id)
+GROUP BY t.count_kind, t.cluster_id, u.node_id HAVING count(*) >= 2
+"""
+
+#: 場所の中にある頂点。区間の数と同じ内側から書くので、出発点がその中なら、最初の区間はその場所の半分を持つ。
+_STOP_PLACE_NODES = """
+INSERT INTO stop_place_nodes (osm_node_id, count_kind)
+SELECT DISTINCT node_id, count_kind FROM _stop_inside
+"""
+
+#: 内側の端を持たない区間は、点を途中に持つときだけ数える。
 _EDGE_STOP_COUNTS = f"""
 WITH {_EDGE_ENDS},
 through AS (
-    SELECT DISTINCT count_kind, cluster_id, osm_way_id, segment_index, from_node_id, to_node_id
+    SELECT DISTINCT count_kind, cluster_id, osm_way_id, segment_index
     FROM _stop_touches WHERE NOT at_end
-),
-inside AS (
-    SELECT count_kind, cluster_id, osm_node_id AS node_id FROM _stop_touches WHERE at_end
-    UNION
-    SELECT t.count_kind, t.cluster_id, u.node_id
-    FROM through t, unnest(ARRAY[t.from_node_id, t.to_node_id]) AS u(node_id)
-    GROUP BY t.count_kind, t.cluster_id, u.node_id HAVING count(*) >= 2
 ),
 bounded AS (
     SELECT i.count_kind, i.cluster_id, e.osm_way_id, e.segment_index, count(*) AS inside_ends
-    FROM inside i JOIN ends e ON e.node_id = i.node_id
+    FROM _stop_inside i JOIN ends e ON e.node_id = i.node_id
     GROUP BY i.count_kind, i.cluster_id, e.osm_way_id, e.segment_index
 ),
 counted AS (
@@ -175,7 +186,10 @@ async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None
             "SELECT (SELECT count(*) FROM _stop_nodes) AS points,"
             " (SELECT count(DISTINCT (count_kind, cluster_id)) FROM _stop_nodes) AS clusters,"
             " (SELECT count(DISTINCT osm_node_id) FROM _stop_touches) AS on_network")
-        await conn.execute("TRUNCATE edge_counts")
+        await conn.execute(_STOP_INSIDE_SQL)
+        await conn.execute("ANALYZE _stop_inside")
+        await conn.execute("TRUNCATE edge_counts, stop_place_nodes")
+        await conn.execute(_STOP_PLACE_NODES)
         await conn.execute(_EDGE_ROWS)
         await conn.execute("ANALYZE edge_counts")
         await conn.execute(_EDGE_STOP_COUNTS)
