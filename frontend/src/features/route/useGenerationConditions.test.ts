@@ -100,11 +100,18 @@ describe("道ごとの避け方", () => {
 });
 
 describe("選んだプリセット", () => {
-  it("選んだ名前は開き直しても残る", () => {
+  it("選んだものは中身ごと、開き直しても残る", () => {
     const first = renderConditions();
+    const night = {
+      name: "夜",
+      short_label: null,
+      description: "",
+      cost_preference: STANDARD_COST_PREFERENCE,
+      road_avoidance: { gravel: "exclude" as const },
+    };
 
-    act(() => first.result.current.setProfileName("夜"));
+    act(() => first.result.current.setChosenProfile(night));
 
-    expect(reopen(first).result.current.profileName).toBe("夜");
+    expect(reopen(first).result.current.chosenProfile).toEqual(night);
   });
 });

@@ -523,7 +523,7 @@
         "maxRoutes": "候補数",
         "costPreference": "負荷の種類ごとの割合",
         "roadAvoidance": "避け方",
-        "profileName": "選んだプリセット"
+        "chosenProfile": "選んだプリセット"
       }
     },
     "tabLabel": {

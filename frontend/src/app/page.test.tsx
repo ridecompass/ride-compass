@@ -221,6 +221,32 @@ describe("ルートを作る", () => {
     expect(reset.road_avoidance).toEqual({});
   });
 
+  it("選んだプリセットを覚えていない端末では、保存した設定と同じプリセットを選んだことにし、変えても別のプリセットへ移らない", async () => {
+    const cost_preference = { strength: 1, multipliers: { vibration: 2 }, disabled_axes: [] };
+    localStorage.setItem("ridecompass:cost-preference", JSON.stringify(cost_preference));
+    serveCostAxisCatalog();
+    serveClientConfig(
+      clientConfigResponse({
+        route_profiles: [{ name: "夜", short_label: null, description: "", cost_preference, road_avoidance: {} }],
+      }),
+    );
+    const { user } = renderHome();
+    await screen.findByRole("button", { name: translate("route.profilePicker.value", { name: "夜" }) });
+
+    await openDetails(user);
+    await user.click(
+      within(await totalScale()).getByRole("radio", { name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5) }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: translate("route.profilePicker.value", {
+          name: translate("route.profilePicker.changedName", { name: "夜", count: "1" }),
+        }),
+      }),
+    ).toBeInTheDocument();
+  });
+
   // 管理で消した費用の軸の id が、端末の保存値に残った形（今の一覧`TWO_COST_AXES`に無い）。
   const REMOVED_AXIS = "retired_axis";
   it.each([

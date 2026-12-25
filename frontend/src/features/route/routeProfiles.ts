@@ -8,6 +8,9 @@ export type RouteProfileChoice = ClientConfigResponse["route_profiles"][number];
 /** ひな形が入れ替える設定（総合のつまみ・軸ごとの倍率と無効・道の段の行ごとの段）。 */
 export type ProfileSettings = Pick<RouteProfileChoice, "cost_preference" | "road_avoidance">;
 
+/** 選んだプリセット。選んだときの中身ごと持つ。`name`が`null`なのは標準（ひな形の名前は運営が自由に付けるので、名前では見分けない）。 */
+export type ChosenProfile = Omit<RouteProfileChoice, "name"> & { name: string | null };
+
 /** 標準（つまみも倍率も標準で、無効の軸は無く、どの行も既定の段）。 */
 export const STANDARD_PROFILE_SETTINGS: ProfileSettings = {
   cost_preference: STANDARD_COST_PREFERENCE,

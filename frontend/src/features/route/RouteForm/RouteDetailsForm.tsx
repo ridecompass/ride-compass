@@ -71,7 +71,7 @@ export function MobileDetailsForm({
       avoidance={useClientConfig().roadClasses.avoidance}
       roadAvoidance={conditions.roadAvoidance}
       onRoadAvoidanceChange={conditions.setRoadAvoidance}
-      base={useProfileChoice(conditions).profile}
+      base={useProfileChoice(conditions).base}
     />
   );
 }
@@ -87,7 +87,7 @@ export function MobileDetailsTabs({
       costPreference={conditions.costPreference}
       avoidance={useClientConfig().roadClasses.avoidance}
       roadAvoidance={conditions.roadAvoidance}
-      base={useProfileChoice(conditions).profile}
+      base={useProfileChoice(conditions).base}
     />
   );
 }
@@ -100,7 +100,7 @@ export default function RouteDetailsForm({ conditions, roadsOnMap, roadsHeadingR
       onCostPreferenceChange={conditions.setCostPreference}
       roadAvoidance={conditions.roadAvoidance}
       onRoadAvoidanceChange={conditions.setRoadAvoidance}
-      base={useProfileChoice(conditions).profile}
+      base={useProfileChoice(conditions).base}
       roadsOnMap={roadsOnMap}
       roadsHeadingRef={roadsHeadingRef}
     />

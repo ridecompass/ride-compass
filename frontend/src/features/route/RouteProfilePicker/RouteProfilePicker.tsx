@@ -41,12 +41,13 @@ export default function RouteProfilePicker({
   onOpenDetails: () => void;
 }) {
   const t = useTranslations("route");
-  const { profiles, profile: chosen, changes, pick } = useProfileChoice(conditions);
+  const { profiles, listed, changes, labelOf, pick } = useProfileChoice(conditions);
   const [open, setOpen] = useState(false);
   const count = String(changes);
-  const chosenName = changes > 0 ? t("profilePicker.changedName", { name: chosen.label, count }) : chosen.label;
+  const name = labelOf(listed);
+  const chosenName = changes > 0 ? t("profilePicker.changedName", { name, count }) : name;
   const label = t("profilePicker.value", { name: chosenName });
-  const pickAndClose = (profile: typeof chosen) => {
+  const pickAndClose = (profile: typeof listed) => {
     pick(profile);
     setOpen(false);
   };
@@ -60,7 +61,7 @@ export default function RouteProfilePicker({
             // 字より高い印で区画が高くならないよう、字の高さに固定する。
             <span className="inline-flex h-[1em] min-w-0 items-center gap-0.5">
               {/* 省くための切り取りで字の上下が欠けないよう、行の高さを変えずに内の余白を足す。 */}
-              <span className="-my-1 min-w-0 truncate py-1">{chosen.shortLabel}</span>
+              <span className="-my-1 min-w-0 truncate py-1">{listed.short_label ?? name}</span>
               {changes > 0 && <Dot tone="changed" className="size-1.5 self-start" aria-hidden="true" />}
               <DisclosureMark />
             </span>
@@ -73,7 +74,7 @@ export default function RouteProfilePicker({
         {/* 一覧の読み上げの名前は、開いたボタンの語にする。 */}
         <ToggleGroup
           variant="radioList"
-          value={valueOf(chosen.name)}
+          value={valueOf(listed.name)}
           onValueChange={(value) => {
             const next = profiles.find(({ name }) => valueOf(name) === value);
             if (next) pickAndClose(next);
@@ -85,10 +86,10 @@ export default function RouteProfilePicker({
             <Fragment key={valueOf(profile.name)}>
               <ProfileRow
                 value={valueOf(profile.name)}
-                name={profile === chosen ? chosenName : profile.label}
+                name={profile === listed ? chosenName : labelOf(profile)}
                 description={profile.description}
               />
-              {profile === chosen && changes > 0 && (
+              {profile === listed && changes > 0 && (
                 <Button
                   variant="text"
                   size="sm"
