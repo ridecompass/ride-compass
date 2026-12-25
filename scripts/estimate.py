@@ -1,7 +1,7 @@
 """作業の見込みの根拠に、担当が1つの issue の実装に使った時間を、変更の行数の帯ごとに出す。
 
-母集団: ridecompass/ride-compass の Claude Task の成功した直近の実行（既定300回）のうち、題名の`#<番号>`が
-マージした Pull Request の題名の`tasks#<番号>`と結べたもの。issue ごとに実行の時間を足し、Pull Request の追加と削除の行を足す。
+母集団: ridecompass/ride-compass の Claude Task の成功した直近の実行（既定300回）のうち、実装担当の実行（題名が
+`#<番号> 実装`で始まるもの。検証担当の実行は数えない）で、`#<番号>`がマージした Pull Request の題名の`tasks#<番号>`と結べたもの。issue ごとに実行の時間を足し、Pull Request の追加と削除の行を足す。
 出すのは返事の待ちを含まない、担当が動いていた時間。
 
 使い方: GH_TOKEN=$FLOW_BOT_TOKEN python scripts/estimate.py [<実行の数>]
@@ -33,7 +33,7 @@ def main(argv: list[str]) -> int:
     spent: dict[int, float] = {}
     for run in gh("run", "list", "--workflow", "Claude Task", "--status", "success", "--limit", limit,
                   "--json", "displayTitle,startedAt,updatedAt"):
-        if m := re.search(r"#(\d+)", run["displayTitle"]):
+        if m := re.match(r"#(\d+) 実装(?: |$)", run["displayTitle"]):
             spent[int(m[1])] = spent.get(int(m[1]), 0) + minutes(run)
     lines: dict[int, int] = {}
     for pr in gh("pr", "list", "--state", "merged", "--limit", "400", "--json", "title,additions,deletions"):
