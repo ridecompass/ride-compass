@@ -1,7 +1,7 @@
 // 区間の小窓の「道路」のタブの行（その区間がどんな道か）を、区間の道の区分の並び（応答の`road_classes`）と好む・避けるにした道
 // （ルートの区間の`avoidance_stretches`。押した道には無い）から組む。道の名前は応答に無いので、区分の名前で言う。
 
-import { segmentBandShares, type BandLayer, type ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
+import { segmentBandShares, type BandLayer } from "@/features/route/RouteProfile/profileLayers";
 import type { RoadAvoidanceView, RouteSegmentDetail, SectionFacts } from "@/types/route";
 
 /** 区間の中で、この割合に満たない区分は出さない（通り過ぎるだけの短い道で、区間の様子を言わない）。 */
@@ -27,13 +27,11 @@ export type SegmentRoadRow = {
   readonly level: string | null;
 };
 
-const isBandLayer = (layer: ProfileLayer): layer is BandLayer => layer.draw.kind === "band";
-
 /** 「道路」のタブの行を、道の層（画面の設定の並び）ごとに割合の多い順、そのあとに周りの様子を。好む・避けるにした道で割合では出ないものは、
  * 同じ層の行の後ろに足す（地図の両脇の線の理由を、道路のタブで名指す）。1つの層は、足した道を含めて上限の行まで。 */
 export function segmentRoadRows(
   segment: Pick<SectionFacts, "road_classes"> & Partial<Pick<RouteSegmentDetail, "avoidance_stretches">>,
-  layers: readonly ProfileLayer[],
+  layers: readonly BandLayer[],
   avoidanceRows: RoadAvoidanceView["rows"],
   /** 道の線の層のid（画面の設定の`road_classes.map_layers`）。ほかの帯の層は道の周りの様子。 */
   roadLayerIds: readonly string[],
@@ -58,8 +56,7 @@ export function segmentRoadRows(
         };
       });
   };
-  const bands = layers.filter(isBandLayer);
-  const roads = bands.filter((layer) => roadLayerIds.includes(layer.id)).flatMap((layer) => rowsOf(layer, false));
+  const roads = layers.filter((layer) => roadLayerIds.includes(layer.id)).flatMap((layer) => rowsOf(layer, false));
   const unlisted = stretches.flatMap((stretch): SegmentRoadRow[] => {
     if (roads.some((row) => row.key === stretch.row_key)) return [];
     const row = avoidanceRows.find((candidate) => candidate.key === stretch.row_key);
@@ -76,7 +73,7 @@ export function segmentRoadRows(
       },
     ];
   });
-  const surroundings = bands
+  const surroundings = layers
     .filter((layer) => !roadLayerIds.includes(layer.id))
     .flatMap((layer) => rowsOf(layer, true));
   const layerOrder = (row: SegmentRoadRow) => roadLayerIds.indexOf(row.layer);
