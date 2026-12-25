@@ -19,7 +19,7 @@ import { regulationPatterns } from "@/features/map/layers/regulationPatterns";
 import { DENSE_POINT_MIN_ZOOM, type RoadTileLayer } from "@/features/map/regionApi";
 import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
-import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadLines";
+import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadTiles";
 import {
   REGULATION,
   REGULATION_LAYERS,
