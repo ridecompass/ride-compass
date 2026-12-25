@@ -12,10 +12,8 @@ import {
   DISABLED_LABEL,
   STANDARD_COST_FACTOR,
   STANDARD_COST_PREFERENCE,
-  axisSettingOf,
   countsCosts,
 } from "@/lib/costPreference";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { CostPreference } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
 import LevelRow from "./LevelRow";
@@ -45,9 +43,8 @@ const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
 /** 詳細設定の「負荷」のまとまり。一番上の総合のレンズの行で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
 export default function RouteSettingsPanel({ costPreference, onCostPreferenceChange }: RouteSettingsPanelProps) {
   const t = useTranslations();
-  const catalog = useCostAxisCatalog();
   const { total, axes } = useBurdens();
-  const standard = catalog.axes.every((axis) => axisSettingOf(costPreference, axis.axisId) === STANDARD_COST_FACTOR);
+  const standard = axes.every((axis) => axis.valueOf(costPreference) === String(STANDARD_COST_FACTOR));
 
   return (
     <div className="text-body flex flex-col gap-2">
