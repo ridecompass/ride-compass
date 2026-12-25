@@ -17,10 +17,8 @@ import numpy as np
 import pytest
 
 from app.domain.graph import LeanEdge
-from app.domain.route import (
-    concat_edge_geometries,
-    elevation_gain,
-)
+from app.domain.route import elevation_gain
+from app.domain.route_line import concat_edge_geometries
 from app.domain.route_search import (
     LengthBand,
     PER_KM_QUANTUM,

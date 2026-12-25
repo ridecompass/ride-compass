@@ -35,9 +35,9 @@ from app.domain.route import (
     route_bin_slices,
     facts_of_edges,
     along_route_km,
-    concat_edge_geometries,
     elevation_gain,
 )
+from app.domain.route_line import concat_edge_geometries
 from app.domain.route_search import (
     EdgePassage,
     route_cost,

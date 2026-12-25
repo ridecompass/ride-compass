@@ -197,7 +197,7 @@ def haversine_distance_km_array(lat: np.ndarray, lon: np.ndarray, target: LatLon
 def haversine_distance_km_pairs(lat1: np.ndarray, lon1: np.ndarray, lat2: np.ndarray, lon2: np.ndarray) -> np.ndarray:
     """2組の地点の配列（numpy のブロードキャストで並ぶ）の、組ごとの球面距離（km）。式はここ1本で、`haversine_distance_km`・
     `haversine_distance_km_array`もこれを通す。線の点の間の長さを1回のnumpy演算で求めるのにも使う
-    （`domain/route.py: concat_edge_geometries`）。"""
+    （`domain/route_line.py: concat_edge_geometries`）。"""
     phi1 = np.radians(lat1)
     phi2 = np.radians(lat2)
     dlat = phi2 - phi1
