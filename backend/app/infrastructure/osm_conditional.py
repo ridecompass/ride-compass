@@ -8,6 +8,8 @@ https://wiki.openstreetmap.org/wiki/Key:opening_hours/specification）。営業�
 """
 
 import calendar
+import functools
+import operator
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -156,10 +158,7 @@ def time_slots(condition: str) -> Slots | None:
         # 除外の欄は組1つ分なので、いくつもの`off`は曜日だけのものを曜日の和にする。
         if any(rule.hours or rule.period or rule.days is None for rule in off):
             return None
-        except_days = 0
-        for rule in off:
-            except_days |= rule.days or 0
-        excepted = {"except_days": except_days}
+        excepted = {"except_days": functools.reduce(operator.or_, (rule.days or 0 for rule in off))}
     elif off:
         (off_slot, *more) = off[0].slots()
         if more:

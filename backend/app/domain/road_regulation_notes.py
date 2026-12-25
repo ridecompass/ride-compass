@@ -43,11 +43,8 @@ def regulation_notes_along(network: RoadNetwork, rows: Sequence[int], *, directe
         for hit in range(start, stop):
             forward = int(network.reference_hit_forward[hit])
             exit_key = int(network.reference_hit_exit_key[hit])
-            if directed:
-                if forward != HIT_BOTH_WAYS and forward != int(network.edge_forward[row]):
-                    continue
-                if exit_key >= 0 and exit_key != next_key:
-                    continue
+            if directed and (forward not in (HIT_BOTH_WAYS, int(network.edge_forward[row])) or exit_key not in (-1, next_key)):
+                continue
             notes[_placed_note(network, row, forward, exit_key,
                                network.reference_notes[int(network.reference_hit_note[hit])], followed=False)] = None
         found.append(tuple(notes))
