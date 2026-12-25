@@ -35,9 +35,9 @@ from app.domain.route import (
     route_bin_slices,
     facts_of_edges,
     along_route_km,
-    concat_edge_geometries,
     elevation_gain,
 )
+from app.domain.route_line import concat_edge_geometries
 from app.domain.route_search import (
     EdgePassage,
     route_cost,
@@ -246,7 +246,7 @@ def _build_segment_details(
     path_turns: list[PathTurn],
 ) -> list[EdgeSegment]:
     """区間ごとの表示値（ビンへ畳む前の、Edge単位の区間）。区間の線と点ごとの道のり・勾配は、ルート全体の線（`line`は
-    `concat_edge_geometries`の点・道のり・Edgeの境界の位置・勾配）からEdgeの境界で切り出す——別に組むと、区間と全体の点がずれる。
+    `domain/route_line.py: concat_edge_geometries`の点・道のり・Edgeの境界の位置・勾配）からEdgeの境界で切り出す——別に組むと、区間と全体の点がずれる。
 
     代償の秒は値の組（`_Ridden.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """

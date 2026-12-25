@@ -6,7 +6,8 @@
 from app.domain.road_features import parse_feature_key
 from app.domain.road_network import RoadNetwork, edge_row_of, elevation_attribute, lean_edge_at
 from app.domain.road_regulation_notes import regulation_notes_along
-from app.domain.route import SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts
+from app.domain.route import SectionFacts, facts_of_edges, merge_section_facts
+from app.domain.route_line import concat_edge_geometries
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.strict_model import StrictModel
 

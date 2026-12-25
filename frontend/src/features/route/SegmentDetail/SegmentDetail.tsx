@@ -6,7 +6,7 @@ import { PopupHeader, PopupTab, REGULATION_TAB } from "@/components/MapPopup/Map
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { textVariants } from "@/components/ui/Text/Text";
-import type { ProfileLayer } from "@/features/route/RouteProfile/profileLayers";
+import type { BandLayer } from "@/features/route/RouteProfile/profileLayers";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
@@ -46,7 +46,7 @@ export default function SegmentDetail({
    * 規制の見込み・走る向き）を持たないので、負荷のタブを出さず、勾配は向きを付けずに言う。 */
   segment: SectionFacts | RouteSegmentDetail | null;
   /** グラフに重ねられる層の全部（「道路」のタブは、グラフで選んでいるかによらず帯の層の全部から組む）。 */
-  layers: readonly ProfileLayer[];
+  layers: readonly BandLayer[];
   /** 地図の地の色（負荷の段の色を、地図の線と同じにする）。 */
   mapTheme: MapTheme;
   /** 上の帯の名前（読み上げ）。省くと区間の詳細。 */

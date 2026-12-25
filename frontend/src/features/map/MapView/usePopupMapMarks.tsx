@@ -6,6 +6,8 @@ import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { PopupMarkNumber, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
+import { regulationRows } from "@/lib/regulationRows";
+import type { SectionFacts } from "@/types/route";
 
 /** 印の中心から、向きの三角の先までの長さ（px）。小窓が印を指すとき、この分だけ離す。 */
 export const POPUP_MAP_MARK_EXTENT_PX = 22;
@@ -51,6 +53,23 @@ interface PlacedMark {
   readonly mark: PopupMapMark;
   readonly number: HTMLElement;
   readonly markers: readonly maplibregl.Marker[];
+}
+
+/** 規制の並び（`lib/regulationRows.ts: regulationRows`。規制のタブの行と同じ番号）のうち、地図で指す所のある規制の番号の印。 */
+export function popupMapMarksOf(regulations: SectionFacts["regulations"]): readonly PopupMapMark[] {
+  return regulationRows(regulations).flatMap(({ row, number }) =>
+    number === null || row.latitude === null || row.longitude === null
+      ? []
+      : [
+          {
+            number,
+            latitude: row.latitude,
+            longitude: row.longitude,
+            bearingDeg: row.bearing_deg,
+            exitBearingDeg: row.exit_bearing_deg,
+          },
+        ],
+  );
 }
 
 /**

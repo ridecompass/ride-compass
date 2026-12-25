@@ -206,7 +206,6 @@
       "other": "ほか {count, number} ▾",
       "otherUsage": "行に入らない負荷と、1分に満たない負荷の札を開きます。",
       "slope": "{label} {value}・{km}km・登り {gain}m",
-      "elevation": "標高",
       "showWhole": "全体を表示",
       "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。"
     },

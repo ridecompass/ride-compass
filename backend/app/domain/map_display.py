@@ -309,9 +309,6 @@ class MapLayerSpec(NamedTuple):
     description: LayerText = ()
     #: ⓘで短い説明に続ける補足。1文ずつ「・」で始まる行にし（画面が箇条書きにする）、短い説明を繰り返さない。
     panel_hint: LayerText = ()
-    #: 値の無い道の行（データなし・該当なし）を、最初は凡例で隠しておくか。値のある道が少なく、無い道の線が
-    #: 地図を覆う道の線の層だけが持つ（利用者は凡例のチェックで出せる）。
-    hide_missing_rows: bool = False
     #: 描き始める縮尺。情報源がタイルを配る縮尺より寄ってから描く層だけが持つ。
     draw_min_zoom: int | None = None
     #: ルートの区間がこの層のidを鍵に区分の並びを持つなら、その値の語彙。道の線の層の並びは区分の配りが持つので、ここには書かない。
@@ -329,7 +326,6 @@ def _tile_layer(
     panel_hint: LayerText = (),
     initially_shown: bool,
     label: str | None = None,
-    hide_missing_rows: bool = False,
 ) -> MapLayerSpec:
     """タイルで配る一次属性のレイヤー。情報源と描き始める縮尺は属性自身の宣言から決める。"""
     attr = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
@@ -342,7 +338,6 @@ def _tile_layer(
         label=label,
         description=description,
         panel_hint=panel_hint,
-        hide_missing_rows=hide_missing_rows,
         draw_min_zoom=attr.point_min_zoom,
     )
 
