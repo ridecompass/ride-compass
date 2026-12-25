@@ -93,7 +93,7 @@ def test_a_grid_that_does_not_match_the_published_products_is_refused(products):
 @pytest.mark.asyncio(loop_scope="module")
 async def test_the_road_centerlines_are_fetched_only_around_structures(app_on_test_database, derive_conn, road_centerline_root, respx_mock,
                                                                        caplog):
-    """道路中心線は、橋・トンネルの近くのタイルだけを取って置く。配信元に無いタイル（404）は置かない。JSON として読めないタイルの
+    """道路中心線は、橋・トンネルの近くのタイルだけを取って置く。配信元に無いタイル（404）は置かない。線として読めないタイル（JSON として読めない・形が違う）の
     枚数は完了の行に出る（読み手はそのタイルを飛ばすので、増えると橋・トンネルの範囲が黙って縮む）。配信が終わって1枚も無くても
     失敗にせず、前に置いたタイルを残す（標高などの作り直しを毎週止めない）。"""
     await ingest_records("osm_way", [
@@ -102,7 +102,8 @@ async def test_the_road_centerlines_are_fetched_only_around_structures(app_on_te
         way_record(3, [_pixel_center(190, 190), _pixel_center(190, 194)], [30, 31], {"tunnel": "yes"}),
         way_record(4, [_pixel_center(60, 200), _pixel_center(60, 204)], [40, 41], {"bridge": "yes"})], conn=derive_conn)
     west, southeast, east = (2 * X, 2 * Y), (2 * X + 1, 2 * Y + 1), (2 * X + 1, 2 * Y)
-    bodies = {west: b'{"type": "FeatureCollection", "features": []}', east: b'{"type": "FeatureCollection", "features": [30.]}'}
+    bodies = {west: b'{"type": "FeatureCollection", "features": []}', east: b'{"type": "FeatureCollection", "features": [30.]}',
+              southeast: b"{}"}
     requested = respx_mock.get(path__regex=r"^/xyz/experimental_rdcl/16/(?P<x>\d+)/(?P<y>\d+)\.geojson$").mock(
         side_effect=lambda request, x, y: httpx.Response(200, content=bodies[int(x), int(y)]) if (int(x), int(y)) in bodies
         else httpx.Response(404))
@@ -113,7 +114,7 @@ async def test_the_road_centerlines_are_fetched_only_around_structures(app_on_te
     assert {call.request.url.path for call in requested.calls} == {f"/{road_centerline.tile_url_path(*tile)}" for tile in (west, southeast, east)}
     placed = sorted(path.relative_to(road_centerline_root).as_posix() for path in road_centerline_root.rglob("*.*"))
     assert placed == sorted(f"{x}/{y}.geojson.gz" for x, y in bodies)
-    assert any(record.message.startswith("完了 ") and "読めない 1 " in record.message for record in caplog.records)
+    assert any(record.message.startswith("完了 ") and "読めない 2 " in record.message for record in caplog.records)
 
     requested.mock(return_value=httpx.Response(404))
     await asyncio.to_thread(fetch_sources, load_source_profile(None), ["gsi_road"])
