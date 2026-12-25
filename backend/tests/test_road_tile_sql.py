@@ -19,7 +19,7 @@ import pytest
 import shapely
 
 from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, tile_bounds_lonlat, tile_position
-from app.domain.road_features import ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.drawn_roads import ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
 from tests.source_ingest import WAY_ORIGIN, WAY_STEP, ingest_records, parallel_way_record
 
