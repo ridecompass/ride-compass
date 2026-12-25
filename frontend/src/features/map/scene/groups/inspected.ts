@@ -10,16 +10,15 @@ import { sceneSourceId } from "@/features/map/scene/sceneBuilders";
 import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 
 const INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
-const INSPECTED_POINT_RADIUS_PX = 6;
-const INSPECTED_POINT_STROKE_PX = 3;
-const INSPECTED_POINT_HALO_PX = 1;
-/** 押した所を囲む輪の、中心から輪の内側の縁までの半径（px。MapLibre の丸の縁は半径の外へ描く）。一番大きく描いた地点の印の外に、隙間を空けて回す。 */
-const INSPECTED_RING_RADIUS_PX = mapDisplay.point.iconSizePx / 2 + 6;
-/** 輪の縁を下から積む順の色と太さ（px）。MapLibre の丸の縁は1本なので、暗い細線・白い縁・選んだ道の色の線を、太い順に下へ敷いて重ねる。 */
+const POINT_PX = mapDisplay.road.inspectedPointPx;
+const RING_STROKES_PX = mapDisplay.road.inspectedRingStrokesPx;
+/** 押した所を囲む輪の、中心から輪の内側の縁までの半径（px。MapLibre の丸の縁は半径の外へ描く）。 */
+const INSPECTED_RING_RADIUS_PX = mapDisplay.point.iconSizePx / 2 + POINT_PX.ringGap;
+/** 輪の縁を下から積む順の色と太さ（px）。 */
 const INSPECTED_RING_STROKES = [
-  { part: "halo", color: palette.semantic.mark_halo, widthPx: 7 },
-  { part: "edge", color: palette.semantic.mark_stroke, widthPx: 5.5 },
-  { part: "line", color: palette.semantic.inspected, widthPx: 3 },
+  { part: "halo", color: palette.semantic.mark_halo, widthPx: RING_STROKES_PX.halo },
+  { part: "edge", color: palette.semantic.mark_stroke, widthPx: RING_STROKES_PX.edge },
+  { part: "line", color: palette.semantic.inspected, widthPx: RING_STROKES_PX.line },
 ] as const;
 /** 地点・点の小窓が指す印（丸と、それを囲む輪）の、中心から縁の外までの半径（px）。小窓はこの分だけ離して置く。 */
 export const INSPECTED_POINT_EXTENT_PX = INSPECTED_RING_RADIUS_PX + INSPECTED_RING_STROKES[0].widthPx;
@@ -73,7 +72,7 @@ export const inspectedGroup = declareGroup<InspectedState>(({ shape }) => {
     role: "inspectedPointHalo",
     paint: {
       "circle-color": palette.semantic.mark_halo,
-      "circle-radius": INSPECTED_POINT_RADIUS_PX + INSPECTED_POINT_STROKE_PX + INSPECTED_POINT_HALO_PX,
+      "circle-radius": POINT_PX.radius + POINT_PX.stroke + POINT_PX.halo,
     },
     filter: pointFilter,
   };
@@ -82,9 +81,9 @@ export const inspectedGroup = declareGroup<InspectedState>(({ shape }) => {
     role: "inspectedPoint",
     paint: {
       "circle-color": palette.semantic.inspected,
-      "circle-radius": INSPECTED_POINT_RADIUS_PX,
+      "circle-radius": POINT_PX.radius,
       "circle-stroke-color": palette.semantic.mark_stroke,
-      "circle-stroke-width": INSPECTED_POINT_STROKE_PX,
+      "circle-stroke-width": POINT_PX.stroke,
     },
     filter: pointFilter,
   };

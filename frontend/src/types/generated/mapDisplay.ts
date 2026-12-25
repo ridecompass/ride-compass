@@ -749,6 +749,17 @@ export const mapDisplay = {
     "knownOpacity": 0.8,
     "unknownOpacity": 0.6,
     "inspectedWidthPx": 8,
+    "inspectedPointPx": {
+      "radius": 6,
+      "stroke": 3,
+      "halo": 1,
+      "ringGap": 6
+    },
+    "inspectedRingStrokesPx": {
+      "halo": 7,
+      "edge": 5.5,
+      "line": 3
+    },
     "noDataValue": "-"
   },
   "avoidanceRail": {
@@ -971,6 +982,8 @@ export const mapDisplay = {
     "radiusPx": 4,
     "strokeWidthPx": 1,
     "iconSizePx": 20,
+    "countTextSizePx": 12,
+    "countTextHaloWidthPx": 1.5,
     "opacityByLayer": {
       "stop_poi": 0.9,
       "accident_point": 0.75,
@@ -1035,6 +1048,12 @@ export const mapDisplay = {
     ],
     "rainbandOutlineWidthPx": 4,
     "rainbandOutlineCasingWidthPx": 6,
+    "markFramePx": {
+      "mark": 32,
+      "windMark": 38,
+      "hazardMark": 35
+    },
+    "hazardMarkSpacingPx": 360,
     "msmForecastHours": 48
   },
   "route": {
@@ -1089,6 +1108,15 @@ export const mapDisplay = {
         1.6
       ]
     ]
+  },
+  "band": {
+    "opacity": 0.4,
+    "selectedOpacity": 0.7,
+    "selectedEdgeWidthPx": 3,
+    "arrowOpacity": 0.9,
+    "numberDiscRadiusPx": 11,
+    "numberDiscStrokeWidthPx": 2,
+    "numberTextSizePx": 13
   },
   "slope": {
     "gradeStepsPercent": [
