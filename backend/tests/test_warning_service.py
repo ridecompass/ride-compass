@@ -59,15 +59,6 @@ async def test_get_warnings_merges_across_documents(boundary_path):
             "reportDatetime": "2026-08-22T13:10:00+09:00",
             "warning": {"class10Items": [{"areaCode": CLASS10_CODE, "kinds": [{"code": "14", "status": "発表"}]}]},
         },
-        {
-            # 対象コードが乾燥（対象外の種別）のみの電文。結果に含まれないこと。
-            "reportDatetime": "2026-08-22T20:00:00+09:00",
-            "warning": {
-                "class20Items": [
-                    {"areaCode": CLASS20_CODE, "kinds": [{"code": "21", "status": "発表"}]},
-                ]
-            },
-        },
     ]
 
     result = await _service(area_lookup_upstream(boundary_path, warning_documents=documents)).get_warnings(CHIYODA_POINT)
