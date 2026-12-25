@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { cardVariants } from "@/components/ui/Card/Card";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
@@ -17,7 +18,8 @@ export function MapLoadingBadge({ label, compact = false }: { label?: string; co
       <div
         role="status"
         className={cn(
-          "flex items-center gap-2 bg-notice rounded-full text-muted shadow-float",
+          cardVariants({ variant: "notice" }),
+          "flex items-center gap-2",
           compact ? "p-1.5" : "px-3 py-1.5",
         )}
       >

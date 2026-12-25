@@ -3,9 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { cardVariants } from "@/components/ui/Card/Card";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { LevelCheck, LevelCheckState } from "@/features/map/view/avoidanceLevelChecks";
 import type { AvoidanceLevel } from "@/lib/roadAvoidance";
+import { cn } from "@/lib/cn";
 
 /** 押した段の名前を出しておく時間（ミリ秒）。名前は長押しの説明と読み上げにもあるので、押した直後に読める間だけ出す。 */
 const PRESSED_NAME_MS = 1500;
@@ -44,7 +46,10 @@ export default function AvoidanceLevelChecks({ levels, all, onCheck }: Avoidance
       {pressed === name && (
         <span
           aria-hidden="true"
-          className="text-caption pointer-events-none absolute bottom-full left-1/2 z-10 -translate-x-1/2 rounded-sm border border-notice-border bg-notice px-1.5 py-0.5 whitespace-nowrap text-foreground"
+          className={cn(
+            cardVariants({ variant: "notice" }),
+            "text-caption pointer-events-none absolute bottom-full left-1/2 z-10 -translate-x-1/2 px-1.5 py-0.5 whitespace-nowrap text-foreground",
+          )}
         >
           {name}
         </span>
