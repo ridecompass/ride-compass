@@ -4,7 +4,6 @@
 - `MaterialSpec`: dtypeと噛み合わない宣言を断る・表示用の名前
 - カタログから導く一覧: `material_array_columns`（`material_value_sql`を通る）・
   `material_coverage_specs`・`material_coverage_exclusions`
-- `display_axis_missing_semantics`: 地図の表示の軸の値が欠けたときの意味
 - `check_material_catalog`: 材料を2通りに配る・押した道の窓の行の順が決まらないカタログを断る
 
 カタログの中身は架空の材料（`num_a` 等）へ差し替えて与える。本番のカタログは、読み込みの時点で`check_material_catalog`を通る。
@@ -121,20 +120,6 @@ def test_every_material_is_either_measured_for_coverage_or_excluded_with_a_reaso
 
 
 @pytest.mark.parametrize(
-    ("attribute", "tile_property", "semantics"),
-    [
-        (ATTR_A, "num_b_tile", "unknown"),
-        (ATTR_A, "bool_tile", "definite"),
-        (ATTR_B, "num_b_tile", None),  # 別の属性の材料
-        (ATTR_A, "nothing", None),
-    ],
-)
-def test_a_display_axis_takes_the_missing_semantics_of_the_material_on_its_tile_property(
-        catalog, attribute, tile_property, semantics):
-    assert material_catalog.display_axis_missing_semantics(attribute, tile_property) == semantics
-
-
-@pytest.mark.parametrize(
     ("catalog_", "refused"),
     [
         pytest.param({"num_a": spec("num_b")}, True, id="鍵と材料のidが食い違う"),
@@ -142,11 +127,6 @@ def test_a_display_axis_takes_the_missing_semantics_of_the_material_on_its_tile_
             {"num_a": spec("num_a", tile_property="t"), "num_b": spec("num_b", tile_property="t")},
             True,
             id="同じタイルの列に2つの材料",
-        ),
-        pytest.param(
-            {"cat_a": spec("cat_a", "categorical", osm_key="k"), "cat_b": spec("cat_b", "categorical", osm_key="k")},
-            True,
-            id="同じOSMのキーに2つの材料",
         ),
         pytest.param(
             {"bool_a": spec("bool_a", "boolean", tile_property="t", road_fact=RoadFact(order=0)),

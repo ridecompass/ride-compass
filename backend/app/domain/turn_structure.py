@@ -174,7 +174,8 @@ def build_turn_expanded_structure(
 
     `on_foot`は状態ごとの、自転車を降りて進む道（押して歩く・担いで運ぶ区分）か。降りて進まない状態から降りて進む状態への遷移に、降りて乗る出来事（`TurnCostSpec.dismount`）の時間を足す。乗り直す所は数えないので、降りて進む道が
     何本に分かれていても1回になる。漕ぎ出しは乗り直す1回で、入る所で止まる曲がりの漕ぎ出しは起きない（降りて歩き出す）ので、
-    曲がる所の漕ぎ出しと大きい方を数える。降りて進む道からの遷移（道の中と出る所）は、乗り直しを入る所で数え済みなので漕ぎ出しを数えない。
+    曲がる所の漕ぎ出しと大きい方を数える。降りて進む道からの遷移（道の中と出る所）は、乗り直しを入る所で数え済みなので漕ぎ出しを数えず、歩いて曲がるので曲がりの
+    減速も足さない（信号・一時停止の待ちは歩いていても要るので足す）。
 
     ターンの費用に要る入力はすべて引数で受け取り、**`None`を受け取らない**。既定を持たせても
     実行時に`None`を許しても、渡し忘れた呼び出しが「待ちの表の升が引かれない」構造を
@@ -192,16 +193,16 @@ def build_turn_expanded_structure(
     turn_seconds = np.empty(total, dtype=EDGE_VALUE_DTYPE)
     turn_kickoffs = np.empty(total, dtype=EDGE_VALUE_DTYPE)
     turn_kind = np.empty(total, dtype=np.int8)
-    seconds_table, kickoffs_table = _turn_tables(spec)
+    slowing_table, wait_table, kickoffs_table = _turn_tables(spec)
     _expand_turns(
-        out_start, np.asarray(csr.indices, dtype=np.int64), np.asarray(csr.entry_edge_index, dtype=np.int64),
+        out_start, np.asarray(csr.indices, dtype=np.int64),
         edge_from, edge_to,
         np.asarray(start_bearing_deg, dtype=np.float64), np.asarray(end_bearing_deg, dtype=np.float64),
         np.asarray(edge_rank, dtype=np.int64), np.asarray(node_signal_place, dtype=np.int64),
         np.asarray(node_rank, dtype=np.int64), np.asarray(node_branch_count, dtype=np.int64),
         np.asarray(on_foot, dtype=np.bool_), spec.dismount.expected_seconds, spec.dismount.kickoffs,
         float(spec.straight_max_deg), INTERSECTION_DEGREE_THRESHOLD, MAJOR_CROSSING_MIN_RANK,
-        _GROUP_OF_FACTS, _INSIDE, seconds_table, kickoffs_table,
+        _GROUP_OF_FACTS, _INSIDE, slowing_table, wait_table, kickoffs_table,
         indptr, target_state, turn_seconds, turn_kickoffs, turn_kind,
     )
     return TurnExpandedStructure(
@@ -219,10 +220,10 @@ _KIND_COUNT = len(TurnKind)
 
 @njit(cache=True)
 def _expand_turns(
-    out_start, out_node, out_state, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
+    out_start, out_node, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
     node_signal_place, node_rank, node_branch_count, on_foot, dismount_seconds, dismount_kickoffs,
     straight_max_deg, branch_threshold, major_rank,
-    group_of_facts, inside, seconds_table, kickoffs_table,
+    group_of_facts, inside, slowing_table, wait_table, kickoffs_table,
     indptr, target_state, turn_seconds, turn_kickoffs, turn_kind,
 ):
     """状態ごとに、終点から出る区間への遷移の行き先・時間・漕ぎ出し・案内する曲がりを1回の走査で書く
@@ -245,10 +246,10 @@ def _expand_turns(
         straightest = np.inf
         for k in range(count):
             if out_node[first + k] != before:
-                gap = abs(_turn_deg(end_bearing_deg[state], start_bearing_deg[out_state[first + k]]))
+                gap = abs(_turn_deg(end_bearing_deg[state], start_bearing_deg[first + k]))
                 straightest = np.nan if np.isnan(gap) or np.isnan(straightest) else min(straightest, gap)
         for k in range(count):
-            target = out_state[first + k]
+            target = first + k
             uturn = out_node[first + k] == before
             delta = _turn_deg(end_bearing_deg[state], start_bearing_deg[target])
             side = _LEFT if delta < 0 else _RIGHT
@@ -261,9 +262,9 @@ def _expand_turns(
             below = branch and not uturn and node_rank[via] > edge_rank[state]
             group = inside if in_place else group_of_facts[int(signal), int(large), int(below)]
             code = kind + _KIND_COUNT * group
-            seconds, kickoffs = seconds_table[code], kickoffs_table[code]
+            seconds, kickoffs = slowing_table[code] + wait_table[code], kickoffs_table[code]
             if on_foot[state]:
-                kickoffs = 0.0
+                seconds, kickoffs = wait_table[code], 0.0
             elif on_foot[target]:
                 seconds += dismount_seconds
                 kickoffs = max(kickoffs, dismount_kickoffs)
@@ -305,19 +306,21 @@ _GROUP_OF_FACTS = np.array([[[np.ravel_multi_index(
     for below in (False, True)] for large in (False, True)] for signal in (False, True)], dtype=np.int64)
 
 
-def _turn_tables(spec: TurnCostSpec) -> tuple[np.ndarray, np.ndarray]:
-    """曲がり方（`TurnKind`の値）＋ 4 × 事実の組（`_GROUPS`の位置）を添字にした、遷移の時間（秒。罰の曲がりの罰は入れない）と
-    漕ぎ出しの回数の表。時間は曲がりの減速と待ちの表の升の和で、漕ぎ出しは同じ所で1回しか起きないので大きい方だけを数える。
-    Uターンと同じ交差点の中は、表を引かない。"""
+def _turn_tables(spec: TurnCostSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """曲がり方（`TurnKind`の値）＋ 4 × 事実の組（`_GROUPS`の位置）を添字にした、曲がりの減速の時間（秒。罰の曲がりの罰は
+    入れない）・待ちの表の升の時間（秒）・漕ぎ出しの回数の表。遷移の時間は減速と待ちの和で、漕ぎ出しは同じ所で1回しか起きないので
+    大きい方だけを数える。Uターンと同じ交差点の中は、待ちの表を引かない。"""
     penalties = _penalty_table(spec)
-    seconds, kickoffs = [], []
+    slowings, waits, kickoffs = [], [], []
     for group in (*_GROUPS, None):
         for kind, slowing in zip(TurnKind, _turn_events(spec), strict=True):
             wait = (NO_EVENT if group is None or kind.name.lower() not in MOVEMENTS
                     else spec.waits[(*group, kind.name.lower())])
-            seconds.append(slowing.expected_seconds - float(penalties[kind]) + wait.expected_seconds)
+            slowings.append(slowing.expected_seconds - float(penalties[kind]))
+            waits.append(wait.expected_seconds)
             kickoffs.append(max(slowing.kickoffs, wait.kickoffs))
-    return np.array(seconds, dtype=EDGE_VALUE_DTYPE), np.array(kickoffs, dtype=EDGE_VALUE_DTYPE)
+    return (np.array(slowings, dtype=EDGE_VALUE_DTYPE), np.array(waits, dtype=EDGE_VALUE_DTYPE),
+            np.array(kickoffs, dtype=EDGE_VALUE_DTYPE))
 
 
 def turn_search_seconds(structure: TurnExpandedStructure, spec: TurnCostSpec) -> np.ndarray:

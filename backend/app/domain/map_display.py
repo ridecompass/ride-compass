@@ -309,9 +309,6 @@ class MapLayerSpec(NamedTuple):
     description: LayerText = ()
     #: ⓘで短い説明に続ける補足。1文ずつ「・」で始まる行にし（画面が箇条書きにする）、短い説明を繰り返さない。
     panel_hint: LayerText = ()
-    #: 値の無い道の行（データなし・該当なし）を、最初は凡例で隠しておくか。値のある道が少なく、無い道の線が
-    #: 地図を覆う道の線の層だけが持つ（利用者は凡例のチェックで出せる）。
-    hide_missing_rows: bool = False
     #: 描き始める縮尺。情報源がタイルを配る縮尺より寄ってから描く層だけが持つ。
     draw_min_zoom: int | None = None
     #: ルートの区間がこの層のidを鍵に区分の並びを持つなら、その値の語彙。道の線の層の並びは区分の配りが持つので、ここには書かない。
@@ -329,7 +326,6 @@ def _tile_layer(
     panel_hint: LayerText = (),
     initially_shown: bool,
     label: str | None = None,
-    hide_missing_rows: bool = False,
 ) -> MapLayerSpec:
     """タイルで配る一次属性のレイヤー。情報源と描き始める縮尺は属性自身の宣言から決める。"""
     attr = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
@@ -342,7 +338,6 @@ def _tile_layer(
         label=label,
         description=description,
         panel_hint=panel_hint,
-        hide_missing_rows=hide_missing_rows,
         draw_min_zoom=attr.point_min_zoom,
     )
 
@@ -593,6 +588,15 @@ ROUTE_LINE_OPACITIES: dict[str, float] = {
     "arrowHalo": 0.95,
     "travelled": 0.35,
 }
+
+#: 区間の小窓が標高の形の中に塗る坂の段の下限（勾配の絶対値、%。昇順）。急な段ほど濃く塗る。
+SLOPE_GRADE_STEPS_PERCENT: tuple[float, ...] = (3, 6)
+#: 道のりのグラフが標高の図に塗る坂: 登坂の軸の秒がこれ以上の区間（ビン）を坂に数える。
+SLOPE_SEGMENT_MIN_SECONDS = 20
+#: 坂の途中で、坂に数えない区間をいくつまで挟んでつなぐか。
+SLOPE_GAP_SEGMENTS = 1
+#: つないだ区間の登坂の秒の合計がこれ以上なら坂として塗る。
+SLOPE_MIN_SECONDS = 60
 
 #: 破線の刻み。実線との違いが読める最小の組み合わせ。
 ROUTE_SPLICE_DASH: tuple[float, ...] = (2, 1.5)

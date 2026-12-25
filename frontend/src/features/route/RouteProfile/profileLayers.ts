@@ -4,7 +4,6 @@
 // 標高の図）。帯は区間の中の区分の並び（応答の`road_classes`）で、区間の小窓が区分ごとの割合を出す。帯のレイヤと名前・行（色と呼び名）は
 // 「地図に表示する情報」と同じ宣言から引く。
 
-import { translate } from "@/i18n/config";
 import { LANDCOVER_CLASSES } from "@/lib/mapDisplay/landcoverClasses";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { isUnclassifiedRow, roadTrackRowOf, type RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
@@ -20,8 +19,6 @@ type RoadClassValue = RouteSegmentDetail["road_classes"][string][number]["value"
 type LineValue = { readonly km: number; readonly value: number | null };
 
 export type LineLayer = {
-  readonly id: string;
-  readonly label: string;
   readonly draw: {
     readonly kind: "line";
     readonly unit: string;
@@ -40,8 +37,6 @@ export type BandLayer = {
     readonly rowOf: (value: RoadClassValue) => RoadTrackRow;
   };
 };
-
-export type ProfileLayer = LineLayer | BandLayer;
 
 const LANDCOVER_ROWS: readonly RoadTrackRow[] = [
   ...LANDCOVER_CLASSES.map((cls) => ({
@@ -63,8 +58,6 @@ function landcoverRowOf(value: RoadClassValue): RoadTrackRow {
 }
 
 export const ELEVATION_LAYER: LineLayer = {
-  id: "elevation",
-  label: translate("route.profile.elevation"),
   draw: {
     kind: "line",
     unit: "m",
@@ -104,9 +97,8 @@ const DECLARED_LAYERS = mapDisplay.layers.flatMap((layer): BandLayer[] =>
 export function profileLayers(
   roadLayers: readonly RoadMapLayerView[],
   avoidance: AvoidanceChoice,
-): readonly ProfileLayer[] {
+): readonly BandLayer[] {
   return [
-    ELEVATION_LAYER,
     ...DECLARED_LAYERS,
     ...roadLayers.map((layer): BandLayer => {
       const order = classKeysByStrength(avoidance, layer);

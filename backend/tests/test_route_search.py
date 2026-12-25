@@ -97,12 +97,12 @@ def test_the_profile_points_are_inserted_into_the_line_with_their_elevation():
 @pytest.mark.parametrize(
     ("gains", "expected"),
     [
-        ([10.0, np.nan, np.nan, 2.0], 12.0),  # 標高の無い区間は集計の母集団から外す
-        ([np.nan, np.nan], None),  # 標高が1つも取れなかった経路は、0mではなく「取れなかった」として返す
+        ([10.0, None, None, 2.0], 12.0),  # 標高の無い区間は集計の母集団から外す
+        ([None, None], None),  # 標高が1つも取れなかった経路は、0mではなく「取れなかった」として返す
     ],
 )
 def test_elevation_gain_sums_only_present_values(gains, expected):
-    assert elevation_gain(np.array(gains)) == expected
+    assert elevation_gain(gains) == expected
 
 
 # --------------------------------------------------------------------------------------

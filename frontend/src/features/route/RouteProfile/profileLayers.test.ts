@@ -11,14 +11,7 @@ import { routeStretches } from "@/lib/routeDistance";
 import { roadClass, roadMapLayer } from "@/testing/clientConfig";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 
-import {
-  layerLine,
-  layerValueAtKm,
-  profileLayers,
-  segmentBandShares,
-  type BandLayer,
-  type LineLayer,
-} from "./profileLayers";
+import { layerLine, layerValueAtKm, profileLayers, ELEVATION_LAYER, segmentBandShares } from "./profileLayers";
 
 // 道の線の層は画面の設定が配る（本番の層は管理DBが持つ）ので、テストが組む。
 const LAYERS = profileLayers(
@@ -31,8 +24,8 @@ const LAYERS = profileLayers(
   ],
   { levels: [], rows: [] },
 );
-const elevation = LAYERS.find((layer): layer is LineLayer => layer.id === "elevation")!;
-const band = (id: string) => LAYERS.find((layer): layer is BandLayer => layer.id === id)!;
+const elevation = ELEVATION_LAYER;
+const band = (id: string) => LAYERS.find((layer) => layer.id === id)!;
 const surface = band("surface");
 
 /** 区間の形の点（ルートの上の距離（km）と標高（m）。nullは標高の無い点で、RFC 7946 の3つ目を持たない）。 */

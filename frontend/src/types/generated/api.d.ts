@@ -869,11 +869,11 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            op: "add" | "and" | "div" | "ge" | "gt" | "le" | "lt" | "mod" | "mul" | "or" | "sub";
+            op: "add" | "and" | "ge" | "le" | "lt" | "mod" | "mul" | "sub";
             /** Left */
-            left: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            left: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
             /** Right */
-            right: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            right: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** BurdenAxis */
         "BurdenAxis-Input": {
@@ -911,11 +911,11 @@ export interface components {
              */
             op: "case";
             /** When */
-            when: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            when: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
             /** Then */
-            then: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            then: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
             /** Otherwise */
-            otherwise: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            otherwise: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** CategoricalBurden */
         CategoricalBurden: {
@@ -1239,21 +1239,6 @@ export interface components {
             /** Note */
             note: string;
         };
-        /** Interpolate */
-        Interpolate: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            op: "interpolate";
-            /** Input */
-            input: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
-            /** Stops */
-            stops: [
-                number,
-                number
-            ][];
-        };
         /** JmaTileIndexAvailable */
         JmaTileIndexAvailable: {
             coverage: components["schemas"]["JmaTileIndexCoverage"];
@@ -1442,14 +1427,6 @@ export interface components {
             edge_total: number;
             /** Materials */
             materials: (components["schemas"]["MaterialCoverageCounted"] | components["schemas"]["MaterialCoverageExcluded"])[];
-        };
-        /** Missing */
-        Missing: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            op: "missing";
         };
         /** MsmFreshnessResponse */
         MsmFreshnessResponse: {
@@ -1928,18 +1905,6 @@ export interface components {
             /** Frame */
             frame?: string | null;
         };
-        /** Round */
-        Round: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            op: "round";
-            /** Arg */
-            arg: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
-            /** Decimals */
-            decimals: number;
-        };
         /** RouteAreaTimeline */
         RouteAreaTimeline: {
             /** Area Code */
@@ -2162,6 +2127,8 @@ export interface components {
             regulation_margin: boolean;
             /** Stops */
             stops: components["schemas"]["StopCount"][];
+            /** Elevation Gain M */
+            elevation_gain_m: number | null;
         };
         /** RouteTimelineRequest */
         RouteTimelineRequest: {
@@ -2363,9 +2330,9 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            op: "abs" | "cos" | "is_missing" | "neg" | "not" | "sin" | "sqrt";
+            op: "abs" | "cos" | "is_missing" | "not" | "sin";
             /** Arg */
-            arg: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            arg: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** ValidArea */
         ValidArea: {
@@ -2393,7 +2360,7 @@ export interface components {
         /** WayValueFormula */
         WayValueFormula: {
             /** Value */
-            value: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            value: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** WbgtReading */
         WbgtReading: {
