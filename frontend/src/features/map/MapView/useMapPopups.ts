@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { SelectedRouteSegment } from "@/types/route";
 import type { Facility } from "@/components/MapPopup/facilityRows";
-import { REGULATION_TAB } from "@/components/MapPopup/MapPopupParts";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import type { RoadAtProperties } from "@/features/map/MapView/roadFacts";
@@ -79,7 +78,7 @@ export function useMapPopups(
   const t = useTranslations();
   const [tab, setTab] = useStoredState(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
   // 地図を寄せて小窓の中身（線と、規制のタブなら番号の印）を見せる要求の向けた先（開いた中身か、選んだ区間）。地図で押して開いたときと、
-  // 規制のタブへ選び直したときに立て、今の小窓がその先のときだけ果たす（閉じた・替わった小窓への要求は果たさない）。グラフで選んだ区間では
+  // タブを選び直したとき（タブごとに中身の高さが違う）に立て、今の小窓がその先のときだけ果たす（閉じた・替わった小窓への要求は果たさない）。グラフで選んだ区間では
   // 立てない（なぞるたびに地図が跳ぶと、見ていた所を見失う）。
   const [revealFor, setRevealFor] = useState<OpenedPopup | SelectedRouteSegment | null>(null);
   const segmentPopup = useMemo<MapPopup | null>(
@@ -129,11 +128,11 @@ export function useMapPopups(
   /** 点の小窓から、選んでいる区間の中身へ戻る。 */
   const backToSegment = useCallback(() => setOpened(null), [setOpened]);
 
-  /** 小窓のタブを選び直す。規制のタブなら、地図を寄せて線と番号の印を見せる。 */
+  /** 小窓のタブを選び直し、地図を寄せて線（と規制のタブなら番号の印）を見せる。 */
   const chooseTab = useCallback(
     (next: string) => {
       setTab(next);
-      if (next === REGULATION_TAB) setRevealFor(shownFor);
+      setRevealFor(shownFor);
     },
     [setTab, shownFor],
   );
