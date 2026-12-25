@@ -8,6 +8,7 @@
 """
 
 from collections.abc import Mapping
+from typing import Annotated
 
 from pydantic import Field, model_validator
 
@@ -22,6 +23,8 @@ class PublishedRouteProfile(StrictModel):
     """利用者へ配るひな形1つ（公開のものだけを配る）。"""
 
     name: str = Field(min_length=1)
+    #: 狭い所に出す短い名前（`None`なら`name`を出す）。
+    short_label: Annotated[str, Field(min_length=1)] | None = None
     description: str
     cost_preference: CostPreference
     #: 道の段の行の鍵→段。

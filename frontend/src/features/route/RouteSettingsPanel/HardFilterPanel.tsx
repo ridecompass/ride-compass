@@ -43,6 +43,8 @@ interface HardFilterPanelProps {
   /** 選んだ避け方（選んでいない行は無い）。 */
   roadAvoidance: RoadAvoidanceOverride;
   onRoadAvoidanceChange: (next: RoadAvoidanceOverride) => void;
+  /** 選んだプリセットの避け方。これと違う行を、変えた行として数える。 */
+  base: RoadAvoidanceOverride;
   /** 避け方を地図の道の色で表示するか。地図の無い所（管理画面のひな形の編集）では渡さず、切り替えを出さない。 */
   onMap?: OnMapToggle;
 }
@@ -52,14 +54,14 @@ export default function HardFilterPanel({
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
+  base,
   onMap,
 }: HardFilterPanelProps) {
   const t = useTranslations();
   const { levels } = avoidance;
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
   const sections = avoidanceSections(avoidance);
-  const customized = (row: AvoidanceRow) => row.selectable && levelOf(row) !== row.default;
-  const standard = !avoidance.rows.some(customized);
+  const standard = avoidance.rows.every((row) => levelOf(row) === row.default);
   return (
     <div className="flex flex-col gap-1">
       {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、見出しの行に地図に表示する切り替えと「標準に戻す」を置く。 */}
@@ -94,7 +96,7 @@ export default function HardFilterPanel({
       />
       <List>
         {sections.map(({ key, label, rows }) => {
-          const changed = rows.filter(customized).length;
+          const changed = rows.filter((row) => levelOf(row) !== avoidanceLevelOf(row, base)).length;
           return (
             <li key={key}>
               <Disclosure

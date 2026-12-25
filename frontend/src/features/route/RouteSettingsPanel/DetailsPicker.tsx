@@ -12,17 +12,9 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
-import { profileDifferenceCount, STANDARD_PROFILE_SETTINGS } from "@/features/route/routeProfiles";
+import { profileDifferenceCount, type ProfileSettings } from "@/features/route/routeProfiles";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
-import {
-  AXIS_OFF,
-  DISABLED_LABEL,
-  STANDARD_COST_FACTOR,
-  STANDARD_COST_PREFERENCE,
-  axisSettingOf,
-  countsCosts,
-  withAxisSetting,
-} from "@/lib/costPreference";
+import { AXIS_OFF, DISABLED_LABEL, axisSettingOf, countsCosts, withAxisSetting } from "@/lib/costPreference";
 import { cn } from "@/lib/cn";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 import type { MapTheme } from "@/lib/mapTheme";
@@ -45,21 +37,24 @@ interface DetailsValues {
   costPreference: CostPreference;
   avoidance: RoadAvoidanceView;
   roadAvoidance: RoadAvoidanceOverride;
+  /** 選んだプリセットの設定。これと違う項目を、変えた項目として見せる。 */
+  base: ProfileSettings;
 }
 
 /** 行の今の段。配られていない段（端末に残った消えた段）は、地図にも塗らないので既定の段として見せる。 */
-function shownLevelOf(row: AvoidanceRow, { avoidance, roadAvoidance }: Omit<DetailsValues, "costPreference">) {
+function shownLevelOf(row: AvoidanceRow, avoidance: RoadAvoidanceView, roadAvoidance: RoadAvoidanceOverride) {
   const level = avoidanceLevelOf(row, roadAvoidance);
   return avoidance.levels.some(({ key }) => key === level) ? level : row.default;
 }
 
-/** スマホの詳細設定のタブの列。標準から変えた項目のあるタブに点を付ける。 */
+/** スマホの詳細設定のタブの列。選んだプリセットから変えた項目のあるタブに点を付ける。 */
 export function DetailsTabs({
   tab,
   activeTabRef,
   costPreference,
   avoidance,
   roadAvoidance,
+  base,
 }: DetailsValues & {
   tab: DetailsTab;
   /** 開いているタブの要素（呼ぶ側がフォーカスを移す）。 */
@@ -71,17 +66,14 @@ export function DetailsTabs({
     {
       key: "burden",
       label: t("settingsTabs.weights"),
-      changed: profileDifferenceCount(
-        { ...STANDARD_PROFILE_SETTINGS, cost_preference: costPreference },
-        STANDARD_PROFILE_SETTINGS,
-        axisIds,
-        [],
-      ),
+      changed: profileDifferenceCount({ ...base, cost_preference: costPreference }, base, axisIds, []),
     },
     {
       key: "roads",
       label: MAP_OVERLAY_GROUP_LABELS.road,
-      changed: avoidance.rows.filter((row) => shownLevelOf(row, { avoidance, roadAvoidance }) !== row.default).length,
+      changed: avoidance.rows.filter(
+        (row) => shownLevelOf(row, avoidance, roadAvoidance) !== shownLevelOf(row, avoidance, base.road_avoidance),
+      ).length,
     },
   ];
   return (
@@ -97,7 +89,7 @@ export function DetailsTabs({
           {label}
           {changed > 0 && (
             <>
-              <Dot tone="warning" className="absolute top-0.5 right-0.5 size-1.5" aria-hidden="true" />
+              <Dot tone="changed" className="absolute top-0.5 right-0.5 size-1.5" aria-hidden="true" />
               <span className="sr-only">{t("hardFilter.changed", { count: String(changed) })}</span>
             </>
           )}
@@ -124,6 +116,7 @@ export default function DetailsPicker({
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
+  base,
   mapTheme,
 }: DetailsPickerProps) {
   return (
@@ -132,7 +125,7 @@ export default function DetailsPicker({
       <TabsContent forceMount value={"burden" satisfies DetailsTab} className="flex flex-col gap-2">
         <CostCatalogNotice />
         <BurdenStacks
-          burdens={useBurdens(costPreference, onCostPreferenceChange)}
+          burdens={useBurdens(costPreference, base.cost_preference, onCostPreferenceChange)}
           axesUnused={!countsCosts(costPreference)}
         />
       </TabsContent>
@@ -141,7 +134,8 @@ export default function DetailsPicker({
         <RoadTable
           avoidance={avoidance}
           mapTheme={mapTheme}
-          levelOf={(row) => shownLevelOf(row, { avoidance, roadAvoidance })}
+          levelOf={(row) => shownLevelOf(row, avoidance, roadAvoidance)}
+          baseLevelOf={(row) => shownLevelOf(row, avoidance, base.road_avoidance)}
           onLevelChange={(row, level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
         />
       </TabsContent>
@@ -165,7 +159,11 @@ interface Burden {
 }
 
 /** 負荷の総合と、費用の軸ごとの負荷（一覧が届くまで無い）。 */
-function useBurdens(costPreference: CostPreference, onChange: (next: CostPreference) => void): Burden[] {
+function useBurdens(
+  costPreference: CostPreference,
+  base: CostPreference,
+  onChange: (next: CostPreference) => void,
+): Burden[] {
   const t = useTranslations("route.settings");
   const catalog = useCostAxisCatalog();
   const total = catalog.lenses?.totalLens;
@@ -180,7 +178,7 @@ function useBurdens(costPreference: CostPreference, onChange: (next: CostPrefere
       levels: STRENGTH_SCALE,
       value: String(costPreference.strength),
       onChange: (key) => onChange({ ...costPreference, strength: Number(key) }),
-      changed: costPreference.strength !== STANDARD_COST_PREFERENCE.strength,
+      changed: costPreference.strength !== base.strength,
     },
     ...catalog.axes.map((axis) => {
       const setting = axisSettingOf(costPreference, axis.axisId);
@@ -194,7 +192,7 @@ function useBurdens(costPreference: CostPreference, onChange: (next: CostPrefere
         value: String(setting),
         onChange: (key: string) =>
           onChange(withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key))),
-        changed: setting !== STANDARD_COST_FACTOR,
+        changed: setting !== axisSettingOf(base, axis.axisId),
       };
     }),
   ];
@@ -268,7 +266,7 @@ function BurdenStacks({ burdens, axesUnused }: { burdens: readonly Burden[]; axe
                 <span className="block font-bold">{label}</span>
                 <GuideText text={description} />
               </InfoPopover>
-              {changed && <Dot tone="warning" placement="corner" className="-right-1.5 size-1.5" aria-hidden="true" />}
+              {changed && <Dot tone="changed" placement="corner" className="-right-1.5 size-1.5" aria-hidden="true" />}
             </span>
           </div>
         );
@@ -287,11 +285,14 @@ function RoadTable({
   avoidance,
   mapTheme,
   levelOf,
+  baseLevelOf,
   onLevelChange,
 }: {
   avoidance: RoadAvoidanceView;
   mapTheme: MapTheme;
   levelOf: (row: AvoidanceRow) => AvoidanceLevel;
+  /** 選んだプリセットでの避け方。 */
+  baseLevelOf: (row: AvoidanceRow) => AvoidanceLevel;
   onLevelChange: (row: AvoidanceRow, level: AvoidanceLevel) => void;
 }) {
   const levels = avoidance.levels.map(({ key, name, color }) => ({
@@ -322,6 +323,7 @@ function RoadTable({
                     row={row}
                     levels={levels}
                     level={levelOf(row)}
+                    changed={levelOf(row) !== baseLevelOf(row)}
                     onLevelChange={(level) => onLevelChange(row, level)}
                   />
                 ))}
@@ -339,12 +341,14 @@ function RoadChip({
   row,
   levels,
   level: levelKey,
+  changed,
   onLevelChange,
 }: {
   row: AvoidanceRow;
   /** 選べる避け方。`color`は地図に塗る色（色を持たない段は`null`）。 */
   levels: readonly { key: AvoidanceLevel; name: string; color: string | null }[];
   level: AvoidanceLevel;
+  changed: boolean;
   onLevelChange: (level: AvoidanceLevel) => void;
 }) {
   const t = useTranslations("route");
@@ -361,7 +365,6 @@ function RoadChip({
     [],
   );
   const level = levels.find(({ key }) => key === levelKey);
-  const changed = levelKey !== row.default;
   const name = t("detailsPicker.roadName", { name: row.label, level: level?.name ?? "" });
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -388,7 +391,7 @@ function RoadChip({
           }
         >
           {row.short_label ?? row.label}
-          {changed && <Dot tone="warning" placement="corner" className="size-2" aria-hidden="true" />}
+          {changed && <Dot tone="changed" placement="corner" className="size-2" aria-hidden="true" />}
         </Button>
       </PopoverTrigger>
       <PopoverContent scroll side="top" align="start" className="w-50 p-0" aria-label={row.label}>

@@ -72,7 +72,10 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
     setOpened(null);
   };
   const add = () => {
-    setDraft([...profiles, { name: newName(profiles), description: "", published: false, ...standard }]);
+    setDraft([
+      ...profiles,
+      { name: newName(profiles), short_label: null, description: "", published: false, ...standard },
+    ]);
     setOpened(profiles.length);
   };
 
@@ -132,6 +135,14 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
                 aria-label={t("routeProfiles.name")}
                 value={profile.name}
                 onChange={(event) => update(index, { name: event.target.value })}
+              />
+              {/* スマホの条件の帯に、点を添えても切れずに収まる字数。 */}
+              <Input
+                className="w-48 flex-none"
+                aria-label={t("routeProfiles.shortLabel")}
+                placeholder={t("routeProfiles.shortLabelPlaceholder")}
+                value={profile.short_label ?? ""}
+                onChange={(event) => update(index, { short_label: event.target.value || null })}
               />
               <label className="text-body flex items-center gap-1">
                 <Checkbox

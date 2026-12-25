@@ -34,6 +34,7 @@ function panelState() {
 
 const NIGHT: RouteProfile = {
   name: "夜",
+  short_label: null,
   description: "暗い道を避けます",
   published: true,
   cost_preference: { strength: 1.5, multipliers: {}, disabled_axes: [] },
@@ -50,7 +51,7 @@ async function openWith(profiles: RouteProfile[]) {
 }
 
 describe("AdminPage ひな形", () => {
-  it("足したひな形の名前・公開・負荷と道路の設定を直して保存すると、全体を1回で送り、未保存が消える", async () => {
+  it("足したひな形の名前・略した名前・公開・負荷と道路の設定を直して保存すると、全体を1回で送り、未保存が消える", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -71,6 +72,7 @@ describe("AdminPage ひな形", () => {
     const added = within(screen.getAllByRole("listitem")[1]);
     await user.clear(added.getByRole("textbox", { name: translate("admin.routeProfiles.name") }));
     await user.type(added.getByRole("textbox", { name: translate("admin.routeProfiles.name") }), "雨");
+    await user.type(added.getByRole("textbox", { name: translate("admin.routeProfiles.shortLabel") }), "雨天");
     await user.click(added.getByRole("checkbox", { name: translate("admin.routeProfiles.publish", { name: "雨" }) }));
     await user.click(
       within(
@@ -93,6 +95,7 @@ describe("AdminPage ひな形", () => {
           NIGHT,
           {
             name: "雨",
+            short_label: "雨天",
             description: "",
             published: true,
             cost_preference: { ...STANDARD_COST_PREFERENCE, disabled_axes: ["vibration"] },
