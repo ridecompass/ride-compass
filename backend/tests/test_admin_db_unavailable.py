@@ -1,4 +1,4 @@
-"""`api/failure_replies.py`——DB障害を、どの口でも503で返すこと（管理APIの口は全部を本物で叩く）。
+"""`api/failure_replies.py`——DB障害を、どの口でも503で返し、原因をWARNINGで残すこと（管理APIの口は全部を本物で叩く）。
 
 DBに繋がらない状態は、アプリのセッション工場の依存を、接続を断るDBへ向けた工場で上書きして作る（本番のDB停止と同じく、
 最初の問い合わせで`ConnectionRefusedError`が出る）。口ごとの依存・サービスは本物を通す。
@@ -8,14 +8,17 @@ DBに繋がらない状態は、アプリのセッション工場の依存を、
 - 認可 → `test_admin_route_authorization.py`
 """
 
+import logging
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.api.admin_paths import ADMIN_PATH_PREFIX
-from app.api.failure_replies import install_failure_replies
+from app.api.failure_replies import failure_reply, install_failure_replies
 from app.domain.tuning import TUNING_PARAMETERS
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure import database
@@ -58,7 +61,7 @@ def database_down(monkeypatch):
 @pytest.mark.usefixtures("restore_debug_mode")
 @pytest.mark.parametrize(("method", "path"), ROUTES)
 def test_a_database_failure_becomes_a_503_on_every_admin_route_that_reads_it(
-    database_down, admin_credentials, method, path
+    database_down, admin_credentials, method, path, caplog
 ):
     url, body, expected = ROUTE_CASES[(method, path)]
 
@@ -67,6 +70,30 @@ def test_a_database_failure_becomes_a_503_on_every_admin_route_that_reads_it(
     assert response.status_code == expected
     if expected == 503:
         assert "DBへのアクセスに失敗しました" in response.json()["detail"]
+        # 利用者への文に載せない原因（どの接続で何が起きたか）は、本番のログで追えるようにサーバーに残す。
+        logged = [r.getMessage() for r in caplog.records if r.name == "ridecompass.failure_replies"]
+        assert len(logged) == 1 and "127.0.0.1" in logged[0]
+
+
+class _DriverError(Exception):
+    sqlstate = "42P01"
+
+
+# 問い合わせを持つ失敗の文はSQLと引数（座標・OSMのid）を含み、常時出るログに載せられない。
+@pytest.mark.parametrize(("statement", "logged", "withheld"), [
+    ("SELECT * FROM road_nodes WHERE osm_id = :id", ["DBAPIError", "_DriverError", "42P01"],
+     ["road_nodes", "osm-node-123", "35.68", "relation missing"]),
+    (None, ["DBAPIError", "_DriverError", "42P01", "relation missing"], []),
+])
+def test_a_database_failure_logs_its_cause_but_not_the_query(caplog, statement, logged, withheld):
+    exc = DBAPIError(statement, {"id": "osm-node-123", "lat": 35.681236}, _DriverError("relation missing"))
+
+    assert failure_reply(exc) is not None
+
+    [record] = [r for r in caplog.records if r.name == "ridecompass.failure_replies"]
+    assert record.levelno == logging.WARNING
+    assert all(word in record.getMessage() for word in logged)
+    assert not any(word in record.getMessage() for word in withheld)
 
 
 def test_an_implementation_error_stays_an_unhandled_error():
