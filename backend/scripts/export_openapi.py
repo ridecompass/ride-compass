@@ -78,6 +78,10 @@ from app.domain.map_display import (
     ROUTE_ARROW_SPACING_PX,
     ROUTE_CASING_WIDTHS_PX,
     ROUTE_LINE_OPACITIES,
+    SLOPE_GAP_SEGMENTS,
+    SLOPE_GRADE_STEPS_PERCENT,
+    SLOPE_MIN_SECONDS,
+    SLOPE_SEGMENT_MIN_SECONDS,
     ROUTE_LINE_WIDTHS_PX,
     ROUTE_SPLICE_DASH,
     ROUTE_SPLICE_END_PX,
@@ -514,6 +518,13 @@ def main() -> None:
                 "arrowSpacingPx": ROUTE_ARROW_SPACING_PX,
                 "arrowHaloScale": ROUTE_ARROW_HALO_SCALE,
                 "arrowSizeByZoom": [list(pair) for pair in ROUTE_ARROW_SIZE_BY_ZOOM],
+            },
+            # 坂とみなす区切り（区間の小窓の勾配の段と、道のりのグラフが塗る坂の登坂の秒）。
+            "slope": {
+                "gradeStepsPercent": list(SLOPE_GRADE_STEPS_PERCENT),
+                "segmentMinSeconds": SLOPE_SEGMENT_MIN_SECONDS,
+                "gapSegments": SLOPE_GAP_SEGMENTS,
+                "minSeconds": SLOPE_MIN_SECONDS,
             },
         },
     )

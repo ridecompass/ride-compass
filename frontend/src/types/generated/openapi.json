@@ -7219,6 +7219,17 @@
             },
             "type": "array",
             "title": "Stops"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
           }
         },
         "additionalProperties": false,
@@ -7241,7 +7252,8 @@
           "lens_seconds_per_km",
           "avoidance_stretches",
           "regulation_margin",
-          "stops"
+          "stops",
+          "elevation_gain_m"
         ],
         "title": "RouteSegmentDetail"
       },

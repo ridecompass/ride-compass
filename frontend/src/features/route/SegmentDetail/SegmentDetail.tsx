@@ -23,6 +23,7 @@ import type { MapTheme } from "@/lib/mapTheme";
 import { POPUP_ROWS_MAX, regulationRows } from "@/lib/regulationRows";
 import { costAxisColor, pendingCatalogLabel } from "@/lib/routePenalty";
 import { formatJstHourMinute } from "@/lib/time";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import { vocabulary } from "@/types/generated/vocabulary";
 import type { RouteSegmentDetail, SectionFacts } from "@/types/route";
 import { segmentRoadRows, type SegmentRoadRow } from "./segmentSummary";
@@ -67,7 +68,7 @@ const TABS = ["elevation", "burden", "road", REGULATION_TAB] as const;
 const FACT_TABS = ["elevation", "road", REGULATION_TAB] as const;
 type SegmentTab = (typeof TABS)[number];
 /** 絵で塗る坂の段の下限（勾配の絶対値、%）。急な段ほど濃く塗る。 */
-const SLOPE_STEPS = [3, 6] as const;
+const SLOPE_STEPS = mapDisplay.slope.gradeStepsPercent;
 const slopeLevel = (grade: number) => lensLevel(SLOPE_STEPS, Math.abs(grade));
 /** 区間の周りの様子を上の帯の語で示すのは、その区分が区間のこの割合以上を占めるときだけ。 */
 const SURROUNDINGS_SHARE = 0.3;

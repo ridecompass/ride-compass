@@ -9,15 +9,9 @@ import { describe, expect, it } from "vitest";
 import { routeStretches } from "@/lib/routeDistance";
 import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
 
-import {
-  SLOPE_MIN_SECONDS,
-  SLOPE_SEGMENT_MIN_SECONDS,
-  burdenChips,
-  climbSlopes,
-  lensLevel,
-  levelShade,
-  splitChipRow,
-} from "./burdenProfile";
+import { mapDisplay } from "@/types/generated/mapDisplay";
+
+import { burdenChips, climbSlopes, lensLevel, levelShade, splitChipRow } from "./burdenProfile";
 
 describe("burdenChips", () => {
   it("軸を大きい順に並べ、1分以上の軸だけを最初に出す", () => {
@@ -78,14 +72,16 @@ describe("splitChipRow", () => {
 });
 
 describe("climbSlopes", () => {
-  /** 1kmずつの区間（登坂の秒の並び）。 */
-  const columns = (seconds: number[]) =>
-    routeStretches(seconds.map((ascent) => makeRouteSegment({ distance_km: 1, ...penaltyFields({ ascent }, 1) })));
-  /** 0kmから1kmごとに`gain`mずつ上がる標高の線。 */
-  const run = (count: number, gain: number) =>
-    Array.from({ length: count + 1 }, (_, index) => ({ km: index, value: index * gain }));
-  const BELOW = SLOPE_SEGMENT_MIN_SECONDS - 1;
-  const HALF = SLOPE_MIN_SECONDS / 2;
+  const { segmentMinSeconds, minSeconds } = mapDisplay.slope;
+  /** 1kmずつの区間（登坂の秒の並びと、区間の登り`gains`m）。 */
+  const columns = (seconds: number[], gains: (number | null)[] = seconds.map(() => null)) =>
+    routeStretches(
+      seconds.map((ascent, index) =>
+        makeRouteSegment({ distance_km: 1, elevation_gain_m: gains[index], ...penaltyFields({ ascent }, 1) }),
+      ),
+    );
+  const BELOW = segmentMinSeconds - 1;
+  const HALF = minSeconds / 2;
 
   it.each([
     {
@@ -98,21 +94,28 @@ describe("climbSlopes", () => {
       seconds: [HALF, BELOW, BELOW, HALF],
       slopes: [],
     },
-    { why: "合計が坂の下限ちょうどなら塗る", seconds: [HALF, HALF], slopes: [[0, 2, SLOPE_MIN_SECONDS]] },
+    { why: "合計が坂の下限ちょうどなら塗る", seconds: [HALF, HALF], slopes: [[0, 2, minSeconds]] },
     {
       why: "下限に届かない区間だけでは、合計が坂の下限を超えても坂にしない",
       seconds: [BELOW, BELOW, BELOW, BELOW],
       slopes: [],
     },
   ])("$why", ({ seconds, slopes }) => {
-    const found = climbSlopes(columns(seconds), "ascent", []);
+    const found = climbSlopes(columns(seconds), "ascent");
     expect(found.map(({ startKm, endKm, seconds: sum }) => [startKm, endKm, sum])).toEqual(slopes);
   });
 
-  it("上る高さは坂の範囲の標高の線の上りの和で、範囲に標高の点が無ければnull", () => {
-    const stretch = columns([SLOPE_MIN_SECONDS, 0, 0]);
-    expect(climbSlopes(stretch, "ascent", [run(3, 10)])[0].gainM).toBe(10);
-    expect(climbSlopes(stretch, "ascent", [])[0].gainM).toBeNull();
+  it.each([
+    {
+      why: "上る高さは坂に入る区間の登りの和で、値の無い区間は足さない（坂がルート全体なら、backend が獲得標高とする全区間の和）",
+      gains: [12.3, null, 4.5],
+      gainM: 16.8,
+    },
+    { why: "坂に入るどの区間にも登りが無ければnull", gains: [null, null, null], gainM: null },
+  ])("$why", ({ gains, gainM }) => {
+    const [slope] = climbSlopes(columns([HALF, BELOW, HALF], gains), "ascent");
+    if (gainM === null) expect(slope.gainM).toBeNull();
+    else expect(slope.gainM).toBeCloseTo(gainM);
   });
 });
 

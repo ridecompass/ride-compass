@@ -594,6 +594,15 @@ ROUTE_LINE_OPACITIES: dict[str, float] = {
     "travelled": 0.35,
 }
 
+#: 区間の小窓が標高の形の中に塗る坂の段の下限（勾配の絶対値、%。昇順）。急な段ほど濃く塗る。
+SLOPE_GRADE_STEPS_PERCENT: tuple[float, ...] = (3, 6)
+#: 道のりのグラフが標高の図に塗る坂: 登坂の軸の秒がこれ以上の区間（ビン）を坂に数える。
+SLOPE_SEGMENT_MIN_SECONDS = 20
+#: 坂の途中で、坂に数えない区間をいくつまで挟んでつなぐか。
+SLOPE_GAP_SEGMENTS = 1
+#: つないだ区間の登坂の秒の合計がこれ以上なら坂として塗る。
+SLOPE_MIN_SECONDS = 60
+
 #: 破線の刻み。実線との違いが読める最小の組み合わせ。
 ROUTE_SPLICE_DASH: tuple[float, ...] = (2, 1.5)
 

@@ -250,6 +250,9 @@ class RouteSegmentDetail(SectionFacts):
     regulation_margin: bool
     # 区間にある止まる所（信号・右左折等）の数を、多い順に（0の種類は無い）。区間の境目の所は、先に通る区間だけが持つ。
     stops: list[StopCount]
+    # 区間の中で走る向きに上る高さ（m）。道ごとの獲得標高（標高データの読み違いの間を外したもの）の和で、ルートの
+    # `elevation_gain_m`はこの和。値のある道が無ければNone。
+    elevation_gain_m: float | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -292,6 +295,8 @@ class EdgeSegment(EdgeFacts):
     regulation_margin: bool
     # 止まる所の種類の名前 → この道の数（`StopCount`）。
     stops: dict[str, int]
+    # 走る向きの獲得標高（m）。値が無ければNone。
+    elevation_gain_m: float | None
 
 
 #: 候補の種類。周回（出発地へ戻る経路。経由地の有無を問わない）・目的地（目的地で終わる経路。経由地の有無を問わない）・
@@ -600,6 +605,7 @@ BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
     "avoidance_stretches": _merge_avoidance_stretches,
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
     "stops": _merge_stops,
+    "elevation_gain_m": lambda segments: elevation_gain(segment.elevation_gain_m for segment in segments),
     # 区間は道の分で、曲がる所の罰を持たない。
     "penalty": lambda segments: merge_penalty_breakdowns(segments, 0.0),
     "lens_seconds_per_km": lambda segments: lens_seconds_per_km(
@@ -787,8 +793,8 @@ def concat_edge_geometries(edges: list[LeanEdge]) -> tuple[dict, list[int], list
     return {"type": "LineString", "coordinates": coordinates}, offsets, distances, grades
 
 
-def elevation_gain(gains: np.ndarray) -> float | None:
-    """区間ごとの登り（m、NaNは標高が無い）の和（`ELEVATION_M_DECIMALS`の桁）。値が1つも無ければNone（0mと「標高が取れなかった」
+def elevation_gain(gains: Iterable[float | None]) -> float | None:
+    """区間ごとの登り（m、Noneは標高が無い）の和（`ELEVATION_M_DECIMALS`の桁）。値が1つも無ければNone（0mと「標高が取れなかった」
     を分ける）。"""
-    known = gains[~np.isnan(gains)]
-    return round(float(known.sum()), ELEVATION_M_DECIMALS) if len(known) else None
+    known = [gain for gain in gains if gain is not None]
+    return round(sum(known), ELEVATION_M_DECIMALS) if known else None
