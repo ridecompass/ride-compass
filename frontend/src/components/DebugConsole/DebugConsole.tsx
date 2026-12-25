@@ -8,7 +8,7 @@ import { CopyIcon } from "@/components/ui/icons/lucideIcons";
 import { clearDebugLog, type DebugLogEntry, type DebugLogLevel } from "@/lib/debugLog";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { Button } from "@/components/ui/Button/Button";
-import { Callout, calloutVariants } from "@/components/ui/Callout/Callout";
+import { Callout, NOTICE_FACE } from "@/components/ui/Callout/Callout";
 import { Select } from "@/components/ui/Input/Input";
 import { LogLine } from "@/components/ui/LogLine/LogLine";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -103,10 +103,7 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
       )}
       <div
         ref={listRef}
-        className={cn(
-          calloutVariants({ tone: "info" }),
-          "min-h-0 flex-1 overflow-y-auto rounded-none rounded-b-md px-2 py-1 wrap-anywhere",
-        )}
+        className={cn(NOTICE_FACE, "min-h-0 flex-1 overflow-y-auto rounded-b-md px-2 py-1 wrap-anywhere")}
       >
         {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}
         {entries.length > 0 && visibleEntries.length === 0 && (
