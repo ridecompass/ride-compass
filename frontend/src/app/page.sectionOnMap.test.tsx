@@ -43,6 +43,9 @@ const EASTWARD = route("eastward", {
   distance_km: 2,
 });
 
+// 区間2つが入る範囲。
+const ROUTE_VIEW = { west: 139.69, south: 35.69, east: 139.73, north: 35.71 };
+
 const showOnMap = () => screen.getByRole("button", { name: translate("route.segment.showOnMap") });
 
 describe("選んだ区間へ地図を移動", () => {
@@ -51,11 +54,15 @@ describe("選んだ区間へ地図を移動", () => {
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
+    act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
     const fitsBefore = mapOnScreen().fits().length;
 
+    // 区間は地図に見えている所で押し、小窓を置き終えて（次の描画の前）から地図を遠くへ動かす。
     const [, second] = mapOnScreen().sourceFeatures("route-segments");
     clickSegment(second, HERE);
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+    act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     await user.click(showOnMap());
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1);
     expect(mapOnScreen().fits().at(-1)).toEqual({
@@ -90,7 +97,7 @@ describe("選んだ区間へ地図を移動", () => {
     jobs.respond([EASTWARD], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    act(() => mapOnScreen().moveTo({ west: 139.69, south: 35.69, east: 139.73, north: 35.71 }, 14));
+    act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
 
     const [, second] = mapOnScreen().sourceFeatures("route-segments");
     clickSegment(second, HERE);
