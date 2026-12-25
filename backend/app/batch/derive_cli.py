@@ -77,7 +77,6 @@ from app.infrastructure.tuning_overrides import load_tuning_values
 from app.infrastructure import (
     derived_data_meta, derived_database_export, region_tile_cache, road_network_assembly, road_network_store)
 from app.domain.road_classes import RoadClassDefinitions
-from app.domain.stop_place import CONTACT_MERGE_GROUPS
 from app.domain.tuning import (
     DIVIDED_BEARING_TOLERANCE_ID,
     DIVIDED_GEOMETRIC_GAP_ID,
@@ -85,7 +84,7 @@ from app.domain.tuning import (
     LANDCOVER_MIN_VALID_PIXELS_ID,
     PLACE_CHAIN_MERGE_ID,
     PLACE_HERITAGE_MERGE_ID,
-    place_contact_merge_id,
+    PLACE_SCENIC_CONTACT_MERGE_ID,
     ELEVATION_PROFILE_STEP_ID,
     ELEVATION_PROFILE_TOLERANCE_ID,
     LANDCOVER_RING_INNER_ID,
@@ -166,7 +165,7 @@ STAGES: tuple[DeriveStage, ...] = (
                 frozenset({Source.OVERTURE_PLACE, Source.BUNKA_HERITAGE, Source.ESTAT_SMALL_AREA}), (),
                 ("places",),
                 {"chain_merge_radius_m": PLACE_CHAIN_MERGE_ID, "heritage_merge_radius_m": PLACE_HERITAGE_MERGE_ID,
-                 **{f"contact_merge_radius_m_{group}": place_contact_merge_id(group) for group in CONTACT_MERGE_GROUPS}}),
+                 "scenic_contact_merge_radius_m": PLACE_SCENIC_CONTACT_MERGE_ID}),
 )
 
 
