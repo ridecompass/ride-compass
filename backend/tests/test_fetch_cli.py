@@ -1,7 +1,7 @@
 """`batch/fetch_cli.py`——取得の入口。
 
 入口は`fetch_sources`と`main`。見るのは、アダプタの登録に取得を足したソースを入口が書き換えなしに宣言の並び順で取り、
-取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、配布元に接続を切られたファイルを取り直すことと、取れなければ落ちずに失敗の終了コードを返すこと。
+取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、上流が1つも出さなかった取得を失敗にしないことと、配布元に接続を切られたファイルを取り直すことと、取れなければ落ちずに失敗の終了コードを返すこと。
 取り直しは本物のアダプタ（警察庁の本票CSV）で、配布元の応答（`respx_mock`）と置き場だけを差し替えて見る。
 
 ここで見ないもの:
@@ -20,7 +20,7 @@ import httpx
 import pytest
 import yaml
 
-from app.batch.common import FETCH_ATTEMPTS, FETCH_RECORD_NAME, FetchError
+from app.batch.common import FETCH_ATTEMPTS, FETCH_RECORD_NAME, FetchError, NothingServed
 from app.batch.fetch_cli import fetch_sources, main
 from app.batch.ingest import ADAPTERS, AdapterInputs, Fetcher, RegisteredAdapter, SourceRecord
 from app.batch.source_adapters import npa_honhyo
@@ -181,3 +181,31 @@ def test_fails_without_raising_when_a_fetch_fails(tmp_path: Path, monkeypatch, f
     monkeypatch.setattr(sys, "argv", ["fetch_cli", "--all", "--profile", str(path)])
 
     assert main() == 1
+
+
+def test_a_fetch_the_upstream_serves_nothing_for_keeps_the_previous_files_and_the_run_goes_on(tmp_path: Path, monkeypatch):
+    """配信が予告なく終わった取得は、置き場の前のものを消さず、ほかの取得へ進み、成功の終了コードで終える（取り直しの後ろの
+    取込・作り直しの段が、前のもので毎週走り続ける）。"""
+    ended, served = tmp_path / "ended", tmp_path / "served"
+    ended.mkdir()
+    (ended / "previous").write_text("previous")
+
+    def end(spec: SourceSpec, profile: SourceProfile) -> None:
+        raise NothingServed("given end")
+
+    def serve(spec: SourceSpec, profile: SourceProfile) -> None:
+        served.mkdir()
+        (served / "latest").write_text("latest")
+
+    _register(monkeypatch, "given_ended", Fetcher(end, lambda: (ended,)))
+    _register(monkeypatch, "given_served", Fetcher(serve, lambda: (served,)))
+    path = tmp_path / "profile.yaml"
+    path.write_text(yaml.safe_dump({
+        "target": {"bbox": [35.0, 139.0, 36.0, 140.0]},
+        "sources": [{"name": "ended", "adapter": "given_ended"}, {"name": "served", "adapter": "given_served"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["fetch_cli", "--all", "--profile", str(path)])
+
+    assert main() == 0
+    assert [p.name for p in ended.iterdir()] == ["previous"]
+    assert [p.name for p in served.iterdir()] == ["latest"]

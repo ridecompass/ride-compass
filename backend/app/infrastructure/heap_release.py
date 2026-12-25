@@ -2,7 +2,8 @@
 
 glibc の割り当ては、`free` した領域をプロセスに抱えたまま OS へ返さないことがあり、抱えた分もコンテナの
 退避できないメモリ（anon）に数えられる。`malloc_trim(0)` は全アリーナの、ページ単位で丸ごと空いた領域を返す
-（glibc 2.8 以降の `malloc_trim(3)`）。glibc の無い環境（開発機の Windows・macOS）では何もしない。
+（glibc 2.8 以降の `malloc_trim(3)`）。大きな割り当ては `mallopt(3)` の境目でヒープの外に置かせ、捨てたときに返させる。
+glibc の無い環境（開発機の Windows・macOS）では何もしない。
 """
 
 import ctypes
@@ -15,23 +16,23 @@ from app.domain.stopwatch import elapsed_ms, start_timer
 logger = logging.getLogger("ridecompass.heap")
 
 
-def _load_malloc_trim() -> Callable[[int], int] | None:
+def _libc_function(name: str, *argtypes: type) -> Callable[..., int] | None:
+    """glibc の関数`name`。glibc でない libc（musl 等）は名前を持たないことがある。"""
     if not sys.platform.startswith("linux"):
         return None
     try:
-        libc = ctypes.CDLL(None)
+        function = getattr(ctypes.CDLL(None), name, None)
     except OSError:
         return None
-    # glibc でない libc（musl 等）は名前を持たないことがある
-    trim = getattr(libc, "malloc_trim", None)
-    if trim is None:
+    if function is None:
         return None
-    trim.argtypes = [ctypes.c_size_t]
-    trim.restype = ctypes.c_int
-    return trim
+    function.argtypes = list(argtypes)
+    function.restype = ctypes.c_int
+    return function
 
 
-_malloc_trim = _load_malloc_trim()
+_malloc_trim = _libc_function("malloc_trim", ctypes.c_size_t)
+_mallopt = _libc_function("mallopt", ctypes.c_int, ctypes.c_int)
 
 
 def release_freed_heap() -> None:
@@ -41,3 +42,10 @@ def release_freed_heap() -> None:
     started = start_timer()
     released = _malloc_trim(0)
     logger.info("malloc_trim released=%d ms=%d", released, elapsed_ms(started))
+
+
+def return_large_buffers_at_once() -> None:
+    """このプロセスの以後の、境目より大きい割り当てをヒープの外に置かせ、捨てたらすぐOSへ返させる。glibcは既定では、大きな割り当てを
+    捨てるたびに境目を引き上げるので、数十MBの一時の配列がヒープに溜まって返されない。境目を明示して置くと、引き上げが止まる。"""
+    if _mallopt is not None:
+        _mallopt(-3, 128 * 1024)  # M_MMAP_THRESHOLDを、glibcの既定の初めの値に置く

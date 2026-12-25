@@ -18,7 +18,8 @@ from app.domain.leg_costs import LegValues
 from app.domain.geo import compass_label
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
-from app.domain.road_network import elevation_attribute, regulation_notes_along
+from app.domain.road_network import elevation_attribute
+from app.domain.road_regulation_notes import regulation_notes_along
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
     COST_SECONDS_DECIMALS,

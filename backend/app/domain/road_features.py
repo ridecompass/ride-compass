@@ -20,6 +20,7 @@ import numpy as np
 import shapely
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn
+from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY, drawn_rows
 from app.domain.feature_materials import FeatureMaterials
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
 from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, HIGHWAY, ONEWAY
@@ -29,33 +30,17 @@ from app.domain.road_classes import (
     RoadClassDefinitions,
     class_columns,
     layer_columns,
-    selected_rows,
 )
-from app.domain.region import ROAD_SURFACE_ALL_WAYS_MIN_ZOOM, ROAD_SURFACE_TILE_HIGHWAYS, draws_dense_points
+from app.domain.region import draws_dense_points
 from app.domain.road_network import (
-    MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_facts, edge_key, edge_row_of, elevation_attribute, key_row_ranges,
-    key_rows, lean_edge_at, regulation_notes_along,
+    MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_key, key_row_ranges,
 )
-from app.domain.route import (
-    SectionFacts, concat_edge_geometries, facts_of_edges, merge_section_facts,
-)
-from app.domain.route_road_classes import SegmentClassReader
-from app.domain.strict_model import StrictModel
 from app.domain.road_network_build import along_way, blocked_one_way
 from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at, regulation_variant
 from app.domain.turn_signs import turn_sign_features
 from app.domain.traffic_regulation import REGULATION_VOCABS, RegulationKind
-
-
-#: 路面タイルが、一方通行の道に生成が辿れる向きを載せるプロパティと、その値（形の始点から終点の向きだけか、逆向きだけか）。
-#: 地図の線の層のid（英小文字・数字・`_`）と重ならないよう`-`を含める。
-ONE_WAY_PROPERTY = "one-way"
-ONE_WAY_ALONG = "along"
-ONE_WAY_AGAINST = "against"
-#: 路面タイルが、道の種別（OSMの`highway`の値。材料`highway`）を載せるプロパティ。地図はこれで背景の地図が描く道の幅を引く。
-HIGHWAY_PROPERTY = "osm-highway"
 
 
 #: フィーチャーの鍵（同じ道の続いた区間）の形。区間の鍵（`domain/graph.py: edge_id_of`）と違い向きを持たない——タイルの線は区間を
@@ -125,36 +110,10 @@ def edge_features(network: RoadNetwork, rows: np.ndarray) -> MapFeatures:
                      np.arange(len(rows), dtype=np.int64))
 
 
-def drawn_rows(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions) -> np.ndarray:
-    """区間の行`rows`のうち、ズーム`z`の路面タイルが描く行。`ROAD_SURFACE_TILE_HIGHWAYS`に載るズームはそこに書いた道の種別
-    （材料`highway`）の行だけ、`ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いたズームは引いた地図で描かない区分（区分の全体
-    `definitions`の`detail_classes`）に当たる行を除く。"""
-    if (drawn := ROAD_SURFACE_TILE_HIGHWAYS.get(z)) is not None:
-        column = network.categorical_ids.index(HIGHWAY)
-        picked = np.isin(np.asarray(network.categorical_vocab[column], dtype=object), drawn)
-        rows = rows[picked[np.asarray(network.categorical_codes[rows, column], dtype=np.int64)]]
-    if z >= ROAD_SURFACE_ALL_WAYS_MIN_ZOOM or not definitions.detail_classes:
-        return rows
-    # 道路網に無い材料は値の無い列で読む。
-    facts = ColumnsOrEmpty(edge_facts(network, rows), len(rows), definitions)
-    return rows[~selected_rows(definitions, definitions.detail_classes, facts, len(rows))]
-
-
-def undrawn_edges(network: RoadNetwork, z: int, way_ids: np.ndarray, segments: np.ndarray,
-                  definitions: RoadClassDefinitions) -> np.ndarray:
-    """区間`(道, 区間番号)`ごとの、道路網にあってズーム`z`の路面タイルが描かない（`drawn_rows`が除く）か。道路網に無い区間は偽。"""
-    positions, rows = key_rows(network, edge_key(way_ids, segments))
-    drawn = np.isin(rows, drawn_rows(network, z, rows, definitions))
-    undrawn = np.zeros(len(way_ids), dtype=bool)
-    undrawn[positions] = True
-    undrawn[positions[drawn]] = False
-    return undrawn
-
-
 def drawn_regulation_variant(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions, at: datetime, *,
                              turn_signs: bool) -> str:
     """区間の行`rows`（タイルに掛かる区間）の、ズーム`z`のタイルの時刻`at`の規制の効き方の印（`domain/timed_regulations.py:
-    regulation_variant`）。印はそのズームで描く区間（`drawn_rows`。タイルがつなぐ区間と同じ）の規制と、`turn_signs`（タイルが
+    regulation_variant`）。印はそのズームで描く区間（`domain/drawn_roads.py: drawn_rows`。タイルがつなぐ区間と同じ）の規制と、`turn_signs`（タイルが
     曲がる所の禁止の標識を載せる）ならその中の曲がる所の規制から作る（描かない細い道の規制や、描かない標識で持ちを分けない）。"""
     return regulation_variant(network, drawn_rows(network, z, rows, definitions), at, turns=turn_signs and draws_dense_points(z))
 
@@ -171,7 +130,7 @@ def _range_edges(network: RoadNetwork, ways: np.ndarray, first_segments: np.ndar
 
 def map_edges(network: RoadNetwork, z: int, rows: np.ndarray, definitions: RoadClassDefinitions, *,
               whole_ways: bool) -> tuple[MapFeatures, np.ndarray]:
-    """区間の行`rows`（どちらの向きの行でもよい。昇順）のうちズーム`z`で描く行（`drawn_rows`）の区間ごとのフィーチャー（同じ道の
+    """区間の行`rows`（どちらの向きの行でもよい。昇順）のうちズーム`z`で描く行（`domain/drawn_roads.py: drawn_rows`）の区間ごとのフィーチャー（同じ道の
     区間は続いて区間の順）と、区間ごとに`rows`の区間か。`whole_ways`ならその区間の道の全区間を選ぶ——つないだフィーチャー
     （`map_features`）の鍵と形が、どの範囲から選んでも同じになる。偽なら`rows`の区間だけで、範囲の端でフィーチャーが切れる。"""
     rows = drawn_rows(network, z, np.asarray(rows, dtype=np.int64), definitions)
@@ -382,8 +341,8 @@ def road_layer_columns(network: RoadNetwork, edges: MapFeatures, definitions: Ro
                        materials: FeatureMaterials, travel: TravelRows) -> dict[str, CategoricalColumn]:
     """区間ごとのフィーチャー`edges`（材料`materials`は`feature_materials`、辿れる行`travel`は`travel_rows`の時刻`at`のもの）の、
     地図の線の層のid（`domain/road_classes.py: layer_columns`）と当たる0次ハードフィルタの名前（`domain/hard_filters.py:
-    HARD_FILTER_PROPERTY`）と生成が辿れる向き（`ONE_WAY_PROPERTY`）と
-    道の種別（`HIGHWAY_PROPERTY`）→区間ごとの値の列。時刻`at`を渡すと、規制の当たる区間の区分と0次ハードフィルタと辿れる向きは
+    HARD_FILTER_PROPERTY`）と生成が辿れる向き（`domain/drawn_roads.py: ONE_WAY_PROPERTY`）と
+    道の種別（`domain/drawn_roads.py: HIGHWAY_PROPERTY`）→区間ごとの値の列。時刻`at`を渡すと、規制の当たる区間の区分と0次ハードフィルタと辿れる向きは
     その時刻に効く規制で決める（渡さなければ、時刻で変わらない規制だけが効く）。区分は一方通行の材料の一日中の値で決め、時刻の値は
     辿れる向きにだけ使う。物理で辿れる向きを全部塞がれた区間は、塞ぐ向きの通行禁止を0次ハードフィルタの名前に
     載せる。"""
@@ -434,50 +393,3 @@ def road_surface_tile(network: RoadNetwork, z: int, rows: np.ndarray, definition
     sign_keys, sign_shapes, sign_values = turn_sign_features(network, z, drawn_rows(network, z, rows, definitions), at)
     return ((*features.keys, *sign_keys), shapely.to_wkb(feature_lines(network, features)).tolist() + sign_shapes,
             {**layer_values, **sign_values})
-
-
-class RoadInspection(StrictModel):
-    """道の窓（地図の道を押すと出る）。押した道の一次属性（OSMのタグ）と、押したフィーチャーの道の事実（区間が道路網に無ければ
-    None）。"""
-
-    highway: str
-    tags: dict[str, str]
-    section: SectionFacts | None
-
-
-def feature_rows(network: RoadNetwork, key: str) -> list[int] | None:
-    """鍵`key`（`feature_key_of`）の区間の行を、道を走れる向きに並べたもの。両向きに走れれば道の向き（OSMの点の順）、一方通行の
-    逆向きにしか走れなければ逆向きの行を道の逆の順に。鍵の形が違うか、範囲の区間が配列に無いか、両方の向きが混ざればNone。
-    鍵は区間の番号の上限まで範囲を書けるので、無い区間に当たったらその向きを読むのをやめる（引く数を道の区間の数で抑える）。"""
-    parsed = parse_feature_key(key)
-    if parsed is None:
-        return None
-    way, first, last = parsed
-    segments = range(first, last + 1)
-    for forward, order in ((True, segments), (False, reversed(segments))):
-        rows: list[int] = []
-        for segment in order:
-            row = edge_row_of(network, way, segment, forward)
-            if row is None:
-                break
-            rows.append(row)
-        else:
-            return rows
-    return None
-
-
-def feature_section(network: RoadNetwork, rows: list[int], classes: SegmentClassReader) -> SectionFacts:
-    """区間の行`rows`（`feature_rows`）をつないだ道の事実。ルートの区間と同じ部品（`domain/route.py: facts_of_edges`・
-    `merge_section_facts`）で作る。道の区分は、区間の行を昇順に切り出した`classes`から、時刻で変わる規制を見込まずに読む。
-    台帳の写しの規制は、区間に当たったものを向きによらず全部出す。
-    走る向きが決まらないので、続く坂は大きさだけにする。"""
-    edges = [lean_edge_at(network, row) for row in rows]
-    geometry, offsets, distances, grades = concat_edge_geometries(edges)
-    position = {row: index for index, row in enumerate(classes.road.rows.tolist())}
-    elevations = [elevation_attribute(network, row, edge.edge_id) for row, edge in zip(rows, edges, strict=True)]
-    facts = merge_section_facts(facts_of_edges(
-        edges, (geometry["coordinates"], distances, offsets, grades), elevations,
-        [classes.values_at(position[row], None) for row in rows], regulation_notes_along(network, rows, directed=False),
-    ))
-    steepest = facts.sustained_gradient_percent
-    return facts.model_copy(update={"sustained_gradient_percent": None if steepest is None else abs(steepest)})

@@ -139,7 +139,7 @@ class RoadClassDefinitions(StrictModel):
     attached_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     #: 分け方 → 引いた地図で描かない区分の鍵。どれかの分け方で当たる道（路地・札の無い遊歩道・階段等の細い道）は、
     #: `domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いた地図の道の線・レンズ・押した道の小窓に出さない
-    #: （`domain/road_features.py: drawn_rows`）。ルートの生成は読まない。空の分け方は表の行にならず読み戻せないので、型が断る。
+    #: （`domain/drawn_roads.py: drawn_rows`）。ルートの生成は読まない。空の分け方は表の行にならず読み戻せないので、型が断る。
     detail_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     #: 分け方 → 区間の小窓で言わない区分の鍵。言わなくても利用者が前提にしている区分（舗装した路面等）で、出しても区間の様子を
     #: 何も伝えない。画面の設定の区分の項（`domain/road_class_catalog.py: RoadClassView.assumed`）で配るだけで、振り分けにも

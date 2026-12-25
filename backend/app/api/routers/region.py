@@ -20,7 +20,7 @@ from app.api.routers._tile_http import (
 )
 from app.api.cost_preference_request import CostPreferenceRequest, cost_preference_query
 from app.config import settings
-from app.domain.road_features import RoadInspection
+from app.domain.road_inspection import RoadInspection
 from app.domain.route_request import ASSUMED_SPEED_KMH, AssumedSpeedKmh
 from app.domain.landcover import LandcoverTileZoom
 from app.domain.geo import Latitude, Longitude
