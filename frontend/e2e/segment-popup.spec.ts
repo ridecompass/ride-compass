@@ -366,8 +366,11 @@ test("モバイル: 区間の小窓の中身を流しても、上の帯が見え
                 `${Math.round(x)},${Math.round(y)} ${below.tagName} "${below.textContent?.trim().slice(0, 20)}"`,
               );
           }
+        // 流す前は器の余白の内側が帯の場所で、流したあとは器の上端（余白の分も中身をのぞかせない）。
+        const top = scroller.getBoundingClientRect().top;
+        const inset = Math.max(0, parseFloat(getComputedStyle(scroller).paddingTop) - scroller.scrollTop);
         return {
-          bandAtTop: Math.abs(band.getBoundingClientRect().top - scroller.getBoundingClientRect().top) <= 1,
+          bandAtTop: Math.abs(band.getBoundingClientRect().top - (top + inset)) < 0.5,
           uncovered,
         };
       },

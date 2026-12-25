@@ -50,7 +50,8 @@ export function PopupMarkNumber({ number }: { number: number }) {
 
 /**
  * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端に器の共通の操作を置き、
- * 小窓の器の右上に重なる×（28px四方）の幅だけ空ける。中身を流しても器の上端に留まり、流れた中身の上に重なって隠す。
+ * 小窓の器の右上に重なる×（28px四方）の幅だけ空ける。中身を流しても器の上端に留まり、流れた中身の上に重なって隠す（留まる位置は
+ * 流れる器の余白の内側になるので、器の余白（1px）の分だけ上へずらし、そこに流れた中身をのぞかせない）。
  */
 export function PopupHeader({ label, children }: { label: string; children: ReactNode }) {
   const action = useContext(PopupHeaderAction);
@@ -59,7 +60,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       role="group"
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
-      className="text-body sticky top-0 z-1 flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 bg-surface pr-7 tabular-nums select-none"
+      className="text-body sticky -top-px z-1 flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 bg-surface pr-7 tabular-nums select-none"
     >
       {children}
       {action !== null && <span className="ml-auto flex flex-none">{action}</span>}
