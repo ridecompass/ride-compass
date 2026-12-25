@@ -36,20 +36,23 @@ _STARTING_OUTSIDE = [1, 1, 0, 0]
 @pytest.mark.parametrize(("start_kind", "starting_halves", "expected"), [
     (None, _STARTING_OUTSIDE, [1, 0, 0, 0]),
     *((kind, _STARTING_INSIDE, [0, 0, 1, 0]) for kind in traffic.POI_COUNT_KINDS),
-    # 最初の区間の値が無い（0で埋めた）ときは、引くと次の場所が1つ先の区間へずれる。
-    (next(iter(traffic.POI_COUNT_KINDS)), [0, 0, 1, 1], [0, 0, 1, 0]),
+    # 出発点の場所の中を通る区間（両端が中で0）のあと、出る区間が出発点の半分を持つ。
+    (next(iter(traffic.POI_COUNT_KINDS)), [0, 1, 0, 1, 1], [0, 0, 0, 1, 0]),
+    # 出発点の半分を持つ区間より先に値の無い区間があれば、引くと次の場所が1つ先の区間へずれる。
+    (next(iter(traffic.POI_COUNT_KINDS)), [np.nan, 0, 1, 1], [0, 0, 1, 0]),
 ], ids=lambda value: value if isinstance(value, str) else None)
 def test_a_place_counts_once_on_the_first_segment_reaching_it_and_the_place_of_the_start_does_not_count(
         start_kind, starting_halves, expected):
     """区間の小窓の止まる所の数。出発点がその種類の場所の中なら、その場所は数えず、次の場所は先に通る区間に付く。ほかの種類は出発点の
     外から数える（出発点の種類を取り違えると、ほかの種類の最初の場所が消えるか、1つ先の区間へずれる）。"""
-    halves = {kind: starting_halves if kind == start_kind else _STARTING_OUTSIDE for kind in traffic.POI_COUNT_KINDS}
+    outside = _STARTING_OUTSIDE + [0] * (len(starting_halves) - len(_STARTING_OUTSIDE))
+    halves = {kind: starting_halves if kind == start_kind else outside for kind in traffic.POI_COUNT_KINDS}
     start_kinds = traffic.stop_kind_bit(start_kind) if start_kind else 0
 
     counts = traffic.places_passed({kind: np.array(h) for kind, h in halves.items()}, start_kinds)
 
     assert {kind: c.tolist() for kind, c in counts.items()} == {
-        kind: expected if kind == start_kind else [1, 0, 0, 0] for kind in traffic.POI_COUNT_KINDS}
+        kind: expected if kind == start_kind else [1] + [0] * (len(expected) - 1) for kind in traffic.POI_COUNT_KINDS}
 
 
 def test_a_stop_event_takes_its_share_of_the_wait_and_of_the_kickoff_and_a_slowdown_only_part_of_the_kickoff():

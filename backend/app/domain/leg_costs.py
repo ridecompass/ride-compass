@@ -410,7 +410,7 @@ class LegCostComposer:
         """経路の順の、切り出した区間の順の行`rows`ごとの、停止要因の種類の名前（`count_label`）→ 数（`domain/traffic.py: places_passed`）。
         `start_kinds`は出発点が中にある場所の種別の組。数の無い区間は0（探索のように平均で埋めると、無い信号を在ると言う）。"""
         distance_km = self._search_materials.distance_m[rows] / 1000.0
-        halves = {kind: np.rint(np.nan_to_num(self._static_material_arrays[material_id][rows]) * distance_km / PLACE_SHARE_PER_END)
+        halves = {kind: np.rint(self._static_material_arrays[material_id][rows] * distance_km / PLACE_SHARE_PER_END)
                   for kind, material_id in zip(POI_COUNT_KINDS, stop_count_material_ids(), strict=True)}
         return {STOP_EVENT_KIND_OF["stop", kind].count_label: counts
                 for kind, counts in places_passed(halves, start_kinds).items()}

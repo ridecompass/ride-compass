@@ -141,7 +141,6 @@ async def test_an_intersection_counts_once_on_a_route_through_it(stop_conn):
         name: 1.0 if name in through_intersection else 0.0 for name in ROUTES}
 
 
-
 async def test_the_nodes_inside_a_stop_place_are_those_whose_roads_carry_its_half(stop_conn):
     """場所の中の頂点は、区間の数で場所の半分を持つ端と同じ。そこから出る経路は、最初の区間が持つその半分を数えない。道の途中の点
     （道の途中の信号・複線の踏切）の場所は、頂点を中に持たない。"""
