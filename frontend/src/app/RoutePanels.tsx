@@ -17,7 +17,7 @@ export interface RoutePanelsProps {
   isMobile: boolean;
   navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
-  /** 生成の条件（スマホの板の見出しの形の選び手と、「クリア」で消す地点）。 */
+  /** 生成の条件（スマホの板の見出しの形の選び手と、「クリア」で消す地点と走りたい所）。 */
   conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] & Pick<GenerationConditionsState, "clearPoints">;
   /** 地図の地の明るさ（候補のカードの帯の色の組）。 */
   mapTheme: MapTheme;
