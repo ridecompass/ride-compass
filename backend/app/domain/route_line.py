@@ -49,7 +49,7 @@ def _edge_points(edge: LeanEdge, shape_at: list[float]) -> list[tuple[list[float
     丸める前の断面の勾配（%。標高が無ければNone）。
     `shape_at`は道の形の点の位置（`_shape_positions`）。
 
-    道の形の点（OSM の点。道の向きが変わる所にある）と断面の点（標高の折れ目にある。`LeanEdge.profile`）を位置の順に合わせる。
+    道の形の点（OSM の点。道の向きが変わる所にある）と断面の点（標高の折れ目にある。`domain/graph.py: LeanEdge.profile`）を位置の順に合わせる。
     断面の点は形の上の同じ位置へ差し込み、形の点の標高は前後の断面の点の間を位置で直線に読む——どちらかの点の標高が無ければ、
     その点は標高を持たない。
     """
