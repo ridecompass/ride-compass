@@ -1,7 +1,7 @@
 /**
- * `components/UsageGuide/UsageGuide.tsx`の「中を見る」。
+ * `components/UsageGuide/UsageGuide.tsx`の「中を表示」。
  *
- * 見るもの: 閉じた展開する部品・選ばれていないタブの説明の「中を見る」（出す部品と、押せない部品等の出さない部品）、それで開いた浮きパネルの
+ * 見るもの: 閉じた展開する部品・選ばれていないタブの説明の「中を表示」（出す部品と、押せない部品等の出さない部品）、それで開いた浮きパネルの
  * 中の部品も説明し、説明の✕と終える操作では閉じないこと。
  */
 import { translate } from "@/i18n/config";
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe("UsageGuide", () => {
-  describe("「中を見る」で開いた浮きパネル", () => {
+  describe("「中を表示」で開いた浮きパネル", () => {
     function renderPopoverScreen() {
       const onEnd = vi.fn();
       const onSpeed = vi.fn();
@@ -64,7 +64,7 @@ describe("UsageGuide", () => {
       await userEvent.click(screen.getByRole("button", { name: translate("common.usageGuide.openInside") }));
     }
 
-    it("開くボタンの説明の「中を見る」で開き、中の部品は動かずに説明が出て、✕でも外の部品を押しても開いたまま", async () => {
+    it("開くボタンの説明の「中を表示」で開き、中の部品は動かずに説明が出て、✕でも外の部品を押しても開いたまま", async () => {
       const { onEnd, onSpeed } = renderPopoverScreen();
 
       await openInside();
@@ -110,8 +110,8 @@ describe("UsageGuide", () => {
     });
   });
 
-  describe("「中を見る」を出す部品", () => {
-    it("閉じた折りたたみの見出しは「中を見る」で開き、中の部品も説明する", async () => {
+  describe("「中を表示」を出す部品", () => {
+    it("閉じた折りたたみの見出しは「中を表示」で開き、中の部品も説明する", async () => {
       render(
         <>
           <Disclosure summary="条件" usage="条件の欄を開きます。">
@@ -129,7 +129,7 @@ describe("UsageGuide", () => {
       expect(explanation()).toHaveTextContent("距離を決めます。");
     });
 
-    it("選ばれていないタブは「中を見る」で切り替わり、中の部品も説明する", async () => {
+    it("選ばれていないタブは「中を表示」で切り替わり、中の部品も説明する", async () => {
       render(
         <>
           <Tabs defaultValue="generate">

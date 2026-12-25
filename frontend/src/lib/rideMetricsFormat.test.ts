@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * `lib/rideMetricsFormat.ts`——走行の計測の記録を、貼れる形の文へ写す。
+ * `lib/rideMetricsFormat.ts`——走行中の動作ログを、貼れる形の文へ写す。
  */
 import { describe, expect, it } from "vitest";
 

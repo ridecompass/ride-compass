@@ -54,7 +54,7 @@ export interface MapPopupContentProps {
 }
 
 /**
- * 地図の小窓の中身: 押した物ごとの中身と「この地点を地図の中心に表示」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
+ * 地図の小窓の中身: 押した物ごとの中身と「地図をこの場所へ移動」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
  * 「地図を押したときと地図の小窓」の「小窓はいつも1つで、作りは同じ」。
  */
 export default function MapPopupContent({

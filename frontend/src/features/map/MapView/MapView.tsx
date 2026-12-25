@@ -349,7 +349,7 @@ export default function MapView({
     spotArea,
     travelledKm,
     onBackToSegment: backToSegment,
-    // 小窓の虫眼鏡は「地図の中心に表示」なので、見えていても真ん中へ動かす。
+    // 小窓の虫眼鏡は「地図をこの場所へ移動」なので、見えていても真ん中へ動かす。
     onFocus: (shape) => focus(shape, 0, true),
     onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => {
       popups.close();

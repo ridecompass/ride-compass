@@ -18,7 +18,7 @@
 | `features/admin/AdminPanels/RouteProfilesPanel.tsx` | 運営が配るひな形（負荷と道路の設定の組。backend `/api/admin/route-profiles`）を足し・名前と略した名前と説明と公開を直し・消す画面。設定は利用者の画面と同じ「負荷」「道路」の部品で選び（部品はページが`features/admin/AdminPanels/RouteProfilesPanel.tsx: RouteProfilesPanel`へ渡す。管理の機能はルートの機能を読まない）、全体を手元で直してから「DBへ保存」で1回に送る。今の軸・道の段の行に無い名を指す全体はbackendが断り、その文を出す | `/admin`「プリセット」タブ |
 | `features/admin/AdminPanels/DbStatusPanel.tsx` | 本番DBの土台（取込のrunの失敗・行の有無・プランナの統計・放置されたトランザクション）を、ほかのパネルと同じ1行の形で見せる | `/admin`「データ保守」タブ |
 | `features/admin/AdminPanels/ReportCard.tsx`・`features/admin/AdminPanels/StatusRowList.tsx` | 「材料」「データ保守」の集計のカード（DB全体の走査を伴うので、開いたときには取らず「集計する」を押したときだけ取る。説明はⓘの奥）と、点検の行の一覧（名前の右に規模、開くと中身。手当ての要否を丸の色と読み上げの文の両方で持つ）。件数・時点の書き方（`features/admin/AdminPanels/ReportCard.tsx: formatCount`・`features/admin/AdminPanels/ReportCard.tsx: formatMoment`）も持つ | 上記のパネル |
-| `components/HeaderMenu/HeaderMenu.tsx` | 頭のアプリの名前と版・使い方の説明の入口（「使い方を見る」。[ページ全体構成](page-composition.md)「使い方の説明」）・初回の案内を出し直す入口（[ページ全体構成](page-composition.md)「初回の案内」）・走行ログのページ（下記「走りの記録」。ログアウトと記録をやめるもここにあるので、項目の名は「走行ログとアカウント」）と利用規約・プライバシーポリシーへのリンク（同意した人がそれらへ戻る道はここだけ）・走行の記録のコピー（下記「走行の計測」。記録があるときだけ）・デバッグログ表示と、区切りの下の地図を描き直す（[地図: 地図に表示する情報の一覧と凡例](map-overlay-controls.md)「まとめて戻す操作」）を1個のメニューアイコンへ集約したRadix Popover。頭の版は動いている版（コミットの頭8文字）で、確かめ待ちの変更が本番に出たかを利用者が画面から見分けられるようにする | `app/HomeHeader.tsx`（`/`のヘッダー） |
+| `components/HeaderMenu/HeaderMenu.tsx` | 頭のアプリの名前と版・使い方の説明の入口（「使い方を表示」。[ページ全体構成](page-composition.md)「使い方の説明」）・初回の案内を出し直す入口（[ページ全体構成](page-composition.md)「初回の案内」）・走行ログのページ（下記「走りの記録」。ログアウトと記録をやめるもここにあるので、項目の名は「走行ログとアカウント」）と利用規約・プライバシーポリシーへのリンク（同意した人がそれらへ戻る道はここだけ）・走行の記録のコピー（下記「走行の計測」。記録があるときだけ）・デバッグログ表示と、区切りの下の地図を描き直す（[地図: 地図に表示する情報の一覧と凡例](map-overlay-controls.md)「まとめて戻す操作」）を1個のメニューアイコンへ集約したRadix Popover。頭の版は動いている版（コミットの頭8文字）で、確かめ待ちの変更が本番に出たかを利用者が画面から見分けられるようにする | `app/HomeHeader.tsx`（`/`のヘッダー） |
 | `features/admin/DebugPanel/DebugPanel.tsx` | デバッグログ表示のON/OFFトグル | `/admin`「開発者」タブ |
 | `components/DebugConsole/DebugConsole.tsx` | 地図イベント・外部API呼び出しの詳細ログを時系列表示するフローティングパネル。**表示中の行をそのままの形でコピーできる**（絞り込みを無視して全件にすると、絞って見つけた数行を渡したいときに関係ない行まで混ざる） | `app/HomeHeader.tsx`（`/`のヘッダーの下）、`HeaderMenu.tsx: HeaderMenu`から開閉 |
 | `features/admin/SystemStatusPanel/SystemStatusPanel.tsx` | backend `/api/debug/stats`の集計・フロントバージョン・予報（MSM）の同期鮮度を表示するフローティングパネル | `/admin`「開発者」タブ |
@@ -31,7 +31,7 @@
 | `lib/mapFrameLog.ts` | デバッグモードの間、地図の1コマが長かったときに、段（スタイルの更新・ソースごとのタイルの更新・層ごとの描く処理等）ごとの時間の上位をデバッグログへ出す。MapLibre の公開でない内部を包むので、無ければそう出して何もしない | `features/map/MapView/MapView.tsx`がデバッグモードの間だけ張る |
 | `lib/rideMetrics.ts` | 走行の計測: 走行モードの間、1分ごとの数をまとめた行を端末に残す（下記「走行の計測」） | 位置（`features/ride/rideRecording.ts`）・向き（`features/ride/useDeviceHeading.ts`）・地図（`features/map/MapView/useMapLifecycle.ts`）・ページ（`app/page.tsx`）が数える口を呼び、`HeaderMenu`の「走行中の動作ログをコピー」で写す |
 | `lib/rideMetricsObserve.ts` | 走行の計測のうち、標準の観測の口（通信・Long Tasks・Long Animation Frames・電池）を張って数えることと、地図が描き続けた理由の読み | `lib/rideMetrics.ts`が記録の間だけ張る |
-| `lib/rideMetricsFormat.ts` | 走行の計測の記録を、写す形（1分1行の CSV。下記「走行の計測」）にする | `HeaderMenu`の「走行中の動作ログをコピー」 |
+| `lib/rideMetricsFormat.ts` | 走行中の動作ログを、写す形（1分1行の CSV。下記「走行の計測」）にする | `HeaderMenu`の「走行中の動作ログをコピー」 |
 | `lib/rideTrack.ts` | 走りの記録: 走行モードの間の位置と出来事・推したルート・生成の条件・見せた予報を走りごとに溜める（下記「走りの記録」） | 位置・出来事（`features/ride/rideRecording.ts`）・候補と条件と読み込み直し（`app/useRideGuidance.ts`）・予報（`features/conditions/useWeatherConditions.ts`）が記録の口を呼ぶ |
 | `lib/rideTrackStore.ts` | 走りの記録の端末の置き場: 走りを一覧・見出し・変わったときだけ書くもの・点の区切りの鍵に分けて読み書きし、書けなければ古い走りを消して書き直し、走り終えたものを送る形で組み立てる | `lib/rideTrack.ts`が書き、`services/rideTrackApi.ts`が送るものを読んで送れたものを消し、`features/account/AccountGate/AccountGate.tsx`が同意する前に記録した走りを消し、`app/error.tsx`が鍵の頭で残す |
 | `services/rideTrackApi.ts` | 走り終えて送っていない走りを、ログインの札（cookie）を付けて`POST /api/rides`へ古い順に送り、書けたものを端末で消し、全部を書けたかを返す。本文は本番の nginx の要求の大きさの上限（既定の 1MB）に長い走りも収めるため、gzip で縮めて送る | 案内を終えたとき（`useRideMode.ts`の終えたときの知らせに`app/page.tsx`が渡す） |
@@ -75,7 +75,7 @@ app/admin/page.tsx（独立URL、Basic認証保護下）
   └─ タブ「開発者」　　: DebugPanel + BackendStatus + SystemStatusPanel + BackendLogsPanel
 
 app/page.tsx（メインページ、地図を持つ、認証なし）
-  └─ header: HeaderMenu（頭のアプリの名前と版・使い方を見る・初回の案内・走行ログとアカウント・利用規約・プライバシーポリシー・デバッグログ表示・地図を描き直す）
+  └─ header: HeaderMenu（頭のアプリの名前と版・使い方を表示・初回の案内・走行ログとアカウント・利用規約・プライバシーポリシー・デバッグログ表示・地図を描き直す）
        └─ DebugConsole（debugEnabled時のみHeaderMenuに項目表示、開閉はheader直下で管理）
 ```
 
@@ -142,7 +142,7 @@ Chrome にだけある口で、無い端末ではその項目を null・0 のま
   失う）。送るまで消さないので、溜まりきったら一番古い走りを捨てて新しい走りを記録する。終える前に閉じた走りは、次に（読み込み直しの戻しでなく）始めたときに
   終えたものにして、次に案内を終えたときに送る。
 - 位置ごとに書き直す走りの見出しは小さく保ち、ルートの線・生成の条件・予報は別の鍵に、変わったときだけ書く。
-- 画面のエラーの境目の「端末に保存した値を消して再試行」は、走りの記録（鍵の頭`lib/rideTrackStore.ts: RIDE_TRACK_KEY_PREFIX`）を消さない。
+- 画面のエラーの境目の「端末に保存した値を削除して再試行」は、走りの記録（鍵の頭`lib/rideTrackStore.ts: RIDE_TRACK_KEY_PREFIX`）を消さない。
   記録の読みは、読めない値を無いものとして扱って画面を落とさず、送るまでほかに写しが無いため。
 - 残した走りは、ヘッダーのメニューの「走行ログとアカウント」から開く走行ログのページで見返し、1件ずつ消せる（消すと戻せないので、確かめてから消す）。
   同意をやめる（記録をやめる）のもこのページで、やめても残した走りは消えず、地図の画面を開くと最初の画面に戻って同意を聞き直す。

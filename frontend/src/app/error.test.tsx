@@ -16,7 +16,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("「端末に保存した値を消して再試行」は、走りの記録を残して、ほかの保存値を消してから再試行する", async () => {
+it("「端末に保存した値を削除して再試行」は、走りの記録を残して、ほかの保存値を消してから再試行する", async () => {
   startRideTrack(0);
   stopRideTrack(1_000);
   localStorage.setItem("ridecompass:place-history", "[]");

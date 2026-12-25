@@ -89,7 +89,7 @@ function HomeMap({ open }: { open: boolean }) {
   // 保存した地点（地点の検索の小窓で保存し、その小窓に出す）。
   const savedPlaces = useSavedPlaces();
 
-  // 説明を見る状態（ヘッダーのメニューの「使い方を見る」で入る）。
+  // 説明を見る状態（ヘッダーのメニューの「使い方を表示」で入る）。
   const [usageGuideActive, setUsageGuideActive] = useState(false);
   const firstVisitIntro = useFirstVisitIntro();
 
