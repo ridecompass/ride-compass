@@ -52,7 +52,7 @@ type MapPopupMountOptions = Omit<MapPopupContentProps, "popup" | "shape"> & {
   controls: MapPopupControls;
   /** 選んでいる区間の形。形が引けなければnull。 */
   segmentPath: Shape | null;
-  /** 地図を寄せて小窓の中身を見せる要求（地図で押して開いた・規制のタブへ選び直した）。区間・道の小窓を置いたら果たす。 */
+  /** 地図を寄せて小窓の中身を見せる要求（地図で押して開いた・タブを選び直した）。区間・道の小窓を置いたら果たす。 */
   reveal: boolean;
   /** 見せる要求を果たしたとき。 */
   onRevealed: () => void;
@@ -121,7 +121,14 @@ export function useMapPopupMount(
   const placeRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     latest.current = { onMap, segmentPath, onMakeRoom, mapMarks, reveal, onRevealed };
-    placeRef.current?.();
+    if (!reveal) {
+      placeRef.current?.();
+      return;
+    }
+    // 見せる要求は、次の描画の前に置き直して果たす。タブの中身（Radix の Tabs）は選び直した描画の layout effect の後で替わるので、
+    // ここで置くと前のタブの中身の高さで入るかを決めてしまう。
+    const frame = requestAnimationFrame(() => placeRef.current?.());
+    return () => cancelAnimationFrame(frame);
   }, [onMap, segmentPath, onMakeRoom, mapMarks, reveal, onRevealed]);
 
   useEffect(() => {
