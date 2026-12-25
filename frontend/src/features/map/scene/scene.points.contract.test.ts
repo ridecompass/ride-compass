@@ -22,15 +22,21 @@ const pointLayerId = (role: string) =>
   sceneLayerId(POINT_TILE_SOURCES[POINT_LAYERS.find((layer) => layer.attr_id === role)!.tile_kind].sourceId, role);
 
 describe("点（事故・停止要因POI・補給休憩POI）", () => {
-  it("表示ONにした点が見え、同じタイルを分け合う点は互いの種別を混ぜない", () => {
+  it("同じタイルを分け合う点は互いの種別を混ぜない", () => {
     const { map, handle } = createRecordingMap();
 
     rebuild(map, shown({ stop_poi: true }));
 
-    const stop = handle.layer(pointLayerId("stop_poi"));
-    expect(stop?.visibility).toBe("visible");
     // 停止要因と補給は同じタイルを分け合う。分ける条件を持たないと、補給の点が停止要因の色で出る。
-    expect(stop?.filter).toBeDefined();
+    const filter = handle.layer(pointLayerId("stop_poi"))?.filter;
+    const firstValueOf = (role: string) => {
+      const [axis] = POINT_LAYERS.find((layer) => layer.attr_id === role)!.display_axes;
+      return { [axis.property]: axis.categories[0].values[0] };
+    };
+    expect(["stop_poi", "supply_poi"].map((role) => matchesFilter(filter, firstValueOf(role), 1))).toEqual([
+      true,
+      false,
+    ]);
   });
 
   // 東西に1kmずつ離れた2本の線。緯度0.001度（約110m）より近い点だけを通す。

@@ -103,32 +103,13 @@ describe("applyMapScene", () => {
     expect(handle.sources()).toEqual([]);
   });
 
-  it("表示ON/OFF・絞り込み・paint は当て直した後の宣言どおりになる", () => {
-    const { map, handle } = recordingMap();
-    const before = scene([
-      lineLayer("surface-line", "observedLine", {
+  it("途中の scene を経由しても（表示・絞り込み・paint の値と欄が変わる・消える）、同じ scene を当てた地図と同じ状態になる", () => {
+    const first = scene([
+      fillLayer("landcover-fill", "#999999"),
+      lineLayer("axis-line", "observedLine", {
         paint: { "line-color": "#111111", "line-opacity": 0.4 },
         filter: ["==", ["get", "kind"], "paved"] as FilterSpecification,
       }),
-    ]);
-    applied(map, before);
-
-    applied(
-      map,
-      scene([lineLayer("surface-line", "observedLine", { paint: { "line-color": "#222222" }, visible: false })]),
-      before,
-    );
-
-    const layer = handle.layer("surface-line");
-    expect(layer?.paint).toEqual({ "line-color": "#222222" });
-    expect(layer?.visibility).toBe("none");
-    expect(layer?.filter).toBeUndefined();
-  });
-
-  it("途中の scene を経由しても、同じ scene を当てた地図と同じ状態になる", () => {
-    const first = scene([
-      fillLayer("landcover-fill", "#999999"),
-      lineLayer("axis-line", "observedLine"),
       lineLayer("surface-line", "observedLine"),
       lineLayer("route", "route"),
     ]);
