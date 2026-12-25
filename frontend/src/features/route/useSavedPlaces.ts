@@ -26,8 +26,15 @@ export function useSavedPlaces() {
 
 export type SavedPlacesState = ReturnType<typeof useSavedPlaces>;
 
-/** 地点`place`を保存する（保存した地点`saved`なら保存をやめる）。 */
-export function toggleSaved(savedPlaces: SavedPlacesState, place: SavedPlace, saved: SavedPlace | null) {
-  if (saved !== null) savedPlaces.remove(saved);
-  else savedPlaces.save(place);
+/**
+ * 地点`place`を保存する（保存した地点`saved`なら保存をやめる）。`place`が関数なら、保存するときだけ呼んで保存する地点を作る
+ * （住所を引いてから保存する等）。
+ */
+export async function toggleSaved(
+  savedPlaces: SavedPlacesState,
+  place: SavedPlace | (() => Promise<SavedPlace>),
+  saved: SavedPlace | null,
+) {
+  if (saved !== null) return savedPlaces.remove(saved);
+  savedPlaces.save(typeof place === "function" ? await place() : place);
 }
