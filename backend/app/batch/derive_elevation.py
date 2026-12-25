@@ -41,8 +41,8 @@ from app.infrastructure.source_models import WAYS_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_elevation")
 
-#: 1つの塊に入れる点の数の目安。塊の点の配列と一時の表`_profile_point`が VM のメモリに収まる大きさにする（全部の点を一度に
-#: 載せると収まらない）。この値は今の処理の形で測った値ではない。
+#: 1つの塊に入れる点の数の目安。塊の点の配列と一時の表`_profile_point`が VM のメモリに収まる大きさにする。根拠の実測は
+#: docs/modules/backend/elevation.md の派生の段落が持つ。
 CHUNK_POINTS = 3_000_000
 
 #: 区間の形と、種類（`structure_gaps.py`の番号）、断面の刻みの数・区間の番号・塊の番号。`$1`は刻みの上限（m）、`$2`は塊の点の数の目安。
