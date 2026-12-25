@@ -5270,6 +5270,18 @@
             "minLength": 1,
             "title": "Name"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5297,6 +5309,7 @@
         "type": "object",
         "required": [
           "name",
+          "short_label",
           "description",
           "cost_preference",
           "road_avoidance"
@@ -6893,6 +6906,18 @@
             "minLength": 1,
             "title": "Name"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -6938,6 +6963,18 @@
             "minLength": 1,
             "title": "Name"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -6969,6 +7006,7 @@
         "type": "object",
         "required": [
           "name",
+          "short_label",
           "description",
           "cost_preference",
           "road_avoidance",

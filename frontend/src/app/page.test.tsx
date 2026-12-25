@@ -156,7 +156,7 @@ describe("ルートを作る", () => {
     });
   });
 
-  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、段を変えるとカスタムが押された形で一覧の末に出て、「標準」で両方とも標準に戻る", async () => {
+  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、段を変えても選んだまま件数だけが付いて、元に戻す・「標準」でその設定に戻る", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -170,6 +170,7 @@ describe("ルートを作る", () => {
         route_profiles: [
           {
             name: "夜",
+            short_label: "暗",
             description: "",
             cost_preference: { strength: 1.5, multipliers: { vibration: 2 }, disabled_axes: [] },
             road_avoidance: { "surface.gravel": "avoid" },
@@ -197,20 +198,53 @@ describe("ルートを作る", () => {
     expect(request.cost_preference).toEqual({ strength: 1.5, multipliers: { vibration: 2 }, disabled_axes: [] });
     expect(request.road_avoidance).toEqual({ "surface.gravel": "avoid" });
 
-    // 夜から総合の段を変えると、どのプリセットとも違い、標準からは総合・振動・砂利の3件が違う。
+    // 夜から総合の段を1つ変える（標準からは総合・振動・砂利の3件が違うが、数えるのは自分で変えた1件）。
     await user.click(
       within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
-    await user.click(await picker(translate("route.profilePicker.custom")));
-    expect(pressed()).toHaveAccessibleName(translate("route.profilePicker.customChanged", { count: "3" }));
+    const changed = translate("route.profilePicker.changedName", { name: "夜", count: "1" });
+    expect(await picker(changed)).toHaveTextContent("暗");
+    await user.click(await picker(changed));
+    expect(pressed()).toHaveAccessibleName(changed);
+    await user.click(screen.getByRole("button", { name: translate("route.profilePicker.revert", { count: "1" }) }));
+    expect(screen.queryByRole("radiogroup", { name: listName })).toBeNull();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    expect((await generate(user)).cost_preference).toEqual(request.cost_preference);
 
+    await user.click(await picker("夜"));
     await user.click(profiles().getByRole("radio", { name: translate("route.settings.standard") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const reset = await generate(user);
     expect(reset.cost_preference).toEqual({ strength: 1, multipliers: {}, disabled_axes: [] });
     expect(reset.road_avoidance).toEqual({});
+  });
+
+  it("選んだプリセットを覚えていない端末では、保存した設定と同じプリセットを選んだことにし、変えても別のプリセットへ移らない", async () => {
+    const cost_preference = { strength: 1, multipliers: { vibration: 2 }, disabled_axes: [] };
+    localStorage.setItem("ridecompass:cost-preference", JSON.stringify(cost_preference));
+    serveCostAxisCatalog();
+    serveClientConfig(
+      clientConfigResponse({
+        route_profiles: [{ name: "夜", short_label: null, description: "", cost_preference, road_avoidance: {} }],
+      }),
+    );
+    const { user } = renderHome();
+    await screen.findByRole("button", { name: translate("route.profilePicker.value", { name: "夜" }) });
+
+    await openDetails(user);
+    await user.click(
+      within(await totalScale()).getByRole("radio", { name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5) }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: translate("route.profilePicker.value", {
+          name: translate("route.profilePicker.changedName", { name: "夜", count: "1" }),
+        }),
+      }),
+    ).toBeInTheDocument();
   });
 
   // 管理で消した費用の軸の id が、端末の保存値に残った形（今の一覧`TWO_COST_AXES`に無い）。

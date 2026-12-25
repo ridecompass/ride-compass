@@ -36,6 +36,7 @@ function RouteProfileSettingsEditor({
       onCostPreferenceChange={(cost_preference) => onChange({ ...settings, cost_preference })}
       roadAvoidance={settings.road_avoidance}
       onRoadAvoidanceChange={(road_avoidance) => onChange({ ...settings, road_avoidance })}
+      base={STANDARD_PROFILE_SETTINGS}
     />
   );
 }

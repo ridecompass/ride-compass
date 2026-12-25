@@ -7,6 +7,7 @@ import { useStoredState } from "@/hooks/useStoredState";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { STANDARD_ROAD_AVOIDANCE } from "@/lib/roadAvoidance";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import type { ChosenProfile } from "@/features/route/routeProfiles";
 import { costPreferenceForAxes } from "@/features/route/costPreference";
 import type { CostPreference, RoadAvoidanceOverride } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -17,8 +18,9 @@ const DISTANCE_STORAGE_KEY = "ridecompass:distance-km";
 const MAX_ROUTES_STORAGE_KEY = "ridecompass:max-routes";
 const COST_PREFERENCE_STORAGE_KEY = "ridecompass:cost-preference";
 const ROAD_AVOIDANCE_STORAGE_KEY = "ridecompass:road-avoidance";
+const CHOSEN_PROFILE_STORAGE_KEY = "ridecompass:route-profile";
 
-/** 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方。 */
+/** 端末に保存する生成の条件: 周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方・選んだプリセット。 */
 export function useStoredConditions() {
   const t = useTranslations();
   // 周回か（終点を出発地にする）。
@@ -62,6 +64,12 @@ export function useStoredConditions() {
     t("route.generation.stored.roadAvoidance"),
     STANDARD_ROAD_AVOIDANCE,
   );
+  // 選んだプリセット（まだ無ければ`null`）。自分で変えた項目を、これとの差で見せる。生成には送らない。
+  const [chosenProfile, setChosenProfile] = useStoredState<ChosenProfile | null>(
+    CHOSEN_PROFILE_STORAGE_KEY,
+    t("route.generation.stored.chosenProfile"),
+    null,
+  );
 
   return {
     loop,
@@ -77,5 +85,7 @@ export function useStoredConditions() {
     setCostPreference,
     roadAvoidance,
     setRoadAvoidance,
+    chosenProfile,
+    setChosenProfile,
   };
 }
