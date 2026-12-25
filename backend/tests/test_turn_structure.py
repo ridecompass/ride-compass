@@ -414,12 +414,18 @@ def test_a_turn_takes_its_share_of_the_wait_and_of_the_kickoff():
 
 @pytest.mark.parametrize(("pair", "expected"), [
     (("SC", "CN"), (43.0, 1.0)),  # 走る道から直進で入る
-    (("EC", "CN"), (3.0 + 43.0, 1.0)),  # 右折で入る: 曲がりの減速に足し、漕ぎ出しは乗り直す1回
-    (("WC", "CN"), (5.0, 0.0)),  # 押して歩く道どうし: 降りたままなので足さず、漕ぎ出しも無い
-    (("NC", "CE"), (5.0, 0.0)),  # 押して歩く道から出る: 乗り直しは入る所で数え済み
+    # 右折で入る: 曲がりの減速と信号の待ちに足し、漕ぎ出しは乗り直す1回
+    (("EC", "CN"), (3.0 + wait("signal", "small", "priority", "right") + 43.0, 1.0)),
+    # 押して歩く道どうし: 降りたままなので降り乗りを足さず、歩いて曲がるので減速も足さない。信号の待ちは歩いても要る
+    (("WC", "CN"), (wait("signal", "small", "priority", "left"), 0.0)),
+    # 押して歩く道から出る: 乗り直しは入る所で数え済みで、曲がる所はまだ歩いている
+    (("NC", "CE"), (wait("signal", "small", "priority", "left"), 0.0)),
 ])
-def test_entering_a_road_ridden_on_foot_adds_one_dismount(pair, expected):
+def test_a_road_ridden_on_foot_adds_one_dismount_and_no_slowing_while_walking(pair, expected):
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
-    lazy, _, structure = build_all(graph, spec=TURN_SPEC, on_foot={"WC", "CW", "CN", "NC"})
+    lazy = lazy_of(graph)
+    signals = np.full(lazy.node_count, -1, dtype=np.int32)
+    signals[lazy.node_id_to_index["C"]] = 0
+    _, _, structure = build_all(graph, spec=TURN_SPEC, node_signal_place=signals, on_foot={"WC", "CW", "CN", "NC"})
     entry = _entries(lazy, structure)[pair]
     assert (float(structure.turn_seconds[entry]), float(structure.turn_kickoffs[entry])) == pytest.approx(expected)
