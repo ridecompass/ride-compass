@@ -194,9 +194,6 @@ class MaterialSpec(StrictModel):
     # highway/surface/smoothnessのようなオープンエンドな多値材料だけが持つ（他は空dict）。
     # 値ごとの表示ラベルの単一ソース。
     value_labels: dict[str, str] = {}
-    # 値をそのまま持つ OSM のタグのキー（例: `sidewalk:left`）。OSM のタグからこの材料を引く鍵として配る。Noneは
-    # タグの値をそのまま持たない材料。
-    osm_key: str | None = None
     # OSM で「これではない」と明記する値（`bridge=no`等）。当てはまらない事実なので、押した道の窓に出さない。
     not_applicable_values: frozenset[str] = frozenset()
     # 押した道の窓に事実として出すか・どう出すか。Noneは出さない。
@@ -209,8 +206,8 @@ class MaterialSpec(StrictModel):
     @field_validator("primary_attribute")
     @classmethod
     def _check_primary_attribute_is_declared(cls, attr: PrimaryAttributeSpec | None) -> PrimaryAttributeSpec | None:
-        """表の要素そのものだけを受ける。地図の表示の軸は材料を宣言そのもので照らし（`display_axis_missing_semantics`）、
-        地図の表示は`attr_id`で地図の層を引くので、表の外の宣言（同じ`attr_id`の写しも）を指す材料は、どちらかの連動を黙って外す。"""
+        """表の要素そのものだけを受ける。地図の表示は`attr_id`で地図の層を引くので、表の外の宣言（同じ`attr_id`の写しも）を
+        指す材料は、材料と地図の層の連動を黙って外す。"""
         if attr is not None and not any(attr is declared for declared in PRIMARY_ATTRIBUTES):
             raise ValueError(f"{attr.attr_id}: 材料の一次属性は`primary_attributes.py: PRIMARY_ATTRIBUTES`の要素そのものを指す")
         return attr
@@ -269,7 +266,6 @@ def _tag_fact_material(
         value_labels=value_labels,
         value_sql=value_sql,
         coverage=_tag_coverage(value_sql, tag, missing_semantics),
-        osm_key=tag,
         not_applicable_values=not_applicable_values,
         road_fact=road_fact,
     )
@@ -448,7 +444,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=HIGHWAY_VALUE_LABELS,
         value_sql=HIGHWAY_SQL,
         coverage=CoverageExcluded(reason=_HIGHWAY_ALWAYS_PRESENT, missing_semantics="unknown"),
-        osm_key="highway",
     ),
     "surface": MaterialSpec(
         material_id="surface",
@@ -461,7 +456,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=SURFACE_VALUE_LABELS,
         value_sql=SURFACE_NORMALIZED_SQL,
         coverage=_tag_coverage(SURFACE_NORMALIZED_SQL, "surface", "unknown"),
-        osm_key="surface",
         # どの道でも最初に見たい項目で、行ごと消すと「舗装されていない」と読める。
         road_fact=RoadFact(order=0, shown_when_missing=True),
     ),
@@ -612,7 +606,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=SMOOTHNESS_VALUE_LABELS,
         value_sql=SMOOTHNESS_NORMALIZED_SQL,
         coverage=_tag_coverage(SMOOTHNESS_NORMALIZED_SQL, "smoothness", "unknown"),
-        osm_key="smoothness",
         road_fact=RoadFact(order=2),
     ),
     "tracktype": MaterialSpec(
@@ -630,7 +623,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         value_labels=TRACKTYPE_VALUE_LABELS,
         value_sql=TRACKTYPE_NORMALIZED_SQL,
         coverage=_tag_coverage(TRACKTYPE_NORMALIZED_SQL, "tracktype", "unknown"),
-        osm_key="tracktype",
         road_fact=RoadFact(order=1),
     ),
     # --- 停止要因POIの種別別密度。`domain/traffic.py: POI_COUNT_KINDS`から生成する ---
@@ -654,9 +646,9 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
 
 
 def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
-    """カタログが材料を1つの名前・1つのタイルの列・1つの OSM のキーで配り、押した道の窓の行の順が決まることを確かめ、外れれば`ValueError`。
+    """カタログが材料を1つの名前・1つのタイルの列で配り、押した道の窓の行の順が決まることを確かめ、外れれば`ValueError`。
 
-    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列・同じキーに
+    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列に
     2つの材料が当たると、地図と窓はどちらか一方の値で出す。"""
     misfiled = sorted(key for key, material in catalog.items() if key != material.material_id)
     if misfiled:
@@ -669,10 +661,6 @@ def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
     tied = sorted(order for order, n in orders.items() if n > 1)
     if tied:
         raise ValueError(f"押した道の窓の行の順が2つ以上の材料で同じ: {tied}")
-    keys = Counter(material.osm_key for material in catalog.values() if material.osm_key)
-    shared_keys = sorted(key for key, n in keys.items() if n > 1)
-    if shared_keys:
-        raise ValueError(f"2つ以上の材料が同じ OSM のタグのキーを持つ: {shared_keys}")
 
 
 check_material_catalog(MATERIAL_CATALOG)
@@ -719,17 +707,4 @@ def material_coverage_exclusions() -> dict[str, str]:
         if isinstance(spec.coverage, CoverageExcluded)
     }
 
-
-def display_axis_missing_semantics(attr: PrimaryAttributeSpec, tile_property: str) -> MissingSemantics | None:
-    """一次属性の表示の軸（タイルのプロパティ`tile_property`）の値が欠けたときの意味。その値をタイルへ載せる材料の
-    宣言から引く——`unknown`なら値の無い道がタイルに現れうる（地図は「不明」として破線で出す）、`definite`なら
-    タグの不在も確定した値として載る。載せる材料が無ければNone。"""
-    return next(
-        (
-            spec.coverage.missing_semantics
-            for spec in MATERIAL_CATALOG.values()
-            if spec.primary_attribute is attr and spec.tile_property == tile_property
-        ),
-        None,
-    )
 

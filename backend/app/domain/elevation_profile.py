@@ -16,7 +16,7 @@
 **標高の無い所は、全体の勾配の分布どおりの坂で走る**（分布の平均の1つの坂にしない）。点が2つ未満の区間と、どちらかの端に値の無い点の間と、公道としてありえない
 勾配の間（標高データの読み違い）は、区間ごとに長さを足し合わせ（`unknown_lengths_m`）、道路網全体の点の間の勾配の分布
 （距離の重み）どおりの坂で走る——平地とみなすと、標高の無い道が坂の無い速い道に見える。分布は道路網を組むときに1回だけ
-求め（`grade_distribution`）、探索の範囲には依らない。
+求め（`grade_weights`・`distribution_of`）、探索の範囲には依らない。
 """
 
 from dataclasses import dataclass
@@ -291,7 +291,7 @@ def _known_grades(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray
 def grade_weights(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
                   distance_m: np.ndarray, max_grade: float) -> np.ndarray:
     """区間ごとに1行で渡した点の間の、順方向に読んだ勾配の階級ごとの道のり。区間を束に分けて足し合わせた和を
-    `distribution_of`へ渡すと、全区間を一度に渡した`grade_distribution`と同じ分布になる。"""
+    `distribution_of`へ渡すと、全区間を一度に渡したときと同じ分布になる。"""
     grades, lengths = _known_grades(np.asarray(start, dtype=np.int64), np.asarray(points, dtype=np.int64),
                                     np.asarray(elevation_m, dtype=np.float32), np.asarray(position, dtype=np.float32),
                                     np.asarray(distance_m, dtype=np.float64), max_grade)
@@ -308,8 +308,3 @@ def distribution_of(forward_weights: np.ndarray) -> GradeDistribution:
     used = weight > 0
     return GradeDistribution(GRADE_CLASSES[used], weight[used] / weight.sum())
 
-
-def grade_distribution(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
-                       distance_m: np.ndarray, max_grade: float) -> GradeDistribution:
-    """区間ごとに1行で渡した点の間の勾配の分布（道のりの重み。`distribution_of`）。"""
-    return distribution_of(grade_weights(start, points, elevation_m, position, distance_m, max_grade))

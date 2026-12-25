@@ -154,6 +154,7 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
     avoidance_stretches: [],
     regulation_margin: false,
     stops: [],
+    elevation_gain_m: null,
     ...overrides,
   };
 }

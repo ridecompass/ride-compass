@@ -2,16 +2,8 @@
 
 import { reachesMinute } from "@/lib/duration";
 import type { RouteStretch } from "@/lib/routeDistance";
+import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { RouteSegmentDetail } from "@/types/route";
-
-import type { LinePoint } from "./profileLayers";
-
-/** 坂に数える区間の、登坂の秒の下限。 */
-export const SLOPE_SEGMENT_MIN_SECONDS = 20;
-/** 坂の途中で、下限に届かない区間をいくつまで挟んでつなぐか。 */
-const SLOPE_GAP_SEGMENTS = 1;
-/** 塗る坂の、つないだ区間の登坂の秒の合計の下限。 */
-export const SLOPE_MIN_SECONDS = 60;
 
 /** 札の行に出す負荷1つ。 */
 export type BurdenChip = { readonly axisId: string; readonly seconds: number };
@@ -63,45 +55,36 @@ type ClimbSlope = {
   readonly endKm: number;
   /** つないだ区間の登坂の秒の合計。 */
   readonly seconds: number;
-  /** 坂の中で上る高さ（標高の線の上りの和。m）。坂の中に標高が無ければnull。 */
+  /** 坂の中で上る高さ（つないだ区間の`elevation_gain_m`の和。m）。どの区間にも値が無ければnull。 */
   readonly gainM: number | null;
 };
 
-/** 登坂の軸`axisId`の秒が下限以上の区間を、下限に届かない区間を`SLOPE_GAP_SEGMENTS`まで挟んでつなぎ、合計が`SLOPE_MIN_SECONDS`以上の
- * ものを坂にする。上る高さは標高の線`runs`（`profileLayers.ts: layerLine`）の、坂の範囲の点の上りの和。 */
+/** 登坂の軸`axisId`の秒が下限以上の区間を、下限に届かない区間を生成物の`slope.gapSegments`まで挟んでつなぎ、合計が下限以上の
+ * ものを坂にする。区切りは生成物の`slope`が持つ。 */
 export function climbSlopes(
-  columns: readonly RouteStretch<Pick<RouteSegmentDetail, "penalty">>[],
+  columns: readonly RouteStretch<Pick<RouteSegmentDetail, "penalty" | "elevation_gain_m">>[],
   axisId: string,
-  runs: readonly (readonly LinePoint[])[],
 ): ClimbSlope[] {
+  const { segmentMinSeconds, gapSegments, minSeconds } = mapDisplay.slope;
   const secondsOf = (index: number) => columns[index].segment.penalty.axis_seconds[axisId] ?? 0;
   const groups: { first: number; last: number }[] = [];
   columns.forEach((_, index) => {
-    if (secondsOf(index) < SLOPE_SEGMENT_MIN_SECONDS) return;
+    if (secondsOf(index) < segmentMinSeconds) return;
     const open = groups.at(-1);
-    if (open !== undefined && index - open.last - 1 <= SLOPE_GAP_SEGMENTS) open.last = index;
+    if (open !== undefined && index - open.last - 1 <= gapSegments) open.last = index;
     else groups.push({ first: index, last: index });
   });
   return groups.flatMap(({ first, last }) => {
     let seconds = 0;
-    for (let index = first; index <= last; index += 1) seconds += secondsOf(index);
-    if (seconds < SLOPE_MIN_SECONDS) return [];
-    const startKm = columns[first].startKm;
-    const endKm = columns[last].endKm;
-    return [{ startKm, endKm, seconds, gainM: gainBetween(runs, startKm, endKm) }];
+    let gainM: number | null = null;
+    for (let index = first; index <= last; index += 1) {
+      seconds += secondsOf(index);
+      const gain = columns[index].segment.elevation_gain_m;
+      if (gain !== null) gainM = (gainM ?? 0) + gain;
+    }
+    if (seconds < minSeconds) return [];
+    return [{ startKm: columns[first].startKm, endKm: columns[last].endKm, seconds, gainM }];
   });
-}
-
-function gainBetween(runs: readonly (readonly LinePoint[])[], startKm: number, endKm: number): number | null {
-  let gain = 0;
-  let found = false;
-  for (const run of runs) {
-    const inside = run.filter((point) => point.km >= startKm && point.km <= endKm);
-    if (inside.length > 0) found = true;
-    for (let index = 1; index < inside.length; index += 1)
-      gain += Math.max(0, inside[index].value - inside[index - 1].value);
-  }
-  return found ? gain : null;
 }
 
 /** 1kmあたりの秒`value`が入るレンズの段の番号（いちばん下の段が0）。境目ちょうどは上の段に入れ、地図の線と同じ段にする。値が無ければ0。 */

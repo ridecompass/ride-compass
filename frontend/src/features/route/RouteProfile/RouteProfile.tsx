@@ -92,8 +92,8 @@ export default function RouteProfile({
       ids: shown.includes(axisId) ? shown.filter((id) => id !== axisId) : [...shown, axisId],
     });
   const slopes = useMemo(
-    () => (shown.includes(CLIMB_AXIS_ID) ? climbSlopes(scale.columns, CLIMB_AXIS_ID, elevation.runs) : []),
-    [shown, scale, elevation],
+    () => (shown.includes(CLIMB_AXIS_ID) ? climbSlopes(scale.columns, CLIMB_AXIS_ID) : []),
+    [shown, scale],
   );
   const bands = chips
     .filter(({ axisId }) => axisId !== CLIMB_AXIS_ID && shown.includes(axisId))
