@@ -30,7 +30,7 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay">
   conditions: PointListProps["conditions"] &
     DistanceConditions &
     ProfileConditions &
-    Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput" | "bands" | "setDrawing">;
+    Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput">;
   /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
   generation: ComponentProps<typeof CreateRouteButton>["generation"];
   /** プリセットの一覧の末から、詳細設定を開く。 */

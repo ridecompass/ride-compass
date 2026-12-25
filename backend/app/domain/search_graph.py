@@ -77,8 +77,8 @@ def kernel_array(values: ArrayLike, dtype: type) -> np.ndarray:
 class CsrGraphStructure:
     """`LazyRoadGraph`と同じNode/区間の番号を持つCSR（圧縮行格納）表現の**構造のみ**。
 
-    Edge重み（コスト）はリクエストごとに変わるため持たず、`entry_edge_index`が
-    CSRエントリ順とコスト配列の行順を結ぶ。各行の中は終点の昇順。
+    Edge重み（コスト）はリクエストごとに変わるため持たない。区間は`(始点, 終点)`の昇順に並ぶので、CSRのエントリの位置が
+    そのまま区間の番号（コスト配列の行）で、各行の中は終点の昇順。
     """
 
     node_count: int
@@ -86,8 +86,6 @@ class CsrGraphStructure:
     indptr: np.ndarray
     # CSRエントリ順のto Node index（各行内で昇順）。
     indices: np.ndarray
-    # CSRエントリ順→区間の番号（コスト配列の並べ替えに使う）。
-    entry_edge_index: np.ndarray
 
 
 def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
@@ -99,7 +97,6 @@ def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
         node_count=node_count,
         indptr=indptr,
         indices=lazy_graph.edge_to.astype(SEARCH_INDEX_DTYPE),
-        entry_edge_index=np.arange(len(lazy_graph.edge_to), dtype=SEARCH_INDEX_DTYPE),
     )
 
 

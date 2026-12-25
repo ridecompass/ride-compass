@@ -79,7 +79,7 @@ class JmaElement:
     #: 配信の遅れ（分。公式の画面の設定の`dataDelay`）。配信元は時刻一覧に載せたコマをこの幅のあいだ配信しておらず、
     #: 画面はその要素の最新の`basetime`から幅に入るコマを、幅の端まで前の`basetime`へずらして読む（公式の画面と同じ）。
     data_delay_minutes: int = 0
-    #: 予測が届く先（分。1つの`basetime`の実況から）。地図の説明の文と凡例が引く。予測を持たない要素はNone。
+    #: 予測が届く先（分。1つの`basetime`の実況から）。地図の説明の文が引く。予測を持たない要素はNone。
     forecast_minutes: int | None = None
 
     def __post_init__(self) -> None:

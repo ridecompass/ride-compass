@@ -17,7 +17,7 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
     point_distances_m: [],
     elevation_gain_m: null,
     segments: [],
-    estimated_duration_seconds: null,
+    estimated_duration_seconds: 0,
     wind_previous_run_from: null,
     cost_seconds: 0,
     penalty: {
@@ -29,8 +29,8 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
       total_seconds: 0,
       burden_seconds: 0,
     },
-    penalty_seconds_per_km: null,
-    missing_travel_data_share: null,
+    penalty_seconds_per_km: 0,
+    missing_travel_data_share: 0,
     edge_ids: [],
     edge_point_offsets: [],
     node_ids: [],
@@ -146,7 +146,7 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
       total_seconds: 0,
       burden_seconds: 0,
     },
-    lens_seconds_per_km: null,
+    lens_seconds_per_km: {},
     regulations: [],
     average_gradient_percent: null,
     sustained_gradient_percent: null,
@@ -154,6 +154,7 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
     avoidance_stretches: [],
     regulation_margin: false,
     stops: [],
+    elevation_gain_m: null,
     ...overrides,
   };
 }

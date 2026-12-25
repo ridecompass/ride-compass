@@ -92,8 +92,8 @@ export default function RouteProfile({
       ids: shown.includes(axisId) ? shown.filter((id) => id !== axisId) : [...shown, axisId],
     });
   const slopes = useMemo(
-    () => (shown.includes(CLIMB_AXIS_ID) ? climbSlopes(scale.columns, CLIMB_AXIS_ID, elevation.runs) : []),
-    [shown, scale, elevation],
+    () => (shown.includes(CLIMB_AXIS_ID) ? climbSlopes(scale.columns, CLIMB_AXIS_ID) : []),
+    [shown, scale],
   );
   const bands = chips
     .filter(({ axisId }) => axisId !== CLIMB_AXIS_ID && shown.includes(axisId))
@@ -263,7 +263,7 @@ export default function RouteProfile({
             <ProfileChart {...chartProps(true)} height={BAND_HEIGHT}>
               {scale.columns.map((column) => {
                 const shade = levelShade(
-                  lensLevel(axis.lens.thresholds, column.segment.lens_seconds_per_km?.[axis.axisId]),
+                  lensLevel(axis.lens.thresholds, column.segment.lens_seconds_per_km[axis.axisId]),
                   levelCount,
                 );
                 return (

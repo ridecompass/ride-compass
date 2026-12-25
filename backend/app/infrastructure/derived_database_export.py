@@ -92,7 +92,7 @@ Coordinates are EPSG:4326 (WKT). Columns:
 Weather values (wind, rain) and human-set calibration values are not included.
 """
 
-_FILE_PATTERN = re.compile(r"^ridecompass-derived-database-(?P<shape>[0-9a-f]+)-r(?P<derived>\d+|x)-i(?P<imported>\d+)\.zip$")
+_FILE_PATTERN = re.compile(r"^ridecompass-derived-database-(?P<shape>[0-9a-f]+)-r(?P<derived>\d+)-i(?P<imported>\d+)\.zip$")
 _STREAM_CHUNK = 20_000
 #: 書く間もこれより空きが減ったら止める。置き場はホストのディレクトリ（キャッシュ・道路網の置き場と同じディスク）で、
 #: 書き出しで埋めると backend のキャッシュと道路網の作り直しが書けなくなる。
@@ -112,8 +112,7 @@ async def ensure_current(session: AsyncSession) -> Path:
     """今の世代・今の形の書き出しを置く。既にあれば書かない。"""
     repository = RoadGraphRepository(session)
     revisions = await repository.get_data_revisions()
-    derived = "x" if revisions.derived is None else revisions.derived
-    target = ROOT / f"ridecompass-derived-database-{EXPORT_SHAPE}-r{derived}-i{revisions.imported}.zip"
+    target = ROOT / f"ridecompass-derived-database-{EXPORT_SHAPE}-r{revisions.derived}-i{revisions.imported}.zip"
     if target.exists():
         logger.info("派生データベースは書き出し済みです %s", target.name)
         return target

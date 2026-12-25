@@ -2,6 +2,8 @@
 // どう描かれるか・どの行に当てはまるかを見るために使う。ズームは既定で固定し、ズームで変わる式は`evaluateExpressionAtZoom`で倍率を名指す。
 import { createExpression, featureFilter, type FilterSpecification } from "@maplibre/maplibre-gl-style-spec";
 
+import { lonLatToTilePosition } from "@/features/map/layers/webMercatorTile";
+
 const GLOBALS = { zoom: 14 } as never;
 
 /** 式を評価器に読ませたもの。式として読めなければ、評価器の指摘を並べて投げる。 */
@@ -47,10 +49,7 @@ export function matchesFilterAtPoint(
   properties: Record<string, unknown>,
   [lng, lat]: readonly [number, number],
 ): boolean {
-  const n = 2 ** TILE_ZOOM;
-  const x = ((lng + 180) / 360) * n;
-  const radians = (lat * Math.PI) / 180;
-  const y = ((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) * n;
+  const [x, y] = lonLatToTilePosition(lng, lat, TILE_ZOOM);
   const canonical = { z: TILE_ZOOM, x: Math.floor(x), y: Math.floor(y) };
   const point = { x: Math.round((x - canonical.x) * TILE_EXTENT), y: Math.round((y - canonical.y) * TILE_EXTENT) };
   return featureFilter(filter as FilterSpecification, "filter").filter(

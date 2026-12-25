@@ -1,7 +1,7 @@
 import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
-import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 import { segmentPath } from "@/lib/routeDistance";
 import { fetchRoadsAt, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
 import type { MapScene } from "@/features/map/scene/mapScene";

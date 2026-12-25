@@ -70,7 +70,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 
 差し込み位置は**基礎地図が道路網を描き始める最初のレイヤー**として導く。道路網は
 `source-layer`が`transportation`のレイヤー群（OpenMapTilesスキーマの語彙で、基礎地図は
-このスキーマのタイルを配る）で、**並び順やレイヤーidからは導かない**——スタイルの配色や
+このスキーマのタイルを配る。名前は`features/map/layers/basemapRoadWidth.ts: ROAD_NETWORK_SOURCE_LAYER`だけが持つ）で、**並び順やレイヤーidからは導かない**——スタイルの配色や
 見せ方が変わってもスキーマの名前は変わらないのに対し、並び順は相関でしかない。
 
 導出を並び順に頼ると2通りに外れる。「最後に面を描いたレイヤーの次」では、基礎地図が道路より
@@ -156,7 +156,7 @@ MapLibreがタイルのズームとその1つ上でだけ求めて間を結ぶ�
 **暗黙の前提**: 宣言から辿れない描画は作り直されず、そのレイヤーは押した人の地図から
 消えたまま戻らない（次にそのpropが変わるまで復旧しない）。**対象はsource/layerの追加に
 限らず、filter・visibilityで持つ表示状態も同じ**——たとえば詳細を見ている
-道の強調（`scene/groups/roadLines.ts: inspected`）はレイヤーのfilterとvisibilityだけで表され、ポップアップは
+道の強調（`scene/groups/inspected.ts: inspectedGroup`）はレイヤーのfilterとvisibilityだけで表され、ポップアップは
 開いたままなので、復元しないと「どの線の話か」だけが失われる。そのため
 詳細を見ている道（コンポーネントのstate由来）も宣言の入力に含める。**再描画で失われる
 副作用を持つもの**（source/layerの追加・filter・visibilityの設定）は、

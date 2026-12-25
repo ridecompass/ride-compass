@@ -9,7 +9,7 @@
  *
  * ここで見ないもの:
  * - 終えることと説明を閉じること → `UsageGuide.close.test.tsx`
- * - 「中を見る」と、それで開いた浮きパネル → `UsageGuide.lookInside.test.tsx`
+ * - 「中を表示」と、それで開いた浮きパネル → `UsageGuide.lookInside.test.tsx`
  * - 案内の文言——部品の宣言で、書き写して突き合わせるだけになる
  * - 共有部品が使い方の文を印に書くこと → それぞれの部品（`components/ui/Button/Button.tsx`等）。ここでは本物の
  *   `Button`で1つだけ通す

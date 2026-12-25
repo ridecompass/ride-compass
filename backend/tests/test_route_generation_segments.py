@@ -254,6 +254,23 @@ async def test_each_segment_line_carries_the_elevation_of_its_road_in_the_direct
     assert second.average_gradient_percent == round(-2.0 / road_m * 100, GRADIENT_VALUE_DECIMALS)
 
 
+@pytest.mark.parametrize(("start", "end", "climbed"), [(SOUTH_WEST, SOUTH_EAST, 2.0), (SOUTH_EAST, SOUTH_WEST, 0.0)],
+                         ids=["登る向き", "下る向き"])
+async def test_each_segment_carries_the_height_climbed_in_the_direction_ridden_and_the_route_gain_is_their_sum(
+    engine_over, start, end, climbed,
+):
+    """画面は坂の「登り○m」を坂に入る区間の登りの和で出す。区間の登りが走る向きで数えた獲得標高で、候補の獲得標高がその和でないと、
+    坂がルート全体のときに2つの数字が食い違う。道100は西→東に2m登り、道101は標高を持たない。"""
+    generator = await engine_over(grid_network(elevation_of={100: (10.0, 12.0)}, no_gradient_ways={101}))
+
+    candidate = fastest_of((await generator.generate_via_waypoints(
+        at(start), [], destination=at(end), max_routes=3, start_time=DEPARTURE)).candidates)
+
+    gains = [segment.elevation_gain_m for segment in candidate.segments]
+    assert sorted(gains, key=lambda gain: gain is not None) == [None, climbed]
+    assert candidate.elevation_gain_m == climbed
+
+
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
 DEAD_END_WAY, DEAD_END_NODE = 400, 95
 

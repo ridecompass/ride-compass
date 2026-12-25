@@ -6,7 +6,9 @@
 読み、判定しないレイヤー（事故・立ち寄り先は対象範囲を一括で取り込むため「範囲の一部だけ取得済み」が無い）は`covered`を
 常に真にする。`:layer_name`・`:extent`・タイル座標（`:z`・`:x`・`:y`・`:xmin`等）は読み出しの側が渡す。
 
-どのレイヤーも、タイルの中の近い点を凡例の行ごとに1つの代表点へ束ねて焼く（`point_cluster_sql`）。
+どのレイヤーも、タイルの中の近い点を凡例の行ごとに1つの代表点へ束ねて焼き、代表点は束ねた点の数
+（`domain/map_display.py: POINT_COUNT_PROPERTY`）と、2点以上なら束ねた名前のある点（上限まで）の名前と位置と元データの鍵
+（`domain/map_display.py: POINT_MEMBERS_PROPERTY`）、1点だけなら元データの鍵（`domain/map_display.py: POINT_SOURCE_KEY_PROPERTY`）を持つ。
 """
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -21,6 +23,7 @@ from app.domain.geo import COORDINATE_DECIMALS, degrees_covering_m
 from app.domain.map_display import (
     POINT_CLUSTER_CELLS_PER_TILE,
     POINT_COUNT_PROPERTY,
+    POINT_MEMBERS_LIMIT,
     POINT_MEMBERS_PROPERTY,
     POINT_SOURCE_KEY_PROPERTY,
 )
@@ -77,7 +80,8 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
     1点だけなら元データの鍵`POINT_SOURCE_KEY_PROPERTY`を持つ。
 
     行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
-    重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。
+    重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。束ねた点に並べる名前のある点も、
+    同じ選び順（同じ所なら名前・元データの鍵の順）の先頭から`POINT_MEMBERS_LIMIT`件までを選び、名前の順に並べる。
     """
     row_columns = ", ".join(f"celled.{c}" for c in rows)
     selected = ", ".join(f"celled.{c} AS {c}" for c in properties)
@@ -86,13 +90,20 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
         grid AS (
             SELECT {envelope} AS env, {cells} AS cells
         ),
-        celled AS (
+        gridded AS (
             SELECT points.*, m.geom AS geom_3857,
                    floor((ST_X(m.geom) - ST_XMin(grid.env)) * grid.cells
                          / (ST_XMax(grid.env) - ST_XMin(grid.env))) AS cell_x,
                    floor((ST_Y(m.geom) - ST_YMin(grid.env)) * grid.cells
                          / (ST_YMax(grid.env) - ST_YMin(grid.env))) AS cell_y
             FROM points CROSS JOIN grid CROSS JOIN LATERAL (SELECT ST_Transform(points.geom, 3857) AS geom) m
+        ),
+        celled AS (
+            SELECT celled.*,
+                   row_number() OVER (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y, celled.name IS NULL
+                                      ORDER BY {preference}, ST_X(celled.geom), ST_Y(celled.geom),
+                                               celled.name, celled.source_key) AS member_rank
+            FROM gridded celled
         )
         -- 升ごとの件数と中身は、升の点の行へ窓関数で載せる。升の集計と点を結び付け直すと、凡例の行（NULLを含みうる）を
         -- IS NOT DISTINCT FROM で比べることになり、PostgreSQL は総当たりでしか結べず、点の密なタイルで時間切れになる。
@@ -106,7 +117,7 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
                 (json_agg(json_build_array(celled.name, round(ST_X(celled.geom)::numeric, {COORDINATE_DECIMALS}),
                                            round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS}),
                                            celled.source_key))
-                     FILTER (WHERE celled.name IS NOT NULL) OVER members)::text
+                     FILTER (WHERE celled.name IS NOT NULL AND celled.member_rank <= {POINT_MEMBERS_LIMIT}) OVER members)::text
             END AS {POINT_MEMBERS_PROPERTY}
         FROM celled
         WINDOW cell AS (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y),

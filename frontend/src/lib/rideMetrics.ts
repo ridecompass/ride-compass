@@ -175,7 +175,7 @@ function closeMinute(nowMs: number): void {
   recording.minute = next;
 }
 
-/** 走行モードを始めたとき。前の走行の記録を消して記録を始める。 */
+/** 走行モードを始めたとき。前の走行中の動作ログを消して記録を始める。 */
 export function startRideMetrics(): void {
   if (recording !== null || typeof window === "undefined") return;
   const nowMs = Date.now();
@@ -276,7 +276,7 @@ export function bindRideMetrics(map: MapLibreMap): () => void {
   };
 }
 
-/** 端末に残した、直近の1回の走行の記録。無ければ null。読めなければ投げる。 */
+/** 端末に残した、直近の1回の走行中の動作ログ。無ければ null。読めなければ投げる。 */
 export function readRideMetrics(): RideMetricsLog | null {
   return readStored<RideMetricsLog>(STORAGE_KEY, LABEL);
 }

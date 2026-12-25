@@ -2,10 +2,7 @@
  * 描き方が同じで絞り込みだけが違う層が分かれているほど地図を1回描くのが重くなる。 */
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from "maplibre-gl";
 
-import { valueAt } from "@/features/map/layers/basemapRoadWidth";
-
-/** 基礎地図のベクタタイルが道路網を収めているレイヤー名（OpenMapTilesスキーマ）。 */
-const ROAD_NETWORK_SOURCE_LAYER = "transportation";
+import { ROAD_NETWORK_SOURCE_LAYER, valueAt } from "@/features/map/layers/basemapRoadWidth";
 
 /** 層ごとに値が違っても、地物ごとに値を引く式にして1つの層へまとめられる属性と、書かれていないときの値（MapLibreのスタイルの
  * 決まりの既定値）。ほかの属性は、まとめる層どうしで同じ値のときだけまとめる。 */

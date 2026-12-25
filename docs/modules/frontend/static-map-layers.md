@@ -13,7 +13,9 @@
 |---|---|
 | `lib/mapDisplay/roadTracks.ts` | 道の線の層（画面の設定が配る`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）と、道の区分が入る行（`lib/mapDisplay/roadTracks.ts: roadTrackRowOf`）。地図の線・地図の凡例・区間の小窓の区分が同じ行を読むので、同じ道が地図と小窓で同じ色・呼び名になる |
 | `lib/valueMembers.ts` | 1つの区間が並べて持つ値（区分の組・タグに並んだ値）を区切りで分ける（`lib/valueMembers.ts: valueMembers`）のと、地図のタイルの値が並んだ値のどれかを持つかの式（`lib/valueMembers.ts: hasMemberExpression`）。区切りはbackendの生成物から読む |
-| `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路の色を避け方ごとにしている間に詳細設定の道路の避け方を塗る線（下記「詳細設定の道路の避け方」）と、詳細を見ている1本の強調。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
+| `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路の色を避け方ごとにしている間に詳細設定の道路の避け方を塗る線（下記「詳細設定の道路の避け方」）。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
+| `features/map/scene/groups/roadTiles.ts` | 道の区間の線のタイル（生成物`region-tile-config.json`の`road_layers`の層ごと）の配信先と地図のソースの宣言。同じタイルを読む部品はソースを分け合う |
+| `features/map/scene/groups/inspected.ts` | 詳細を見ている1本の道の強調と、地点・点の小窓が指す所の印。押した道の答えの線の形を自分のソースで描き、道のタイルを読まない |
 | `features/map/scene/groups/regulationLayers.ts` | 道に規制を描く層（下の「道に規制を描く層」）。どの層も宣言（`lib/mapDisplay/regulationLayers.ts: REGULATION_LAYERS`）を読む同じ部品で、縞（通れない道）・帯（一方通行の通れる向き）・曲がる所の印・一時停止の丸を描き |
 | `lib/mapDisplay/regulationLayers.ts` | 道に規制を描く層の宣言（backend の`mapDisplay.regulation`）の形と並びと、宣言の行から描く値を引く判断。地図の描き方と凡例が同じ宣言を読む |
 | `features/map/scene/groups/footpaths.ts` | 歩行者用の道の層（backend の`mapDisplay.footpath`）。ルートに使わない歩道・階段・歩道橋等を、道の種類ごとに線の形（太さ・破線・薄さ）を変えて、地の明るさで選ぶ1色で描く。道路の色を避け方ごとにしている間は、宣言の段（`avoidanceLevel`）の色で描く。凡例の行は`features/map/scene/legends.ts: footpathLegendAxes`が同じ宣言から作る |
@@ -33,7 +35,7 @@
 | `features/map/layers/basemapRoadWidth.ts` | 背景の地図が道を描く太さ（道の種類ごとの式）を、路面タイルの道の種別で引く1つの式にまとめる（縞・帯と詳細設定の道路の段の線の太さと、参考の層を道の縁の外へずらす量）。背景の地図の道の種類の対応（背景の地図の決まりの写し）を持つ |
 | `features/map/layers/regulationPatterns.ts` | 道に規制を描く層の絵: 通れない道の縞と、一方通行の帯の模様（線に沿って繰り返す絵）と、曲がる所の標識の絵（通れる向きの組ごと）と、種類を描く絵ごとの凡例の見本。色と寸法は層の宣言から作る。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
 | `features/map/layers/sdfIcon.ts` | 地図の記号に使う単色シルエット（例: ルート矢印・落雷の記号）の描画の土台。白で塗った絵を`sdf: true`で登録し、色はicon-colorで付ける。canvasの2D描画が使えなければ投げる——空の絵を黙って返すと記号が地図から消えるだけで誰も気づけない。**単体テストは持たない**（テスト環境のcanvasは2D描画を実装しない。絵の中身は座標の宣言そのもので、写してもなにも守らない） |
-| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤーはどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名も同じ一覧から読む。道の区間の線のレイヤーは一覧の値ごとに配り始めるズーム・出典・時刻で変わるかを持ち、`features/map/scene/groups/roadLines.ts: roadTilesFrom`が一覧を回して配信先を作る（出発時刻を含む路面タイルのコマの印は、時刻で変わるレイヤーのURLにだけ載せる）。層を足しても frontend の手書きは要らない |
+| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤーはどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名も同じ一覧から読む。道の区間の線のレイヤーは一覧の値ごとに配り始めるズーム・出典・時刻で変わるかを持ち、`features/map/scene/groups/roadTiles.ts: roadTilesFrom`が一覧を回して配信先を作る（出発時刻を含む路面タイルのコマの印は、時刻で変わるレイヤーのURLにだけ載せる）。層を足しても frontend の手書きは要らない |
 | `lib/tileBaseUrl.ts` | タイル配信元オリジンの決定（既定はフロント自身のオリジン＝rewrites経由、`lib/tileBaseUrl.ts: NEXT_PUBLIC_TILE_BASE_URL`設定時はbackend直接）。路面/POI/事故タイル・国土地理院の標高タイル（地形の陰影）・JMA動的タイル（[動的気象レイヤー](dynamic-weather-layers.md)）が共通に使う |
 | `lib/backendRewrites.ts` | rewritesの向け先の組み立て（タイル類は`BACKEND_INTERNAL_URL`へ）と、開発機の画面を本番のデータで開く切り替えの判断（切り替えが入った開発サーバーのときだけ、タイルとAPIの`/prod/…`を本番のbackendへ向ける）・同じ Wi-Fi の端末から開くときの開発機の LAN の住所 |
 | `next.config.ts`（`frontend/`直下） | フロント自身のオリジンへ来たタイル類（路面・POI・事故等）の要求をbackendへ転送するrewrites（向け先は`lib/backendRewrites.ts`）と、その転送を打ち切るまでの時間（`experimental.proxyTimeout`）。開発機の画面を本番のデータで開く切り替え（[setup.md](../../architecture/setup.md)「開発機の画面を本番のデータで開く」）も読む。e2eのビルドで型の検査を外す設定（`typescript`）も持つ（[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「E2E・画面の撮影の走らせ方」） |
@@ -80,7 +82,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 
 ## レイヤーを1枚足すときに触る場所
 
-源泉（backendの`domain/map_display.py: _LAYER_SPECS`）へ描き方以外の宣言（種別・情報源・性質・名前・説明・(i)の文・最初に隠す行。
+源泉（backendの`domain/map_display.py: _LAYER_SPECS`）へ描き方以外の宣言（種別・情報源・性質・名前・説明・(i)の文。
 一次属性を描くレイヤーの名前は属性の名前で、書かない）を1件、
 アイコンの表（`components/ui/icons/mapLayerIcons.ts: MAP_LAYER_ICONS`）へ1行足し（表示専用の凡例があれば`readOnlyLegends.ts`の`READ_ONLY_LEGENDS`へも）、そのレイヤーの描き方を
 家族の宣言（`features/map/scene/groups/*.ts`。道路の線なら`roadLines.ts`、点なら`points.ts`、
@@ -136,7 +138,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 選べない行（0次ハードフィルタ。いつも通れない道。行の`section`は路面タイルの`hard-filter`）も同じ式で通らないの色に塗る。この行は道の線の
 層に無いので、区分を塗っている層が1つでもある間は、どの区分の道でも塗る（道の凡例には並べない。
 `lib/roadAvoidance.ts: avoidanceChoiceOf`・`features/map/view/useRoadAvoidanceColoring.ts`）。道の区分と規制の決まりを名前で結ばない。自転車の通行規制の縞は上に重なるので、縞を出している間は縞が見える。
-太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
+太さは背景の地図がその道を描く太さ（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
 チェックした行が1つでもある間だけ塗る（`features/map/view/useRoadAvoidanceColoring.ts`）。一覧の段ごとのチェックを外した段は、組んだ段がその段になる道を
 塗らない（[地図: オーバーレイ・凡例](map-overlay-controls.md)「道路の色」）。
 

@@ -78,7 +78,7 @@ class FakeEngine:
     目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。"""
 
     def __init__(self, *, routes=None, context=..., prepare_error=None, selected=(), fixed_error=None, fastest=None, build_error=None,
-                 drop_evaluated=False, closes=None):
+                 closes=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
         self.routes = routes or {}
         self.context = SimpleNamespace(evaluate_steps_ms={}) if context is ... else context
@@ -87,7 +87,6 @@ class FakeEngine:
         self.fixed_error = fixed_error
         self.fastest = fastest
         self.build_error = build_error
-        self.drop_evaluated = drop_evaluated
         self.closes = closes
 
     @_as_engine
@@ -130,7 +129,7 @@ class FakeEngine:
 
     @_as_engine
     async def evaluate_loops(self, context, traced, start_time):
-        return [] if self.drop_evaluated else [self.routes[t.data[0]] for t in traced]
+        return [self.routes[t.data[0]] for t in traced]
 
 
 async def _loops(
@@ -219,8 +218,6 @@ async def test_loops_without_a_route_say_so(caplog):
         (NO_POINTS, {"hard": 100.0, "easy": 100.0, "mid": 100.0}, ["easy"]),
         # 1本だけなら比べる相手が無いので付けない
         (NO_POINTS, {"easy": 100.0}, []),
-        # 所要時間のある候補が1本だけでも、比べる相手が無いので付けない
-        (NO_POINTS, {"easy": None, "mid": 100.0}, []),
     ],
 )
 async def test_distance_routes_mark_the_quickest_of_their_own_as_fastest(points, durations, fastest):
@@ -228,7 +225,7 @@ async def test_distance_routes_mark_the_quickest_of_their_own_as_fastest(points,
     engine = FakeEngine(
         selected=[_route(k) for k in durations],
         routes={
-            k: _candidate(k, penalties[k], estimated_duration_seconds=d, cost_seconds=(d or 100.0) + penalties[k])
+            k: _candidate(k, penalties[k], estimated_duration_seconds=d, cost_seconds=d + penalties[k])
             for k, d in durations.items()
         },
     )

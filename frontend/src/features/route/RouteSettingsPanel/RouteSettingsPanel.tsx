@@ -6,24 +6,22 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { List } from "@/components/ui/List/List";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { axisIconFor } from "@/components/ui/icons/axisIconPalette";
-import { COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS, type CostLevel } from "@/features/route/costPreference";
+import { COST_MULTIPLIER_LEVELS } from "@/features/route/costPreference";
 import {
   AXIS_OFF,
   DISABLED_LABEL,
   STANDARD_COST_FACTOR,
   STANDARD_COST_PREFERENCE,
-  axisSettingOf,
   countsCosts,
-  withAxisSetting,
 } from "@/lib/costPreference";
-import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { CostPreference } from "@/types/route";
 import { Button } from "@/components/ui/Button/Button";
-import LevelRow, { type ScaleLevel } from "./LevelRow";
+import LevelRow from "./LevelRow";
 import { cn } from "@/lib/cn";
 import { Callout } from "@/components/ui/Callout/Callout";
 import { CostCatalogNotice } from "./CatalogNotice";
 import DetailsGroupHeader from "./DetailsGroupHeader";
+import { useBurdens } from "./useBurdens";
 
 // 部品にせず関数で描く。部品の本体で`axisIconFor`の戻りを描くとreact-hooks/static-componentsが誤検知し、
 // パネルの本体の中で部品を定義すると、描き直しのたびにアイコンが作り直される。
@@ -31,18 +29,6 @@ function renderIcon(iconId: string) {
   const Icon = axisIconFor(iconId);
   return <Icon size={14} />;
 }
-
-/** 段`levels`を目盛りの段にする。0の段は無効（数えない）。色は詳細設定の道路の段と同じく宣言が配る明るい地の色。 */
-function scaleLevels(levels: readonly CostLevel[]): ScaleLevel<string>[] {
-  return levels.map(({ value, label, color }) => ({ key: String(value), label, color, off: value === 0 }));
-}
-
-export const STRENGTH_SCALE = scaleLevels(COST_STRENGTH_LEVELS);
-/** 軸ごとの段: 無効（数えない）を先に、続けて倍率の段。 */
-export const AXIS_SCALE: ScaleLevel<string>[] = [
-  { key: AXIS_OFF, label: DISABLED_LABEL, color: null, off: true },
-  ...scaleLevels(COST_MULTIPLIER_LEVELS),
-];
 
 const STANDARD_LABEL = COST_MULTIPLIER_LEVELS.find(({ value }) => value === STANDARD_COST_FACTOR)?.label;
 
@@ -54,36 +40,22 @@ interface RouteSettingsPanelProps {
 // 行の頭の絵を印の列に置き、名前を名前の列から始める（並びの間は印の列の後だけ広げる）。
 const markColumn = "mr-1 inline-flex w-mark flex-none justify-center";
 
-/** 総合が無効で、どの軸も数えない間の知らせ。 */
-function AxesUnusedNote({ costPreference }: { costPreference: CostPreference }) {
-  const t = useTranslations();
-  const catalog = useCostAxisCatalog();
-  const totalLens = catalog.lenses?.totalLens ?? null;
-  if (countsCosts(costPreference) || totalLens === null || catalog.axes.length === 0) return null;
-  return (
-    <Callout tone="info" role="status">
-      {t("route.settings.axesUnused", { total: totalLens.label, disabled: DISABLED_LABEL })}
-    </Callout>
-  );
-}
-
 /** 詳細設定の「負荷」のまとまり。一番上の総合のレンズの行で負荷の全部を数える割合を選び、その下で費用の軸ごとに、割合の段か無効（数えない）を選ぶ。 */
 export default function RouteSettingsPanel({ costPreference, onCostPreferenceChange }: RouteSettingsPanelProps) {
   const t = useTranslations();
-  const catalog = useCostAxisCatalog();
-  const standard = catalog.axes.every((axis) => axisSettingOf(costPreference, axis.axisId) === STANDARD_COST_FACTOR);
-  // 総合の行の名前は一覧が持つので、行は一覧が届いてから出す（軸の行と同じ）。
-  const totalLens = catalog.lenses?.totalLens ?? null;
+  const { total, axes } = useBurdens();
+  const standard = axes.every((axis) => axis.valueOf(costPreference) === String(STANDARD_COST_FACTOR));
+  const unused = !countsCosts(costPreference);
 
   return (
     <div className="text-body flex flex-col gap-2">
       <DetailsGroupHeader
         title={t("route.settingsTabs.weights")}
         actions={
-          totalLens !== null &&
-          catalog.axes.length > 0 && (
+          total !== null &&
+          axes.length > 0 && (
             <Button
-              usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "", total: totalLens.label })}
+              usage={t("route.settings.resetUsage", { standard: STANDARD_LABEL ?? "", total: total.label })}
               variant="text"
               size="sm"
               disabled={standard}
@@ -95,47 +67,47 @@ export default function RouteSettingsPanel({ costPreference, onCostPreferenceCha
         }
       />
       <CostCatalogNotice />
-      {totalLens !== null && (
+      {total !== null && (
         <LevelRow
           className="pb-1.5 border-b border-border"
-          aria-label={t("route.settings.totalScale", { total: totalLens.label })}
+          aria-label={total.scaleLabel}
           usage={t("route.settings.totalScaleUsage")}
-          levels={STRENGTH_SCALE}
-          value={String(costPreference.strength)}
-          onChange={(key) => onCostPreferenceChange({ ...costPreference, strength: Number(key) })}
+          levels={total.levels}
+          value={total.valueOf(costPreference)}
+          onChange={(key) => onCostPreferenceChange(total.withValue(costPreference, key))}
           name={
             <>
               {/* 地図のレンズの総合と同じ絵。 */}
               <span aria-hidden="true" className={markColumn}>
-                {renderIcon(totalLens.iconId)}
+                {renderIcon(total.iconId)}
               </span>
-              <span className="font-bold">{totalLens.label}</span>
-              <InfoPopover triggerAriaLabel={t("common.infoOf", { name: totalLens.label })}>
-                <GuideText text={t("route.settings.totalGuide", { disabled: DISABLED_LABEL })} />
+              <span className="font-bold">{total.label}</span>
+              <InfoPopover triggerAriaLabel={t("common.infoOf", { name: total.label })}>
+                <GuideText text={total.description} />
               </InfoPopover>
             </>
           }
         />
       )}
-      <AxesUnusedNote costPreference={costPreference} />
-      <List className={cn(!countsCosts(costPreference) && "opacity-50")}>
-        {catalog.axes.map((axis) => {
-          const setting = axisSettingOf(costPreference, axis.axisId);
+      {unused && total !== null && axes.length > 0 && (
+        <Callout tone="info" role="status">
+          {t("route.settings.axesUnused", { total: total.label, disabled: DISABLED_LABEL })}
+        </Callout>
+      )}
+      <List className={cn(unused && "opacity-50")}>
+        {axes.map((axis) => {
+          const value = axis.valueOf(costPreference);
           return (
-            <li key={axis.axisId}>
+            <li key={axis.key}>
               <LevelRow
-                aria-label={t("route.settings.axisScale", { axis: axis.label })}
+                aria-label={axis.scaleLabel}
                 usage={t("route.settings.axisScaleUsage")}
-                levels={AXIS_SCALE}
-                value={String(setting)}
-                onChange={(key) =>
-                  onCostPreferenceChange(
-                    withAxisSetting(costPreference, axis.axisId, key === AXIS_OFF ? AXIS_OFF : Number(key)),
-                  )
-                }
+                levels={axis.levels}
+                value={value}
+                onChange={(key) => onCostPreferenceChange(axis.withValue(costPreference, key))}
                 name={
                   // 無効の軸は、絵と名前を薄くして数えていないことを見せる（選ぶつまみは薄めない）。
-                  <span className={cn("flex min-w-0 flex-1 items-center gap-1", setting === AXIS_OFF && "opacity-50")}>
+                  <span className={cn("flex min-w-0 flex-1 items-center gap-1", value === AXIS_OFF && "opacity-50")}>
                     <span aria-hidden="true" className={markColumn}>
                       {renderIcon(axis.iconId)}
                     </span>

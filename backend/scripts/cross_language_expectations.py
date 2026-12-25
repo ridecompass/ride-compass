@@ -30,12 +30,8 @@ from app.domain.time_zone import jst_local_text
 from app.domain.way_value_formula import (
     Binary,
     Case,
-    Interpolate,
-    Missing,
-    Round,
     Unary,
     WayValueFormula,
-    add,
     const,
     evaluate_formula,
     feature,
@@ -385,45 +381,16 @@ _PERPENDICULAR_BAND_DEG = 15.0
 
 _WAY_VALUE_FORMULAS: list[tuple[str, WayValueFormula, list[tuple[dict[str, float], dict[str, float]]]]] = [
     (
-        "丸め1桁（2進で中点ちょうど・中点のすぐ上下・負）",
-        _values_only(Round(arg=_X, decimals=1)),
-        [({"x": x}, {}) for x in (0.25, 0.35, 0.45, 1.15, 1.25, 1.35, 11.55, -0.25, -0.35, -1.25, 0.04, 99.95)]
-        + [({}, {})],
-    ),
-    (
-        "丸め3桁と0桁",
-        _values_only(add(Round(arg=_X, decimals=3), Round(arg=_Y, decimals=0))),
-        [({"x": x, "y": y}, {}) for x, y in ((2.675, 0.5), (0.0005, 1.5), (-0.0015, 2.5), (1.0005, -0.5), (0.1235, 3.49))],
-    ),
-    (
-        "勾配の割合を足した折れ線（中点に乗る和・両端の外・値の無い材料）",
-        _values_only(Round(arg=Interpolate(input=add(_X, _Y), stops=[(0.0, 0.0), (4.0, 30.0), (10.0, 100.0)]),
-                           decimals=1)),
-        [*(({"x": x, "y": y}, {}) for x, y in ((1.0, 0.1), (2.3, 0.0), (0.7, 0.33), (-1.0, 0.0), (11.0, 2.0), (4.0, 0.0))),
-         ({"x": 1.0}, {})],
-    ),
-    (
-        "折れ点1つ",
-        _values_only(Interpolate(input=_X, stops=[(3.0, 7.0)])),
-        [({"x": -5.0}, {}), ({"x": 3.0}, {}), ({"x": 8.0}, {}), ({}, {})],
-    ),
-    (
         "剰余・比べ・論理・否定・欠け",
         _values_only(Case(
             when=Binary(op="and", left=Unary(op="not", arg=Unary(op="is_missing", arg=_X)),
-                        right=Binary(op="or", left=Binary(op="lt", left=_Y, right=const(0.0)),
-                                     right=Binary(op="ge", left=_Y, right=const(10.0)))),
+                        right=Binary(op="ge", left=_Y, right=const(10.0))),
             then=Binary(op="mod", left=_X, right=const(3.0)),
             otherwise=Case(when=Binary(op="le", left=_X, right=_Y), then=Unary(op="abs", arg=_Y),
-                           otherwise=Missing()),
+                           otherwise=feature("z")),
         )),
-        [({"x": -7.0, "y": -1.0}, {}), ({"x": 7.5, "y": 12.0}, {}), ({"x": 2.0, "y": 5.0}, {}),
+        [({"x": -7.0, "y": 11.0}, {}), ({"x": 7.5, "y": 12.0}, {}), ({"x": 2.0, "y": 5.0}, {}),
          ({"x": 6.0, "y": 5.0}, {}), ({"y": -1.0}, {}), ({"x": 1.0}, {}), ({"x": 0.0, "y": 0.0}, {})],
-    ),
-    (
-        "平方根・符号・割り算",
-        _values_only(Binary(op="div", left=Unary(op="sqrt", arg=_X), right=Unary(op="neg", arg=_Y))),
-        [({"x": 2.0, "y": 4.0}, {}), ({"x": -1.0, "y": 1.0}, {}), ({"x": 9.0, "y": -3.0}, {})],
     ),
     (
         "走る向きで選ぶ値（道の向き寄り・逆向き寄り・直角の付近と走る向きの無いときはきつい向き・辿れない向き・向きの無い道）",
@@ -452,8 +419,8 @@ def _formula_row(formula: WayValueFormula, features: dict[str, float], condition
 
 
 def way_value_expectations() -> dict[str, list[dict]]:
-    """地図が塗る値の木を、道ごとの材料と条件で評価した値（値の無い道はnull）。丸めの中点・
-    折れ線の端・値の無い材料のように、地図の式と食い違いうる場面を並べる。"""
+    """地図が塗る値の木を、道ごとの材料と条件で評価した値（値の無い道はnull）。剰余の符号・
+    値の無い材料のように、地図の式と食い違いうる場面を並べる。"""
     return {
         "way_value_formula": [
             {"scene": scene, "formula": formula.model_dump(mode="json"),

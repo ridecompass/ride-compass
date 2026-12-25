@@ -8,10 +8,11 @@ import { CopyIcon } from "@/components/ui/icons/lucideIcons";
 import { clearDebugLog, type DebugLogEntry, type DebugLogLevel } from "@/lib/debugLog";
 import FloatingPanel from "@/components/FloatingPanel/FloatingPanel";
 import { Button } from "@/components/ui/Button/Button";
-import { Callout } from "@/components/ui/Callout/Callout";
+import { Callout, NOTICE_FACE } from "@/components/ui/Callout/Callout";
 import { Select } from "@/components/ui/Input/Input";
 import { LogLine } from "@/components/ui/LogLine/LogLine";
 import { textVariants } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 
 interface DebugConsoleProps {
   /** パネルの開閉（デバッグモードのON/OFFとは別。記録はモードがONなら常に続く）。 */
@@ -100,7 +101,10 @@ export default function DebugConsole({ open, onClose }: DebugConsoleProps) {
           {copyError}
         </Callout>
       )}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto rounded-b-md bg-notice px-2 py-1 wrap-anywhere">
+      <div
+        ref={listRef}
+        className={cn(NOTICE_FACE, "min-h-0 flex-1 overflow-y-auto rounded-b-md px-2 py-1 wrap-anywhere")}
+      >
         {entries.length === 0 && <p className={textVariants({ variant: "hint" })}>{t("waiting")}</p>}
         {entries.length > 0 && visibleEntries.length === 0 && (
           <p className={textVariants({ variant: "hint" })}>

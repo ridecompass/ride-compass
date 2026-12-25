@@ -211,8 +211,6 @@ function pointImagesOf(layer: PointLayer): readonly MapSceneImage[] {
   }));
 }
 
-/** 束ねた点の数の字の大きさ（画素）。 */
-const COUNT_TEXT_SIZE_PX = 12;
 /** 数の字。基礎地図（OpenFreeMap の liberty）の字の置き場にある字体を名指す（無い字体は字が出ない）。 */
 const COUNT_TEXT_FONT = ["Noto Sans Bold"];
 
@@ -234,7 +232,7 @@ function pointLook(
       "icon-opacity": POINT.opacityByLayer[layer.attr_id] ?? 1,
       "text-color": palette.semantic.mark_glyph,
       "text-halo-color": palette.semantic.mark_halo,
-      "text-halo-width": 1.5,
+      "text-halo-width": POINT.countTextHaloWidthPx,
     },
     layout: {
       "icon-image": iconImageExpression(layer, glyphCategories(layer)),
@@ -242,9 +240,9 @@ function pointLook(
       "symbol-sort-key": sortKeyExpression(layer),
       "text-field": ["case", [">", COUNT, 1], ["to-string", COUNT], ""],
       "text-font": COUNT_TEXT_FONT,
-      "text-size": COUNT_TEXT_SIZE_PX,
+      "text-size": POINT.countTextSizePx,
       "text-anchor": "left",
-      "text-offset": ["literal", [POINT.iconSizePx / 2 / COUNT_TEXT_SIZE_PX, 0]],
+      "text-offset": ["literal", [POINT.iconSizePx / 2 / POINT.countTextSizePx, 0]],
     },
   };
 }

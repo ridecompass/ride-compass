@@ -19,7 +19,7 @@ export interface PopupTarget {
 
 /**
  * 地図の小窓に出している中身。小窓はいつも1つで、最後に押した物の中身を出す。点と道は押して開き、区間は選んでいる区間から導く
- * （区間を選んでいて、押して開いた中身が無ければ区間の中身）。`segment`は開いた中身が属する、選んでいる区間で、区間の選びが
+ * （区間を選んでいて、押して開いた中身が無ければ区間の中身）。点の`segment`は開いた中身が属する、選んでいる区間で、区間の選びが
  * 変わったら閉じる。`shape`は押した物の形で、寄せるアイコンはこれへ寄せる。
  */
 export type MapPopup =
@@ -38,10 +38,9 @@ export type MapPopup =
       properties: RoadAtProperties;
       tracks: readonly RoadTrackRow[];
       shape: Shape;
-      segment: null;
     }
   /** 押した所（何も無い所・道）。 */
-  | { kind: "spot"; lngLat: [number, number]; shape: Shape; segment: null }
+  | { kind: "spot"; lngLat: [number, number]; shape: Shape }
   /** 選んでいる区間（中身はページが描く）。 */
   | { kind: "segment"; segment: SelectedRouteSegment };
 
@@ -110,14 +109,14 @@ export function useMapPopups(
           segment: latest.current.selectedRouteSegment,
         }),
       openRoad: (road) => {
-        const next: OpenedPopup = { kind: "road", ...road, segment: null };
+        const next: OpenedPopup = { kind: "road", ...road };
         deselect();
         latest.current.setOpened(next);
         setRevealFor(next);
       },
       openSpot: (lngLat) => {
         deselect();
-        latest.current.setOpened({ kind: "spot", lngLat, shape: [lngLat], segment: null });
+        latest.current.setOpened({ kind: "spot", lngLat, shape: [lngLat] });
       },
       close: () => {
         deselect();

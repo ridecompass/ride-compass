@@ -20,6 +20,7 @@ from app.domain.attributes import ElevationAttribute
 from app.domain.graph import LeanEdge
 from app.domain.lens_total import lens_band_edges
 from app.domain.route import EdgeSegment, RouteSegmentDetail
+from app.domain.route_line import concat_edge_geometries
 
 WIDTH = route.SEGMENT_BIN_DISTANCE_KM
 
@@ -36,7 +37,7 @@ def _segments(distances: list[float], **fields_per_segment) -> list[EdgeSegment]
                 "sustained_gradient_percent": None, "average_gradient_percent": None, "estimated_arrival_time": "2026-09-22T08:10:00+09:00",
                 "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0, "ride_band_seconds": 0.0,
                 "deciding_row": None,
-                "road_classes": {}, "regulations": (), "regulation_margin": False, "stops": {}}
+                "road_classes": {}, "regulations": (), "regulation_margin": False, "stops": {}, "elevation_gain_m": None}
                | {name: values[i] for name, values in fields_per_segment.items()}),
         ))
     return segments
@@ -70,7 +71,6 @@ def test_a_short_road_is_painted_from_its_seconds_and_length_before_rounding():
     seconds, length_m = 0.307, 49.6
     [bin_] = _binned(_segments([0.05], length_m=[length_m], axis_seconds=[{"axis_a": seconds}]))
 
-    assert bin_.lens_seconds_per_km is not None
     edges = lens_band_edges([seconds / (length_m / 1000)]).tolist()
     assert bisect_right(edges, bin_.lens_seconds_per_km["axis_a"]) == 1, (bin_.lens_seconds_per_km, edges)
 
@@ -124,7 +124,7 @@ def test_the_grade_before_each_point_is_that_of_the_unrounded_profile_and_drops_
                     profile=((0.0, 10.0), (0.2, 10.66), (0.5, 8.86), (0.7, 20.0), (0.9, 20.04), (1.0, None)))
     attribute = ElevationAttribute(edge_id="1:0:f", start_elevation_m=0.0, end_elevation_m=0.0, elevation_gain_m=0.0,
                                    elevation_loss_m=0.0, average_grade=None, steepest_gain_percent=3.3, steepest_loss_percent=6.0)
-    geometry, offsets, distances, grades = route.concat_edge_geometries([edge])
+    geometry, offsets, distances, grades = concat_edge_geometries([edge])
 
     [facts] = route.facts_of_edges([edge], (geometry["coordinates"], distances, offsets, grades), [attribute], [{}], [()])
 
@@ -227,10 +227,20 @@ _ONE_WAY = partial(route.RegulationNote, label="一方通行", when="いつも",
     # 指す所の違う一方通行は、続く道に当たっても別の規制。
     ([(_ONE_WAY(longitude=139.005, followed=True),), (_ONE_WAY(longitude=139.015, followed=False),)],
      [_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.015, followed=False)]),
-], ids=["同じ区間", "続く区間", "指す所が違う"])
+    # 出どころで当たる区間の範囲がずれても、重なる区間で同じなら1件。
+    ([(_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.005, followed=False)),
+      (_ONE_WAY(longitude=139.015, followed=True),), (_ONE_WAY(longitude=139.025, followed=True),)],
+     [_ONE_WAY(longitude=139.015, followed=True)]),
+    ([(_ONE_WAY(longitude=139.005, followed=False),), (_ONE_WAY(longitude=139.015, followed=False),),
+      (_ONE_WAY(longitude=139.025, followed=True), _ONE_WAY(longitude=139.025, followed=False))],
+     [_ONE_WAY(longitude=139.025, followed=True)]),
+    # 重なる区間で向きが違えば、別の規制。
+    ([(_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.005, bearing_deg=270.0, followed=False)), ()],
+     [_ONE_WAY(longitude=139.005, followed=True), _ONE_WAY(longitude=139.005, bearing_deg=270.0, followed=False)]),
+], ids=["同じ区間", "続く区間", "指す所が違う", "範囲がずれる", "参考が先に始まる", "向きが違う"])
 def test_a_regulation_both_followed_and_referenced_is_one_followed_row(regulations, expected):
     """ルートが従う規制と同じ参考の規制は、ルートが従う1件にまとめる——両方を出すと、同じ規制が参考の札の有り無しで2行に並ぶ。
     同じでない規制は、続く道に当たっても別の行——1つにまとめると、片方の印が消えてルートが参考の規制に従っているように読める。"""
-    bins = _binned(_segments([0.1] * 2, regulations=regulations))
+    bins = _binned(_segments([0.1] * len(regulations), regulations=regulations))
 
     assert bins[0].regulations == expected

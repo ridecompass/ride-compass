@@ -62,6 +62,13 @@ export default function HardFilterPanel({
   const levelOf = (row: AvoidanceRow) => avoidanceLevelOf(row, roadAvoidance);
   const sections = avoidanceSections(avoidance);
   const standard = avoidance.rows.every((row) => levelOf(row) === row.default);
+  const scaleUsage = t("route.hardFilter.scaleUsage", {
+    wording: routeGenerateConfig.avoidance_multiplier_wording,
+    // 左端の段が色を持てば、指定なしの段（長い目盛り。色の無い段）より左に好む側の段がある。
+    prefers: String(levels[0]?.color != null),
+  });
+  // 目盛りと2段目に出す名前は段の名前。
+  const scale = levels.map(({ key, name, color }): ScaleLevel<AvoidanceLevel> => ({ key, label: name, color }));
   return (
     <div className="flex flex-col gap-1">
       {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、見出しの行に地図に表示する切り替えと「標準に戻す」を置く。 */}
@@ -122,12 +129,13 @@ export default function HardFilterPanel({
                       {run.items.map((row) =>
                         row.selectable ? (
                           <li key={row.key}>
-                            <AvoidanceLevelRow
-                              label={row.label}
-                              description={row.description}
-                              levels={levels}
-                              level={levelOf(row)}
-                              onLevelChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
+                            <LevelRow
+                              name={<RowName label={row.label} description={row.description} />}
+                              aria-label={t("route.hardFilter.scale", { label: row.label })}
+                              usage={scaleUsage}
+                              levels={scale}
+                              value={levelOf(row)}
+                              onChange={(level) => onRoadAvoidanceChange({ ...roadAvoidance, [row.key]: level })}
                             />
                           </li>
                         ) : (
@@ -161,40 +169,4 @@ function RowName({ label, description }: { label: string; description: string })
       <GuideText text={description} />
     </InfoPopover>
   );
-}
-
-function AvoidanceLevelRow({
-  label,
-  description,
-  levels,
-  level,
-  onLevelChange,
-}: {
-  label: string;
-  description: string;
-  levels: RoadAvoidanceView["levels"];
-  level: AvoidanceLevel;
-  onLevelChange: (level: AvoidanceLevel) => void;
-}) {
-  // 左端の段が色を持てば、指定なしの段（長い目盛り。色の無い段）より左に好む側の段がある。
-  const t = useTranslations();
-  const prefers = levels[0]?.color != null;
-  return (
-    <LevelRow
-      name={<RowName label={label} description={description} />}
-      aria-label={t("route.hardFilter.scale", { label })}
-      usage={t("route.hardFilter.scaleUsage", {
-        wording: routeGenerateConfig.avoidance_multiplier_wording,
-        prefers: String(prefers),
-      })}
-      levels={levels.map(scaleLevel)}
-      value={level}
-      onChange={onLevelChange}
-    />
-  );
-}
-
-/** 段を目盛りの段にする（目盛りと2段目に出す名前は段の名前）。 */
-function scaleLevel({ key, name, color }: RoadAvoidanceView["levels"][number]): ScaleLevel<AvoidanceLevel> {
-  return { key, label: name, color };
 }

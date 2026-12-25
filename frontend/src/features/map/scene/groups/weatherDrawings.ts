@@ -113,12 +113,7 @@ function markScaleAt(scale: MarkScale, properties: Readonly<Record<string, unkno
   return linearAt(markScaleStops(scale), Number(properties[scale.property] ?? 0));
 }
 
-/** 天気の印の形の線の座標の一辺を描く大きさ（ズーム13・倍率1のときの画面のpx）。風の矢羽根は線が細く羽根がつぶれやすいので
- * 大きめにする。 */
-const MARK_FRAME_PX = 32;
-const WIND_MARK_FRAME_PX = 38;
-
-function markImage(id: string, parts: readonly IconPart[], framePx = MARK_FRAME_PX): MapSceneImage {
+function markImage(id: string, parts: readonly IconPart[], framePx: number = WEATHER.markFramePx.mark): MapSceneImage {
   return { id, draw: () => drawWeatherMarkIcon(parts, framePx) };
 }
 
@@ -155,7 +150,7 @@ function markDrawing(options: {
 
 /** 風速の段ごとの風の矢印の絵（線の色が段の色）。 */
 const WIND_ARROW_ICONS = WIND_SPEED_COLOR_STOPS.map((stop, index) =>
-  markImage(`weather-wind-arrow-${index}`, weatherMarkParts("windArrow", stop.color), WIND_MARK_FRAME_PX),
+  markImage(`weather-wind-arrow-${index}`, weatherMarkParts("windArrow", stop.color), WEATHER.markFramePx.windMark),
 );
 
 /** 配信元のラスタ以外の要素の見た目。**源泉に要素が増えて見た目が無ければ型検査が落ちる**
@@ -174,7 +169,7 @@ const DRAWINGS: { readonly [K in DrawnKey]: Drawing } = {
   },
   "windVector/arrow/gridMark": markDrawing({
     icons: WIND_ARROW_ICONS,
-    framePx: WIND_MARK_FRAME_PX,
+    framePx: WEATHER.markFramePx.windMark,
     iconImage: bandExpression(
       ["get", "speed"],
       WIND_SPEED_COLOR_STOPS.map((stop, index) => ({ from: stop.speedMs, value: WIND_ARROW_ICONS[index].id })),
@@ -202,7 +197,7 @@ const DRAWINGS: { readonly [K in DrawnKey]: Drawing } = {
   "precipitationNowcast/linearRainbandAreaForecast/outline": RAINBAND_OUTLINE_DRAWING,
   "disaster/liden/gridMark": markDrawing({
     icons: [markImage("weather-liden", weatherMarkParts("liden", palette.semantic.mark_ink))],
-    framePx: MARK_FRAME_PX,
+    framePx: WEATHER.markFramePx.mark,
     iconImage: "weather-liden",
     // 落雷の強弱を配信元が持たないため、大きさはズームだけで決まる。
     scale: WEATHER.lightningIconScale,
@@ -231,10 +226,7 @@ const HAZARD_MARK: { readonly [S in HazardSource]: WeatherMark } = {
   tornado: "tornado",
 };
 
-/** 範囲の印の形の線の座標の一辺を描く大きさ（ズーム13・倍率1のときの画面のpx）。風の矢印より少し大きくし、絵の中が詰まらない
- * 大きさにする。 */
-const HAZARD_MARK_FRAME_PX = 35;
-const HAZARD_MARK_ICON_SIZE_PX = weatherMarkIconSizePx(HAZARD_MARK_FRAME_PX);
+const HAZARD_MARK_ICON_SIZE_PX = weatherMarkIconSizePx(WEATHER.markFramePx.hazardMark);
 
 /** ズーム`zoom`での範囲の印の1辺（画面のpx）。 */
 export function hazardMarkSizePx(zoom: number): number {
@@ -257,7 +249,7 @@ export const HAZARD_MARK_IMAGES: readonly MapSceneImage[] = HAZARD_ELEMENTS.flat
     markImage(
       hazardMarkImageId(element.source, level.key),
       hazardBadgeParts(hazardBadgeOf(level), level.color, HAZARD_MARK[element.source]),
-      HAZARD_MARK_FRAME_PX,
+      WEATHER.markFramePx.hazardMark,
     ),
   ),
 );

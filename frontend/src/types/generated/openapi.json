@@ -2734,14 +2734,11 @@
               "add",
               "sub",
               "mul",
-              "div",
               "mod",
               "lt",
               "le",
-              "gt",
               "ge",
-              "and",
-              "or"
+              "and"
             ],
             "title": "Op"
           },
@@ -2749,9 +2746,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -2767,12 +2761,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Left",
@@ -2786,23 +2774,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -2811,9 +2791,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -2829,12 +2806,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Right",
@@ -2848,23 +2819,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -3014,9 +2977,6 @@
                 "$ref": "#/components/schemas/Constant"
               },
               {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
                 "$ref": "#/components/schemas/FeatureValue"
               },
               {
@@ -3030,12 +2990,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "When",
@@ -3049,23 +3003,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -3074,9 +3020,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -3092,12 +3035,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Then",
@@ -3111,23 +3048,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -3136,9 +3065,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -3154,12 +3080,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Otherwise",
@@ -3173,23 +3093,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -4185,104 +4097,6 @@
         ],
         "title": "ImportRunEntry"
       },
-      "Interpolate": {
-        "properties": {
-          "op": {
-            "type": "string",
-            "const": "interpolate",
-            "title": "Op",
-            "default": "interpolate"
-          },
-          "input": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
-                "$ref": "#/components/schemas/FeatureValue"
-              },
-              {
-                "$ref": "#/components/schemas/Condition"
-              },
-              {
-                "$ref": "#/components/schemas/Unary"
-              },
-              {
-                "$ref": "#/components/schemas/Binary"
-              },
-              {
-                "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
-              }
-            ],
-            "title": "Input",
-            "discriminator": {
-              "propertyName": "op",
-              "mapping": {
-                "abs": "#/components/schemas/Unary",
-                "add": "#/components/schemas/Binary",
-                "and": "#/components/schemas/Binary",
-                "case": "#/components/schemas/Case",
-                "condition": "#/components/schemas/Condition",
-                "const": "#/components/schemas/Constant",
-                "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
-                "feature": "#/components/schemas/FeatureValue",
-                "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
-                "is_missing": "#/components/schemas/Unary",
-                "le": "#/components/schemas/Binary",
-                "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
-                "mod": "#/components/schemas/Binary",
-                "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
-                "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
-                "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
-                "sub": "#/components/schemas/Binary"
-              }
-            }
-          },
-          "stops": {
-            "items": {
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "type": "array",
-              "maxItems": 2,
-              "minItems": 2
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Stops"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "op",
-          "input",
-          "stops"
-        ],
-        "title": "Interpolate"
-      },
       "JmaTileIndexAvailable": {
         "properties": {
           "coverage": {
@@ -4794,22 +4608,6 @@
           "materials"
         ],
         "title": "MaterialCoverageReport"
-      },
-      "Missing": {
-        "properties": {
-          "op": {
-            "type": "string",
-            "const": "missing",
-            "title": "Op",
-            "default": "missing"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "op"
-        ],
-        "title": "Missing"
       },
       "MsmFreshnessResponse": {
         "properties": {
@@ -6341,91 +6139,6 @@
         ],
         "title": "RoadsAtRequest"
       },
-      "Round": {
-        "properties": {
-          "op": {
-            "type": "string",
-            "const": "round",
-            "title": "Op",
-            "default": "round"
-          },
-          "arg": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
-                "$ref": "#/components/schemas/FeatureValue"
-              },
-              {
-                "$ref": "#/components/schemas/Condition"
-              },
-              {
-                "$ref": "#/components/schemas/Unary"
-              },
-              {
-                "$ref": "#/components/schemas/Binary"
-              },
-              {
-                "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
-              }
-            ],
-            "title": "Arg",
-            "discriminator": {
-              "propertyName": "op",
-              "mapping": {
-                "abs": "#/components/schemas/Unary",
-                "add": "#/components/schemas/Binary",
-                "and": "#/components/schemas/Binary",
-                "case": "#/components/schemas/Case",
-                "condition": "#/components/schemas/Condition",
-                "const": "#/components/schemas/Constant",
-                "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
-                "feature": "#/components/schemas/FeatureValue",
-                "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
-                "is_missing": "#/components/schemas/Unary",
-                "le": "#/components/schemas/Binary",
-                "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
-                "mod": "#/components/schemas/Binary",
-                "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
-                "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
-                "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
-                "sub": "#/components/schemas/Binary"
-              }
-            }
-          },
-          "decimals": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Decimals"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "op",
-          "arg",
-          "decimals"
-        ],
-        "title": "Round"
-      },
       "RouteAreaTimeline": {
         "properties": {
           "area_code": {
@@ -6525,14 +6238,7 @@
             "title": "Segments"
           },
           "estimated_duration_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Estimated Duration Seconds"
           },
           "wind_previous_run_from": {
@@ -6554,25 +6260,11 @@
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
           "penalty_seconds_per_km": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Penalty Seconds Per Km"
           },
           "missing_travel_data_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Missing Travel Data Share"
           },
           "edge_ids": {
@@ -7189,17 +6881,10 @@
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
           "lens_seconds_per_km": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "number"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
             "title": "Lens Seconds Per Km"
           },
           "avoidance_stretches": {
@@ -7219,6 +6904,17 @@
             },
             "type": "array",
             "title": "Stops"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
           }
         },
         "additionalProperties": false,
@@ -7241,7 +6937,8 @@
           "lens_seconds_per_km",
           "avoidance_stretches",
           "regulation_margin",
-          "stops"
+          "stops",
+          "elevation_gain_m"
         ],
         "title": "RouteSegmentDetail"
       },
@@ -7833,11 +7530,9 @@
           "op": {
             "type": "string",
             "enum": [
-              "neg",
               "abs",
               "sin",
               "cos",
-              "sqrt",
               "not",
               "is_missing"
             ],
@@ -7847,9 +7542,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -7865,12 +7557,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Arg",
@@ -7884,23 +7570,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -7994,9 +7672,6 @@
                 "$ref": "#/components/schemas/Constant"
               },
               {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
                 "$ref": "#/components/schemas/FeatureValue"
               },
               {
@@ -8010,12 +7685,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Value",
@@ -8029,23 +7698,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }

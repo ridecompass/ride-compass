@@ -56,7 +56,7 @@ export function Popover({
 }
 
 /** 押すと開くボタン。印（`data-usage-opens`）を持ち、説明を見る状態（`components/UsageGuide/UsageGuide.tsx`）は
- * この部品の説明に「中を見る」を出す。 */
+ * この部品の説明に「中を表示」を出す。 */
 export const PopoverTrigger = forwardRef<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof RadixPopover.Trigger>

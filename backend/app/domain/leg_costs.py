@@ -394,20 +394,17 @@ class LegCostComposer:
         """切り出した区間の順の行番号（の配列）を、探索が使う行順（`cost_lazy`の並び）へ直す（探索用グラフに載らない行は-1）。"""
         return self._full_row_index[np.asarray(full_rows, dtype=np.int64)]
 
-    def missing_travel_data_share(self, rows: np.ndarray) -> float | None:
+    def missing_travel_data_share(self, rows: np.ndarray) -> float:
         """切り出した区間の順の行`rows`の距離のうち、所要時間の計算で値が欠けて埋めた長さの割合（埋め方は
         `MISSING_TRAVEL_DATA_WORDING`）。坂は測れない間（`unknown_m`）の長さだけを数え、停止要因の件数か土地被覆の割合の無い区間は
         区間の全体を数える（`_travel_inputs`と風の高さの倍率が埋めるのと同じ欠けを見る）。区間の長さで数えると、短い間の揺れ1か所で
-        割合が何倍にもなる。距離の合計が0ならNone。"""
+        割合が何倍にもなる。"""
         distance = self._search_materials.distance_m[rows]
-        total = float(distance.sum())
-        if total <= 0:
-            return None
         whole_missing = self._search_materials.wind_heights.filled()[rows]
         for material_id in stop_count_material_ids():
             whole_missing |= np.isnan(self._static_material_arrays[material_id][rows])
         filled = np.where(whole_missing, distance, self._travel_inputs.model.unknown_m[rows])
-        return round(float(filled.sum()) / total, 4)
+        return round(float(filled.sum() / distance.sum()), 4)
 
     def stop_counts_along(self, rows: np.ndarray, starts_at_signal: bool) -> dict[str, np.ndarray]:
         """経路の順の、切り出した区間の順の行`rows`ごとの、停止要因の種類の名前（`count_label`）→ 数。区間の端の場所は前後の区間が

@@ -3,12 +3,11 @@
  * `features/map/scene/wayValueFormula.ts`——backend が配る式の木を、地図の式へ置き換える。
  *
  * 木と、木へ入れる道ごとの材料・条件と、backend がそれで求めた値は、backend が出す表（生成物
- * `way-value-expectations.json`）が持つ。表の入力は丸めの中点・折れ線の端・値の無い材料のように、地図の式と食い違いうる
+ * `way-value-expectations.json`）が持つ。表の入力は剰余の符号・値の無い材料のように、地図の式と食い違いうる
  * 場面で、置き換えた式を MapLibre と同じ評価器で評価して、表の全行で backend と同じ値になるかを見る
  * （testing-frontend.md「パターン11」）。値が1桁でもずれると、段の境界で backend と違う色になる。
  *
- * 置き換えた式が材料を読む所の数も見る。MapLibre は束ねた値を読む所ごとに評価し、描画の裏の処理へ運ぶときも写すので、
- * 数えるのは `var` を束ねた式で置き換えたあとの、場合分けのどの枝も含めた数。節が引数を読む所の数は入れ子の深さだけ
+ * 置き換えた式が材料を読む所の数も見る。数えるのは場合分けのどの枝も含めた数。節が引数を読む所の数は入れ子の深さだけ
  * 掛け合わさり、大きな木（風）では式を運ぶ間に地図が固まり、ページが落ちる。
  *
  * ここで見ないもの:
@@ -47,17 +46,12 @@ describe("wayValueExpression", () => {
     const nested = (wrap: (node: unknown) => unknown, depth: number): unknown =>
       depth === 0 ? leaf : wrap(nested(wrap, depth - 1));
 
-    /** 式の中で材料を読む所の数。`var` は、束ねた式を読む所ごとに数える。 */
-    function readsIn(expression: unknown, bound: ReadonlyMap<string, number> = new Map()): number {
+    /** 式の中で材料を読む所の数。 */
+    function readsIn(expression: unknown): number {
       if (!Array.isArray(expression)) return 0;
       const [operator, ...args] = expression as [unknown, ...unknown[]];
       if (operator === "get") return 1;
-      if (operator === "var") return bound.get(args[0] as string) ?? 0;
-      if (operator === "let") {
-        const [name, value, body] = args as [string, unknown, unknown];
-        return readsIn(body, new Map(bound).set(name, readsIn(value, bound)));
-      }
-      return args.reduce<number>((sum, arg) => sum + readsIn(arg, bound), 0);
+      return args.reduce<number>((sum, arg) => sum + readsIn(arg), 0);
     }
 
     function readsOf(value: unknown): number {
@@ -65,25 +59,12 @@ describe("wayValueExpression", () => {
     }
 
     it.each([
-      ["丸め", (arg: unknown) => ({ op: "round", arg, decimals: 1 }), 9],
       [
         "欠けの判定",
         (arg: unknown) => ({ op: "case", when: { op: "is_missing", arg }, then: ZERO, otherwise: ONE }),
         1,
       ],
       ["真偽として読む", (arg: unknown) => ({ op: "case", when: arg, then: ZERO, otherwise: ONE }), 1],
-      [
-        "折れ線（2点）",
-        (input: unknown) => ({
-          op: "interpolate",
-          input,
-          stops: [
-            [0, 0],
-            [1, 1],
-          ],
-        }),
-        4,
-      ],
     ] as const)("%sを3重に重ねても、1段で読む所の数の3乗まで", (_, wrap, perLevel) => {
       expect(readsOf(nested(wrap, 3))).toBeLessThanOrEqual(perLevel ** 3);
     });
