@@ -93,7 +93,7 @@ function HomeMap({ open }: { open: boolean }) {
     openConditions,
   });
 
-  // 説明を見る状態（ヘッダーのメニューの「使い方を見る」で入る）。
+  // 説明を見る状態（ヘッダーのメニューの「使い方を表示」で入る）。
   const [usageGuideActive, setUsageGuideActive] = useState(false);
   const firstVisitIntro = useFirstVisitIntro();
 

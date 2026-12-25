@@ -103,7 +103,7 @@ describe("RouteForm 地点の一覧", () => {
   });
 });
 
-describe("RouteForm 経由地を足す", () => {
+describe("RouteForm 経由地を追加", () => {
   it("「経由地を追加」で目的地の手前に足す行を、小窓を開かずにほかの行と同じ操作で出し、行の✕でやめる", async () => {
     const { selectPoint } = renderForm({ waypoints: waypointsOf(1), destination: DESTINATION });
 
