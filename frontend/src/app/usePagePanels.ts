@@ -91,6 +91,11 @@ function viewOf(screen: PageScreen, { navigating, isMobile, hasRoutes }: Surroun
   return { shownPanel, panelsShown, desktopPanels, activePanel, mapOwner, details, roadsOnMap };
 }
 
+/** 選んだ区分を入れる差分。走行中は帯の「ルート」で出すパネルの区分、走る前は板の顔・左の列の区分に入れる。 */
+function panelChosen(screen: PageScreen, panel: Panel, { navigating }: Surroundings): Partial<PageScreen> {
+  return navigating ? { ride: { ...screen.ride, panel } } : { panel };
+}
+
 /**
  * 画面の枠: デスクトップの左の列の畳み・モバイルの板の顔と段・地図で効いているパネル・詳細設定・地図の小窓・Street View の矢印・
  * 走行中の画面を、1つの値（`PageScreen`）で持ち、操作の手続きが次の値を作る。
@@ -169,10 +174,7 @@ export function usePagePanels({
     (panel: Panel) => {
       const { screen: current, surroundings } = latest.current;
       if (panel === viewOf(current, surroundings).shownPanel) return;
-      update((current) => ({
-        ...(surroundings.navigating ? { ride: { ...current.ride, panel } } : { panel }),
-        ...(surroundings.isMobile ? CLOSED : {}),
-      }));
+      update((current) => ({ ...panelChosen(current, panel, surroundings), ...(surroundings.isMobile ? CLOSED : {}) }));
     },
     [update],
   );
@@ -213,22 +215,22 @@ export function usePagePanels({
     // 生成と乗り換えの結果が出たら、候補が出たときだけ「ルートの候補」を効かせる。候補0件と失敗では効く区分を変えない（「生成」を
     // 押した「ルート設定」が効いたまま、直す条件を見せて地図で地点を置き直せる）。モバイルの板は候補の顔の閉じた段で見せる。
     // 区分が替わるかは、出たあとの周り（候補がある）で決める（出た直後は、まだ候補の無い周りしか読めない）。選んだ区分が前から
-    // 「ルートの候補」でも（候補を消したあとの条件の顔から作った）、出している顔は替わるので、選び直し（`choosePanel`）の早戻りを
-    // 通さず、同じ1回の更新で詳細設定を閉じて区分を入れる。
+    // 「ルートの候補」でも（候補を消したあとの条件の顔から作った）、出している顔は替わるので、選んだ区分を見て止めずに、1回の更新で
+    // 詳細設定と小窓を閉じる。
     notifyRouteOutcome: (outcome: RouteOutcomeKind) => {
       if (outcome !== "fresh") return;
-      const { navigating, isMobile } = latest.current.surroundings;
+      const { surroundings } = latest.current;
       update(
-        ({ ride }) => ({
-          ...(isMobile ? CLOSED : {}),
-          ...(navigating ? {} : { panel: "routeOutcome" as const }),
-          outcomeLevel: "closed",
-          ride: {
-            ...ride,
-            ...(navigating ? { panel: "routeOutcome" as const } : {}),
-            levels: { ...ride.levels, routeOutcome: "closed" },
-          },
-        }),
+        (current) => {
+          const chosen = panelChosen(current, "routeOutcome", surroundings);
+          const ride = chosen.ride ?? current.ride;
+          return {
+            ...chosen,
+            ...(surroundings.isMobile ? CLOSED : {}),
+            outcomeLevel: "closed",
+            ride: { ...ride, levels: { ...ride.levels, routeOutcome: "closed" } },
+          };
+        },
         { hasRoutes: true },
       );
     },
