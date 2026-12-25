@@ -9,8 +9,8 @@
 - 倍率は軸ごと（費目と1対1）の利用者の値で、書いていない軸は標準の1。数えない軸（`LedgerParameters.counts`）は組まず、その費目は
   費用にも内訳にも入らない。つまみは代償の全体に掛ける利用者の強さ。α・βは標準の人の好みの交換比（定義）、γは体力の
   重みの曲がり方で、どれも全部の軸に共通なので較正値。避け方の倍率（`domain/road_avoidance.py: level_multipliers`）は
-  所要時間にだけ掛け、代償には掛けない。代償の項はどれも0以上で、費用が所要時間を下回るのは、避け方の倍率が1より小さい
-  「好む」の区間だけ（探索の見込みはその倍率で緩める、`domain/route_search.py: heuristic_seconds_per_m`）。
+  所要時間にだけ掛け、代償には掛けない。代償の項はどれも0以上で、費用が所要時間を下回るのは、所要時間を割り引く
+  「好む」の区間と走りたい帯の中だけ（探索の見込みはその倍率で緩める、`domain/route_search.py: heuristic_seconds_per_m`）。
 """
 
 from collections.abc import Callable, Mapping

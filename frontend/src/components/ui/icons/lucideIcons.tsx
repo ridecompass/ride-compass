@@ -139,11 +139,11 @@ export const IntroIcon = fromLucide(BookOpen);
 export const RideLogIcon = fromLucide(NotebookText);
 /** 利用規約。 */
 export const TermsIcon = fromLucide(FileText);
-/** プライバシーポリシー。 */
 /** 並びの中で今選んでいるもの。 */
 export const ChosenIcon = fromLucide(Check);
+/** プライバシーポリシー。 */
 export const PrivacyIcon = fromLucide(ShieldCheck);
-/** 地図で選んでいる区間の地点。 */
+/** 地図の上の1地点。 */
 export const SelectedSpotIcon = fromLucide(MapPin);
 /** 押さえたまま上下へ動かして、行の順を入れ替える所。 */
 export const ReorderHandleIcon = fromLucide(GripVertical);
