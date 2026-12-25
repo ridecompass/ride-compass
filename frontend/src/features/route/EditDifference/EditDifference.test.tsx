@@ -87,11 +87,6 @@ describe("EditDifference", () => {
     expect(metric("burden")).toHaveTextContent("±0分");
   });
 
-  it("どちらかが値を持たない指標は「—」", () => {
-    renderDifference({ origin: origin({ estimated_duration_seconds: null }) });
-    expect(metric("duration")).toHaveTextContent("—");
-  });
-
   it("変えた区間の数と、区間ごとに元の何km〜何kmかと長さの差を出す", () => {
     renderDifference();
     expect(region().querySelector('[data-state="matched"]')).toHaveTextContent(/\D1\D/);

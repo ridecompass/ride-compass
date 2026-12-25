@@ -154,7 +154,7 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
     [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
     [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
-    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km ?? {},
+    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km,
   });
   // 編集中は、選んでいるルートの線と区間を作っている途中のルートに替える（入れ替えで外れた元の道は描かない）。
   const spliced = props.splicedSegments;

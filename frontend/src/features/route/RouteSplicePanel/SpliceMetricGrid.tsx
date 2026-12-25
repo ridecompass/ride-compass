@@ -36,9 +36,7 @@ export default function SpliceMetricGrid({
             return (
               <Fragment key={metric.figure}>
                 <dt className={textVariants({ variant: "note" })}>{t(metric.figure)}</dt>
-                <dd className="m-0 text-right text-muted">
-                  {metric.base === null ? "—" : formatMetric(metric, metric.base)}
-                </dd>
+                <dd className="m-0 text-right text-muted">{formatMetric(metric, metric.base)}</dd>
                 {/* 評価前は矢印も出さない（行き先が無いのに→だけ残ると読み手が待たされる）。 */}
                 <dd className={cn(textVariants({ variant: "note" }), "m-0")} aria-hidden="true">
                   {metric.after !== null ? "→" : ""}

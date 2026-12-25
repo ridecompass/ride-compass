@@ -47,7 +47,7 @@ interface RouteOutcomeProps {
   mapTheme: MapTheme;
 }
 
-/** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。値が無ければ値なしの色。 */
+/** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。段がまだ届いていなければ値なしの色。 */
 function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
   const colorOf = catalog.lenses === null ? null : costLensColorOf(catalog.lenses.totalLens, ground);
   return (route) => (colorOf === null ? NO_DATA_LEGEND_BAND.color : colorOf(route.penalty_seconds_per_km));

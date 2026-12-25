@@ -65,7 +65,7 @@ export function placeDestination({ result }: RenderedGeneration, at: Coordinates
   act(() => result.current.conditions.setDestination(at));
 }
 
-export function route(id: string, seconds: number | null = null): RouteCandidate {
+export function route(id: string, seconds = 0): RouteCandidate {
   return makeRouteCandidate({ id, estimated_duration_seconds: seconds });
 }
 

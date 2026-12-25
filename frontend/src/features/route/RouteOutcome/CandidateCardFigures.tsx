@@ -40,7 +40,7 @@ export function candidateMarks(
       return { value: seconds, text: formatPenalty(seconds) };
     }
     const km = Number(route.distance_km.toFixed(DISTANCE_SHOWN.digits));
-    const value = candidateMeasure("distance", { ...route, distance_km: km }, distanceGoalKm) ?? Infinity;
+    const value = candidateMeasure("distance", { ...route, distance_km: km }, distanceGoalKm);
     return { value, text: value.toFixed(DISTANCE_SHOWN.digits) };
   };
   const bestOf = (measure: "burden" | "distance"): ReadonlySet<string> => {
@@ -147,9 +147,7 @@ export function CandidateCardFigures({
 }) {
   const t = useTranslations("route");
   const duration = route.estimated_duration_seconds;
-  // 所要時間の無い候補は、費用に時間が入らず比べられないので値を出さない。
   const orderFigure = () => {
-    if (duration === null || route.distance_km <= 0) return "—";
     if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(route.cost_seconds) });
     return formatMetric(
       { digits: 1, unit: t("outcome.sort.figure.unit") },
@@ -159,7 +157,7 @@ export function CandidateCardFigures({
   return (
     <>
       <span className="justify-self-end">
-        <CardValue text={duration === null ? "—" : formatDurationShort(duration)} sorted={sort === "duration"} />
+        <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />
       </span>{" "}
       <span className="text-caption col-span-2 font-normal text-muted">
         {sort === "distance" ? (

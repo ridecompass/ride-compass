@@ -70,7 +70,6 @@ def test_a_short_road_is_painted_from_its_seconds_and_length_before_rounding():
     seconds, length_m = 0.307, 49.6
     [bin_] = _binned(_segments([0.05], length_m=[length_m], axis_seconds=[{"axis_a": seconds}]))
 
-    assert bin_.lens_seconds_per_km is not None
     edges = lens_band_edges([seconds / (length_m / 1000)]).tolist()
     assert bisect_right(edges, bin_.lens_seconds_per_km["axis_a"]) == 1, (bin_.lens_seconds_per_km, edges)
 

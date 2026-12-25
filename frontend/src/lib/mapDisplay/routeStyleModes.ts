@@ -49,5 +49,5 @@ export function buildRangeSteppedMode(options: {
 }
 
 /** ルートの区間の地物の、レンズid（総合と費用の軸）→1kmあたりの代償の秒を持つプロパティ（応答の区間の
- * `lens_seconds_per_km`をそのまま載せる。地図のレンズと同じ物差しの量）。長さ0の区間は値を持たない。 */
+ * `lens_seconds_per_km`をそのまま載せる。地図のレンズと同じ物差しの量）。 */
 export const ROUTE_LENS_SECONDS_PROPERTY = "lens_seconds_per_km";

@@ -283,7 +283,6 @@ def test_the_share_of_distance_timed_with_filled_values(matrix, expected):
     composer = _composer(matrix)
 
     assert composer.missing_travel_data_share(np.arange(len(matrix.distance_m))) == expected
-    assert composer.missing_travel_data_share(np.array([], dtype=np.int64)) is None
 
 
 # --- JITの型 -------------------------------------------------------------------

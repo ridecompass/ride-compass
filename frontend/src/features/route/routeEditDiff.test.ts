@@ -73,28 +73,6 @@ describe("editDifference", () => {
     expect(deltasOf(editDifference(origin, edited).metrics)).toEqual({ distance: 1.5, duration: -5, burden: -3 });
   });
 
-  it("どちらかに所要時間が無ければ、その差はnull", () => {
-    const withValues = route("ABCDEF", {
-      estimated_duration_seconds: 3600,
-      penalty: {
-        axis_seconds: { ascent: 300 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        ride_band_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 300,
-        burden_seconds: 300,
-      },
-    });
-    const withoutValues = route("ABQDEF", { estimated_duration_seconds: null });
-    for (const [origin, edited] of [
-      [withValues, withoutValues],
-      [withoutValues, withValues],
-    ]) {
-      expect(deltasOf(editDifference(origin, edited).metrics)).toMatchObject({ duration: null });
-    }
-  });
-
   it("変えた区間を、プロファイルと同じ区間の長さの物差しで、元の始点からの位置と、変えた後の長さ − 元の長さで、起点に近い順に出す", () => {
     // 区間の長さを形の長さと違う値にして、形から測った距離では合わないようにする。
     const origin = route("ABCDEF", {}, [1, 2, 3, 4, 5]);

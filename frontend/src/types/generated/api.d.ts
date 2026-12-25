@@ -1974,16 +1974,16 @@ export interface components {
             /** Segments */
             segments: components["schemas"]["RouteSegmentDetail"][];
             /** Estimated Duration Seconds */
-            estimated_duration_seconds: number | null;
+            estimated_duration_seconds: number;
             /** Wind Previous Run From */
             wind_previous_run_from: string | null;
             /** Cost Seconds */
             cost_seconds: number;
             penalty: components["schemas"]["PenaltyBreakdown"];
             /** Penalty Seconds Per Km */
-            penalty_seconds_per_km: number | null;
+            penalty_seconds_per_km: number;
             /** Missing Travel Data Share */
-            missing_travel_data_share: number | null;
+            missing_travel_data_share: number;
             /** Edge Ids */
             edge_ids: string[];
             /** Edge Point Offsets */
@@ -2155,7 +2155,7 @@ export interface components {
             /** Lens Seconds Per Km */
             lens_seconds_per_km: {
                 [key: string]: number;
-            } | null;
+            };
             /** Avoidance Stretches */
             avoidance_stretches: components["schemas"]["AvoidanceStretch"][];
             /** Regulation Margin */

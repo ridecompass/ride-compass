@@ -260,7 +260,7 @@ function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; mapThem
   // 軸の段が届くまでは、負荷が目立つかを言えない。
   if (!catalog.loaded) return <p className="text-muted">{pendingCatalogLabel(catalog)}</p>;
   const rows = axes
-    .map((axis) => ({ axis, value: segment.lens_seconds_per_km?.[axis.axisId] ?? 0 }))
+    .map((axis) => ({ axis, value: segment.lens_seconds_per_km[axis.axisId] ?? 0 }))
     .filter(({ axis, value }) => lensLevel(axis.lens.thresholds, value) > 0)
     .sort((a, b) => b.value - a.value);
   if (rows.length === 0) return <p className="text-muted">{t("burdenNone")}</p>;

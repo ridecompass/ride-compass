@@ -225,23 +225,6 @@ describe("RouteSplicePanel 指標", () => {
     const { after, delta } = metric("distance");
     expect([verdict(after), verdict(delta)]).toEqual(["悪い", "悪い"]);
   });
-
-  it("元の値が無い指標は「—」を出し、差を出さない", () => {
-    const preview = makeRouteCandidate({
-      edge_ids: ["e1", "e4", "e3"],
-      distance_km: 13,
-      estimated_duration_seconds: 1500,
-      penalty: penalty({ width: 600 }, 600),
-    });
-    renderPanel({
-      displayed: { ...DISPLAYED, estimated_duration_seconds: null },
-      appliedCount: 1,
-      preview,
-    });
-
-    const { base, after, delta } = metric("duration");
-    expect([base.textContent, after.textContent, delta.textContent]).toEqual(["—", "25分", ""]);
-  });
 });
 
 describe("RouteSplicePanel 軸別の差", () => {

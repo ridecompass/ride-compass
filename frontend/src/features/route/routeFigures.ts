@@ -4,11 +4,11 @@
 import type { RouteCandidate } from "@/types/route";
 
 /** 項目（名前の ID は辞書の`route.figures`）ごとに、候補の値を候補の単位（距離は km、所要時間と負荷は秒）で取り出す。
- * どの項目も小さいほど良い。所要時間を持たない候補は null。 */
+ * どの項目も小さいほど良い。 */
 export const ROUTE_FIGURES = {
-  distance: (route: RouteCandidate): number | null => route.distance_km,
-  duration: (route: RouteCandidate): number | null => route.estimated_duration_seconds,
-  burden: (route: RouteCandidate): number | null => route.penalty.burden_seconds,
+  distance: (route: RouteCandidate): number => route.distance_km,
+  duration: (route: RouteCandidate): number => route.estimated_duration_seconds,
+  burden: (route: RouteCandidate): number => route.penalty.burden_seconds,
 };
 export type RouteFigure = keyof typeof ROUTE_FIGURES;
 
