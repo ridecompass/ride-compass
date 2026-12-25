@@ -472,7 +472,7 @@ async def test_a_failed_job_says_so_without_leaking_its_internals(client, world,
     assert all("置き場" not in s["error"] and s["error"] for s in statuses)
     traced = [r for r in caplog.records if r.name == "ridecompass.route_generation_job" and r.levelno == logging.ERROR]
     assert len(traced) == len(statuses)
-    assert all('File "' in r.getMessage() for r in traced)
+    assert traced and all('File "' in r.getMessage() for r in traced)
 
 
 async def test_jobs_beyond_the_concurrency_limit_wait_their_turn_and_beyond_the_queue_are_refused(client, world):
