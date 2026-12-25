@@ -119,15 +119,20 @@ export function useMapPopupMount(
   // 器を作ったあとに変わる値（区間の選び・区間の形）は、置き直すときに読む。
   const latest = useRef({ onMap, segmentPath, onMakeRoom, mapMarks, reveal, onRevealed });
   const placeRef = useRef<(() => void) | null>(null);
+  // 見せる要求は、立った次の描画の前から果たしてよい。タブの中身（Radix の Tabs）は選び直した描画の layout effect の後で替わるので、
+  // それより前に置くと（この effect・地図の動き終わり・大きさの変化のどれでも）前のタブの中身の高さで入るかを決めてしまう。
+  const revealReady = useRef(false);
   useEffect(() => {
     latest.current = { onMap, segmentPath, onMakeRoom, mapMarks, reveal, onRevealed };
+    revealReady.current = false;
     if (!reveal) {
       placeRef.current?.();
       return;
     }
-    // 見せる要求は、次の描画の前に置き直して果たす。タブの中身（Radix の Tabs）は選び直した描画の layout effect の後で替わるので、
-    // ここで置くと前のタブの中身の高さで入るかを決めてしまう。
-    const frame = requestAnimationFrame(() => placeRef.current?.());
+    const frame = requestAnimationFrame(() => {
+      revealReady.current = true;
+      placeRef.current?.();
+    });
     return () => cancelAnimationFrame(frame);
   }, [onMap, segmentPath, onMakeRoom, mapMarks, reveal, onRevealed]);
 
@@ -240,7 +245,7 @@ export function useMapPopupMount(
       popup.options.padding = padding;
       const visible = visibleScreenBox(shownMap, padding);
       // 見せる要求は、中身を描いてから果たす（器を作った直後の高さでは入るかを決めない）。ずらした小窓は利用者の置いた所を保ち、寄せない。
-      const revealing = latest.current.reveal && container.firstChild !== null;
+      const revealing = latest.current.reveal && revealReady.current && container.firstChild !== null;
       if (moved === null) {
         const beside = besideLine(current, lngLat, visible, revealing);
         popup.options.anchor = beside?.anchor;

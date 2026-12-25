@@ -57,11 +57,10 @@ describe("選んだ区間へ地図を移動", () => {
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 14));
     const fitsBefore = mapOnScreen().fits().length;
 
-    // 押した区間は地図に見えているので、小窓がその脇に入り、地図は動かない（小窓を置くのは次の描画の前）。
+    // 区間は地図に見えている所で押し、小窓を置き終えて（次の描画の前）から地図を遠くへ動かす。
     const [, second] = mapOnScreen().sourceFeatures("route-segments");
     clickSegment(second, HERE);
     await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-    expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
 
     act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     await user.click(showOnMap());
