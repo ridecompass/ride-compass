@@ -1,4 +1,4 @@
-"""外部ソースの生データの読み替え（`infrastructure/source_models.py`）のうち、SQL の外で値へ戻すもの。
+"""JARTIC の配布の列と番号を値へ戻す読み替え（`infrastructure/jartic_regulation_source.py`）のうち、SQL の外で値へ戻すもの。
 
 コードの値は配布元の説明書（JARTIC の拡張版標準フォーマット k_2.1）の共通コード表から取る。
 
