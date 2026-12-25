@@ -7,7 +7,7 @@
  * 閉じること・条件を変える口は「条件変更」1つで、変えた間はその名前で知らせること・地図でルートの区間を押しても板の段は変わらないこと・
  * 詳細設定を板の顔で開き、道路の避け方を地図の色を見ながら選んで、条件へ戻ること・
  * 地点の検索の画面を開いている間に候補が出ても、検索の画面と打ちかけの文字が残ること・
- * 地図で地点を扱える間・全消去で条件の顔へ戻ること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
+ * 地図で地点を扱える間・全消去で条件の顔へ戻り、そのあとの生成でも待つ間に開いた詳細設定と地図の小窓を閉じること・候補を出せなかった理由は板でなく窓で出し、条件の顔のままのこと・
  * 距離は旅程の距離の札で目盛りを開いて選ぶこと・目的地が決まるまで「ルート生成」を押せず、板の上の地図に目的地を置く案内を出すこと・
  * 閉じた段は旅程を横の帯で出し、札を押すとその部品だけを開き、経由地は件数の丸に畳むこと・
  * 開いた段の間は地図の左下の全体図を出さないこと。候補の板は候補が出るたびに閉じた段から始まり、条件の板の最後の段は開き直しても覚えていること
@@ -44,6 +44,7 @@ import {
   candidateCards,
   LOOP_CONDITIONS,
   chooseShape,
+  clickMap,
   clickSegment,
   clearAll,
   generate,
@@ -470,5 +471,32 @@ describe("スマホの板", () => {
     unmount();
     renderHome();
     expect(boardLevel(settingsBoard())).toBe("closed");
+  });
+
+  it("候補を全消去したあとの生成でも、待つ間に開いた詳細設定と地図の小窓を閉じて候補の板へ移る", async () => {
+    // 初めての生成で閉じることは`app/usePagePanels.test.ts`が見る。
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await clearAll(user, await screen.findByRole("region", { name: translate("route.outcome.list") }));
+
+    const held = heldReplies();
+    jobs.answerWith(held.reply);
+    await generate(user);
+    await openDetails(user);
+    clickMap(ELSEWHERE);
+    const spotActions = () => screen.queryByRole("group", { name: translate("map.popup.spotActions") });
+    expect(spotActions()).toBeInTheDocument();
+    await held.answer(
+      0,
+      Response.json({
+        status: "done",
+        result: { routes: [FIRST], conditions: LOOP_CONDITIONS, no_candidates_reason: null },
+      }),
+    );
+    await screen.findByRole("region", { name: translate("route.outcome.list") });
+    expect(screen.queryByRole("region", { name: translate("route.routeForm.details") })).toBeNull();
+    expect(spotActions()).toBeNull();
   });
 });
