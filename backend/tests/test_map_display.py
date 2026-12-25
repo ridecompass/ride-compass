@@ -16,7 +16,8 @@
 import pytest
 
 from app.domain import map_display
-from app.domain.map_display import MapLayerSpec, OverturePlaceSource, map_layer_label, overture_places_attribution, size_sentence
+from app.domain.attributions import OverturePlaceSource, overture_places_attribution
+from app.domain.map_display import MapLayerSpec, map_layer_label, size_sentence
 from app.domain.registry import DisplayAxisSpec, DisplayCategorySpec
 
 

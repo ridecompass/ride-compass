@@ -6,12 +6,10 @@
 読み、判定しないレイヤー（事故・立ち寄り先は対象範囲を一括で取り込むため「範囲の一部だけ取得済み」が無い）は`covered`を
 常に真にする。`:layer_name`・`:extent`・タイル座標（`:z`・`:x`・`:y`・`:xmin`等）は読み出しの側が渡す。
 
-どのレイヤーも、タイルの中の近い点を凡例の行ごとに1つの代表点へ束ねて焼き、代表点は束ねた点の数
-（`domain/map_display.py: POINT_COUNT_PROPERTY`）と、2点以上なら束ねた名前のある点の名前と位置と元データの鍵
-（`domain/map_display.py: POINT_MEMBERS_PROPERTY`）、1点だけなら元データの鍵（`domain/map_display.py: POINT_SOURCE_KEY_PROPERTY`）を持つ。
+どのレイヤーも、タイルの中の近い点を凡例の行ごとに1つの代表点へ束ねて焼く（`point_cluster_sql`）。
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -19,8 +17,13 @@ from sqlalchemy import BindParameter, Float, Integer, Text, TextClause, bindpara
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.domain.accident import BICYCLE_SQL, FATAL_SQL
-from app.domain.geo import degrees_covering_m
-from app.domain.map_display import POINT_CLUSTER_CELLS_PER_TILE, point_cluster_sql
+from app.domain.geo import COORDINATE_DECIMALS, degrees_covering_m
+from app.domain.map_display import (
+    POINT_CLUSTER_CELLS_PER_TILE,
+    POINT_COUNT_PROPERTY,
+    POINT_MEMBERS_PROPERTY,
+    POINT_SOURCE_KEY_PROPERTY,
+)
 from app.domain.primary_attributes import SUPPLY_PLACE_GROUPS, stop_poi_map_group_sql
 from app.domain.registry import PrimaryAttributeSpec, TileKind
 from app.domain.stop_place import StopPlaceGroup
@@ -62,8 +65,60 @@ _CLUSTER_PARAMS = (bindparam("cluster_cells", value=POINT_CLUSTER_CELLS_PER_TILE
 _TILE_ENVELOPE = "ST_TileEnvelope(:z, :x, :y)"
 
 
+def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, ...], properties: tuple[str, ...],
+                      preference: str, place: Callable[[str], str]) -> str:
+    """タイルの中の点を、凡例の行ごと・升目ごとに1つの代表点へ束ねた行を返すSQL。
+
+    `points`はタイルの中の点の行を返すSQLで、列`geom`（経度・緯度の点）・`name`（名前。無ければNULL）・`source_key`
+    （元データの鍵。`POINT_SOURCE_KEY_PROPERTY`の形）と、`rows`
+    （凡例の行を決める列）・`properties`（代表点が出す列）・`preference`（代表点の選び順の式。列は`celled.`で読む）が読む列を持つ。
+    升目はタイル`envelope`（EPSG:3857の矩形の式）の一辺を`cells`（式）等分したもの。返す行は、列`geom`（代表点の EPSG:3857 の
+    点の式を`place`へ通したもの）・`properties`・`name`と、束ねた点の数`POINT_COUNT_PROPERTY`・束ねた点`POINT_MEMBERS_PROPERTY`・
+    1点だけなら元データの鍵`POINT_SOURCE_KEY_PROPERTY`を持つ。
+
+    行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
+    重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。
+    """
+    row_columns = ", ".join(f"celled.{c}" for c in rows)
+    selected = ", ".join(f"celled.{c} AS {c}" for c in properties)
+    return f"""
+        WITH points AS ({points}),
+        grid AS (
+            SELECT {envelope} AS env, {cells} AS cells
+        ),
+        celled AS (
+            SELECT points.*, m.geom AS geom_3857,
+                   floor((ST_X(m.geom) - ST_XMin(grid.env)) * grid.cells
+                         / (ST_XMax(grid.env) - ST_XMin(grid.env))) AS cell_x,
+                   floor((ST_Y(m.geom) - ST_YMin(grid.env)) * grid.cells
+                         / (ST_YMax(grid.env) - ST_YMin(grid.env))) AS cell_y
+            FROM points CROSS JOIN grid CROSS JOIN LATERAL (SELECT ST_Transform(points.geom, 3857) AS geom) m
+        )
+        -- 升ごとの件数と中身は、升の点の行へ窓関数で載せる。升の集計と点を結び付け直すと、凡例の行（NULLを含みうる）を
+        -- IS NOT DISTINCT FROM で比べることになり、PostgreSQL は総当たりでしか結べず、点の密なタイルで時間切れになる。
+        SELECT DISTINCT ON ({row_columns}, celled.cell_x, celled.cell_y)
+            {place("celled.geom_3857")} AS geom,
+            {selected},
+            celled.name AS name,
+            count(*) OVER cell AS {POINT_COUNT_PROPERTY},
+            CASE WHEN count(*) OVER cell = 1 THEN celled.source_key END AS {POINT_SOURCE_KEY_PROPERTY},
+            CASE WHEN count(*) OVER cell > 1 THEN
+                (json_agg(json_build_array(celled.name, round(ST_X(celled.geom)::numeric, {COORDINATE_DECIMALS}),
+                                           round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS}),
+                                           celled.source_key))
+                     FILTER (WHERE celled.name IS NOT NULL) OVER members)::text
+            END AS {POINT_MEMBERS_PROPERTY}
+        FROM celled
+        WINDOW cell AS (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y),
+               members AS (cell ORDER BY celled.name, ST_X(celled.geom), ST_Y(celled.geom)
+                           ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+        ORDER BY {row_columns}, celled.cell_x, celled.cell_y,
+                 {preference}, ST_X(celled.geom), ST_Y(celled.geom)
+"""
+
+
 def _clustered_mvt_sql(points: str, rows: tuple[str, ...], properties: tuple[str, ...], preference: str) -> str:
-    """タイルの中の点`points`を代表点へ束ねて（`domain/map_display.py: point_cluster_sql`）1タイルへ焼くSQL式。"""
+    """タイルの中の点`points`を代表点へ束ねて（`point_cluster_sql`）1タイルへ焼くSQL式。"""
     clustered = point_cluster_sql(
         points, _TILE_ENVELOPE, ":cluster_cells", rows, properties, preference,
         place=lambda geom: f"ST_AsMVTGeom({geom}, {_TILE_ENVELOPE}, :extent, {TILE_BUFFER}, true)")

@@ -187,7 +187,7 @@ basemapRoadWidthExpression`。道の種類ごとに層を分けると、層の�
 どれかをOFFにすると残りが自動で中央（実際の道路の位置）へ寄り直す。間隔は線の太さより
 狭くして隣どうしをわずかに重ねる（離すと1本の道が複数に見える）。
 
-## 出典表記（`domain/map_display.py: ALWAYS_SHOWN_ATTRIBUTIONS`）
+## 出典表記（`domain/attributions.py: ALWAYS_SHOWN_ATTRIBUTIONS`）
 
 MapLibreはソースへ渡した`attribution`を**そのソースが地図に載っている間だけ**出す。レンズ・
 ルートの計算・常設の表示（ヘッダーの天気・警戒度バッジ）へ常時使っているデータ（道路網・標高・事故・土地被覆・
@@ -200,7 +200,7 @@ backendの同じ場所で出典も足す。ソース側の`attribution`に
 
 地理院・警察庁・気象庁の公共データ利用規約（PDL1.0）は、出典とは別に**加工した旨**の記載を求める。
 MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ライセンスへのリンク・変更した旨を求める。
-立ち寄り先（Overture Mapsの地点）の出典も同じ一覧に置く。出どころごとの表示が要り、行は出どころの表（`domain/map_display.py: OVERTURE_PLACE_SOURCES`）の全部から組む（取り込んだ版に無い出どころも並ぶが、多く出す側にだけ外れる）。FoursquareのApache 2.0が求める
+立ち寄り先（Overture Mapsの地点）の出典も同じ一覧に置く。出どころごとの表示が要り、行は出どころの表（`domain/attributions.py: OVERTURE_PLACE_SOURCES`）の全部から組む（取り込んだ版に無い出どころも並ぶが、多く出す側にだけ外れる）。FoursquareのApache 2.0が求める
 ライセンスの写しとNOTICEの全文は、`frontend/public/licenses/`に置いたファイル（`/licenses/…`で配られる）へ行からリンクする。
 標高タイルからは勾配を、事故点からは区間ごとの件数を、アメダスの観測と推計気象分布からは常設ヘッダーの天気を導き、警報の区域の境界は簡略化し、気象庁の配信タイルは欠けたズームを隣のズームから
 補い、降水のタイルは色をアプリの段の色へ塗り替え、MSMの格子は地点・時刻へ補間しているため、常時表記はこの文言を含む。暑さ指数は最寄りの地点の予測値と

@@ -14,7 +14,7 @@ import pytest
 
 from app.domain.jartic_acceptance import JarticDays, JarticSlot, JarticVehicles
 from app.domain.traffic_regulation import HOLIDAY_BIT, weekday_bits
-from app.infrastructure.source_models import jartic_slots
+from app.infrastructure.jartic_regulation_source import jartic_slots
 
 _NO_VEHICLES = ["", "", "", ""]
 _EMPTY = {"hours_from": "", "hours_to": "", "days": "", "period_from": "", "period_to": "", "vehicles": _NO_VEHICLES,
