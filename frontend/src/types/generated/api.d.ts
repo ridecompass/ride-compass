@@ -2127,6 +2127,8 @@ export interface components {
             regulation_margin: boolean;
             /** Stops */
             stops: components["schemas"]["StopCount"][];
+            /** Elevation Gain M */
+            elevation_gain_m: number | null;
         };
         /** RouteTimelineRequest */
         RouteTimelineRequest: {
