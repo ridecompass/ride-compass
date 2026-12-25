@@ -715,7 +715,7 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
 
     行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
     重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。束ねた点に並べる名前のある点も、
-    同じ選び順の先頭から`POINT_MEMBERS_LIMIT`件までを選び、名前の順に並べる。
+    同じ選び順（同じ所なら名前・元データの鍵の順）の先頭から`POINT_MEMBERS_LIMIT`件までを選び、名前の順に並べる。
     """
     row_columns = ", ".join(f"celled.{c}" for c in rows)
     selected = ", ".join(f"celled.{c} AS {c}" for c in properties)
@@ -735,7 +735,8 @@ def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, .
         celled AS (
             SELECT celled.*,
                    row_number() OVER (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y, celled.name IS NULL
-                                      ORDER BY {preference}, ST_X(celled.geom), ST_Y(celled.geom)) AS member_rank
+                                      ORDER BY {preference}, ST_X(celled.geom), ST_Y(celled.geom),
+                                               celled.name, celled.source_key) AS member_rank
             FROM gridded celled
         )
         -- 升ごとの件数と中身は、升の点の行へ窓関数で載せる。升の集計と点を結び付け直すと、凡例の行（NULLを含みうる）を

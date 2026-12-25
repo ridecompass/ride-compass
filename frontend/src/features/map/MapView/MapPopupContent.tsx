@@ -158,16 +158,16 @@ function PointContent({
   ];
   const separator = useTranslations("common")("listSeparator");
   // 名前の無い点の行に添える語。種類は上の帯と同じなら書かず、添える語が無ければ行を出さない（上の帯が種類を言う）。
-  // 束ねた点の残りは、名前を並べた行の「ほか」の数として言う。
+  // 束ねた点の残りは、名前を並べた行の「ほか」の数として言い、位置を添えない（残りは升の中に散らばり、行の位置は代表点のもの）。
   const unnamedLine = (facility: Facility) =>
     [
       ...(kinds.length > 1 ? [facility.kindLabel] : []),
       ...(facility.rest
         ? [tCommon("facilityRest", { count: facility.count })]
-        : facility.count > 1
-          ? [tCommon("facilityCount", { count: String(facility.count) })]
-          : []),
-      ...positionOf(facility),
+        : [
+            ...(facility.count > 1 ? [tCommon("facilityCount", { count: String(facility.count) })] : []),
+            ...positionOf(facility),
+          ]),
     ].join(separator);
   const rows = listed.filter((facility) => facility.name !== null || unnamedLine(facility).length > 0);
   const hint = textVariants({ variant: "hint" });
