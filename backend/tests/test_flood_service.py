@@ -52,7 +52,7 @@ async def test_get_forecasts_carries_the_area_the_same_forecasts_hold_for(bounda
     assert not holds(result.valid_area, OFFSHORE_POINT)
 
 
-async def test_get_forecasts_collects_every_active_forecast(boundary_path):
+async def test_get_forecasts_collects_every_active_forecast_and_leaves_out_the_rest(boundary_path):
     documents = [
         _bulletin(),
         _bulletin(
@@ -60,6 +60,10 @@ async def test_get_forecasts_collects_every_active_forecast(boundary_path):
             item={"name": "レベル２氾濫注意報", "code": "21", "condition": "レベル２氾濫注意報"},
             riverCode="830304004900",
             riverName="善福寺川",
+        ),
+        _bulletin(
+            item={"name": "レベル２氾濫注意報解除", "code": "10", "condition": "レベル２氾濫注意報解除"},
+            riverName="妙正寺川",
         ),
     ]
 
