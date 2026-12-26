@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, newFrozenContext, test } from "./test";
 import { USAGE_PART_SELECTOR } from "@/components/UsageGuide/usageTarget";
 import { translate } from "@/i18n/config";
 import { installApiMocks } from "./apiMocks";
@@ -61,7 +62,7 @@ test("使い方の説明: mobile で、「中を表示」で開いた浮きパ�
   browser,
 }) => {
   test.setTimeout(240_000);
-  const context = await browser.newContext({ viewport: WIDTHS.mobile, isMobile: true, hasTouch: true });
+  const context = await newFrozenContext(browser, { viewport: WIDTHS.mobile, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   await page.addInitScript(installPageHelpers);
   await installApiMocks(page);

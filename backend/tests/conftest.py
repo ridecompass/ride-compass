@@ -1,8 +1,10 @@
 import asyncio
 import functools
 import hashlib
+import importlib
 import logging
 import os
+import pkgutil
 import re
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
@@ -23,6 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+import app
 from app.batch import derive_cli
 from app.batch.common import asyncpg_dsn
 from app.domain import stopwatch
@@ -151,9 +154,16 @@ def override_dependency(monkeypatch):
 UNREACHABLE_DATABASE_URL = "postgresql+asyncpg://user:password@127.0.0.1:1/unreachable"
 
 
-@pytest.fixture
+# 時計を止めている間に初めて取り込まれたモジュールは`datetime`の名前に freezegun の偽物を掴んだまま残り、Pydantic のモデルなら
+# スキーマを作れずに落ちる。どのテストが先に回っても同じになるよう、appのモジュールは止める前（テストを集めるとき）に全部取り込む。
+for _module in pkgutil.walk_packages(app.__path__, "app."):
+    importlib.import_module(_module.name)
+
+
+@pytest.fixture(autouse=True)
 def clock():
-    """時計を止める（freezegun）。`tick(秒)`で進めたぶんだけ進み、`move_to`でその時刻へ飛ぶ。
+    """どのテストも時計を止める（freezegun）。時刻を動かしたいテストは引数に取り、`tick(秒)`で進めたぶんだけ進み、`move_to`でその時刻へ飛ぶ。
+    止めないと、テストを回した時刻・日付しだいで結果が変わる（製品が今の時刻を読む所はテストからは見えない）。
 
     `time.time`・`time.monotonic`・`datetime.now`をまとめて止めるので、読む口がどれでも同じ時刻になる。
     イベントループは実時間のまま（`real_asyncio`）——止めると`asyncio.sleep`が永遠に明けない。

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { translate } from "@/i18n/config";
 import { TWO_COST_AXES } from "@/testing/costAxes";
 import {

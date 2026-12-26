@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { jst } from "@/testing/jst";
@@ -46,17 +46,11 @@ function renderPanel(props: Partial<ComponentProps<typeof WeatherPanel>> = {}) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe("WeatherPanel 取得の状態", () => {
   it("観測値が無く失敗したら「未取得」の印を出し、押すと理由を出す", async () => {
-    vi.useRealTimers();
     renderPanel({ error: "混雑しています" });
     const mark = screen.getByRole("button");
     expect(mark).toHaveTextContent(translate("conditions.warning.notFetchedMark"));

@@ -101,7 +101,7 @@ paths:
 |---|---|---|
 | HTTP（クライアントを受け取る実装） | respx | 経路（`respx.Router`）で応答を決め、`tests/fake_http.py: client_for`で本物の`httpx.AsyncClient`にして渡す。どのURLへも同じ応答で足りるなら`answering`。要求は`router.calls`で見る（見てよいのは状態を変える要求だけ。testing.md「確かめる高さ」の差し替えの箇条） |
 | HTTP（実装が自分で`httpx.stream`等を呼ぶ） | respx | pytestのフィクスチャ`respx_mock`。実装の中で作られる`httpx.Client`を、1テストで何度も作らせない |
-| 時計 | freezegun | フィクスチャ`clock`（`tests/conftest.py`）。`tick`・`move_to`で進める |
+| 時計 | freezegun | フィクスチャ`clock`（`tests/conftest.py`）。どのテストでも既定で止まり（testing.md「約束に無い前提を置かない」）、動かすテストは引数に取って`tick`・`move_to`で進める |
 | Redis | fakeredis | フィクスチャ`fake_redis`（`tests/conftest.py`） |
 
 例外は窓を数える単調時計（`backend/tests/conftest.py: MonotonicClock`。回数制限・

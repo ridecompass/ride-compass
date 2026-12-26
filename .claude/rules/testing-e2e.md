@@ -113,3 +113,5 @@ localStorageは指紋に入れない。
    ページの拡大は`visualViewport.scale`で読む）。既定動作の確認に`Input.synthesizePinchGesture`を使わない。
 6. **足したテストは、わざと壊した入力で落ちることを見てから完了にする**（[fixing.md](fixing.md)
    「直し方」）。
+7. **`test`・`expect`は`@playwright/test`でなく`e2e/test.ts`から取る**（ブラウザの日付を既定で止める）。自分で文脈を作るなら
+   `browser.newContext`でなく`e2e/test.ts: newFrozenContext`を使う。

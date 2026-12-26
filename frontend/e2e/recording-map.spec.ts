@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 
 import { MAP_CONTRACT, type MapReading, type MapStep } from "@/testing/mapTrace/recordingMap.contract";
 
