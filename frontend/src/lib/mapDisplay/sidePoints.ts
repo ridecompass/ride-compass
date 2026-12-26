@@ -31,7 +31,10 @@ export function routeSide(segments: readonly RouteSegmentShape[]): RouteSide | n
     middle: trackBetween(track, 0, track[track.length - 1].toKm / 2).at(-1) ?? track[0].from,
     locate: (lngLat, fromKm) => {
       const projected = projectOnTrack(track, { longitude: lngLat[0], latitude: lngLat[1] });
-      return { km: locateOnRoute(projected, fromKm)!, offsetM: Math.min(...projected.map(({ offsetM }) => offsetM)) };
+      return {
+        km: locateOnRoute(projected, fromKm, null)!,
+        offsetM: Math.min(...projected.map(({ offsetM }) => offsetM)),
+      };
     },
   };
 }
