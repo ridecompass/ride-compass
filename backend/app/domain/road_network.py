@@ -18,6 +18,7 @@ import logging
 import threading
 from dataclasses import dataclass, fields
 from functools import cached_property
+from typing import NamedTuple
 
 import numpy as np
 from numba import njit
@@ -580,32 +581,55 @@ def _points_along(start: np.ndarray, count: np.ndarray, forward: np.ndarray, row
     return np.where(np.repeat(forward[rows], counts), along, np.repeat(2 * first + counts - 1, counts) - along)
 
 
-def outline_along(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """全体の行`rows`の区間を順に走る道の、形の点の緯度・経度と、区間ごとの点の数。"""
+class _Along(NamedTuple):
+    """区間の並びの、形の点と断面の点。位置は、何番目の区間の、どこまで進んだか（区間の番号×`gap`＋区間の長さに対する割合）。"""
+
+    latitudes: np.ndarray
+    longitudes: np.ndarray
+    # 区間ごとの、形の点の数。
+    counts: np.ndarray
+    shape_at: np.ndarray
+    # 標高のある断面の点だけ。
+    profile_at: np.ndarray
+    elevations_m: np.ndarray
+
+
+def _along(network: RoadNetwork, rows: np.ndarray, gap: int) -> _Along:
     points = _points_along(network.edge_shape_start, network.edge_shape_points, network.edge_forward, rows)
-    return to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
+    latitudes, longitudes, counts = to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
+    profile = _points_along(network.edge_profile_start, network.edge_profile_points, network.edge_forward, rows)
+    elevations_m = network.profile_elevation_m[profile]
+    known = ~np.isnan(elevations_m)
+    order = np.arange(len(rows)) * gap
+    along_km = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(latitudes[:-1], longitudes[:-1], latitudes[1:], longitudes[1:]))])
+    last = np.cumsum(counts) - 1
+    start_km, end_km = np.repeat(along_km[last - counts + 1], counts), np.repeat(along_km[last], counts)
+    profile_counts = network.edge_profile_points[rows]
+    position = network.profile_position[profile].astype(np.float64)
+    return _Along(
+        latitudes, longitudes, counts, np.repeat(order, counts) + (along_km - start_km) / np.maximum(end_km - start_km, 1e-9),
+        (np.repeat(order, profile_counts) + np.where(np.repeat(network.edge_forward[rows], profile_counts), position, 1.0 - position))[known],
+        elevations_m[known])
+
+
+def outlines_of(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """つながっているとは限らない、全体の行`rows`の区間の、形の点の緯度・経度・標高（m。標高の無い区間はNaN）と、区間ごとの点の数。"""
+    along = _along(network, rows, 2)
+    if not len(along.profile_at):
+        return along.latitudes, along.longitudes, np.full(len(along.latitudes), np.nan), along.counts
+    known = np.isin(np.arange(len(rows)), along.profile_at // 2)
+    elevations_m = np.where(np.repeat(known, along.counts), np.interp(along.shape_at, along.profile_at, along.elevations_m), np.nan)
+    return along.latitudes, along.longitudes, elevations_m, along.counts
 
 
 def shape_along(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """全体の行`rows`の区間を順に走る道の、形の点と断面の点を並べた緯度・経度・標高（m）。
 
     点の間は直線で結ぶ。標高の無い所は前後の標高を結び、どこにも無ければNaN。"""
-    latitudes, longitudes, counts = outline_along(network, rows)
-    profile = _points_along(network.edge_profile_start, network.edge_profile_points, network.edge_forward, rows)
-    elevations_m = network.profile_elevation_m[profile]
-    known = ~np.isnan(elevations_m)
-    # 何番目の区間の、どこまで進んだか（区間の番号＋区間の長さに対する割合）で、形の点と断面の点を並べる。
-    order = np.arange(len(rows))
-    along_km = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(latitudes[:-1], longitudes[:-1], latitudes[1:], longitudes[1:]))])
-    last = np.cumsum(counts) - 1
-    start_km, end_km = np.repeat(along_km[last - counts + 1], counts), np.repeat(along_km[last], counts)
-    shape_at = np.repeat(order, counts) + (along_km - start_km) / np.maximum(end_km - start_km, 1e-9)
-    profile_counts = network.edge_profile_points[rows]
-    position = network.profile_position[profile].astype(np.float64)
-    profile_at = np.repeat(order, profile_counts) + np.where(np.repeat(network.edge_forward[rows], profile_counts), position, 1.0 - position)
-    at = np.union1d(shape_at, profile_at)
-    return (np.interp(at, shape_at, latitudes), np.interp(at, shape_at, longitudes),
-            np.interp(at, profile_at[known], elevations_m[known]) if known.any() else np.full(len(at), np.nan))
+    along = _along(network, rows, 1)
+    at = np.union1d(along.shape_at, along.profile_at)
+    return (np.interp(at, along.shape_at, along.latitudes), np.interp(at, along.shape_at, along.longitudes),
+            np.interp(at, along.profile_at, along.elevations_m) if len(along.profile_at) else np.full(len(at), np.nan))
 
 
 def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | None], ...]:

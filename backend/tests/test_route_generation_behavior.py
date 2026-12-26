@@ -368,6 +368,17 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
     assert sum(candidate.is_fastest for candidate in candidates) == 1
 
 
+@pytest.mark.parametrize(
+    ("waypoints", "destination"), [pytest.param([], (8, 8), id="目的地まで届かない"), pytest.param([(8, 8)], None, id="経由地まで行って戻れない")])
+async def test_a_distance_too_short_for_the_placed_points_is_answered_with_the_reason(engine_over, waypoints, destination):
+    generated = await (await engine_over(TOWN)).generate_loops(
+        town_at(1, 1), 8.0, 1.0, max_routes=5, start_time=DEPARTURE,
+        points=FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=None if destination is None else town_at(*destination)))
+
+    assert generated.candidates == []
+    assert generated.no_candidates_reason is not None
+
+
 async def test_the_freely_chosen_part_hardly_rides_a_road_twice_and_the_placed_legs_stay_direct(engine_over):
     """距離を決めた周回で、アプリが道を選ぶ部分（最後の経由地から先）は、出発地と経由地の間の素直な道が一番易しくても、同じ道を
     2回走って長さを合わせず、ほかの候補とほとんど同じ道にもしない（どちらも較正値の上限まで）。置いた点どうしの区間は、長さを

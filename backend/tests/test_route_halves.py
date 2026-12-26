@@ -11,7 +11,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from app.domain.route_halves import Half, LinkCells, LoopQueue, grown_half, link_network, onward_links
+from app.domain.route_halves import Half, LinkCells, LoopQueue, grown_half, joined_halves, link_cells, link_network, onward_links
 from app.domain.route_rules import DetourCheck, LegWeights, Piece, RouteRules
 from app.domain.route_search import LengthBand
 from app.domain.routing import PathSearch
@@ -108,6 +108,30 @@ def test_the_loops_come_out_from_the_lightest(seed):
         heads = np.concatenate([[0], np.cumsum(np.diff(links.offsets)[candidate.links])])
         queue.reject(candidate, int(heads[first]) + 1, int(heads[last + 1]) - 1, None)
         refilled = True
+
+
+@given(seed=SEEDS)
+def test_every_partner_of_a_front_half_comes_out(seed):
+    """一番軽い相手と組んだ経路が決まりに合わなくても、次の相手と組んだ経路が候補になる。"""
+    world, inbound, links = _links(seed, 1.0)
+    rules = RouteRules(detour_window_m=240.0, detour_max_ratio=_NO_CHECK, same_place_m=40.0, retrace_max_m=np.inf, max_overlap_ratio=1.0, join_m=1.0)
+    queue, found = _queue(world, inbound, links, rules), 0
+    front, back = (_half(world, inbound, links, rules.detour_window_m, _NO_CHECK, front=front) for front in (True, False))
+    while queue.next() is not None:
+        found += 1
+
+    assert found == len(joined_halves(front, back, 0.0, SHORTEST_M, LONGEST_M).key)
+
+
+@pytest.mark.parametrize(("climb_m", "same"), [(0.0, True), (30.0, False)])
+def test_roads_stacked_at_different_heights_are_different_places(climb_m, same):
+    """つづら折りや立体交差で真上を通る道は、来た道を戻っているのではない。"""
+    links = _links(0, 1.0)[2]._replace(offsets=np.array([0, 1, 2]), edges=np.array([5, 9], dtype=np.int32))
+    x, elevations_m = np.array([0.0, 400.0, 400.0, 0.0]), np.array([5.0, 5.0, 5.0 + climb_m, 5.0 + climb_m])
+    cells = link_cells(links, np.array([5, 9]), x, np.zeros(4), elevations_m, np.array([2, 2]), 40.0)
+    lower, upper = (set(cells.cell[cells.start[link]:cells.start[link + 1]].tolist()) for link in range(2))
+
+    assert (lower == upper) if same else not lower & upper
 
 
 @given(seed=SEEDS)

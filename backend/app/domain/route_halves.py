@@ -16,7 +16,7 @@ from typing import NamedTuple
 import numpy as np
 from numba import njit
 
-from app.domain.route_rules import Bypass, RouteRules
+from app.domain.route_rules import SAME_HEIGHT_M, Bypass, RouteRules
 from app.domain.route_search import LengthBand
 from app.domain.routing import Transitions, empty_heap, heap_pop, heap_push, turn_between
 from app.domain.search_graph import range_members, range_positions, row_starts
@@ -287,7 +287,7 @@ class Half(NamedTuple):
     length_m: np.ndarray
     # 1つ手前（後半は1つ先）の席。無ければ-1。
     previous: np.ndarray
-    # 席の印（`_OPEN`等）と、入れ直した席か。
+    # 席の印（`_OPEN`等）と、入れ直した道を選んだときの費用（まだなら0）。
     mark: np.ndarray
     refilled: np.ndarray
     # 道から、延ばす先の道（`onward_*`）と、延ばす元の道（`back_*`）への遷移。
@@ -318,7 +318,7 @@ def grown_half(network: LinkNetwork, onward: Transitions, entry_cost: np.ndarray
     ahead, behind = (onward, onward.reversed) if front else (onward.reversed, onward)
     half = Half(
         front, np.full(seats, np.inf, dtype=np.float32), np.zeros(seats, dtype=np.float32), np.full(seats, -1, dtype=np.int32),
-        np.zeros(seats, dtype=np.uint8), np.zeros(seats, dtype=np.bool_), ahead.indptr, ahead.target, ahead.cost, behind.indptr,
+        np.zeros(seats, dtype=np.uint8), np.zeros(seats), ahead.indptr, ahead.target, ahead.cost, behind.indptr,
         behind.target, behind.cost, network.cost_sums[leg, stop] - network.cost_sums[leg, first], link_m,
         network.links.end_point if front else network.links.start_point, entry_cost, slot_m, stop_m, _scratch(network))
     _grow(network, half)
@@ -402,21 +402,25 @@ def _ending_is_detour(network: LinkNetwork, half: Half, run: np.ndarray) -> bool
 
 @njit(cache=True, nogil=True)
 def _refill(network: LinkNetwork, half: Half, seat: int, run: np.ndarray) -> bool:
-    """`seat`へ、今より重い中で一番軽い、1つ手前の道が違って遠回りでない並びを入れる。無ければ偽。"""
+    """`seat`へ、今より重い中で一番軽い、1つ手前の道が違って遠回りでない並びを入れる。無ければ偽。
+
+    手前の席が入れ直されると、選んだときの費用と入れたあとの費用が違う。次に選ぶときは、選んだときの費用より重いものだけを見る——入れた
+    あとの費用と比べると、前に断った並びへ戻ることがあり、入れ直しが終わらない。"""
     count = len(half.link_m)
     slot, link = seat // count, seat % count
     now = half.previous[seat] % count if half.previous[seat] >= 0 else -1
     lowest = max(int((slot * half.slot_m - half.link_m[link]) // half.slot_m), 0)
+    passed = half.refilled[seat] if half.refilled[seat] > 0 else float(half.cost[seat])
     waiting = [(np.inf, np.int64(-1), 0.0) for _ in range(0)]
     for k in range(half.back_start[link], half.back_start[link + 1]):
         for before in range(lowest * count + half.back_to[k], min((lowest + 2) * count, len(half.cost)), count):
             cost = half.cost[before] + half.back_turn[k] + half.link_cost[link]
-            if (half.back_to[k] != now and half.cost[seat] < cost < np.inf and half.length_m[before] <= half.stop_m
+            if (half.back_to[k] != now and passed < cost < np.inf and half.length_m[before] <= half.stop_m
                     and int((half.length_m[before] + half.link_m[link]) // half.slot_m) == slot):
                 waiting.append((cost, np.int64(before), float(half.back_turn[k])))
     heapq.heapify(waiting)
     while len(waiting):
-        _, taken, turn = heapq.heappop(waiting)
+        chosen_at, taken, turn = heapq.heappop(waiting)
         # 手前の席も入れ直されていることがあるので、費用は並びをたどって求め直す。
         cost, length_m = _measured(half, int(taken))
         if cost == np.inf or _passes_again(half, int(taken), link):
@@ -424,7 +428,7 @@ def _refill(network: LinkNetwork, half: Half, seat: int, run: np.ndarray) -> boo
         size = _ending_run(half, int(taken), link, network.window_m, run)
         if _ending_is_detour(network, half, run[:size]):
             continue
-        half.previous[seat], half.mark[seat], half.refilled[seat] = taken, _OPEN, True
+        half.previous[seat], half.mark[seat], half.refilled[seat] = taken, _OPEN, chosen_at
         half.cost[seat], half.length_m[seat] = cost + turn + half.link_cost[link], length_m + half.link_m[link]
         return True
     return False
@@ -521,16 +525,20 @@ class LinkCells(NamedTuple):
     step_m: float
 
 
-def link_cells(links: PointLinks, used: np.ndarray, x: np.ndarray, y: np.ndarray, counts: np.ndarray, cell_m: float) -> LinkCells:
-    """道の通る、幅`cell_m`の升目。`used`は`links`の道に出てくる区間（番号の昇順）で、`x`・`y`（m）はその形の点を区間の順に並べたもの、
-    `counts`は区間ごとの点の数。"""
+def link_cells(
+    links: PointLinks, used: np.ndarray, x: np.ndarray, y: np.ndarray, elevations_m: np.ndarray, counts: np.ndarray, cell_m: float,
+) -> LinkCells:
+    """道の通る、幅`cell_m`・高さ`SAME_HEIGHT_M`の升目。`used`は`links`の道に出てくる区間（番号の昇順）で、`x`・`y`・`elevations_m`（m。高さが
+    無ければNaN）はその形の点を区間の順に並べたもの、`counts`は区間ごとの点の数。"""
     owner = np.repeat(np.arange(len(used)), counts)
     # 区間の終わりから次の区間の始まりまでは、走らないので長さに入れない。
     along_m = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)) * (np.diff(owner) == 0))])
     step_m = cell_m * _CELL_STEP
     at_m = np.arange(step_m / 2, along_m[-1], step_m)
     column, row = (np.floor((np.interp(at_m, along_m, values) - values.min()) / cell_m).astype(np.int64) for values in (x, y))
-    _, cell = np.unique(column * (int(row.max(initial=0)) + 1) + row, return_inverse=True)
+    level = np.floor(np.nan_to_num(np.interp(at_m, along_m, elevations_m)) / SAME_HEIGHT_M).astype(np.int64)
+    level -= level.min(initial=0)
+    _, cell = np.unique((column * (int(row.max(initial=0)) + 1) + row) * (int(level.max(initial=0)) + 1) + level, return_inverse=True)
     start = row_starts(owner[np.searchsorted(along_m, at_m, side="right") - 1], len(used))
     edge = np.searchsorted(used, links.edges)
     passed = start[edge + 1] - start[edge]
@@ -579,7 +587,7 @@ class LoopQueue:
     """組を、1mあたりの費用の軽い順に取り出す列。
 
     `new_ground`なら、費用を全長から一度離れて戻って走る長さを引いた長さで割る。戻る長さを数えると鍵は重くなるだけなので、数えずに
-    並べておき、列の先頭に来た組だけを数えて並べ直す。前半の席1つからは、一番軽い相手の組だけを出す。"""
+    並べておき、列の先頭に来た組だけを数えて並べ直す。"""
 
     def __init__(
         self, links: PointLinks, transitions: Transitions, costs: tuple[np.ndarray, np.ndarray], length_m: np.ndarray, start_cost: np.ndarray,
@@ -604,7 +612,6 @@ class LoopQueue:
         self._overlap_max, self._taken_cells = np.full(remembered, np.inf), [np.zeros(0, dtype=np.int32)] * remembered
         self._overlap_ratio, self._max_kept, self._kept, self._dropped = rules.max_overlap_ratio, max_kept, 0, 0
         self._order = np.argsort(joins.key, kind="stable")
-        self._chosen = np.full(len(front.cost), -1, dtype=np.int64)
         self._original = front.previous.copy(), back.previous.copy()
         self._heap, self._waiting, self._at, self._tick = empty_heap(1024, False), 0, 0, 0
         nodes = int(max(edge_from.max(), edge_to.max())) + 1
@@ -616,7 +623,7 @@ class LoopQueue:
         """次に軽い組。残っていなければNone。"""
         self._heap, self._waiting, self._at, self._tick, seats, joint, key, pair = _next_pair(
             self._network, self._front, self._back, self._joins, self._cells, self._visits, self._overlap_max, *self._bounds,
-            self._new_ground, self._order, self._chosen, *self._original, self._heap, self._waiting, self._at, self._tick, self._bypasses)
+            self._new_ground, self._order, *self._original, self._heap, self._waiting, self._at, self._tick, self._bypasses)
         if pair < 0:
             return None
         links, offsets = seats % len(self._front.link_m), self._network.links.offsets
@@ -748,7 +755,7 @@ def _popped(heap: tuple, waiting: int) -> tuple[float, int, int]:
 @njit(cache=True, nogil=True)
 def _next_pair(
     network: LinkNetwork, front: Half, back: Half, joins: Joins, cells: LinkCells, visits: _Visits, overlap_max: np.ndarray,
-    before_m: float, shortest_m: float, longest_m: float, retrace_max_m: float, return_after_m: float, new_ground: bool, order: np.ndarray, chosen: np.ndarray,
+    before_m: float, shortest_m: float, longest_m: float, retrace_max_m: float, return_after_m: float, new_ground: bool, order: np.ndarray,
     front_original: np.ndarray, back_original: np.ndarray, heap: tuple, waiting: int, at: int, tick: int, bypasses: _Bypasses,
 ) -> tuple:
     """`LoopQueue.next`の本体。戻りの最後は組の番号（残っていなければ-1）。"""
@@ -759,21 +766,16 @@ def _next_pair(
         if waiting == 0 or (at < len(order) and joins.key[order[at]] < heap[0][0]):
             pair, key = order[at], float(joins.key[order[at]])
             at += 1
-            if chosen[joins.front[pair]] < 0:
-                if new_ground:
-                    joint = _chain(front_original, joins.front[pair], seats, 0)
-                    seats[:joint] = seats[:joint][::-1].copy()
-                    size = _chain(back_original, back_original[joins.back[pair]], seats, joint)
-                    tick += 1
-                    returned_m = _returned_cells(seats[:size] % count, cells, visits, tick, return_after_m)[1] * cells.step_m
-                    key *= joins.length_m[pair] / max(joins.length_m[pair] - returned_m, 1.0)
-                heap, waiting = _pushed(heap, waiting, key, pair)
+            if new_ground:
+                joint = _chain(front_original, joins.front[pair], seats, 0)
+                seats[:joint] = seats[:joint][::-1].copy()
+                size = _chain(back_original, back_original[joins.back[pair]], seats, joint)
+                tick += 1
+                returned_m = _returned_cells(seats[:size] % count, cells, visits, tick, return_after_m)[1] * cells.step_m
+                key *= joins.length_m[pair] / max(joins.length_m[pair] - returned_m, 1.0)
+            heap, waiting = _pushed(heap, waiting, key, pair)
             continue
         key, pair, waiting = _popped(heap, waiting)
-        if chosen[joins.front[pair]] < 0:
-            chosen[joins.front[pair]] = pair
-        elif chosen[joins.front[pair]] != pair:
-            continue
         joint = _mended(network, front, joins.front[pair], seats, run)
         behind = _mended(network, back, joins.back[pair], back_seats, run) if joint > 0 else 0
         if behind == 0:
@@ -795,7 +797,7 @@ def _next_pair(
         returned_m = returned * cells.step_m
         if returned_m > retrace_max_m:
             continue
-        if front.refilled[seats[:joint]].any() or back.refilled[back_seats[:behind]].any():
+        if (front.refilled[seats[:joint]] > 0).any() or (back.refilled[back_seats[:behind]] > 0).any():
             front_cost, front_m = _measured(front, seats[joint - 1])
             back_cost, back_m = _measured(back, back_seats[0])
             shared = links[joint - 1]

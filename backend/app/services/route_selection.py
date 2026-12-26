@@ -21,7 +21,7 @@ import numpy as np
 from app.domain.connectivity import nodes_reached_without_retracing
 from app.domain.geo import haversine_distance_km_array, plane_m, to_coordinate_units
 from app.domain.loop_routing import TracedLoop
-from app.domain.road_network import outline_along
+from app.domain.road_network import outlines_of
 from app.domain.route_halves import LoopQueue, link_cells
 from app.domain.route_joining import join_at_nodes, joined_path, well_travelled_nodes
 from app.domain.route_rules import DetourCheck, LegWeights, Piece, RoadUse, RouteRules
@@ -242,8 +242,8 @@ class _Selector:
             context.node_lat[nodes], context.node_lon[nodes], relay_separation_km(self.distance_km, context.tuning))
         return np.concatenate([list(dict.fromkeys([self.fixed.last_node, self.fixed.end_node])), nodes[spaced]]).astype(np.int64)
 
-    def links(self, points: np.ndarray, rules: RouteRules) -> PointLinks:
-        """途中の点`points`を結ぶ道と、点から周りの区間までの費用。"""
+    def links(self, points: np.ndarray, rules: RouteRules) -> PointLinks | None:
+        """途中の点`points`を結ぶ道と、点から周りの区間までの費用。長さの幅に収まる道が無ければNone。"""
         assert self.band is not None and self.distance_km is not None
         context, graph, fixed, length_m, csr = self.context, self.context.lazy_graph, self.fixed, self._length_m, self.context.statics.csr
         outbound, inbound = self._costs[self._out], self._costs[self._in]
@@ -252,6 +252,8 @@ class _Selector:
         # 向きを逆に見れば、点から出る区間の一覧が、点へ着く区間の一覧になる。
         away_m = shortest_lengths_to((csr.indptr, np.arange(len(length_m))), graph.edge_to, length_m, usable, fixed.last_node, room_m)
         usable &= away_m[graph.edge_from] + length_m + self._home_m[graph.edge_to] <= room_m
+        if not usable.any():
+            return None
         self._table = ShortcutTable.of(
             context.road.network, context.road.rows[graph.edge_rows], usable, self._slim, outbound, inbound)
         reach_m = min(rules.detour_window_m * _REACH_RATIO, _REACH_MAX_M)
@@ -269,13 +271,15 @@ class _Selector:
         started = start_timer()
         points = self.relay_points()
         links = self.links(points, rules)
+        if links is None or not len(links.start_point):
+            return
         tally.add("relays", len(points))
         tally.add("links", len(links.start_point))
         add_elapsed_ms(tally.steps_ms, "links", started)
         started = start_timer()
         used = np.unique(links.edges)
-        latitudes, longitudes, counts = outline_along(context.road.network, context.road.rows[graph.edge_rows[used]])
-        cells = link_cells(links, used, *plane_m(latitudes, longitudes, context.origin), counts, rules.same_place_m)
+        latitudes, longitudes, elevations_m, counts = outlines_of(context.road.network, context.road.rows[graph.edge_rows[used]])
+        cells = link_cells(links, used, *plane_m(latitudes, longitudes, context.origin), elevations_m, counts, rules.same_place_m)
         start_cost = np.full(len(self._length_m), np.inf)
         start_cost[self._entries.states] = self._entries.cost + self._fixed_cost
         queue = LoopQueue(
@@ -288,9 +292,9 @@ class _Selector:
             kept, detour = (yield candidate.key, path) if math.isfinite(path.cost) else (False, None)
             if kept:
                 queue.keep(candidate)
-                continue
-            queue.drop(candidate)
-            if detour is not None:
+            elif detour is None:
+                queue.drop(candidate)
+            else:
                 check, start, stop = detour
                 before = path.pieces[path.chosen].start
                 queue.reject(candidate, start - before, stop - before, check.bypass(start, stop))
@@ -397,11 +401,15 @@ class _Selector:
         止める。"""
         queue: list[tuple[float, int, _Path]] = []
         order = itertools.count()
+        # 最後に組んだ道を逆に回った道と、それを採ったか。同じ所を走るので、採れば組んだ道も採ったものとして返す。
+        turned: _Path | None = None
+        turned_kept = False
 
         def push(found: tuple[float, _Path]) -> None:
+            nonlocal turned, turned_kept
             key, path = found
             heapq.heappush(queue, (key, next(order), path))
-            turned = self.turned_around(path)
+            turned, turned_kept = self.turned_around(path), False
             if turned is not None:
                 # 同じ道を走るので、長さで割った鍵も費用に比例する。
                 heapq.heappush(queue, (key * turned.cost / path.cost, next(order), turned))
@@ -413,16 +421,22 @@ class _Selector:
             key, _, path = heapq.heappop(queue)
             if key >= taken.worst:
                 break
-            verdict = taken.consider(path, key)
+            kept, detour = taken.consider(path, key)
+            if path is turned:
+                turned_kept = kept
             if not path.backwards and not taken.full:
                 with suppress(StopIteration):
-                    push(source.send(verdict))
+                    push(source.send((kept or turned_kept, detour)))
         add_elapsed_ms(self.tally.steps_ms, "queue", started)
 
     def traced(self, path: _Path) -> TracedLoop:
         context, bearing = self.context, None
-        if self.fixed.closes and path.joint is not None and self.band is not None:
-            bearing = loop_bearing(context.origin, node_coordinates(context, int(context.lazy_graph.edge_to[path.edges[path.joint - 1]])))
+        if self.fixed.closes and self.band is not None:
+            chosen = path.pieces[path.chosen]
+            at_m = np.concatenate([[0.0], np.cumsum(self._length_m[path.edges[chosen.start:chosen.stop]])])
+            # 道を選ぶ部分の真ん中に一番近いNode（区間が始まる所）。
+            middle = path.edges[chosen.start + int(np.argmin(np.abs(at_m[:-1] - at_m[-1] / 2)))]
+            bearing = loop_bearing(context.origin, node_coordinates(context, int(context.lazy_graph.edge_from[middle])))
         edges = path.edges.tolist()
         return TracedLoop(bearing=bearing, distance_km=path_km(context, edges), data=edges, leg_of_edge=path.legs.tolist(),
                           waypoint_offsets=list(path.waypoint_offsets))

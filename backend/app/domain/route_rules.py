@@ -61,7 +61,7 @@ _POINT_STEP = 0.5
 _RETURN_AFTER = 3.0
 #: 同じ所とみなす高さの差（m）。つづら折りの坂の隣の段は、横に近くても高さが違うので、戻ったと数えない（差がまだ小さい、折り返しの
 #: 近くは数える。段が短く坂が緩いほど長い）。
-_SAME_HEIGHT_M = 10.0
+SAME_HEIGHT_M = 10.0
 
 
 @njit(cache=True, nogil=True)
@@ -70,7 +70,7 @@ def _comes_near(point: np.ndarray, others: np.ndarray, width_m: float, step_m: f
     at = 0
     while at < len(others):
         apart_m = math.hypot(others[at, 0] - point[0], others[at, 1] - point[1])
-        if apart_m <= width_m and not abs(others[at, 2] - point[2]) >= _SAME_HEIGHT_M:
+        if apart_m <= width_m and not abs(others[at, 2] - point[2]) >= SAME_HEIGHT_M:
             return True
         # 隣の点は`step_m`より離れないので、幅まで近づくのに要る数だけ飛ばせる。
         at += max(int((apart_m - width_m) / step_m), 1)

@@ -119,7 +119,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
 - 候補数: `RouteGenerateRequest.max_routes`（`ge=MIN_ROUTES`・`le=MAX_ROUTES`・`default=DEFAULT_MAX_ROUTES`）。形によらず同じに効く。
 - 探索の範囲に足す半径の「選ぶ部分の長さ」は、目標から、出発地→経由地を順に結ぶ直線の長さを引いた残り。直線で引くので残りは実際より長く、
   範囲は広い側に倒れる。範囲が足りなければ、途中の点の候補が減るだけで壊れない。
-- `TracedLoop.bearing`は、周回の折り返しあたり（前半と後半の継ぎ目）の、出発地から見た方位（`domain/route_search.py: loop_bearing`）で、名前（`direction_label`）にだけ使う。
+- `TracedLoop.bearing`は、周回の折り返しあたり（アプリが道を選ぶ部分の真ん中）の、出発地から見た方位（`domain/route_search.py: loop_bearing`）で、名前（`direction_label`）にだけ使う。
   長さの指定が無いルート・出発地と違う所で終わるルートはNone。
 - 候補0件になった理由と目的地を寄せ直した座標は、生成の入口の戻り値が候補と一緒に運び（可変の欄に残さない）、
   `RouteGenerateResponse.no_candidates_reason`と条件の`corrected_destination`としてクライアントへ返る。理由の文は利用者の語で書き、
