@@ -333,3 +333,20 @@ class TestFreshness:
     @pytest.mark.parametrize("interval", [0, None])
     def test_an_unusable_update_interval_falls_back_to_three_hours(self, interval):
         assert _freshness(update_interval_seconds=interval).stale_threshold_hours == pytest.approx(6.0)
+
+    @pytest.mark.parametrize(
+        ("overrides", "stale", "short", "healthy"),
+        [
+            # 公開から境目の手前・予報が残り12時間ちょうど: どちらの境目も越えていない。
+            ({"last_run_availability_time": NOW - 6 * 3600 + 1, "data_end_time": NOW + 12 * 3600}, False, False, True),
+            # 公開を2本続けて落とした（更新の間隔3時間の2倍ちょうど）。
+            ({"last_run_availability_time": NOW - 6 * 3600}, True, False, False),
+            # 予報の残りが12時間を切った。
+            ({"data_end_time": NOW + 12 * 3600 - 1}, False, True, False),
+        ],
+    )
+    def test_a_stopped_source_or_a_short_horizon_is_not_healthy(self, overrides, stale, short, healthy):
+        """判定が常に真になると、予報が止まっても知らせが来ないまま、ルートの風が読めなくなるまで気づけない。"""
+        value = _freshness(**overrides)
+
+        assert (value.run_is_stale, value.horizon_is_short, value.is_healthy) == (stale, short, healthy)

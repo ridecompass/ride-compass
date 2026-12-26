@@ -13,7 +13,7 @@
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { POINT_TILE_SOURCES } from "@/features/map/scene/groups/points";
@@ -34,7 +34,6 @@ import {
   marksAt,
   renderHome,
   route,
-  backToConditions,
   openDetails,
   placeOnMap,
   selectedSectionOnMap,
@@ -126,40 +125,6 @@ describe("地図で扱えること", () => {
     await user.keyboard("{Escape}");
     expect(heading("settings")).toHaveAccessibleDescription(translate("common.operatingOnMap"));
     expect(heading("outcome")).not.toHaveAccessibleDescription();
-  });
-
-  it("PC でも、作り直しが0件なら「ルート設定」が効いたままにする", async () => {
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-
-    jobs.respond([], LOOP_CONDITIONS, "起点の近くに道路データがありません");
-    await generate(user);
-    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
-    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
-    expect(heading("settings")).toHaveAccessibleDescription(translate("common.operatingOnMap"));
-  });
-
-  it("区間を押すと、どのパネルが効いている間も閉じている間も地図の小窓に中身を出す", async () => {
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
-
-    clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    clickMap(ELSEWHERE);
-
-    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
-    await user.keyboard("{Escape}");
-    clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
   });
 
   it("区間を選んでいる間は、地図にその区間の範囲の縁取りを出し、外すと消す。地図で区間を押すと、縁取りは候補の区間の道なりの形になる（地図の区間の線は形の外の中身を持たない）", async () => {

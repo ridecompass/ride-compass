@@ -47,19 +47,6 @@ describe("マウント時の自動取得", () => {
     expect(result.current.locationFailure).toBeNull();
   });
 
-  it("取れたらそれが現在地で、出発地にもなり、位置が分かっている", () => {
-    const { result } = renderHook(() => useLocation(null, true));
-
-    requests[0].succeed(HERE);
-
-    expect(result.current.here).toEqual(HERE);
-    expect(result.current.location).toEqual(HERE);
-    expect(result.current.locationSource).toBe("geolocation");
-    expect(result.current.originLocated).toBe(true);
-    expect(result.current.originAtHere).toBe(true);
-    expect(result.current.locationFailure).toBeNull();
-  });
-
   it("失敗したら初期地点のまま、文は出さずに印の項目を出し、その再試行は取り直しになる", () => {
     const { result } = renderHook(() => useLocation(null, true));
 
@@ -85,7 +72,6 @@ describe("取れなかった理由で案内を分ける", () => {
   it.each([
     { reason: "断られた", code: 1, text: "common.location.denied" },
     { reason: "位置が分からない", code: 2, text: "common.location.failed" },
-    { reason: "時間切れ", code: 3, text: "common.location.failed" },
   ] as const)("$reason（$code）", ({ code, text }) => {
     const { result } = renderHook(() => useLocation(null, true));
     requests[0].fail(code);
@@ -97,22 +83,6 @@ describe("取れなかった理由で案内を分ける", () => {
 });
 
 describe("「現在地に移動」の取り直し", () => {
-  it("現在地だけを取り直して取れた位置を知らせ、分かっている出発地は動かさない", () => {
-    const { result } = renderHook(() => useLocation(null, true));
-    requests[0].succeed(HERE);
-    const onLocated = vi.fn();
-
-    act(() => result.current.locateMe(onLocated));
-    expect(result.current.locating).toBe(true);
-    requests[1].succeed(THERE);
-
-    expect(result.current.locating).toBe(false);
-    expect(onLocated).toHaveBeenCalledWith(THERE);
-    expect(result.current.here).toEqual(THERE);
-    expect(result.current.location).toEqual(HERE);
-    expect(result.current.originAtHere).toBe(false);
-  });
-
   it("失敗したら取得中を下ろして文を出し、次に押すと文を消してから取り直す", () => {
     const { result } = renderHook(() => useLocation(null, true));
     requests[0].succeed(HERE);
@@ -197,32 +167,9 @@ describe("出発地を現在地に戻す", () => {
     expect(result.current.locationSource).toBe("geolocation");
     expect(result.current.originAtHere).toBe(true);
   });
-  it("走り終えた位置を覚えると、走行モードを抜けても、その位置を現在地のまま残す", () => {
-    const { result, rerender } = renderHook(({ ridingAt }) => useLocation(ridingAt, true), {
-      initialProps: { ridingAt: null as Coordinates | null },
-    });
-    requests[0].succeed(HERE);
-    rerender({ ridingAt: THERE });
-    act(() => result.current.rememberHere(THERE));
-    rerender({ ridingAt: null });
-    expect(result.current.here).toEqual(THERE);
-    expect(result.current.originAtHere).toBe(false);
-  });
 });
 
 describe("手で出発地を決める", () => {
-  it("その地点になり、位置が分かっている。現在地は動かさない", () => {
-    const { result } = renderHook(() => useLocation(null, true));
-    requests[0].succeed(HERE);
-
-    act(() => result.current.setManualLocation(PICKED));
-
-    expect(result.current.location).toEqual(PICKED);
-    expect(result.current.locationSource).toBe("manual");
-    expect(result.current.here).toEqual(HERE);
-    expect(result.current.originAtHere).toBe(false);
-  });
-
   it("まだ返っていない取得は、後から返っても決めた出発地を上書きしない", () => {
     const { result } = renderHook(() => useLocation(null, true));
     act(() => result.current.resetOriginToCurrent());

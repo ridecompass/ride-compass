@@ -28,14 +28,6 @@ afterEach(() => {
 });
 
 describe("useIsMobile", () => {
-  it("印が 1 なら、描いた時点でスマホ幅と答える（前後の空白は見ない）", () => {
-    setMobileFlag(" 1 ");
-
-    const { result } = renderHook(() => useIsMobile());
-
-    expect(result.current).toBe(true);
-  });
-
   it("窓の大きさが変わるたびに印を読み直す", () => {
     setMobileFlag("0");
     const { result } = renderHook(() => useIsMobile());

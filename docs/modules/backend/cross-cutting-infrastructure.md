@@ -24,7 +24,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | api | `dependencies.py`（横断的な部分のみ、他は各モジュール参照） | DI工場（公開関数は注入の口だけ） |
 | api | `rate_limit.py` | per-IPレート制限（`rate_limit.py: enforce_rate_limit`集約・`rate_limit.py: client_id`） |
 | api/routers | `health.py` | `/health`・`/api/debug/stats` |
-| api/routers | `debug_admin.py` | `debug_admin.py: debug_mode`のランタイム切替・直近ログ取得 |
+| api/routers | `debug_admin.py` | `debug_admin.py: debug_mode`のランタイム切替 |
 | infrastructure | `database.py` | PostGIS接続（SQLAlchemy） |
 | infrastructure | `redis_client.py` | Redis共有クライアント |
 | infrastructure | `redis_json_cache.py` | Redisへ持つcache-asideの共通骨格（JSON・生のバイト列・Hash） |
@@ -36,7 +36,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | infrastructure | `media_types.py` | 自前で作って配るタイルのメディアタイプ（MVT・PNG）。作る側・配る側・gzipの対象の判定が同じ値を読む |
 | infrastructure | `data_paths.py` | backendがディスクへ置くものの根（本番ではホストのディレクトリを載せ、コンテナを入れ替えても残る）。取込が落とすファイルの置き場もここから組む |
 | infrastructure | `debug_log.py` | 外部I/O（外部API・タイル/標高キャッシュ）イベントのログと集計。集計の型（`debug_log.py: ExternalCallStats`）はプロセス内のカウンタと`/api/debug/stats`の応答が共有する（ヒット率・平均の計算元の回数・合計時間は応答に載せない） |
-| infrastructure | `debug_control.py` | `debug_control.py: debug_mode`のランタイム切替・直近ログの保持 |
+| infrastructure | `debug_control.py` | `debug_control.py: debug_mode`のランタイム切替 |
 | infrastructure | `host_markers.py` | 本番VMのホストの定期の仕組み（`ops/`）が最後に通ってからの時間（`/health`が返す）。下の「本番DBのバックアップ」「元の取り直し」 |
 | infrastructure | `job_registry.py` | 汎用の非同期ジョブレジストリ（プロセス内メモリのみ） |
 | domain | `ride_track.py` | 端末が送る走り（`POST /api/rides`の本文）の型と、自分の走りの一覧・1件の応答の型。一覧に出す要約（走った線の長さ（休んで途切れた線の間は数えない）とかかった時間を、保存する整数へ丸める） |
@@ -135,8 +135,6 @@ FastAPI(lifespan=lifespan)
 ```
 
 - ログレベルは`debug_mode`の値でINFO/DEBUGを切り替える（`main.py`のlogging.basicConfig）。
-- `install_ring_buffer_handler()`（`debug_control.py`）をルートロガーへ追加し、
-  `debug_admin.py`経由でSSH無しに直近ログを取得できるようにする。
 - `httpx`ロガー自体はWARNING以上に抑制する（1リクエストごとのINFOでログが埋まるため。
   外部呼び出しの記録は`debug_log.py: log_external_call`が別途担う）。
 
@@ -273,19 +271,6 @@ frontend側（`src/proxy.ts`）も同じ資格情報を別のBasic認証チェ�
 
 `POST /api/admin/debug/mode`でdebug_modeをランタイム切替（`.env`は書き換えない、
 再起動不要。再起動・再デプロイのたびに環境変数の既定値へ自動的に戻る設計）。
-`GET /api/admin/debug/logs`でプロセス内メモリのリングバッファ（既定最大1000件）から
-直近ログを取得（`min_level`で「このレベル以上」に絞り込み・`contains`部分一致・`limit`
-件数、いずれも併用可でAND条件）。debug_modeがOFFの間はDEBUGレベルの行自体が記録
-されない（WARNING以上は常時記録される）。フロントの「開発者」タブ
-（`BackendLogsPanel.tsx`、[開発者ツール](../frontend/developer-tools.md)の
-管理APIの転送の口と同じBasic認証セッション再利用）がこのエンドポイントを叩く。
-
-`install_ring_buffer_handler()`（`debug_control.py`、`main.py`起動時に1回）が
-`_LogRingBufferHandler`（`deque(maxlen=1000)`）をルートロガーへ追加する。既存の
-標準出力ハンドラ（本番ではVMのjournalへ渡る。[tech-stack.md](../../architecture/tech-stack.md)「本番のログ」）はそのまま残るため、既存の
-常時ログ出力には影響しない。`_LogRingBufferHandler`は各行を`(levelno, 整形済み文字列)`
-のタプルで保持し、`min_level`フィルタは整形済み文字列を`[LEVELNAME]`のような
-部分文字列でパースせずこの数値で判定する。
 
 ## Redisのcache-aside（`redis_json_cache.py`）
 
@@ -387,10 +372,6 @@ Starlette側が付与する。
 捕まえていない例外で応答が無いリクエストは、アクセスログの行を出さない。
 
 ### ログ1行の書式と時刻（`LOG_FORMAT`・`JstLogFormatter`）
-
-書式はこのモジュールが1つだけ持ち、標準出力（`main.py`のルートハンドラ）と管理画面の
-リングバッファ（`debug_control.py`）の双方が同じものを使う。同じ行をそれぞれで組み立てると、
-片方だけ直したとき`docker logs`と管理画面で表記が食い違う。
 
 時刻は**JSTで、オフセット（`+0900`）を付けて**書く。コンテナはTZを設定していないため
 既定の整形はUTCの壁時計をオフセット無しで書き、ブラウザ側のデバッグログ（利用者の

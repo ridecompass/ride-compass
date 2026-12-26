@@ -4,7 +4,7 @@
  *
  * 記録中の走りと最後に受けた予報はモジュールが持つので、読み込み直しはモジュールを読み直して作る（端末の保存値は残る）。
  *
- * ここで見ないもの: 走行モード・候補・予報から記録へ渡すことと、走り終えに送ること（`app/page.rideControl.test.tsx`）、
+ * ここで見ないもの: 走行モード・候補・予報から記録へ渡すことと、走り終えに送ること（`app/page.rideTrack.test.tsx`）、
 画面のエラーの境目が記録を残すこと（`app/error.test.tsx`）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

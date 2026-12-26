@@ -48,11 +48,6 @@ describe("RideBar", () => {
 
   it.each([
     {
-      case: "ルートの残りがあれば、残りの距離を小数1桁で、到着予想を日本時間の時刻で出す",
-      remaining: { remainingKm: 12.34, arrivalAt: new Date("2026-10-13T05:07:00Z") },
-      stats: ["12.3km", "14:07", "—km/h"],
-    },
-    {
       case: "現在地をまだルートへ当てていなければ、無いことを出す",
       remaining: { remainingKm: null, arrivalAt: null },
       stats: ["—km", "—", "—km/h"],

@@ -17,7 +17,6 @@ from app.api.routers import api_router
 from app.config import settings
 from app.infrastructure.database import get_session_factory
 from app.infrastructure.debug_log import log_window_summary
-from app.infrastructure.debug_control import install_ring_buffer_handler
 from app.infrastructure.http_client import get_http_client
 from app.infrastructure import region_tile_cache, road_network_store
 from app.infrastructure.msm_client import refresh as refresh_msm
@@ -31,8 +30,6 @@ from app.services.graph_service import warm_road_network
 logging.basicConfig(level=logging.DEBUG if settings.debug_mode else logging.INFO)
 for _handler in logging.getLogger().handlers:
     format_log_lines(_handler)
-
-install_ring_buffer_handler()
 
 # httpxは1リクエストごとに"HTTP Request: ..."をINFOで出す。外部呼び出しの記録は
 # log_external_call(debug_log.py)が担うため、タイルプロキシ等でログを埋めるだけのこれは抑える。

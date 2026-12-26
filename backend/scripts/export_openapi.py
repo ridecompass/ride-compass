@@ -16,7 +16,6 @@ npm run generate:apiを実行して生成物を同じコミットに含めるこ
 """
 
 import json
-from typing import get_args
 import sys
 from pathlib import Path
 
@@ -33,7 +32,6 @@ from app.domain.route_request import (
     MIN_ASSUMED_SPEED_KMH,
     MIN_ROUTES,
 )
-from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
 from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
 from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
@@ -546,8 +544,6 @@ def main() -> None:
             },
             "weatherCategories": [{"key": c.key, "label": c.label, "codes": list(c.codes)} for c in WEATHER_CATEGORIES],
             "materialPopulations": [{"key": key, "label": label} for key, label in POPULATION_LABELS.items()],
-            # backendのログのレベル（軽い順）。画面の絞り込みの選択肢と、ログ行からレベルを読む正規表現がこの並びを使う。
-            "logLevels": list(get_args(LogLevelName)),
             "materialMissingSemantics": [
                 {"key": key, **display._asdict()} for key, display in MISSING_SEMANTICS_DISPLAY.items()
             ],

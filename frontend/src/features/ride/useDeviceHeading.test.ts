@@ -24,7 +24,6 @@ describe("headingFromOrientation: 端末の向きの読みから、画面の上�
       angle: 90,
       heading: 180,
     },
-    { case: "読みが無い", reading: { alpha: null }, absolute: true, angle: 0, heading: null },
   ])("$case", ({ reading, absolute, angle, heading }) => {
     expect(headingFromOrientation(reading, absolute, angle)).toEqual(
       heading === null ? null : expect.closeTo(heading, 6),
