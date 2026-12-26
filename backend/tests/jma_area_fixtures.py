@@ -115,8 +115,6 @@ OFFSHORE_POINT = Coordinates(latitude=34.0, longitude=141.0)
 def area_lookup_upstream(
     boundary_path,
     *,
-    class20_code=CLASS20_CODE,
-    area_data=AREA_DATA,
     warning_documents=None,
     flood_documents=None,
     timeline_document=None,
@@ -129,12 +127,12 @@ def area_lookup_upstream(
     """
     jma_area_boundaries.write_boundaries(
         boundary_path,
-        {class20_code: box(CHIYODA_POINT.longitude - 0.01, CHIYODA_POINT.latitude - 0.01,
+        {CLASS20_CODE: box(CHIYODA_POINT.longitude - 0.01, CHIYODA_POINT.latitude - 0.01,
                            CHIYODA_POINT.longitude + 0.01, CHIYODA_POINT.latitude + 0.01)},
     )
 
     payloads = {
-        jma_warning_client.JMA_AREA_JSON_URL: area_data,
+        jma_warning_client.JMA_AREA_JSON_URL: AREA_DATA,
         jma_warning_client.JMA_WARNING_URL_TEMPLATE.format(office_code=OFFICE_CODE): warning_documents,
         flood_client.FLOOD_API_URL: flood_documents,
         jma_warning_timeline_client.JMA_WARNING_TIMELINE_URL_TEMPLATE.format(office_code=OFFICE_CODE): timeline_document,
