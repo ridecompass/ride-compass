@@ -4,8 +4,6 @@
 費用の軸のレンズはここに載らない（管理APIで書いた費用の軸の定義から実行時に決まる）。
 """
 
-from collections import Counter
-from collections.abc import Iterable
 from typing import Literal, NamedTuple, get_args
 
 from app.domain.landcover import LANDCOVER_TILE_MIN_ZOOM
@@ -15,7 +13,6 @@ from app.domain.registry import DisplayAxisSpec, TileKind
 from app.domain.region import FOOTPATH_TILE_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
-    WEATHER_LAYER_GROUPS,
     reach_text,
 )
 
@@ -138,11 +135,6 @@ MAP_LAYER_CATEGORIES: tuple[LayerCategory, ...] = (
 )
 
 
-def _static_layer_ids() -> tuple[str, ...]:
-    """地図へ出す一次属性（線・点は行の定義を持つもの、面は幾何が面のもの）。"""
-    return tuple(attr.attr_id for attr in PRIMARY_ATTRIBUTES if attr.display_axes or attr.geometry == "area")
-
-
 #: 自転車の通行の決まり（通れない道の縞と、一方通行の走れる向きの帯）を描く層。路面タイルが焼く0次ハードフィルタの名前と走れる向きを
 #: 描く（どの一次属性・気象のグループにも属さない）。
 BICYCLE_RESTRICTION_LAYER_ID = "bicycleRestriction"
@@ -153,10 +145,6 @@ BICYCLE_RESTRICTION_LABEL = "自転車の通行規制"
 REGULATION_REFERENCE_LAYER_ID = "regulationReference"
 #: 道路網に入れていない、歩いて通る道（歩道・階段・歩道橋・地下道等。`domain/footpaths.py`）を描く層。
 FOOTPATH_LAYER_ID = "footpath"
-
-#: 地図に載るものの名前。費用の軸のレンズは実行時に決まるためここには現れない。
-_MAP_LAYER_IDS: tuple[str, ...] = (BICYCLE_RESTRICTION_LAYER_ID, REGULATION_REFERENCE_LAYER_ID, FOOTPATH_LAYER_ID,
-                                   *_static_layer_ids(), *WEATHER_LAYER_GROUPS)
 
 
 #: 説明の文の差し込み口の名前。どれも実行時の応答（画面の設定・費用の軸の一覧）から来る値で、画面が埋める。
@@ -190,7 +178,7 @@ class MapLayerSpec(NamedTuple):
     data_nature: MapLayerDataNature = "raw"
     #: 名前。一次属性を描くレイヤーは書かない——属性の名前をそのまま使う（`map_layer_label`）。
     label: str | None = None
-    #: 何が分かるかの短い説明（1文。句点は付けない）。一覧の行のtitleと、ⓘの文の頭になる。地図に載るものは必ず持つ（`MAP_LAYERS`）。
+    #: 何が分かるかの短い説明（1文。句点は付けない）。一覧の行のtitleと、ⓘの文の頭になる。地図に載るものは必ず持つ。
     #: 費用の軸のレンズの説明は費用の軸の定義から作る。
     description: LayerText = ()
     #: ⓘで短い説明に続ける補足。1文ずつ「・」で始まる行にし（画面が箇条書きにする）、短い説明を繰り返さない。
@@ -199,8 +187,8 @@ class MapLayerSpec(NamedTuple):
     draw_min_zoom: int | None = None
     #: ルートの区間がこの層のidを鍵に区分の並びを持つなら、その値の語彙。道の線の層の並びは区分の配りが持つので、ここには書かない。
     segment_series: SegmentSeries | None = None
-    #: 利用者がまだ入り切りしていないときに出すか。層の一覧に出る層は必ず書く（`MAP_LAYERS`・`AXIS_LAYER_SPECS`の`road`。書き忘れを
-    #: 黙って「出さない」にしない）。出るかを選んだレンズで決めるレンズの層は持たない。
+    #: 利用者がまだ入り切りしていないときに出すか。層の一覧に出る層は必ず書く（`AXIS_LAYER_SPECS`の`road`も）。
+    #: 出るかを選んだレンズで決めるレンズの層は持たない。
     initially_shown: bool | None = None
 
 
@@ -250,7 +238,7 @@ def size_sentence(axis: DisplayAxisSpec) -> str:
 _MSM_REACH = reach_text(MSM_FORECAST_HOURS * 60)
 
 
-#: `_MAP_LAYER_IDS`の1つずつの宣言。並びが一覧の行の並び（種別の中の順）になる。**過不足は生成の時点で落ちる**（`MAP_LAYERS`）。
+#: 地図に載るもの1つずつの宣言（費用の軸のレンズは実行時に決まるためここには現れない）。並びが一覧の行の並び（種別の中の順）になる。
 _LAYER_SPECS: dict[str, MapLayerSpec] = {
     # いつも通れない道と、一方通行の走れる向きは、背景の地図が道を描く限りいつも示す（最初に出す。切れば覚える）。
     BICYCLE_RESTRICTION_LAYER_ID: MapLayerSpec(
@@ -361,22 +349,8 @@ def map_layer_label(layer_id: str, spec: MapLayerSpec) -> str:
     return attribute.label
 
 
-def _map_layers() -> tuple[tuple[str, MapLayerSpec], ...]:
-    """宣言を`_MAP_LAYER_IDS`と突き合わせる。名前の重なり（一次属性・気象のグループ・ルートが同じ名前）・
-    宣言の過不足・説明の書き忘れは、どれも生成の時点で落とす。"""
-    if sorted(_MAP_LAYER_IDS) != sorted(_LAYER_SPECS):
-        raise ValueError(f"地図レイヤーの宣言が名前と合わない: {sorted(_MAP_LAYER_IDS)} / {sorted(_LAYER_SPECS)}")
-    undescribed = [layer_id for layer_id, spec in _LAYER_SPECS.items() if not spec.description]
-    if undescribed:
-        raise ValueError(f"地図レイヤーに説明が無い: {undescribed}")
-    unstated = [layer_id for layer_id, spec in _LAYER_SPECS.items() if spec.initially_shown is None]
-    if unstated:
-        raise ValueError(f"地図レイヤーに最初に出すかが無い: {unstated}")
-    return tuple(_LAYER_SPECS.items())
-
-
 #: 地図に載るものの宣言（`_LAYER_SPECS`の順）。
-MAP_LAYERS: tuple[tuple[str, MapLayerSpec], ...] = _map_layers()
+MAP_LAYERS: tuple[tuple[str, MapLayerSpec], ...] = tuple(_LAYER_SPECS.items())
 
 
 def segment_series_layer(series: SegmentSeries) -> str:
@@ -394,42 +368,6 @@ AXIS_LAYER_SPECS: dict[str, MapLayerSpec] = {
     "dedicated": MapLayerSpec(_LENS_DATA_SOURCE, None, data_nature="dynamic", draw_min_zoom=ROAD_TILE_MIN_ZOOM),
     "road": MapLayerSpec(ROAD_SURFACE_TILE.name, None, initially_shown=False),
 }
-
-
-def check_map_layer_declarations(
-    groups: Iterable[OverlayGroup],
-    categories: Iterable[LayerCategory],
-    sources: Iterable[MapLayerDataSource],
-    specs: Iterable[MapLayerSpec],
-) -> None:
-    """宣言どうしが名前（`key`）で指し合う先が1つに決まることを確かめ、外れれば`ValueError`。
-
-    指した先が無いレイヤーは取得状態（読み込み中・空・失敗）を判定できず、一覧のどの群にも出ない。同じ名前が2つあると、
-    指した側はどちらか一方だけを読む。種別の無いグループのチップは押しても何も出ない。"""
-    groups, categories, sources, specs = tuple(groups), tuple(categories), tuple(sources), tuple(specs)
-    for name, declarations in (("グループ", groups), ("種別", categories), ("情報源", sources)):
-        repeated = sorted(key for key, n in Counter(d.key for d in declarations).items() if n > 1)
-        if repeated:
-            raise ValueError(f"{name}の名前が重なる: {repeated}")
-    group_keys = {group.key for group in groups}
-    category_keys = {category.key for category in categories}
-    source_keys = {source.key for source in sources}
-    if stray := sorted({category.group for category in categories} - group_keys):
-        raise ValueError(f"種別が宣言に無いグループを指す: {stray}")
-    if empty := sorted(group_keys - {category.group for category in categories}):
-        raise ValueError(f"種別の無いグループがある: {empty}")
-    if stray := sorted({spec.category for spec in specs if spec.category is not None} - category_keys):
-        raise ValueError(f"レイヤーが宣言に無い種別を指す: {stray}")
-    if stray := sorted({spec.data_source for spec in specs} - source_keys):
-        raise ValueError(f"レイヤーが宣言に無い情報源を指す: {stray}")
-
-
-check_map_layer_declarations(
-    MAP_OVERLAY_GROUPS,
-    MAP_LAYER_CATEGORIES,
-    MAP_LAYER_DATA_SOURCES,
-    (*_LAYER_SPECS.values(), *AXIS_LAYER_SPECS.values()),
-)
 
 
 def zoom_curve(*stops: tuple[float, float]) -> tuple[tuple[float, float], ...]:

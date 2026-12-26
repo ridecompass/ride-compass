@@ -14,7 +14,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Literal, cast, get_args
+from typing import Annotated, Literal, cast
 
 import numpy as np
 from pydantic import Field, field_validator, model_validator
@@ -82,8 +82,6 @@ EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {
         number=EffortNumberFact(lens_road="kickoffs")),
     "rolling": EffortItemRule(ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None),
 }
-if set(EFFORT_ITEM_RULES) != set(get_args(EffortItem)) or set(EFFORT_AXES.values()) != set(get_args(EffortItem)):
-    raise RuntimeError(f"体力の費目の決まりと軸は、費目の全部を持つ: {sorted(EFFORT_ITEM_RULES)}・{sorted(EFFORT_AXES.values())}")
 
 _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 

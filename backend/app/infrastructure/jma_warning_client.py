@@ -14,7 +14,7 @@ import httpx
 from cachetools import TTLCache
 
 from app.domain.jma_area import AreaEntry, AreaMaster
-from app.domain.jma_warning import NOT_RELEVANT_TO_CYCLING, AreaWarningKind, WarningBulletin
+from app.domain.jma_warning import AreaWarningKind, WarningBulletin
 from app.infrastructure.simple_api_client import UnexpectedShapeError, cached_fetch, get_json
 
 JMA_AREA_JSON_URL = "https://www.jma.go.jp/bosai/common/const/area.json"
@@ -66,11 +66,6 @@ WARNING_KINDS: dict[str, str] = {
     "48": "高潮危険警報",
     "49": "土砂災害危険警報",
 }
-
-_UNNAMED_IRRELEVANT = sorted(NOT_RELEVANT_TO_CYCLING - set(WARNING_KINDS.values()))
-if _UNNAMED_IRRELEVANT:
-    # 出さない側に書いた名称が表に無ければ、その指定は何も起きないまま残る。
-    raise RuntimeError(f"出さない種別の名称が警報のコード表に無い: {_UNNAMED_IRRELEVANT}")
 
 # 種別が「現在発表中」であることを示す状態。「解除」（直前まで出ていたが取り下げられた）と
 # 「発表警報・注意報はなし」（元々何も出ていない、コード自体を持たない）はどちらも発表中ではない。

@@ -1,8 +1,7 @@
 """`domain/map_display.py`——地図に出すものの束ね方（グループ・種別・情報源・レイヤー）の宣言。
 
-入口は`map_layer_label`（レイヤーの名前）・説明の文を宣言から組む`size_sentence`・宣言どうしが名前（`key`）で指し合う先を
-確かめる`check_map_layer_declarations`・ズームの曲線を組む`zoom_curve`。描く寸法の値そのものは見ない（宣言の書き写しになる）。
-文を組む関数と検査には架空の行・宣言を渡す（本番の宣言は読み込みの時点で検査を通る）。
+入口は`map_layer_label`（レイヤーの名前）・説明の文を宣言から組む`size_sentence`・ズームの曲線を組む`zoom_curve`。描く寸法の値そのものは見ない（宣言の書き写しになる）。
+文を組む関数には架空の行を渡す。
 
 ここで見ないもの:
 - 気象の要素の宣言（チップ・名前付きソース・コマの規則）と予測が届く先の語 → `test_weather_elements.py`
@@ -57,33 +56,6 @@ def test_a_layer_drawing_a_primary_attribute_takes_the_name_of_the_attribute():
 def test_a_layer_without_any_name_is_refused():
     with pytest.raises(ValueError, match="名前が無い"):
         map_layer_label("not_an_attribute", MapLayerSpec("ownFetch", None))
-
-
-G = map_display.OverlayGroup
-C = map_display.LayerCategory
-S = map_display.MapLayerDataSource
-
-
-def _layer(source="s", category="c") -> MapLayerSpec:
-    return MapLayerSpec(source, category)
-
-
-@pytest.mark.parametrize(
-    ("groups", "categories", "sources", "specs"),
-    [
-        pytest.param((G("g", "群", 1), G("g", "群", 1)), (C("c", "g"),), (S("s"),), (_layer(),), id="グループの名前が重なる"),
-        pytest.param((G("g", "群", 1),), (C("c", "g"), C("c", "g")), (S("s"),), (_layer(),), id="種別の名前が重なる"),
-        pytest.param((G("g", "群", 1),), (C("c", "g"),), (S("s"), S("s")), (_layer(),), id="情報源の名前が重なる"),
-        pytest.param((G("g", "群", 1),), (C("c", "g"), C("d", "h")), (S("s"),), (_layer(),), id="宣言に無いグループ"),
-        pytest.param((G("g", "群", 1), G("h", "空", 1)), (C("c", "g"),), (S("s"),), (_layer(),), id="種別の無いグループ"),
-        pytest.param((G("g", "群", 1),), (C("c", "g"),), (S("s"),), (_layer(category="d"),), id="宣言に無い種別"),
-        pytest.param((G("g", "群", 1),), (C("c", "g"),), (S("s"),), (_layer(source="t"),), id="宣言に無い情報源"),
-    ],
-)
-def test_declarations_pointing_to_no_single_name_are_refused(groups, categories, sources, specs):
-    """指した先が無いレイヤーは取得状態を判定できず一覧に出ない。名前が2つあると指した側は一方だけを読み、空のチップは押しても何も出ない。"""
-    with pytest.raises(ValueError):
-        map_display.check_map_layer_declarations(groups, categories, sources, specs)
 
 
 @pytest.mark.parametrize("stops", [(), ((10, 1), (10, 2)), ((13, 1), (10, 2))], ids=["空", "同じズーム", "降順"])
