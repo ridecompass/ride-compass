@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from app.domain.landcover import PerLandcoverClass
 from app.domain.msm import MsmBlock, MsmGrid
 from app.domain.tuning import RIDER_HEIGHT_ID, ROUGHNESS_CAP_ID, Tuning
 
@@ -26,18 +27,18 @@ OPEN_TERRAIN_ROUGHNESS_M = 0.03
 
 #: 土地被覆のクラス（割合の列の名前）→（夏, 冬）の粗度長（m）。WRF `run/LANDUSE.TBL` の MODIFIED_IGBP_MODIS_NOAH の
 #: SFZ0（cm。`phys/module_physics_init.F` が100で割って m にする）の、対応する MODIS の分類の値。
-ROUGHNESS_LENGTH_M: Mapping[str, tuple[float, float]] = {
-    "water_percent": (0.0001, 0.0001),  # 17 Water
+ROUGHNESS_LENGTH_M: Mapping[str, tuple[float, float]] = dict(PerLandcoverClass(
+    water=(0.0001, 0.0001),  # 17 Water
     # 1〜4 の森（Evergreen・Deciduous の Needleleaf・Broadleaf。どれも夏冬 50cm）。土地被覆の樹木は混交の割合を持たないので、
     # 冬に 20cm になる 5 Mixed Forests には当てない。
-    "trees_percent": (0.50, 0.50),
-    "flooded_veg_percent": (0.30, 0.30),  # 11 Permanent wetlands
-    "crops_percent": (0.15, 0.05),  # 12 Croplands
-    "built_percent": (0.80, 0.80),  # 13 Urban and Built-Up
-    "bare_percent": (0.01, 0.01),  # 16 Barren or Sparsely Vegetated
-    "snow_ice_percent": (0.001, 0.001),  # 15 Snow and Ice
-    "rangeland_percent": (0.12, 0.10),  # 10 Grasslands
-}
+    trees=(0.50, 0.50),
+    flooded_veg=(0.30, 0.30),  # 11 Permanent wetlands
+    crops=(0.15, 0.05),  # 12 Croplands
+    built=(0.80, 0.80),  # 13 Urban and Built-Up
+    bare=(0.01, 0.01),  # 16 Barren or Sparsely Vegetated
+    snow_ice=(0.001, 0.001),  # 15 Snow and Ice
+    rangeland=(0.12, 0.10),  # 10 Grasslands
+).items())
 
 #: 夏とみなす通日（1月1日が1）の範囲。WRF と同じく、105より前か288より後は冬（`phys/module_physics_init.F` の
 #: `JULDAY.LT.105.OR.JULDAY.GT.288`）。

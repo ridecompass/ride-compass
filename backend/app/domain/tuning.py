@@ -14,7 +14,7 @@ id・管理画面が並べる項目・変更が効くために何をやり直す
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from types import MappingProxyType
 
@@ -64,7 +64,8 @@ class TuningEffect(Enum):
 class TuningParameter:
     """較正値1つぶんの宣言（**この宣言に載っている＝管理画面から変えられる**）。"""
 
-    id: str
+    #: 宣言（`TUNING_PARAMETERS`）の鍵から入る。
+    id: str = field(default="", kw_only=True)
     #: 管理画面の表示名。値を使う側の宣言が対象を持つもの（路面の見込みの転がり抵抗・停止要因の待ち）は、
     #: 対象の名前は`domain/tuning_labels.py: tuning_label`がそこから添える——ここはその宣言を読めない（循環する）ため、
     #: 対象の名前を写すと、対象の名前を変えたときに古くなる。
@@ -79,23 +80,24 @@ class TuningParameter:
     shown_to_users: bool = False
 
 
-def _event_parameters(kind: StopEventKind) -> tuple[TuningParameter, TuningParameter]:
+def _event_parameters(kind: StopEventKind) -> dict[str, TuningParameter]:
     """止まる出来事1種類ぶんの宣言（止まる割合と、止まった・減速したときの待ち）。所要時間は割合 × 待ち、漕ぎ出しの体力は
     割合ぶん数える（`domain/traffic.py: StopEvent`）。停止要因の名前は、名前へ添える対象（`domain/tuning_labels.py`）で示す。"""
     share_label, seconds_label = (("止まる割合", "止まったときの待ち") if kind.group == "stop"
                                   else (f"{kind.label}の割合", kind.label))
-    return (
-        TuningParameter(
-            event_share_parameter_id(kind.group, kind.name), share_label, "", TuningEffect.IMMEDIATE,
+    return {
+        event_share_parameter_id(kind.group, kind.name): TuningParameter(
+            share_label, "", TuningEffect.IMMEDIATE,
             "通るたびに止まる（減速する）割合。所要時間と漕ぎ出しの体力に同じ割合を使う。",
         ),
-        TuningParameter(event_seconds_parameter_id(kind.group, kind.name), seconds_label, "秒", TuningEffect.IMMEDIATE,
-                        kind.description),
-    )
+        event_seconds_parameter_id(kind.group, kind.name): TuningParameter(seconds_label, "秒", TuningEffect.IMMEDIATE,
+                                                                           kind.description),
+    }
 
 
-def _event_group_parameters(group: EventGroup) -> tuple[TuningParameter, ...]:
-    return tuple(p for kind in STOP_EVENT_KINDS if kind.group == group for p in _event_parameters(kind))
+def _event_group_parameters(group: EventGroup) -> dict[str, TuningParameter]:
+    return {param_id: p for kind in STOP_EVENT_KINDS if kind.group == group
+            for param_id, p in _event_parameters(kind).items()}
 
 
 #: 基準の転がり抵抗の較正値のid。
@@ -147,319 +149,280 @@ ELEVATION_PROFILE_STEP_ID = "elevation.profile_step_m"
 ELEVATION_PROFILE_TOLERANCE_ID = "elevation.profile_tolerance_m"
 
 
-TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
+#: id を鍵にした辞書のリテラルなので、同じ綴り（文字か定数の名前）の id を2度書くと ruff（F601・F602）が落とす。出来事から作る id と、
+#: 文字と同じ値の定数の重なりは落ちず、後に書いたものだけが残る。
+_DECLARED: dict[str, TuningParameter] = {
     # --- 道から道へ移る所の出来事（方位差と入る道で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
-    *_event_group_parameters("turn"),
-    TuningParameter(
-        "turn.straight_max_deg",
+    **_event_group_parameters("turn"),
+    "turn.straight_max_deg": TuningParameter(
         "直進とみなす方位差", "度", TuningEffect.IMMEDIATE,
         "この角度までの曲がりは直進とみなし、費用を足さない。",
     ),
     # --- 停止要因（種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
-    *_event_group_parameters("stop"),
-    TuningParameter(
-        "stop.slowed_speed_ratio", "減速の出来事で残る速さの割合", "", TuningEffect.IMMEDIATE,
+    **_event_group_parameters("stop"),
+    "stop.slowed_speed_ratio": TuningParameter(
+        "減速の出来事で残る速さの割合", "", TuningEffect.IMMEDIATE,
         "止まらずに減速する所（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
         "（1 − 割合²）倍になる。",
     ),
     # --- 交差点と停止の点 ---
-    TuningParameter(
-        SIGNAL_MATCH_RADIUS_ID,
+    SIGNAL_MATCH_RADIUS_ID: TuningParameter(
         "信号とみなす半径", "m", TuningEffect.DERIVE_REBUILD,
         "交差点から何m以内の信号を、その交差点のものとみなすか。"
         "広げるほど横断の費用が付く交差点が減る（頭打ちが無い）。",
     ),
-    TuningParameter(
-        STOP_CLUSTER_DISTANCE_ID,
+    STOP_CLUSTER_DISTANCE_ID: TuningParameter(
         "停止の点をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ場所にある同種の停止要因の点を、1回の停止としてまとめる距離。日本のOSMは1つの信号交差点を流入路ごとの"
         "信号と横断歩道の位置の複数の点で描くため、点をそのまま数えると停止回数を上回る。地図の停止の点は保存するとすぐに、"
         "停止回数とルートの印は派生データを作り直すとこの値でまとめる。",
     ),
-    TuningParameter(
-        TURN_BEARING_DISTANCE_ID,
+    TURN_BEARING_DISTANCE_ID: TuningParameter(
         "曲がりの向きを測る長さ", "m", TuningEffect.DERIVE_REBUILD,
         "交差点での曲がり（直進・左・右）を、区間の端からこの道のりの点までの向きで測る。区間がこれより短ければ端から端を見る。",
     ),
     # --- 標高 ---
-    TuningParameter(
-        ELEVATION_PROFILE_STEP_ID,
+    ELEVATION_PROFILE_STEP_ID: TuningParameter(
         "標高を拾う間隔", "m", TuningEffect.DERIVE_REBUILD,
         "区間をこの道のり以下の等しい間隔に分けた点で標高を引く。標高データの格子より広げると、格子が持つ短い起伏を拾わない。"
         "狭めるほど作り直しの時間が延びる。",
     ),
-    TuningParameter(
-        ELEVATION_PROFILE_TOLERANCE_ID,
+    ELEVATION_PROFILE_TOLERANCE_ID: TuningParameter(
         "標高の揺れを消す閾値", "m", TuningEffect.DERIVE_REBUILD,
         "拾った標高のうち、この高さ以下の上下を揺れとして消し、残した点の間で獲得標高と勾配を出す。高さがこの数倍に満たない"
         "短い段は、なだらかに残ることがある。広げるほど短い起伏も消え、狭めるほど標高データの誤差による上下も登りとして数える。",
     ),
-    TuningParameter(
-        MAX_PLAUSIBLE_GRADE_ID, "公道としてありうる勾配の上限", "%", TuningEffect.DERIVE_REBUILD,
+    MAX_PLAUSIBLE_GRADE_ID: TuningParameter(
+        "公道としてありうる勾配の上限", "%", TuningEffect.DERIVE_REBUILD,
         "断面の点の間の勾配がこれを超えたら、道の起伏ではなく標高データの読み違い（両端が路面でない地物を指した等）として、その間を"
         "勾配に数えない（標高の無い間として走る）。世界でも最急の公道が35%前後。0次ハードフィルタは値の無い区間を除外しないので、"
         "誤った値で黙って経路から外すより安全側になる。",
     ),
     # --- 土地被覆 ---
-    TuningParameter(
-        LANDCOVER_RING_OUTER_ID,
+    LANDCOVER_RING_OUTER_ID: TuningParameter(
         "土地被覆を数える帯の外の幅", "m", TuningEffect.DERIVE_REBUILD,
         "道の中心線からこの距離までの帯に重なる土地被覆の画素を数え、道の周りの土地被覆の割合にする。広げるほど道から"
         "離れた土地が混ざり、狭めるほど帯1本の画素が減って割合が粗くなる。",
     ),
-    TuningParameter(
-        LANDCOVER_RING_INNER_ID,
+    LANDCOVER_RING_INNER_ID: TuningParameter(
         "土地被覆を数える帯の内の幅", "m", TuningEffect.DERIVE_REBUILD,
         "道の中心線からこの距離までは、路面そのものとして土地被覆の帯から除く。外の幅以下でなければならない。",
     ),
     # --- 交通規制 ---
-    TuningParameter(
-        REGULATION_EDGE_SHARE_ID,
+    REGULATION_EDGE_SHARE_ID: TuningParameter(
         "交通規制を区間へ当てる長さの割合", "", TuningEffect.DERIVE_REBUILD,
         "線の規制は、線から探す半径の帯に、区間の長さのこの割合以上が入る区間へ当てる。"
         "面の規制は、区間の長さのうちこの割合以上が面の中にある区間へ当てる。0より大きく1以下。下げるほど規制の端を少しだけ越える"
         "区間や、規制の場所を横切るだけの区間にも当たり、上げるほど規制の端に掛かる区間が漏れる。",
     ),
-    TuningParameter(
-        REGULATION_MATCH_RADIUS_ID,
+    REGULATION_MATCH_RADIUS_ID: TuningParameter(
         "交通規制を区間へ当てるときに探す半径", "m", TuningEffect.DERIVE_REBUILD,
         "JARTIC の線の規制は、線からこの距離までの帯に掛かる区間へ当てる。点の規制は、規制地点からこの距離までの一番近い区間へ"
         "当てる。広げるほど規制と地図の道のずれが大きい所も当たり、狭めるほど並走する別の道（側道・上下線の反対側・高架の下の道）へ"
         "当たりにくくなるが、ずれの大きい規制が当たらなくなる。",
     ),
-    TuningParameter(
-        REGULATION_BEARING_TOLERANCE_ID,
+    REGULATION_BEARING_TOLERANCE_ID: TuningParameter(
         "交通規制の線を区間へ当てる向きの差", "度", TuningEffect.DERIVE_REBUILD,
         "JARTIC の線の規制は、区間の向きが線のそばの向きと同じか逆向きの、この角度の中にある区間にだけ当てる。広げるほど曲がった"
         "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。",
     ),
-    TuningParameter(
-        REGULATION_MARGIN_MINUTES_ID,
+    REGULATION_MARGIN_MINUTES_ID: TuningParameter(
         "交通規制の時間帯を前後に広げる幅", "分", TuningEffect.IMMEDIATE,
         "ルート生成は、区間を通る見込みの時間帯（レグの出発の見込みから到着の見込みまで）をこの幅だけ前後に広げた間に一度でも効く"
         "規制を、そのレグの間ずっと効いているとみなす。通る時刻の見込みのずれ（休憩や道の事情で遅れる等）を、規制が効く側へ吸う。",
     ),
     # --- 上下線 ---
-    TuningParameter(
-        DIVIDED_NAMED_GAP_ID, "上下線の相方を同じ路線番号・名前で探す距離", "m", TuningEffect.DERIVE_REBUILD,
+    DIVIDED_NAMED_GAP_ID: TuningParameter(
+        "上下線の相方を同じ路線番号・名前で探す距離", "m", TuningEffect.DERIVE_REBUILD,
         "一方通行の道に、同じ路線番号か名前の逆向きの一方通行がこの距離以内を並走していれば、上下線の分かれた道の片側とみなし、"
         "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。ルート生成も、この距離以内を通る道を"
         "同じ所とみなして、往復と候補どうしの重なりを数える（こちらは作り直さなくても、次の生成から効く）。広げるほど、並んだ別の道や川の両岸も同じ所になる。0より大きい。",
     ),
-    TuningParameter(
-        DIVIDED_GEOMETRIC_GAP_ID, "上下線の相方を形だけで探す距離", "m", TuningEffect.DERIVE_REBUILD,
+    DIVIDED_GEOMETRIC_GAP_ID: TuningParameter(
+        "上下線の相方を形だけで探す距離", "m", TuningEffect.DERIVE_REBUILD,
         "名前に頼らず、同じ道の種別の逆向きの一方通行が全長にわたってこの距離以内に寄り添えば、上下線の分かれた道の片側とみなす。"
         "上下線の間隔（幹線で中央値10m前後）と、街区を挟んで並ぶ別々の一方通行の路地の間隔（中央値20m弱）の谷間に置く。",
     ),
-    TuningParameter(
-        DIVIDED_BEARING_TOLERANCE_ID, "上下線の相方とみなす向きの差", "度", TuningEffect.DERIVE_REBUILD,
+    DIVIDED_BEARING_TOLERANCE_ID: TuningParameter(
+        "上下線の相方とみなす向きの差", "度", TuningEffect.DERIVE_REBUILD,
         "相方の道の進む向きが、ちょうど逆向き（180度）からこの角度以内なら逆向きとみなす。カーブの途中で上下線の向きがずれる分を吸う。",
     ),
     # --- 土地被覆 ---
-    TuningParameter(
-        LANDCOVER_MIN_VALID_PIXELS_ID, "土地被覆の割合を出す有効な画素の下限", "画素", TuningEffect.DERIVE_REBUILD,
+    LANDCOVER_MIN_VALID_PIXELS_ID: TuningParameter(
+        "土地被覆の割合を出す有効な画素の下限", "画素", TuningEffect.DERIVE_REBUILD,
         "道の周りの帯の、値のある画素（No Data・雲を除く）がこの数より少ない区間は、土地被覆の割合を持たない。帯が画像の外へ"
         "はみ出た・雲に覆われていた区間の割合は、統計として信頼できない。",
     ),
     # --- 立ち寄り先 ---
-    TuningParameter(
-        PLACE_CHAIN_MERGE_ID, "同じチェーンの立ち寄り先をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
+    PLACE_CHAIN_MERGE_ID: TuningParameter(
+        "同じチェーンの立ち寄り先をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ群・同じチェーンの地点がこの距離以内に並べば、1つの店にまとめる。出どころごとに少しずれた位置で重なって入っている"
         "同じ店を1つにする。景色・名所の外の群で、言語違いの同じ場所を連絡先で寄せる距離にも使う。",
     ),
-    TuningParameter(
-        PLACE_SCENIC_CONTACT_MERGE_ID, "言語違いの同じ場所を連絡先で寄せる距離（景色・名所）", "m", TuningEffect.DERIVE_REBUILD,
+    PLACE_SCENIC_CONTACT_MERGE_ID: TuningParameter(
+        "言語違いの同じ場所を連絡先で寄せる距離（景色・名所）", "m", TuningEffect.DERIVE_REBUILD,
         "景色・名所の地点のうち名前に日本語の文字が無いものを、この距離以内の同じ連絡先を持つ日本語の名前の地点へ寄せる。"
         "公園の行は中心から広く散らばるので、同じ店をまとめる距離より広く取る。",
     ),
-    TuningParameter(
-        PLACE_HERITAGE_MERGE_ID, "寺社の建物をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
+    PLACE_HERITAGE_MERGE_ID: TuningParameter(
+        "寺社の建物をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ名前の文化財の建物がこの距離以内に連なれば、1つの寺社にまとめる。境内の建物（本堂・山門・霊廟）は1つにし、同じ名前の"
         "別の寺社・離れた奥之院は分ける。",
     ),
     # --- 走行モデル ---
-    TuningParameter(
-        RIDER_HEIGHT_ID, "乗り手の高さ", "m", TuningEffect.IMMEDIATE,
+    RIDER_HEIGHT_ID: TuningParameter(
+        "乗り手の高さ", "m", TuningEffect.IMMEDIATE,
         "予報の地上の風を、この高さの風へ直して走行の模型に使う。踏み増しの向かい風の効きの元の実測の風（自転車に付けた風速計）の"
         "高さに揃える。" + _UNSOURCED,
     ),
-    TuningParameter(
-        ROUGHNESS_CAP_ID, "粗度長の頭打ち", "m", TuningEffect.IMMEDIATE,
+    ROUGHNESS_CAP_ID: TuningParameter(
+        "粗度長の頭打ち", "m", TuningEffect.IMMEDIATE,
         "風を乗り手の高さへ直すときの、土地被覆の粗度長の上限（格子の側・道の側の両方に掛ける）。下げるほど、市街の風が弱まりにくい。"
         + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.cda_m2",
+    "speed.cda_m2": TuningParameter(
         "空気抵抗 CdA", "m²", TuningEffect.IMMEDIATE,
         "走る姿勢の空気抵抗の係数と前面投影面積の積。" + _UNSOURCED,
     ),
-    TuningParameter(
-        BASE_CRR_ID,
+    BASE_CRR_ID: TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "基準の路面（舗装）の転がり抵抗の係数。区分の外の道もこの値で走る。" + _UNSOURCED,
     ),
     # 路面の区分ごとの転がり抵抗。どの区分がどの値を使うかは管理DBの道の区分の転がり抵抗の表が持つ。
-    TuningParameter(
-        "speed.crr_paving_stones",
+    "speed.crr_paving_stones": TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "切石・レンガの敷石の路面の転がり抵抗の係数。" + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.crr_compacted",
+    "speed.crr_compacted": TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "締め固めた路面の転がり抵抗の係数。" + _UNSOURCED,
     ),
-    TuningParameter(
-        _CRR_GRAVEL_ID,
+    _CRR_GRAVEL_ID: TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "砂利の路面の転がり抵抗の係数。" + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.crr_soil",
+    "speed.crr_soil": TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "土・草・砂の路面の転がり抵抗の係数。" + _UNSOURCED,
     ),
-    TuningParameter(
-        _CRR_COBBLESTONE_ID,
+    _CRR_COBBLESTONE_ID: TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "石畳（玉石）の路面の転がり抵抗の係数。" + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.crr_unknown",
+    "speed.crr_unknown": TuningParameter(
         "転がり抵抗", "", TuningEffect.IMMEDIATE,
         "舗装か未舗装かが分からない路面の転がり抵抗の係数。" + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.mass_kg",
+    "speed.mass_kg": TuningParameter(
         "総質量", "kg", TuningEffect.IMMEDIATE,
         "体重＋車体＋装備。" + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.max_descent_kmh",
+    "speed.max_descent_kmh": TuningParameter(
         "下りの速度上限", "km/h", TuningEffect.IMMEDIATE,
         "上限が無いと、急な下りで計算上の速度が際限なく上がる。巡航速度がこれより速い人は、巡航速度を上限にする。" + _UNSOURCED,
         shown_to_users=True,
     ),
-    TuningParameter(
-        "speed.walking_kmh",
+    "speed.walking_kmh": TuningParameter(
         "押して歩く速度", "km/h", TuningEffect.IMMEDIATE,
         "登りでこれ以下になったら押して歩くとみなす。道の区分で押して歩くとした道も、この速度で歩く。" + _UNSOURCED,
     ),
-    TuningParameter(
-        "speed.carrying_kmh",
+    "speed.carrying_kmh": TuningParameter(
         "担いで運ぶ速度", "km/h", TuningEffect.IMMEDIATE,
         "道の区分で担いで運ぶとした道（押せない階段等）を、自転車を担いで進む水平の速度。上りにも下りにも使う。"
         "根拠と、担ぐ重さで遅くなる分を推測で置いたことは docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
     ),
-    TuningParameter(
-        "cost.effort_alpha",
+    "cost.effort_alpha": TuningParameter(
         "体力の換算", "倍", TuningEffect.IMMEDIATE,
         "平地の出力を超えて使った体力を、平地を何秒走る分に当たるかに換算し、その秒に掛ける倍率（費用の式のα）。"
         "標準の人が、体力の1秒分を何秒の所要時間と引き換えにするかの交換比。体力の軸のすべてに共通。"
         + _PREFERENCE_DEFINITION,
     ),
-    TuningParameter(
-        "cost.burden_seconds_per_km",
+    "cost.burden_seconds_per_km": TuningParameter(
         "道のストレスの換算", "秒/km", TuningEffect.IMMEDIATE,
         "道のストレスの基準の重さ（1）の道を1km走ることを、何秒の負荷とみなすか（費用の式のβ）。標準の人が、その1kmを何秒の"
         "所要時間と引き換えにするかの交換比。道のストレスのすべての種類に共通。" + _PREFERENCE_DEFINITION,
     ),
-    TuningParameter(
-        "cost.effort_weight_exponent",
+    "cost.effort_weight_exponent": TuningParameter(
         "体力の重みの指数", "", TuningEffect.IMMEDIATE,
         "踏みたい出力（上限で切る前）と平地の出力の比を何乗して体力の重みにするか。0で重みを掛けない。上げるほど、上限を"
         "越えて踏みたい急な坂・強い向かい風を重く数える。",
     ),
-    TuningParameter(
-        "speed.extra_power_per_force",
+    "speed.extra_power_per_force": TuningParameter(
         "抵抗1Nあたりの出力の増加", "W/N", TuningEffect.IMMEDIATE,
         "平地・無風・基準の路面より抵抗（坂の重力・向かい風の空気抵抗・路面の転がり抵抗の増えた分の和）が1N増えるごとに、"
         "何W余分に踏むか。抵抗の種類によらず同じ決まりで踏み増す。巡航速度（m/s）より大きければ巡航速度で止める（巡航が遅い人が"
         "登りや向かい風で巡航より速くならない）。値の出典は坂での速さの実測（Flügel ら 2017・Belikhov ら 2025）で、支える値の幅と"
         "合わせ方は docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
     ),
-    TuningParameter(
-        "speed.max_climb_power_ratio",
+    "speed.max_climb_power_ratio": TuningParameter(
         "踏み増しの上限倍率", "倍", TuningEffect.IMMEDIATE,
         "平地の巡航に対して何倍まで踏むか。踏み増しをここで頭打ちにする。" + _UNSOURCED,
     ),
     # --- 道の避け方 ---
-    TuningParameter(
-        "avoidance.avoid_cost_multiplier",
+    "avoidance.avoid_cost_multiplier": TuningParameter(
         "「なるべく避ける」の割り増し", "倍", TuningEffect.IMMEDIATE,
         "道のレイヤの行を「なるべく避ける」にしたとき、その行に当たる区間の所要時間に掛けて探索の費用にする倍率（代償には"
         "掛けない）。2なら、代償が同じなら、その区間を通るより所要時間が倍までの回り道を選ぶ。1は避けない。「少し避ける」は"
         "その平方根。道路タブの段の名前は、掛ける倍率で出す。" + _PREFERENCE_DEFINITION,
     ),
-    TuningParameter(
-        "avoidance.prefer_cost_multiplier",
+    "avoidance.prefer_cost_multiplier": TuningParameter(
         "「好む」の割り引き", "倍", TuningEffect.IMMEDIATE,
         "道のレイヤの行を「好む」にしたとき、その行に当たる区間の所要時間に掛けて探索の費用にする倍率（代償には掛けない）。"
         "0.8なら好む道の1分を0.8分とみなし、代償が同じなら、好む道を通る時間がほかの道の1.25倍以内のとき好む道を選ぶ。"
         "0より大きく1以下。「少し好む」はその平方根。" + _PREFERENCE_DEFINITION,
     ),
-    TuningParameter(
-        "avoidance.ride_band_cost_multiplier",
+    "avoidance.ride_band_cost_multiplier": TuningParameter(
         "走りたい帯の割り引き", "倍", TuningEffect.IMMEDIATE,
         "地図に描いた走りたい帯の近くを、描いた向きに沿って走る区間の費用（所要時間と代償の和）に掛ける倍率（反対向きには掛けない）。"
         "0.6なら帯に沿う道の費用の1分を0.6分とみなし、帯に沿う道の費用がほかの道の約1.67倍以内のとき帯に沿う道を選ぶ。帯を通るのを強制しない。0より大きく1以下。「好む」の割り引きとは掛け算で重なる。"
         + _PREFERENCE_DEFINITION,
     ),
     # --- 候補の選び方 ---
-    TuningParameter(
-        SNAP_CORRECTION_ID, "置いた点を道へ寄せてよい距離", "km", TuningEffect.IMMEDIATE,
+    SNAP_CORRECTION_ID: TuningParameter(
+        "置いた点を道へ寄せてよい距離", "km", TuningEffect.IMMEDIATE,
         "置いた点から出て戻れる道の点までがこの距離を超えると、寄せずに断る。広げるほど、利用者が指した覚えのない場所を通りやすい。",
     ),
-    TuningParameter(
-        "search.turnaround_radius_ratio",
+    "search.turnaround_radius_ratio": TuningParameter(
         "距離ありの探索範囲の半径の比", "倍", TuningEffect.IMMEDIATE,
         "距離ありで道路網を切り出す範囲の半径を、アプリが道を選ぶ部分（目標から置いた点の間の長さを引いた残り）の"
         "何倍にするか。出発地から一番遠い所までの道のりは、その半分より短い。"
         "上げると範囲の面積が二乗で増え、生成の準備の時間とメモリが増える。足りなければ、遠くを回る候補が欠ける。",
     ),
-    TuningParameter(
-        _DISTANCE_TOLERANCE_ID,
+    _DISTANCE_TOLERANCE_ID: TuningParameter(
         "全長の目標の許容の割合", "", TuningEffect.IMMEDIATE,
         "距離ありで、全長が目標からその目標のこの割合の長さの中に入る候補だけを返す（0.15なら30kmで±4.5km）。",
         shown_to_users=True,
     ),
-    TuningParameter(
-        "search.alternative_max_cost_stretch",
+    "search.alternative_max_cost_stretch": TuningParameter(
         "目的地への代わりの道の費用の上限", "倍", TuningEffect.IMMEDIATE,
         "距離なしで、一番軽い道の費用の何倍までの道を候補にするか（伸び率は長さでなく"
         "費用で測る。Abraham ら 2010 は伸び率の上限を1.25に置く）。"
         "上げるほど費用の高い候補が並ぶ。1以上。",
     ),
-    TuningParameter(
-        "search.loop_max_overlap_ratio",
+    "search.loop_max_overlap_ratio": TuningParameter(
         "候補どうしの重なりの上限", "", TuningEffect.IMMEDIATE,
         "アプリが道を選ぶ部分が、採用済みの候補と進む向きによらず距離の割合でこれより同じ所を走る候補は出さない。0より大きく1以下。",
     ),
-    TuningParameter(
-        "search.retrace_max_ratio",
+    "search.retrace_max_ratio": TuningParameter(
         "同じ所を2回走る長さの上限の割合", "", TuningEffect.IMMEDIATE,
         "アプリが道を選ぶ部分で、一度離れてから同じ所へ戻って走る長さ（逆向きを含む）が、基準の長さのこの割合を超える候補は出さない。" + _SEARCH_BASE_LENGTH,
     ),
-    TuningParameter(
-        "search.detour_window_ratio",
+    "search.detour_window_ratio": TuningParameter(
         "遠回りを見る区間の長さの割合", "", TuningEffect.IMMEDIATE,
         "候補のどこについても、基準の長さのこの割合の区間を取り出し、同じ所を結ぶ一番軽い道と比べる。長くするほど大きな回り道まで"
         "見つけるが、周回の形そのものも遠回りとみなしやすくなる。" + _SEARCH_BASE_LENGTH,
     ),
-    TuningParameter(
-        "search.detour_max_ratio",
+    "search.detour_max_ratio": TuningParameter(
         "遠回りの上限の割合", "", TuningEffect.IMMEDIATE,
         "取り出した区間の費用のうち、一番軽い道に替えて減らせる割合がこれ以上の候補は出さない。下げるほど無駄の無い候補だけが残り、"
         "候補の数が減る。0より大きく1以下。",
     ),
-    TuningParameter(
-        "search.relay_join_ratio",
+    "search.relay_join_ratio": TuningParameter(
         "途中の点の前後で道の自然さを見る長さの割合", "", TuningEffect.IMMEDIATE,
         "アプリが置く途中の点の前後で、基準の長さのこの割合の所まで、その点へ寄らなくても通る一番軽い道になっている組だけを候補に"
         "する。点へ寄るためだけに折れ曲がる道を除く。" + _SEARCH_BASE_LENGTH,
     ),
-    TuningParameter(
-        "search.relay_separation_ratio",
+    "search.relay_separation_ratio": TuningParameter(
         "途中の点どうしの間隔の割合", "", TuningEffect.IMMEDIATE,
         "距離ありで、アプリが置く途中の点を軽い順に選ぶとき、先に選んだ点から直線で目標の距離のこの割合より近い点を飛ばす。下げるほど"
         "細かく道を選べ、時間とメモリが増える。0より大きい。",
@@ -467,24 +430,23 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
     # --- 地図の評価 ---
     # どちらも backend が費用の軸の一覧（`/api/cost-axes`）を組むときに読み、画面は値そのものを読まない（画面へ配らない）。
     # 地図に効くのは、画面が一覧を取り直した（読み込み直した）とき。
-    TuningParameter(
-        "gradient.perpendicular_band_deg",
+    "gradient.perpendicular_band_deg": TuningParameter(
         "きつい向きで塗る直角からの幅", "度", TuningEffect.IMMEDIATE,
         "走る向きに対して直角からこの角度以内の道は、どちら向きに辿るか決まらないため、地図では両向きのうちきつい向きの値で"
         "塗る。広げるほどきつい向きで塗る道が増える。",
     ),
-    TuningParameter(
-        LENS_SCALE_STEPS_ID, "色の物差しを刻む数", "段", TuningEffect.IMMEDIATE,
+    LENS_SCALE_STEPS_ID: TuningParameter(
+        "色の物差しを刻む数", "段", TuningEffect.IMMEDIATE,
         "地図の負荷の塗りの色の物差しを、端から端までこの数に刻む。",
     ),
     # --- 画面が使う値（カタログ取得でフロントへ配る） ---
-    TuningParameter(
-        "splice.min_stretch_km",
+    "splice.min_stretch_km": TuningParameter(
         "区間を割る下限", "km", TuningEffect.CLIENT_RELOAD,
         "区間の乗り換えで、これより短い断片は作らない。"
         "細かく割るほど選択肢が増え、1区間=1行の一覧が縦に伸びる。",
     ),
-)
+}
+TUNING_PARAMETERS: tuple[TuningParameter, ...] = tuple(replace(p, id=param_id) for param_id, p in _DECLARED.items())
 
 
 #: 宣言の逆引き。

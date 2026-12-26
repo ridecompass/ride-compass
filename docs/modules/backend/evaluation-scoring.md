@@ -262,7 +262,8 @@
   見つけられず、黙って欠損（全区間が舗装路扱いになる等）として扱う。
 - 土地被覆の割合材料は`edge_landcover.lc_*`（区間単位。
   [静的道路属性・タイル配信](static-road-attributes.md)）が持つクラス別の割合で、
-  **どのクラスが割合列を持つかは`landcover.py: LANDCOVER_CLASSES`が単一の正本**で、
+  **どのクラスが割合列を持つかは`domain/landcover.py: PerLandcoverClass`の欄が単一の正本**で、クラスごとの表（表示の
+  `domain/landcover.py: LANDCOVER_CLASSES`・画素値・粗度長）はこの型で書くので、クラスを足すと書き漏らした表を型の検査が落とす。
   列指向テーブル・集計SQL・読み出しは、そこから導いた`domain/landcover.py: PERCENT_FIELDS`（割合列の名前の順）を読む。
   配布元のラスタの画素値と割合列の対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が持つ。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
   表示名はクラスの表示名から作る）ため、クラスを足せば材料も揃って増える。列の名前の規則
