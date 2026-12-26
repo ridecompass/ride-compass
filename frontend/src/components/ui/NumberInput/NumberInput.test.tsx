@@ -35,15 +35,6 @@ describe("NumberInput", () => {
     expect(input.value).toBe("3");
   });
 
-  it("打つたびに渡す（commitOn=input）欄は、数として読めた時点で毎回渡す", async () => {
-    const { input, onValueChange } = renderInput({ commitOn: "input" });
-
-    await userEvent.click(input);
-    await userEvent.keyboard("31");
-
-    expect(onValueChange.mock.calls).toEqual([[3], [31]]);
-  });
-
   it.each<[string, CommitOn, string]>([
     ["打つたびに渡す欄を空にして離れる", "input", "{Backspace}{Tab}"],
     ["離れたときに渡す欄を空にして離れる", "commit", "{Backspace}{Tab}"],

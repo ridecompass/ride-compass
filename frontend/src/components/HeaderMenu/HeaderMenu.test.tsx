@@ -1,14 +1,14 @@
 /**
  * `components/HeaderMenu/HeaderMenu.tsx`——ヘッダーのメニュー（頭のアプリの名前と版・使い方を表示・初回の案内・走行ログとアカウント・利用規約・プライバシーポリシー・地図を描き直す・デバッグログの開閉）。
  *
- * 見るもの: メニューを開くと頭にアプリの名前と、フロントの版の口（`/api/version`）が返した版が出ること、「使い方を表示」を押すとメニューが閉じ、フォーカスが開くボタンへ戻ってから説明を見る状態に入る操作が上がること、
- * 「初回の案内をもう一度表示」を押すと案内を出す操作が上がってメニューが閉じること、「地図を描き直す」を押すと描き直しの操作が上がってメニューが閉じること、
- * デバッグログの項目がデバッグモードの間だけ出て、開閉の状態を名前で出し、押すとメニューが閉じてから開閉の操作が上がること、
+ * 見るもの: メニューを開くと頭にアプリの名前と、フロントの版の口（`/api/version`）が返した版が出ること、
+ * 「初回の案内をもう一度表示」を押すと案内を出す操作が上がってメニューが閉じること、デバッグモードでなければデバッグログの項目を出さないこと、
  * 走行中の動作ログが端末にあるときだけ「走行中の動作ログをコピー」が出て、押すと記録を写すこと。
  *
  * メニューを開くと版を取りに行くので、どのテストも版の口の応答を与える。
  *
  * ここで見ないもの: デバッグモードそのもののON/OFF → `features/admin/DebugPanel/DebugPanel.tsx`（このメニューは呼び出し側から受け取るだけ）。
+ * 「使い方を表示」「地図を描き直す」とデバッグログの開閉が効くこと → `app/page.header.test.tsx`。
  * 説明を見る状態で部品の使い方が出ること → `components/UsageGuide/UsageGuide.test.tsx`（メニューのボタンの使い方の文は宣言）。
  * 「走行ログとアカウント」「利用規約」「プライバシーポリシー」の行き先——固定のリンクの宣言。
  * 版をどこから読むか → `app/api/version/route.test.ts`。走行中の動作ログの中身 → `lib/rideMetrics.test.ts`。
@@ -49,56 +49,22 @@ async function openMenu(props: Partial<React.ComponentProps<typeof HeaderMenu>> 
 }
 
 describe("HeaderMenu", () => {
-  it("「使い方を表示」を押すと、メニューが閉じてフォーカスが開くボタンへ戻ってから、説明を見る状態に入る操作が上がる", async () => {
-    const { onStartUsageGuide } = await openMenu();
-    let focusedAtStart: Element | null = null;
-    onStartUsageGuide.mockImplementation(() => {
-      focusedAtStart = document.activeElement;
-    });
-
-    await userEvent.click(screen.getByRole("button", { name: translate("common.headerMenu.usageGuide") }));
-
-    expect(onStartUsageGuide).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: translate("common.headerMenu.usageGuide") })).not.toBeInTheDocument();
-    expect(focusedAtStart).toBe(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-  });
-
-  it.each([
-    [translate("common.headerMenu.intro"), "onShowIntro"],
-    [translate("common.headerMenu.redrawMap"), "onRedrawMap"],
-  ] as const)("「%s」を押すと、その操作（%s）が上がってメニューが閉じる", async (name, handler) => {
-    const handlers = await openMenu();
+  it("「初回の案内をもう一度表示」を押すと、案内を出す操作が上がってメニューが閉じる", async () => {
+    const { onShowIntro } = await openMenu();
+    const name = translate("common.headerMenu.intro");
 
     await userEvent.click(screen.getByRole("button", { name }));
 
-    expect(handlers[handler]).toHaveBeenCalledTimes(1);
+    expect(onShowIntro).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
-  describe("デバッグログ", () => {
-    it("デバッグモードでなければ項目を出さない", async () => {
-      await openMenu({ debugEnabled: false });
+  it("デバッグモードでなければ、デバッグログの項目を出さない", async () => {
+    await openMenu({ debugEnabled: false });
 
-      expect(
-        screen.queryByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
-      ).not.toBeInTheDocument();
-    });
-
-    it.each([
-      [false, translate("common.headerMenu.debugConsole", { shown: "false" })],
-      [true, translate("common.headerMenu.debugConsole", { shown: "true" })],
-    ])("開いている（%s）かを名前で出し、押すとメニューが閉じてから開閉の操作が上がる", async (open, name) => {
-      const { onToggleDebugConsole } = await openMenu({ debugEnabled: true, debugConsoleOpen: open });
-      let menuShownAtToggle: boolean | null = null;
-      onToggleDebugConsole.mockImplementation(() => {
-        menuShownAtToggle = screen.queryByRole("button", { name }) !== null;
-      });
-
-      await userEvent.click(screen.getByRole("button", { name }));
-
-      expect(onToggleDebugConsole).toHaveBeenCalledTimes(1);
-      expect(menuShownAtToggle).toBe(false);
-    });
+    expect(
+      screen.queryByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
+    ).not.toBeInTheDocument();
   });
 
   it("走行中の動作ログが端末にあるときだけ「走行中の動作ログをコピー」を出し、押すと記録を写して写したことを名前で出す", async () => {

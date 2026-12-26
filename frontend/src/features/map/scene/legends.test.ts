@@ -124,18 +124,6 @@ describe("道の線の凡例の名前", () => {
   });
 });
 
-// 道路の色を避け方ごとにしている間は、地図が塗るもの（避け方の行のある区分）だけを凡例に並べる。
-describe("避け方ごとの道の線の凡例", () => {
-  it("避け方の行のある区分だけを避け方の色と名前で並べる", () => {
-    const [axis] = roadLegendAxes([SURFACE_LAYER], {
-      classesOf: () => new Map([["unpaved", { name: "避ける", color: "#aa5500" }]]),
-    });
-    expect(axis!.entries.map(({ key, color, note }) => ({ key, color, note }))).toEqual([
-      { key: "unpaved", color: "#aa5500", note: "避ける" },
-    ]);
-  });
-});
-
 // 区分の外の道を隠す層は、値の無い道の行（データなしを分ける層ではデータなし、分けない層では該当なし）を最初から隠す。
 describe("最初に隠す行", () => {
   it("区分の外の道を隠す層だけが、値の無い道の行を隠す", () => {
@@ -233,5 +221,17 @@ describe.each(
     const others = axis.entries.filter((entry) => entry.key !== key).flatMap((entry) => samplesOf(entry.key));
     expect(others.length).toBeGreaterThan(0);
     for (const properties of others) expect(drawn([key], properties), JSON.stringify(properties)).toBe(true);
+  });
+});
+
+// 道路の色を避け方ごとにしている間は、地図が塗るもの（避け方の行のある区分）だけを凡例に並べる。
+describe("避け方ごとの道の線の凡例", () => {
+  it("避け方の行のある区分だけを避け方の色と名前で並べる", () => {
+    const [axis] = roadLegendAxes([SURFACE_LAYER], {
+      classesOf: () => new Map([["unpaved", { name: "避ける", color: "#aa5500" }]]),
+    });
+    expect(axis!.entries.map(({ key, color, note }) => ({ key, color, note }))).toEqual([
+      { key: "unpaved", color: "#aa5500", note: "避ける" },
+    ]);
   });
 });

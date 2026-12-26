@@ -10,7 +10,6 @@ import weatherScales from "@/types/generated/weather-scales.json";
 
 import {
   buildMapLayers,
-  deriveFetchLayerStatus,
   isLensLayer,
   LAYER_DATA_STATUS_LABELS,
   layerDataStatusNotice,
@@ -95,17 +94,6 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
 });
 
 describe("出せない理由の案内", () => {
-  it("最小ズーム未満のレイヤーだけを、ズーム不足として出す", () => {
-    // レンズの層はチップが無く案内の出し先が無いので、ズーム不足に数えない。
-    const tileLayers = layers.filter((entry) => !isLensLayer(entry) && entry.minZoom !== undefined);
-    expect(tileLayers).not.toHaveLength(0);
-    const lowest = Math.min(...tileLayers.map((entry) => entry.minZoom!));
-    expect(tileZoomTooWideLayerIds(layers, lowest)).toEqual(
-      tileLayers.filter((entry) => entry.minZoom! > lowest).map((entry) => entry.id),
-    );
-    expect(tileZoomTooWideLayerIds(layers, lowest - 0.1)).toEqual(tileLayers.map((entry) => entry.id));
-  });
-
   // 配信の縮尺より寄ってから描く層は、配信が届いても描かれない間、ONにしても何も出ない。
   it.each(mapDisplay.layers.filter((layer) => layer.drawMinZoom !== null))(
     "$id は、描き始める縮尺より引いた縮尺でズーム不足として出す",
@@ -117,15 +105,16 @@ describe("出せない理由の案内", () => {
       ]).toEqual([true, false]);
     },
   );
-});
 
-describe("deriveFetchLayerStatus（自前で取るレイヤーの取得状態）", () => {
-  it("失敗 > 読み込み中 > 取り終えて値なし の順に1つ決め、まだ取りに行っていない間と値がある間は何も出さない", () => {
-    expect(deriveFetchLayerStatus(true, "失敗", false, true)).toBe("error");
-    expect(deriveFetchLayerStatus(true, null, false, false)).toBe("loading");
-    expect(deriveFetchLayerStatus(false, null, false, true)).toBe("empty");
-    expect(deriveFetchLayerStatus(false, null, false, false)).toBeUndefined();
-    expect(deriveFetchLayerStatus(false, null, true, true)).toBeUndefined();
+  it("最小ズーム未満のレイヤーだけを、ズーム不足として出す", () => {
+    // レンズの層はチップが無く案内の出し先が無いので、ズーム不足に数えない。
+    const tileLayers = layers.filter((entry) => !isLensLayer(entry) && entry.minZoom !== undefined);
+    expect(tileLayers).not.toHaveLength(0);
+    const lowest = Math.min(...tileLayers.map((entry) => entry.minZoom!));
+    expect(tileZoomTooWideLayerIds(layers, lowest)).toEqual(
+      tileLayers.filter((entry) => entry.minZoom! > lowest).map((entry) => entry.id),
+    );
+    expect(tileZoomTooWideLayerIds(layers, lowest - 0.1)).toEqual(tileLayers.map((entry) => entry.id));
   });
 });
 

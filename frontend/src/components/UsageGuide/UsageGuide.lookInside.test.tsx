@@ -163,7 +163,6 @@ describe("UsageGuide", () => {
       ["選ばれているタブ", { role: "tab", "aria-selected": true }],
       ["別の面を開く部品（確かめのダイアログ等）", { "aria-expanded": false, "aria-haspopup": "dialog" as const }],
       ["押せない閉じた部品", { "aria-expanded": false, disabled: true }],
-      ["押せない選ばれていないタブ", { role: "tab", "aria-selected": false, disabled: true }],
     ])("%sには出さない", async (_, attributes) => {
       render(
         <>

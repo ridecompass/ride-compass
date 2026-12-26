@@ -99,10 +99,12 @@ const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3
 });
 
 interface PopoverContentProps
-  extends React.ComponentPropsWithoutRef<typeof RadixPopover.Content>, VariantProps<typeof contentVariants> {}
+  extends
+    Omit<React.ComponentPropsWithoutRef<typeof RadixPopover.Content>, "onInteractOutside">,
+    VariantProps<typeof contentVariants> {}
 
 export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
-  { className, layer, tone, scroll, sideOffset = 6, onInteractOutside, children, ...props },
+  { className, layer, tone, scroll, sideOffset = 6, children, ...props },
   ref,
 ) {
   const { open, close } = useContext(PopoverStateContext);
@@ -117,13 +119,8 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(fu
         collisionPadding={POPOVER_COLLISION_PADDING_PX}
         className={cn(contentVariants({ layer, tone, scroll }), className)}
         onInteractOutside={(event) => {
-          // 説明を見る状態の案内・説明の面へフォーカスが移っても閉じない（開いたまま、中の部品の説明を見られる）。呼ぶ側の受け口へも、
-          // 外の操作として渡さない。
-          if (isInUsageGuide(event.target)) {
-            event.preventDefault();
-            return;
-          }
-          onInteractOutside?.(event);
+          // 説明を見る状態の案内・説明の面へフォーカスが移っても閉じない（開いたまま、中の部品の説明を見られる）。
+          if (isInUsageGuide(event.target)) event.preventDefault();
         }}
         {...props}
       >
