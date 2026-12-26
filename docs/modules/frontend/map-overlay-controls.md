@@ -54,7 +54,7 @@
 行（災害の段と、要素の説明を行の名前に出す線状降水帯）は（i）を出さない。説明が空でないことは、道と点の分類の行では源泉の型
 （`DisplayCategorySpec.description`の`min_length=1`）が、受け皿の行では`LEGEND_SHARED_ROWS`の宣言が保証する。
 源泉で説明を省ける災害の要素の行（`WeatherElement.description`は`str | None`）は`domain/weather_elements.py: check_weather_elements`が、
-土地被覆の凡例の全行は`domain/landcover.py: check_landcover_classes`が、読み込みの時点で断る。
+読み込みの時点で断る。
 
 ## レイヤーのデータ取得状態（地図上チップの状態ドット）
 

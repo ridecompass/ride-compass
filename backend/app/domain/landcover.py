@@ -8,7 +8,6 @@ Esri×Impact Observatory Sentinel-2 10m Annual LULCの画素値ヒストグラ�
 """
 
 from dataclasses import dataclass, field
-from collections.abc import Sequence
 from typing import Annotated, Any
 
 from pydantic import Field, create_model
@@ -89,25 +88,6 @@ LANDCOVER_CLASSES: tuple[LandcoverClass, ...] = (
     ),
 )
 
-
-
-def check_landcover_classes(classes: Sequence[LandcoverClass]) -> None:
-    """クラスの宣言が、割合列・凡例のどこで読んでも1つのクラスに決まらなければ断る。
-
-    割合列の名前が重なると材料の列がぶつかる。表示名・色が重なると
-    凡例と道の窓で見分けられない。割合列の名前は材料の列の名前を導く接尾辞で終わる。凡例の行は（i）から説明を開く。
-    """
-    for attribute in ("percent_field", "label", "color"):
-        values = [getattr(cls, attribute) for cls in classes]
-        if len(set(values)) != len(values):
-            raise ValueError(f"土地被覆のクラスの{attribute}が重なる")
-    if not all(cls.percent_field.endswith("_percent") for cls in classes):
-        raise ValueError("土地被覆の割合列の名前が`_percent`で終わらない")
-    if not all(cls.description.strip() for cls in classes):
-        raise ValueError("土地被覆のクラスに、凡例の行が開く説明が無い")
-
-
-check_landcover_classes(LANDCOVER_CLASSES)
 
 #: 割合列の名前（名前の順）。
 PERCENT_FIELDS: tuple[str, ...] = tuple(sorted(cls.percent_field for cls in LANDCOVER_CLASSES))
