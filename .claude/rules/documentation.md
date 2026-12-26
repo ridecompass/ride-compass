@@ -107,7 +107,7 @@ NULLは、まだ値を出していない状態を表してよい。
 文書・コメントが他のファイルの定義（関数・クラス・定数・フィールド等）を名指すときは、
 `domain/material_catalog.py: MaterialSpec.value_labels`のように**「パス: 名前」の形**で書く。
 この形の名指しは`backend/tests/structure/test_named_references.py`が全件を今のリポジトリと
-突き合わせ、名前が消えた・動いたら、その変更のCIで落ちる。手元では`git add`前の新しいファイルも
+突き合わせ、名前が消えた・動いたら、その変更のCIで落ちる（masterでは落ちても本番への反映は止めず、ゲートが直すissueを起こす）。手元では`git add`前の新しいファイルも
 実在に数える（`.gitignore`で無視されたものは数えない）。形を外れた名指し（「`page.tsx`の
 `handleX`」等）は周期レビューの「名指しの実在」が見る。
 
