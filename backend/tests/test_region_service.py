@@ -11,7 +11,6 @@
 - 押した道の事実 → `test_map_features.py`
 """
 
-import dataclasses
 import json
 
 import numpy as np
@@ -31,7 +30,7 @@ from app.domain.time_frames import StaleTimeFrameError
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.turn_signs import TURN_SIGN_PROPERTY
 from app.services.time_frame_service import TimeFrameService, new_frame_cache
-from tests.road_network_fixture import road_network
+from tests.road_network_fixture import road_network, turns_prohibited
 from tests.route_world import Weather, grid_network, serve_road_network
 
 
@@ -187,12 +186,8 @@ def _daytime_turn_network():
     bounds = tile_bounds_lonlat(DENSE_POINT_MIN_ZOOM, x, y)
     lat, lon = (bounds.min_latitude + bounds.max_latitude) / 2, (bounds.min_longitude + bounds.max_longitude) / 2
     step = (bounds.max_latitude - bounds.min_latitude) / 8
-    regulations = dataclasses.replace(
-        NetworkRegulations.none(), regulation_count=1,
-        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-        slot_regulation=np.array([0]),
-        slot_values=np.array([RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()], dtype=np.int16),
-        turns=np.array([[10, 0, 1, 30, 0, 0], [10, 0, 1, 40, 0, 0]]))
+    regulations = turns_prohibited(
+        RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60), [10, 0, 1, 30, 0, 0], [10, 0, 1, 40, 0, 0])
     network = road_network(
         {1: (lat - step, lon), 2: (lat + step, lon), 3: (lat, lon - step), 4: (lat, lon + step), 5: (lat, lon)},
         {(10, 0): (1, 5), (20, 0): (5, 2), (30, 0): (5, 3), (40, 0): (5, 4)}, regulations=regulations)

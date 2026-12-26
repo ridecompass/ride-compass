@@ -7,7 +7,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -20,8 +20,17 @@ from tests.profile_fixture import MAX_GRADE
 from app.domain.road_network_build import NetworkRegulations, ReferenceRegulations, build_road_network, put, regulation_arrays
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import highway_rank
-from app.domain.traffic_regulation import REGULATION_VOCABS
+from app.domain.traffic_regulation import REGULATION_KINDS, REGULATION_VOCABS, RegulationKind, RegulationSlot
 from app.infrastructure import road_network_store
+
+
+def turns_prohibited(slot: RegulationSlot, *turns: Sequence[int]) -> NetworkRegulations:
+    """`turns`の曲がり（`domain/road_network_build.py: TURN_COLUMNS`の並びで、規制の番号は0）を、組`slot`の間禁じる規制
+    （指定方向外進行禁止）1件。"""
+    return replace(
+        NetworkRegulations.none(), regulation_count=1,
+        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
+        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16), turns=np.array(turns))
 
 
 @dataclass(frozen=True)

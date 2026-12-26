@@ -9,8 +9,6 @@
 """
 from app.domain import search_graph
 from tests.search_graph_world import (
-    LINE_EDGES,
-    LINE_NODES,
     ONE_WAY_EDGES,
     ONE_WAY_NODES,
     PLUS_EDGES,
@@ -38,23 +36,16 @@ def test_parallel_edges_resolve_to_the_lowest_row():
 # --- build_search_graph_statics ---
 
 
-def test_statics_carry_edge_length_in_edge_number_order():
-    edges = dict(LINE_EDGES)
-    edges["AB"] = ("A", "B", 250.0, 90.0)
-    edges["BC"] = ("B", "C", 70.0, 90.0)
-    graph = make_graph(LINE_NODES, edges)
+def test_statics_hold_the_outgoing_edges_of_each_node_in_ascending_order_and_their_lengths_in_edge_number_order():
+    """CSRの行は「そのNodeから出る区間」で、エントリの位置が区間の番号。行内の遷移先Nodeは昇順（探索の隣接走査がこの並びを
+    前提にする）。区間の長さも区間の番号順に並ぶ（区間ごとに長さを変えて、並びの取り違えを見分ける）。"""
+    edges = {edge_id: (tail, head, 100.0 + 10.0 * i, bearing)
+             for i, (edge_id, (tail, head, _, bearing)) in enumerate(PLUS_EDGES.items())}
+    graph = make_graph(PLUS_NODES, edges)
     lazy = lazy_of(graph)
     statics = search_graph.build_search_graph_statics(lazy.graph, graph.distance_m)
-    expected = [graph.edges[edge_id].distance_m for edge_id in lazy.edge_ids]
-    assert list(statics.edge_length_m) == expected
-
-
-def test_csr_rows_hold_the_outgoing_edges_of_each_node_in_ascending_order():
-    """CSRの行は「そのNodeから出る区間」で、エントリの位置が区間の番号。
-    行内の遷移先Nodeは昇順（探索の隣接走査がこの並びを前提にする）。"""
-    graph = make_graph(PLUS_NODES, PLUS_EDGES)
-    lazy = lazy_of(graph)
-    csr = search_graph.build_search_graph_statics(lazy.graph, graph.distance_m).csr
+    csr = statics.csr
+    assert list(statics.edge_length_m) == [graph.edges[edge_id].distance_m for edge_id in lazy.edge_ids]
     for node_id, node_index in lazy.node_id_to_index.items():
         start, end = int(csr.indptr[node_index]), int(csr.indptr[node_index + 1])
         row = [(int(csr.indices[k]), lazy.edge_ids[k]) for k in range(start, end)]

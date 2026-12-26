@@ -27,13 +27,13 @@ from app.domain.wind import ForecastTimes
 from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.weather_forecast import weather_forecast
 from app.infrastructure import road_network_store
 from app.services.graph_service import GraphService, SearchMemory
 from app.domain.road_network_build import NetworkRegulations
-from tests.road_network_fixture import place_road_network, road_network as build_road_network
+from tests.road_network_fixture import place_road_network, road_network as build_road_network, turns_prohibited
 
 #: 道の区分の条件と0次ハードフィルタが読む事実の列。
 HIGHWAY, TUNNEL = "highway", "tunnel"
@@ -266,11 +266,7 @@ _MIDDLE_SOUTH, _MIDDLE_NORTH = 201, 204
 def straight_through_the_center_prohibited(slot: RegulationSlot) -> RoadNetwork:
     """中央の交差点で、南から入って北へ直進する曲がりだけを`slot`の間禁じる規制（指定方向外進行禁止）を持つ格子。南の道そのものも
     北の道そのものも塞がない（区間の規制にすると、曲がって抜ける経路まで消える）。"""
-    return grid_network(regulations=replace(
-        NetworkRegulations.none(), regulation_count=1,
-        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
-        turns=np.array([[_MIDDLE_SOUTH, 0, 1, _MIDDLE_NORTH, 0, 0]])))
+    return grid_network(regulations=turns_prohibited(slot, [_MIDDLE_SOUTH, 0, 1, _MIDDLE_NORTH, 0, 0]))
 
 
 STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(_MIDDLE_SOUTH, 0, True), edge_id_of(_MIDDLE_NORTH, 0, True))

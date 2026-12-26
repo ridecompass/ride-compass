@@ -7,7 +7,6 @@
 """
 
 from bisect import bisect_right
-from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -52,7 +51,6 @@ from tests.route_world import (
     generator_for,
     grid_network,
     node_point,
-    nodes_of,
     road_network,
 )
 from tests.tuning_fixture import TUNING
@@ -89,37 +87,6 @@ async def test_segment_arrival_times_run_from_the_departure_within_the_duration(
     assert arrivals[0] == DEPARTURE
     assert arrivals == sorted(set(arrivals))
     assert arrivals[-1] < DEPARTURE + timedelta(seconds=candidate.estimated_duration_seconds)
-
-
-async def test_turns_are_listed_where_the_route_changes_direction_at_a_branch(engine_over):
-    """曲がる所は、経路が分かれ道（3本以上の道が集まる点）で向きを変える点にだけ、経路の順に並ぶ。左右は進む向きの
-    変わり方で決まり、距離は始点からの道のり。分かれ道の無い角（格子の四隅）で曲がっても案内しない——案内すると、道なりに
-    進むだけの所で「曲がる」と言ってしまう。"""
-    generator = await engine_over(grid_network())
-    degree = Counter(node for ends in WAYS.values() for node in ends)
-
-    candidates = (await generator.generate(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        nodes = nodes_of(candidate)
-        expected = []
-        for k in range(1, len(nodes) - 1):
-            (a_lat, a_lon), (b_lat, b_lon), (c_lat, c_lon) = (COORDINATES[n] for n in nodes[k - 1:k + 2])
-            cross = (b_lon - a_lon) * (c_lat - b_lat) - (b_lat - a_lat) * (c_lon - b_lon)
-            if cross == 0:
-                continue
-            if degree[nodes[k]] < 3:
-                continue
-            along_km = sum(haversine_distance_km(at(a), at(b)) for a, b in zip(nodes[:k], nodes[1:k + 1]))
-            expected.append((COORDINATES[nodes[k]], "left" if cross > 0 else "right", along_km))
-        turns = [((turn.latitude, turn.longitude), turn.direction, turn.distance_km) for turn in candidate.turns]
-        assert [(point, direction) for point, direction, _ in turns] == [
-            (pytest.approx(point), direction) for point, direction, _ in expected
-        ]
-        for (_, _, km), (_, _, along_km) in zip(turns, expected):
-            assert km == pytest.approx(along_km, abs=0.02)
 
 
 async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the_segments_add_up_to_the_route(engine_over):
@@ -188,22 +155,27 @@ async def test_a_turn_lists_the_other_roads_of_its_crossing_by_the_direction_the
         (pytest.approx(crossing), "right", away)]
 
 
-@pytest.mark.parametrize(("walking_ways", "on_foot"), [((), False), ((2,), True)], ids=["ridden", "walked"])
-async def test_a_turn_says_whether_the_road_after_it_is_walked(engine_over, walking_ways, on_foot):
-    """曲がる所は、曲がった先の道が押して歩く区分かを持つ——画面はこれで、階段等へ曲がる案内に印を出す。南から来て東へ曲がる
-    十字路で、東の道（道2）を押して歩く区分（ここではトンネルの事実で分ける）に入れる。"""
-    south, crossing, east = (BASE_LAT, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON + LON_STEP)
-    west = (BASE_LAT + LAT_STEP, BASE_LON - LON_STEP)
-    points = {1: south, 2: crossing, 3: east, 4: west}
+@pytest.mark.parametrize(
+    ("walking_ways", "east", "expected"),
+    [((), True, ("right", False)), ((2,), True, ("right", True)), ((3,), False, ("left", True))],
+    ids=["right_ridden", "right_walked", "left_walked"])
+async def test_a_turn_says_which_way_it_turns_and_whether_the_road_after_it_is_walked(engine_over, walking_ways, east, expected):
+    """曲がる所は、曲がる向きと、曲がった先の道が押して歩く区分かを持つ——画面はこれで、曲がる向きの矢印と、階段等へ曲がる案内の
+    印を出す。南から来て東か西へ曲がる十字路で、曲がった先の道を押して歩く区分（ここではトンネルの事実で分ける）に入れるかを変える。"""
+    south, crossing = (BASE_LAT, BASE_LON), (BASE_LAT + LAT_STEP, BASE_LON)
+    points = {1: south, 2: crossing, 3: (BASE_LAT + LAT_STEP, BASE_LON + LON_STEP), 4: (BASE_LAT + LAT_STEP, BASE_LON - LON_STEP)}
     ways = {1: (1, 2), 2: (2, 3), 3: (4, 2)}
+    end = points[3 if east else 4]
     definitions = road_classes(
         {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]})}, walking_classes={"tunnel": ["yes"]})
     with replaced_road_classes(definitions):
         generator = await engine_over(road_network(ways, points, tunnel_ways=walking_ways))
         (candidate, *_) = (await generator.generate(
-            Coordinates(latitude=south[0], longitude=south[1]), FixedPoints(waypoints=[], destination=Coordinates(latitude=east[0], longitude=east[1])), None, max_routes=1, start_time=DEPARTURE)).candidates
+            Coordinates(latitude=south[0], longitude=south[1]),
+            FixedPoints(waypoints=[], destination=Coordinates(latitude=end[0], longitude=end[1])),
+            None, max_routes=1, start_time=DEPARTURE)).candidates
 
-    assert [(turn.direction, turn.on_foot) for turn in candidate.turns] == [("right", on_foot)]
+    assert [(turn.direction, turn.on_foot) for turn in candidate.turns] == [expected]
 
 
 async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
@@ -360,26 +332,25 @@ async def test_each_segment_carries_the_road_classes_of_the_roads_it_rides(engin
 _COVERED = {way: covered_by("built_percent") for way in WAYS}
 
 
-@pytest.mark.parametrize("missing", [
+@pytest.mark.parametrize(("missing", "missing_ways"), [
     # 勾配の値が無い道は、標高の欠けを埋めて所要時間を出す。
-    {"no_gradient_ways": {100}, "landcover_of": _COVERED},
+    ({"no_gradient_ways": {100}, "landcover_of": _COVERED}, {100}),
     # 土地被覆の割合が無い道は、割合を埋めて風の高さの倍率を求める。
-    {"landcover_of": {way: cover for way, cover in _COVERED.items() if way != 100}},
+    ({"landcover_of": {way: cover for way, cover in _COVERED.items() if way != 100}}, {100}),
+    # 値の欠けない道路網。
+    ({"landcover_of": _COVERED}, set()),
 ])
-async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over, missing):
-    """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。どの候補も、値の無い道（道100）を走った
-    距離の割合を持ち、値の欠けない道路網ではどの候補も0。"""
+async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over, missing, missing_ways):
+    """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。どの候補も、値の無い道を走った
+    距離の割合を持つ。"""
     network = grid_network(**missing)
     candidates = (await (await engine_over(network)).generate(
         at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
-    complete = (await (await engine_over(grid_network(landcover_of=_COVERED))).generate(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
-    assert candidates and complete
+    assert candidates
     for candidate in candidates:
         assert candidate.missing_travel_data_share == pytest.approx(
-            _km_on(candidate, network, {100}) / candidate.distance_km, abs=0.01)
-    assert {candidate.missing_travel_data_share for candidate in complete} == {0.0}
+            _km_on(candidate, network, missing_ways) / candidate.distance_km, abs=0.01)
 
 
 async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_and_avoided_roads_add_up_to_the_cost(

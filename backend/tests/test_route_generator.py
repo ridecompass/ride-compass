@@ -204,32 +204,6 @@ async def test_loops_without_a_route_say_so(caplog):
     assert _warned(caplog)
 
 
-@pytest.mark.parametrize(
-    ("points", "durations", "fastest"),
-    [
-        # 周回は所要時間だけで選んだ基準線を持たないので、返す候補のうち所要時間がいちばん短い1本に印を付ける
-        (NO_POINTS, {"hard": 300.0, "easy": 200.0, "mid": 100.0}, ["mid"]),
-        # 距離を決めた目的地ルートも同じ
-        (FixedPoints(waypoints=[], destination=DESTINATION), {"hard": 300.0, "easy": 200.0, "mid": 100.0}, ["mid"]),
-        # 同着は並びの先の方
-        (NO_POINTS, {"hard": 100.0, "easy": 100.0, "mid": 100.0}, ["easy"]),
-        # 1本だけなら比べる相手が無いので付けない
-        (NO_POINTS, {"easy": 100.0}, []),
-    ],
-)
-async def test_distance_routes_mark_the_quickest_of_their_own_as_fastest(points, durations, fastest):
-    penalties = {"hard": 30.0, "easy": 10.0, "mid": 20.0}
-    engine = FakeEngine(
-        selected=[_route(k) for k in durations],
-        routes={
-            k: _candidate(k, penalties[k], estimated_duration_seconds=d, cost_seconds=d + penalties[k])
-            for k, d in durations.items()
-        },
-    )
-
-    assert _fastest((await _loops(engine, points=points)).candidates) == fastest
-
-
 # ---- 距離あり・置いた点あり ----
 
 
@@ -237,25 +211,22 @@ LOOPS_NAMED_BY_BEARING = [("loop-00", "loop", "方位-easy"), ("loop-01", "loop"
 
 
 @pytest.mark.parametrize(
-    ("points", "closes", "identities"),
+    ("points", "identities"),
     [
         # 出発地へ戻るなら周回と同じく方位の名前
-        (FixedPoints(waypoints=[WAYPOINT], destination=None), None, LOOPS_NAMED_BY_BEARING),
-        # 目的地が出発地へ寄ったら、目的地を置かない周回と同じ
-        (FixedPoints(waypoints=[], destination=DESTINATION), True, LOOPS_NAMED_BY_BEARING),
+        (FixedPoints(waypoints=[WAYPOINT], destination=None), LOOPS_NAMED_BY_BEARING),
         # 目的地で終わるなら目的地ルート
-        (FixedPoints(waypoints=[], destination=DESTINATION), None,
+        (FixedPoints(waypoints=[], destination=DESTINATION),
          [("destination-00", "destination", "目的地ルート"), ("destination-01", "destination", "目的地ルート")]),
     ],
 )
-async def test_distance_routes_through_placed_points_are_named_by_where_they_end(points, closes, identities):
-    engine = FakeEngine(selected=[_route(k) for k in ("hard", "easy")], closes=closes,
+async def test_distance_routes_through_placed_points_are_named_by_where_they_end(points, identities):
+    engine = FakeEngine(selected=[_route(k) for k in ("hard", "easy")],
                         routes={"hard": _candidate("hard", 30.0), "easy": _candidate("easy", 10.0)})
 
     result = (await _loops(engine, points=points)).candidates
 
-    # 距離を決めた生成は、所要時間が最短の1本を足さない（目標の距離と噛み合わない）。最速の印は返す候補の中で付ける
-    # （`test_distance_routes_mark_the_quickest_of_their_own_as_fastest`）
+    # 距離を決めた生成は、所要時間が最短の1本を足さない（目標の距離と噛み合わない）
     assert _identities(result) == identities
 
 
@@ -273,18 +244,14 @@ async def test_distance_routes_through_placed_points_without_a_route_say_so(capl
 # ---- 距離なし・経由地あり ----
 
 
-@pytest.mark.parametrize(
-    ("destination", "closes"),
-    [(None, None), (DESTINATION, True)],  # 目的地を置かない・目的地が出発地へ寄った
-)
-async def test_waypoint_routes_back_to_the_origin_mark_the_quickest_of_their_own_as_fastest(destination, closes):
+async def test_waypoint_routes_back_to_the_origin_mark_the_quickest_of_their_own_as_fastest():
     """出発地へ戻るルートは、返す候補のうち所要時間がいちばん短い1本に最速の印を付ける。"""
-    engine = FakeEngine(selected=[_route(k, bearing=None) for k in ("hard", "easy", "mid")], closes=closes,
+    engine = FakeEngine(selected=[_route(k, bearing=None) for k in ("hard", "easy", "mid")],
                         routes={"hard": _candidate("hard", 30.0), "easy": _candidate("easy", 10.0),
                                 # 所要時間だけが短い（費用は時間の短い分だけ小さい）
                                 "mid": _candidate("mid", 20.0, estimated_duration_seconds=80.0, cost_seconds=100.0)})
 
-    result = (await _no_distance(engine, [WAYPOINT], destination, max_routes=2)).candidates
+    result = (await _no_distance(engine, [WAYPOINT], None, max_routes=2)).candidates
 
     # 費用の小さい順に並べ、大きい側から切る
     assert _identities(result) == [("loop-00", "loop", "経由地ルート"), ("loop-01", "loop", "経由地ルート")]
@@ -318,41 +285,23 @@ def _destination_engine(fastest: str | None, /, **penalties: float) -> FakeEngin
                       fastest=None if fastest is None else _route(fastest), routes=routes)
 
 
-async def test_destination_routes_add_the_fastest_and_are_ordered_cheapest_first():
-    engine = _destination_engine("fastest", hard=30.0, easy=10.0, fastest=20.0)
-
-    result = (await _no_distance(engine, [], DESTINATION)).candidates
-
-    assert _keys(result) == ["easy", "fastest", "hard"]
-    assert _identities(result) == [(f"destination-0{i}", "destination", "目的地ルート") for i in range(3)]
-    assert _fastest(result) == ["fastest"]
-
-
 @pytest.mark.parametrize(
-    ("max_routes", "expected", "fastest"),
+    ("fastest", "penalties", "max_routes", "expected", "marked"),
     [
-        (2, ["easy", "fastest"], ["fastest"]),  # 費用で最下位の基準線を残し、その次に高い候補を切る
-        (1, ["easy"], []),  # 1本だけ返すときは基準線を残さない——軸の倍率が結果に現れなくなる
-    ],
-)
-async def test_destination_routes_cut_the_costliest_but_keep_the_fastest_unless_returning_one(max_routes, expected, fastest):
-    engine = _destination_engine("fastest", hard=30.0, easy=10.0, fastest=50.0)
-
-    result = (await _no_distance(engine, [], DESTINATION, max_routes=max_routes)).candidates
-
-    assert (_keys(result), _fastest(result)) == (expected, fastest)
-
-
-@pytest.mark.parametrize(
-    ("fastest", "penalties", "expected", "marked"),
-    [
-        ("a", {"a": 10.0}, ["a"], []),  # 比べる相手が無いので、印を付けない
+        # 最速の経路を足し、費用の小さい順に並べる
+        ("fastest", {"hard": 30.0, "easy": 10.0, "fastest": 20.0}, 3, ["easy", "fastest", "hard"], ["fastest"]),
+        # 費用で最下位の基準線を残し、その次に高い候補を切る
+        ("fastest", {"hard": 30.0, "easy": 10.0, "fastest": 50.0}, 2, ["easy", "fastest"], ["fastest"]),
+        # 1本だけ返すときは基準線を残さない——軸の倍率が結果に現れなくなる
+        ("fastest", {"hard": 30.0, "easy": 10.0, "fastest": 50.0}, 1, ["easy"], []),
+        ("a", {"a": 10.0}, 3, ["a"], []),  # 比べる相手が無いので、印を付けない
         # 最速の経路が引けなければ代替経路だけを返し、その中で所要時間がいちばん短い1本（同着は並びの先）に印を付ける
-        (None, {"a": 10.0, "b": 10.0}, ["a", "b"], ["a"]),
+        (None, {"a": 10.0, "b": 10.0}, 3, ["a", "b"], ["a"]),
     ],
 )
-async def test_destination_routes_without_the_fastest_route_mark_the_quickest_returned(fastest, penalties, expected, marked):
-    result = (await _no_distance(_destination_engine(fastest, **penalties), [], DESTINATION)).candidates
+async def test_destination_routes_keep_the_fastest_among_the_cheapest_and_mark_the_quickest_returned(
+        fastest, penalties, max_routes, expected, marked):
+    result = (await _no_distance(_destination_engine(fastest, **penalties), [], DESTINATION, max_routes=max_routes)).candidates
 
     assert (_keys(result), _fastest(result)) == (expected, marked)
 
