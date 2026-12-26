@@ -346,7 +346,7 @@ class TestFreshness:
         ],
     )
     def test_a_stopped_source_or_a_short_horizon_is_not_healthy(self, overrides, stale, short, healthy):
-        """`healthy`は毎日の見張りが読む唯一の値で、常に真になると予報の止まりを知らせないまま、風が読めなくなるまで気づけない。"""
+        """判定が常に真になると、予報が止まっても知らせが来ないまま、ルートの風が読めなくなるまで気づけない。"""
         value = _freshness(**overrides)
 
         assert (value.run_is_stale, value.horizon_is_short, value.is_healthy) == (stale, short, healthy)
