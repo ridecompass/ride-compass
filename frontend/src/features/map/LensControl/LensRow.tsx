@@ -10,7 +10,6 @@ import { axisIconFor } from "@/components/ui/icons/axisIconPalette";
 export interface LensOption {
   id: LensId;
   label: string;
-  color: string;
   /** レンズの説明（倍率のタブと同じ費用の軸の一覧の説明文）。(i) で行の下に開く。 */
   description: string;
   /** レンズのアイコン（倍率のタブと同じ）。未設定は汎用のアイコン。 */
@@ -32,11 +31,7 @@ export function LensRow({ option }: { option: LensOption }) {
       <div className="flex items-center gap-1">
         <ToggleGroupItem value={option.id} className="min-w-0 flex-1">
           <RadioMark />
-          <span
-            aria-hidden="true"
-            className="inline-flex w-5 flex-shrink-0 justify-center"
-            style={{ color: option.color }}
-          >
+          <span aria-hidden="true" className="inline-flex w-5 flex-shrink-0 justify-center text-muted">
             <AxisIcon iconId={option.iconId} />
           </span>
           <span className="min-w-0">{option.label}</span>
