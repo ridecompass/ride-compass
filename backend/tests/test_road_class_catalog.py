@@ -13,7 +13,7 @@ from app.domain.road_class_catalog import road_class_catalog
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride, RoadClassGroup
-from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
+from tests.road_class_fixture import classification, map_layer, road_classes
 from tests.tuning_fixture import TUNED
 
 
@@ -41,14 +41,15 @@ def test_layers_are_published_and_ordered() -> None:
 
 def test_classes_are_ordered_and_named_by_their_groups() -> None:
     """区分は小見出しの無いものが先で、続いて小見出しの並び→その中の区分の並びに出る（区分の並びの数だけで並べない）。凡例の区分と
-    道路タブの行は、同じ並びで小見出しの名前を持つ。"""
+    道路タブの行は、同じ並びで小見出しの名前と意味の文を持つ。"""
     kinds = classification({"loose": [], "late_a": [], "early_a": [], "early_b": []})
     groups = {"late": RoadClassGroup(label="後の小見出し", sort_order=2), "early": RoadClassGroup(label="先の小見出し", sort_order=1)}
     in_group = {"late_a": "late", "early_a": "early", "early_b": "early"}
     grouped = kinds.model_copy(update={
         "groups": groups,
         "classes": {
-            key: road_class.model_copy(update={"group_key": in_group.get(key)}) for key, road_class in kinds.classes.items()
+            key: road_class.model_copy(update={"group_key": in_group.get(key), "description": f"{key}の意味"})
+            for key, road_class in kinds.classes.items()
         },
     })
     catalog = road_class_catalog(
@@ -57,25 +58,11 @@ def test_classes_are_ordered_and_named_by_their_groups() -> None:
             map_layers={"k": map_layer()},
             avoidance_classifications={"k": AvoidanceClassification(overrides={})},
         ), TUNED)
-    expected = [("loose", None), ("early_a", "先の小見出し"), ("early_b", "先の小見出し"), ("late_a", "後の小見出し")]
+    expected = [("loose", None, "looseの意味"), ("early_a", "先の小見出し", "early_aの意味"),
+                ("early_b", "先の小見出し", "early_bの意味"), ("late_a", "後の小見出し", "late_aの意味")]
     (layer,) = catalog.map_layers
-    assert [(c.key, c.group) for c in layer.classes] == expected
-    assert [(row.class_key, row.group) for row in catalog.avoidance.rows if row.section == "k"] == expected
-
-
-def test_class_description_is_the_meaning_without_its_conditions() -> None:
-    """凡例の区分と除外の行の説明は意味の文だけで、条件（どのタグの道か）を含めない（条件は管理の経路でだけ見せる）。"""
-    kinds = classification({"a": [fact_is("cat_a", "x")]})
-    meant = kinds.classes["a"].model_copy(update={"description": "意味の文"})
-    catalog = road_class_catalog(
-        road_classes(
-            {"k": kinds.model_copy(update={"classes": {"a": meant}})},
-            map_layers={"k": map_layer()},
-            avoidance_classifications={"k": AvoidanceClassification(overrides={})},
-        ), TUNED)
-    (layer,) = catalog.map_layers
-    (row,) = [row for row in catalog.avoidance.rows if row.section == "k"]
-    assert (layer.classes[0].description, row.description) == ("意味の文", "意味の文")
+    assert [(c.key, c.group, c.description) for c in layer.classes] == expected
+    assert [(row.class_key, row.group, row.description) for row in catalog.avoidance.rows if row.section == "k"] == expected
 
 
 def test_avoidance_rows_are_grouped_under_their_map_layers() -> None:

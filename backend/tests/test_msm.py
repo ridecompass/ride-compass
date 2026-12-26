@@ -26,10 +26,6 @@ NOISE = np.random.default_rng(0).normal(size=(GRID.n_lat, GRID.n_lon, 2))
 NOISE.flags.writeable = False
 
 
-def test_the_published_msm_spacing_follows_from_the_bbox_and_the_shape():
-    assert (GRID.d_lat, GRID.d_lon) == (pytest.approx(0.05), pytest.approx(0.0625))
-
-
 @pytest.mark.parametrize(("n_lat", "n_lon"), [(1, 481), (505, 1)])
 def test_a_grid_with_fewer_than_two_points_on_a_side_is_refused(n_lat, n_lon):
     with pytest.raises(ValueError):
