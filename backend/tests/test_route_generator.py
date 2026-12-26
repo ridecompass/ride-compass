@@ -8,7 +8,7 @@
   確かめない。経由地を順に通って起点か目的地で終わること・目的地の補正を引き継ぐことは`test_route_generation_behavior.py`が経路で見る
 - 並びの鍵の中身（1kmあたりの費用・所要時間の無い候補を末尾へ回すこと） → `test_route_search.py`
 
-エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`bound`）。応答を返すだけで、呼ばれ方を記録しない。
+エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`create_autospec`）。応答を返すだけで、呼ばれ方を記録しない。
 代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`EvaluatedRoute`・`FixedLegs`・`ResolvedEnd`）で作る。
 探索の文脈（`context`）は段取りにとって中身を読まない値で、読むのは評価の段ごとの所要時間（`evaluate_steps_ms`）だけのため、その
 属性だけを持つ器で渡す。
@@ -31,7 +31,7 @@ from app.services.road_graph_context import FixedLegs, ResolvedEnd
 from app.services.road_graph_engine import RoadGraphEngine
 from app.services.route_generator import RouteGenerator
 from app.services.route_selection import SelectedRoutes
-from tests.bound_fake import bound
+from unittest.mock import create_autospec
 from tests.cost_axes_fixture import cost_axes
 from tests.route_world import NO_POINTS, evaluated_route
 from tests.tuning_fixture import TUNED
@@ -70,7 +70,7 @@ def _fastest(candidates: list[RouteCandidate]) -> list[str]:
 
 
 def _as_engine(fake):
-    return bound(getattr(RoadGraphEngine, fake.__name__), fake)
+    return create_autospec(getattr(RoadGraphEngine, fake.__name__), side_effect=fake)
 
 
 class FakeEngine:

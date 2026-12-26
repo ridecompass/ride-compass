@@ -11,6 +11,7 @@
 import dataclasses
 import re
 
+import pytest
 from sqlalchemy import bindparam, text
 
 from app.infrastructure import cache_identity
@@ -22,49 +23,39 @@ class _Columns:
     b: float
 
 
-def test_the_signature_is_a_short_hex_that_fits_a_url_and_a_directory_name():
-    digest = cache_identity.shape_digest("SELECT 1")
-
-    assert re.fullmatch(r"[0-9a-f]{12}", digest)
-
-
-def test_a_dataclass_is_signed_by_its_column_names():
-    @dataclasses.dataclass
-    class SameNamesOtherTypes:
-        a: str
-        b: str = "x"
-
-    @dataclasses.dataclass
-    class RenamedColumn:
-        a: int
-        renamed: float
-
-    digest = cache_identity.shape_digest(_Columns)
-
-    assert cache_identity.shape_digest(SameNamesOtherTypes) == digest
-    assert cache_identity.shape_digest(RenamedColumn) != digest
+@dataclasses.dataclass
+class _SameNamesOtherTypes:
+    a: str
+    b: str = "x"
 
 
-def test_changing_the_text_of_a_query_changes_the_signature():
-    assert cache_identity.shape_digest(text("SELECT a FROM t")) != cache_identity.shape_digest(text("SELECT b FROM t"))
+@dataclasses.dataclass
+class _RenamedColumn:
+    a: int
+    renamed: float
 
 
-def test_a_value_bound_when_the_query_is_defined_is_part_of_the_signature():
-    def query(layer: str):
-        return text("SELECT :layer, :z").bindparams(bindparam("layer", value=layer))
-
-    assert cache_identity.shape_digest(query("poi")) == cache_identity.shape_digest(query("poi"))
-    assert cache_identity.shape_digest(query("poi")) != cache_identity.shape_digest(query("stop"))
+def _query(layer: str):
+    return text("SELECT :layer, :z").bindparams(bindparam("layer", value=layer))
 
 
-def test_each_source_counts_on_its_own_and_their_boundary_is_not_lost():
-    assert cache_identity.shape_digest("ab", "c") != cache_identity.shape_digest("a", "bc")
-    assert cache_identity.shape_digest(_Columns, "SELECT 1") != cache_identity.shape_digest(_Columns, "SELECT 2")
+@pytest.mark.parametrize(("left", "right", "same"), [
+    ((_Columns,), (_SameNamesOtherTypes,), True),  # dataclassは列名で署名する
+    ((_Columns,), (_RenamedColumn,), False),
+    ((text("SELECT a FROM t"),), (text("SELECT b FROM t"),), False),
+    ((_query("poi"),), (_query("poi"),), True),  # 定義のときに束ねた値も署名に入る
+    ((_query("poi"),), (_query("stop"),), False),
+    (("ab", "c"), ("a", "bc"), False),  # 材料ごとの境目を失わない
+    ((_Columns, "SELECT 1"), (_Columns, "SELECT 2"), False),
+])
+def test_the_signature_changes_exactly_when_a_source_changes_its_shape(left, right, same):
+    assert (cache_identity.shape_digest(*left) == cache_identity.shape_digest(*right)) is same
 
 
-def test_the_identity_is_the_revision_followed_by_the_signature():
+def test_the_identity_is_the_revision_followed_by_a_short_hex_signature():
+    """鍵はタイルURLとディスクのディレクトリ名へ入る。"""
     identity = cache_identity.cache_identity("2", "SELECT 1")
 
-    assert identity == f"2-{cache_identity.shape_digest('SELECT 1')}"
+    assert re.fullmatch(r"2-[0-9a-f]{12}", identity)
     assert cache_identity.cache_identity("3", "SELECT 1") != identity
-
+    assert cache_identity.cache_identity("2", "SELECT 2") != identity
