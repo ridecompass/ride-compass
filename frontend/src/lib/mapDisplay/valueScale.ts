@@ -104,7 +104,7 @@ export function valueBands(paint: MapPaintDeclaration): ValueBand[] {
   }));
 }
 
-/** 数の値が入る段。地図の外（画面の部品）で段の色を引く口で、判定は下の`bandStep`と同じ`>= 下限`で、後ろの段ほど先に当たる。 */
+/** 数の値が入る段。地図の外（画面の部品）で段の色を引く口で、値が段の下限以上なら入り、後ろの段ほど先に当たる。 */
 export function bandAt(bands: readonly ValueBand[], value: number): ValueBand {
   let found = bands[0];
   for (const band of bands) if (value >= band.lowerBound) found = band;
