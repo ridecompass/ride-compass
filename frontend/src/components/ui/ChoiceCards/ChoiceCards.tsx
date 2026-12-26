@@ -32,15 +32,15 @@ interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "chil
   usage: string;
   /** 選ぶボタンの中身（カードの数字）。 */
   children: ReactNode;
-  /** カードのいちばん下に引く細い帯の塗り（CSS の`background`）。帯は見た目だけで、読み上げには出さない。 */
-  band: string;
+  /** カードのいちばん下に引く細い帯の色。帯は見た目だけで、同じことを数字でも出しておく。 */
+  bandColor: string;
   /** カードの上の縁の左に載せる印（無ければ載せない）。意味は印の側が読み上げの名前に持つ。 */
   marks?: ReactNode;
 }
 
 /** 1枚のカード。幅は中身に合わせ、選んだカードは枠を消して地の色と文字の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。`ref`は選ぶボタン。 */
 export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(function ChoiceCard(
-  { selected, usage, band, marks, children, ...props },
+  { selected, usage, bandColor, marks, children, ...props },
   ref,
 ) {
   return (
@@ -67,7 +67,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         {marks && <span className="absolute -top-2.5 left-1 flex gap-0.5 [&_svg]:size-auto">{marks}</span>}
         {children}
       </button>
-      <span aria-hidden className="mt-auto h-1 flex-none rounded-b-sm" style={{ background: band }} />
+      <span aria-hidden className="mt-auto h-1 flex-none rounded-b-sm" style={{ backgroundColor: bandColor }} />
     </li>
   );
 });
