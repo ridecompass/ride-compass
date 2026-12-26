@@ -16,7 +16,7 @@ from app.domain.attributes import CategoricalColumn, MaterialColumn, combined_va
 from app.domain.display_palette import NOMINAL_TONES
 from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
+from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec, RoadClassMaterial
 from app.domain.material_coverage_spec import CoverageExcluded
 from app.domain.material_sql import reads_way_only
 from app.domain.strict_model import StrictModel
@@ -305,14 +305,11 @@ def layer_columns(
     return result
 
 
-def _class_material_spec(key: str, classification: RoadClassification) -> MaterialSpec:
-    return MaterialSpec(
+def _class_material_spec(key: str, classification: RoadClassification) -> RoadClassMaterial:
+    return RoadClassMaterial(
         material_id=class_material_id(key),
         label=classification.label,
         description=classification.description or classification.label,
-        dtype="categorical",
-        tile_property=None,
-        source="road_class",
         coverage=CoverageExcluded(reason="道の区分から都度作る値で、DBに静的な値を持たない", missing_semantics="unknown"),
         value_labels=class_labels(classification),
     )
