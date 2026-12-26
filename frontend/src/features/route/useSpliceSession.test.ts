@@ -1,7 +1,7 @@
 /**
  * 区間の乗り換えの編集（`useSpliceSession.ts`）の入口——候補が2本以上あり、候補を選んでいて、区間を割る下限を引けるときだけ
- * 始められる。始めると元の候補を編集面と地図へ渡して乗り換え先を出し、知らない乗り換え先は無視し、元の候補が一覧から消えたら
- * 編集は効かない。線の形を持たない候補では、地図に描けない乗り換え先を出さない。
+ * 始められる。始めると元の候補を編集面と地図へ渡して乗り換え先を出し、乗り換えた経路から次の乗り換え先を出し、1つ戻す・
+ * 全部戻すで戻る。知らない乗り換え先は無視し、元の候補が一覧から消えたら編集は効かない。線の形を持たない候補では、地図に描けない乗り換え先を出さない。
  *
  * ここで見ないもの:
  * - 組み合わせた経路の評価（同じ組み合わせは投げ直さない・既にある候補と同じ道・待つ間の作り直し） → `useSpliceSession.preview.test.ts`
@@ -9,7 +9,7 @@
  * - 乗り換え先の求め方の細部（区間の割り方・下限・折り返しを出さない・重なる代替のまとめ方） → `stretchAlternatives.test.ts`、
  *   形の継ぎ方 → `routeSplice.test.ts`
  * - 編集面の表示（差・戻す操作・失敗の出し方） → `RouteSplicePanel/RouteSplicePanel.test.tsx`
- * - 乗り換える・1つ戻す・全部戻す・やめる・作り直すと終わる、と地図の帯のタップ →
+ * - 画面で乗り換える・戻す・やめる・作り直すと終わる、と地図の帯のタップ →
  *   `app/page.splice.test.tsx`、選んだ帯・外れる区間・作っている途中のルートの描き方 → `features/map/scene/scene.routes.contract.test.ts`
  * - 作った経路を結果へ足す・既存の候補を選ぶ → `useRouteResults.test.ts`・`app/page.splice.test.tsx`
  *
@@ -33,10 +33,12 @@ import {
   PROPS,
   SPLICE_CATALOG,
   VIA_Q,
+  VIA_Q_R,
   line,
   renderSplice,
   startEditing,
   startWithCatalog,
+  swapStretch,
   type SpliceProps,
 } from "@/testing/spliceSession";
 import type { RouteCandidate } from "@/types/route";
@@ -88,6 +90,33 @@ describe("編集", () => {
     });
     expect(result.current.map.splicedRoute).toEqual(line("n0", "n1", "n2", "n3"));
     expect(result.current.map.spliceStretches.map((stretch) => stretch.coordinates)).toEqual([line("n1", "nq", "n2")]);
+  });
+
+  it("乗り換え先を選ぶとその道へ乗り換え、乗り換えた経路から次の乗り換え先を出す。1つ戻す・全部戻すで戻る", async () => {
+    const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
+    await startEditing(rendered);
+    const viaQ = rendered.result.current.map.spliceStretches.findIndex(
+      (stretch) => JSON.stringify(stretch.coordinates) === JSON.stringify(line("n1", "nq", "n2")),
+    );
+
+    swapStretch(rendered, viaQ);
+    expect(rendered.result.current.panel?.appliedCount).toBe(1);
+    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "n2", "n3"));
+    expect(rendered.result.current.map.spliceStretches.map((stretch) => stretch.coordinates)).toEqual([
+      line("nq", "nr", "n2"),
+    ]);
+
+    swapStretch(rendered);
+    expect(rendered.result.current.panel?.appliedCount).toBe(2);
+    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "nr", "n2", "n3"));
+
+    act(() => rendered.result.current.panel?.onUndo());
+    expect(rendered.result.current.panel?.appliedCount).toBe(1);
+    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "n2", "n3"));
+
+    act(() => rendered.result.current.panel?.onReset());
+    expect(rendered.result.current.panel?.appliedCount).toBe(0);
+    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "n2", "n3"));
   });
 
   it("地図から知らない乗り換え先が届いても何も変えない", async () => {

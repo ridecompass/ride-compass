@@ -1,7 +1,7 @@
 /**
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
- * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前、道のりのグラフ（既定で畳むこと）、経由地の着く見込みの時刻、
+ * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前（生成した候補・元が一覧に無い編集には出さない）、道のりのグラフ（既定で畳むこと）、経由地の着く見込みの時刻、
  * データが欠けた道のりの注意、走りたい所を通った長さ。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。道のりのグラフの横軸・押した区間・
@@ -57,6 +57,18 @@ describe("選んだ候補の中身", () => {
     expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
     await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
     expect(results.showRoute).toHaveBeenCalledWith(SLOW);
+  });
+
+  it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {
+    const orphan = route("spliced-1");
+    renderOutcome({
+      results: resultsOf({
+        generated: [FAST],
+        edits: [{ route: orphan, originId: "gone", number: 1 }],
+        selectedRouteId: orphan.id,
+      }),
+    });
+    expect(screen.queryByRole("region", { name: translate("route.editDiff.title") })).not.toBeInTheDocument();
   });
 
   it("道のりのグラフは既定で畳み、押すと開き、開いたら候補を選び直しても開いたまま", async () => {
