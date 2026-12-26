@@ -40,12 +40,18 @@ function listTexts(): string[] {
   );
 }
 
-describe("候補が無い間", () => {
-  it("生成中は進み方を出す", () => {
-    renderOutcome({ generation: generationOf({ running: true, progressLabel: "生成中...(3秒経過)" }) });
-    expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
+it.each([
+  ["候補が無い", []],
+  ["候補が並ぶ", [FAST, SLOW]],
+])("生成中は、%s間も進み方を出す", (_, generated) => {
+  renderOutcome({
+    generation: generationOf({ running: true, progressLabel: "生成中...(3秒経過)" }),
+    results: resultsOf({ generated }),
   });
+  expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
+});
 
+describe("候補が無い間", () => {
   it("案内が無ければ、一覧の代わりに生成の案内を出す", () => {
     renderOutcome();
     expect(screen.getByRole("paragraph")).not.toBeEmptyDOMElement();
@@ -59,14 +65,6 @@ describe("候補の上の知らせ", () => {
       generation: generationOf({ destinationCorrected: on }),
     });
     expect(screen.queryAllByRole("status")).toHaveLength(on ? 1 : 0);
-  });
-
-  it("作り直している間は、並んでいる候補の上に進み方を出す", () => {
-    renderOutcome({
-      generation: generationOf({ running: true, progressLabel: "生成中...(3秒経過)" }),
-      results: resultsOf({ generated: [FAST, SLOW] }),
-    });
-    expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
   });
 
   it.each([

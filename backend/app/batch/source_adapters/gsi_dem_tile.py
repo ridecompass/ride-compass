@@ -21,9 +21,9 @@ import httpx
 from app.batch.common import asyncpg_dsn
 from app.batch.ingest import Fetcher, register_fetch_only
 from app.batch.source_adapters.gsi_tile_fetch import fetch_tiles, road_tiles
-from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSpec
+from app.batch.source_profile import SourceProfile, SourceSpec
 from app.config import settings
-from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, GSI_TILE_SIZE_PX, PRODUCT_PRIORITY
+from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
 from app.domain.region import WEB_MERCATOR_HALF_M
 from app.infrastructure import dem_tile_store
 from app.infrastructure.gsi_dem_png import gsi_dem_png_path
@@ -33,20 +33,9 @@ from app.infrastructure.gsi_dem_png import gsi_dem_png_path
 class DemGrid:
     """`gsi_dem_tile`の`grid`。"""
 
-    #: 配信元の製品名（`dem5a`等）→ 読むズーム。
+    #: 配信元の製品名（`dem5a`等。`domain/gsi_tiles.py: PRODUCT_PRIORITY`から選ぶ）→ 読むズーム。ズームは配信元が公表する最大ズーム
+    #: （`domain/gsi_tiles.py: DEM_PRODUCT_MAX_ZOOM`）にする。
     products: dict[str, int]
-
-    def __post_init__(self) -> None:
-        unknown = sorted(set(self.products) - set(PRODUCT_PRIORITY))
-        if not self.products or unknown:
-            raise SourceProfileError(
-                f"gsi_dem_tile の grid.products は {PRODUCT_PRIORITY} から"
-                f"選んでください（知らない製品: {unknown}）")
-        # 取るズームは配信元が公表する最大ズーム（`domain/gsi_tiles.py: DEM_PRODUCT_MAX_ZOOM`。地図の陰影も同じズームで読む）。
-        wrong = {product: zoom for product, zoom in self.products.items() if zoom != DEM_PRODUCT_MAX_ZOOM[product]}
-        if wrong:
-            raise SourceProfileError(
-                f"gsi_dem_tile の grid.products のズームは配信元の最大ズーム {DEM_PRODUCT_MAX_ZOOM} にしてください（違う製品: {wrong}）")
 
 
 async def _fetch_products(spec: SourceSpec) -> None:

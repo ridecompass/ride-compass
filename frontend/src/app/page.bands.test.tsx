@@ -8,7 +8,7 @@
  *
  * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
  * 描いた線がどの道を安くするか → backend の `tests/test_map_marks.py`・`tests/test_route_generation_behavior.py`。
- * 要求の形 → `features/route/generationRequest.test.ts`。
+ * 帯のほかの要求の形 → `features/route/useRouteGeneration.test.ts`。
  *
  * 差し替えたもの: backend の応答（網の層）、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。
  */

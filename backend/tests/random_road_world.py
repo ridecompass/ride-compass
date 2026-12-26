@@ -23,7 +23,6 @@ class RandomWorld:
     longitude: np.ndarray
     edge_from: np.ndarray
     edge_to: np.ndarray
-    reverse_edge: np.ndarray
     length_m: np.ndarray
     cost: np.ndarray
     # 曲がりの全部（禁止は費用が無限大）と、来た道をすぐ戻る曲がりを除いたもの。
@@ -71,7 +70,7 @@ def random_world(seed: int) -> RandomWorld:
         indptr.append(len(target))
     turns = Transitions.of(np.array(indptr), np.array(target, dtype=np.int32), np.array(turn))
     slim = turns.without_returning(edge_from, edge_to, reverse, np.ones(len(nodes), dtype=bool))
-    return RandomWorld(latitude, longitude, edge_from, edge_to, reverse, length, cost, turns, slim)
+    return RandomWorld(latitude, longitude, edge_from, edge_to, length, cost, turns, slim)
 
 
 def turn_cost(transitions: Transitions, state: int, then: int) -> float:
