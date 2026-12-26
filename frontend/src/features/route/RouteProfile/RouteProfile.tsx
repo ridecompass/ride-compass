@@ -16,6 +16,7 @@ import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SectionO
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
+import { formatKm } from "@/lib/numberFormat";
 import { costAxisColor, costAxisLabel, formatPenalty } from "@/lib/routePenalty";
 import { vocabulary } from "@/types/generated/vocabulary";
 import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
@@ -248,7 +249,7 @@ export default function RouteProfile({
             {tp("slope", {
               label: costAxisLabel(catalog, CLIMB_AXIS_ID),
               value: formatPenalty(focusSlope.seconds),
-              km: (focusSlope.endKm - focusSlope.startKm).toFixed(1),
+              km: formatKm(focusSlope.endKm - focusSlope.startKm),
               gain: focusSlope.gainM === null ? "-" : String(Math.round(focusSlope.gainM)),
             })}
           </div>

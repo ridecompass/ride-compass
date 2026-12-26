@@ -3,6 +3,7 @@
 // services/配下のfetchラッパーや地図のイベントハンドラからも直接呼べるようにする。
 
 import { translate } from "@/i18n/config";
+import { createLiveValue } from "@/lib/liveValue";
 import { readStored, writeStored } from "@/lib/safeStorage";
 
 export type DebugLogLevel = "info" | "warn" | "error";
@@ -20,39 +21,31 @@ const STORAGE_KEY = "ridecompass:debug-enabled";
 const MAX_ENTRIES = 300;
 
 const LABEL = translate("common.stored.debugConsoleShown");
-// 端末の保存値は、初めて要るときに読む（サーバー側の描画では読めない）。
-let enabled: boolean | undefined;
-let entries: DebugLogEntry[] = [];
+// 端末の保存値は、初めて要るときに読む（サーバー側の描画では読めない）。読むのは描く間なので、読んだ値は知らせずに置き、
+// 知らせるのは切り替えたときだけにする。
+let stored: boolean | undefined;
+const switched = createLiveValue<boolean | undefined>(undefined);
+const entries = createLiveValue<DebugLogEntry[]>([]);
 let nextId = 1;
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
 
 export function isDebugEnabled(): boolean {
-  enabled ??= readStored<boolean>(STORAGE_KEY, LABEL) ?? false;
-  return enabled;
+  return switched.current() ?? (stored ??= readStored<boolean>(STORAGE_KEY, LABEL) ?? false);
 }
 
 export function setDebugEnabled(next: boolean): void {
-  enabled = next;
   writeStored(STORAGE_KEY, LABEL, next);
-  notify();
+  switched.set(next);
 }
 
-export function getDebugLogEntries(): DebugLogEntry[] {
-  return entries;
-}
+export const getDebugLogEntries = entries.current;
 
 export function clearDebugLog(): void {
-  entries = [];
-  notify();
+  entries.set([]);
 }
 
 export function subscribeDebugLog(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  const unsubscribes = [switched.subscribe(listener), entries.subscribe(listener)];
+  return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
 }
 
 function formatTime(date: Date): string {
@@ -62,10 +55,9 @@ function formatTime(date: Date): string {
 export function debugLog(category: string, message: string, detail?: unknown, level: DebugLogLevel = "info"): void {
   if (!isDebugEnabled()) return;
   const entry: DebugLogEntry = { id: nextId++, time: formatTime(new Date()), category, message, detail, level };
-  const next = entries.slice(1 - MAX_ENTRIES);
+  const next = entries.current().slice(1 - MAX_ENTRIES);
   next.push(entry);
-  entries = next;
   const consoleFn = level === "error" ? console.error : level === "warn" ? console.warn : console.debug;
   consoleFn(`[RideCompass Debug] [${category}] ${message}`, detail ?? "");
-  notify();
+  entries.set(next);
 }

@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `lib/mapDisplay/valueScale.ts`——地図がレンズを塗る段の並び（下限・鍵・範囲の文字・色）。
- * 入口は`valueBands`・`bandCondition`・`bandStep`で、確かめるのは戻り値（段の式はMapLibreと同じ評価器で値へ当てる）。
+ * 入口は`valueBands`・`bandStep`で、確かめるのは戻り値（段の式はMapLibreと同じ評価器で値へ当てる）。
  * 配色の中継点は生成物の`palette.json`から引く（色の値はbackendの宣言が持ち、ここは並べ方を見る）。
  *
  * ここで見ないもの:
@@ -17,7 +17,7 @@ import { hexToRgb, rgbToHsl } from "@/lib/rgbHsl";
 import { evaluateExpression } from "@/testing/mapExpressions";
 import palette from "@/types/generated/palette.json";
 
-import { bandCondition, bandStep, valueBands, type MapPaintDeclaration } from "./valueScale";
+import { bandStep, valueBands, type MapPaintDeclaration } from "./valueScale";
 
 const { evaluation_good: GOOD, evaluation_mid: MID, evaluation_extreme: EXTREME } = palette.semantic;
 
@@ -51,28 +51,6 @@ describe("段の配色", () => {
 
   it("境界が無ければ、軽い色の段1つになる", () => {
     expect(colorsOf(0)).toEqual([GOOD]);
-  });
-});
-
-describe("bandCondition", () => {
-  const bands = valueBands(paint([30, 70]));
-  const bandsOf = (value: number) =>
-    bands.flatMap((_, index) =>
-      evaluateExpression(bandCondition(bands, index, ["get", "v"]), { v: value }) ? [index] : [],
-    );
-
-  it.each([
-    [29.99, 0],
-    [30, 1],
-    [69.99, 1],
-    [70, 2],
-  ])("値%sはちょうど1つの段%sに入り、境界ちょうどの値は上の段に入る", (value, band) => {
-    expect(bandsOf(value)).toEqual([band]);
-  });
-
-  it("段が1つなら、どの値もその段に入る", () => {
-    const single = valueBands(paint([]));
-    expect(evaluateExpression(bandCondition(single, 0, ["get", "v"]), { v: -1000 })).toBe(true);
   });
 });
 

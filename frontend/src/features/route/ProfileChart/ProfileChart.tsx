@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import { roundToDigits } from "@/lib/numberFormat";
+import { DISTANCE_SHOWN, formatKm, roundToDigits } from "@/lib/numberFormat";
 import { pointAlongSegment } from "@/lib/routeDistance";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
@@ -131,9 +131,9 @@ export default function ProfileChart({
           "aria-label": t("slider", { label }),
           "data-usage": t("sliderUsage", { usage }),
           "aria-valuemin": 0,
-          "aria-valuemax": roundToDigits(routeKm, 1),
-          "aria-valuenow": roundToDigits(positionKm, 1),
-          "aria-valuetext": t("position", { km: positionKm.toFixed(1) }),
+          "aria-valuemax": roundToDigits(routeKm, DISTANCE_SHOWN.digits),
+          "aria-valuenow": roundToDigits(positionKm, DISTANCE_SHOWN.digits),
+          "aria-valuetext": t("position", { km: formatKm(positionKm) }),
           onKeyDown: handleKeyDown,
         };
 

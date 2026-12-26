@@ -1,6 +1,7 @@
 // 段で塗る災害のタイル（雷・竜巻・キキクル）の、画素ごとの段。地図がタイルを取ったとき（`jmaTileProtocol.ts`）に
 // 同じ中身から作って覚え、範囲の印の置き場（`hazardRanges.ts`）が読む——印のために配信元へ取りに行き直さない。
 
+import { createLiveValue } from "@/lib/liveValue";
 import type { JmaTileRef } from "@/features/map/layers/jmaDelivery";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import weatherScales from "@/types/generated/weather-scales.json";
@@ -63,25 +64,17 @@ const NOTIFY_DELAY_MS = 150;
 const masks = new Map<string, Map<string, TileMask>>();
 /** 配信要素id → 覚えているコマのURL（古い順）。 */
 const framesOfDelivery = new Map<string, string[]>();
-let version = 0;
+/** 覚えている段が変わると、まとめる間をおいて増える数（`useSyncExternalStore`のスナップショット）。 */
+const version = createLiveValue(0);
 let notifyTimer: ReturnType<typeof setTimeout> | null = null;
-const listeners = new Set<() => void>();
 
 export function tileKey(z: number, x: number, y: number): string {
   return `${z}/${x}/${y}`;
 }
 
-/** 覚えている段が変わるたびに増える数（`useSyncExternalStore`のスナップショット）。 */
-export function jmaTileMasksVersion(): number {
-  return version;
-}
+export const jmaTileMasksVersion = version.current;
 
-export function subscribeJmaTileMasks(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeJmaTileMasks = version.subscribe;
 
 /** コマ`frameUrl`の、覚えているタイルの段。 */
 export function jmaTileMasksOf(frameUrl: string): ReadonlyMap<string, TileMask> | undefined {
@@ -110,10 +103,9 @@ export async function rememberJmaTileMask(ref: JmaTileRef, content: ArrayBuffer)
   frame.delete(key);
   frame.set(key, { z: ref.z, x: ref.x, y: ref.y, ...read });
   for (const old of [...frame.keys()].slice(0, Math.max(0, frame.size - TILES_PER_FRAME))) frame.delete(old);
-  version += 1;
   notifyTimer ??= setTimeout(() => {
     notifyTimer = null;
-    for (const listener of listeners) listener();
+    version.set(version.current() + 1);
   }, NOTIFY_DELAY_MS);
 }
 
