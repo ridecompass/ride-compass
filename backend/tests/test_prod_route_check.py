@@ -4,13 +4,19 @@
 待ちの上限はワークフローの段の`timeout-minutes`も持つ。
 """
 
+import json
+import subprocess
+import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
 from app.api.routers.routes import RouteGenerateRequest
 from scripts import prod_route_check as check
 
+BACKEND = Path(__file__).resolve().parents[1]
+GENERATED = BACKEND.parent / "frontend/src/types/generated"
 NOW = datetime(2026, 10, 10, 7, 0, tzinfo=check.JST)
 
 @pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.splice_request(now, ["way-1-seg0-fwd"])])
@@ -61,3 +67,29 @@ def test_splice_problems(result, fails):
 def test_problems(result, fails):
     """候補が0件なのに通すと、本番の実データで生成が壊れても気付けない。"""
     assert bool(check.problems(result)) == fails
+
+
+# 生成物（画面のための写し）を開くと止まる子プロセスで、要求と塗る値の判定を出す。
+_WITHOUT_GENERATED = """
+import json, sys
+generated = sys.argv[1]
+def refuse(event, args):
+    if event == "open" and isinstance(args[0], str) and args[0].startswith(generated):
+        raise PermissionError(args[0])
+sys.addaudithook(refuse)
+from datetime import datetime
+from scripts import prod_route_check as check
+result, now = json.loads(sys.stdin.read())
+print(json.dumps([check.generation_request(datetime.fromisoformat(now)), check.problems(result)]))
+"""
+
+
+def test_reads_backend_declarations_without_the_generated_files():
+    """生成物は画面の読み方の写しで、backendの宣言と食い違っても、本番の確かめは宣言の側で要求を作り値を読む。"""
+    result = {"routes": [_loop("n")], "no_candidates_reason": None}
+    run = subprocess.run(
+        [sys.executable, "-c", _WITHOUT_GENERATED, str(GENERATED)],
+        input=json.dumps([result, NOW.isoformat()]), capture_output=True, text=True, cwd=BACKEND, check=True,
+    )
+
+    assert json.loads(run.stdout) == [check.generation_request(NOW), check.problems(result)]

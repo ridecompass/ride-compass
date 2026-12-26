@@ -13,6 +13,7 @@ import pytest
 from app.domain import traffic, turn_structure
 from app.domain.road_network_build import node_max_ranks
 from tests.search_graph_world import (
+    ONE_WAY_EDGES,
     ONE_WAY_NODES,
     PLUS_EDGES,
     PLUS_NODES,
@@ -320,6 +321,19 @@ def test_a_right_turn_inside_a_signal_intersection_counts_only_the_slowing():
     seconds = transition_seconds(lazy, structure)
     assert (seconds[("WA", "AB")], seconds[("AB", "BS")]) == pytest.approx(
         (wait("signal", "large", "yield", "straight"), TURN_SPEC.slow_right.expected_seconds))
+
+
+def test_node_rank_comes_from_roads_that_leave_the_node_too():
+    """Nodeの階級は、そこへ入る道だけでなく出る道からも取る。
+
+    一方通行の幹線が出ていくだけの交差点でも、渡るときの待ちが付く。
+    """
+    graph = make_graph(ONE_WAY_NODES, ONE_WAY_EDGES)
+    lazy = lazy_of(graph)
+    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id == "CN" else MAJOR - 1) for edge_id in ONE_WAY_EDGES})
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks)
+    assert transition_seconds(lazy, structure)[("WC", "CE")] == pytest.approx(
+        wait("unsignalized", "large", "yield", "straight"))
 
 
 def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():

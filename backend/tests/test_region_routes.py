@@ -118,6 +118,7 @@ def test_region_tiles_hand_the_services_mvt_over(override_dependency, path, requ
         (f"/api/region/road-tiles/road_surface/{ROAD_TILE_MAX_ZOOM + 1}/0/0.pbf", None),
         ("/api/region/road-tiles/road_surface/14/-1/6447.pbf", None),
         (f"/api/region/road-tiles/road_surface/14/{2**14}/6447.pbf", None),
+        (f"/api/region/road-tiles/road_surface/14/14551/{2**14}.pbf", None),
         ("/api/region/road-tiles/regulation_reference/14/14551/6447.pbf?frame=7-abc", None),
         (f"/api/region/point-tiles/{POINT_LAYER}/{ROAD_TILE_MIN_ZOOM - 1}/0/0.pbf", None),
         (f"/api/region/point-tiles/{POINT_LAYER}/14/{2**14}/6447.pbf", None),
@@ -125,6 +126,7 @@ def test_region_tiles_hand_the_services_mvt_over(override_dependency, path, requ
         (f"/api/region/landcover-tiles/10/{2**10}/403.png", None),
         ("/api/region/roads-at", {**PRESSED, "z": ROAD_TILE_MIN_ZOOM - 1}),
         ("/api/region/roads-at", {**PRESSED, "radius_m": ROADS_AT_MAX_RADIUS_M + 1}),
+        ("/api/region/roads-at", {**PRESSED, "latitude": 91.0}),
     ],
 )
 def test_region_requests_outside_each_quantitys_range_are_refused(override_dependency, path, body):

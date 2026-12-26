@@ -135,6 +135,14 @@ async def test_the_steepest_climb_and_descent_are_the_steepest_intervals(summari
     assert got == [pytest.approx(steepest, abs=0.005), pytest.approx(steepest[::-1], abs=0.005)]
 
 
+async def test_segments_are_computed_separately(summarize):
+    rows = await summarize({(1, 0): [0.0, rise(3)], (1, 1): [0.0, -rise(3)], (2, 0): [5.0, 5.0]})
+
+    assert rows[(1, 0)]["average_grade"] == pytest.approx(3.0, abs=0.005)
+    assert rows[(1, 1)]["average_grade"] == pytest.approx(-3.0, abs=0.005)
+    assert rows[(2, 0)]["average_grade"] == 0.0
+
+
 @pytest.mark.parametrize(
     ("elevations", "length_m"),
     [

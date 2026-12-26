@@ -167,6 +167,13 @@ async def test_stop_pois_merge_within_the_distance_the_counts_were_built_with(ro
     assert _kinds(tile) == Counter({"barrier": 2})
 
 
+async def test_supply_pois_are_not_merged_into_one_place(road_graph_repository):
+    """補給の点は別々の実体なので、隣り合っていても1つの所にまとめない（升目が違えば別の点のまま）。"""
+    await _ingest_pois([(LON, LAT, TOILETS), (LON + CELL, LAT, TOILETS)])
+
+    assert _kinds(await _tile(road_graph_repository, "poi")) == Counter({"toilets": 2})
+
+
 async def test_points_of_the_same_legend_row_in_one_cell_become_one_point_counting_them(road_graph_repository):
     """同じ升目の同じ行の点は、束ねた点の1つの位置に1点だけ描き、数と、名前のある点の名前と位置と元データの鍵を名前の順に持つ。
     押すと、中の店を1行ずつ並べられる。束ねた点は1つの元データに当たらないので、代表点の鍵は持たない。"""

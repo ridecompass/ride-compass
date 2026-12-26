@@ -202,6 +202,29 @@ async def test_a_rebuild_with_a_way_left_without_a_direction_is_not_swapped_in(d
     assert await derived_revision(derived_before) == 1
 
 
+async def test_rerunning_after_a_crash_between_the_swap_and_the_publish_places_the_network_of_the_db_revision(
+        derived_before, monkeypatch):
+    """表を入れ替えたあと道路網を付け替える前に落ちると、世代だけが進んで道路網は前の世代のまま残る。流し直せば
+    次の世代の表と道路網が置かれ、配信が入れ替えた表と食い違った前の世代の配列を読み続けない。"""
+    await _ingest_ways(derived_before, ONEWAY)
+
+    def crash(pending):
+        raise OSError("付け替えの前に落ちた")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(road_network_store, "publish", crash)
+        with pytest.raises(OSError, match="付け替えの前に落ちた"):
+            await derive_cli.run(postgis_database_url())
+    assert road_network_store.current().revision == 1
+
+    assert await derive_cli.run(postgis_database_url()) == 0
+
+    assert await derived_revision(derived_before) == 3
+    network = road_network_store.current()
+    assert network.revision == 3
+    assert (100, False) not in set(zip(network.edge_way_id.tolist(), network.edge_forward.tolist(), strict=True))
+
+
 async def _nodes_with_signal(conn: asyncpg.Connection) -> set[int]:
     """信号の交差点に入る点。"""
     return {r["osm_node_id"] for r in await conn.fetch("SELECT osm_node_id FROM signal_place_nodes")}

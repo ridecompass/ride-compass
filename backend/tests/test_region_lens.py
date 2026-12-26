@@ -519,6 +519,16 @@ async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(
     assert frame["wind_previous_run_from"] == (None if ends_after_the_frame else f"{next_hour:%Y-%m-%dT%H:%M}")
 
 
+async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, rough_axis_declared, road_network_root):
+    """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を負荷の色で塗る。"""
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
+    way = min(int(key.split("-")[0]) for key in await _lens(client, "total"))
+
+    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
+
+    assert _key(way) not in await _lens(client, "total")
+
+
 async def test_a_tile_without_roads_paints_nothing(client, rough_axis_declared, road_network_root):
     """道の無いタイル（取込範囲の中の海・道の無い山）は、値の無い応答を返す。落ちると、地図がその場所の要求を失敗として扱う。"""
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
