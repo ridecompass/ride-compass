@@ -18,7 +18,7 @@ import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
 import type { MapPopupControls } from "@/features/map/MapView/useMapPopups";
 import { pointMembers } from "@/lib/mapDisplay/pointLayers";
-import { projectOnEdge, type EdgeProjection } from "@/lib/localPlane";
+import { nearestEdge } from "@/lib/localPlane";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import { MapGestures, type MapGestureAction } from "@/features/map/MapView/mapGestures";
 import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
@@ -59,22 +59,6 @@ export interface MapTapState {
   onRouteSelect: (routeId: string) => void;
   /** 地図に描いた帯を押したとき（0から数えた帯の番号）。描く間に帯の無い所を押したときはnull。 */
   onBandSelect: (index: number | null) => void;
-}
-
-// 区間の当たり判定は見た目の線より広いため、区間の小窓を置く点を区間の線上の最寄りの点へ寄せる。区間の距離なら
-// 押した地点の緯度で平面へ落とした近似で足りる。
-function nearestPointOnLineString(
-  coordinates: readonly (readonly [number, number])[],
-  point: readonly [number, number],
-): [number, number] {
-  let best: EdgeProjection | null = null;
-  for (let i = 0; i < coordinates.length - 1; i++) {
-    const projected = projectOnEdge(point, coordinates[i], coordinates[i + 1]);
-    if (best === null || projected.offsetM < best.offsetM) best = projected;
-  }
-  if (best !== null) return best.point;
-  const [lng, lat] = coordinates[0] ?? point;
-  return [lng, lat];
 }
 
 /** 押した所（緯度経度と、地図の左上からの画素）。マウスの出来事も指の出来事も持つ。 */
@@ -248,7 +232,10 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const index = feature.properties[ROUTE_SEGMENT_INDEX_PROPERTY];
     const segment = typeof index === "number" ? latest.current.selectedRoute?.segments[index] : undefined;
     if (segment === undefined) return;
-    const [snappedLng, snappedLat] = nearestPointOnLineString(segmentPath(segment), [e.lngLat.lng, e.lngLat.lat]);
+    // 区間の当たり判定は見た目の線より広いため、区間の小窓を置く点を区間の線上の最寄りの点へ寄せる。
+    const path = segmentPath(segment);
+    const tapped: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+    const [snappedLng, snappedLat] = nearestEdge(path, tapped)?.point ?? path[0] ?? tapped;
     latest.current.onRouteSegmentSelect({ segment, latitude: snappedLat, longitude: snappedLng });
   }
 

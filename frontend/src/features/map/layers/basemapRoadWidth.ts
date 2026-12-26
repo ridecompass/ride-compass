@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification } from "maplibre-gl";
 
+import { valueAt, type Stops } from "@/lib/mapDisplay/interpolation";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 /** 路面タイルの道の種別（OSMの`highway`の値）から、背景の地図（OpenMapTiles の形）がその道を描く層の道の種類（`class`）。
@@ -32,8 +33,6 @@ const FALLBACK_CLASS = "minor";
 export const ROAD_NETWORK_SOURCE_LAYER = "transportation";
 /** 橋・トンネルでない道の線の層（縁取りがあれば縁取り。縁取りが道の外側の太さ）。橋・トンネルの層も同じ太さで描く。 */
 const ROAD_LINE_LAYER_ID = /^road_/;
-
-export type Stops = { readonly base: number; readonly stops: readonly (readonly [number, number])[] };
 
 /** 背景の地図の線の太さの式（ズームの指数の補間）を、底と区切りに読む。ほかの形は読めないので投げる（背景の地図の書き方が変わった
  * ことを、太さを黙って変えずに知らせる）。 */
@@ -71,19 +70,6 @@ function widthLayerOf(layers: readonly LayerSpecification[], basemapClass: strin
   const found = candidates.find((layer) => layer.id.includes("casing")) ?? candidates[0];
   if (found === undefined) throw new Error(`背景の地図に道の種類「${basemapClass}」の線の層が無い`);
   return found;
-}
-
-/** 区切り`stops`の指数`base`の補間の、ズーム`zoom`の値（区切りの外は端の値。地図のライブラリの補間と同じ式）。式の評価器
- * （`@maplibre/maplibre-gl-style-spec`）は開発の依存にしか無く、画面に積むと地図のライブラリの中身と二重になるので自前で持つ。 */
-export function valueAt({ base, stops }: Stops, zoom: number): number {
-  const [first, last] = [stops[0], stops[stops.length - 1]];
-  if (zoom <= first[0]) return first[1];
-  if (zoom >= last[0]) return last[1];
-  const upper = stops.findIndex(([z]) => z >= zoom);
-  const [z0, v0] = stops[upper - 1];
-  const [z1, v1] = stops[upper];
-  const t = base === 1 ? (zoom - z0) / (z1 - z0) : (base ** (zoom - z0) - 1) / (base ** (z1 - z0) - 1);
-  return v0 + (v1 - v0) * t;
 }
 
 /**

@@ -36,7 +36,7 @@ from app.domain.road_network import (
     MAX_KEYED_SEGMENT, MAX_KEYED_WAY, RoadNetwork, edge_key, key_row_ranges,
 )
 from app.domain.road_network_build import along_way, blocked_one_way
-from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions
+from app.domain.search_graph import EDGE_VALUE_DTYPE, range_members, range_positions
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import regulation_codes_at, regulation_variant
 from app.domain.turn_signs import turn_sign_features
@@ -91,9 +91,9 @@ class MapFeatures:
         at = np.asarray(picked, dtype=np.int64)
         start = np.searchsorted(self.shape_owner, at, side="left")
         counts = np.searchsorted(self.shape_owner, at, side="right") - start
+        owner, shapes = range_members(start, counts)
         return MapFeatures(tuple(self.keys[i] for i in at.tolist()), self.way_ids[at], self.first_segments[at],
-                           self.last_segments[at], self.shape_rows[range_positions(start, counts)],
-                           np.repeat(np.arange(len(at), dtype=np.int64), counts))
+                           self.last_segments[at], self.shape_rows[shapes], owner)
 
 
 def _features(ways: np.ndarray, first: np.ndarray, last: np.ndarray, shape_rows: np.ndarray,
@@ -276,8 +276,7 @@ def travel_rows(network: RoadNetwork, features: MapFeatures, at: datetime | None
     塞がる行を決める（道路網の分類の材料の列は、時刻で変わらない規制の値を持つ）。"""
     start, stop = feature_row_ranges(network, features)
     physical = stop - start
-    rows = range_positions(start, physical)
-    owner = np.repeat(np.arange(len(start)), physical)
+    owner, rows = range_members(start, physical)
     codes = np.asarray(network.categorical_codes)[rows]
     columns: dict[str, CategoricalColumn] = {
         material_id: CategoricalColumn(codes[:, i], vocab) for i, (material_id, vocab)

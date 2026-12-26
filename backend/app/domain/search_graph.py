@@ -1,7 +1,9 @@
 """探索用グラフ（区間の番号の並び）と、同じ番号を持つCSRの構造。"""
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
+from numba import njit
 from numpy.typing import ArrayLike, NDArray
 
 
@@ -41,6 +43,37 @@ def range_positions(start: np.ndarray, counts: np.ndarray) -> np.ndarray:
     """範囲`[start[i], start[i] + counts[i])`を順につないだ位置。"""
     start, counts = np.asarray(start, dtype=np.int64), np.asarray(counts, dtype=np.int64)
     return np.repeat(start - (np.cumsum(counts) - counts), counts) + np.arange(int(counts.sum()), dtype=np.int64)
+
+
+def range_members(start: np.ndarray, counts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """範囲を順につないだときの、（何番目の範囲か, 位置）。"""
+    return np.repeat(np.arange(len(counts)), counts), range_positions(start, counts)
+
+
+def row_starts(rows: np.ndarray, count: int) -> np.ndarray:
+    """行の番号`rows`（0〜`count`-1）の順に並べたときの、行ごとの範囲の境目（`count`+1個）。"""
+    return np.concatenate([[0], np.cumsum(np.bincount(rows, minlength=count))])
+
+
+@njit(cache=True, nogil=True)
+def reversed_rows(start: np.ndarray, to: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """行ごとに行き先を並べた表を、行き先から引く表へ直した`(行き先ごとの範囲, 元の行, 元の並びでの位置)`。元の行は昇順。"""
+    begin = np.zeros(len(start), dtype=np.int64)
+    for row in to:
+        begin[row + 1] += 1
+    begin = np.cumsum(begin)
+    at = begin.copy()
+    source, position = np.empty(len(to), dtype=np.int32), np.empty(len(to), dtype=np.int32)
+    for row in range(len(start) - 1):
+        for k in range(start[row], start[row + 1]):
+            source[at[to[k]]], position[at[to[k]]] = row, k
+            at[to[k]] += 1
+    return begin, source, position
+
+
+def kept_rows(start: np.ndarray, values: np.ndarray, keep: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """行ごとに並べた表`(範囲, 値)`の、`keep`が真の値だけの表。"""
+    return np.concatenate([[0], np.cumsum(keep)])[start], values[keep]
 
 
 def run_starts(sorted_values: np.ndarray) -> np.ndarray:
@@ -86,14 +119,17 @@ class CsrGraphStructure:
     # CSRエントリ順のto Node index（各行内で昇順）。
     indices: np.ndarray
 
+    @cached_property
+    def arriving(self) -> tuple[np.ndarray, np.ndarray]:
+        """Nodeごとの範囲と、そこへ着く区間の番号（各行内で昇順）。"""
+        begin, _, edges = reversed_rows(self.indptr, self.indices)
+        return begin, edges
+
 
 def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
     """`LazyRoadGraph`（区間は`(始点, 終点)`の昇順）からCSR構造を組む。"""
-    node_count = lazy_graph.node_count
-    indptr = np.zeros(node_count + 1, dtype=SEARCH_INDEX_DTYPE)
-    np.cumsum(np.bincount(lazy_graph.edge_from, minlength=node_count), out=indptr[1:])
     return CsrGraphStructure(
-        indptr=indptr,
+        indptr=row_starts(lazy_graph.edge_from, lazy_graph.node_count).astype(SEARCH_INDEX_DTYPE),
         indices=lazy_graph.edge_to.astype(SEARCH_INDEX_DTYPE),
     )
 
