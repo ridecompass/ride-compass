@@ -144,13 +144,14 @@ describe("地図の小窓", () => {
     expect(
       within(pointPopup()).getByText(translate("common.mapPopup.facilityRest", { count: 2 }), { exact: false }),
     ).toBeInTheDocument();
-    // ルートを作った後は出発・経由・目的に置けず、保存だけを出す。束ねた点は、行を押して選ぶまで保存できず、選ぶとその点の元データの鍵を出す。
+    // ルートを作った後は出発・経由・目的に置けず、保存だけを出す。束ねた点は、行を押して選ぶまで保存できず、選んで元データの欄を開くと、その点の元データの鍵を出す。
     expect(
       within(screen.getByRole("group", { name: translate("map.popup.spotActions") })).getAllByRole("button"),
     ).toEqual([spotButton("save")]);
     expect(spotButton("save")).toBeDisabled();
     await user.click(within(pointPopup()).getByRole("button", { name: "駅前の店" }));
     expect(spotButton("save")).toBeEnabled();
+    await user.click(within(pointPopup()).getByRole("button", { name: translate("map.popup.sourceKey") }));
     expect(within(pointPopup()).getByText("overture_place/2")).toBeInTheDocument();
 
     clickMap(ELSEWHERE);
