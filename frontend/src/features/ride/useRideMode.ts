@@ -69,6 +69,8 @@ interface UseRideModeResult {
   fixedAtMs: number | null;
   /** 最後に受けた位置の誤差（m、端末が返す95%の信頼の半径）。位置をまだ受けていない・走行モードでない間はnull。 */
   accuracyM: number | null;
+  /** 最後に受けた位置が持つ進む向き（真北0・時計回りの度）。位置の動きからは測らない。取れない・止まっている・走行モードでない間はnull。 */
+  headingDeg: number | null;
   /** 位置を受けている間、画面が自動で消えないよう頼めているか（画面が消えると位置も届かなくなる）。 */
   screenWakeLock: ScreenWakeLockStatus;
   /** スマホの向きを読む許しを、利用者の操作の中で求め直す口。操作の外（読み込み直しの始め直し）で求めて聞けなかった間だけ値がある。 */
@@ -214,6 +216,7 @@ export function useRideMode(
           travel: travelReading.current,
           fixedAtMs: received.timestamp,
           accuracyM,
+          headingDeg: finiteOrNull(heading),
         };
         if (!shouldPublish(published.current, candidate)) return;
         published.current = candidate;
@@ -321,6 +324,7 @@ export function useRideMode(
     speedKmh,
     fixedAtMs: fix?.fixedAtMs ?? null,
     accuracyM: fix?.accuracyM ?? null,
+    headingDeg: fix?.headingDeg ?? null,
     screenWakeLock,
     requestHeadingAgain: device.requestAgain,
     press,

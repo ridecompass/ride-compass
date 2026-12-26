@@ -5,7 +5,7 @@
  * 見るだけで地図の下に出すこと・「地図に表示する情報」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
  * 方位磁針で北が上と進む向きが上を切り替え、地図を指で動かして休んでいる間はその場で北が上に戻すこと）と、
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
- * ルートを外れた・戻ったことが走りの帯に出ること、読み込み直しても走行モードが続くこと、
+ * ルートを外れた・戻ったことが走りの帯に出ること、往復の帰りで位置が持つ進む向きに合う側の残りを出すこと、読み込み直しても走行モードが続くこと、
  * 読み込み直しで iPhone がスマホの向きを読む許しを聞けなかったら、走行中の知らせから求め直して現在地の印に向きを出せること、
  * 走行中も左下に全体図を出すこと。位置情報を断られて止めた知らせを×か始め直しで閉じること。走り始め・追い直しで倍率を変えないこと（倍率のボタンが段を回すことは e2e の`ride-mode-touch.spec.ts`が見る）。
  *
@@ -38,10 +38,12 @@ import {
   linesOn,
   marksAt,
   renderHome,
+  route,
   selectedSectionOnMap,
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { routeThrough } from "@/testing/routeFixtures";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -261,6 +263,27 @@ describe("走行モード", () => {
     expect(screen.queryByRole("status", { name: translate("ride.offRoute") })).toBeNull();
     expect(screen.queryByText(translate("ride.bottom.offRouteNotice"))).toBeNull();
     expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.2km`);
+  });
+
+  it("往復の折り返しをまたいで位置が途切れても、位置が持つ進む向きが帰りなら、帰りの側の残りを出す", async () => {
+    const geolocation = installGeolocation(HERE);
+    const { user } = renderHome();
+    // 東へ1km進んで同じ道を戻る往復（行きは0〜1km、帰りは1〜2km）。
+    const outAndBack = route("outAndBack", {
+      ...routeThrough({ WEST: [139.7, 35.7], EAST: [139.71, 35.7] }, ["WEST", "EAST", "WEST"], [1, 1]),
+      distance_km: 2,
+    });
+    jobs.respond([outAndBack], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    const rideBar = screen.getByRole("group", { name: translate("ride.bar.label") });
+
+    geolocation.deliver({ latitude: 35.7, longitude: 139.708, heading: 90, timestamp: 0 });
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}1.2km`);
+    // 折り返して、行きの0.7km・帰りの1.3kmの地点に届いた（前の位置からは行きの側が近い）。
+    geolocation.deliver({ latitude: 35.7, longitude: 139.707, heading: 270, timestamp: 60_000 });
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.7km`);
   });
 
   it("走行中に画面を読み込み直しても、同じ候補を出して走行モードを続け、到着予想はその候補の計画から出す", async () => {
