@@ -38,8 +38,8 @@ const LAYERS = [
 const HIGHWAY = mapDisplay.regulation.highwayProperty;
 
 describe("背景の地図の道の太さ", () => {
-  it("路面タイルの道の種別ごとに、背景の地図がその種類の道を描く層の太さと、どのズームでも同じになる", () => {
-    const merged = basemapRoadWidthExpression(LAYERS);
+  it("路面タイルの道の種別ごとに、背景の地図がその種類の道を描く層の太さから作る値と、どのズームでも同じになる", () => {
+    const merged = basemapRoadWidthExpression(LAYERS, (widthPx) => widthPx + 3);
     const cases = [
       ["motorway_link", MOTORWAY],
       ["secondary", SECONDARY],
@@ -52,24 +52,11 @@ describe("背景の地図の道の太さ", () => {
       for (const zoom of [6.5, 10, 12.3, 13.7, 15, 17.5]) {
         const properties = highway === undefined ? {} : { [HIGHWAY]: highway };
         expect(evaluateExpressionAtZoom(merged, properties, zoom), `${highway} z${zoom}`).toBeCloseTo(
-          evaluateExpressionAtZoom(original, {}, zoom) as number,
+          (evaluateExpressionAtZoom(original, {}, zoom) as number) + 3,
           6,
         );
       }
     }
-  });
-
-  it("太さから作る値を、どの道の太さにも当てる", () => {
-    const zoom = 16;
-    const properties = { [HIGHWAY]: "residential" };
-
-    expect(
-      evaluateExpressionAtZoom(
-        basemapRoadWidthExpression(LAYERS, (widthPx) => widthPx + 3),
-        properties,
-        zoom,
-      ),
-    ).toBeCloseTo((evaluateExpressionAtZoom(MINOR, {}, zoom) as number) + 3, 6);
   });
 
   it("太さの式を読めない背景の地図は、太さを黙って変えずに投げる", () => {

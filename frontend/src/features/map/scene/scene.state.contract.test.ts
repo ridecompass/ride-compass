@@ -87,7 +87,8 @@ describe("状態を地図へ伝えた結果", () => {
       segments: [segment(139.7, 139.71), segment(139.71, 139.72)],
     };
 
-    it("走り終えた距離までの区間の線と縁取りを薄め、途中の区間はその地点で分ける", () => {
+    // ずらさないと、往復で後に描く帰りの濃い線が、走り終えて薄めた行きの線を覆い、地図で走り終えた所が見えない。
+    it("走り終えた距離までの区間の線と縁取りを薄め、途中の区間はその地点で分け、線と縁取りは進む向きの左へ縁取りの半分以上ずらす", () => {
       const { map, handle } = createRecordingMap();
       rebuild(
         map,
@@ -99,9 +100,12 @@ describe("状態を地図へ伝えた結果", () => {
         }),
       );
 
+      const layerOf = (role: string) => handle.layer(handle.layerOrder().find((id) => id.endsWith(`-${role}`))!)!;
+      const casingWidth = layerOf("detailCasing").paint["line-width"] as number;
       for (const role of ["detailLine", "detailCasing"]) {
-        const layerId = handle.layerOrder().find((id) => id.endsWith(`-${role}`))!;
-        const layer = handle.layer(layerId)!;
+        const layer = layerOf(role);
+        // 負は進む向きの左。逆向きの線は道の反対側へ同じだけずれるので、縁取りの半分ずれれば往復の2本の縁取りが接する。
+        expect(layer.paint["line-offset"], role).toBeLessThanOrEqual(-casingWidth / 2);
         const { features } = handle.sourceContent(layer.source!)!.data as {
           features: { geometry: { coordinates: number[][] }; properties: Record<string, unknown> }[];
         };

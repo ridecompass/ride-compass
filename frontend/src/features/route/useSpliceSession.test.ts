@@ -9,8 +9,7 @@
  * - 乗り換え先の求め方の細部（区間の割り方・下限・折り返しを出さない・重なる代替のまとめ方） → `stretchAlternatives.test.ts`、
  *   形の継ぎ方 → `routeSplice.test.ts`
  * - 編集面の表示（差・戻す操作・失敗の出し方） → `RouteSplicePanel/RouteSplicePanel.test.tsx`
- * - 画面で乗り換える・戻す・やめる・作り直すと終わる、と地図の帯のタップ →
- *   `app/page.splice.test.tsx`、選んだ帯・外れる区間・作っている途中のルートの描き方 → `features/map/scene/scene.routes.contract.test.ts`
+ * - 画面で乗り換える・戻す・やめる・作り直すと終わる、と地図の帯のタップ → `app/page.splice.test.tsx`
  * - 作った経路を結果へ足す・既存の候補を選ぶ → `useRouteResults.test.ts`・`app/page.splice.test.tsx`
  *
  * 差し替えたもの: 画面の設定の応答（網の層。`testing/spliceSession.ts`）。

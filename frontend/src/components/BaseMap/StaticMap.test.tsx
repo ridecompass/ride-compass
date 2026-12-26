@@ -22,8 +22,8 @@ const PATHS = [
   [[139.6, 35.65]],
 ];
 
-function renderMap(paths = PATHS, onCreate = vi.fn()) {
-  const view = render(
+function staticMap(paths: typeof PATHS, onCreate: () => void) {
+  return (
     <StaticMap
       paths={paths}
       startZoom={12}
@@ -32,16 +32,14 @@ function renderMap(paths = PATHS, onCreate = vi.fn()) {
       className="h-64"
       label="map"
       onCreate={onCreate}
-    />,
+    />
   );
-  return { ...view, onCreate };
 }
 
 describe("StaticMap", () => {
   const TILE_ERROR = { error: new Error("タイル1枚の失敗"), sourceId: "openmaptiles" };
 
   it.each([
-    ["描けたら外す", [["load", undefined, false]]],
     ["描ける前に失敗したら外す", [["error", undefined, false]]],
     [
       "スタイルが取れた後のタイル1枚の失敗では外さず、描けたら外す",
@@ -52,7 +50,7 @@ describe("StaticMap", () => {
       ],
     ],
   ] as const)("基礎地図の読み込み中の札は、%s", (_, steps) => {
-    renderMap();
+    render(staticMap(PATHS, vi.fn()));
     expect(screen.getByRole("status")).toBeInTheDocument();
 
     for (const [event, data, shown] of steps) {
@@ -62,38 +60,17 @@ describe("StaticMap", () => {
   });
 
   it("線が全部入る範囲へ寄せ、作った地図を呼ぶ側へ渡し、線が変わったら作り直す", () => {
-    const { onCreate, rerender } = renderMap();
-    const first = mapOnScreen();
-    expect(first.fits()).toEqual([
-      {
-        bounds: [
-          [139.6, 35.6],
-          [139.8, 35.7],
-        ],
-        maxZoom: 15,
-      },
-    ]);
-    expect(onCreate).toHaveBeenCalledOnce();
+    const onCreate = vi.fn();
+    const { rerender } = render(staticMap([[[140.0, 36.0]]], onCreate));
 
-    const moved = [[[140.0, 36.0]]];
-    rerender(
-      <StaticMap
-        paths={moved}
-        startZoom={12}
-        padding={24}
-        maxZoom={15}
-        className="h-64"
-        label="map"
-        onCreate={onCreate}
-      />,
-    );
+    rerender(staticMap(PATHS, onCreate));
 
     expect(onCreate).toHaveBeenCalledTimes(2);
     expect(mapOnScreen().fits()).toEqual([
       {
         bounds: [
-          [140.0, 36.0],
-          [140.0, 36.0],
+          [139.6, 35.6],
+          [139.8, 35.7],
         ],
         maxZoom: 15,
       },
