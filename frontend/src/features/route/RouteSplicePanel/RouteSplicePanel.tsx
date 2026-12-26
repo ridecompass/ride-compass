@@ -8,7 +8,7 @@ import BottomSheet, { SheetOpenContent, type SheetLevel } from "@/components/Bot
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import { NewRouteIcon, RouteDiffIcon, RouteSpliceIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
 import { formatDelta, metricDifferences } from "@/features/route/routeEditDiff";
-import { formatMetric } from "@/features/route/routeFigures";
+import { formatMetric } from "@/lib/numberFormat";
 import SpliceDeltaBar, { type AxisDelta } from "@/features/route/RouteSplicePanel/SpliceDeltaBar";
 import SpliceMetricGrid from "@/features/route/RouteSplicePanel/SpliceMetricGrid";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";

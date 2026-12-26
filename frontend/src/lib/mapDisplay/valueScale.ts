@@ -1,5 +1,6 @@
 // 負荷の値を塗る段と配色。ルート前の道路の線・ルートの線・凡例が同じ関数を通るので、同じレンズの同じ段はどこでも同じ色になる。
 
+import { normalizeDeg } from "@/lib/cardinalLabel";
 import { hexToRgb, rgbToHsl } from "@/lib/rgbHsl";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import { buildRangeLegendBands, type MapColorLegendBand } from "./mapColorLegend";
@@ -30,7 +31,7 @@ function hue2rgb(p: number, q: number, tIn: number): number {
 }
 
 function hslToRgb(hDeg: number, s: number, l: number): [number, number, number] {
-  const h = (((hDeg % 360) + 360) % 360) / 360;
+  const h = normalizeDeg(hDeg) / 360;
   if (s === 0) {
     const v = Math.round(l * 255);
     return [v, v, v];
@@ -103,17 +104,17 @@ export function valueBands(paint: MapPaintDeclaration): ValueBand[] {
   }));
 }
 
-/** 数の値が入る段。地図の外（画面の部品）で段の色を引く口で、判定は下の`bandCondition`と同じ`>= 下限`・`< 次の下限`。 */
+/** 数の値が入る段。地図の外（画面の部品）で段の色を引く口で、判定は下の`bandStep`と同じ`>= 下限`で、後ろの段ほど先に当たる。 */
 export function bandAt(bands: readonly ValueBand[], value: number): ValueBand {
   let found = bands[0];
   for (const band of bands) if (value >= band.lowerBound) found = band;
   return found;
 }
 
-/** 値（MapLibreの式）が入る段の`output`を選ぶ式。道の値の式は大きく、MapLibre は式を読む所ごとに写して運ぶので、
- * 値を1回だけ読む`step`で選ぶ（段ごとの`bandCondition`は値を段の数の倍読む）。判定は`bandCondition`と同じ`>= 下限`で、後ろの段ほど
- * 先に当たる。`step`は下限が狭義の昇順でないと式として組めないので、後ろの段に覆われて選ばれない段を除いてから並べる。
- * 値が無い場合は呼ぶ側が先に分ける（`step`は NaN を受けると評価が止まる）。 */
+/** 値（MapLibreの式）が入る段の`output`を選ぶ式。地図の道の線・ルートの線の色はどれもこれで段を引くので、境界ちょうどの値も
+ * どこでも同じ段に入る。道の値の式は大きく、MapLibre は式を読む所ごとに写して運ぶので、値を1回だけ読む`step`で選ぶ。判定は
+ * `>= 下限`で、後ろの段ほど先に当たる。`step`は下限が狭義の昇順でないと式として組めないので、後ろの段に覆われて選ばれない段を
+ * 除いてから並べる。値が無い場合は呼ぶ側が先に分ける（`step`は NaN を受けると評価が止まる）。 */
 export function bandStep(bands: readonly ValueBand[], value: unknown, output: (band: ValueBand) => unknown): unknown {
   const reachable: ValueBand[] = [];
   for (const band of [...bands].reverse()) {
@@ -122,13 +123,4 @@ export function bandStep(bands: readonly ValueBand[], value: unknown, output: (b
   const [lowest, ...rest] = reachable;
   if (rest.length === 0) return output(lowest);
   return ["step", value, output(lowest), ...rest.flatMap((band) => [band.lowerBound, output(band)])];
-}
-
-/** 値（MapLibreの式）が段`index`に入るときに真になる式。地図の線・ルートの線の色と凡例の絞り込みはどれもこれで段を
- * 引くので、境界ちょうどの値もどこでも同じ段に入る。値が無い場合は呼ぶ側が先に分ける。 */
-export function bandCondition(bands: readonly ValueBand[], index: number, value: unknown): unknown[] {
-  const conditions: unknown[] = [];
-  if (index > 0) conditions.push([">=", value, bands[index].lowerBound]);
-  if (index < bands.length - 1) conditions.push(["<", value, bands[index + 1].lowerBound]);
-  return ["all", ...conditions];
 }

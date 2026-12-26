@@ -12,7 +12,8 @@ import type { HazardBadge, WeatherMark } from "@/lib/mapDisplay/weatherMarks";
 import { WIND_CALM_THRESHOLD_MS, WIND_SPEED_COLOR_STOPS } from "@/features/map/layers/windLayer";
 
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
-import { linearAt, zoomScaleExpression } from "@/features/map/scene/sceneBuilders";
+import { zoomScaleExpression } from "@/features/map/scene/sceneBuilders";
+import { valueAt } from "@/lib/mapDisplay/interpolation";
 
 /** キキクルの危険度の段（源泉`domain/weather_display.py`）。洪水の線を、配信元のタイルが持つ段の番号で塗る。 */
 const RISK_LEVELS = weatherScales.risk_levels;
@@ -110,7 +111,7 @@ function markScaleExpression(scale: MarkScale): unknown {
 
 function markScaleAt(scale: MarkScale, properties: Readonly<Record<string, unknown>>): number {
   if (typeof scale === "number") return scale;
-  return linearAt(markScaleStops(scale), Number(properties[scale.property] ?? 0));
+  return valueAt({ base: 1, stops: markScaleStops(scale) }, Number(properties[scale.property] ?? 0));
 }
 
 function markImage(id: string, parts: readonly IconPart[], framePx: number = WEATHER.markFramePx.mark): MapSceneImage {
@@ -133,7 +134,7 @@ function markDrawing(options: {
     markSizePx: (zoom, properties) =>
       weatherMarkIconSizePx(options.framePx) *
       markScaleAt(options.scale, properties) *
-      linearAt(WEATHER.markSizeByZoom, zoom),
+      valueAt({ base: 1, stops: WEATHER.markSizeByZoom }, zoom),
     layout: {
       "icon-image": options.iconImage,
       "icon-rotate": options.rotateProperty === undefined ? 0 : ["to-number", ["get", options.rotateProperty]],
@@ -230,7 +231,7 @@ const HAZARD_MARK_ICON_SIZE_PX = weatherMarkIconSizePx(WEATHER.markFramePx.hazar
 
 /** ズーム`zoom`での範囲の印の1辺（画面のpx）。 */
 export function hazardMarkSizePx(zoom: number): number {
-  return HAZARD_MARK_ICON_SIZE_PX * linearAt(WEATHER.markSizeByZoom, zoom);
+  return HAZARD_MARK_ICON_SIZE_PX * valueAt({ base: 1, stops: WEATHER.markSizeByZoom }, zoom);
 }
 
 /** 範囲の印の背景。塗る段は警報、塗らない段は注意報。 */

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Fragment } from "react";
 
 import { deltaTone, deltaToneClass, formatDelta, metricDifferences } from "@/features/route/routeEditDiff";
-import { formatMetric } from "@/features/route/routeFigures";
+import { formatMetric } from "@/lib/numberFormat";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
