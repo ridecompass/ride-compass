@@ -221,20 +221,16 @@ async def write(conn: asyncpg.Connection, *, edge_share: float, match_radius_m: 
     """JARTIC の規制を書き、探す半径`match_radius_m`・長さの割合`edge_share`・向きの差`bearing_tolerance_deg`で区間へ当てる
     （当て方はモジュールの説明）。"""
     started = time.perf_counter()
-    regulations, slots, kinds, refused = [], [], [], Counter[JarticRefusal]()
+    regulations, slots, kinds = [], [], []
     for row in await conn.fetch(_READ_SQL, list(REGULATION_KIND_CODES)):
         kind = REGULATION_KIND_CODES[row["code"]]
         accepted = jartic_regulation(kind, row["shape"] and RegulationShape(row["shape"]), jartic_slots(row["slots"]))
         if isinstance(accepted, JarticRefusal):
-            refused[accepted] += 1
             continue
         regulations.append(row)
         kinds.append(kind)
         slots += [(row["regulation_id"], number, *astuple(slot)) for number, slot in enumerate(accepted, start=1)]
-    if refused[JarticRefusal.SHAPE]:
-        logger.warning("種類の宣言の形に無い交通規制 %d件は当てていません（取り直すと取込が採らない）", refused[JarticRefusal.SHAPE])
     if not regulations:
-        logger.warning("JARTIC の交通規制が1件も取り込まれていません")
         return
     box = degrees_covering_m(match_radius_m)
     await copy_regulations(
