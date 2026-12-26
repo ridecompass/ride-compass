@@ -109,16 +109,14 @@ export function serveHome() {
 
 /** 地図で押した所に近い道を問われたら、押した所が`at`の道を返す（ほかの所は道が無い）。道の形は`at`から東へ延ばした線。
  * 届いた問いを順に積む配列を返す。 */
-export function serveRoadsAt(
-  roads: readonly { at: Coordinates; properties: Record<string, unknown>; layers?: Record<string, string> }[],
-) {
+export function serveRoadsAt(roads: readonly { at: Coordinates; properties: Record<string, unknown> }[]) {
   return onBackend("POST", "/api/region/roads-at", ({ body }) => {
     const pressed = body as { longitude: number; latitude: number };
     const found = roads.filter(({ at }) => at.longitude === pressed.longitude && at.latitude === pressed.latitude);
     return Response.json(
-      found.map(({ at, properties, layers }) => ({
+      found.map(({ at, properties }) => ({
         properties,
-        layers: layers ?? {},
+        layers: {},
         shape: [
           [at.longitude, at.latitude],
           [at.longitude + 0.001, at.latitude],
@@ -219,10 +217,10 @@ export function clickMap(at: Coordinates, features: PointedFeature[] = []) {
 }
 
 /** 地図の同じ所を続けて2回タップする。MapLibre はダブルクリックで地図の拡大を始め、利用者の操作で動いた出来事を出す。 */
-export function doubleClickMap(at: Coordinates, features: PointedFeature[] = []) {
+export function doubleClickMap(at: Coordinates) {
   pressMap(() => {
-    mapOnScreen().click(at, features);
-    mapOnScreen().click(at, features);
+    mapOnScreen().click(at);
+    mapOnScreen().click(at);
     mapOnScreen().emit("movestart", { originalEvent: new MouseEvent("dblclick") });
     mapOnScreen().emit("moveend");
   });

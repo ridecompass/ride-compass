@@ -63,8 +63,6 @@ export interface MapOnScreen {
   drawnTileFeatures(layerId: string): GeoJSON.Feature<GeoJSON.Point>[];
   /** いま表示しているレイヤーの id。 */
   visibleLayerIds(): string[];
-  /** いま地図に載っているソースの id。 */
-  sourceIds(): string[];
   /** 出典の欄がソースから足す出典: いまの倍率で表示しているレイヤーが読むソースの`attribution`（MapLibre の出典の欄は、
    * 使っているソースの出典を地図の作成時の出典に足して出す）。 */
   sourceAttributions(): string[];
@@ -124,7 +122,6 @@ function onScreen(map: StandInMap): MapOnScreen {
     placeTileFeatures: (sourceId, features) => map.placeTileFeatures(sourceId, features),
     drawnTileFeatures: (layerId) => map.drawnTileFeatures(layerId),
     visibleLayerIds: () => map.content.layerOrder().filter((id) => map.content.layer(id)?.visibility !== "none"),
-    sourceIds: () => map.content.sources(),
     sourceAttributions: () => {
       const zoom = map.getZoom();
       const used = new Set(

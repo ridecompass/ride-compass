@@ -9,7 +9,7 @@
  *
  * ここで見ないもの:
  * - 吹き出しの置き方 → Radixの位置取りに任せている
- * - どのページにも置くこと → 置く側（`app/layout.tsx`。`app/layout.test.tsx`が見る）
+ * - どのページにも置くこと → 置く側（`app/layout.tsx`。`e2e/usage-tooltip.spec.ts`が通す）
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
