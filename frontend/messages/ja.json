@@ -228,6 +228,10 @@
       "reused": "作った組み合わせは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
+      "burdenScale": {
+        "light": "軽い",
+        "heavy": "重い"
+      },
       "sort": {
         "label": "並べ替え",
         "current": "並び: {order}",

@@ -1,4 +1,4 @@
-// 費用のレンズ（総合と費用の軸ごと。どれも1kmあたりの代償の秒）の段の塗り。地図の道・ルートの線・候補の帯が同じ段にする。
+// 費用のレンズ（総合と費用の軸ごと。どれも1kmあたりの代償の秒）の段の塗り。地図の道とルートの線が同じ段にする。
 import type { MapTheme } from "@/lib/mapTheme";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { bandAt, valueBands, type MapPaintDeclaration } from "@/lib/mapDisplay/valueScale";
