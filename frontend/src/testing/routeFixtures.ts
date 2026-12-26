@@ -206,7 +206,7 @@ export function penaltyFields(
 }
 
 /** 候補の代償の内訳（`penalty`）と、backend がそれから導く和（`total_seconds`）とルート全体の1kmあたりの負担の秒
- * （`penalty_seconds_per_km`。避ける道で上乗せした秒は入れない。`backend/app/domain/route.py`）を対で返す。 */
+ * （`penalty_seconds_per_km`。負荷の設定が標準のときの値。避ける道で上乗せした秒は入れない。`backend/app/domain/route.py`）を対で返す。 */
 export function candidatePenaltyFields(
   axisSeconds: Record<string, number>,
   distanceKm: number,

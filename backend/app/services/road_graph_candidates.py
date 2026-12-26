@@ -218,7 +218,8 @@ def _build_candidate(
         segments=bins,
         cost_seconds=round(ridden.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
-        penalty_seconds_per_km=penalty_seconds_per_km(penalty.burden_seconds, sum(edge.distance_m for edge in edges_in_path)),
+        penalty_seconds_per_km=penalty_seconds_per_km(
+            context.composer.parameters.standard_seconds(penalty.axis_seconds), sum(edge.distance_m for edge in edges_in_path)),
         # 所要時間＝区間の走行時間＋停止の待ち＋ターンの待ち（最後の区間を抜けた時刻）。
         estimated_duration_seconds=duration_seconds,
         wind_previous_run_from=context.composer.previous_run_from(duration_seconds / 3600),
