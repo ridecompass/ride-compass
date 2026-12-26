@@ -137,9 +137,10 @@ export const hollowText = (conds) => `完了の条件 ${conds.map((c) => `「${c
 
 // 入口で採否を問う issue: Claude が起こした issue は、何をするかがユーザーの判断なので問う。Claude の裁量（分けるか・分割元を付けるか・開発機で持つか）では外れない。
 // 外れるのは、親か分割元でユーザーが「分割」の問いに続けると答え、その問いに並べた題名で起こした子・切り出し（splitApproved）と、
-// 起こす前にユーザーがチャットで着手を決め、その言葉を本文の「採否の答え」の行に持つ issue（adoptedOf）と、不具合（直すかの判断が残らない）と、
-// 採否の問いを待っていない開いた issue の前提の対話作業（その issue をするとユーザーが決めた仕事の残り）。相手が採否を待つ間と、相手が無い対話作業は問う。
-export const adoptable = (f, config) => f.author === config.claude && !adoptedOf(f.body) && f.type !== config.bugType
+// 起こす前にユーザーがチャットで着手を決め、その言葉を本文の「採否の答え」の行に持つ issue（adoptedOf）と、作ったときの種類が不具合の issue
+// （直すかの判断が残らない。あとから種類を変えても入口は変わらない）と、採否の問いを待っていない開いた issue の前提の対話作業（その issue をすると
+// ユーザーが決めた仕事の残り）。相手が採否を待つ間と、相手が無い対話作業は問う（まだ問うていなければ、相手が閉じた・外れたあとにも問う）。
+export const adoptable = (f, config) => f.author === config.claude && !adoptedOf(f.body) && [...f.types, f.type].find(Boolean) !== config.bugType
   && !(f.dialog && f.blocking.some((b) => !b.adopting));
 
 function status(f, config) {
