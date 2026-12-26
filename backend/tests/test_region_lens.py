@@ -556,16 +556,17 @@ async def test_the_same_frame_of_the_same_forecast_shares_the_kept_response(
     weather = Weather(NORTH_WIND)
     _serve_weather(override_dependency, weather)
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-    later = await _lens_frame(client, 2)
+    later = await _lens_frame(client, 1)
     calls = record_external_calls(monkeypatch, lens_service)
 
-    for version, frame in (("fake", None), ("fake", None), ("fake", later), ("replaced", None)):
+    # コマの印は予報の版を持つので、入れ替えた後はコマを選ばない地図（今のコマ）で引く。
+    for version, frame in (("fake", later), ("fake", later), ("fake", None), ("fake", None), ("replaced", None)):
         weather.version = version
         response = await client.get(f"/api/region/lens-tiles/headwind/{Z}/{X}/{Y}.pbf",
                                     params={"speed_kmh": ASSUMED_SPEED_KMH, **({"frame": frame} if frame else {})})
         assert response.status_code == 200, response.text
 
-    assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss", "miss"]
+    assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss", "hit", "miss"]
 
 
 async def test_a_frame_starting_halfway_between_two_hours_paints_and_keeps_the_later_hour(

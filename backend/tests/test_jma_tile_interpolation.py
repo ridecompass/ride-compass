@@ -103,10 +103,7 @@ def test_a_point_lands_only_in_the_quadrant_it_lies_in_at_twice_its_offset(x, y)
 
 def test_attributes_ids_and_the_extent_of_the_layer_are_carried_over():
     """危険度は地物の属性で塗るので、切り出しで落とすと色が消える。層が自分の広さを持つなら、その真ん中で切る。"""
-    parent = mapbox_vector_tile.encode(
-        [{"name": "small", "features": [{"geometry": Point(100, 400), "properties": {"level": 4}, "id": 7}]}],
-        per_layer_options={"small": {"extents": 512}},
-    )
+    parent = mvt({**feature(Point(100, 400), level=4), "id": 7}, layer="small", extent=512)
 
     layer = decoded(crop_and_upscale_mvt(parent, (0, 0)))["small"]
 

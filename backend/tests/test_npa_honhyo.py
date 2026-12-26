@@ -46,6 +46,7 @@ def test_a_latitude_is_read_from_the_notation_within_japan(raw, expected):
     ("raw", "expected"),
     [
         ("35.40105", None),
+        ("1234567", None),
         (encode(122, 0, 0), 122.0),
         (encode(154, 0, 0), 154.0),
         (encode(121, 59, 59999), None),
