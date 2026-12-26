@@ -4,7 +4,6 @@ DBに繋がらない状態は、アプリのセッション工場の依存を、
 最初の問い合わせで`ConnectionRefusedError`が出る）。口ごとの依存・サービスは本物を通す。
 
 ここで見ないもの:
-- どの例外をDB障害に数えるか → `test_database.py`
 - 認可 → `test_admin_route_authorization.py`
 """
 

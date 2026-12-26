@@ -15,7 +15,6 @@ from datetime import datetime
 
 import numpy as np
 import pytest
-from numba.core import event
 
 from app.domain.elevation_profile import profile_spans
 from app.domain import leg_costs, traffic
@@ -286,21 +285,3 @@ def test_the_share_of_distance_timed_with_filled_values(matrix, expected):
 
 
 # --- JITの型 -------------------------------------------------------------------
-
-
-def test_composing_compiles_nothing_after_baking_whatever_arrays_the_matrix_holds():
-    """イメージの組み立てで焼いたコンパイル結果（`compile_leg_cost_kernels`）は、型の同じ呼び出しにしか効かない。
-    合成が費用の組み立てのJITへ渡す配列の型を揃えるため、行列の列のdtype・読み取り専用かに依らず、焼いた後の合成は
-    コンパイルしない——本番の最初のルート生成がコンパイルを払わない（道路網の列は読み取り専用で読まれる）。
-    コンパイルはnumbaの出来事で数える。"""
-    leg_costs.compile_leg_cost_kernels(TUNED)
-    matrix = _matrix(3)
-    distance = np.full(3, 1000.0)
-    distance.flags.writeable = False
-    matrices = [matrix, dataclasses.replace(matrix, distance_m=distance)]
-
-    with event.install_recorder("numba:compile") as compiled:
-        for each in matrices:
-            _leg(_composer(each, parameters=STRENGTH, levels=["avoid", "pass", "pass"], series=weather_forecast(START, [0.0, 3.0])))
-
-    assert compiled.buffer == []

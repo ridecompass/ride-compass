@@ -21,9 +21,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, attribute_keyed_dict, mapped_column, relationship
 
-from app.domain.display_palette import NOMINAL_HUE_SLOTS
 from app.domain.material_sql import sql_literals
-from app.domain.registry import DISPLAY_PALETTES
+from app.domain.registry import DISPLAY_PALETTES, NOMINAL_HUE_SLOTS
 from app.domain.road_avoidance import AVOIDANCE_LEVELS
 from app.infrastructure.orm_base import Base
 from app.infrastructure.tuning_overrides import TuningOverrideRow

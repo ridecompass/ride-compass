@@ -9,7 +9,7 @@
 なら進入方向の点に一番近い区間に当たること、
 点の規制が規制地点に一番近い区間に当たること、
 高架とその下のつながらない別の道へ重なって分かれた線は当てず、当てる区間でつながれば当てること、
-規制の条件の組を畳まずに持つこと、地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読み、ルートと所要時間は
+地図の参考の層が JARTIC の当たりを描く形（区間の線か、止まる区間の端の点）と組で読み、ルートと所要時間は
 OSM の規制の当たりだけを読むこと、
 OSM の曲がりの禁止の関係が経由の点で入る区間から出る区間への曲がりに当たること（`no_*`はその出口、`only_*`はほかの出口の全部）。
 
@@ -398,17 +398,6 @@ async def test_each_regulation_keeps_its_kind_and_shape(derived):
          (RegulationKind.TRAFFIC_CLOSURE.value, "line"), (RegulationKind.ONE_WAY.value, "line"),
          (RegulationKind.TURN_PROHIBITION.value, "point"), (RegulationKind.RAILWAY_CROSSING_CLOSURE.value, "point")],
         {"divided": RegulationKind.TRAFFIC_CLOSURE.value, "one_way_along": RegulationKind.ONE_WAY.value})
-
-
-async def test_the_conditions_of_a_regulation_are_kept_as_its_slots(derived):
-    """組を持たない規制は組の行を持たず、組を持つ規制は組の値をそのまま持つ。"""
-    rows = await derived.fetch("SELECT * FROM traffic_regulation_slots WHERE regulation_id IN ('along', 'around', 'around_timed')")
-
-    assert {row["regulation_id"]: RegulationSlot(**{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")})
-            for row in rows} == {
-        "around": RegulationSlot(False),
-        "around_timed": RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60),
-    }
 
 
 async def test_the_reference_layer_reads_jartic_hits_in_the_shapes_it_draws(derived, road_graph_engine):

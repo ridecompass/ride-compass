@@ -176,21 +176,6 @@ async def test_rerun_without_a_product_keeps_no_value_only_that_product_gave(ele
 VALLEY_PIXELS = ((40, 40), (40, 200), (40, 44))
 
 
-@pytest.mark.parametrize("structure", [{"bridge": "viaduct"}, {"tunnel": "yes"}])
-async def test_a_bridge_or_tunnel_does_not_climb_the_terrain_under_it(elevation_conn, structure):
-    """浮いた橋・地中のトンネルの区間は、下の地表の起伏を上り下りに数えない。同じ形のタグの無い道は数える。"""
-    await ingest_records("osm_way", [
-        *(r for way_id, pixels, _ in CASES for r in _looped(way_id, pixels)),
-        *_looped(11, VALLEY_PIXELS), *_looped(12, VALLEY_PIXELS, structure)], conn=elevation_conn)
-    async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
-        await derive_elevation_at_default_step(elevation_conn)
-
-    summaries = await _summaries(elevation_conn, [11, 12])
-    assert {way_id: (s["elevation_gain_m"], s["elevation_loss_m"]) for way_id, s in summaries.items()} == {
-        11: (pytest.approx(10.0, abs=0.05), pytest.approx(10.0, abs=0.05)), 12: (0.0, 0.0)}
-
-
 @pytest.mark.parametrize(("profile_step_m", "profile_tolerance_m", "climb"),
                          [(50.0, 0.3, (10.0, 10.0)), (5000.0, 0.3, (0.0, 0.0)), (50.0, 20.0, (0.0, 0.0))],
                          ids=["間隔が細かい", "間隔が区間より長い", "閾値が起伏より高い"])

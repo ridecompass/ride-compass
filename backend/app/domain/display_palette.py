@@ -10,7 +10,7 @@
 import math
 from typing import Literal, NamedTuple
 
-from app.domain.registry import PrimaryAttributeSpec
+from app.domain.registry import NOMINAL_HUE_SLOTS, PrimaryAttributeSpec
 
 #: 明度の上限。**基礎地図の背景（`SEMANTIC_COLORS["basemap_ground"]`）に対してコントラスト比3:1を割らない明るさ**
 #: ——これより明るい分類色は「薄い＝対象外」の表現と見分けられない。
@@ -29,8 +29,7 @@ _ORDERED_CHROMA = 45.0
 
 #: 順序を持たない列挙。明度と彩度は軸の中で1つに固定し（軸の`tone`の段）、**軸の行へ色相環を等分して配る**——連番の
 #: 色相を当てると、同じ軸の行どうしが最も見分けにくい隣の色相になる。起点は軸が
-#: `hue_slot`（12分割の枠）で宣言する。
-NOMINAL_HUE_SLOTS = 12
+#: `hue_slot`で宣言する。
 _NOMINAL_START_HUE_DEG = 255.0
 _NOMINAL_CHROMA = 28.0
 #: 明度と彩度の段（軸の`tone`）。同時に出る点のレイヤーどうしは色相の起点を変えても色相環の上で
@@ -92,8 +91,6 @@ def ordered_colors(count: int, on_dark: bool = False) -> list[str]:
 def nominal_colors(hue_slot: int, count: int, tone: str | None, on_dark: bool = False) -> list[str]:
     """順序を持たない列挙の1軸ぶん。起点から色相環を行数で等分する。**同じ起点・同じ行数・同じ段なら
     常に同じ色**（行を足すと、その軸の色は配り直される）。`on_dark`は暗い地図の上に塗る色。"""
-    if not 0 <= hue_slot < NOMINAL_HUE_SLOTS:
-        raise ValueError(f"色相の起点は0〜{NOMINAL_HUE_SLOTS - 1}: {hue_slot}")
     start = _NOMINAL_START_HUE_DEG + (360.0 / NOMINAL_HUE_SLOTS) * hue_slot
     lightness, chroma = NOMINAL_TONES[tone]
     if on_dark:

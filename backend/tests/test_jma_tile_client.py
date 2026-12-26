@@ -11,7 +11,6 @@
 - 404・502・`Cache-Control`への振り分け、レート制限を当てる順序 → `test_jma_tile_routes.py`
 - 解いた行をコマにする読み方 → `test_jma_tile_specs.py`
 - 別のパスのタイルが混ざらないこと → `test_jma_tile_redis_cache.py`
-- 上流の失敗の種類（404・失敗の応答・通信の失敗）の見分け → `test_http_client.py`
 """
 
 import pytest

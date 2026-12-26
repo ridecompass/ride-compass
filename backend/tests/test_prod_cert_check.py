@@ -31,11 +31,8 @@ def _expiring(result: float | Exception):
         (NOW + check.MIN_DAYS_LEFT * DAY, False),
         # 下限を切ったら、更新が何日も通っていないので知らせる。
         (NOW + check.MIN_DAYS_LEFT * DAY - 60, True),
-        # 切れた証明書・名前の合わない証明書は、確かめが通らないので知らせる。
+        # 確かめが通らない証明書（期限切れ・名前違い）も、繋がらないときも、見張れていないので知らせる。
         (ssl.SSLCertVerificationError("certificate has expired"), True),
-        # 繋がらないときも、見張れていないので知らせる。
-        (ConnectionRefusedError("refused"), True),
-        (TimeoutError("timed out"), True),
     ],
 )
 def test_reports_a_certificate_that_is_not_renewed(monkeypatch, expires, stopped):

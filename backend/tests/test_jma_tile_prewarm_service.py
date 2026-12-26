@@ -12,7 +12,6 @@
 - 空かどうかの判定（取得の結果が空なら`UPSTREAM_NOT_FOUND`になる） → `test_jma_tile_content.py`・`test_jma_tile_client.py`
 - 配信元仕様（ズームの偶奇・時刻一覧のファイル）・時刻一覧の読み方（別の要素の行・最新の実況・最新の行・
   メンバーごとの最新の完全なラン）・タイルのパスと拡張子 → `test_jma_tile_specs.py`
-- 段をつないだときの各段の最初のコマ（前の段の後ろに続く・前の段に覆われた段は描かない・前の段が空なら最初から描く） → `test_weather_elements.py`
 
 配信元の仕様の事実として、要素はどれも偶数ズーム（4・6・8・10、雷と竜巻は8まで）だけが実データを持ち、
 奇数ズームは親から補う。
@@ -109,11 +108,9 @@ class Source:
 
 
 def _tile_parts(path):
-    """`.../{group}/{basetime}/{member}/{validtime}/surf/{element}/{z}/{x}/{y}.{ext}`を分ける。"""
-    group, basetime, member, validtime, _surf, element, z, x, rest = path.split("/")[3:]
-    y, ext = rest.split(".")
-    return {"group": group, "basetime": basetime, "member": member, "validtime": validtime,
-            "element": element, "z": int(z), "x": int(x), "y": int(y), "ext": ext}
+    """`.../{z}/{x}/{y}.{ext}`のズーム・列・行。"""
+    z, x, rest = path.split("/")[-3:]
+    return {"z": int(z), "x": int(x), "y": int(rest.split(".")[0])}
 
 
 async def _stored() -> dict:

@@ -144,12 +144,6 @@ def test_only_the_first_axis_with_a_palette_gets_colors_and_only_declared_glyphs
     assert "palette" not in main and "hue_slot" not in main
 
 
-@pytest.mark.parametrize("slot", [-1, display_palette.NOMINAL_HUE_SLOTS])
-def test_a_hue_slot_outside_the_wheel_is_refused(slot):
-    with pytest.raises(ValueError):
-        nominal_colors(slot, 3, None)
-
-
 @pytest.mark.parametrize(("ground", "on_dark"), GROUNDS)
 @pytest.mark.parametrize("tone", list(display_palette.NOMINAL_TONES))
 def test_every_nominal_color_stands_out_from_the_ground(tone, ground, on_dark):

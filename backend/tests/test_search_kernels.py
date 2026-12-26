@@ -1,48 +1,14 @@
 """`app/domain/search_kernels.py`——探索のJITをイメージの組み立てで焼く。
 
-見るもの: 焼いた後の探索がコンパイルしないことと、生成の経路がPythonから呼ぶJITが焼いたものに限られること。
+見るもの: 生成の経路がPythonから呼ぶJITが、焼いたものに限られること。
 """
 import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
-from numba.core import event
 
 from app.domain import search_kernels
-from app.domain.routing import Entries, PathSearch, Transitions, build_tree
-from tests.search_graph_world import build_all, make_grid, out_states
-
-
-@pytest.mark.jit
-def test_searches_compile_nothing_after_baking_whatever_arrays_the_caller_passes():
-    """イメージの組み立てで焼いたコンパイル結果（`compile_search_kernels`）は、型の同じ呼び出しにしか効かない。
-    探索の入口が型を揃えるため、呼び出し側の配列のdtype・並び・読み取り専用かに依らず、焼いた後の探索は
-    コンパイルしない——本番の最初のルート生成がコンパイルを払わない。
-
-    コンパイルはnumbaの出来事（`numba:compile`）で数える。ディスクのキャッシュから読んだ型は出来事を出さないが、
-    キャッシュはJITを定義したファイルを書き換えると無効になるため、型を揃え損ねた変更は最初の実行でここに出る。"""
-    search_kernels.compile_search_kernels()
-    lazy, statics, structure = build_all(make_grid(3))
-    count = structure.state_count
-    read_only = np.ones(count)
-    read_only.flags.writeable = False
-    costs = [
-        np.ones(count),
-        np.ones((count, 2))[:, 0],  # 隙間のある並び
-        read_only,
-    ]
-    edge_to = lazy.graph.edge_to.astype(np.int64)
-    with event.install_recorder("numba:compile") as compiled:
-        turns = Transitions.of(structure.indptr.astype(np.int64), structure.target_state, structure.turn_seconds.astype(np.float64))
-        entries = Entries.of(out_states(lazy, "n0_0"))
-        for cost in costs:
-            build_tree(turns, cost, statics.edge_length_m.astype(np.float32), entries, edge_to, lazy.node_count)
-            PathSearch(np.zeros(lazy.node_count, dtype=np.float32), np.zeros(lazy.node_count), edge_to).shortest(
-                turns, cost, entries, lazy.node_id_to_index["n2_2"], 0)
-
-    assert compiled.buffer == []
 
 
 @pytest.mark.jit

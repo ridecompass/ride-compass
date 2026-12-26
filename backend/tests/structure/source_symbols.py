@@ -132,19 +132,6 @@ class SourceTree:
                 return self.binding(owner.module, name, statement)
         return None
 
-    def dotted(self, path: str) -> tuple[Symbol, str] | None:
-        """`"app.x.y.name"`の形の差し替え先を、持ち主と名前に分ける。"""
-        parts = path.split(".")
-        for cut in range(len(parts) - 1, 0, -1):
-            owner_module = ".".join(parts[:cut])
-            if self.path_of(owner_module) is None:
-                continue
-            owner: Symbol | None = Symbol("module", owner_module)
-            for part in parts[cut:-1]:
-                owner = self.attribute(owner, part) if owner else None
-            return (owner, parts[-1]) if owner else None
-        return None
-
 
 class Scope:
     """ソースの1ファイルの中で、式が指すものを辿る。関数の中の import もファイル全体の束縛として読む。"""
