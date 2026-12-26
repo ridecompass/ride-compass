@@ -13,6 +13,8 @@ export interface Fix {
   fixedAtMs: number;
   /** 誤差（m）。端末が返さなければnull。 */
   accuracyM: number | null;
+  /** 位置が持つ進む向き（真北0・時計回りの度）。取れない・止まっているときはnull。 */
+  headingDeg: number | null;
 }
 
 /** 速さを測り始めた位置。 */

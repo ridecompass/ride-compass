@@ -12,12 +12,10 @@ from app.domain.attributions import TRAFFIC_REGULATION_ATTRIBUTION
 from app.domain.map_display import (
     FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource,
 )
-from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.registry import TileKind
 from app.domain.road_tile_code import REGULATION_REFERENCE_TILE_CODE, ROAD_SURFACE_TILE_CODE
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
-from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS, check_point_tile_layers
 from app.infrastructure.road_network_store import NETWORK_SHAPE
 from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_MVT_SQL
 from app.infrastructure.vector_tile import FOOTPATH_LAYER_NAME, REGULATION_REFERENCE_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
@@ -67,5 +65,3 @@ ROAD_TILE_LAYERS: Mapping[str, RoadTileLayer] = MappingProxyType({
         RoadTileLayer(FOOTPATH_TILE, FOOTPATH_LAYER_NAME, timed=False, baked=(FOOTPATH_TILE_MVT_SQL,)),
     )
 })
-
-check_point_tile_layers(POINT_TILE_LAYERS, PRIMARY_ATTRIBUTES, [layer.source_layer for layer in ROAD_TILE_LAYERS.values()])

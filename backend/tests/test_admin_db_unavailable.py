@@ -45,7 +45,6 @@ ROUTE_CASES = {
     ("GET", "/api/admin/db-status"): ("/api/admin/db-status", None, 503),
     ("GET", "/api/admin/debug/mode"): ("/api/admin/debug/mode", None, 200),
     ("POST", "/api/admin/debug/mode"): ("/api/admin/debug/mode", {"enabled": False}, 200),
-    ("GET", "/api/admin/debug/logs"): ("/api/admin/debug/logs", None, 200),
 }
 ROUTES = [(method, route.path) for route in admin_routes(app) for method in sorted(route.methods)]
 

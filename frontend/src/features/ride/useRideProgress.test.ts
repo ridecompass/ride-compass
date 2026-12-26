@@ -37,7 +37,15 @@ type Props = { route: RouteCandidate | null; riding: boolean; position: Coordina
 function render() {
   return renderHook(
     ({ route, riding, position }: Props) =>
-      useRideProgress({ route, riding, resting: false, position, accuracyM: 20, onRestore: () => {} }),
+      useRideProgress({
+        route,
+        riding,
+        resting: false,
+        position,
+        accuracyM: 20,
+        headingDeg: null,
+        onRestore: () => {},
+      }),
     { initialProps: { route: null, riding: false, position: null } as Props },
   );
 }

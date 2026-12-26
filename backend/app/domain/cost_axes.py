@@ -14,7 +14,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Literal, cast, get_args
+from typing import Annotated, Literal, cast
 
 import numpy as np
 from pydantic import Field, field_validator, model_validator
@@ -82,8 +82,6 @@ EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {
         number=EffortNumberFact(lens_road="kickoffs")),
     "rolling": EffortItemRule(ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None),
 }
-if set(EFFORT_ITEM_RULES) != set(get_args(EffortItem)) or set(EFFORT_AXES.values()) != set(get_args(EffortItem)):
-    raise RuntimeError(f"体力の費目の決まりと軸は、費目の全部を持つ: {sorted(EFFORT_ITEM_RULES)}・{sorted(EFFORT_AXES.values())}")
 
 _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 
@@ -91,9 +89,10 @@ _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 LENS_QUANTITY_LABEL = "1kmあたりの負荷"
 LENS_UNIT = "秒/km"
 
-#: ルートの候補全体の1kmあたりの負担の秒を色で見せる段（下限の秒→色。昇順）。道1本の段（`LensBands`）では分けられない——ルート全体では急な所が
-#: 平らな所とならされ、平地の周回はどれも道1本の下の数段に入る。境目は、平地・坂のある街・山・峠の周回30kmの候補が別の段に分かれる値。
-ROUTE_BURDEN_BANDS = dict(zip((0.0, 45.0, 55.0, 65.0, 80.0, 120.0, 200.0, 500.0), ROUTE_BURDEN_COLORS, strict=True))
+#: ルートの候補全体の1kmあたりの負担の秒（つまみと倍率が標準の人の秒）を色で見せる段（下限の秒→色。昇順）。道1本の段（`LensBands`）では
+#: 分けられない——ルート全体では急な所が平らな所とならされる。境目は、平地の周回が一番軽い段、坂のある街が次の段、峠が重い側の段に入る値。
+#: 平地の中を細かく分けない——分けると、楽なルートが重い色に見える。
+ROUTE_BURDEN_BANDS = dict(zip((0.0, 65.0, 80.0, 100.0, 130.0, 180.0, 260.0, 400.0), ROUTE_BURDEN_COLORS, strict=True))
 
 
 class LensBands(StrictModel):

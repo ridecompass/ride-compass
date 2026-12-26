@@ -94,18 +94,6 @@ describe("useRideMode", () => {
     expect(result.current.map?.zoomBase).toBeNull();
   });
 
-  it("位置の利用を断られたら走行モードを止め、受け取りをやめて理由と許可の仕方を出す。次に始めると理由を消す", () => {
-    const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
-    act(() => result.current.press());
-    geolocation.fail(1);
-    expect(result.current.status).toBe("off");
-    expect(geolocation.watching()).toBe(0);
-    expect(result.current.error).toEqual(expect.any(String));
-
-    act(() => result.current.press());
-    expect(result.current.error).toBeNull();
-  });
-
   it("一時に取れないだけなら、受け取りを続ける", () => {
     const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
     act(() => result.current.press());

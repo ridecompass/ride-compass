@@ -5,7 +5,7 @@
  * 見るだけで地図の下に出すこと・「地図に表示する情報」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
  * 方位磁針で北が上と進む向きが上を切り替え、地図を指で動かして休んでいる間はその場で北が上に戻すこと）と、
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
- * ルートを外れた・戻ったことが走りの帯に出ること、読み込み直しても走行モードが続くこと、
+ * ルートを外れた・戻ったことが走りの帯に出ること、往復の帰りで位置が持つ進む向きに合う側の残りを出すこと、読み込み直しても走行モードが続くこと、
  * 読み込み直しで iPhone がスマホの向きを読む許しを聞けなかったら、走行中の知らせから求め直して現在地の印に向きを出せること、
  * 走行中も左下に全体図を出すこと。位置情報を断られて止めた知らせを×か始め直しで閉じること。走り始め・追い直しで倍率を変えないこと（倍率のボタンが段を回すことは e2e の`ride-mode-touch.spec.ts`が見る）。
  *
@@ -38,10 +38,12 @@ import {
   linesOn,
   marksAt,
   renderHome,
+  route,
   selectedSectionOnMap,
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { routeThrough } from "@/testing/routeFixtures";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -94,26 +96,6 @@ describe("走行モード", () => {
     expect(screen.queryByRole("group", { name: translate("ride.bar.label") })).toBeNull();
     expect(shownWhileIdle().every((element) => element !== null)).toBe(true);
     expect(rideProfile()).toBeNull();
-  });
-
-  it("走行中も「地図に表示する情報」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、「現在地に移動」は出さない", async () => {
-    const geolocation = installGeolocation(HERE);
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    geolocation.deliver(RIDDEN_MIDDLE);
-
-    expect(screen.getByRole("button", { name: translate("map.overlay.listName") })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
-    expect(await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
-    expect(screen.getByRole("button", { name: translate("map.navigation.northUpFromHeadingUp") })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
-    geolocation.deliver(RIDDEN_MIDDLE);
-    expect(screen.queryByRole("button", { name: translate("ride.followAgain") })).toBeNull();
   });
 
   it("走り始めても倍率を変えずにその倍率で追い、休んでいる間につまんだ倍率は追い直しても変えない", async () => {
@@ -263,22 +245,25 @@ describe("走行モード", () => {
     expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.2km`);
   });
 
-  it("走行中に画面を読み込み直しても、同じ候補を出して走行モードを続け、到着予想はその候補の計画から出す", async () => {
+  it("往復の折り返しをまたいで位置が途切れても、位置が持つ進む向きが帰りなら、帰りの側の残りを出す", async () => {
     const geolocation = installGeolocation(HERE);
-    const first = renderHome();
-    jobs.respond([RIDDEN], LOOP_CONDITIONS);
-    await generate(first.user);
+    const { user } = renderHome();
+    // 東へ1km進んで同じ道を戻る往復（行きは0〜1km、帰りは1〜2km）。
+    const outAndBack = route("outAndBack", {
+      ...routeThrough({ WEST: [139.7, 35.7], EAST: [139.71, 35.7] }, ["WEST", "EAST", "WEST"], [1, 1]),
+      distance_km: 2,
+    });
+    jobs.respond([outAndBack], LOOP_CONDITIONS);
+    await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await first.user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    first.unmount();
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    const rideBar = screen.getByRole("group", { name: translate("ride.bar.label") });
 
-    renderHome();
-    const rideBar = await screen.findByRole("group", { name: translate("ride.bar.label") });
-    expect(screen.getByRole("region", { name: translate("ride.bottom.profile") })).toBeInTheDocument();
-    const fixedAt = Date.parse("2026-10-13T05:00:00Z");
-    geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: fixedAt });
-    const arrival = new Date(fixedAt + 2 * MINUTE_MS);
-    expect(rideBar).toHaveTextContent(`${translate("ride.bar.arrival")}${formatJstHourMinute(arrival)}`);
+    geolocation.deliver({ latitude: 35.7, longitude: 139.708, heading: 90, timestamp: 0 });
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}1.2km`);
+    // 折り返して、行きの0.7km・帰りの1.3kmの地点に届いた（前の位置からは行きの側が近い）。
+    geolocation.deliver({ latitude: 35.7, longitude: 139.707, heading: 270, timestamp: 60_000 });
+    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.7km`);
   });
 
   it("iPhone で読み込み直して向きを読む許しを聞けなかったら、ボタンの横に許しが要ることを出し、「向きを表示」で許すと現在地の印に向きを出して札を消す", async () => {

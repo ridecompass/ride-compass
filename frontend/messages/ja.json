@@ -261,7 +261,7 @@
           "shortest": "距離が最も短い候補"
         }
       },
-      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n・下の線の色: {quantity}の重さ\n{marks}",
+      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n・下の線の色: {quantity}の重さ（数える負荷を標準の強さで計算）\n{marks}",
       "marks": "・星の印: おすすめの1番の候補（候補の番号がおすすめの順）\n・稲妻・羽根・定規の印: 最速・負荷が最も少ない・距離で選んだ候補\n・組み合わせの印: 候補の区間を入れ替えて組み合わせたルート",
       "group": {
         "spliced": "組み合わせたルート"
@@ -1125,7 +1125,6 @@
       "tuningSave": "較正値の保存",
       "routeProfilesList": "プリセットの取得",
       "routeProfilesSave": "プリセットの保存",
-      "logs": "ログの取得",
       "debugStats": "システム状況",
       "healthFailure": "バックエンドへの疎通確認に失敗しました"
     },
@@ -1214,21 +1213,6 @@
       "noAttention": "注意はなし",
       "flagged": "注意が要る",
       "ok": "問題なし"
-    },
-    "logs": {
-      "title": "バックエンドの直近ログ",
-      "hint": "debug_modeがOFFでもWARNING以上は記録される。DEBUGの詳細は、backend側でdebug_modeを有効にすると出る（`POST /api/admin/debug/mode`。上の「{debugLog}」とは別）。",
-      "minLevel": "最小レベル",
-      "allLevels": "すべてのレベル",
-      "levelOrAbove": "{level}以上",
-      "contains": "絞り込み（部分一致、例: jma-tile）",
-      "limit": "件数",
-      "fetch": "取得",
-      "fetching": "取得中…",
-      "failed": "取得失敗: {message}",
-      "empty": "該当するログはありません。",
-      "copy": "ログ全体をコピー",
-      "copied": "ログ全体をコピーしました"
     },
     "systemStatus": {
       "title": "システム状況",

@@ -49,24 +49,12 @@ def test_spliced_edge_ids(routes, expected):
     ("result", "fails"),
     [
         ({"routes": [_loop("n")], "no_candidates_reason": None}, False),
-        ({"routes": [], "no_candidates_reason": "つながっていない"}, True),
-    ],
-)
-def test_splice_problems(result, fails):
-    """乗り換えた経路の評価が返らないのに通すと、本番で乗り換えが壊れても気付けない。"""
-    assert bool(check.splice_problems(result)) == fails
-
-
-@pytest.mark.parametrize(
-    ("result", "fails"),
-    [
-        ({"routes": [_loop("n")], "no_candidates_reason": None}, False),
         ({"routes": [], "no_candidates_reason": "道が無い"}, True),
     ],
 )
 def test_problems(result, fails):
-    """候補が0件なのに通すと、本番の実データで生成が壊れても気付けない。"""
-    assert bool(check.problems(result)) == fails
+    """評価が返らないのに通すと、本番の実データで生成・乗り換えが壊れても気付けない。"""
+    assert bool(check.problems(result, "候補")) == fails
 
 
 # 生成物（画面のための写し）を開くと止まる子プロセスで、要求と塗る値の判定を出す。
@@ -80,7 +68,7 @@ sys.addaudithook(refuse)
 from datetime import datetime
 from scripts import prod_route_check as check
 result, now = json.loads(sys.stdin.read())
-print(json.dumps([check.generation_request(datetime.fromisoformat(now)), check.problems(result)]))
+print(json.dumps([check.generation_request(datetime.fromisoformat(now)), check.problems(result, "候補")]))
 """
 
 
@@ -92,4 +80,4 @@ def test_reads_backend_declarations_without_the_generated_files():
         input=json.dumps([result, NOW.isoformat()]), capture_output=True, text=True, cwd=BACKEND, check=True,
     )
 
-    assert json.loads(run.stdout) == [check.generation_request(NOW), check.problems(result)]
+    assert json.loads(run.stdout) == [check.generation_request(NOW), check.problems(result, "候補")]

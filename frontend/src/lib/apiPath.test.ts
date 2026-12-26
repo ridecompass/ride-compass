@@ -7,8 +7,7 @@
  * 見るもの: backendの宣言に無いパス・名前が型検査で落ちること。
  *
  * ここで見ないもの:
- * - `{名前}`の埋め方 → `lib/urlTemplate.test.ts`（この関数はそこへ渡すだけ）
- * - 埋めたパスにオリジンを付けて地図ライブラリへ渡すこと → 使う側（`features/map/layers/jmaDelivery.test.ts`等）
+ * - `{名前}`の埋め方と、埋めたパスにオリジンを付けて地図ライブラリへ渡すこと → 使う側（`features/map/layers/jmaDelivery.test.ts`等）
  */
 import { describe, expect, it } from "vitest";
 

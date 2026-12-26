@@ -244,23 +244,21 @@ def _profile(source: str, bbox: Area | None) -> SourceProfile:
 
 async def ingest_records(source: str, records: Iterable[SourceRecord], *,
                          conn: asyncpg.Connection | None = None,
-                         bbox: Area | None = None,
-                         origin: dict[str, Any] | None = None) -> int:
+                         bbox: Area | None = None) -> int:
     """`records`を`source`の生データとして取り込み、`run_id`を返す。
 
     `conn`はトランザクションの外の接続（取込の入口の求め）。渡さなければ自分で開いて閉じる——SQLAlchemyの
     セッションで書くテストは、取込を先に済ませてからセッションで読み書きする。`bbox`は取込の範囲の宣言で、
-    省けば本物の宣言の範囲。`origin`は取込が素性（`source_runs.origin`）へ足す、取得が記録したもの（例: 事故の年`years`）。
+    省けば本物の宣言の範囲。
     """
     async def read(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                    run_origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-        run_origin.update(origin or {})
         for record in records:
             yield record
 
     if conn is None:
         async with raw_connection() as connection:
-            return await ingest_records(source, records, conn=connection, bbox=bbox, origin=origin)
+            return await ingest_records(source, records, conn=connection, bbox=bbox)
     ADAPTERS[_ADAPTER] = RegisteredAdapter(read=read, rows=NoFields, grid=NoFields, inputs=no_files)
     try:
         return await ingest_source(conn, _profile(source, bbox), source)

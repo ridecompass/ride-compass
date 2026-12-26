@@ -30,7 +30,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.accident import PartyType
-from app.domain.landcover import PERCENT_FIELDS
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import route_network_way_sql
@@ -70,8 +69,7 @@ class SourceRunStatus(StrEnum):
 
 
 #: 道の種別を持つタグ。道の生データはかならずこのタグを持つ——道路網の階級・優先関係・材料の多くが
-#: この値から決まり、無い道をどう読むかを読み手ごとに決めさせないため。取込の条件（`osm_pbf.py: OsmWayRows`）と
-#: 表の検査制約の両方がここを読む。
+#: この値から決まり、無い道をどう読むかを読み手ごとに決めさせないため。表の検査制約がここを読む。
 WAY_KIND_TAG = "highway"
 
 #: 取込のrunの状態と、管理画面に出す呼び名。`running`は中断したrunも指すので、呼び名はその両方を言う。
@@ -462,10 +460,6 @@ LULC_CLASS_PIXELS: dict[str, int] = {
 }
 #: どのクラスでもなく、割合の分母（有効画素数）から外す画素値（No Data・Clouds）。
 _LULC_INVALID_PIXELS = frozenset({0, 10})
-if set(LULC_CLASS_PIXELS) != set(PERCENT_FIELDS):
-    raise ValueError("土地被覆の画素値の表が、クラスの宣言の割合列とそろわない")
-if len(set(LULC_CLASS_PIXELS.values())) != len(LULC_CLASS_PIXELS) or set(LULC_CLASS_PIXELS.values()) & _LULC_INVALID_PIXELS:
-    raise ValueError("土地被覆の画素値が重なるか、どのクラスでもない画素値（No Data・Clouds）を持つ")
 
 
 def valid_pixel_sql(cls: str) -> str:

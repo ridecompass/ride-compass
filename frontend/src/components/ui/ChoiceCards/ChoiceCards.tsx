@@ -32,8 +32,8 @@ interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "chil
   usage: string;
   /** 選ぶボタンの中身（カードの数字）。 */
   children: ReactNode;
-  /** カードのいちばん下に引く細い帯の色。帯は見た目だけで、同じことを数字でも出しておく。 */
-  bandColor: string;
+  /** カードのいちばん下に引く細い帯の色。帯は見た目だけで、同じことを数字でも出しておく。色が無ければ、帯の高さだけを空ける。 */
+  bandColor: string | undefined;
   /** カードの上の縁の左に載せる印（無ければ載せない）。意味は印の側が読み上げの名前に持つ。 */
   marks?: ReactNode;
 }

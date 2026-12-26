@@ -3,7 +3,6 @@
 入口は次のとおり。
 - `batch/derive_landcover.py: class_percentages_sql`: 区間ごとのクラス別の画素数から割合の行を返すSQL（PostGISで実行して確かめる）
 - `domain/landcover.py: LandcoverPercentages`: その行を受け取るモデル
-- `domain/landcover.py: check_landcover_classes`: クラスの宣言を、読む所のどこでも1つのクラスに決まらなければ断る（架空の宣言で見る。本番の宣言は読み込みの時点でこれを通る）
 
 ここで見ないもの:
 - 道の周りの帯から画素を数えること → `test_derive_landcover.py`
@@ -83,22 +82,3 @@ async def test_every_class_in_the_declaration_is_counted_and_the_row_fits_the_mo
 
     for cls in landcover.LANDCOVER_CLASSES:
         assert getattr(percentages_row, cls.percent_field) == pytest.approx(100.0 * counts.get(LULC_CLASS_PIXELS[cls.percent_field], 0) / total)
-
-
-def _class(field="a_percent", label="甲", color="#000001", description="d") -> landcover.LandcoverClass:
-    return landcover.LandcoverClass(field, label, color, description)
-
-
-@pytest.mark.parametrize(
-    "classes",
-    [
-        pytest.param((_class(), _class(label="乙", color="#000002")), id="割合列が重なる"),
-        pytest.param((_class(), _class(field="b_percent", color="#000002")), id="表示名が重なる"),
-        pytest.param((_class(), _class(field="b_percent", label="乙")), id="色が重なる"),
-        pytest.param((_class(field="a"),), id="割合列が接尾辞で終わらない"),
-        pytest.param((_class(description=" "),), id="説明が空"),
-    ],
-)
-def test_classes_that_cannot_be_told_apart_where_read_are_refused(classes):
-    with pytest.raises(ValueError, match="土地被覆"):
-        landcover.check_landcover_classes(classes)

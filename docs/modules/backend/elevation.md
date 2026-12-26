@@ -159,8 +159,8 @@ DEMが返すのは地表面の標高で、桁や坑道の高さではない—�
 ## タイルの読み方（`infrastructure/dem_elevation.py`）
 
 配信元のパスは`infrastructure/gsi_dem_png.py: gsi_dem_png_path`、製品の順と配信元が公表する最大ズームは
-`domain/gsi_tiles.py`が持ち、地図の陰影も同じものを読む。どの製品を取るかは`source_profile.yaml`が持ち、ズームが配信元の最大と
-違えば取得の前に止まる（`batch/source_adapters/gsi_dem_tile.py: DemGrid`）。
+`domain/gsi_tiles.py`が持ち、地図の陰影も同じものを読む。どの製品を取るかは`source_profile.yaml`が持ち、ズームは配信元の最大に
+する（読み手はそのズームのタイルだけを読む）。宣言を確かめるものは無く、違うズームで取ったタイルは黙って読まれない。
 
 タイルはPNG形式（256×256。画素の色に0.01m単位の標高を符号化し、欠測は決め打ちの色）で、置き場には配信元の本文をそのまま置き、
 引くときに画素を標高へ戻す。画素の読み方は`infrastructure/gsi_dem_png.py: read_gsi_dem_png`が持ち、地図の陰影のタイルの変換と

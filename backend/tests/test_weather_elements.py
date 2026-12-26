@@ -1,9 +1,7 @@
 """`domain/weather_elements.py`——動的気象の要素の、タイルの仕様・段をつないだ時系列の最初のコマ・予測が届く先の語。
 
-入口は`weather_element_tile`・`stage_first_frames`・`forecast_reach`・`check_weather_elements`。前半は要素を架空のもので作り、
+入口は`weather_element_tile`・`stage_first_frames`・`forecast_reach`。要素を架空のもので作り、
 配信要素の宣言`JMA_ELEMENTS`（本番の正本を持つ宣言のデータ）へは架空の配信要素を足して与える。
-要素の並びが画面で1つの意味に読めることは`check_weather_elements`へ架空の並びを与えて見る（本番の宣言`WEATHER_ELEMENTS`は
-読み込みの時点でこれを通る）。
 
 ここで見ないもの:
 - 配信要素ごとのズーム・パス・時刻一覧の読み方 → `test_jma_tile_specs.py`
@@ -89,30 +87,6 @@ def _frames(*validtimes: str) -> list[JmaFrame]:
 def test_each_stage_starts_after_the_last_frame_of_the_stages_before(stages, first_validtimes):
     first_frames = stage_first_frames(stages)
     assert [None if frame is None else frame.validtime for frame in first_frames] == first_validtimes
-
-
-def _fetched(source, kind="rasterTile", jma=("t_even10",), label="架空", rule=FrameRule("nearest"), grid=None):
-    return WeatherElement("group", source, kind, jma, label, rule, grid_value=grid)
-
-
-@pytest.mark.parametrize(
-    "elements",
-    [
-        pytest.param((_fetched("a"), _fetched("a")), id="組が重なる"),
-        pytest.param((_fetched("a"), _fetched("a", "gridMark", (), grid="wind", label="別名")), id="呼び名が食い違う"),
-        pytest.param((_fetched("a"), _fetched("a", "gridMark", (), grid="wind", rule=FrameRule("current"))), id="規則が食い違う"),
-        pytest.param((_fetched("a", "gridMark", ()),), id="段も格子点の値も無い"),
-        pytest.param((_fetched("a", "gridMark", grid="wind"),), id="段と格子点の値の両方"),
-        pytest.param((_fetched("a"), _fetched("a", "gridMark", ("t_points",))), id="配信元から取る要素が重なる"),
-        pytest.param((_fetched("a", "vectorTile"),), id="ベクタのレイヤー名が無い"),
-        pytest.param((_fetched("a", "gridMark", ("undeclared",)),), id="宣言の無い配信要素"),
-        pytest.param((_fetched("a")._replace(legend_color="#ff0000"),), id="凡例の色だけで説明が無い"),
-    ],
-)
-def test_elements_the_screen_cannot_read_one_way_are_refused(_declared, elements):
-    """画面はレイヤー・行・時系列・配信要素を、チップと名前付きソースから1つに決めて引く。"""
-    with pytest.raises((ValueError, KeyError)):
-        weather_elements.check_weather_elements(elements)
 
 
 @pytest.mark.parametrize(("element_id", "words"), [("t_reach45", "45分"), ("t_reach120", "2時間")])

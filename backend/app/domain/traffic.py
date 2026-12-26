@@ -150,27 +150,26 @@ STOP_POI_KINDS: frozenset[str] = frozenset(get_args(_StopPoiKind))
 #   「構造物のせいで止まる・大きく減速する」点で、重みを分ける根拠がまだ無い）
 POI_COUNT_KINDS: dict[str, str] = {kind.name: kind.label for kind in STOP_EVENT_KINDS if kind.group == "stop"}
 
+
+def _count_kind(kind: _StopPoiKind) -> str:
+    # 種別を足して畳み先を書き漏らすと、mypy が戻り値の無い道として落とす。
+    match kind:
+        case "traffic_signals":
+            return "signal"
+        case "crossing":
+            return "crossing"
+        case "stop" | "give_way":
+            return "stop"
+        case "level_crossing" | "railway_crossing":
+            return "level_crossing"
+        case "barrier" | "traffic_calming":
+            return "barrier"
+
+
 #: 取込時の種別 → 数える種別（`POI_COUNT_KINDS`のキー）。畳み方は上の説明のとおり。
 #: 数える側・地図へ出す側とも、この表と信号の読み替えは`count_kind_sql`・`stop_kind_sql`
 #: からだけ読む。
-COUNT_KIND_OF: dict[_StopPoiKind, str] = {
-    "traffic_signals": "signal",
-    "crossing": "crossing",
-    "stop": "stop",
-    "give_way": "stop",
-    "level_crossing": "level_crossing",
-    "railway_crossing": "level_crossing",
-    "barrier": "barrier",
-    "traffic_calming": "barrier",
-}
-
-# 表に無い種別は数えられず、その種別の点は地図に出るのに停止回数へ入らない。
-_UNFOLDED_STOP_KINDS = sorted(STOP_POI_KINDS - COUNT_KIND_OF.keys())
-_UNKNOWN_COUNT_KINDS = sorted(set(COUNT_KIND_OF.values()) - POI_COUNT_KINDS.keys())
-if _UNFOLDED_STOP_KINDS or _UNKNOWN_COUNT_KINDS:
-    raise RuntimeError(
-        f"`COUNT_KIND_OF`の欠け: 畳み先の無い種別 {_UNFOLDED_STOP_KINDS}・"
-        f"`POI_COUNT_KINDS`に無い畳み先 {_UNKNOWN_COUNT_KINDS}")
+COUNT_KIND_OF: dict[_StopPoiKind, str] = {kind: _count_kind(kind) for kind in get_args(_StopPoiKind)}
 
 def stop_parameter_subjects() -> dict[str, tuple[str, ...]]:
     """停止要因の較正値（割合・待ち）のid → 数える種別の名前。管理画面が較正値の名前へ添える。"""

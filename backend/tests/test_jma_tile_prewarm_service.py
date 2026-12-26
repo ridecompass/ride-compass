@@ -18,6 +18,7 @@
 """
 
 import json
+from unittest.mock import create_autospec
 
 from PIL import Image
 
@@ -26,7 +27,6 @@ from app.infrastructure.http_client import UPSTREAM_NOT_FOUND
 from app.infrastructure.jma_tile_client import JmaTileClient
 from app.infrastructure.jma_tile_index import get_index
 from app.services import jma_tile_prewarm_service as prewarm
-from tests.bound_fake import bound
 from tests.tile_images import encode
 
 N1 = "bosai/jmatile/data/nowc/targetTimes_N1.json"
@@ -101,7 +101,7 @@ class Source:
                 return value
         return UPSTREAM_NOT_FOUND
 
-    get = bound(JmaTileClient.get, get)
+    get = create_autospec(JmaTileClient.get, side_effect=get)
 
     def tile_requests(self, element):
         return [p for p in self.requests if f"/surf/{element}/" in p]

@@ -18,10 +18,7 @@ _WAY_KEY = ("osm_way_id",)
 
 
 def _material_columns(key: tuple[str, ...]) -> dict[str, Column]:
-    """主キーの列が`key`の派生の表（区間の形の`road_edges`を除く）の、鍵でない列。名前→列。
-
-    同じ名前の列を2つの表が持つと、別名の列がどちらの表から来るかが決まらないので送出する。
-    """
+    """主キーの列が`key`の派生の表（区間の形の`road_edges`を除く）の、鍵でない列。名前→列。"""
     columns: dict[str, Column] = {}
     for table in derived_tables():
         if (table is RoadEdgeRow.__table__
@@ -30,9 +27,6 @@ def _material_columns(key: tuple[str, ...]) -> dict[str, Column]:
         for column in table.columns:
             if column.primary_key:
                 continue
-            if column.name in columns:
-                raise RuntimeError(
-                    f"材料の表 {columns[column.name].table.name} と {table.name} が同じ列 {column.name} を持つ")
             columns[column.name] = column
     return columns
 

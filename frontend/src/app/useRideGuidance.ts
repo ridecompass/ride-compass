@@ -35,6 +35,7 @@ export function useRideGuidance({
     resting: riding.status === "resting",
     position: riding.map?.position ?? null,
     accuracyM: riding.accuracyM,
+    headingDeg: riding.headingDeg,
     onRestore: (session) => {
       results.replaceWithGenerated([session.route]);
       // 走りの記録も、読み込み直す前の走りを続ける（休んだまま戻すときも）。
