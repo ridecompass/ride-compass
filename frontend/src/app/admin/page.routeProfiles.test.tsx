@@ -51,7 +51,7 @@ async function openWith(profiles: RouteProfile[]) {
 }
 
 describe("AdminPage ひな形", () => {
-  it("足したひな形の名前・略した名前・公開・負荷と道路の設定を直して保存すると、全体を1回で送り、未保存が消える", async () => {
+  it("ひな形を消し、足したひな形の名前・略した名前・公開・負荷と道路の設定を直して保存すると、全体を1回で送る。断られたら理由を出し、直した全体を残して押し直せる", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
@@ -64,10 +64,30 @@ describe("AdminPage ひな形", () => {
         }),
       }),
     );
-    const user = await openWith([NIGHT]);
-    const sent = onSameOrigin("PUT", PATH, ({ body }) => Response.json(body));
+    const user = await openWith([NIGHT, { ...NIGHT, name: "旧" }]);
+    const edited = {
+      profiles: [
+        NIGHT,
+        {
+          name: "雨",
+          short_label: "雨天",
+          description: "",
+          published: true,
+          cost_preference: { ...STANDARD_COST_PREFERENCE, disabled_axes: ["vibration"] },
+          road_avoidance: { "surface.gravel": "avoid" },
+        },
+      ],
+    };
+    const sent = onSameOrigin(
+      "PUT",
+      PATH,
+      inTurn(Response.json({ detail: "プリセットが通りません（夜: 無い軸）" }, { status: 409 }), Response.json(edited)),
+    );
     expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
 
+    await user.click(
+      within(screen.getAllByRole("listitem")[1]).getByRole("button", { name: translate("admin.routeProfiles.remove") }),
+    );
     await user.click(screen.getByRole("button", { name: translate("admin.routeProfiles.add") }));
     const added = within(screen.getAllByRole("listitem")[1]);
     await user.clear(added.getByRole("textbox", { name: translate("admin.routeProfiles.name") }));
@@ -88,51 +108,10 @@ describe("AdminPage ひな形", () => {
     expect(panelState()).toBe("unsaved");
     await user.click(screen.getByRole("button", { name: SAVE }));
 
-    await waitFor(() => expect(panelState()).toBe("saved"));
-    expect(sent.map(({ body }) => body)).toEqual([
-      {
-        profiles: [
-          NIGHT,
-          {
-            name: "雨",
-            short_label: "雨天",
-            description: "",
-            published: true,
-            cost_preference: { ...STANDARD_COST_PREFERENCE, disabled_axes: ["vibration"] },
-            road_avoidance: { "surface.gravel": "avoid" },
-          },
-        ],
-      },
-    ]);
-  });
-
-  it("断られたら理由を出し、直した全体を残して押し直せる。消したひな形は送らない", async () => {
-    const user = await openWith([NIGHT, { ...NIGHT, name: "雨" }]);
-    const sent = onSameOrigin(
-      "PUT",
-      PATH,
-      inTurn(
-        Response.json({ detail: "プリセットが通りません（夜: 無い軸）" }, { status: 409 }),
-        Response.json({ profiles: [{ ...NIGHT, name: "雨" }] }),
-      ),
-    );
-
-    await user.click(
-      within(screen.getAllByRole("listitem")[0]).getByRole("button", { name: translate("admin.routeProfiles.remove") }),
-    );
-    await user.click(screen.getByRole("button", { name: SAVE }));
-
     expect(await screen.findByText("プリセットが通りません（夜: 無い軸）")).toBeInTheDocument();
-    expect(
-      screen
-        .getAllByRole("textbox", { name: translate("admin.routeProfiles.name") })
-        .map((input) => (input as HTMLInputElement).value),
-    ).toEqual(["雨"]);
+    expect(panelState()).toBe("unsaved");
     await user.click(screen.getByRole("button", { name: SAVE }));
     await waitFor(() => expect(panelState()).toBe("saved"));
-    expect(sent.map(({ body }) => body)).toEqual([
-      { profiles: [{ ...NIGHT, name: "雨" }] },
-      { profiles: [{ ...NIGHT, name: "雨" }] },
-    ]);
+    expect(sent.map(({ body }) => body)).toEqual([edited, edited]);
   });
 });

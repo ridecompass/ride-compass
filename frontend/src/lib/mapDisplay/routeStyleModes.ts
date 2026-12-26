@@ -4,7 +4,7 @@
 import palette from "@/types/generated/palette.json";
 import type { LegendEntry } from "./legendFilter";
 import { NO_DATA_LEGEND_BAND } from "./mapColorLegend";
-import { bandCondition, valueBands, type MapPaintDeclaration } from "./valueScale";
+import { bandStep, valueBands, type MapPaintDeclaration } from "./valueScale";
 
 /** レンズ（地図を何で塗るか）の識別子。`UNSELECTED_LENS_ID`（レンズを選んでいない。ルート後はルート線を総合のレンズで塗る）
  * 以外は費用のレンズのid（総合か費用の軸）。ルート前は全道路、ルート後はルート線を同じ識別子で塗る。 */
@@ -36,9 +36,12 @@ export function buildRangeSteppedMode(options: {
   const value: unknown[] = ["to-number", valueExpression];
   const noData: unknown[] = ["==", valueExpression, null];
 
-  const colorExpression: unknown[] = ["case", noData, NO_DATA_LEGEND_BAND.color];
-  bands.forEach((band, i) => colorExpression.push(bandCondition(bands, i, value), band.color));
-  colorExpression.push(NO_DATA_LEGEND_BAND.color);
+  const colorExpression: unknown[] = [
+    "case",
+    noData,
+    NO_DATA_LEGEND_BAND.color,
+    bandStep(bands, value, (band) => band.color),
+  ];
 
   const legendEntries: LegendEntry[] = [
     ...bands.map(({ key, label: bandLabel, color }) => ({ key, label: bandLabel, color })),

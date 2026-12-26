@@ -3,7 +3,8 @@
  * `features/ride/rideRemaining.ts`——ルートの残りと到着予想。到着予想は、ルートの計画の残り時間（区間の到達予想と
  * 所要時間を、ルートの上の距離で読んだもの）を最後に位置を受けた時刻へ足し、走った実績では補正しない。
  *
- * ここで見ないもの: 走行モードが受けた位置の時刻とルートの上の距離が渡り、走りの帯に出ること → `app/page.ride.test.tsx`
+ * ここで見ないもの: 走行モードが受けた位置の時刻とルートの上の距離が渡り、走りの帯に出ること → `app/page.ride.test.tsx`。
+ * 位置をまだ受けていない（休んでいる）間は到着予想を出さないこと → `app/page.rideControl.test.tsx`
  */
 import { describe, expect, it } from "vitest";
 
@@ -51,17 +52,9 @@ describe("rideRemaining: ルートの残りと到着予想", () => {
     },
   );
 
-  it.each([
-    {
-      case: "区間の到達予想が欠けている",
-      route: { ...ROUTE, segments: [ROUTE.segments[0], { ...ROUTE.segments[1], estimated_arrival_time: null }] },
-    },
-  ])("$case ルートは、残りは出し到着予想は出さない", ({ route }) => {
+  it("区間の到達予想が欠けているルートは、残りは出し到着予想は出さない", () => {
+    const route = { ...ROUTE, segments: [ROUTE.segments[0], { ...ROUTE.segments[1], estimated_arrival_time: null }] };
     expect(rideRemaining(route, 1, FIXED_AT)).toEqual({ remainingKm: 4, arrivalAt: null });
-  });
-
-  it("位置をまだ受けていなければ、到着予想は出さない", () => {
-    expect(rideRemaining(ROUTE, 1, null)?.arrivalAt).toBeNull();
   });
 });
 

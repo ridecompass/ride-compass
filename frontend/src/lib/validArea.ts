@@ -15,7 +15,7 @@ function ringContains(ring: Ring, { latitude, longitude }: Coordinates): boolean
 }
 
 /** 範囲（GeoJSON の MultiPolygon）が地点を含むか。面の外周の中で、どの穴にも入らない地点を含むとする。 */
-export function areaContains(area: ValidArea, point: Coordinates): boolean {
+function areaContains(area: ValidArea, point: Coordinates): boolean {
   return area.coordinates.some(
     ([outer, ...holes]) => ringContains(outer, point) && !holes.some((hole) => ringContains(hole, point)),
   );
