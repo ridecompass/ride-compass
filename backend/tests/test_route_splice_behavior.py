@@ -73,8 +73,8 @@ async def test_a_spliced_route_the_road_network_cannot_trace_is_refused(
         road_network_root, caplog, origin, destination, edges):
     """断った理由は常時のログに残すが、ノード・区間のOSMのidは詳しい記録（DEBUG）にだけ載せる（公開の地図で場所をそのまま引けるため）。"""
     generator = await generator_for(road_network_root, grid_network())
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
+    (candidate, *_) = (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=1, start_time=DEPARTURE)).candidates
 
     with caplog.at_level(logging.DEBUG):
         assert (await generator.generate_spliced_route(
@@ -99,8 +99,8 @@ async def test_a_spliced_route_through_a_road_the_search_excludes_is_refused(roa
 async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped(road_network_root):
     """終点を寄せられない目的地で照合を飛ばすと、目的地へ着かない経路がそのまま評価されて候補に並ぶ。"""
     generator = await generator_for(road_network_root, grid_network())
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
+    (candidate, *_) = (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=1, start_time=DEPARTURE)).candidates
     corner = at(NORTH_EAST)
     # 寄せてよい距離より北の、道の無い地点。
     nowhere = Coordinates(latitude=corner.latitude + 2 * TUNING["search.max_snap_correction_km"] / KM_PER_DEGREE_LATITUDE, longitude=corner.longitude)

@@ -173,7 +173,6 @@ export default function RouteOutcome({ results, generation, splice }: RouteOutco
                     <CandidateCardFigures
                       route={route}
                       sort={group === "generated" && results.generated.length > 1 ? sort : null}
-                      perKm={results.ordersPerKm}
                     />
                   </span>
                 </ChoiceCard>

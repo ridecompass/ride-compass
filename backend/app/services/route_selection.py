@@ -72,6 +72,8 @@ class SelectedRoutes:
 
     traced: list[TracedLoop]
     summary: str
+    # 所要時間が最短の経路（基準線）。長さの指定が無く、終点が出発地と違うときだけ求め、道が無ければNone。
+    fastest: TracedLoop | None = None
 
 
 @dataclass(frozen=True)
@@ -116,15 +118,15 @@ class _Selector:
     """1回の生成の、道の選び。"""
 
     def __init__(
-        self, context: RoadGraphContext, fixed: FixedLegs, band: LengthBand | None, distance_km: float | None, max_routes: int,
+        self, context: RoadGraphContext, fixed: FixedLegs, band: LengthBand | None, max_routes: int,
     ):
-        self.context, self.fixed, self.band, self.distance_km, self.max_routes = context, fixed, band, distance_km, max_routes
+        self.context, self.fixed, self.band, self.max_routes = context, fixed, band, max_routes
         self.tally = _Tally()
         started = start_timer()
         first = len(fixed.segments)
         context.legs[first:] = (
-            [leg_between(context, first, fixed.last_node, fixed.end_node, fixed.length_m)] if distance_km is None
-            else legs_of_length(context, first, fixed.last_node, fixed.end_point, fixed.length_m, distance_km))
+            [leg_between(context, first, fixed.last_node, fixed.end_node, fixed.length_m)] if band is None
+            else legs_of_length(context, first, fixed.last_node, fixed.end_point, fixed.length_m, band.target_km))
         self._out, self._in = first, len(context.legs) - 1
         graph, statics = context.lazy_graph, context.statics
         self._node_count = graph.node_count
@@ -229,25 +231,23 @@ class _Selector:
 
     # --- 組む ---
 
-    def relay_points(self) -> np.ndarray:
+    def relay_points(self, band: LengthBand) -> np.ndarray:
         """途中の点（Nodeの番号）。最初は最後に置いた点で、終点が違えば次が終点。"""
-        assert self.band is not None and self.distance_km is not None
         graph, context, before, after = self.context.lazy_graph, self.context, self.before, self.after
         nodes = np.flatnonzero(self._candidates)
-        nodes = nodes[self.fixed.length_m + before.node_length_m[nodes] + after.node_length_m[nodes] <= self.band.upper_m]
+        nodes = nodes[self.fixed.length_m + before.node_length_m[nodes] + after.node_length_m[nodes] <= band.upper_m]
         nodes = well_travelled_nodes(before, after, graph.edge_from, graph.edge_to, context.node_lat, context.node_lon, nodes)
         nodes = nodes[order_by_cost_per_km(
             nodes, before.node_cost[nodes] + after.node_cost[nodes], before.node_length_m[nodes] + after.node_length_m[nodes])]
         spaced = spaced_in_order(
-            context.node_lat[nodes], context.node_lon[nodes], relay_separation_km(self.distance_km, context.tuning))
+            context.node_lat[nodes], context.node_lon[nodes], relay_separation_km(band.target_km, context.tuning))
         return np.concatenate([list(dict.fromkeys([self.fixed.last_node, self.fixed.end_node])), nodes[spaced]]).astype(np.int64)
 
-    def links(self, points: np.ndarray, rules: RouteRules) -> PointLinks | None:
-        """途中の点`points`を結ぶ道と、点から周りの区間までの費用。長さの幅に収まる道が無ければNone。"""
-        assert self.band is not None and self.distance_km is not None
+    def links(self, points: np.ndarray, rules: RouteRules, band: LengthBand) -> PointLinks | None:
+        """途中の点`points`を結ぶ道と、点から周りの区間までの費用。長さの幅`band`に収まる道が無ければNone。"""
         context, graph, fixed, length_m, csr = self.context, self.context.lazy_graph, self.fixed, self._length_m, self.context.statics.csr
         outbound, inbound = self._costs[self._out], self._costs[self._in]
-        room_m = self.band.upper_m - fixed.length_m
+        room_m = band.upper_m - fixed.length_m
         usable = self._through[graph.edge_from] & self._through[graph.edge_to] & np.isfinite(outbound) & np.isfinite(inbound)
         # 向きを逆に見れば、点から出る区間の一覧が、点へ着く区間の一覧になる。
         away_m = shortest_lengths_to((csr.indptr, np.arange(len(length_m))), graph.edge_to, length_m, usable, fixed.last_node, room_m)
@@ -261,16 +261,15 @@ class _Selector:
             self._table, self._slim, points, csr, graph.edge_from, length_m, outbound, inbound,
             plane_m(context.node_lat, context.node_lon, context.origin),
             (to_coordinate_units(context.node_lon), to_coordinate_units(context.node_lat)),
-            max(_LINK_MAX_M, self.distance_km * 1000 * _LINK_MAX_RATIO),
+            max(_LINK_MAX_M, band.target_m * _LINK_MAX_RATIO),
             reach_m * float(np.median(outbound[usable] / np.maximum(length_m[usable], 1.0))))
 
-    def loops(self, rules: RouteRules) -> _Paths:
-        """途中の点を短い道でつないだ、目標の長さの道を、1mあたりの費用の軽い順に出す。"""
-        assert self.band is not None
+    def loops(self, rules: RouteRules, band: LengthBand) -> _Paths:
+        """途中の点を短い道でつないだ、帯`band`の長さの道を、1mあたりの費用の軽い順に出す。"""
         context, graph, fixed, tally = self.context, self.context.lazy_graph, self.fixed, self.tally
         started = start_timer()
-        points = self.relay_points()
-        links = self.links(points, rules)
+        points = self.relay_points(band)
+        links = self.links(points, rules, band)
         if links is None or not len(links.start_point):
             return
         tally.add("relays", len(points))
@@ -284,7 +283,7 @@ class _Selector:
         start_cost[self._entries.states] = self._entries.cost + self._fixed_cost
         queue = LoopQueue(
             links, self._slim, (self._costs[self._out], self._costs[self._in]), self._length_m, start_cost, int(np.argmax(points == fixed.end_node)),
-            cells, self.band, fixed.length_m, rules, self.max_routes, graph.edge_from, graph.edge_to, new_ground=fixed.closes)
+            cells, band, fixed.length_m, rules, self.max_routes, graph.edge_from, graph.edge_to, new_ground=fixed.closes)
         add_elapsed_ms(tally.steps_ms, "loops", started)
         while (candidate := queue.next()) is not None:
             path = self.chosen_path(candidate.edges, candidate.joint_edge)
@@ -378,8 +377,8 @@ class _Selector:
 
     def select(self) -> list[_Path]:
         lightest = None
-        if self.distance_km is not None:
-            base_m, cost_limit = self.distance_km * 1000, math.inf
+        if self.band is not None:
+            base_m, cost_limit = self.band.target_m, math.inf
         else:
             lightest = self.lightest()
             if lightest is None:
@@ -393,7 +392,7 @@ class _Selector:
             if taken.full:
                 return taken.paths
         self.grow(cost_limit)
-        self._run_queue(taken, self.one_relay(cost_limit, rules) if self.band is None else self.loops(rules))
+        self._run_queue(taken, self.one_relay(cost_limit, rules) if self.band is None else self.loops(rules, self.band))
         return taken.paths
 
     def _run_queue(self, taken: "_Taken", source: _Paths) -> None:
@@ -497,19 +496,18 @@ class _Taken:
         return True, None
 
 
-def select_routes(
-    context: RoadGraphContext, fixed: FixedLegs, distance_km: float | None, band: LengthBand | None, max_routes: int,
-) -> SelectedRoutes:
-    """最後に置いた点から終点までの道を選んだ経路を、`max_routes`本まで。`distance_km`・`band`は全長の目標と、収める幅（指定が無ければ
-    どちらもNone）。長さの指定が無ければ、1本目は一番軽い道。"""
-    selector = _Selector(context, fixed, band, distance_km, max_routes)
+def select_routes(context: RoadGraphContext, fixed: FixedLegs, band: LengthBand | None, max_routes: int) -> SelectedRoutes:
+    """最後に置いた点から終点までの道を選んだ経路を、`max_routes`本まで。`band`は全長を収める帯（長さの指定が無ければNone）。
+    長さの指定が無ければ、1本目は一番軽い道で、終点が出発地と違えば所要時間が最短の経路（`_fastest_route`）も求める。"""
+    selector = _Selector(context, fixed, band, max_routes)
     traced = [selector.traced(path) for path in selector.select()]
-    return SelectedRoutes(traced, f"selected={len(traced)} {selector.tally.note()}")
+    fastest = _fastest_route(context, fixed) if traced and band is None and not fixed.closes else None
+    return SelectedRoutes(traced, f"selected={len(traced)} {selector.tally.note()}", fastest)
 
 
-def fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> TracedLoop | None:
+def _fastest_route(context: RoadGraphContext, fixed: FixedLegs) -> TracedLoop | None:
     """所要時間が最短の経路（好みの重みを使わない基準線）。置いた点どうしの区間も、所要時間で結び直す。0次フィルタと曲がる所の罰は、
-    好みではなく通行の可否なので使う。道が無ければNone。長さの指定が無い`select_routes`の後に呼ぶ（そのレグを読む）。"""
+    好みではなく通行の可否なので使う。道が無ければNone。`_Selector`が置いた、長さの指定が無いレグを読む。"""
     path: list[int] = []
     leg_of_edge: list[int] = []
     waypoint_offsets: list[int] = []

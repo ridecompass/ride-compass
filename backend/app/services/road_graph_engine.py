@@ -83,7 +83,7 @@ from app.services.road_graph_context import (
     snap_point,
     shape_of_path,
 )
-from app.services.route_selection import SelectedRoutes, fastest_route, select_routes
+from app.services.route_selection import SelectedRoutes, select_routes
 
 
 # Road Graphを取得するbboxは、起点と置いた点の外接矩形に、自由に選ぶ部分の半径とこのマージンを足したもの。
@@ -389,15 +389,10 @@ class RoadGraphEngine:
         )
 
     async def select_routes(
-        self, context: RoadGraphContext, fixed: FixedLegs, distance_km: float | None, distance_tolerance_km: float, max_routes: int,
+        self, context: RoadGraphContext, fixed: FixedLegs, band: LengthBand | None, max_routes: int,
     ) -> SelectedRoutes:
-        """前段の先の道を選んだ経路（`route_selection.py: select_routes`）。`distance_km`は全長の目標（指定が無ければNone）。"""
-        band = None if distance_km is None else LengthBand.from_km(distance_km, distance_tolerance_km)
-        return await run_step(select_routes, context, fixed, distance_km, band, max_routes)
-
-    async def fastest_route(self, context: RoadGraphContext, fixed: FixedLegs) -> TracedLoop | None:
-        """所要時間が最短の経路（`route_selection.py: fastest_route`）。"""
-        return await run_step(fastest_route, context, fixed)
+        """前段の先の道を選んだ経路（`route_selection.py: select_routes`）。`band`は全長の帯（長さの指定が無ければNone）。"""
+        return await run_step(select_routes, context, fixed, band, max_routes)
 
     def build_traced_from_edge_ids(
         self, context: RoadGraphContext, edge_ids: tuple[str, *tuple[str, ...]], waypoints: list[Coordinates],

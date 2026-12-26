@@ -65,13 +65,14 @@ describe("生成の結果", () => {
     expect(result.current.selectedRouteSegment).toBeNull();
   });
 
-  it("おすすめの順は、距離の目標がある結果だけ1kmあたりで比べる", () => {
+  it("おすすめの順が1kmあたりかは、応答の並びの値に従う", () => {
     const rendered = renderResults();
+    const ordered = (per_km: boolean) => makeRouteCandidate({ id: "r1", order: { per_km, seconds: 240 } });
 
-    act(() => rendered.result.current.replaceWithGenerated([FIRST], 31));
+    act(() => rendered.result.current.replaceWithGenerated([ordered(true)], 31));
     expect(rendered.result.current.ordersPerKm).toBe(true);
 
-    act(() => rendered.result.current.replaceWithGenerated([FIRST]));
+    act(() => rendered.result.current.replaceWithGenerated([ordered(false)]));
     expect(rendered.result.current.ordersPerKm).toBe(false);
   });
 

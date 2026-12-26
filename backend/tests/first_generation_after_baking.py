@@ -16,6 +16,8 @@ from numba.core.registry import CPUDispatcher
 
 from app.domain import search_kernels
 from app.domain.msm import MsmBlock, MsmGrid
+from app.domain.route_request import FixedPoints
+from app.domain.route_search import LengthBand
 from app.domain.tuning import TUNING_VALUES
 from app.infrastructure import road_network_store
 from tests.standard_definitions import place_standard_definitions
@@ -48,10 +50,10 @@ async def generate(root: Path) -> set[tuple[str, tuple]]:
     ))
     generator = await generator_for(root, network, wind)
     departure = datetime(2026, 9, 22, 8, tzinfo=timezone(timedelta(hours=9)))
-    assert (await generator.generate_loops(
-        at(CENTER), 4.0, 1.5, points=NO_POINTS, max_routes=3, start_time=departure)).candidates
-    assert (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=departure)).candidates
+    assert (await generator.generate(
+        at(CENTER), NO_POINTS, LengthBand(4000, 1500), max_routes=3, start_time=departure)).candidates
+    assert (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=3, start_time=departure)).candidates
     return loaded_signatures() - baked
 
 

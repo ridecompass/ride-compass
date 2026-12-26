@@ -119,8 +119,8 @@ def test_routes_of_a_set_distance_are_ordered_by_the_cost_per_km_and_the_others_
     あると候補の距離が目標の幅の中でばらつくので、総量で並べると短い候補が先頭に寄る。指定が無ければ費用の総量で並べる。"""
     long_loop, short_loop = draft(20.0, 3600.0, 4000.0), draft(5.0, 900.0, 1100.0)
 
-    assert sorted([short_loop, long_loop], key=lambda c: candidate_order(c, per_km=True)) == [long_loop, short_loop]
-    assert sorted([long_loop, short_loop], key=lambda c: candidate_order(c, per_km=False)) == [short_loop, long_loop]
+    assert sorted([short_loop, long_loop], key=lambda c: candidate_order(c, per_km=True).seconds) == [long_loop, short_loop]
+    assert sorted([long_loop, short_loop], key=lambda c: candidate_order(c, per_km=False).seconds) == [short_loop, long_loop]
 
 
 def test_loops_count_the_time_as_well_as_the_penalty():
@@ -128,7 +128,7 @@ def test_loops_count_the_time_as_well_as_the_penalty():
     遅い周回（10km・所要時間3000秒・代償100秒）は代償が少ないが、速い周回（10km・1800秒・代償300秒）より費用が多い。"""
     slow, quick = draft(10.0, 3000.0, 3100.0), draft(10.0, 1800.0, 2100.0)
 
-    assert sorted([slow, quick], key=lambda c: candidate_order(c, per_km=True)) == [quick, slow]
+    assert sorted([slow, quick], key=lambda c: candidate_order(c, per_km=True).seconds) == [quick, slow]
 
 
 # --------------------------------------------------------------------------------------
