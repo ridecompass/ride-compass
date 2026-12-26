@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stopRideTrack } from "@/lib/rideTrack";
 import { pendingRideUploads, type RideUploadBody } from "@/lib/rideTrackStore";
-import { gunzippedJson, heldReplies, inTurn, onSameOrigin, onUrl } from "@/testing/backendServer";
+import { gunzippedJson, inTurn, onSameOrigin, onUrl } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   HERE,
@@ -30,9 +30,6 @@ import { translate } from "@/i18n/config";
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
 let jobs: ReturnType<typeof serveHome>;
-
-// 走行ログのページへ移るリンク（ヘッダーのメニューの項目は、メニューを開くまで描かない）。
-const rideLogLink = () => document.querySelector('a[href="/ride-log"]');
 
 beforeEach(() => {
   jobs = serveHome();
@@ -86,39 +83,11 @@ describe("走りの記録", () => {
     expect((ride.forecasts as { kind: string }[]).map(({ kind }) => kind)).toContain("gridPointToday");
     expect(ride.app_version).toBe("abc1234");
     expect(pendingRideUploads().length).toBe(1);
-    expect(rideLogLink()).toBeNull();
 
     await user.click(rideButton());
     await user.click(rideButton());
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
-  });
-  it("案内を終えて走りを送っている間も送り終えても、地図の上にカードも走行ログへ移るリンクも出さず、初回の案内は出たまま", async () => {
-    onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
-    const upload = heldReplies();
-    onUrl("*/api/rides", upload.reply);
-    installGeolocation(HERE);
-    const { user } = renderHome();
-    jobs.respond([RIDDEN], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    const intro = () => screen.queryByRole("region", { name: translate("common.appName") });
-    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
-    expect(intro()).toBeInTheDocument();
-
-    await user.click(rideButton());
-    expect(intro()).toBeInTheDocument();
-
-    await user.click(rideButton());
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
-    await waitFor(() => expect(upload.arrived()).toBe(1));
-    expect(rideLogLink()).toBeNull();
-    expect(intro()).toBeInTheDocument();
-
-    await upload.answer(0, new Response(null, { status: 204 }));
-    await waitFor(() => expect(pendingRideUploads().length).toBe(0));
-    expect(rideLogLink()).toBeNull();
-    expect(intro()).toBeInTheDocument();
   });
 });

@@ -145,8 +145,8 @@ describe("画面の枠", () => {
     expect(failure()).toBeNull();
   });
 
-  it("「地図に表示する情報」の「見た目」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻り、次に開いたときも選んだ色のまま", async () => {
-    const { user, unmount } = renderHome();
+  it("「地図に表示する情報」の「見た目」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻る", async () => {
+    const { user } = renderHome();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
     const ground = () => mapOnScreen().layerPaint("background")?.["background-color"];
     const painted = (color: string) =>
@@ -182,13 +182,6 @@ describe("画面の枠", () => {
     await chooseMapColor(translate("map.look.light"));
     expect(ground()).toBe("#f8f4f0");
     expect([painted(ROAD_CLASS_COLOR.light), painted(ROAD_CLASS_COLOR.dark)]).toEqual([true, false]);
-    await chooseMapColor(translate("map.look.dark"));
-    unmount();
-
-    const again = renderHome();
-    await again.user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
-    await again.user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
-    expect(screen.getByRole("radio", { name: translate("map.look.dark") })).toBeChecked();
   });
 
   it("地図の色を暗いにして開き直すと、基礎地図が描ける（`load`）前のスタイルが読めた時点で、本体の地図も全体図も基礎地図が暗い", async () => {

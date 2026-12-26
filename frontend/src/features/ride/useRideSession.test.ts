@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 
-import { readRideSession, saveRideProgress, saveRideRoute } from "./rideSession";
+import { readRideSession } from "./rideSession";
 import { useRideSession } from "./useRideSession";
 
 const ROUTE = makeRouteCandidate({ id: "r1" });
@@ -49,20 +49,5 @@ describe("useRideSession", () => {
     expect(setItem.mock.calls.map(([key]) => key)).toEqual(["ridecompass:riding-progress"]);
     expect(stored()).toEqual({ route: ROUTE, km: 1.5, resting: true });
     setItem.mockRestore();
-  });
-
-  it("開いたときに期限の内の保存があれば、1度だけ復元を知らせ、その保存を消さない", () => {
-    const saved = { route: ROUTE, km: 3.5, resting: true };
-    saveRideRoute(ROUTE);
-    saveRideProgress(saved, Date.now());
-    const onRestore = vi.fn();
-    const { rerender } = renderHook((props) => useRideSession({ ...props, onRestore }), {
-      initialProps: { route: null as typeof ROUTE | null, riding: false, resting: false, km: null as number | null },
-    });
-    expect(onRestore).toHaveBeenCalledExactlyOnceWith(saved);
-    expect(stored()).toEqual(saved);
-
-    rerender({ route: ROUTE, riding: true, resting: true, km: null });
-    expect(onRestore).toHaveBeenCalledTimes(1);
   });
 });

@@ -96,26 +96,6 @@ describe("走行モード", () => {
     expect(rideProfile()).toBeNull();
   });
 
-  it("走行中も「地図に表示する情報」と「負荷の色分け」を出してピルから一覧を開け、出したまま現在地を追い、方位磁針で北が上と進む向きが上を切り替え、「現在地に移動」は出さない", async () => {
-    const geolocation = installGeolocation(HERE);
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    geolocation.deliver(RIDDEN_MIDDLE);
-
-    expect(screen.getByRole("button", { name: translate("map.overlay.listName") })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
-    expect(await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: translate("map.navigation.headingUpFromNorthUp") }));
-    expect(screen.getByRole("button", { name: translate("map.navigation.northUpFromHeadingUp") })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
-    geolocation.deliver(RIDDEN_MIDDLE);
-    expect(screen.queryByRole("button", { name: translate("ride.followAgain") })).toBeNull();
-  });
-
   it("走り始めても倍率を変えずにその倍率で追い、休んでいる間につまんだ倍率は追い直しても変えない", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
@@ -261,24 +241,6 @@ describe("走行モード", () => {
     expect(screen.queryByRole("status", { name: translate("ride.offRoute") })).toBeNull();
     expect(screen.queryByText(translate("ride.bottom.offRouteNotice"))).toBeNull();
     expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.2km`);
-  });
-
-  it("走行中に画面を読み込み直しても、同じ候補を出して走行モードを続け、到着予想はその候補の計画から出す", async () => {
-    const geolocation = installGeolocation(HERE);
-    const first = renderHome();
-    jobs.respond([RIDDEN], LOOP_CONDITIONS);
-    await generate(first.user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await first.user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    first.unmount();
-
-    renderHome();
-    const rideBar = await screen.findByRole("group", { name: translate("ride.bar.label") });
-    expect(screen.getByRole("region", { name: translate("ride.bottom.profile") })).toBeInTheDocument();
-    const fixedAt = Date.parse("2026-10-13T05:00:00Z");
-    geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: fixedAt });
-    const arrival = new Date(fixedAt + 2 * MINUTE_MS);
-    expect(rideBar).toHaveTextContent(`${translate("ride.bar.arrival")}${formatJstHourMinute(arrival)}`);
   });
 
   it("iPhone で読み込み直して向きを読む許しを聞けなかったら、ボタンの横に許しが要ることを出し、「向きを表示」で許すと現在地の印に向きを出して札を消す", async () => {

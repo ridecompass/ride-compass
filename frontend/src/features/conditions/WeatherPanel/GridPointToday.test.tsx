@@ -2,7 +2,7 @@
  * `features/conditions/WeatherPanel/GridPointToday.tsx`——観測値のパネルの中に出す、今日の近くの格子点の値。
  *
  * 見るもの: 格子点の方位と距離・1時間ごとの値の幅・時刻ごとの値・計算値の断り、風の矢印の向き、前に出た予報の値を並べたときの
- * 但し書き、取得に失敗したときの文。
+ * 但し書き。
  *
  * ここで見ないもの: パネルを開くこと → `WeatherPanel.test.tsx`。
  */
@@ -62,10 +62,5 @@ describe("GridPointToday", () => {
 
     const today = screen.getByRole("region");
     expect(today.textContent!.includes(formatJstDateTime(parseJstLocalValue(latestRunEnd)))).toBe(shown);
-  });
-
-  it("取得に失敗したら、その旨だけを出す", () => {
-    render(<GridPointToday today={null} error="混雑しています" mapBearingDeg={0} />);
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 });

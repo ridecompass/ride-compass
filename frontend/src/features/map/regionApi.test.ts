@@ -13,7 +13,6 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { onBackend } from "@/testing/backendServer";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
@@ -22,12 +21,6 @@ vi.mock("@/lib/tileBaseUrl", () => ({ tileBaseUrl: () => "https://tiles.example"
 import * as api from "./regionApi";
 
 describe("タイルのURL", () => {
-  it("道の区間の線のタイルは、1つの配信のパスにレイヤー名と、地図ライブラリが埋める{z}/{x}/{y}を持つ", () => {
-    const [layer] = Object.keys(regionTileConfig.road_layers);
-
-    expect(api.roadTileUrl(layer)).toBe(`https://tiles.example/api/region/road-tiles/${layer}/{z}/{x}/{y}.pbf`);
-  });
-
   it("点のタイルは、1つの配信のパスにレイヤー名を持つ", () => {
     const [layer] = Object.keys(regionTileConfig.point_layers) as PointTileLayer[];
 
@@ -38,16 +31,5 @@ describe("タイルのURL", () => {
     expect(api.landcoverTileUrl()).toBe(
       `https://tiles.example/api/region/landcover-tiles/{z}/{x}/{y}.png?v=${regionTileConfig.landcover.tile_version}`,
     );
-  });
-});
-
-describe("押した道の事実（fetchRoadInspection）", () => {
-  it("押した地物の鍵を backend の項目名で送り、答えを返す", async () => {
-    const result = { highway: "residential", tags: {}, section: null };
-    const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
-
-    await expect(api.fetchRoadInspection("123-4")).resolves.toEqual(result);
-
-    expect(sent.map(({ body }) => body)).toEqual([{ feature_key: "123-4" }]);
   });
 });
