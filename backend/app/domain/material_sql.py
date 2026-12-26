@@ -21,7 +21,7 @@
 import re
 from collections.abc import Iterable
 
-from app.domain.traffic import normalized_text_sql, poi_count_column
+from app.domain.traffic import normalized_text_sql, poi_count_column, sql_literal
 
 
 #: 式の中の別名の参照（`別名.`）。
@@ -58,8 +58,8 @@ TRACKTYPE_NORMALIZED_SQL = normalized_tag_sql("tracktype")
 
 
 def sql_literals(values: Iterable[str]) -> str:
-    """文字列の並びを、`IN (...)`・`ARRAY[...]`へ並べるSQLの文字列リテラルの列にする（引用符はエスケープする）。"""
-    return ", ".join("'" + value.replace("'", "''") + "'" for value in values)
+    """文字列の並びを、`IN (...)`・`ARRAY[...]`へ並べるSQLの文字列リテラルの列にする。"""
+    return ", ".join(map(sql_literal, values))
 
 
 def like_escaped_sql(text_expr: str) -> str:

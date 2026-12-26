@@ -363,8 +363,8 @@ def normalized_text_sql(value: str) -> str:
 def route_network_way_sql(tags: str) -> str:
     """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。`tags`は`highway`を
     持つ道の行のタグに限る（`infrastructure/source_models.py: source_features_way_has_kind`が保証する）——持たない行ではNULLになる。"""
-    return (f"({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_ROAD_HIGHWAYS)))})"
-            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{_quote(key)}, {_quote("no")})')} = 'no'" for key in NOT_ROAD_TAGS))
+    return (f"({tags}->>'highway') NOT IN ({', '.join(map(sql_literal, sorted(NOT_ROAD_HIGHWAYS)))})"
+            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{sql_literal(key)}, {sql_literal("no")})')} = 'no'" for key in NOT_ROAD_TAGS))
 
 
 # OSMのoneway値のうち「逆方向への通行不可」を意味するもの。
@@ -471,22 +471,23 @@ DIRECTIONS: frozenset[str] = frozenset(
     direction for _key, _value, direction, _priority in DIRECTION_RULES) | {DIRECTION_BOTH}
 
 
-def _quote(value: str) -> str:
+def sql_literal(value: str) -> str:
+    """文字列をSQLの文字列リテラルにする（引用符はエスケープする）。"""
     return "'" + value.replace("'", "''") + "'"
 
 
 def one_way_sql(direction: str) -> str:
     """通行方向の式`direction`の道が、片方向にだけ通れるかのSQL式。"""
-    return f"{direction} <> {_quote(DIRECTION_BOTH)}"
+    return f"{direction} <> {sql_literal(DIRECTION_BOTH)}"
 
 
 def physical_direction_sql(tagged: str, highway: str, junction: str, divided: str) -> str:
     """物理の造りで決まる通行方向のSQL式。片向きにしか走れない造りの道（上下線の片側`divided`・`*_link`・環状交差点）は
     タグの通行方向`tagged`（`DIRECTION_RULES`）、ほかは両方向。`junction`はタグ`junction`の値。標識の一方通行は法規で、ここでは読まない。"""
-    junctions = ", ".join(map(_quote, sorted(_ONEWAY_JUNCTION_VALUES)))
+    junctions = ", ".join(map(sql_literal, sorted(_ONEWAY_JUNCTION_VALUES)))
     return (f"(CASE WHEN {divided} OR {highway} LIKE '%\\_link'"
             f" OR {normalized_text_sql(f"coalesce({junction}, '')")} IN ({junctions}) THEN {tagged}"
-            f" ELSE {_quote(DIRECTION_BOTH)} END)")
+            f" ELSE {sql_literal(DIRECTION_BOTH)} END)")
 
 
 _TRAVEL_ALLOWED: dict[str, tuple[bool, bool]] = {
@@ -511,15 +512,15 @@ def stop_kind_sql(alias: str, signal_place: str) -> str:
     地図へ出す種別も数える種別もこの式から導く——別々に書くと、見えている点の数と
     評価の停止回数が合わなくなる。
     """
-    read = ", ".join(_quote(kind) for kind in _SIGNAL_READ_KINDS)
+    read = ", ".join(sql_literal(kind) for kind in _SIGNAL_READ_KINDS)
     return (f"(CASE WHEN {signal_place} IS NOT NULL AND {alias}.kind IN ({read})"
-            f" THEN {_quote(SIGNAL_KIND)} ELSE {alias}.kind END)")
+            f" THEN {sql_literal(SIGNAL_KIND)} ELSE {alias}.kind END)")
 
 
 def kind_map_sql[K: str](kind_sql: str, mapping: Mapping[K, str], *, otherwise: str = "NULL") -> str:
     """種別の式`kind_sql`を表`mapping`で読み替えるSQL式。表に無い種別は`otherwise`。"""
     whens = " ".join(
-        f"WHEN {_quote(kind)} THEN {_quote(mapped)}" for kind, mapped in sorted(mapping.items()))
+        f"WHEN {sql_literal(kind)} THEN {sql_literal(mapped)}" for kind, mapped in sorted(mapping.items()))
     return f"(CASE {kind_sql} {whens} ELSE {otherwise} END)"
 
 
@@ -537,7 +538,7 @@ def count_kind_sql(alias: str, signal_place: str) -> str:
 
 def _values_clause(rules: tuple[tuple[str, str, str, int], ...]) -> str:
     return ", ".join(
-        f"({_quote(key)}, {_quote(value)}, {_quote(result)}, {priority})"
+        f"({sql_literal(key)}, {sql_literal(value)}, {sql_literal(result)}, {priority})"
         for key, value, result, priority in rules)
 
 
@@ -563,8 +564,8 @@ def vending_kind_sql(tags: str) -> str:
 
     `vending`が無い・空なら`vending_unknown`。
     """
-    vending = ", ".join(_quote(v) for v in sorted(_SUPPLY_VENDING_VALUES))
-    return f"""(CASE WHEN {normalized_text_sql(f'{tags}->>{_quote(_VENDING_MACHINE[0])}')} = {_quote(_VENDING_MACHINE[1])} THEN (
+    vending = ", ".join(sql_literal(v) for v in sorted(_SUPPLY_VENDING_VALUES))
+    return f"""(CASE WHEN {normalized_text_sql(f'{tags}->>{sql_literal(_VENDING_MACHINE[0])}')} = {sql_literal(_VENDING_MACHINE[1])} THEN (
         SELECT CASE WHEN coalesce(array_length(q.vals, 1), 0) = 0 THEN 'vending_unknown'
                     WHEN q.vals && ARRAY[{vending}] THEN 'vending_drinks' END
         FROM (SELECT array_remove(array_agg(nullif({normalized_text_sql('t')}, '')), NULL) AS vals
@@ -573,4 +574,4 @@ def vending_kind_sql(tags: str) -> str:
 
 def direction_or_default_sql(direction: str) -> str:
     """規則で決めた通行方向の式`direction`（どれにも当たらなければ NULL）を、当たらない道を両方向にして返すSQL式。"""
-    return f"coalesce({direction}, {_quote(DIRECTION_BOTH)})"
+    return f"coalesce({direction}, {sql_literal(DIRECTION_BOTH)})"
