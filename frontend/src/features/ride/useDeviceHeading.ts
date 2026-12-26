@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { turnBetween } from "@/lib/cardinalLabel";
+import { normalizeDeg, turnBetween } from "@/lib/cardinalLabel";
 import { debugLog } from "@/lib/debugLog";
 import { createLiveValue, type LiveValue } from "@/lib/liveValue";
 import { countRideMetric } from "@/lib/rideMetrics";
@@ -30,7 +30,7 @@ export function headingFromOrientation(
     // `alpha`は北から反時計回りに測るので、時計回りの方角へ裏返す。
     deviceHeading = 360 - reading.alpha;
   }
-  return deviceHeading === null ? null : (((deviceHeading + screenAngle) % 360) + 360) % 360;
+  return deviceHeading === null ? null : normalizeDeg(deviceHeading + screenAngle);
 }
 
 type PermissionRequest = () => Promise<string>;

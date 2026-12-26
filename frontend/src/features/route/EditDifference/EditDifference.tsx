@@ -9,7 +9,7 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { ShowOriginIcon } from "@/components/ui/icons/lucideIcons";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { textVariants } from "@/components/ui/Text/Text";
-import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
+import { DISTANCE_SHOWN, formatKm, formatMetric } from "@/lib/numberFormat";
 import { deltaTone, deltaToneClass, editDifference, formatDelta } from "@/features/route/routeEditDiff";
 import { cn } from "@/lib/cn";
 import type { RouteCandidate } from "@/types/route";
@@ -76,7 +76,7 @@ export default function EditDifference({ originName, origin, edited, onShowOrigi
         <List textRows className={textVariants({ variant: "hint" })}>
           {difference.stretches.map((stretch) => (
             <li className="flex justify-between gap-2 whitespace-nowrap tabular-nums" key={stretch.startKm}>
-              <span>{t("stretchRange", { start: stretch.startKm.toFixed(1), end: stretch.endKm.toFixed(1) })}</span>
+              <span>{t("stretchRange", { start: formatKm(stretch.startKm), end: formatKm(stretch.endKm) })}</span>
               <span>{formatDelta(stretch.lengthDiffKm, 1)}km</span>
             </li>
           ))}

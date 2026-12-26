@@ -9,6 +9,7 @@
 import { addProtocol } from "maplibre-gl";
 
 import { debugLog } from "@/lib/debugLog";
+import { createLiveValue } from "@/lib/liveValue";
 
 import { readJmaTileUrl, type JmaTileRef } from "@/features/map/layers/jmaDelivery";
 import { buildJmaTileIndexLookup, isKnownEmptyTile, type JmaTileIndexLookup } from "@/features/map/layers/jmaTileIndex";
@@ -55,42 +56,29 @@ export function setJmaTileIndex(response: JmaTileIndexResponse | null): void {
 //
 // 値は失敗したタイルのコマのURL（`jmaTilePayload`のテンプレートと同じ文字列。basetime・validtimeを含む）。
 // 購読側はいま描画しているコマのテンプレートと突き合わせるため、コマが進めば古い失敗は自然に無視される。
-let tileFailures: ReadonlyMap<string, string> = new Map();
-const failureListeners = new Set<() => void>();
+const tileFailures = createLiveValue<ReadonlyMap<string, string>>(new Map());
 
 /** 失敗中の配信要素id→コマのURL。参照は変更時にだけ差し替わる（useSyncExternalStoreの
  * スナップショットとして使うため、同じ内容なら同じ参照を返す必要がある）。 */
-export function jmaTileFailures(): ReadonlyMap<string, string> {
-  return tileFailures;
-}
+export const jmaTileFailures = tileFailures.current;
 
-export function subscribeJmaTileFailures(listener: () => void): () => void {
-  failureListeners.add(listener);
-  return () => {
-    failureListeners.delete(listener);
-  };
-}
-
-function publishFailures(next: ReadonlyMap<string, string>): void {
-  tileFailures = next;
-  for (const listener of failureListeners) listener();
-}
+export const subscribeJmaTileFailures = tileFailures.subscribe;
 
 function markDeliveryFailed(ref: JmaTileRef | null): void {
-  if (!ref || tileFailures.get(ref.delivery.id) === ref.frameUrl) return;
-  const next = new Map(tileFailures);
+  if (!ref || tileFailures.current().get(ref.delivery.id) === ref.frameUrl) return;
+  const next = new Map(tileFailures.current());
   next.set(ref.delivery.id, ref.frameUrl);
-  publishFailures(next);
+  tileFailures.set(next);
 }
 
 /** 配信元が応答した（中身の有無は問わない）。疎な格子状タイルの404もここに当たる——
  * 空であることを配信元が答えているため、その要素の配信は生きている。消すのは同じコマの失敗だけ——コマを送った後にも
  * 前のコマの要求が返ってくるので、別のコマの応答で消すと、いま描くコマの失敗が知らされない。 */
 function markDeliveryHealthy(ref: JmaTileRef | null): void {
-  if (!ref || tileFailures.get(ref.delivery.id) !== ref.frameUrl) return;
-  const next = new Map(tileFailures);
+  if (!ref || tileFailures.current().get(ref.delivery.id) !== ref.frameUrl) return;
+  const next = new Map(tileFailures.current());
   next.delete(ref.delivery.id);
-  publishFailures(next);
+  tileFailures.set(next);
 }
 
 /** `jmatile://`を剥がして実URLへ戻す。 */

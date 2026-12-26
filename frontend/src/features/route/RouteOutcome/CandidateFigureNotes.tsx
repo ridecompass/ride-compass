@@ -6,6 +6,7 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import WarningText from "@/features/route/WarningText/WarningText";
+import { formatKm } from "@/lib/numberFormat";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** 選んだ候補の所要時間の前提が崩れていることの注意（黙って短い所要時間を見せない）。`share`は、値が欠けて代わりの値で
@@ -36,7 +37,7 @@ export function RideBandNote({ kms }: { kms: readonly number[] }) {
   if (kms.length === 0) return null;
   const list = kms
     .map((km, index) => {
-      const shown = km.toFixed(1);
+      const shown = formatKm(km);
       return t("rideBand", { number: String(index + 1), passed: String(Number(shown) > 0), km: shown });
     })
     .join("・");

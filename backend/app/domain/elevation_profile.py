@@ -25,6 +25,8 @@ import numpy as np
 from numba import njit
 from numpy.typing import ArrayLike
 
+from app.domain.search_graph import range_members
+
 #: 作った坂（標高データでない一様な坂。レンズの換算等）に渡す勾配の上限。読み違いを外す上限を当てない。
 NO_GRADE_LIMIT = float("inf")
 
@@ -185,11 +187,8 @@ class ProfileSpans:
 
     def flat(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """`(行, 長さ, 走る向きの勾配, 前の点の間から勢いを引き継ぐか)`の平らな並び（行はこの束の中の位置）。"""
-        count = np.asarray(self.count, dtype=np.int64)
-        # 行ごとの範囲 [始まり, 始まり＋数) をつないだ位置（行の先頭からの位置 ＋ 行の始まり）。
-        offset = np.asarray(self.start, dtype=np.int64) - (np.cumsum(count) - count)
-        taken = np.repeat(offset, count) + np.arange(int(count.sum()))
-        return (np.repeat(np.arange(len(count), dtype=np.int32), count),
+        row, taken = range_members(self.start, self.count)
+        return (row.astype(np.int32),
                 np.asarray(self.length_m[taken], dtype=np.float32), np.asarray(self.grade[taken], dtype=np.float32),
                 np.asarray(self.carries[taken], dtype=np.bool_))
 
