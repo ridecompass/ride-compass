@@ -303,9 +303,9 @@ def _ancestors(name: str) -> set[str]:
     pending = list(stages[name].after)
     while pending:
         current = pending.pop()
-        if current not in found:
-            found.add(current)
-            pending.extend(stages[current].after)
+        if current.name not in found:
+            found.add(current.name)
+            pending.extend(current.after)
     return found
 
 
