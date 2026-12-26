@@ -156,7 +156,9 @@ async def test_a_turn_lists_the_other_roads_of_its_crossing_by_the_direction_the
 
 
 @pytest.mark.parametrize(
-    ("walking_ways", "east", "expected"), [((), True, ("right", False)), ((3,), False, ("left", True))], ids=["ridden", "walked"])
+    ("walking_ways", "east", "expected"),
+    [((), True, ("right", False)), ((2,), True, ("right", True)), ((3,), False, ("left", True))],
+    ids=["right_ridden", "right_walked", "left_walked"])
 async def test_a_turn_says_which_way_it_turns_and_whether_the_road_after_it_is_walked(engine_over, walking_ways, east, expected):
     """曲がる所は、曲がる向きと、曲がった先の道が押して歩く区分かを持つ——画面はこれで、曲がる向きの矢印と、階段等へ曲がる案内の
     印を出す。南から来て東か西へ曲がる十字路で、曲がった先の道を押して歩く区分（ここではトンネルの事実で分ける）に入れるかを変える。"""

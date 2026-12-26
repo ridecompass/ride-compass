@@ -322,8 +322,8 @@ def test_node_rank_comes_from_roads_that_leave_the_node_too():
         wait("unsignalized", "large", "yield", "straight"))
 
 
-def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():
-    """信号の無い交差点で上位の道へ曲がると、曲がりの減速と待ちの表の待ちを足すが、止まるのは1回なので漕ぎ出しは1回ぶん
+def test_a_turn_onto_a_major_road_kicks_off_once():
+    """信号の無い交差点で上位の道へ曲がると、曲がりの減速と上位の道の待ちが重なるが、止まるのは1回なので漕ぎ出しは1回ぶん
     （重なる出来事の大きい方）だけ数える。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
