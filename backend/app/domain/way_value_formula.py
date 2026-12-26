@@ -172,14 +172,11 @@ def evaluate_formula(
     node: FormulaNode,
     features: Mapping[str, ArrayLike],
     conditions: Mapping[str, float],
-    length: int | None = None,
 ) -> np.ndarray:
-    """木を評価する。`features`は材料の名前→値（配列どうしはnumpyの規則で揃え、無い材料はNaN）。`length`を渡すと
-    長さ`length`の配列へ揃えて返す（材料を読まない木も道の数だけの値になる）。
+    """木を評価する。`features`は材料の名前→値（配列どうしはnumpyの規則で揃え、無い材料はNaN）。
     `conditions`に無い条件を読む木は`KeyError`で落ちる（要る条件の欠けは呼ぶ側が先に断る）。"""
     with np.errstate(invalid="ignore", divide="ignore"):
-        values = _evaluate(node, features, conditions)
-    return values if length is None else np.broadcast_to(values, (length,)).copy()
+        return _evaluate(node, features, conditions)
 
 
 def _evaluate(node: FormulaNode, features: Mapping[str, ArrayLike], conditions: Mapping[str, float]) -> np.ndarray:

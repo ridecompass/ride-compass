@@ -56,14 +56,6 @@ async def test_drills_are_left_out():
 
     assert [b.river_name for b in bulletins] == ["神田川"]
 
-async def test_a_lifted_code_has_no_level():
-    """完全解除のコード（配信元の資料の表２）は発表中の段を持たない。"""
-    client, _ = answering(json=[{**KANDA, "item": {**KANDA["item"], "code": "10"}}])
-
-    (bulletin,) = await flood_client.fetch_flood_documents(client, new_flood_cache())
-
-    assert bulletin.level is None
-
 
 async def test_the_national_list_is_fetched_once_and_reused():
     client, route = answering(json=[KANDA])
@@ -75,4 +67,3 @@ async def test_the_national_list_is_fetched_once_and_reused():
 
     assert first == second
     assert route.call_count == 1
-

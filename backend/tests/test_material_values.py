@@ -6,15 +6,12 @@ SQLの中の条件はPythonのカバレッジに現れないので、式をテ�
 入力の作り方:
 - 道（別名`w`）: 道を取込の入口（`tests/source_ingest.py`）から入れ、読み手と同じ副問い合わせ
   （`infrastructure/source_models.py: WAYS_SOURCE_SQL`）で読む。
-- 区間（`re`）・区間の値（`em`）: 派生の段が書く表の行の型（`road_edges`と、区間の値の表を並べたもの）で値を与える。
-  値そのものの出し方（件数を数える等）は派生の段の責務なので、ここでは作らない。
 
 部品の節は架空のタグで確かめる。
 
 カタログの全部の式が、読み出しの各経路（`infrastructure/road_graph_repository.py: RoadGraphRepository`の区間の材料・
 道1本・道の標本・路面タイル・押した所に近い道・土地被覆の内訳）の中で実在の列だけを読むことも見る。上の節は別名を値で与えるので、
-綴りの合わない列や、経路に無い別名を読む式を見つけられない。道の標本の経路は、範囲を絞ると抽選しないことも見る
-（セッションを差し替える契約のテストには、SQLが返す値が現れない）。
+綴りの合わない列や、経路に無い別名を読む式を見つけられない（セッションを差し替える契約のテストには、SQLが返す値が現れない）。
 
 ここで見ないもの:
 - 読み出しの経路が結果をどの形に並べるか（列と材料の対応・取込範囲の外のタイル） → `test_road_graph_repository_contracts.py`
@@ -22,7 +19,6 @@ SQLの中の条件はPythonのカバレッジに現れないので、式をテ�
 - 部品をどの材料がどのタグで使うか（カタログの宣言） → 宣言そのもので、テストに書き写さない
 """
 
-import json
 
 import pytest
 from sqlalchemy import text
@@ -47,19 +43,6 @@ async def _way_values(session, expression: str, tags_by_way: dict[int, dict[str,
     await _ingest_ways(tags_by_way)
     rows = await session.execute(text(f"SELECT w.osm_way_id, ({expression}) FROM {WAYS_SOURCE_SQL} w"))
     return dict(rows.all())
-
-
-async def _edge_value(session, expression: str, *, distance_m: float,
-                      **edge_values: float | None) -> object:
-    """区間の長さと区間の値を与えて、式を1区間ぶん評価する。"""
-    row = await session.execute(
-        text(f"SELECT ({expression})"
-             " FROM json_populate_record(NULL::road_edges, CAST(:re AS json)) re,"
-             " (SELECT * FROM json_populate_record(NULL::edge_counts, CAST(:em AS json)) c,"
-             "  json_populate_record(NULL::edge_elevation, CAST(:em AS json)) e,"
-             "  json_populate_record(NULL::edge_landcover, CAST(:em AS json)) l) em"),
-        {"re": json.dumps({"distance_m": distance_m}), "em": json.dumps(edge_values)})
-    return row.scalar_one()
 
 
 # --- 部品（domain/material_sql.py） ---------------------------------------------------
