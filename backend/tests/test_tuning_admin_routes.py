@@ -1,7 +1,8 @@
 """`api/routers/tuning_admin.py`——較正値の一覧と書き込みの管理API。
 
 ここで見るもの: 名前に添える、値を使う側の
-宣言（転がり抵抗の分け方の区分・停止要因の種別）の名前。
+宣言（転がり抵抗の分け方の区分・停止要因の種別）の名前と、書いた値が表に残り、このプロセスの値になること（書く口は
+注入から本物を通し、アプリのセッション工場をテストDBへ向ける）。
 
 ここで見ないもの:
 - すべての口に認証が要ること → `test_admin_route_authorization.py`（`/api/admin/`配下の全ルートを走査する）
@@ -17,13 +18,18 @@
 
 import dataclasses
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.routers import tuning_admin
 from app.domain import stop_events, traffic, tuning
+from app.infrastructure.tuning_overrides import load_tuning_values
+from app.main import app as main_app
 from tests.admin_auth import AUTH_HEADERS
+from tests.conftest import on_test_db
 from tests.road_class_fixture import classification, replaced_road_classes, road_classes
+from tests.tuning_fixture import TUNING
 
 
 def _declared(param_id: str, effect) -> object:
@@ -66,3 +72,18 @@ def test_list_names_the_surfaces_and_stop_kinds_that_use_a_value(admin_credentia
         B: f"表示名-{B}",
         stop.id: f"表示名-{stop.id}（種別K）",
     }
+
+
+@on_test_db
+async def test_a_written_value_is_kept_and_takes_effect(road_graph_session, app_on_test_database, admin_credentials):
+    """保存の口が壊れると、管理画面で変えた較正値が効かないか、再起動で元へ戻る。"""
+    param_id = "turn.slow_right_seconds"
+    changed = TUNING[param_id] + 7.0
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_app), base_url="http://test") as client:
+        response = await client.put(f"/api/admin/tuning/{param_id}", json={"value": changed}, headers=AUTH_HEADERS)
+        listed = {p["id"]: p["value"] for p in (await client.get("/api/admin/tuning", headers=AUTH_HEADERS)).json()}
+
+    assert response.status_code == 200 and response.json()["value"] == changed
+    assert listed[param_id] == changed
+    assert (await load_tuning_values(road_graph_session))[param_id] == changed
