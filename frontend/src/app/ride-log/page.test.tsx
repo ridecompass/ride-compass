@@ -122,7 +122,7 @@ describe("走行ログ", () => {
     expect(screen.queryByRole("region", { name: translate("map.rideTrack") })).not.toBeInTheDocument();
   });
 
-  it("確かめて消している間は消す操作をもう一度始められず、消せなければ誤りを出して走りを一覧に残す", async () => {
+  it("確かめて消している間は、ほかの走りを開いてから戻っても消す操作を始められず、消せなければ誤りを出して走りを一覧に残す", async () => {
     serveRides([MORNING, EVENING]);
     const { deleted, settle } = holdDelete();
     const user = renderPage();
@@ -130,8 +130,9 @@ describe("走行ログ", () => {
     await user.click(await screen.findByRole("button", { name: /2026\/11\/21/ }));
     await user.click(await screen.findByRole("button", { name: translate("ride.log.delete") }));
     await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
-    await waitFor(() => expect(deleted).toHaveLength(1));
-    expect(screen.getByRole("button", { name: translate("ride.log.delete") })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: /2026\/11\/18/ }));
+    await user.click(screen.getByRole("button", { name: /2026\/11\/21/ }));
+    expect(await screen.findByRole("button", { name: translate("ride.log.delete") })).toBeDisabled();
 
     settle(500);
     await screen.findByRole("alert");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
@@ -190,8 +190,10 @@ function RideOpened({
   const client = getQueryClient();
   const ride = useQuery({ queryKey: ["my-ride", rideId], queryFn: () => getMyRide(rideId) }, client);
   const [confirming, setConfirming] = useState(false);
+  const deleteKey = ["delete-ride", rideId];
   const remove = useMutation(
     {
+      mutationKey: deleteKey,
       mutationFn: () => deleteMyRide(rideId),
       onSuccess: () => {
         onDeleted();
@@ -201,6 +203,8 @@ function RideOpened({
     },
     client,
   );
+  // 消す要求は、走りを畳んで開き直しても続いているので、状態はこの部品の分でなく要求の置き場から読む。
+  const deleting = useMutationState({ filters: { mutationKey: deleteKey }, select: (m) => m.state }, client).at(-1);
 
   return (
     <div className="flex flex-col gap-2">
@@ -218,7 +222,7 @@ function RideOpened({
         variant="ghost"
         className="self-end"
         aria-haspopup="dialog"
-        disabled={remove.isPending}
+        disabled={deleting?.status === "pending"}
         onClick={() => setConfirming(true)}
       >
         {t("delete")}
@@ -235,7 +239,7 @@ function RideOpened({
       >
         {t("deleteWarning")}
       </ConfirmDialog>
-      {remove.error && <ErrorText error={remove.error} />}
+      {deleting?.error && <ErrorText error={deleting.error} />}
     </div>
   );
 }
