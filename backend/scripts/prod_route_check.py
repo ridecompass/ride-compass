@@ -70,18 +70,11 @@ def spliced_edge_ids(routes: list[dict]) -> list[str] | None:
     return None
 
 
-def splice_problems(result: dict) -> list[str]:
-    """乗り換えた経路の評価のうち、利用者に見える壊れ（評価が返らない）。"""
+def problems(result: dict, subject: str) -> list[str]:
+    """生成の結果のうち、利用者に見える壊れ（`subject`が返らない）。"""
     if result["routes"]:
         return []
-    return [f"乗り換えた経路を評価できない（理由: {result.get('no_candidates_reason')}）"]
-
-
-def problems(result: dict) -> list[str]:
-    """生成の結果のうち、利用者に見える壊れ（候補が無い）。"""
-    if not result["routes"]:
-        return [f"候補が0件（理由: {result.get('no_candidates_reason')}）"]
-    return []
+    return [f"{subject}が返らない（理由: {result.get('no_candidates_reason')}）"]
 
 
 def _request(method: str, url: str, body: dict | None = None) -> dict:
@@ -117,12 +110,12 @@ def main() -> int:
     deadline = time.monotonic() + GENERATION_LIMIT_SECONDS
     try:
         result = generate(backend, generation_request(now), deadline)
-        found = problems(result)
+        found = problems(result, "候補")
         edge_ids = spliced_edge_ids(result["routes"])
         if edge_ids is None:
             found.append(f"乗り換えを試せる候補の組が無い（候補 {len(result['routes'])} 件）")
         else:
-            found += splice_problems(generate(backend, splice_request(now, edge_ids), deadline))
+            found += problems(generate(backend, splice_request(now, edge_ids), deadline), "乗り換えた経路の評価")
     except RuntimeError as error:
         found = [str(error)]
     for line in found:

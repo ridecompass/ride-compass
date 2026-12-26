@@ -9,14 +9,15 @@
 - 鍵の世代（タイルの版とラスタ構成の指紋）の作り方 → `test_region_tile_cache.py`
 
 ラスタ（`landcover_raster`の口）と、キャッシュを通す骨格（`serve_region_tile`）は代役へ差し替え、
-本物の署名へ当てる（`bound`）。範囲外の空のタイルのテストだけは骨格を本物で通す。
+本物の署名へ当てる（`create_autospec`）。範囲外の空のタイルのテストだけは骨格を本物で通す。
 """
 
+
+from unittest.mock import create_autospec
 
 import pytest
 
 from app.services import landcover_tile_service as service
-from tests.bound_fake import bound
 
 RASTER = service.landcover_raster
 
@@ -40,7 +41,7 @@ class Raster:
 def raster(monkeypatch):
     fake = Raster(["/data/zone53.tif"])
     for name in ("open_rasters", "render_tile"):
-        monkeypatch.setattr(RASTER, name, bound(getattr(RASTER, name), getattr(fake, name)))
+        monkeypatch.setattr(RASTER, name, create_autospec(getattr(RASTER, name), side_effect=getattr(fake, name)))
     return fake
 
 
@@ -54,7 +55,7 @@ def served(monkeypatch):
         content = await kwargs["fetch_tile"]({})
         return content
 
-    monkeypatch.setattr(service, "serve_region_tile", bound(service.serve_region_tile, serve))
+    monkeypatch.setattr(service, "serve_region_tile", create_autospec(service.serve_region_tile, side_effect=serve))
     return calls
 
 
