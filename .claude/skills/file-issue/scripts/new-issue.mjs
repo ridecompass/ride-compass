@@ -6,12 +6,12 @@
 //   欄だけ入れ直す: node .claude/skills/file-issue/scripts/new-issue.mjs --fill <番号> [--size ...] [--priority ...] [--start ...]
 //   規模と優先度の選択肢は設定（flow.config.json: fields）が持つ。
 //   --hold は、開発機の対話のセッションが起こしてそのまま持つ issue に、作るときからラベル「開発機で作業中」（flow.config.json: devLabel）を付ける。
-//   --parent は子（種類は親と同じ。子と孫の決まりは tools/flow-gate/src/family.js）。--origin は要望ごとの切り出し（本文に分割元の行を置く）。
+//   --parent は子（種類は親と同じ。孫は作らない）。--origin は要望ごとの切り出し（本文に分割元の行を置く）。
 //   --adopted は、起こす前にユーザーがチャットで着手を決めた issue に、その言葉を本文の「採否の答え」の行に置く（ゲートは採否を問わない。
 //   tools/flow-gate/src/body.js: adoptedOf）。ユーザーに問うていない担当の実行の中では断る。
 import { readFileSync } from "node:fs";
 import { bot, config, graphql, graphqlData, isNumber, messages, usage } from "../../../../tools/flow-gate/src/bot.js";
-import { CHILD_FIELDS, NO_GRANDCHILD, makesGrandchild, originLine, originOf } from "../../../../tools/flow-gate/src/family.js";
+import { originLine, originOf } from "../../../../tools/flow-gate/src/family.js";
 import { SET_FIELDS, fieldProblems, fieldValues } from "../../../../tools/flow-gate/src/fields.js";
 import { adoptedLine, adoptedOf, conditions, folds, misboundSteps, norm, prose, unboundSteps } from "../../../../tools/flow-gate/src/body.js";
 
@@ -44,9 +44,9 @@ function issueProblems(body, { type, child = false, size, priority, start }) {
   if (!conditions(text).length) problems.push("完了の条件が無い");
   const misbound = misboundSteps(text);
   problems.push(...misbound.map((s) => `${s.name} の行き先が当たらない（${s.why}）`));
-  // 対話作業は担当へ振り出されず、行き先を書く実装担当がいないので、起こすときに全部の項目と言葉に行き先を書く。
+  // 対話作業は担当へ振り出されず、行き先を書く実装担当がいないので、起こすときに全部の言葉に行き先を書く。
   if (type === config.dialogType) problems.push(...unboundSteps(text).filter((n) => !misbound.some((s) => s.name === n)).map((n) => `${n} に行き先が無い（対話作業は担当へ振り出されないので、起こすときに書く）`));
-  if (child && (priority || start)) problems.push(CHILD_FIELDS);
+  if (child && (priority || start)) problems.push("子は優先度・着手可能日時を持ちません（ゲートが親の値を読みます）。");
   if (!child && type !== config.dialogType && (!size || !priority)) problems.push("規模と優先度を入れる（--size・--priority）");
   return [...problems, ...fieldProblems(config, fieldsOf({ size, priority, start }))];
 }
@@ -95,7 +95,7 @@ function plan(repo, opts, body, { blockedBy, blocking, values }) {
   const p = repo.parent;
   if (opts.parent && !p) stop.push(`親 #${opts.parent} が無い`);
   else if (p) {
-    stop.push(...[makesGrandchild(p.parent, false) && `親 #${opts.parent} は #${p.parent.number} の子です。${NO_GRANDCHILD}`,
+    stop.push(...[p.parent && `親 #${opts.parent} は #${p.parent.number} の子です。孫は作れません。同じ親の兄弟に分けてください。`,
       p.state !== "OPEN" && `親 #${opts.parent} は閉じている`,
       !p.issueType && `親 #${opts.parent} に種類が無い（子の種類は親と同じにする）`,
       opts.type && p.issueType && opts.type !== p.issueType.name && `子の種類は親と同じ（${p.issueType.name}）`].filter(Boolean),

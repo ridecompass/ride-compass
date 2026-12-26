@@ -292,7 +292,7 @@ def test_turns_groups_the_users_turn_by_status_and_type_and_shows_questions_and_
     dialog = rc.FLOW_CONFIG["dialogType"]
     lines = rc.turn_lines(
         [_issue(12, "回答", "要望", ("問い: 確かめ",), (gate, "## 問い（確かめ）\n本文")),
-         _issue(3, "実装", dialog, last=(gate, "本文の「やること」の 1 が行き先を名指していないので、完成で閉じず\n続き")),
+         _issue(3, "実装", dialog, last=(gate, "本文の ユーザーの言葉の 「直して」 が行き先を名指していないので、完成で閉じず\n続き")),
          _issue(5, "実装", dialog, last=(rc.FLOW_CONFIG["claude"], "計測した")),
          _issue(4, "回答", "要望", ("問い: 判断",))],
         [_issue(9, "実装", "不具合")])
@@ -302,7 +302,7 @@ def test_turns_groups_the_users_turn_by_status_and_type_and_shows_questions_and_
         "    #4 題4 [問い: 判断]",
         "    #12 題12 [問い: 確かめ]",
         f"  実装・{dialog}",
-        "    #3 題3 — 本文の「やること」の 1 が行き先を名指していないので、完成で閉じず",
+        "    #3 題3 — 本文の ユーザーの言葉の 「直して」 が行き先を名指していないので、完成で閉じず",
         "    #5 題5",
         f"開発機が持っている（ラベル「{rc.FLOW_CONFIG['devLabel']}」）: 1件",
         "    #9 題9",

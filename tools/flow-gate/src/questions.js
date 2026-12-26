@@ -157,7 +157,6 @@ export function answerBody(q, { next, plan, yes = [], labels = "", text = "" }) 
   return ["## 回答", `**${q.text}**`, "", `次遷移: ${next}`, `選んだ案: ${plan || (plansOf(q).length ? "選ばなかった" : "なし（問いに案が無い）")}`,
     ...(q.header === "### 済ませること" ? ["済ませること:", ...q.rows.map((r) => `- ${yes.includes(r.text) ? "YES" : "NO"}: ${r.text}`)] : []), ...(labels ? [`ラベル: ${labels}`] : []), text ? `コメント:\n${text}` : "コメント: なし"].join("\n");
 }
-export const APPLIED = "答えに書いた文を Claude が読んだので、答えを当てました"; // 書いた文のある答えを当てた印（二度は当てない）
 // 確かめの答えの直したい所を本文に足した印（あとに答えの URL を添える）。足したかは本文の字面でなくこの印で読む（担当が行き先へ結ぶときに行を書き換えてよい）。
 export const FIXED = "確かめの答えに書いた直したい所を、本文の「ユーザーの言葉」に足しました";
 export const isAnswer = (t) => /^## 回答\n/.test(norm(t));

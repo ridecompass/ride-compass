@@ -182,7 +182,8 @@ Next.jsのHTMLの404が返る（backendの404はJSON）。本番のAPIを手で�
 
 **backendのデプロイは、masterのCIが通ったコミットを、本番プロセスに届く変更があるときだけ
 出す。** `ci.yml`の`deploy-backend`が、masterへのpushで`ci-ok`（このワークフローの検査の全部の結論）が
-通ったときだけ`deploy-backend.yml`を呼ぶ——どれかが赤ならデプロイは起動しない。呼ばれた側は、本番で
+通ったときだけ`deploy-backend.yml`を呼ぶ——どれかが赤ならデプロイは起動しない。ただし文書・コメントの名指しの検査
+（`named-references`）だけは、masterでは`ci-ok`に数えず、デプロイを止めない（下の「文書の整合は、置き場に依らずいつも走るジョブに置く」）。呼ばれた側は、本番で
 動いているコミット（コンテナの`GIT_COMMIT`）からCIを通ったコミットまでの差分を
 `backend/scripts/deploy_gate.py`で見て、出すかを決める。
 
@@ -366,7 +367,10 @@ publicリポジトリで標準のGitHubホストランナーを使う実行を�
   `changes`ジョブが決め、ジョブの`if`で飛ばしたものはスキップとして必須チェックを通る。
 - **文書の整合は、置き場に依らずいつも走るジョブに置く。** 文書の整合の検査（`scripts/review_checks.py docs`）は
   文書だけの変更こそが対象なので、`changes`の決める組に入れず、常に走る`ci.yml`の`docs-consistency`に置く。
-  全ての文書とワークフローを読むテスト（`doc-reading-tests`）と、backendの外のPythonとshの静的検査（`repo-wide`）も同じく常に走らせる。
+  ワークフローを読むテスト（`doc-reading-tests`）と、文書・コメントの名指しの実在の検査（`named-references`）と、backendの外のPythonと
+  shの静的検査（`repo-wide`）も同じく常に走らせる。名指しの検査はPull Requestでは`ci-ok`に数えるが、masterのpushでは数えず、`e2e`もそれを
+  待たない。名指しのずれは利用者に届く壊れではなく、それで本番への反映を止めない。落ちれば実行の結論は失敗になり、ゲートがmasterの落ちとして
+  直すissueを起こす。`backend`のジョブはこのテストを走らせない（走らせると、backendを変えたmasterのpushでまた反映を止める）。
 - **1つの持ち主（タスクの issue・master）が同時に動かせるジョブは、レーンの数までにする。** 同時に動くジョブの上限は
   組織全体で1つで、GitHub の標準の道具には持ち主ごとの取り分が無い（`strategy.max-parallel` は1回の実行の中だけ、
   `concurrency` は同じ group を1本ずつにするだけ）。そこで、ランナーを取るジョブはどれも、ジョブの `concurrency` の group を
