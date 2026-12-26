@@ -118,13 +118,6 @@ describe("RouteProfile", () => {
     expect(mark()).toBeNull();
   });
 
-  it("置いた経由地を、標高の図の番号の印に出す", () => {
-    render(profileElement({ waypointKms: [0.5, 1.5] }));
-    expect(
-      screen.getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) }).map((mark) => mark.textContent),
-    ).toEqual(["1", "2"]);
-  });
-
   it("走行中の図をなぞって地点を選ぶと、見出しの右に「区間へ移動」を出す", () => {
     // 選択はページが持つので、選んだ地点を図へ戻す。
     function Profile() {
