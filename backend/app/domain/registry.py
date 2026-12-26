@@ -120,9 +120,9 @@ class PointAttributeSpec(StrictModel):
     label: str = Field(min_length=1)
     geometry: Literal["point"]
     display_axes: tuple[ColorAxisSpec] | tuple[ColorAxisSpec, SizeAxisSpec]
-    #: 値が載るタイルの系統（`TileKind`の名前）。**どのソースから読むかを画面が決めない**——決めさせると、系統を
+    #: 値が載るタイルの系統（`PointTileKind`の名前）。**どのソースから読むかを画面が決めない**——決めさせると、系統を
     #: 1つ足したときに画面側の対応表も直すことになる。
-    tile_kind: TileKind
+    tile_kind: PointTileKind
     #: 地図の点の不透明度。既定（`map_display.py: POINT_OPACITY`）と違う濃さで描く点の属性だけが持つ。
     point_opacity: float | None = Field(default=None, gt=0, le=1)
     #: 点の名前（店名等）を持つタイルのプロパティ。名前のある点を押すと、名前と、名前と位置で外の地図を開く導線を出す。
