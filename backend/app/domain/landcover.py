@@ -45,6 +45,10 @@ class LandcoverClass:
     assumed: bool = field(default=False, repr=False)
 
 
+#: 割合列の名前の、クラスの鍵（`landcover_key`）の後ろ。
+_PERCENT_SUFFIX = "_percent"
+
+
 @dataclass(frozen=True)
 class PerLandcoverClass[T]:
     """土地被覆のクラスごとに1つずつの値。欄はどれも必須なので、クラスを足すと書き漏らした表を、綴りの誤りと同じく型の検査が
@@ -61,7 +65,7 @@ class PerLandcoverClass[T]:
 
     def items(self) -> list[tuple[str, T]]:
         """（割合列の名前, 値）を欄の順に。"""
-        return [(f"{f.name}_percent", getattr(self, f.name)) for f in fields(self)]
+        return [(f.name + _PERCENT_SUFFIX, getattr(self, f.name)) for f in fields(self)]
 
 
 #: どのクラスでもない画素（No Data・Clouds）は表示対象を持たないため含まない。
@@ -116,7 +120,7 @@ PERCENT_FIELDS: tuple[str, ...] = tuple(sorted(cls.percent_field for cls in LAND
 
 def landcover_key(percent_field: str) -> str:
     """割合列の名前（`crops_percent`）から、材料の列（`lc_crops`）・集計SQLの別名が使うクラスの鍵（`crops`）。"""
-    return percent_field.removesuffix("_percent")
+    return percent_field.removesuffix(_PERCENT_SUFFIX)
 
 
 #: 材料の割合列（`lc_*`）と1対1のモデル。**クラスの宣言から作る**

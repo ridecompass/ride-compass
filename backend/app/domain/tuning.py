@@ -149,7 +149,8 @@ ELEVATION_PROFILE_STEP_ID = "elevation.profile_step_m"
 ELEVATION_PROFILE_TOLERANCE_ID = "elevation.profile_tolerance_m"
 
 
-#: id を鍵にした辞書のリテラルなので、同じ id を2度書くと ruff（F601・F602）が落とす。
+#: id を鍵にした辞書のリテラルなので、同じ綴り（文字か定数の名前）の id を2度書くと ruff（F601・F602）が落とす。出来事から作る id と、
+#: 文字と同じ値の定数の重なりは落ちず、後に書いたものだけが残る。
 _DECLARED: dict[str, TuningParameter] = {
     # --- 道から道へ移る所の出来事（方位差と入る道で決まる。種類は`domain/stop_events.py: STOP_EVENT_KINDS`が正本） ---
     **_event_group_parameters("turn"),
