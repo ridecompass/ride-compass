@@ -178,7 +178,7 @@ from app.domain.region import (
 from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
 from app.domain.route_search import CANDIDATE_ORDER_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
-from app.domain.cost_axes import EFFORT_AXES, LENS_QUANTITY_LABEL, LENS_UNIT
+from app.domain.cost_axes import EFFORT_AXES, LENS_QUANTITY_LABEL, LENS_UNIT, ROUTE_BURDEN_THRESHOLDS
 from app.config import Settings
 from app.domain.cost_preference import COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS, DISABLED_LABEL, STANDARD_COST_FACTOR
 from app.domain.tuning import client_tuning_ids
@@ -692,6 +692,8 @@ def main() -> None:
             # 地図のレンズ（総合と費用の軸ごと）の量の名前と単位。レンズを述べる画面の文が差し込む。
             "lens_quantity_label": LENS_QUANTITY_LABEL,
             "lens_unit": LENS_UNIT,
+            # 候補のカードの帯の色の段の境目（候補全体の1kmあたりの負担の秒）。
+            "route_burden_thresholds": ROUTE_BURDEN_THRESHOLDS,
             # フロントが使う較正値のid（値は持たない。フロントはidの型にだけ使う）。効いている値はGET /api/client-configが
             # 返し、取れるまではその値を使う機能を出さない。
             "client_tuning": dict.fromkeys(client_tuning_ids()),

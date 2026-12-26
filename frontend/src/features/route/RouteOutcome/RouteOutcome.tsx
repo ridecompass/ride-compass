@@ -9,11 +9,11 @@ import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { RouteSpliceIcon } from "@/components/ui/icons/icons";
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { textVariants } from "@/components/ui/Text/Text";
-import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
-import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
-import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
+import { LENS_QUANTITY_LABEL, LENS_SECONDS_UNIT } from "@/lib/mapDisplay/costLensPaint";
+import { bandAt, valueBands } from "@/lib/mapDisplay/valueScale";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
@@ -34,7 +34,7 @@ import WarningText from "@/features/route/WarningText/WarningText";
 import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import type { SpliceSessionView } from "@/features/route/useSpliceSession";
-import type { RouteCandidate } from "@/types/route";
+import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
@@ -43,14 +43,8 @@ interface RouteOutcomeProps {
   /** 生成の進み方・目的地の補正。 */
   generation: Pick<RouteGeneration, "destinationCorrected" | "running" | "progressLabel">;
   splice: Pick<SpliceSessionView, "panel">;
-  /** 地図の地の明るさ。カードの帯を、地図のルートの線と同じ色の組で塗る。 */
+  /** 地図の地の明るさ。カードの帯を、地図の負荷の色と同じ色の組で塗る。 */
   mapTheme: MapTheme;
-}
-
-/** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。段がまだ届いていなければ値なしの色。 */
-function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
-  const colorOf = catalog.lenses === null ? null : costLensColorOf(catalog.lenses.totalLens, ground);
-  return (route) => (colorOf === null ? NO_DATA_LEGEND_BAND.color : colorOf(route.penalty_seconds_per_km));
 }
 
 /**
@@ -110,7 +104,12 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
   // 選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
   const { distanceGoalKm } = results;
   const marksOf = candidateMarks(results.generated, distanceGoalKm);
-  const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
+  // カードの下の帯の段。候補全体の1kmあたりの負荷を1色で示す。
+  const burdenBands = valueBands({
+    ground: mapTheme,
+    boundaries: routeGenerateConfig.route_burden_thresholds,
+    unit: LENS_SECONDS_UNIT,
+  });
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
@@ -160,7 +159,7 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
                     if (route.id !== selectedRouteId) results.selectRoute(route.id);
                     results.focusRoute(route);
                   }}
-                  bandColor={penaltyColor(route)}
+                  bandColor={bandAt(burdenBands, route.penalty_seconds_per_km).color}
                   marks={marks.length > 0 && <CandidateMarks marks={marks} distanceGoalKm={distanceGoalKm} />}
                 >
                   {/* 1段目の左に名前、右に所要時間、2段目に並べ方に合わせた値を置き、名前の右の空きを詰める。 */}
@@ -185,6 +184,17 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
             );
           })}
         </ChoiceCards>
+        {/* 帯の色の凡例。帯と同じく見た目だけで、読み上げには出さない。 */}
+        <p aria-hidden className="text-caption m-0 flex items-center gap-1.5 text-muted">
+          {LENS_QUANTITY_LABEL}
+          <span>{t("outcome.burdenScale.light")}</span>
+          <span className="flex gap-0.5">
+            {burdenBands.map((band) => (
+              <span key={band.key} className="h-1 w-4 rounded-sm" style={{ backgroundColor: band.color }} />
+            ))}
+          </span>
+          <span>{t("outcome.burdenScale.heavy")}</span>
+        </p>
         <RouteOutcomeDetail results={results} />
       </div>
     </>

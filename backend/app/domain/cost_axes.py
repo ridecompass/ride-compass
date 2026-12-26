@@ -91,6 +91,10 @@ _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 LENS_QUANTITY_LABEL = "1kmあたりの負荷"
 LENS_UNIT = "秒/km"
 
+#: ルートの候補全体の1kmあたりの負担の秒を色で見せる段の境目（昇順）。道1本の段（`LensBands`）では分けられない——ルート全体では急な所が
+#: 平らな所とならされ、平地の周回はどれも道1本の下の数段に入る。境目は、平地・坂のある街・山・峠の周回30kmの候補が別の段に分かれる値。
+ROUTE_BURDEN_THRESHOLDS = (45.0, 55.0, 65.0, 80.0, 120.0, 200.0, 500.0)
+
 
 class LensBands(StrictModel):
     """地図のレンズの色の段。`thresholds`は1kmあたりの代償の秒の段の境目で昇順（段は境目より1つ多い）。"""
