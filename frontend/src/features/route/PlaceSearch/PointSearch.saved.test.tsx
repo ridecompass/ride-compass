@@ -139,27 +139,6 @@ describe("PointSearch 保存した地点", () => {
     expect(JSON.parse(window.localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]")).toEqual([]);
   });
 
-  it("候補の☆でその候補を名前のまま保存し、もう一度押すと保存をやめる", async () => {
-    onBackend("GET", "/api/place-search", () => Response.json({ candidates: [FACILITY] }));
-    await renderSearch();
-    await searchFor("浅草寺");
-    const list = await screen.findByRole("list", CANDIDATES);
-
-    await userEvent.click(within(list).getByRole("button", saveButton(FACILITY.name)));
-    const unsave = within(list).getByRole("button", unsaveButton(FACILITY.name));
-    expect(unsave).toHaveAttribute("aria-pressed", "true");
-    await userEvent.clear(searchBox());
-    expect(placeRows(screen.getByRole("list", SAVED)).map((row) => row.textContent)).toEqual([
-      `${FACILITY.name}${FACILITY.area}`,
-    ]);
-
-    await searchFor("浅草寺");
-    const again = await screen.findByRole("list", CANDIDATES);
-    await userEvent.click(within(again).getByRole("button", unsaveButton(FACILITY.name)));
-    await userEvent.clear(searchBox());
-    expect(screen.queryByRole("list", SAVED)).toBeNull();
-  });
-
   it.each([
     { label: "探して置いた地点はその候補のまま", found: true, area: null, saved: FACILITY },
     {

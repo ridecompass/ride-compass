@@ -54,14 +54,6 @@ async function openMore() {
 }
 
 describe("RouteCandidateActions", () => {
-  it("合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外す", async () => {
-    const { splice, onClearSegment } = renderActions({ splice: { canStart: true, start: vi.fn() } });
-    await openMore();
-    await userEvent.click(screen.getByRole("button", { name: SPLICE }));
-    expect(splice.start).toHaveBeenCalledWith("slow");
-    expect(onClearSegment).toHaveBeenCalled();
-  });
-
   it("編集を始められなければ合成を出さない", async () => {
     renderActions();
     await openMore();

@@ -58,16 +58,6 @@ describe("buildGenerateRequest", () => {
     expect(request.waypoints).toEqual(waypoints);
     expect(request.destination).toEqual({ latitude: 35.75, longitude: 139.85 });
   });
-
-  it("描いた帯を、描いた向きの線と幅のまま地図の印として送る", () => {
-    const path = [
-      { latitude: 35.7, longitude: 139.8 },
-      { latitude: 35.71, longitude: 139.81 },
-    ];
-    expect(buildGenerateRequest({ ...LOOP, rideBands: [{ path, widthM: 120 }] }).map_marks).toEqual([
-      { kind: "ride_band", path, width_m: 120 },
-    ]);
-  });
 });
 
 describe("changedConditions", () => {

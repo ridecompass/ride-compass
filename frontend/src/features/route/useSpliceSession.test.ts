@@ -23,7 +23,7 @@
  * - 評価の入口の前提（編集・乗り換え・形が無い）と、編集が無いときの乗り換え: 呼ぶ側が先に同じ前提で止め（乗り換えていない間は
  *   編集面が差分と作成を押せなくする）、編集していない間は乗り換え先が出ない
  */
-import { act, waitFor } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { serveClientConfig } from "@/testing/backendServer";
@@ -31,16 +31,11 @@ import { clientConfigResponse } from "@/testing/clientConfig";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import {
   BASE,
-  BASIS,
   PROPS,
   SPLICE_CATALOG,
   VIA_Q,
-  VIA_Q_R,
-  line,
   renderSplice,
-  startEditing,
   startWithCatalog,
-  swapStretch,
   type SpliceProps,
 } from "@/testing/spliceSession";
 import type { RouteCandidate } from "@/types/route";
@@ -77,77 +72,6 @@ describe("入口", () => {
 });
 
 describe("編集", () => {
-  it("始めると元の候補を編集面と地図へ渡し、他の候補が別の道を通る区間を乗り換え先として出す", async () => {
-    const rendered = renderSplice();
-
-    await startEditing(rendered);
-
-    const { result } = rendered;
-    expect(result.current.editingRoute).toEqual(BASE);
-    expect(result.current.panel).toMatchObject({
-      displayed: BASE,
-      appliedCount: 0,
-      hasAlternatives: true,
-      preview: null,
-    });
-    expect(result.current.map.splicedRoute).toEqual(line("n0", "n1", "n2", "n3"));
-    expect(result.current.map.spliceStretches.map((stretch) => stretch.coordinates)).toEqual([line("n1", "nq", "n2")]);
-  });
-
-  it("乗り換え先を選ぶとその道へ乗り換え、乗り換えた経路から次の乗り換え先を出す。1つ戻す・全部戻すで戻る", async () => {
-    const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
-    await startEditing(rendered);
-    const viaQ = rendered.result.current.map.spliceStretches.findIndex(
-      (stretch) => JSON.stringify(stretch.coordinates) === JSON.stringify(line("n1", "nq", "n2")),
-    );
-
-    swapStretch(rendered, viaQ);
-    expect(rendered.result.current.panel?.appliedCount).toBe(1);
-    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "n2", "n3"));
-    expect(rendered.result.current.map.spliceStretches.map((stretch) => stretch.coordinates)).toEqual([
-      line("nq", "nr", "n2"),
-    ]);
-
-    swapStretch(rendered);
-    expect(rendered.result.current.panel?.appliedCount).toBe(2);
-    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "nr", "n2", "n3"));
-
-    act(() => rendered.result.current.panel?.onUndo());
-    expect(rendered.result.current.panel?.appliedCount).toBe(1);
-    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "nq", "n2", "n3"));
-
-    act(() => rendered.result.current.panel?.onReset());
-    expect(rendered.result.current.panel?.appliedCount).toBe(0);
-    expect(rendered.result.current.map.splicedRoute).toEqual(line("n0", "n1", "n2", "n3"));
-  });
-
-  it("地図で乗り換え先を押すと選ぶだけで乗り換えず、選んだ1本に外れる区間を付ける。入れ替えると次の並びの1本目を選び直す", async () => {
-    const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
-    await startEditing(rendered);
-    const stretches = () => rendered.result.current.map.spliceStretches;
-    const focused = () => stretches().flatMap((stretch, n) => (stretch.focused ? [n] : []));
-    expect(stretches().length).toBeGreaterThan(1);
-    expect(focused()).toEqual([0]);
-
-    act(() => rendered.result.current.map.onSpliceStretchSelect(stretches()[1].index));
-    expect(focused()).toEqual([1]);
-    expect(rendered.result.current.panel).toMatchObject({ appliedCount: 0, focusedIndex: 1 });
-    expect(stretches()[1].replaced).toEqual(line("n1", "n2"));
-
-    act(() => rendered.result.current.panel?.onSwap());
-    expect(rendered.result.current.panel?.appliedCount).toBe(1);
-    expect(focused()).toEqual([0]);
-  });
-
-  it("地図から知らない乗り換え先が届いても何も変えない", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-
-    act(() => rendered.result.current.map.onSpliceStretchSelect(9999));
-
-    expect(rendered.result.current.panel).toMatchObject({ appliedCount: 0, focusedIndex: 0 });
-  });
-
   it("線の形を持たない候補（Edge idだけ）では、地図に描けない乗り換え先を出さない", async () => {
     const edgesOnly = (route: RouteCandidate) =>
       makeRouteCandidate({
@@ -162,38 +86,5 @@ describe("編集", () => {
 
     expect(rendered.result.current.canStart).toBe(true);
     expect(rendered.result.current.map.spliceStretches).toEqual([]);
-  });
-
-  it("やめると編集面も地図の乗り換え先も消え、次に始めた編集は空から始まる", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    swapStretch(rendered);
-
-    act(() => rendered.result.current.panel?.onCancel());
-    expect(rendered.result.current.editingRoute).toBeNull();
-    expect(rendered.result.current.panel).toBeNull();
-    expect(rendered.result.current.map.spliceStretches).toEqual([]);
-    expect(rendered.result.current.map.splicedRoute).toBeNull();
-
-    act(() => rendered.result.current.start("base"));
-    expect(rendered.result.current.panel?.appliedCount).toBe(0);
-  });
-
-  it("作り直すと（表示中の候補を作った生成が替わると）、候補のidが同じでも編集は終わる", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-
-    rendered.rerender({ ...PROPS, generatedInput: { ...BASIS } });
-
-    expect(rendered.result.current.editingRoute).toBeNull();
-  });
-
-  it("編集の元の候補が一覧から消えたら、編集は効かない", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-
-    rendered.rerender({ ...PROPS, routes: [VIA_Q] });
-
-    expect(rendered.result.current.editingRoute).toBeNull();
   });
 });

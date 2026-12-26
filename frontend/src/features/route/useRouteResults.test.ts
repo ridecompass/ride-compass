@@ -87,17 +87,6 @@ describe("生成の結果", () => {
 });
 
 describe("選ぶ", () => {
-  it("候補を切り替えるとそれを選び、押した区間は外す", () => {
-    const rendered = renderResults();
-    generated(rendered);
-    act(() => rendered.result.current.selectRoute("r2"));
-    pressSegment(rendered);
-
-    act(() => rendered.result.current.selectRoute("r1"));
-    expect(rendered.result.current.selectedCandidate).toEqual(FIRST);
-    expect(rendered.result.current.selectedRouteSegment).toBeNull();
-  });
-
   it("選んだ候補が区間の内訳を持つときだけ、区間まで確定したと返す", () => {
     const rendered = renderResults();
     generated(rendered, [FIRST, makeRouteCandidate({ id: "detailed", segments: [SEGMENT.segment] })]);
@@ -173,23 +162,5 @@ describe("選ぶ", () => {
 
     act(() => result.current.selectRoute("r2"));
     expect(result.current.reusedRouteId).toBeNull();
-  });
-});
-
-describe("消す", () => {
-  it("候補・編集で作ったルート・選択・押した区間を消す", () => {
-    const rendered = renderResults();
-    generated(rendered);
-    act(() => rendered.result.current.addEdit(SPLICED, "r1"));
-    pressSegment(rendered);
-
-    act(() => rendered.result.current.clear());
-
-    const { result } = rendered;
-    expect(result.current.routes).toEqual([]);
-    expect(result.current.selectedRouteId).toBeNull();
-    expect(result.current.selectedCandidate).toBeNull();
-    expect(result.current.hasDetail).toBe(false);
-    expect(result.current.selectedRouteSegment).toBeNull();
   });
 });

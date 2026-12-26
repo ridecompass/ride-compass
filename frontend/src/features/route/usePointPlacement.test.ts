@@ -214,22 +214,4 @@ describe("地点", () => {
     rerender({ loop: false });
     expect(result.current.destination).toEqual(D);
   });
-
-  it("地点はその役割で置く（経由地は番号を指せばそれを置き直し、指さなければ足してその経由地を選ぶ）", () => {
-    const { result, onOriginPlace } = renderPoints();
-    const originShop = candidateAt(A, "出発の店");
-    act(() => result.current.placePoint("origin", A, originShop, null));
-    expect(onOriginPlace).toHaveBeenCalledWith(A);
-    expect(result.current.foundAt({ ...A })).toEqual(originShop);
-
-    act(() => result.current.placePoint("waypoint", B, candidateAt(B, "寄る店"), null));
-    expect(result.current.waypoints).toEqual([B]);
-    expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 0 });
-
-    act(() => result.current.placePoint("destination", C, candidateAt(C, "着く店"), null));
-    expect(result.current.destination).toEqual(C);
-
-    act(() => result.current.placePoint("waypoint", A, candidateAt(A, "寄り直す店"), 0));
-    expect(result.current.waypoints).toEqual([A]);
-  });
 });

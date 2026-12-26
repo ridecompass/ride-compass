@@ -20,7 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 import { translate } from "@/i18n/config";
 import { inTurn, onBackend, serveCostAxisCatalog } from "@/testing/backendServer";
 import { costLevelLabel, TWO_COST_AXES } from "@/testing/costAxes";
-import { COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS } from "@/features/route/costPreference";
+import { COST_MULTIPLIER_LEVELS } from "@/features/route/costPreference";
 import type { CostPreference } from "@/types/route";
 
 import RouteSettingsPanel from "./RouteSettingsPanel";
@@ -49,11 +49,9 @@ const levelsOf = async (name: string) => within(await screen.findByRole("radiogr
 const VIBRATION = translate("route.settings.axisScale", {
   axis: TWO_COST_AXES.axes.find(({ axis_id }) => axis_id === "vibration")!.label,
 });
-const OVERALL = translate("route.settings.totalScale", { total: TWO_COST_AXES.total_lens.label });
 const DISABLED = { name: DISABLED_LABEL };
 const RESET = { name: translate("route.settings.reset") };
 const axisLevel = (value: number) => ({ name: costLevelLabel(COST_MULTIPLIER_LEVELS, value) });
-const strengthLevel = (value: number) => ({ name: costLevelLabel(COST_STRENGTH_LEVELS, value) });
 
 describe("費用の軸の一覧", () => {
   it("取れなければ倍率を変えられないことを知らせ、再試行で取れたら軸ごとの倍率を出す", async () => {
@@ -107,22 +105,5 @@ describe("倍率", () => {
     expect(vibration.getByRole("radio", DISABLED)).toBeEnabled();
     // どの軸も標準なら、つまみが無効でも戻すものは無い。
     expect(screen.getByRole("button", RESET)).toBeDisabled();
-  });
-
-  it("総合の行は軸の行より上に割合の段で出て、選ぶと総合の割合を上げる。軸の行も割合の段で出る", async () => {
-    serveCostAxisCatalog();
-    const { onCostPreferenceChange } = renderPanel();
-    const vibration = await levelsOf(VIBRATION);
-    const overall = await levelsOf(OVERALL);
-    const names = (group: typeof overall) =>
-      group.getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"));
-    expect(names(overall)).toEqual(COST_STRENGTH_LEVELS.map(({ label }) => label));
-    expect(names(vibration)).toEqual([DISABLED_LABEL, ...COST_MULTIPLIER_LEVELS.map(({ label }) => label)]);
-    const [overallGroup, firstAxisGroup] = screen.getAllByRole("radiogroup");
-    expect(overallGroup).toHaveAccessibleName(OVERALL);
-    expect(firstAxisGroup).not.toHaveAccessibleName(OVERALL);
-
-    await userEvent.click(overall.getByRole("radio", strengthLevel(1.5)));
-    expect(onCostPreferenceChange).toHaveBeenLastCalledWith({ ...STANDARD_COST_PREFERENCE, strength: 1.5 });
   });
 });

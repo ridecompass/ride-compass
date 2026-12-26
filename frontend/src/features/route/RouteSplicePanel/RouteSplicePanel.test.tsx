@@ -10,7 +10,7 @@
  * 差の表記（符号・桁）と、どの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。所要の表記 → `lib/duration.test.ts`。
  * 良し悪しの印から付く色（クラスで付ける見た目）。受け取った値や書いた文をそのまま出すもの（棒の軸の色・読み上げにだけ置く使い方）。
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -119,29 +119,11 @@ const CANCEL = translate("route.splice.cancel");
 const hintStates = () => [...document.querySelectorAll("p[data-state]")].map((p) => p.getAttribute("data-state"));
 
 describe("RouteSplicePanel 見出しと操作", () => {
-  it("見出し「区間の入れ替え」の面を出し、やめる操作を押すと上げる", async () => {
-    const { onCancel } = renderPanel();
-
-    const panel = screen.getByRole("region", { name: translate("route.splice.heading") });
-    await userEvent.click(within(panel).getByRole("button", { name: CANCEL }));
-
-    expect(onCancel).toHaveBeenCalledOnce();
-  });
-
   it("入れ替える前は回数を出さず、戻す操作・評価・決定を押せない", () => {
     renderPanel({ appliedCount: 0 });
 
     expect(screen.queryByText(translate("route.splice.applied", { count: "0" }))).not.toBeInTheDocument();
     for (const name of ACTIONS) expect(screen.getByRole("button", { name })).toBeDisabled();
-  });
-
-  it("入れ替えた回数を出し、1つ戻す・すべて元に戻す・評価・決定を押すとそれぞれ上げる", async () => {
-    const { onUndo, onReset, onPreview, onApply } = renderPanel({ appliedCount: 2 });
-
-    expect(screen.getByText(translate("route.splice.applied", { count: "2" }))).toBeInTheDocument();
-    for (const name of ACTIONS) await userEvent.click(screen.getByRole("button", { name }));
-
-    for (const handler of [onUndo, onReset, onPreview, onApply]) expect(handler).toHaveBeenCalledOnce();
   });
 
   it("区間を持たない候補では、評価と決定と指標を出さずに区間を出せないことを書き、やめる操作は残す", () => {

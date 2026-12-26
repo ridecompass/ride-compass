@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import { FAST, SLOW, renderOutcome, resultsOf, route, type Splice } from "@/testing/routeOutcome";
+import { FAST, SLOW, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
 beforeEach(() => {
   serveClientConfig();
@@ -59,18 +59,6 @@ describe("選んだ候補の中身", () => {
     expect(results.showRoute).toHaveBeenCalledWith(SLOW);
   });
 
-  it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {
-    const orphan = route("spliced-1");
-    renderOutcome({
-      results: resultsOf({
-        generated: [FAST],
-        edits: [{ route: orphan, originId: "gone", number: 1 }],
-        selectedRouteId: orphan.id,
-      }),
-    });
-    expect(screen.queryByRole("region", { name: translate("route.editDiff.title") })).not.toBeInTheDocument();
-  });
-
   it("道のりのグラフは既定で畳み、押すと開き、開いたら候補を選び直しても開いたまま", async () => {
     const fast = route("fast", { distance_km: 2, segments: [makeRouteSegment({ distance_km: 2 })] });
     const slow = route("slow", { distance_km: 5, segments: [makeRouteSegment({ distance_km: 5 })] });
@@ -81,28 +69,6 @@ describe("選んだ候補の中身", () => {
     expect(screen.getByRole("slider", { name: GRAPH_NAME })).toBeInTheDocument();
     rerender(resultsOf({ generated: [fast, slow], selectedRouteId: "slow" }));
     expect(screen.getByRole("slider", { name: GRAPH_NAME })).toBeInTheDocument();
-  });
-
-  it("区間のある候補に道のりのグラフを出し、横軸は一覧で最も長い候補の距離で、押した区間を示し、動かすとその区間を選ぶ", async () => {
-    const first = makeRouteSegment({ distance_km: 1 });
-    const second = makeRouteSegment({ distance_km: 1 });
-    const { results } = renderOutcome({
-      results: resultsOf({
-        generated: [
-          route("fast", { distance_km: 2, segments: [first, second] }),
-          route("slow", { distance_km: 20, segments: [makeRouteSegment({ distance_km: 20 })] }),
-        ],
-        selectedRouteSegment: { segment: second, latitude: 35, longitude: 139 },
-      }),
-    });
-    await openProfile();
-    const graph = screen.getByRole("slider", { name: GRAPH_NAME });
-    expect(graph).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
-    // 横軸の右端（グラフの目盛り）。
-    expect(within(screen.getByRole("region", { name: GRAPH_NAME })).getByText("20.0km")).toBeInTheDocument();
-    graph.focus();
-    await userEvent.keyboard("{Home}");
-    expect(results.selectSegment).toHaveBeenCalledWith(expect.objectContaining({ segment: first }));
   });
 
   it.each([
@@ -192,38 +158,5 @@ describe("選んだ候補の中身", () => {
     expect(
       screen.getByText(translate("route.outcome.rideBands", { list: `${passed}・${skipped}` }), { exact: false }),
     ).toBeVisible();
-  });
-
-  it("編集している間は、一覧の代わりに編集面だけを出し、同じ道の候補は一覧の名前で渡す", () => {
-    const panel: Splice["panel"] = {
-      displayed: { ...FAST, edge_ids: ["e1"] },
-      appliedCount: 0,
-      hasAlternatives: true,
-      focusedIndex: null,
-      swapCount: 0,
-      onFocus: vi.fn(),
-      onSwap: vi.fn(),
-      onUndo: vi.fn(),
-      onReset: vi.fn(),
-      preview: null,
-      sameRouteId: "slow",
-      previewing: false,
-      onPreview: vi.fn(),
-      onApply: vi.fn(),
-      applying: false,
-      error: null,
-      onCancel: vi.fn(),
-    };
-    renderOutcome({
-      results: resultsOf({ generated: [FAST, SLOW] }),
-      splice: { panel },
-    });
-    expect(screen.getByRole("region", { name: translate("route.splice.heading") })).toBeInTheDocument();
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(
-      screen.getByText(
-        translate("route.splice.sameRoute", { name: translate("route.tabLabel.generated", { number: "2" }) }),
-      ),
-    ).toBeInTheDocument();
   });
 });

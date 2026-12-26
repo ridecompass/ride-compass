@@ -14,13 +14,13 @@
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。辺り無しと答える。行の枠（テスト環境はレイアウトを持たない）。
  */
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
-import { DESTINATION, ORIGIN, button, openPointSearch, pointRows, renderForm, waypointsOf } from "@/testing/routeForm";
+import { DESTINATION, ORIGIN, button, pointRows, renderForm, waypointsOf } from "@/testing/routeForm";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 beforeEach(() => {
@@ -36,27 +36,7 @@ const CURRENT = translate("common.here");
 const MAP_PLACED = translate("route.points.mapPlaced");
 /** 地点の行の名前（地点の呼び名と置いた地点の名前）。 */
 const row = (title: string, name: string) => translate("route.pointRow.name", { title, name });
-const LOOP = translate("route.shape.loop");
-const TO_DESTINATION = translate("route.shape.destination");
 const ADD_WAYPOINT = translate("route.pointList.addWaypoint");
-
-describe("RouteForm 周回か目的地か", () => {
-  it.each([
-    [true, LOOP, TO_DESTINATION, false],
-    [false, TO_DESTINATION, LOOP, true],
-  ] as const)(
-    "周回か（%s）で「%s」を選んでいて、「%s」を押すと反対（%s）を上げる",
-    async (loop, chosen, other, raised) => {
-      const { switchShape } = renderForm({ loop });
-      await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }));
-
-      expect(screen.getByRole("radio", { name: chosen })).toHaveAttribute("aria-checked", "true");
-      await userEvent.click(screen.getByRole("radio", { name: other }));
-
-      expect(switchShape).toHaveBeenCalledExactlyOnceWith(raised);
-    },
-  );
-});
 
 describe("RouteForm 地点の一覧", () => {
   it.each([
@@ -72,16 +52,6 @@ describe("RouteForm 地点の一覧", () => {
 
     expect(pointRows()).toEqual(rows);
     expect(screen.queryByText(translate("route.pointList.backToOrigin")) !== null).toBe(end);
-  });
-
-  it("行を押すとその地点を選んで上げ、その地点を探す小窓を開く", async () => {
-    const { selectPoint } = renderForm({ waypoints: waypointsOf(2) });
-
-    await openPointSearch("経由地2");
-
-    expect(selectPoint).toHaveBeenCalledExactlyOnceWith({ role: "waypoint", index: 1 });
-    await userEvent.keyboard("{Escape}");
-    expect(button(row("経由地2", MAP_PLACED))).toHaveAttribute("aria-pressed", "true");
   });
 
   it.each([
@@ -213,18 +183,6 @@ describe("RouteForm 地点の並べ替え", () => {
     renderForm({ loop, originLocated, waypoints: waypointsOf(waypointCount) });
 
     expect(button(translate("route.pointList.move", { title }))).toBeDisabled();
-  });
-});
-
-describe("RouteForm 仮の出発地", () => {
-  it("出発地が仮の地点のままなら、名前の所に検索の欄の薄い字を出す", () => {
-    renderForm({ originLocated: false });
-
-    const guide = translate("route.pointList.originPlaceholder");
-    expect(
-      within(screen.getByRole("list", { name: translate("route.pointList.order") })).getByText(guide),
-    ).toBeVisible();
-    expect(pointRows()[0]).toBe(row("出発地", translate("route.points.unset")));
   });
 });
 

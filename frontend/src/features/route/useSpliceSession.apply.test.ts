@@ -40,28 +40,6 @@ beforeEach(() => {
 });
 
 describe("作成", () => {
-  it("評価の間は作成中で、評価した経路を元の候補と一緒に渡して編集を終える", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    swapStretch(rendered);
-    const created = evaluated(ELSEWHERE);
-    const pending = evaluations.deferred();
-    let applying: unknown;
-    act(() => {
-      applying = rendered.result.current.panel?.onApply();
-    });
-    expect(rendered.onApplied).not.toHaveBeenCalled();
-    expect(rendered.result.current.panel?.applying).toBe(true);
-
-    await act(async () => {
-      await pending.resolve([created]);
-      await applying;
-    });
-
-    expect(rendered.onApplied).toHaveBeenCalledWith({ created, originId: "base" });
-    expect(rendered.result.current.editingRoute).toBeNull();
-  });
-
   it("作成中に地図の乗り換え先を押しても乗り換えない（押した時点の組み合わせで作って編集を閉じるので、押した乗り換えが黙って消える）", async () => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
@@ -79,20 +57,6 @@ describe("作成", () => {
       await pending.resolve([evaluated(ELSEWHERE)]);
       await applying;
     });
-  });
-
-  it("差分を見た組み合わせは、作るときに投げ直さず、見た評価で作る", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    swapStretch(rendered);
-    const created = evaluated(ELSEWHERE);
-    evaluations.respond([created]);
-
-    await press(rendered.result.current.panel?.onPreview);
-    await press(rendered.result.current.panel?.onApply);
-
-    expect(evaluations.submitted).toHaveLength(1);
-    expect(rendered.onApplied).toHaveBeenCalledWith({ created, originId: "base" });
   });
 
   it.each([

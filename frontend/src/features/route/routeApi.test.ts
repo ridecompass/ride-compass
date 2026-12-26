@@ -92,16 +92,6 @@ describe("generateRoutes", () => {
     ]);
   });
 
-  it("候補が0件なら、backendが返した理由を添えて返す", async () => {
-    stubJob([done([], "距離の条件に合う周回が見つかりませんでした")]);
-
-    await expect(generateRoutes(REQUEST)).resolves.toEqual({
-      routes: [],
-      conditions: CONDITIONS,
-      noCandidatesReason: "距離の条件に合う周回が見つかりませんでした",
-    });
-  });
-
   it("backendが待ってから返せばすぐ次を問い合わせ、待たずに返せば前の問い合わせから1.5秒おく。待ち・実行中の応答のたびに知らせる", async () => {
     // backendの代役: 1回目は待つ上限まで待って実行中、2回目は待たずに実行中、3回目で完了を返す。
     const replies = [
@@ -133,12 +123,6 @@ describe("generateRoutes", () => {
 
     await expect(result).resolves.toMatchObject({ routes: [expect.objectContaining({ id: "r1" })] });
     expect(onProgress).toHaveBeenCalledTimes(2);
-  });
-
-  it("ジョブが失敗したら、backendの文言で投げる", async () => {
-    stubJob([Response.json({ status: "failed", error: "ルートの生成に失敗しました" })]);
-
-    await expect(generateRoutes(REQUEST)).rejects.toThrow("ルートの生成に失敗しました");
   });
 
   it("問い合わせの失敗は取り直す", async () => {

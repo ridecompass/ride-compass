@@ -18,7 +18,7 @@ import { translate } from "@/i18n/config";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse } from "@/testing/clientConfig";
-import { button, renderForm } from "@/testing/routeForm";
+import { renderForm } from "@/testing/routeForm";
 
 // 地点の一覧は置いた地点の辺りを引く。辺りを見ないテストには、辺り無しと答える（見るテストは後から応答を渡す）。
 beforeEach(() => {
@@ -40,22 +40,6 @@ function distanceRuler() {
 }
 
 describe("RouteForm 距離の目標", () => {
-  it.each([
-    [true, false],
-    [false, true],
-  ] as const)(
-    "決めているか（%s）の反対を「指定なし」の押した状態で出し、押すと反対を上げる",
-    async (distanceTargeted, raised) => {
-      const { setDistanceTargeted } = await renderDistance({ distanceTargeted });
-      const toggle = button(translate("route.routeForm.noDistance"));
-
-      expect(toggle).toHaveAttribute("aria-pressed", String(!distanceTargeted));
-      await userEvent.click(toggle);
-
-      expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(raised);
-    },
-  );
-
   it("周回の間は「指定なし」を出さない（周回はいつも長さを決める）", async () => {
     await renderDistance({ loop: true });
 

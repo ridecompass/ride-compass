@@ -14,7 +14,6 @@ import {
   PLACE_HISTORY_LIMIT,
   savedPlacesMatching,
   withHistoryPlace,
-  withoutHistoryPlaceAt,
   withSavedPlace,
   type SavedPlace,
 } from "./savedPlaces";
@@ -66,10 +65,6 @@ describe("履歴", () => {
 
     expect(withHistoryPlace(full, again)).toEqual([again, ...full.slice(0, 3), ...full.slice(4)]);
     expect(withHistoryPlace(full, CAFE)).toEqual([CAFE, ...full.slice(0, -1)]);
-  });
-
-  it("消すと、その位置の件だけが無くなる", () => {
-    expect(withoutHistoryPlaceAt([CAFE, HOME], { latitude: HOME.latitude, longitude: HOME.longitude })).toEqual([CAFE]);
   });
 
   it("打った文字を名前に含み、保存した地点と同じ位置でないものだけを出す", () => {

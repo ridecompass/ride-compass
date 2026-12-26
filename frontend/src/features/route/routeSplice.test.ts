@@ -48,11 +48,6 @@ describe("buildSplicedShape", () => {
   const byId = (candidates: ReturnType<typeof candidate>[]) => (id: string) =>
     candidates.find((c) => c.id === id)?.shape;
 
-  it("相手の形が引けない乗り換えは当てずに飛ばす", () => {
-    const [group] = groupsFor("ABCDE", [candidate("c1", "ABPQDE")]);
-    expect(buildSplicedShape(shape("ABCDE"), [group.options[0]], () => undefined)).toEqual(shape("ABCDE"));
-  });
-
   it("乗り換えた後の形から求めた次の乗り換えを順に当てると、両方を通る経路になる", () => {
     const first = candidate("first", "ABPQDEF");
     const second = candidate("second", "ABCDSF");

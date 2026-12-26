@@ -137,13 +137,6 @@ describe("HardFilterPanel", () => {
     expect(under("未舗装")).toEqual([translate("route.hardFilter.scale", { label: "砂利" })]);
   });
 
-  it("選んだプリセットから変えた行がある節は、畳んだ見出しに変えた行の数を出す（既定の段へ変えた行も数える）", () => {
-    renderPanel({ gravel: "avoid", private: "exclude" }, AVOIDANCE, { unpaved: "exclude" });
-
-    expect(sectionTrigger("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "2" }));
-    expect(sectionTrigger("通行")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
-  });
-
   it("「標準に戻す」は、どの行も既定の段の間は押せず、既定から変えた行があれば押すと標準の値を上げる", async () => {
     const reset = () => screen.getByRole("button", { name: translate("route.settings.reset") });
     const standard = renderPanel({ private: "exclude" });

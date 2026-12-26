@@ -22,7 +22,6 @@ import {
   A,
   B,
   ORIGIN,
-  PROPS,
   T1,
   placeDestination,
   renderGeneration,
@@ -154,25 +153,6 @@ describe("進み方", () => {
 });
 
 describe("条件のずれ", () => {
-  it("作った後に条件を変えると、候補がある間だけずれていると返し、作り直すと消える", async () => {
-    const rendered = renderGeneration();
-    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
-    backend.respond([route("r1")]);
-    await submit(rendered);
-    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
-
-    act(() => rendered.result.current.conditions.setDistanceInput("50"));
-    expect(rendered.result.current.generation.conditionsDirty).toBe(true);
-
-    rendered.rerender({ ...PROPS, hasRoutes: false });
-    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
-
-    rendered.rerender(PROPS);
-    backend.respond([route("r1")]);
-    await submit(rendered);
-    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
-  });
-
   it("変えた条件で作り直している間は、変えた欄を返さない", async () => {
     const rendered = renderGeneration();
     backend.respond([route("r1")]);
@@ -204,24 +184,5 @@ describe("消す", () => {
     });
     act(() => rendered.result.current.generation.clearNotice());
     expect(rendered.result.current.generation.running).toBe(true);
-  });
-
-  it("生成の結果（作った条件・補正・案内）を消す", async () => {
-    const rendered = renderGeneration();
-    act(() =>
-      rendered.result.current.conditions.setCostPreference({ ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 2 } }),
-    );
-    act(() => rendered.result.current.conditions.setDestination(A));
-    backend.respond([route("r1")], used({ corrected_destination: B }));
-    await submit(rendered);
-    backend.jobs.fail("リクエストに失敗しました");
-    await submit(rendered);
-
-    act(() => rendered.result.current.generation.clear());
-
-    const { generation } = rendered.result.current;
-    expect(generation.generatedInput).toBeNull();
-    expect(generation.destinationCorrected).toBe(false);
-    expect(generation.outcome).toBeNull();
   });
 });

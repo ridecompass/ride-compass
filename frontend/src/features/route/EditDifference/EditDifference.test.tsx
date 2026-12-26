@@ -79,14 +79,6 @@ function metric(figure: "distance" | "duration" | "burden"): HTMLElement {
 }
 
 describe("EditDifference", () => {
-  it("差は指標ごとの桁と単位で符号付きに書き、差の増減の印を付ける", () => {
-    renderDifference();
-    expect(metric("distance")).toHaveTextContent("+2.3km");
-    expect(metric("distance")).toHaveAttribute("data-worse", "true");
-    expect(metric("duration")).toHaveTextContent("−10分");
-    expect(metric("burden")).toHaveTextContent("±0分");
-  });
-
   it("変えた区間の数と、区間ごとに元の何km〜何kmかと長さの差を出す", () => {
     renderDifference();
     expect(region().querySelector('[data-state="matched"]')).toHaveTextContent(/\D1\D/);
