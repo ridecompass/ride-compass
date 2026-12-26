@@ -192,9 +192,6 @@ def stages_to_run(names: Sequence[str] | None) -> list[DeriveStage]:
     `NETWORK`だけを選べば段は流さない（配列はどのときも作る）。"""
     if not names:
         return list(STAGES)
-    unknown = sorted(set(names) - {*STAGE_NAMES, NETWORK})
-    if unknown:
-        raise ValueError(f"知らない段: {unknown}（段は {', '.join((*STAGE_NAMES, NETWORK))}）")
     chosen = set(names) - {NETWORK}
     for stage in STAGES:
         if chosen & set(stage.after):
@@ -394,7 +391,7 @@ async def _derive_and_export(database_url: str, stages: Sequence[str] | None) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="生データから派生を作り直す（選んだ段と、それを読む後ろの段。選ばなければ全部の段）")
-    parser.add_argument("--stages", nargs="+", metavar="段",
+    parser.add_argument("--stages", nargs="+", choices=(*STAGE_NAMES, NETWORK), metavar="段",
                         help=f"作り直す段（{', '.join(STAGE_NAMES)}）。その出力を読む後ろの段も流す。"
                              f"{NETWORK}は段を流さず道路網の配列だけを作る")
     return run_batch_cli(parser, lambda args, database_url: _derive_and_export(database_url, args.stages))

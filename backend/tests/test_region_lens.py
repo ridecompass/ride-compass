@@ -412,11 +412,12 @@ async def test_a_road_is_joined_only_where_its_colour_and_direction_stay_the_sam
         {"70-0": 90.0, "70-1-2": 0.0}, abs=0.1)
 
 
-def _closed_by_day_network(hit_segment=(0, 0), hit_forward=(0, 1)):
-    """格子の真ん中から東へ2区間の平らな道60。区間`hit_segment`の向き`hit_forward`（1は道の向き、0は逆向き）に1件ずつ、
-    昼（8〜20時）だけ効く自転車も対象の一方通行が当たる。既定は区間0の両方の向き。"""
+def _closed_by_day_network():
+    """格子の真ん中から東へ2区間の平らな道60。区間0の両方の向きと、区間1の道の向き（東へ）に1件ずつ、昼（8〜20時）だけ効く
+    自転車も対象の一方通行が当たる。"""
     lat, lon = COORDINATES[CENTER]
     daytime = RegulationSlot(True, hours_from=8 * 60, hours_to=20 * 60).as_values()
+    hit_segment, hit_forward = (0, 0, 1), (0, 1, 1)
     n = len(hit_forward)
     return _flat_network(
         {600 + i: (lat, round(lon + i * 0.001, 7)) for i in range(3)}, {(60, i): (600 + i, 601 + i) for i in range(2)},
@@ -435,36 +436,23 @@ async def _day_and_night(client) -> tuple[str, str]:
             next(key for key, hour in hours.items() if not 8 <= hour < 20))
 
 
-async def test_a_road_closed_both_ways_is_left_unpainted_in_the_frames_the_map_draws_it_impassable(
+async def test_a_road_closed_by_a_regulation_shows_only_the_directions_the_route_takes_in_the_frames_it_is_closed(
         client, override_dependency, rough_axis_declared, road_network_root):
     """両向きとも規制で塞がる区間は、路面タイルがそのコマで通れない道として描くので、レンズはそのコマで値を載せない
-    （塗ると、生成が通らない道を通れる道の色で示す）。規制の効かない夜のコマと、コマを選ばない地図では、道の2区間をつないで塗る。
-    コマごとに同じタイルを引き、前のコマの持ちを返さないことも見る。"""
+    （塗ると、生成が通らない道を通れる道の色で示す）。片向きだけ塞がる区間は、塞がるコマでは塞がれた向きの値を出さない
+    （出すと、ルートが辿らない向きを通れる向きと同じ色で示す）。規制の効かない夜のコマと、コマを選ばない地図では、道の
+    2区間をつないで両向きを塗る。コマごとに同じタイルを引き、前のコマの持ちを返さないことも見る。"""
     _serve_weather(override_dependency, Weather())
     await serve_road_network(road_network_root, _closed_by_day_network())
     day, night = await _day_and_night(client)
 
-    async def seen(frame: str | None) -> set[str]:
+    async def seen(frame: str | None) -> dict[str, set[str]]:
         painted = await _lens(client, "rough", **({} if frame is None else {"road_surface_frame": frame}))
-        return {key for key, values in painted.items() if values}
-
-    assert [await seen(frame) for frame in (None, night, day)] == [{"60-0-1"}, {"60-0-1"}, {"60-1"}]
-
-
-async def test_a_road_closed_one_way_shows_only_the_direction_the_route_takes_in_the_frames_it_is_closed(
-        client, override_dependency, rough_axis_declared, road_network_root):
-    """片向きだけ規制で塞がる道は、塞がるコマでは、レンズが塞がれた向きの値を出さない（出すと、ルートが辿らない向きを
-    通れる向きと同じ色で示す）。道の向き（東へ）だけが昼に塞がる道を、昼・夜・コマを選ばない地図で見る。"""
-    _serve_weather(override_dependency, Weather())
-    await serve_road_network(road_network_root, _closed_by_day_network(hit_segment=(0, 1), hit_forward=(1, 1)))
-    day, night = await _day_and_night(client)
-
-    async def seen(frame: str | None) -> set[str]:
-        painted = await _lens(client, "rough", **({} if frame is None else {"road_surface_frame": frame}))
-        return set(painted["60-0-1"]) - {ROAD_BEARING_LEAF}
+        return {key: set(values) - {ROAD_BEARING_LEAF} for key, values in painted.items() if values}
 
     both = {LENS_ALONG_LEAF, LENS_AGAINST_LEAF}
-    assert [await seen(frame) for frame in (None, night, day)] == [both, both, {LENS_AGAINST_LEAF}]
+    assert [await seen(frame) for frame in (None, night, day)] == [
+        {"60-0-1": both}, {"60-0-1": both}, {"60-1": {LENS_AGAINST_LEAF}}]
 
 
 class _NoForecast(Weather):
@@ -477,10 +465,10 @@ class _NoForecast(Weather):
         raise MsmUnavailableError("未同期")
 
 
-@pytest.mark.parametrize(("lens_id", "status_code"), [("ascent", 200), ("headwind", 503)])
-async def test_without_the_forecast_the_map_paints_only_the_lenses_that_do_not_depend_on_the_wind(
+@pytest.mark.parametrize(("lens_id", "status_code"), [("ascent", 200), ("headwind", 503), ("nothing", 404)])
+async def test_without_the_forecast_the_map_paints_only_the_known_lenses_that_do_not_depend_on_the_wind(
         lens_id, status_code, client, override_dependency, rough_axis_declared, road_network_root):
-    """予報を読めなくても、風に依らないレンズ（坂）は塗り、風に依るレンズは無風で塗らずに断る。"""
+    """予報を読めなくても、風に依らないレンズ（坂）は塗り、風に依るレンズは無風で塗らずに断る。名前の無いレンズは塗るものが無い。"""
     _serve_weather(override_dependency, _NoForecast())
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
 
@@ -503,20 +491,18 @@ async def test_a_new_road_network_generation_paints_its_own_roads(client, rough_
     assert _key(new_way) in await _lens(client, "total")
 
 
-@pytest.mark.parametrize("ends_after_the_frame", [True, False], ids=["最新のrunの中の時刻", "最新のrunの終わりから先の時刻"])
-async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(
-        client, override_dependency, ends_after_the_frame):
-    """配信元が新しいrunを出さない間も前に出たrunの風で塗り、画面が但し書きを出せるよう、そのコマにrunの終わりの時刻を載せる
-    （どのタイルも同じ予報から引くので、コマで配る）。"""
+async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(client, override_dependency):
+    """配信元が新しいrunを出さない間も前に出たrunの風で塗り、画面が但し書きを出せるよう、最新のrunの終わりから先のコマに
+    runの終わりの時刻を載せる（どのタイルも同じ予報から引くので、コマで配る）。最新のrunの中のコマには載せない。"""
     next_hour = datetime.now(JST).replace(minute=0, second=0, microsecond=0, tzinfo=None) + timedelta(hours=1)
-    latest_run_end = next_hour + timedelta(hours=1) if ends_after_the_frame else next_hour
-    _serve_weather(override_dependency, Weather(replace(CALM, latest_run_end=latest_run_end)))
+    run_end = next_hour + timedelta(hours=1)
+    _serve_weather(override_dependency, Weather(replace(CALM, latest_run_end=run_end)))
 
     response = await client.get("/api/region/time-frames")
 
     assert response.status_code == 200, response.text
-    [frame] = [frame for frame in response.json()["lens"] if frame["key"].endswith(f"{next_hour:%Y%m%d%H}")]
-    assert frame["wind_previous_run_from"] == (None if ends_after_the_frame else f"{next_hour:%Y-%m-%dT%H:%M}")
+    previous = {frame["key"][-10:]: frame["wind_previous_run_from"] for frame in response.json()["lens"]}
+    assert (previous[f"{next_hour:%Y%m%d%H}"], previous[f"{run_end:%Y%m%d%H}"]) == (None, f"{run_end:%Y-%m-%dT%H:%M}")
 
 
 async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, rough_axis_declared, road_network_root):
@@ -541,14 +527,6 @@ async def test_a_tile_without_roads_paints_nothing(client, rough_axis_declared, 
     assert _decoded(response.content) == {}
 
 
-async def test_an_unknown_lens_has_nothing_to_paint(client, road_network_root, rough_axis_declared):
-    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-
-    unknown = await client.get(f"/api/region/lens-tiles/nothing/{Z}/{X}/{Y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
-
-    assert unknown.status_code == 404
-
-
 async def test_the_same_request_is_answered_from_the_kept_response_until_an_input_changes(
         client, override_dependency, monkeypatch, rough_axis_declared, road_network_root):
     """同じ入力の2回目は持ちから返し、値を変える入力（利用者の値・軸の定義）が変われば求め直す。定義を差し替えても前の持ちを
@@ -571,20 +549,23 @@ async def test_the_same_request_is_answered_from_the_kept_response_until_an_inpu
     assert heavier[rough][LENS_ALONG_LEAF] == pytest.approx(2 * first[rough][LENS_ALONG_LEAF], abs=2 * STEP)
 
 
-async def test_the_same_frame_of_the_forecast_shares_the_kept_response(
+async def test_the_same_frame_of_the_same_forecast_shares_the_kept_response(
         client, override_dependency, monkeypatch, rough_axis_declared, road_network_root):
-    """風に依るレンズは、予報の同じコマの要求どうしで持ちを分け合い、別のコマでは求め直す。"""
-    _serve_weather(override_dependency, Weather(NORTH_WIND))
+    """風に依るレンズは、予報の同じコマの要求どうしで持ちを分け合い、別のコマでは求め直す。同期が予報を入れ替えたら、
+    前の予報で塗った持ちを返さずに求め直す。"""
+    weather = Weather(NORTH_WIND)
+    _serve_weather(override_dependency, weather)
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-    frames = [await _lens_frame(client, hours) for hours in (1, 1, 2)]
+    later = await _lens_frame(client, 2)
     calls = record_external_calls(monkeypatch, lens_service)
 
-    for frame in frames:
+    for version, frame in (("fake", None), ("fake", None), ("fake", later), ("replaced", None)):
+        weather.version = version
         response = await client.get(f"/api/region/lens-tiles/headwind/{Z}/{X}/{Y}.pbf",
-                                    params={"speed_kmh": ASSUMED_SPEED_KMH, "frame": frame})
+                                    params={"speed_kmh": ASSUMED_SPEED_KMH, **({"frame": frame} if frame else {})})
         assert response.status_code == 200, response.text
 
-    assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss"]
+    assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss", "miss"]
 
 
 async def test_a_frame_starting_halfway_between_two_hours_paints_and_keeps_the_later_hour(
@@ -608,22 +589,6 @@ async def test_a_frame_starting_halfway_between_two_hours_paints_and_keeps_the_l
 
     assert [call.fields["cache"] for call in calls] == ["miss", "miss"]
     assert tiles[0] != tiles[1]
-
-
-async def test_a_replaced_forecast_paints_the_wind_anew(
-        client, override_dependency, monkeypatch, rough_axis_declared, road_network_root):
-    """同期が予報を入れ替えたら、風に依るレンズは前の予報で塗った持ちを返さずに求め直す。"""
-    weather = Weather(NORTH_WIND)
-    _serve_weather(override_dependency, weather)
-    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-    calls = record_external_calls(monkeypatch, lens_service)
-
-    for version in ("fake", "fake", "replaced"):
-        weather.version = version
-        response = await client.get(f"/api/region/lens-tiles/headwind/{Z}/{X}/{Y}.pbf", params={"speed_kmh": ASSUMED_SPEED_KMH})
-        assert response.status_code == 200, response.text
-
-    assert [call.fields["cache"] for call in calls] == ["miss", "hit", "miss"]
 
 
 async def test_a_frame_of_a_replaced_forecast_is_refused(client, override_dependency, rough_axis_declared, road_network_root):

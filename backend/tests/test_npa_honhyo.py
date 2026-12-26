@@ -1,7 +1,7 @@
 """`batch/source_adapters/npa_honhyo.py`——警察庁の本票の緯度・経度の列（度分秒を連結した数字列）を10進の度へ読む。
 
 入口は`latitude_from_raw`・`longitude_from_raw`。読めない列と、日本の範囲を外れた値はNoneになる。
-度分秒の読み方（どちらも同じ変換を通る）は、配布物の実データ1行（緯度と経度）で見る。
+度分秒の読み方（どちらも同じ変換を通る）は、配布物の実データ1行（緯度と経度）も表の行に置いて見る。
 
 ここで見ないもの:
 - 本票CSVを読んで範囲の中の行を返す取込（`read_npa_honhyo`）→ どのテストも通さない（派生の段のテストは
@@ -22,62 +22,36 @@ def encode(degrees: int, minutes: int, milliseconds: int) -> str:
 
 
 @pytest.mark.parametrize(
-    "raw",
-    [
-        "35.40105",  # 数字以外を含む
-        "1234567",  # 度の桁が無い
-    ],
-)
-def test_a_column_that_is_not_the_notation_has_no_value(raw):
-    assert latitude_from_raw(raw) is None
-    assert longitude_from_raw(raw) is None
-
-
-@pytest.mark.parametrize(
-    ("raw", "valid"),
-    [
-        (encode(35, 59, 59999), True),  # 分も秒も60未満
-        (encode(35, 60, 0), False),  # 分が60
-        (encode(35, 0, 60000), False),  # 秒が60
-    ],
-)
-def test_minutes_or_seconds_of_sixty_or_more_are_broken_values(raw, valid):
-    assert (latitude_from_raw(raw) is not None) is valid
-
-
-@pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        (encode(20, 0, 0), 20.0),  # 範囲の端は含む
+        ("35.40105", None),  # 数字以外を含む
+        ("1234567", None),  # 度の桁が無い
+        (encode(35, 59, 59999), pytest.approx(35 + 59 / 60 + 59.999 / 3600)),  # 分も秒も60未満
+        (encode(35, 60, 0), None),  # 分が60
+        (encode(35, 0, 60000), None),  # 秒が60
+        (encode(20, 0, 0), 20.0),  # 日本の範囲の端は含む
         (encode(46, 0, 0), 46.0),
         (encode(19, 59, 59999), None),
         (encode(46, 0, 1), None),
+        # 本票CSVの実データ1行目（北海道札幌方面）。桁の切り出しの取り違えは、合成した値では気づきにくい——秒が3桁ぶん
+        # スケールされている点を含め、配布物そのもので確かめる。
+        ("431007628", pytest.approx(43 + 10 / 60 + 7.628 / 3600, abs=1e-4)),
     ],
 )
-def test_a_latitude_outside_japan_has_no_value(raw, expected):
+def test_a_latitude_is_read_from_the_notation_within_japan(raw, expected):
     assert latitude_from_raw(raw) == expected
 
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
+        ("35.40105", None),
         (encode(122, 0, 0), 122.0),
         (encode(154, 0, 0), 154.0),
         (encode(121, 59, 59999), None),
         (encode(154, 0, 1), None),
+        ("1410328320", pytest.approx(141 + 3 / 60 + 28.320 / 3600, abs=1e-4)),  # 本票CSVの実データ1行目
     ],
 )
-def test_a_longitude_outside_japan_has_no_value(raw, expected):
+def test_a_longitude_is_read_from_the_notation_within_japan(raw, expected):
     assert longitude_from_raw(raw) == expected
-
-
-def test_a_real_row_from_the_published_csv_is_read_correctly():
-    """本票CSVの実データ1行目（北海道札幌方面）。桁の切り出しの取り違えは、合成した
-    値では気づきにくい——秒が3桁ぶんスケールされている点を含め、配布物そのもので確かめる。
-    """
-    latitude = latitude_from_raw("431007628")
-    longitude = longitude_from_raw("1410328320")
-
-    assert latitude is not None and round(latitude, 4) == round(43 + 10 / 60 + 7.628 / 3600, 4)
-    assert longitude is not None and round(longitude, 4) == round(141 + 3 / 60 + 28.320 / 3600, 4)
-

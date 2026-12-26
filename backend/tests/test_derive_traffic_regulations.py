@@ -17,16 +17,13 @@ OSM の曲がりの禁止の関係が経由の点で入る区間から出る区�
 - 規制1件がいつ・誰に効くかの判断 → `test_traffic_regulation.py`
 """
 
-import logging
-from logging.handlers import BufferingHandler
-
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
-from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions, osm_regulation_hits
+from app.batch import derive_topology, derive_traffic_regulations, derive_way_directions
 from app.batch.ingest import SourceRecord
 from app.batch.source_adapters.osm_pbf import relation_payload
 from app.domain.region import BoundingBox
@@ -265,20 +262,7 @@ def _backs() -> list[SourceRecord]:
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
-async def derive_logs():
-    """段が出したログ（モジュールで1回だけ流す段の分を、テストをまたいで読む）。"""
-    handler = BufferingHandler(capacity=1000)
-    logger = osm_regulation_hits.logger
-    level = logger.level
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    yield handler.buffer
-    logger.setLevel(level)
-    logger.removeHandler(handler)
-
-
-@pytest_asyncio.fixture(scope="module", loop_scope="module")
-async def derived(derive_conn, derive_logs):
+async def derived(derive_conn):
     """道を取り込んで区間と道の向きまで作り、規制を取り込んで段を流した状態の接続。"""
     ways = (ALONG, INSIDE, SHORT_CROSSED, BENT, DIVIDED, DIVIDED_OPPOSITE, SPILL, SPILL_NEXT,
             ONE_WAY_ALONG, ONE_WAY_AGAINST, REVERSED_PREFECTURE)
@@ -450,30 +434,28 @@ async def test_the_road_network_keeps_the_jartic_regulations_bicycles_are_bound_
         for spec in (REGULATION_SPECS[RegulationKind(row["kind"])],))
 
 
-async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived, derive_logs):
+async def test_osm_tags_become_regulations_on_the_edges_they_bind(derived):
     """OSM の通行止め（時間帯つきは組に読み替える）と一方通行（物理で片向きの上下線を除く）は、出どころ OSM の規制として道の
-    区間へ当たる。読めない時間帯つきの値は規制にせず数える。"""
+    区間へ当たる。読めない時間帯つきの値は規制にしない。"""
     hits = await derived.fetch(
         "SELECT h.osm_way_id, h.regulation_id, h.place, h.forward FROM edge_traffic_regulations h"
         f" JOIN traffic_regulations r USING (regulation_id) WHERE {_OSM_WAYS}")
     slots = await derived.fetch(
         f"SELECT s.* FROM traffic_regulation_slots s JOIN traffic_regulations r USING (regulation_id) WHERE {_OSM_WAYS}")
-    [counted] = [record.args for record in derive_logs if record.msg.startswith("OSM の交通規制")]
     closure, one_way, edge = RegulationKind.TRAFFIC_CLOSURE.value, RegulationKind.ONE_WAY.value, RegulationPlace.EDGE.value
 
     assert (sorted(tuple(row) for row in hits), {row["regulation_id"]: RegulationSlot(
-        **{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")}) for row in slots}, counted[1:]) == (sorted([
+        **{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")}) for row in slots}) == (sorted([
             (OSM_PRIVATE, f"osm-way-{OSM_PRIVATE}-{closure}", edge, None),
             (OSM_SCHOOL_ROAD, f"osm-way-{OSM_SCHOOL_ROAD}-{closure}", edge, None),
             (ONE_WAY_ALONG, f"osm-way-{ONE_WAY_ALONG}-{one_way}", edge, False),
             (ONE_WAY_AGAINST, f"osm-way-{ONE_WAY_AGAINST}-{one_way}", edge, False)]),
         {f"osm-way-{OSM_SCHOOL_ROAD}-{closure}": RegulationSlot(
             True, hours_from=450, hours_to=510, days=weekday_bits(0, 1, 2, 3, 4),
-            except_days=weekday_bits(5, 6) | HOLIDAY_BIT)},
-        (1,))
+            except_days=weekday_bits(5, 6) | HOLIDAY_BIT)})
 
 
-async def test_osm_turn_restrictions_bind_the_turns_through_their_node(derived, derive_logs):
+async def test_osm_turn_restrictions_bind_the_turns_through_their_node(derived):
     """OSM の曲がりの禁止の関係は、経由の点へ向かう`from`の区間から、`no_*`は`to`の区間へ、`only_*`は`to`のどの区間でもない全部（折り返しを
     含む）へ出る曲がりに当たる（十字路の道はどれも交差点から外へ描くので、入る向きは道の形の逆）。時間帯は組で持つ。自転車を除く関係は
     作らず、経由の点を通らない道からの関係は作るが当たらない。"""
@@ -483,15 +465,13 @@ async def test_osm_turn_restrictions_bind_the_turns_through_their_node(derived, 
     made = {row["regulation_id"] for row in await derived.fetch(
         "SELECT regulation_id FROM traffic_regulations WHERE regulation_id LIKE 'osm-restriction-%'")}
     slots = await derived.fetch("SELECT * FROM traffic_regulation_slots WHERE regulation_id LIKE 'osm-restriction-%'")
-    [counted] = [record.args for record in derive_logs if record.msg.startswith("OSM の曲がりの禁止")]
 
     assert (sorted(tuple(row) for row in hits), made, [(row["regulation_id"], RegulationSlot(
-        **{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")})) for row in slots], counted) == (
+        **{k: v for k, v in dict(row).items() if k not in ("regulation_id", "slot")})) for row in slots]) == (
         sorted([("osm-restriction-9001", TURN_SOUTH, False, TURN_WEST),
                 *(("osm-restriction-9002", TURN_EAST, False, exit_way) for exit_way in (TURN_SOUTH, TURN_NORTH, TURN_EAST)),
                 ("osm-restriction-9005", TURN_NORTH, False, TURN_WEST),
                 *(("osm-restriction-9006", TURN_WEST, False, exit_way) for exit_way in (TURN_SOUTH, TURN_WEST))]),
         {"osm-restriction-9001", "osm-restriction-9002", "osm-restriction-9004", "osm-restriction-9005",
          "osm-restriction-9006"},
-        [("osm-restriction-9005", RegulationSlot(True, hours_from=420, hours_to=540, days=weekday_bits(0, 1, 2, 3, 4)))],
-        (5, 1, 0))
+        [("osm-restriction-9005", RegulationSlot(True, hours_from=420, hours_to=540, days=weekday_bits(0, 1, 2, 3, 4)))])

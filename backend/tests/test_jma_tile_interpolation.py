@@ -101,38 +101,36 @@ def test_a_point_lands_only_in_the_quadrant_it_lies_in_at_twice_its_offset(x, y)
         assert only["geometry"]["coordinates"] == [2 * (x - left), 2 * (y - bottom)]
 
 
-def test_attributes_and_ids_are_carried_over():
-    """危険度は地物の属性で塗るので、切り出しで落とすと色が消える。"""
+def test_attributes_ids_and_the_extent_of_the_layer_are_carried_over():
+    """危険度は地物の属性で塗るので、切り出しで落とすと色が消える。層が自分の広さを持つなら、その真ん中で切る。"""
     parent = mapbox_vector_tile.encode(
-        [{"name": "flood", "features": [{"geometry": Point(100, 3000), "properties": {"level": 4}, "id": 7}]}]
+        [{"name": "small", "features": [{"geometry": Point(100, 400), "properties": {"level": 4}, "id": 7}]}],
+        per_layer_options={"small": {"extents": 512}},
     )
 
-    [only] = decoded(crop_and_upscale_mvt(parent, (0, 0)))["flood"]["features"]
+    layer = decoded(crop_and_upscale_mvt(parent, (0, 0)))["small"]
 
-    assert (only["properties"], only["id"]) == ({"level": 4}, 7)
+    [only] = layer["features"]
+    assert (only["properties"], only["id"], only["geometry"]["coordinates"], layer["extent"]) == (
+        {"level": 4}, 7, [200, 288], 512)
 
 
-def test_a_line_crossing_into_the_next_quadrant_is_kept_a_little_past_the_edge():
-    """線をちょうど縁で切ると、隣のタイルとの継ぎ目で途切れて見える。余白は縁の外へ短く残すだけにする。"""
-    parent = mvt(feature(LineString([(1000, 3000), (4000, 3000)])))
+def test_lines_and_polygons_crossing_into_the_next_quadrant_are_kept_a_little_past_the_edge_as_they_are():
+    """線をちょうど縁で切ると、隣のタイルとの継ぎ目で途切れて見える。余白は縁の外へ短く残すだけにする。面は面のまま切る。"""
+    parent = mvt(feature(LineString([(1000, 3000), (4000, 3000)]), name="line"),
+                 feature(Polygon([(1000, 1000), (3000, 1000), (3000, 3000), (1000, 3000)]), name="area"))
 
-    [line] = decoded(crop_and_upscale_mvt(parent, (0, 0)))["flood"]["features"]
+    features = decoded(crop_and_upscale_mvt(parent, (0, 0)))["flood"]["features"]
 
-    xs = [point[0] for point in line["geometry"]["coordinates"]]
+    by_name = {f["properties"]["name"]: f["geometry"] for f in features}
+    xs = [point[0] for point in by_name["line"]["coordinates"]]
     assert min(xs) == 2000
     assert EXTENT < max(xs) <= EXTENT * 1.05
-
-
-def test_a_polygon_is_clipped_to_the_quadrant_as_a_polygon():
-    parent = mvt(feature(Polygon([(1000, 1000), (3000, 1000), (3000, 3000), (1000, 3000)])))
-
-    [area] = decoded(crop_and_upscale_mvt(parent, (1, 1)))["flood"]["features"]
-
-    clipped = shape(area["geometry"])
-    assert clipped.geom_type == "Polygon"
-    west, south, east, north = clipped.bounds
-    assert west < 0 and east == 2 * (3000 - HALF)
-    assert south == 2 * 1000 and north > EXTENT
+    area = shape(by_name["area"])
+    assert area.geom_type == "Polygon"
+    west, south, east, north = area.bounds
+    assert west == 2 * 1000 and east > EXTENT
+    assert south < 0 and north == 2 * (3000 - HALF)
 
 
 def test_a_line_keeps_only_its_line_parts_when_it_also_touches_the_edge_at_a_point():
@@ -163,12 +161,3 @@ def test_a_line_split_into_several_pieces_keeps_every_piece(line):
 
     assert piece["geometry"]["type"] == "MultiLineString"
     assert len(piece["geometry"]["coordinates"]) == 2
-
-
-def test_a_layer_with_its_own_extent_is_split_at_its_own_middle():
-    parent = mvt(feature(Point(100, 400)), layer="small", extent=512)
-
-    child = decoded(crop_and_upscale_mvt(parent, (0, 0)))["small"]
-
-    assert child["extent"] == 512
-    assert child["features"][0]["geometry"]["coordinates"] == [200, 288]

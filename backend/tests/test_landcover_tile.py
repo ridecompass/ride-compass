@@ -8,8 +8,8 @@
   決める（`test_region_routes.py`）
 - 鍵の世代（タイルの版とラスタ構成の指紋）の作り方 → `test_region_tile_cache.py`
 
-ラスタ（`landcover_raster`の口）と、キャッシュを通す骨格（`serve_region_tile`）は代役へ差し替え、
-本物の署名へ当てる（`bound`）。範囲外の空のタイルのテストだけは骨格を本物で通す。
+ラスタ（`landcover_raster`の口）は代役へ差し替え、本物の署名へ当てる（`bound`）。キャッシュを通す骨格は本物を通す
+（ディスクの置き場はテストごとの一時ディレクトリ）。
 """
 
 
@@ -44,33 +44,17 @@ def raster(monkeypatch):
     return fake
 
 
-@pytest.fixture
-def served(monkeypatch):
-    """キャッシュを通す骨格の代役。渡された引数を残し、タイルを作る関数を呼んでその結果を返す。"""
-    calls: list[dict] = []
-
-    async def serve(**kwargs):
-        calls.append(kwargs)
-        content = await kwargs["fetch_tile"]({})
-        return content
-
-    monkeypatch.setattr(service, "serve_region_tile", bound(service.serve_region_tile, serve))
-    return calls
-
-
 # ---- 配信 ----
 
 
-async def test_a_tile_is_drawn_from_the_raster_through_the_cache(raster, served):
-    response = await service.get_landcover_tile(10, 905, 403)
-
-    assert response == b"10/905/403"
-    assert (served[0]["z"], served[0]["x"], served[0]["y"]) == (10, 905, 403)
+async def test_a_tile_is_drawn_from_the_raster_through_the_cache(raster):
+    """隣のタイルを続けて引いても、それぞれの絵が返る（鍵に z/x/y が入らないと、先に置いた絵が返る）。"""
+    assert await service.get_landcover_tile(10, 905, 403) == b"10/905/403"
+    assert await service.get_landcover_tile(10, 905, 404) == b"10/905/404"
 
 
 async def test_outside_the_rasters_the_tile_is_the_clear_image_of_the_raster(raster):
-    """範囲外で描けないときは、ラスタの塗りと同じ形の透明なPNGを返し、ブラウザに持たせてよい。
-    キャッシュの骨格は本物を通す（空のタイルはディスクへ書かないので、ほかのテストへ残らない）。"""
+    """範囲外で描けないときは、ラスタの塗りと同じ形の透明なPNGを返し、ブラウザに持たせてよい。"""
     raster.inside = False
 
     response = await service.get_landcover_tile(10, 905, 403)
