@@ -179,6 +179,7 @@ SegmentSeries = Literal["landcoverClass"]
 
 
 class MapLayerSpec(NamedTuple):
+    #: 絵の出所（`MAP_LAYER_DATA_SOURCES`の`key`）。
     data_source: MapLayerDataSourceKey
     #: どのグループにも属さないものはNone。
     category: LayerCategoryKey | None

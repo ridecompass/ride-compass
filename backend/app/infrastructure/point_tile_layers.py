@@ -255,6 +255,7 @@ _STOP_PLACE_TILE_MVT_SQL = text(
     """
 ).bindparams(_place_groups_param(set(StopPlaceGroup) - SUPPLY_PLACE_GROUPS), *_CLUSTER_PARAMS)
 
+
 def _point_tile_layer(kind: PointTileKind) -> PointTileLayer:
     """系統`kind`の点のレイヤー。系統を足してレイヤーを書き漏らすと、mypy が戻り値の無い道として落とす。"""
     match kind:
