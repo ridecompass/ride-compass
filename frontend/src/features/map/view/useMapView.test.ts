@@ -321,4 +321,16 @@ describe("useMapView", () => {
     expect(result.current.look.mapTheme).toBe("dark");
     expect(chip(result, "disaster")?.legendDetails?.[0].hiddenKeys).toEqual(["heavyRain", "landslide"]);
   });
+
+  it.each([
+    { case: "地図がまだ範囲を知らせていなければ北が上", reported: null, bearing: 0 },
+    { case: "地図が知らせた向き", reported: 30, bearing: 30 },
+  ])("地図の向きは、地図が知らせた範囲の向きを返す: $case", ({ reported, bearing }) => {
+    serve();
+    const { result } = renderMapView();
+
+    if (reported !== null) act(() => result.current.look.onViewportChange({ ...VIEWPORT, bearing: reported }));
+
+    expect(result.current.bearing).toBe(bearing);
+  });
 });

@@ -13,6 +13,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+import { onBackend } from "@/testing/backendServer";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
@@ -31,5 +32,16 @@ describe("タイルのURL", () => {
     expect(api.landcoverTileUrl()).toBe(
       `https://tiles.example/api/region/landcover-tiles/{z}/{x}/{y}.png?v=${regionTileConfig.landcover.tile_version}`,
     );
+  });
+});
+
+describe("押した道の事実（fetchRoadInspection）", () => {
+  it("押した地物の鍵を backend の項目名で送り、答えを返す", async () => {
+    const result = { highway: "residential", tags: {}, section: null };
+    const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
+
+    await expect(api.fetchRoadInspection("123-4")).resolves.toEqual(result);
+
+    expect(sent.map(({ body }) => body)).toEqual([{ feature_key: "123-4" }]);
   });
 });

@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stopRideTrack } from "@/lib/rideTrack";
 import { pendingRideUploads, type RideUploadBody } from "@/lib/rideTrackStore";
-import { gunzippedJson, inTurn, onSameOrigin, onUrl } from "@/testing/backendServer";
+import { gunzippedJson, heldReplies, inTurn, onSameOrigin, onUrl } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
 import {
   HERE,
@@ -89,5 +89,30 @@ describe("走りの記録", () => {
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(await gunzippedJson(sent[1])).toEqual(ride);
+  });
+  it("案内を終えて走りを送っている間も送り終えても、初回の案内は出たまま", async () => {
+    onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
+    const upload = heldReplies();
+    onUrl("*/api/rides", upload.reply);
+    installGeolocation(HERE);
+    const { user } = renderHome();
+    jobs.respond([RIDDEN], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const intro = () => screen.queryByRole("region", { name: translate("common.appName") });
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+    expect(intro()).toBeInTheDocument();
+
+    await user.click(rideButton());
+    expect(intro()).toBeInTheDocument();
+
+    await user.click(rideButton());
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+    await waitFor(() => expect(upload.arrived()).toBe(1));
+    expect(intro()).toBeInTheDocument();
+
+    await upload.answer(0, new Response(null, { status: 204 }));
+    await waitFor(() => expect(pendingRideUploads().length).toBe(0));
+    expect(intro()).toBeInTheDocument();
   });
 });

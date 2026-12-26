@@ -439,3 +439,13 @@ describe("ルートを作る", () => {
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true);
   });
 });
+
+describe("端末の保存値", () => {
+  it("使わなくなった保存値は、画面を開くと端末から消す", () => {
+    localStorage.setItem("ridecompass:saved-courses", JSON.stringify([{ name: "週末", loop: true, distance: "30" }]));
+
+    renderHome();
+
+    expect(localStorage.getItem("ridecompass:saved-courses")).toBeNull();
+  });
+});

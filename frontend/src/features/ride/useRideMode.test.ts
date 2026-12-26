@@ -20,6 +20,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearDebugLog, getDebugLogEntries, setDebugEnabled } from "@/lib/debugLog";
+import { setOrientationPermission } from "@/testing/deviceOrientation";
 import { installGeolocation, removeGeolocation } from "@/testing/geolocation";
 
 import { useRideMode } from "./useRideMode";
@@ -108,6 +109,31 @@ describe("useRideMode", () => {
     act(() => result.current.press());
     expect(result.current.status).toBe("off");
     expect(result.current.error).toEqual(expect.any(String));
+  });
+
+  it("始める操作の中でスマホの向きを読む許しを求め（iPhone）、許されたら地図へ向いている方角を真北の基準にして渡す", async () => {
+    let asked = 0;
+    setOrientationPermission(() => {
+      asked += 1;
+      return "granted";
+    });
+    try {
+      const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
+      await act(async () => result.current.press());
+      expect(asked).toBe(1);
+      // 国土地理院の偏角の計算例の地点（東京。約7°36.5′の西偏）。
+      geolocation.deliver({ latitude: 35.68, longitude: 139.7 });
+      expect(result.current.map?.facing.current()).toBeNull();
+      act(() => {
+        const event = new Event("deviceorientation");
+        Object.assign(event, { webkitCompassHeading: 45, alpha: 0 });
+        window.dispatchEvent(event);
+      });
+      // コンパスの読みは磁北が基準なので、偏角の分だけ戻す。
+      expect(result.current.map?.facing.current()).toBeCloseTo(45 - (7 + 36.5 / 60), 2);
+    } finally {
+      setOrientationPermission(undefined);
+    }
   });
 
   it("スマホの向きの出来事が届いても走行モードを持つ所を描き直さず、向きを読む所にだけ知らせる", () => {

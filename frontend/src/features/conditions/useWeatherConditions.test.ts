@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { heldReplies, inTurn, onBackend } from "@/testing/backendServer";
+import { settle } from "@/testing/settle";
 import {
   AMEDAS,
   FLOOD,
@@ -33,6 +34,12 @@ afterEach(() => {
 });
 
 describe("useWeatherConditions 取得の時機", () => {
+  it("位置が決まるまでは取りに行かない", async () => {
+    const { result } = render(TOKYO, false);
+    await settle();
+    expect(result.current).toMatchObject({ amedas: null, warningBadgeItems: [] });
+  });
+
   it("位置が決まったら、実測・今日の近くの格子点の値・警報・暑さ指数・氾濫予報をその位置で取る", async () => {
     // どの口も、問い合わせた緯度・経度を値に書いて返す。
     const at = ({ query }: { query: Record<string, string> }) => `${query.latitude},${query.longitude}`;
