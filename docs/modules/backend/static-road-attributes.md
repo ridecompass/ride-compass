@@ -710,7 +710,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
   別のタイル格子を配る必要が出たら**、その部品を自前で足す前に置き換えを検討し直す——そのとき
   足す部分が、まさに`rio-tiler`の持ち物になる。
 - 配色（`domain/landcover.py: LANDCOVER_CLASSES`）: 割合列・表示名・色を1組で持つ
-  唯一のレジストリ（配布の画素値との対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が割合列の名前で引き、宣言の全部のクラスを覆わなければ読み込みで断る）。割合列だけでなく表示名と色もクラスごとに違える——凡例は表示名と色でクラスを見分ける。
+  唯一のレジストリ（配布の画素値との対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が割合列の名前で引く）。割合列だけでなく表示名と色もクラスごとに違える——凡例は表示名と色でクラスを見分ける。
   タイルの塗り・凡例の表示名がすべてここを見る（frontendへは`landcover-classes.json`として書き出す）。クラス別の割合の材料（[費用・材料](evaluation-scoring.md)
   「材料カタログ」節）もここから生成し、材料の表示名はクラスの表示名から作る。**クラスへ項目を足すと、
   このラスタタイルの世代が変わる**（`cache_identity.py: LANDCOVER_TILE_VERSION`はこのレジストリと画素値の対応の中身から署名を作る）ため、

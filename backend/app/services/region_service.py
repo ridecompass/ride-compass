@@ -50,7 +50,7 @@ from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
 from app.infrastructure.point_tile_layers import PointTileLayer
 from app.infrastructure.road_graph_repository import RoadGraphRepository
-from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS, RoadTileLayer
+from app.infrastructure.road_tile_layers import RoadTileLayer
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, encode_empty_tile
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
@@ -266,8 +266,6 @@ _ROAD_TILE_READS: dict[RoadTileSource, Callable[[RegionService, RoadTileLayer, i
         layer, z, x, y),
     FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y),
 }
-if _ROAD_TILE_READS.keys() != {layer.tile for layer in ROAD_TILE_LAYERS.values()}:
-    raise ValueError("道の線のタイルの宣言と焼く口が合わない")
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

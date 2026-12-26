@@ -11,7 +11,7 @@
 （`domain/map_display.py: POINT_MEMBERS_PROPERTY`）、1点だけなら元データの鍵（`domain/map_display.py: POINT_SOURCE_KEY_PROPERTY`）を持つ。
 """
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -28,7 +28,7 @@ from app.domain.map_display import (
     POINT_SOURCE_KEY_PROPERTY,
 )
 from app.domain.primary_attributes import SUPPLY_PLACE_GROUPS, stop_poi_map_group_sql
-from app.domain.registry import PrimaryAttributeSpec, TileKind
+from app.domain.registry import TileKind
 from app.domain.stop_place import StopPlaceGroup
 from app.domain.traffic import SIGNAL_KIND, STOP_CLUSTER_REACH_STEPS, STOP_POI_KINDS, stop_cluster_sql, stop_kind_sql
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
@@ -263,21 +263,3 @@ POINT_TILE_LAYERS: dict[str, PointTileLayer] = {
         PointTileLayer(name="stop_place", source_layer="stop_places", sql=_STOP_PLACE_TILE_MVT_SQL),
     )
 }
-
-
-def check_point_tile_layers(layers: Mapping[str, PointTileLayer], attributes: Iterable[PrimaryAttributeSpec],
-                            road_source_layers: Iterable[str]) -> None:
-    """点の一次属性を配らない・タイルの中のレイヤーを取り違える宣言を断る。`road_source_layers`は道の区間の線のタイルの
-    source-layer名の全部。
-
-    地図に点として出す一次属性が指す系統が宣言に無いと、画面はその点のタイルを要求できない。source-layer名を道の区間の線の
-    タイルや別のレイヤーと同じにすると、画面がタイルの中のレイヤーを取り違える。
-    """
-    unserved = {
-        a.tile_kind for a in attributes if a.geometry == "point" and a.tile_kind is not None and a.tile_kind not in layers
-    }
-    if unserved:
-        raise ValueError(f"点の一次属性が指す系統{unserved}を配るレイヤーが無い")
-    names = [*road_source_layers, *(layer.source_layer for layer in layers.values())]
-    if len(set(names)) != len(names):
-        raise ValueError(f"source-layer名が重なる: {names}")

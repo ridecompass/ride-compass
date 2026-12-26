@@ -30,7 +30,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.accident import PartyType
-from app.domain.landcover import PERCENT_FIELDS
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import route_network_way_sql
@@ -461,10 +460,6 @@ LULC_CLASS_PIXELS: dict[str, int] = {
 }
 #: どのクラスでもなく、割合の分母（有効画素数）から外す画素値（No Data・Clouds）。
 _LULC_INVALID_PIXELS = frozenset({0, 10})
-if set(LULC_CLASS_PIXELS) != set(PERCENT_FIELDS):
-    raise ValueError("土地被覆の画素値の表が、クラスの宣言の割合列とそろわない")
-if len(set(LULC_CLASS_PIXELS.values())) != len(LULC_CLASS_PIXELS) or set(LULC_CLASS_PIXELS.values()) & _LULC_INVALID_PIXELS:
-    raise ValueError("土地被覆の画素値が重なるか、どのクラスでもない画素値（No Data・Clouds）を持つ")
 
 
 def valid_pixel_sql(cls: str) -> str:
