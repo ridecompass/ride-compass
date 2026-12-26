@@ -35,13 +35,11 @@ def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequenc
     """参考の層のタイルのフィーチャーの鍵・形・プロパティ（`infrastructure/road_graph_repository.py: get_road_feature_tile_mvt`の引数）。
     いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は描かない。曲がる所の規制は、
     出る区間ごとの当たりを入る区間の1つにまとめる。"""
-    keys: list[str] = []
     shapes: list[bytes] = []
     values: dict[str, dict[str, str | float]] = {}
     for hit in hits:
-        regulation_slots = slots.get(hit.regulation_id, ())
         key = f"{hit.regulation_id}/{hit.osm_way_id}/{hit.segment_index}"
-        if excepts_bicycles(regulation_slots) or key in values:
+        if key in values or excepts_bicycles(slots.get(hit.regulation_id, ())):
             continue
         properties: dict[str, str | float] = {REFERENCE_KIND_PROPERTY: hit.kind.value}
         if hit.highway is not None:
@@ -49,7 +47,6 @@ def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequenc
         if hit.place is RegulationPlace.EDGE and hit.forward is not None:
             # 規制が効くのは`forward`の向きなので、通れるのはその逆。
             properties[ONE_WAY_PROPERTY] = ONE_WAY_AGAINST if hit.forward else ONE_WAY_ALONG
-        keys.append(key)
         shapes.append(hit.shape)
         values[key] = properties
-    return keys, shapes, values
+    return list(values), shapes, values

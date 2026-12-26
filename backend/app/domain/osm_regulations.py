@@ -32,12 +32,12 @@
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.domain.traffic import (
     BICYCLE_ALLOWED_VALUES, DIRECTION_BACKWARD, DIRECTION_BOTH, DIRECTION_FORWARD, DIRECTION_KEYS, ONEWAY_KEYS, tag_direction,
     travel_allowed)
-from app.domain.traffic_regulation import RegulationKind, RegulationSlot, excepting
+from app.domain.traffic_regulation import RegulationKind, RegulationSlot, except_fields
 
 #: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。
 _CLOSED_VALUES = frozenset({"no", "private", "agricultural", "forestry", "delivery"})
@@ -134,7 +134,7 @@ def _timed(always: bool, layers: Sequence[tuple[str, Conditional | None]],
             base = [_ALWAYS] if on is None else on
             if len(removed) != 1 or removed[0].excludes or any(slot.excludes for slot in base):
                 return fallback
-            on = [excepting(slot, removed[0]) for slot in base]
+            on = [replace(slot, **except_fields(removed[0])) for slot in base]
     if on is None:
         return (), False
     return (tuple(on) if on else None), False

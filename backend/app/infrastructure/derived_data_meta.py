@@ -1,4 +1,4 @@
-"""派生データの世代（1行のみ、id=1固定）と、今の派生の表を作った取込（`derived_source_runs`）・較正値（`derived_tuning`）。
+"""派生データの世代（1行のみ、id=1固定）と、今の派生の表を作った取込（`derived_source_runs`）。
 
 世代は、派生の作り直しが作り直した表を入れ替えるたびに進める単調カウンタで、読み手は中身が作り直されたかをこの値で
 見分ける。生データの世代と一緒に読める（`get_revisions`）。
@@ -12,11 +12,10 @@
 読み手と`bump_revision`は行があるものとして読み書きする。
 """
 
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import asyncpg
-from sqlalchemy import BigInteger, CheckConstraint, Double, ForeignKey, Integer, String, select
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Integer, String, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -44,29 +43,6 @@ class DerivedSourceRunRow(Base):
 
     source: Mapped[str] = mapped_column(String, primary_key=True)
     run_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("source_runs.run_id"), nullable=False)
-
-
-class DerivedTuningRow(Base):
-    """今の`public`の派生の表と道路網の配列を作ったときの較正値（`derive_cli.py`が段と配列へ渡した値）。較正値ごとに1行。
-
-    派生の外で同じ値を読む所（地図の点のタイル・近くの点の読み出し・道路網の配列を作る読み出し）は、管理画面の今の上書きでは
-    なくこの値を読む——上書きを変えてから作り直すまでの間も、派生の表と同じ値で読む。`derived_source_runs`と同じく
-    作業用のスキーマで書き、表ごと入れ替えるので、派生の世代と一緒に変わる。
-    """
-
-    __tablename__ = "derived_tuning"
-
-    param_id: Mapped[str] = mapped_column(String, primary_key=True)
-    value: Mapped[float] = mapped_column(Double, nullable=False)
-
-
-#: 派生の表と一緒に作業用のスキーマで書き、表ごと入れ替える作り直しの記録の表。
-RECORD_TABLES: tuple[str, ...] = (DerivedSourceRunRow.__tablename__, DerivedTuningRow.__tablename__)
-
-
-def recorded_tuning_sql(param_id: str) -> str:
-    """作り直しに使った較正値を読むSQLの式（派生の表と記録は同じ作り直しで一緒に入れ替わる）。"""
-    return f"(SELECT value FROM {DerivedTuningRow.__tablename__} WHERE param_id = '{param_id}')"
 
 
 @dataclass(frozen=True)
@@ -104,31 +80,13 @@ async def bump_revision(conn: asyncpg.Connection) -> int:
 
 async def replace_source_runs(conn: asyncpg.Connection, runs: dict[str, int]) -> None:
     """派生の表を作った取込を`runs`へ置き換える。"""
-    await _replace_rows(conn, DerivedSourceRunRow.__tablename__, ("source", "run_id"), runs.items())
+    await conn.execute(f"DELETE FROM {DerivedSourceRunRow.__tablename__}")
+    await conn.executemany(
+        f"INSERT INTO {DerivedSourceRunRow.__tablename__} (source, run_id) VALUES ($1, $2)", runs.items())
 
 
-@dataclass(frozen=True)
-class DeriveRecords:
-    """今の`public`の派生の表を作ったときの記録（作った取込・使った較正値）。"""
-
-    runs: dict[str, int]
-    tuning: dict[str, float]
-
-
-async def read_records(conn: asyncpg.Connection) -> DeriveRecords:
-    """今の`public`の作り直しの記録。段を選んだ作り直しが、流さなかった段の分を残すために読む。"""
-    runs = {row["source"]: row["run_id"] for row in await conn.fetch(
+async def read_source_runs(conn: asyncpg.Connection) -> dict[str, int]:
+    """今の`public`の派生の表を作った取込（ソース → run）。段を選んだ作り直しが、流さなかった段の分を残すために読む。"""
+    return {row["source"]: row["run_id"] for row in await conn.fetch(
         f"SELECT source, run_id FROM public.{DerivedSourceRunRow.__tablename__}")}
-    tuning = {row["param_id"]: row["value"] for row in await conn.fetch(
-        f"SELECT param_id, value FROM public.{DerivedTuningRow.__tablename__}")}
-    return DeriveRecords(runs=runs, tuning=tuning)
 
-
-async def replace_tuning(conn: asyncpg.Connection, values: Mapping[str, float]) -> None:
-    """作り直しに使った較正値を`values`へ置き換える。"""
-    await _replace_rows(conn, DerivedTuningRow.__tablename__, ("param_id", "value"), values.items())
-
-
-async def _replace_rows(conn: asyncpg.Connection, table: str, columns: tuple[str, str], rows: Iterable) -> None:
-    await conn.execute(f"DELETE FROM {table}")
-    await conn.executemany(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ($1, $2)", rows)

@@ -18,7 +18,7 @@ from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude
 from app.domain.gsi_tiles import ROAD_CENTERLINE_PRODUCT, ROAD_CENTERLINE_STATES, ROAD_CENTERLINE_ZOOM
 from app.domain.region import WEB_MERCATOR_HALF_M, tile_position
 from app.infrastructure import data_paths
-from app.infrastructure.data_paths import FETCH_PART_SUFFIX
+from app.infrastructure.data_paths import write_replacing
 
 logger = logging.getLogger("ridecompass.road_centerline")
 
@@ -53,12 +53,7 @@ def readable(content: bytes) -> bool:
 
 
 def write_tile(x: int, y: int, content: bytes) -> None:
-    """一時ファイルへ書いてから移す。半端なファイルが「取得済み」に見えないように。"""
-    path = _tile_path(x, y)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + FETCH_PART_SUFFIX)
-    temporary.write_bytes(gzip.compress(content, compresslevel=1))
-    temporary.replace(path)
+    write_replacing(_tile_path(x, y), gzip.compress(content, compresslevel=1))
 
 
 def _segments(x: int, y: int) -> NDArray[np.float64]:

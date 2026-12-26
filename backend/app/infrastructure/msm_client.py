@@ -32,7 +32,7 @@ from app.config import settings
 from app.domain.msm import MsmGrid, MsmGridPoints, MsmThinnedPoints
 from app.domain.weather_elements import MSM_FORECAST_HOURS
 from app.domain.wind import ForecastTimes
-from app.infrastructure.data_paths import DATA_DIR
+from app.infrastructure.data_paths import DATA_DIR, write_replacing
 from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.http_client import UpstreamNotFound, fetch_upstream
 
@@ -292,10 +292,7 @@ async def _download_chunk(
 
 
 def _write_json(path: Path, payload: dict) -> None:
-    """読み出しのスレッドに書きかけを読ませないよう、隣の一時ファイルへ書いてから置き換える。"""
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(payload), encoding="utf-8")
-    temporary.replace(path)
+    write_replacing(path, json.dumps(payload).encode("utf-8"))
 
 
 def _prune(keep: set[Path]) -> None:
