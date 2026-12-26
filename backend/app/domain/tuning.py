@@ -53,8 +53,8 @@ class TuningEffect(Enum):
     #: 次のリクエストから効く（リクエストごとのコスト合成が読む）。
     IMMEDIATE = ("immediate", "次のルート生成から反映")
     #: 派生の作り直し（`batch/derive_cli.py`）をやり直さないと効かない。派生バッチは作り直しを始めるときに値を読み、
-    #: 段の較正値はそれを読む段を選んで作り直すと効き、道路網の配列の較正値は配列を作り直すと効く。派生の外でも、派生の値と
-    #: 数や文を合わせる所は、作り直しに使った値（`infrastructure/derived_data_meta.py: DerivedTuningRow`）を読む。
+    #: 段の較正値はそれを読む段を選んで作り直すと効き、道路網の配列の較正値は配列を作り直すと効く。派生の外の読み手は
+    #: 管理画面の今の値を読むので、作り直すまで派生の値と食い違いうる（`docs/architecture/design-principles.md`の構造仕様19）。
     DERIVE_REBUILD = ("derive_rebuild", "派生データを作り直すまで反映されない")
     #: 画面を読み込み直すと効く（フロントが起動時のカタログ取得で受け取る値）。
     CLIENT_RELOAD = ("client_reload", "画面を再読み込みすると反映")
@@ -115,9 +115,9 @@ LENS_SCALE_STEPS_ID = "lens.scale_steps"
 _DISTANCE_TOLERANCE_ID = "search.distance_tolerance_ratio"
 #: 派生の段だけが読む較正値のid。
 SIGNAL_MATCH_RADIUS_ID = "signal.match_radius_m"
-#: 派生の外（地図の点のタイル・近くの点の読み出し）も作り直しに使った値を読む較正値のid。
+#: 派生の段のほか、地図の点のタイルも読む較正値のid。
 STOP_CLUSTER_DISTANCE_ID = "stop.cluster_distance_m"
-#: 道路網の配列を作る読み出しが、作り直しに使った値を読む較正値のid。
+#: 道路網の配列を作る読み出しが読む較正値のid。
 TURN_BEARING_DISTANCE_ID = "turn.bearing_distance_m"
 #: 土地被覆を数える帯の外・内の幅のid。外の幅は地図の説明の文にも出る。
 LANDCOVER_RING_OUTER_ID = "landcover.ring_outer_m"
@@ -173,8 +173,8 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         STOP_CLUSTER_DISTANCE_ID,
         "停止の点をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ場所にある同種の停止要因の点を、1回の停止としてまとめる距離。日本のOSMは1つの信号交差点を流入路ごとの"
-        "信号と横断歩道の位置の複数の点で描くため、点をそのまま数えると停止回数を上回る。停止回数・地図の停止の点・"
-        "ルートの印が同じ値でまとめる。",
+        "信号と横断歩道の位置の複数の点で描くため、点をそのまま数えると停止回数を上回る。地図の停止の点は保存するとすぐに、"
+        "停止回数とルートの印は派生データを作り直すとこの値でまとめる。",
     ),
     TuningParameter(
         TURN_BEARING_DISTANCE_ID,
@@ -544,20 +544,9 @@ def _sent_to_client(parameter: TuningParameter) -> bool:
     return parameter.effect is TuningEffect.CLIENT_RELOAD or parameter.shown_to_users
 
 
-#: フロントへ配る較正値のうち、効き方が`DERIVE_REBUILD`のもの。画面の文が語る派生の値はまだ前の作り直しの値で
-#: 作られているので、配る側はプロセスの今の値ではなく作り直しに使った値（派生の記録）を読んで配る。
-REBUILT_CLIENT_TUNING_IDS: tuple[str, ...] = tuple(
-    p.id for p in TUNING_PARAMETERS if _sent_to_client(p) and p.effect is TuningEffect.DERIVE_REBUILD
-)
-
-
 def client_tuning_values(tuning: Tuning) -> dict[str, float]:
-    """フロントへ配る較正値のうち、`REBUILT_CLIENT_TUNING_IDS`を除くもの（id → `tuning`の値）。"""
-    return {
-        p.id: tuning.value(p.id)
-        for p in TUNING_PARAMETERS
-        if _sent_to_client(p) and p.id not in REBUILT_CLIENT_TUNING_IDS
-    }
+    """フロントへ配る較正値（id → `tuning`の値）。"""
+    return {p.id: tuning.value(p.id) for p in TUNING_PARAMETERS if _sent_to_client(p)}
 
 
 def client_tuning_ids() -> list[str]:

@@ -34,9 +34,9 @@ from app.domain.stop_place import StopPlaceGroup
 from app.domain.traffic import SIGNAL_KIND, STOP_CLUSTER_REACH_STEPS, STOP_POI_KINDS, stop_cluster_sql, stop_kind_sql
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from app.infrastructure.cache_identity import shape_digest
-from app.infrastructure.derived_data_meta import recorded_tuning_sql
 from app.infrastructure.derived_models import grouped_place_sql
 from app.infrastructure.source_models import COVERAGE_SQL, NODES_SOURCE_SQL, Source, accidents_within_sql
+from app.infrastructure.tuning_overrides import TuningOverrideRow
 from app.infrastructure.vector_tile import TILE_BUFFER
 
 
@@ -149,7 +149,7 @@ _POI_GROUP_EXPR = stop_poi_map_group_sql("nm", "sp.place_id")
 _DEGREES_PER_M = degrees_covering_m(1.0)
 
 # 停止要因POI・補給POIを1タイルへ焼き込む。信号は交差点の段の信号の交差点（`signal_places`）に1点で出し、ほかの停止要因は
-# 派生を作り直したときのまとめる距離で`domain/traffic.py: stop_cluster_sql`でまとめてから、ほかの点と同じく升目で束ねる。タイル境界で塊が切れると
+# 管理画面の今のまとめる距離で`domain/traffic.py: stop_cluster_sql`でまとめてから、ほかの点と同じく升目で束ねる。タイル境界で塊が切れると
 # 同じ交差点が隣り合うタイルで別々の点になるので、境目の外をまとめる距離の`domain/traffic.py: STOP_CLUSTER_REACH_STEPS`倍まで読む（式の間隔は地面のmを
 # 下回らないので、地面のmで覆えば足りる）。
 _POI_POINTS_SQL = f"""
@@ -196,10 +196,13 @@ _POI_POINTS_SQL = f"""
 
 _POI_CLUSTERED_SQL = _clustered_mvt_sql(_POI_POINTS_SQL, rows=("map_group",), properties=("kind",), preference="celled.kind")
 
+#: 点のタイルを焼くSQLが読む較正値のid。この値を保存したら、前の値で焼いたタイルを捨てる。
+TILE_TUNING_IDS = frozenset({STOP_CLUSTER_DISTANCE_ID})
+
 _POI_TILE_MVT_SQL = text(
     f"""
     WITH coverage AS ({COVERAGE_SQL}),
-    cluster AS (SELECT {recorded_tuning_sql(STOP_CLUSTER_DISTANCE_ID)} AS eps_m)
+    cluster AS (SELECT value AS eps_m FROM {TuningOverrideRow.__tablename__} WHERE param_id = '{STOP_CLUSTER_DISTANCE_ID}')
     SELECT
         coverage.covered,
         CASE WHEN coverage.covered THEN {_POI_CLUSTERED_SQL} END AS tile

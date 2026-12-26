@@ -9,11 +9,15 @@ DBへ書いただけでは次のリクエストが古い値を読むため、書
 完結させ、ポーリングしない）。
 """
 
+import asyncio
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.model_settings import current_model_settings
 from app.domain.tuning import TUNING_VALUES, TuningParameter
 from app.domain.tuning_labels import TuningParameterView, tuning_parameter_view
+from app.infrastructure.point_tile_layers import TILE_TUNING_IDS
+from app.infrastructure.region_tile_cache import discard_region_tiles
 from app.infrastructure.tuning_overrides import TuningOverrideStore, load_tuning_values
 
 
@@ -40,4 +44,7 @@ class TuningService:
         await self._overrides.set_value(parameter.id, value)
         await self._session.commit()
         TUNING_VALUES[parameter.id] = value
+        if parameter.id in TILE_TUNING_IDS:
+            # タイルの鍵は値を持たないので、前の値で焼いたものを捨てる。
+            await asyncio.to_thread(discard_region_tiles)
         return tuning_parameter_view(parameter, current_model_settings())

@@ -25,7 +25,6 @@ from app.batch.source_adapters.osm_pbf import relation_payload
 from app.batch.source_adapters.raster_wkb import tile_raster_wkb
 from app.domain.region import BoundingBox
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions
-from app.domain.tuning import LANDCOVER_RING_OUTER_ID
 from app.infrastructure import derived_data_meta, road_network_store
 from app.infrastructure.orm_base import derived_tables
 from app.infrastructure.road_class_repository import replace_road_class_rows
@@ -70,9 +69,8 @@ SIDEWALK = (300, [4, 2])
 #: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
 DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
-SIGNAL_RADIUS = "signal.match_radius_m"
 #: テストが上書きする較正値。`world`の片付けで上書きを消す。
-OVERRIDDEN = (SIGNAL_RADIUS, LANDCOVER_RING_OUTER_ID)
+SIGNAL_RADIUS = "signal.match_radius_m"
 STAGE_NAMES = list(derive_cli.STAGE_NAMES)
 
 
@@ -175,8 +173,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             assert await derive_cli.run(postgis_database_url()) == 0
             yield conn
         finally:
-            for param_id in OVERRIDDEN:
-                await override_tuning(param_id, TUNING[param_id])
+            await override_tuning(SIGNAL_RADIUS, TUNING[SIGNAL_RADIUS])
             await _store_road_classes(road_graph_engine, EMPTY_ROAD_CLASSES)
             await empty_ingested_tables(conn)
             await reset_derived_revision(conn)
@@ -228,10 +225,6 @@ async def test_the_rebuild_leaves_out_the_ways_of_the_attached_classes_stored_in
     assert await world.fetchval("SELECT count(*) FROM road_ways WHERE osm_way_id = $1", SIDEWALK[0]) == 0
 
 
-#: 派生の表と一緒に作業用のスキーマで書き、入れ替える記録の表。
-RECORDS = set(derived_data_meta.RECORD_TABLES)
-
-
 async def _nodes_with_signal(conn: asyncpg.Connection) -> set[int]:
     """信号の交差点に入る点。"""
     return {r["osm_node_id"] for r in await conn.fetch("SELECT osm_node_id FROM signal_place_nodes")}
@@ -239,33 +232,29 @@ async def _nodes_with_signal(conn: asyncpg.Connection) -> set[int]:
 
 async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_what_they_read(world):
     """交差点の段を選ぶと、それを読む数の段と一緒に流し、作業用のスキーマにはその表と記録の表だけを作る。流さなかった段の表は
-    前の値のまま残り、道路網の配列は世代を進めて作る。記録は、使う段が全部流れた取込・較正値だけを今の値にする——取り直した
-    ノード（交差点と数の段が読む）と変えた信号の半径（交差点の段）は入り、取り直した土地被覆と変えた帯の幅（土地被覆の段）は
-    前回のまま（流さなかった段の表は前回の取込と較正値で作ったままで、記録が表と食い違わない）。管理画面で広げた信号の半径で、
-    信号（ノード3）の隣のノードも信号の交差点に入る。"""
+    前の値のまま残り、道路網の配列は世代を進めて作る。記録は、使う段が全部流れた取込だけを今の値にする——取り直した
+    ノード（交差点と数の段が読む）は入り、取り直した土地被覆（土地被覆の段）は前回のまま（流さなかった段の表は前回の取込で
+    作ったままで、記録が表と食い違わない）。管理画面で広げた信号の半径で、信号（ノード3）の隣のノードも信号の交差点に入る。"""
     values, revision, oids = await _values(world), await derived_revision(world), await _table_oids(world)
     assert await _nodes_with_signal(world) == {3}
-    before = await derived_data_meta.read_records(world)
+    before = await derived_data_meta.read_source_runs(world)
     nodes = await _ingest_nodes(world)
     await _ingest_landcover(world)
     await override_tuning(SIGNAL_RADIUS, 150.0)
-    await override_tuning(LANDCOVER_RING_OUTER_ID, 50.0)
     written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts", "stop_place_nodes"}
 
     assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
 
     after_oids = await _table_oids(world)
-    assert {table for table, oid in after_oids.items() if oids.get(table) != oid} == written | RECORDS
+    assert {table for table, oid in after_oids.items() if oids.get(table) != oid} == written | {derived_data_meta.DerivedSourceRunRow.__tablename__}
     assert all([await world.fetchval(f"SELECT count(*) > 0 FROM {table}") for table in written])  # 宣言のみ
     after = await _values(world)
     assert {table: after[table] for table in after if table not in written} == {
         table: values[table] for table in values if table not in written}
     assert road_network_store.current().revision == revision + 1
     assert await _nodes_with_signal(world) == {1, 2, 3, 4}
-    records = await derived_data_meta.read_records(world)
-    assert (records.runs[Source.OSM_NODE], records.tuning[SIGNAL_RADIUS]) == (nodes, 150.0)
-    assert (records.runs[Source.LULC], records.tuning[LANDCOVER_RING_OUTER_ID]) == (
-        before.runs[Source.LULC], before.tuning[LANDCOVER_RING_OUTER_ID])
+    runs = await derived_data_meta.read_source_runs(world)
+    assert (runs[Source.OSM_NODE], runs[Source.LULC]) == (nodes, before[Source.LULC])
 
 
 @dataclass

@@ -23,7 +23,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.batch import derive_cli
 from app.batch.common import asyncpg_dsn
 from app.domain import stopwatch
 from app.infrastructure import (
@@ -40,7 +39,7 @@ from app.infrastructure import (
 from app.infrastructure.orm_base import derived_tables
 from app.infrastructure.orm_base import declared_metadata
 from app.infrastructure.source_models import SourceFeatureRow, SourceRunRow
-from app.infrastructure.derived_data_meta import DerivedDataMetaRow, replace_tuning
+from app.infrastructure.derived_data_meta import DerivedDataMetaRow
 from app.infrastructure.tuning_overrides import TuningOverrideStore
 from app.infrastructure.road_graph_repository import (
     REQUIRED_EXTENSIONS,
@@ -594,10 +593,8 @@ async def derived_revision(conn: asyncpg.Connection) -> int:
 
 
 async def _reset_app_rows(engine) -> None:
-    """アプリの表の全行を子の表から順に消し、較正値の行と作り直しに使った較正値の記録を、本番の書き口
-    （`TuningOverrideStore.set_value`・`derived_data_meta.replace_tuning`）でテストの値（`TUNING`）に置き直す（本番の表はいつも
-    宣言の全idの行を持ち、派生の表はそれを作った較正値の記録と一緒に入れ替わる）。派生の世代は行を残して0へ戻す。
-    1つのトランザクションで確定する。"""
+    """アプリの表の全行を子の表から順に消し、較正値の行を本番の書き口（`TuningOverrideStore.set_value`）でテストの値（`TUNING`）に
+    置き直す（本番の表はいつも宣言の全idの行を持つ）。派生の世代は行を残して0へ戻す。1つのトランザクションで確定する。"""
     deletes = "; ".join(
         str(table.delete().compile(dialect=engine.dialect)) for table in reversed(declared_metadata().sorted_tables)
         if table is not DerivedDataMetaRow.__table__
@@ -609,7 +606,6 @@ async def _reset_app_rows(engine) -> None:
         store = TuningOverrideStore(session)
         for param_id, value in TUNING.items():
             await store.set_value(param_id, value)
-        await replace_tuning(raw, {param_id: TUNING[param_id] for param_id in derive_cli.TUNING_USERS})
         await session.commit()
 
 
