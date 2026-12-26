@@ -66,8 +66,8 @@ it("周回は既定で入り、距離の目標は既定で外れ、変えた条�
     distanceTargeted: true,
     distanceInput: "55",
     maxRoutesInput: "3",
-    costPreference,
-    roadAvoidance: { gravel: "exclude" },
-    chosenProfile: night,
   });
+  expect(result.current.costPreference).toEqual(costPreference);
+  expect(result.current.roadAvoidance).toEqual({ gravel: "exclude" });
+  expect(result.current.chosenProfile).toEqual(night);
 });

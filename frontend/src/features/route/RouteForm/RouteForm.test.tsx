@@ -101,6 +101,7 @@ describe("RouteForm 距離の目標", () => {
     act(() => distanceRuler().focus());
     await userEvent.keyboard("{ArrowRight}");
     expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
+    expect(setDistanceTargeted).toHaveBeenCalledTimes(2);
     expect(setDistanceTargeted).toHaveBeenNthCalledWith(2, true);
   });
 });
