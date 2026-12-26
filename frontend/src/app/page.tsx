@@ -192,7 +192,6 @@ function HomeMap({ open }: { open: boolean }) {
     navigating,
     route,
     conditions,
-    mapTheme: mapView.look.mapTheme,
     details: panels.details,
     onDetailsClose: () => panels.showDetails("closed"),
     conditionsBody: (

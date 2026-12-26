@@ -92,9 +92,7 @@ export function renderOutcome({
   results?: RouteResults;
   generation?: Generation;
 } = {}) {
-  const ui = (shown: RouteResults) => (
-    <RouteOutcome results={shown} generation={generation} splice={{ panel: null }} mapTheme="light" />
-  );
+  const ui = (shown: RouteResults) => <RouteOutcome results={shown} generation={generation} splice={{ panel: null }} />;
   const view = render(ui(results));
   /** 結果を差し替えて描き直す（候補を選び直したときのように、部品の状態は持ち越す）。 */
   const rerender = (next: RouteResults) => view.rerender(ui(next));
