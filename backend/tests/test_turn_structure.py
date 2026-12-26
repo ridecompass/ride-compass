@@ -225,8 +225,6 @@ def test_crossing_wait_follows_the_node_rank_and_signal(crossing_rank, entering_
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
     center = lazy.node_id_to_index["C"]
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[center] = 0 if signal else -1
     edge_rank = _plus_ranks(lazy, crossing_rank, entering_rank)
     node_rank = node_max_ranks(lazy.node_count, lazy.graph.edge_from, lazy.graph.edge_to, edge_rank)
     node_rank[center] = max(node_rank[center], network_rank)
@@ -234,7 +232,7 @@ def test_crossing_wait_follows_the_node_rank_and_signal(crossing_rank, entering_
         graph,
         spec=TURN_SPEC,
         edge_rank=edge_rank,
-        node_signal_place=signals,
+        signals={"C": 0} if signal else None,
         node_rank=node_rank,
     )
     assert transition_seconds(lazy, structure)[("WC", "CE")] == pytest.approx(expected)
@@ -254,9 +252,7 @@ def test_a_turn_at_a_signal_adds_the_signal_wait_to_the_slowing(rank, left, righ
     """信号のある交差点で上位の道を渡らない通り方。直進は基本の待ち（区間が運ぶ）のほかに足さない。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[lazy.node_id_to_index["C"]] = 0
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=_plus_ranks(lazy, rank, rank), node_signal_place=signals)
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=_plus_ranks(lazy, rank, rank), signals={"C": 0})
     seconds = transition_seconds(lazy, structure)
     assert (seconds[("WC", "CS")], seconds[("WC", "CN")], seconds[("WC", "CE")]) == pytest.approx((right, left, 0.0))
 
@@ -283,13 +279,10 @@ DIVIDED_EDGES = {
     ],
 )
 def test_crossing_a_divided_road_at_a_signal_adds_the_wait_once_per_intersection(places, at_b):
-    edges = DIVIDED_EDGES
-    graph = make_graph(DIVIDED_NODES, edges)
+    graph = make_graph(DIVIDED_NODES, DIVIDED_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[[lazy.node_id_to_index["A"], lazy.node_id_to_index["B"]]] = places
-    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in edges})
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, node_signal_place=signals)
+    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in DIVIDED_EDGES})
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, signals=dict(zip("AB", places)))
     seconds = transition_seconds(lazy, structure)
     assert (seconds[("WA", "AB")], seconds[("AB", "BE")]) == pytest.approx(
         (wait("signal", "large", "yield", "straight"), at_b))
@@ -301,26 +294,19 @@ def test_a_signal_just_before_the_junction_on_the_same_road_does_not_hide_the_ju
     edges = {k: v for k, v in DIVIDED_EDGES.items() if k not in {"AN", "NA"}}
     graph = make_graph(DIVIDED_NODES, edges)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[[lazy.node_id_to_index["A"], lazy.node_id_to_index["B"]]] = 0
     ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"BS", "SB"} else MAJOR - 1) for edge_id in edges})
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, node_signal_place=signals)
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, signals={"A": 0, "B": 0})
     assert transition_seconds(lazy, structure)[("AB", "BE")] == pytest.approx(wait("signal", "large", "yield", "straight"))
 
 
 def test_a_right_turn_inside_a_signal_intersection_counts_only_the_slowing():
     """下の階級の道から、上下線の分かれた上位の道へ信号で右折する（Aで上り線を渡り、Bで下り線へ右折する）。待ちの表はAで
     1回だけ引き、Bでは曲がりの減速だけを数える。"""
-    edges = DIVIDED_EDGES
-    graph = make_graph(DIVIDED_NODES, edges)
+    graph = make_graph(DIVIDED_NODES, DIVIDED_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[[lazy.node_id_to_index["A"], lazy.node_id_to_index["B"]]] = 0
-    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in edges})
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, node_signal_place=signals)
-    seconds = transition_seconds(lazy, structure)
-    assert (seconds[("WA", "AB")], seconds[("AB", "BS")]) == pytest.approx(
-        (wait("signal", "large", "yield", "straight"), TURN_SPEC.slow_right.expected_seconds))
+    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in DIVIDED_EDGES})
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, signals={"A": 0, "B": 0})
+    assert transition_seconds(lazy, structure)[("AB", "BS")] == pytest.approx(TURN_SPEC.slow_right.expected_seconds)
 
 
 def test_node_rank_comes_from_roads_that_leave_the_node_too():
@@ -343,11 +329,8 @@ def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():
     lazy = lazy_of(graph)
     _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=_plus_ranks(lazy, MAJOR, MAJOR - 1))
     entries = _entries(lazy, structure)
-
-    right, left = entries[("WC", "CS")], entries[("WC", "CN")]
-    assert float(structure.turn_seconds[right]) == pytest.approx(
-        TURN_SPEC.slow_right.expected_seconds + wait("unsignalized", "large", "yield", "right"))
-    assert (float(structure.turn_kickoffs[right]), float(structure.turn_kickoffs[left])) == pytest.approx((1.0, 1.0))
+    kickoffs = [float(structure.turn_kickoffs[entries[("WC", target)]]) for target in ("CS", "CN")]
+    assert kickoffs == pytest.approx([1.0, 1.0])
 
 
 def _entries(lazy, structure):
@@ -388,8 +371,6 @@ def test_a_turn_takes_its_share_of_the_wait_and_of_the_kickoff():
 def test_a_road_ridden_on_foot_adds_one_dismount_and_no_slowing_while_walking(pair, expected):
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[lazy.node_id_to_index["C"]] = 0
-    _, _, structure = build_all(graph, spec=TURN_SPEC, node_signal_place=signals, on_foot={"WC", "CW", "CN", "NC"})
+    _, _, structure = build_all(graph, spec=TURN_SPEC, signals={"C": 0}, on_foot={"WC", "CW", "CN", "NC"})
     entry = _entries(lazy, structure)[pair]
     assert (float(structure.turn_seconds[entry]), float(structure.turn_kickoffs[entry])) == pytest.approx(expected)

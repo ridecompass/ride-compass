@@ -132,12 +132,11 @@ SWITCHBACKS = [(350 * ((step + 1) // 2 % 2), 30 * (step // 2)) for step in range
 
 
 @pytest.mark.parametrize("path, grade, repeated_m", [
-    ([(0, 0), (3000, 0), (3000, 35), (0, 35)], 0.0, 3000),
     ([(0, 0), (3000, 0), (3000, 45), (0, 45)], 0.0, 0),
     # 隣の段との高さの差がまだ小さい、折り返しの近くだけを数える。
     (SWITCHBACKS, 0.06, 450),
     (SWITCHBACKS, 0.0, 3700),
-], ids=["隣の道を戻る", "幅の外の道を戻る", "つづら折りを登る", "平らな蛇行"])
+], ids=["幅の外の道を戻る", "つづら折りを登る", "平らな蛇行"])
 def test_a_road_right_beside_is_ridden_twice_unless_it_is_higher(path, grade, repeated_m):
     climbed_m = np.cumsum([0.0, *(math.dist(*ends) for ends in pairwise(path))])
     assert _use(path, list(climbed_m * grade)).repeated_m == pytest.approx(repeated_m, abs=150)

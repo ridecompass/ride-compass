@@ -15,7 +15,6 @@
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
 
-import dataclasses
 import math
 from contextlib import ExitStack
 from itertools import accumulate, combinations
@@ -31,6 +30,7 @@ from app.domain.route import Coordinates
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
+from tests.road_network_fixture import turns_prohibited
 from app.domain.route_request import FixedPoints
 from app.domain.tuning import current_tuning
 from tests.route_world import (
@@ -429,11 +429,7 @@ RING = road_network(
 
 
 #: 北東の角（ノード4）で、道4から道3へ曲がるのを禁じた交通規制。輪を逆に回る（O→南西→W→A→O）と、ここを通る。
-_NORTH_EAST_TURN_PROHIBITED = dataclasses.replace(
-    NetworkRegulations.none(), regulation_count=1,
-    regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-    slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
-    turns=np.array([[4, 0, 0, 3, 0, 0]]))
+_NORTH_EAST_TURN_PROHIBITED = turns_prohibited(RegulationSlot(True), [4, 0, 0, 3, 0, 0])
 
 
 async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_it_goes(engine_over):
@@ -478,42 +474,26 @@ def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tupl
     return network, node_point(network, 1)
 
 
-async def _detour_loops(engine_over, network: RoadNetwork, origin: Coordinates):
+@pytest.mark.parametrize(("turns", "rides_the_detour"), [
+    pytest.param((), False, id="付け根どうしを結ぶ短い道があるので、寄り道は遠回り"),
+    # 遠回りの確かめが曲がりの規制を見ないと、通れない道と比べて寄り道を遠回りとみなし、周回が出なくなる。
+    pytest.param(((3, 0, 1, 4, 0, 0), (3, 0, 0, 2, 0, 0)), True, id="結ぶ道の先へ曲がれないなら、寄り道を回る"),
+])
+async def test_a_loop_cuts_across_a_detour_unless_the_road_across_it_leads_into_a_prohibited_turn(
+        engine_over, turns, rides_the_detour):
+    """寄り道の先を途中の点に選んだ周回は、寄り道の付け根どうしを結ぶ道（A–B）を通れるなら遠回りになって候補に出ず、A–Bを走って
+    その先の5角の辺へ進む曲がり（どちら回りでも）が禁じられていれば寄り道を回り、禁止の曲がりを通らない。"""
+    network, origin = _relay_detour_network(turns_prohibited(RegulationSlot(True), *turns) if turns else None)
     generator = await engine_over(network, avoid_weight=1.0)
-    return (await generator.generate_loops(
+
+    candidates = (await generator.generate_loops(
         origin, 12.0, 1.5, max_routes=2, start_time=DEPARTURE, points=NO_POINTS)).candidates
-
-
-async def test_a_loop_cuts_across_a_detour(engine_over):
-    """寄り道の先を途中の点に選んだ周回は、寄り道の付け根どうしを結ぶ短い道があるので遠回りになり、候補に出ない。"""
-    network, origin = _relay_detour_network()
-
-    candidates = await _detour_loops(engine_over, network, origin)
-
-    assert candidates
-    assert not [candidate for candidate in candidates if DETOUR_TIP in nodes_of(candidate)]
-
-
-#: `_relay_detour_network`の、A–Bを走ってその先の5角の辺へ進む曲がり（どちら回りでも）を禁じた交通規制。
-_ACROSS_THE_DETOUR_PROHIBITED = dataclasses.replace(
-    NetworkRegulations.none(), regulation_count=1,
-    regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-    slot_regulation=np.array([0]), slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16),
-    turns=np.array([[3, 0, 1, 4, 0, 0], [3, 0, 0, 2, 0, 0]]))
-
-
-async def test_a_detour_is_kept_when_the_road_across_it_leads_into_a_prohibited_turn(engine_over):
-    """寄り道の付け根どうしを結ぶ道の先へ曲がれないなら、周回は寄り道を回り、禁止の曲がりを通らない。遠回りの確かめが
-    曲がりの規制を見ないと、通れない道と比べて寄り道を遠回りとみなし、周回が出なくなる。"""
-    network, origin = _relay_detour_network(_ACROSS_THE_DETOUR_PROHIBITED)
-
-    candidates = await _detour_loops(engine_over, network, origin)
 
     assert candidates
     for candidate in candidates:
         ways = ways_of(candidate)
-        assert DETOUR_TIP in nodes_of(candidate)
-        assert not {(3, 4), (3, 2)} & set(zip(ways, ways[1:]))
+        assert (DETOUR_TIP in nodes_of(candidate)) == rides_the_detour
+        assert not {(way, exit_way) for way, _, _, exit_way, _, _ in turns} & set(zip(ways, ways[1:]))
 
 
 def _made_alike(candidates) -> list[tuple]:
