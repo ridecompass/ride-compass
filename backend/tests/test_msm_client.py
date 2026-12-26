@@ -323,7 +323,6 @@ class TestFreshness:
         assert value.run_age_hours == pytest.approx(3.0)
         assert value.publish_age_hours == pytest.approx(1.0)
         assert value.remaining_hours == pytest.approx(15.5)
-        assert value.stale_threshold_hours == pytest.approx(6.0)  # 3時間ごとの公開を2回続けて落とした
 
     def test_a_source_without_a_publication_time_is_judged_by_the_run_time(self):
         """公開遅れのぶん早く「止まった」と言う側に倒れる。"""

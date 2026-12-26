@@ -36,7 +36,7 @@ def _warning_url(office_code: str) -> str:
 
 async def test_bulletins_are_read_per_document_of_the_office():
     """府県予報区の電文の配列を1件ずつ解く。区域・二次細分区域ごとに種別を持ち、警報の無い地域
-    （コードの無い「なし」の1件）は種別を持たない。解除された種別は発表中でないとして持つ。"""
+    （コードの無い「なし」の1件）は種別を持たない。解除された種別は発表中でないとして持つ。同じ区域が2度出たら最初の項目を持つ。"""
     router = respx.Router()
     router.get(_warning_url("130000")).respond(
         json=[
@@ -46,6 +46,7 @@ async def test_bulletins_are_read_per_document_of_the_office():
                     "class20Items": [
                         {"areaCode": "1310100", "kinds": [{"code": "10", "status": "発表", "additions": ["土砂災害"]}]},
                         {"areaCode": "1310200", "kinds": [{"status": "発表警報・注意報はなし"}]},
+                        {"areaCode": "1310100", "kinds": [{"code": "03", "status": "発表"}]},
                     ],
                     "class10Items": [
                         {"areaCode": "130010", "kinds": [{"code": "14", "status": "継続"}, {"code": "03", "status": "解除"}]}
@@ -74,22 +75,6 @@ async def test_bulletins_are_read_per_document_of_the_office():
         WarningBulletin(class20_kinds={}, class10_kinds={}),
     ]
 
-
-async def test_first_item_wins_when_an_area_appears_twice():
-    payload = [
-        {
-            "warning": {
-                "class20Items": [
-                    {"areaCode": "1310100", "kinds": [{"code": "10", "status": "発表"}]},
-                    {"areaCode": "1310100", "kinds": [{"code": "03", "status": "発表"}]},
-                ]
-            }
-        }
-    ]
-
-    [bulletin] = await jma_warning_client.fetch_warning_documents(answering(json=payload), "130000", new_warning_cache())
-
-    assert bulletin.class20_kinds == {"1310100": (AreaWarningKind(code="10", name="大雨注意報", active=True, additions=()),)}
 
 @pytest.mark.parametrize("status", ["発表", "解除"])
 async def test_an_issued_code_missing_from_the_table_fails_the_fetch(status):

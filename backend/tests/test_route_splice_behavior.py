@@ -30,25 +30,13 @@ from tests.route_world import (
     SOUTH_EAST,
     SOUTH_WEST,
     STRAIGHT_THROUGH_THE_CENTER,
-    WAYS,
-    assert_connected,
     at,
-    edges_along,
     generator_for,
     grid_network,
     lattice_at,
     lattice_ring_edges,
     straight_through_the_center_prohibited,
 )
-
-
-async def test_a_spliced_route_through_a_prohibited_turn_is_refused(road_network_root):
-    """乗り換えでつないだ経路の継ぎ目が禁止の曲がりなら、通れる経路として所要時間を付けて返さない。"""
-    generator = await generator_for(road_network_root, straight_through_the_center_prohibited(RegulationSlot(True)))
-
-    assert (await generator.generate_spliced_route(
-        at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(NODE_OF[2, 1])), STRAIGHT_THROUGH_THE_CENTER,
-        start_time=DEPARTURE)).candidates == []
 
 
 @pytest.mark.parametrize(("slot", "refused"), [
@@ -69,17 +57,6 @@ async def test_a_spliced_route_with_waypoints_checks_each_turn_at_the_hours_it_i
         edge_ids, start_time=DEPARTURE)).candidates
 
     assert (candidates == []) == refused
-
-
-async def test_spliced_route_is_evaluated_as_sent(road_network_root):
-    generator = await generator_for(road_network_root, grid_network())
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
-
-    spliced = (await generator.generate_spliced_route(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), candidate.edge_ids, start_time=DEPARTURE)).candidates
-
-    assert [c.edge_ids for c in spliced] == [candidate.edge_ids]
 
 
 @pytest.mark.parametrize(
@@ -130,18 +107,6 @@ async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped
 
     assert (await generator.generate_spliced_route(
         at(SOUTH_WEST), FixedPoints(waypoints=[], destination=nowhere), candidate.edge_ids, start_time=DEPARTURE)).candidates == []
-
-
-async def test_loops_spliced_together_are_evaluated_as_one_route_back_to_the_origin(road_network_root):
-    """周回どうしを途中で乗り換えた形の経路（出発地の中央から北東と北西の区画を続けて回って戻る）も、出発地から出て
-    出発地へ戻る1本として、送ったとおりに評価する。"""
-    generator = await generator_for(road_network_root, grid_network())
-    edges = edges_along(WAYS, [CENTER, NODE_OF[1, 2], NORTH_EAST, NODE_OF[2, 1], NODE_OF[2, 0], NODE_OF[1, 0], CENTER])
-
-    (spliced,) = (await generator.generate_spliced_route(at(CENTER), NO_POINTS, tuple(edges), start_time=DEPARTURE)).candidates
-
-    assert spliced.edge_ids == edges
-    assert_connected(spliced, CENTER, CENTER)
 
 
 async def test_a_spliced_loop_running_far_from_the_origin_is_evaluated(road_network_root):

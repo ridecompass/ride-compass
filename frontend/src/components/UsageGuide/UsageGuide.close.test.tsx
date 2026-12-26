@@ -1,8 +1,10 @@
 /**
  * `components/UsageGuide/UsageGuide.tsx`の終え方と説明の閉じ方。
  *
- * 見るもの: 終えるのは案内の×（押す・キー）とEscだけなこと、部品の外を押したとき（押し操作が外へ届かないことも）、
+ * 見るもの: 終えるのは案内の×（キーで押す）とEscだけなこと、部品の外を押したとき（押し操作が外へ届かないことも）、
  * 説明の✕・部品の外・説明の外へのフォーカスのどれでも説明だけを閉じて部品を選ぶ続きへ戻ること。
+ *
+ * ここで見ないもの: 案内の×をポインタで押して終えること → `UsageGuide.lookInside.test.tsx`。
  */
 import { translate } from "@/i18n/config";
 import { act, render, screen } from "@testing-library/react";

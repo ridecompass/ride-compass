@@ -165,12 +165,12 @@ def links_between(
 ) -> PointLinks:
     """途中の点`points`（Nodeの番号）を結ぶ、最後の区間へ入るまでが`link_max_m`以下の道。`node_place`はNodeの平面の位置（m）、`node_e7`は座標の単位の経度・緯度。
     区間までの費用は`reach_max_cost`まで持つ。"""
-    count, node_count, edge_to = len(points), csr.node_count, csr.indices
+    count, edge_to = len(points), csr.indices
     x, y = (kernel_array(values, np.float64) for values in node_place)
     leaving_start, leaving_edges = kept_rows(csr.indptr, np.arange(len(edge_to)), table.order >= 0)
     counts = leaving_start[points + 1] - leaving_start[points]
     reach_start, leaving = np.concatenate([[0], np.cumsum(counts)]), leaving_edges[range_positions(leaving_start[points], counts)]
-    point_of = np.full(node_count, -1, dtype=np.int64)
+    point_of = np.full(len(x), -1, dtype=np.int64)
     point_of[points] = np.arange(count)
     pairs = PointPairs(np.full((2, count, count), np.inf), *np.full((2, count, count), -1, dtype=SEARCH_INDEX_DTYPE))
     longitude, latitude = (values[points] for values in node_e7)

@@ -16,6 +16,7 @@ import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
 import { formatPenalty } from "@/lib/routePenalty";
+import type { RouteCandidate } from "@/types/route";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import { SectionOnMapButton } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import {
@@ -43,10 +44,10 @@ interface RouteOutcomeProps {
   splice: Pick<SpliceSessionView, "panel">;
 }
 
-/** カードの下の帯の色。候補全体の1kmあたりの負荷の段の1色。 */
-function burdenColor(secondsPerKm: number): string {
-  return routeGenerateConfig.route_burden_bands.reduce((found, band) => (secondsPerKm >= band.from ? band : found))
-    .color;
+/** カードの下の帯の色。候補全体の1kmあたりの負荷の段の1色。負荷を1つも数えない候補は、軽いのではなく値が無いので、色を持たない。 */
+function burdenColor({ penalty, penalty_seconds_per_km: value }: RouteCandidate): string | undefined {
+  if (Object.keys(penalty.axis_seconds).length === 0) return undefined;
+  return routeGenerateConfig.route_burden_bands.reduce((found, band) => (value >= band.from ? band : found)).color;
 }
 
 /**
@@ -155,7 +156,7 @@ export default function RouteOutcome({ results, generation, splice }: RouteOutco
                     if (route.id !== selectedRouteId) results.selectRoute(route.id);
                     results.focusRoute(route);
                   }}
-                  bandColor={burdenColor(route.penalty_seconds_per_km)}
+                  bandColor={burdenColor(route)}
                   marks={marks.length > 0 && <CandidateMarks marks={marks} distanceGoalKm={distanceGoalKm} />}
                 >
                   {/* 1段目の左に名前、右に所要時間、2段目に並べ方に合わせた値を置き、名前の右の空きを詰める。 */}

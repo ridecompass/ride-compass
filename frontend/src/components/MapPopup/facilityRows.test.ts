@@ -34,20 +34,21 @@ function axis(property: string, categories: [string, (string | boolean)[]][]): P
 const KIND = axis("kind", [["区分A", ["a1", "a2"]]]);
 const FLAG = axis("flag", [
   ["当てはまる", [true]],
-  ["当てはまらない", [false]],
+  ["当てはまらない", ["no", false]],
 ]);
 
 const LAYER = { attr_id: "point", display_axes: [KIND], point_name_property: "name" };
 
 describe("facilityOf", () => {
-  it("値が属する区分の名前を出し、区分に無い値は「不明」にする", () => {
-    expect(facilityOf(LAYER, { kind: "a2" }, member()).kindLabel).toBe("区分A");
-    expect(facilityOf(LAYER, { kind: "unregistered" }, member()).kindLabel).toBe(translate("common.unknown"));
-  });
-
-  it("区分の軸が複数なら並べる", () => {
-    const facility = facilityOf({ ...LAYER, display_axes: [KIND, FLAG] }, { kind: "a1", flag: false }, member());
-    expect(facility.kindLabel).toBe(["区分A", "当てはまらない"].join(translate("common.listSeparator")));
+  it("軸ごとに値が属する区分の名前を並べ、区分に無い値は「不明」にする", () => {
+    const facility = facilityOf(
+      { ...LAYER, display_axes: [KIND, FLAG] },
+      { kind: "unregistered", flag: false },
+      member(),
+    );
+    expect(facility.kindLabel).toBe(
+      [translate("common.unknown"), "当てはまらない"].join(translate("common.listSeparator")),
+    );
   });
 });
 

@@ -114,8 +114,7 @@ class CsrGraphStructure:
     そのまま区間の番号（コスト配列の行）で、各行の中は終点の昇順。
     """
 
-    node_count: int
-    # 標準CSR: 行（from Node index）ごとのエントリ範囲。長さnode_count+1。
+    # 標準CSR: 行（from Node index）ごとのエントリ範囲。長さはNodeの数+1。
     indptr: np.ndarray
     # CSRエントリ順のto Node index（各行内で昇順）。
     indices: np.ndarray
@@ -129,10 +128,8 @@ class CsrGraphStructure:
 
 def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
     """`LazyRoadGraph`（区間は`(始点, 終点)`の昇順）からCSR構造を組む。"""
-    node_count = lazy_graph.node_count
     return CsrGraphStructure(
-        node_count=node_count,
-        indptr=row_starts(lazy_graph.edge_from, node_count).astype(SEARCH_INDEX_DTYPE),
+        indptr=row_starts(lazy_graph.edge_from, lazy_graph.node_count).astype(SEARCH_INDEX_DTYPE),
         indices=lazy_graph.edge_to.astype(SEARCH_INDEX_DTYPE),
     )
 

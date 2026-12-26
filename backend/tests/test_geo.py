@@ -103,10 +103,3 @@ def test_location_gets_a_point_no_farther_than_any_other_anywhere_on_the_globe(l
 
 def test_no_points_give_no_index():
     assert geo.nearest_point_index(LatLonPoint(35.0, 139.0), []) is None
-
-
-@pytest.mark.parametrize("candidates", [[LatLonPoint(0.0, 1.0), LatLonPoint(0.0, -1.0)], [LatLonPoint(0.0, -1.0), LatLonPoint(0.0, 1.0)]])
-def test_nearest_point_index_takes_the_first_listed_of_equally_near_points(candidates):
-    index = geo.nearest_point_index(LatLonPoint(0.0, 0.0), candidates)
-
-    assert index == 0

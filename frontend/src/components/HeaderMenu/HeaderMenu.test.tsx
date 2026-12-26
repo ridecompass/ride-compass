@@ -59,16 +59,11 @@ describe("HeaderMenu", () => {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
-  it("デバッグモードでなければ、デバッグログの項目を出さない", async () => {
+  it("走行中の動作ログが端末にあるときだけ「走行中の動作ログをコピー」を出し、押すと記録を写して写したことを名前で出す（デバッグモードでなければ、デバッグログの項目は出さない）", async () => {
     await openMenu({ debugEnabled: false });
-
     expect(
       screen.queryByRole("button", { name: translate("common.headerMenu.debugConsole", { shown: "false" }) }),
     ).not.toBeInTheDocument();
-  });
-
-  it("走行中の動作ログが端末にあるときだけ「走行中の動作ログをコピー」を出し、押すと記録を写して写したことを名前で出す", async () => {
-    await openMenu();
     expect(
       screen.queryByRole("button", { name: translate("common.headerMenu.rideMetrics", { copied: "false" }) }),
     ).not.toBeInTheDocument();

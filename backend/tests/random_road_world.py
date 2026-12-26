@@ -42,7 +42,7 @@ class RandomWorld:
 
     @property
     def csr(self) -> CsrGraphStructure:
-        return CsrGraphStructure(self.node_count, row_starts(self.edge_from, self.node_count).astype(SEARCH_INDEX_DTYPE), self.edge_to)
+        return CsrGraphStructure(row_starts(self.edge_from, self.node_count).astype(SEARCH_INDEX_DTYPE), self.edge_to)
 
     def leaving(self, node: int) -> Entries:
         return Entries.of(np.flatnonzero(self.edge_from == node))

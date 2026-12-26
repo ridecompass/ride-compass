@@ -33,36 +33,36 @@ describe("ConfirmDialog", () => {
     return { onConfirm, onCancel, dialog: screen.getByRole("dialog", { name: "候補をすべて削除しますか?" }) };
   }
 
-  it("確かめるボタンを押すと、確かめた知らせだけが上がる", async () => {
-    const { onConfirm, onCancel, dialog } = renderConfirm();
+  it.each([
+    ["消す", "onConfirm"],
+    [translate("common.cancel"), "onCancel"],
+    [translate("common.close"), "onCancel"],
+  ] as const)("「%s」を押すと、%s の知らせだけが上がる", async (name, raised) => {
+    const { dialog, ...callbacks } = renderConfirm();
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "消す" }));
+    await userEvent.click(within(dialog).getByRole("button", { name }));
 
-    expect(onConfirm).toHaveBeenCalledOnce();
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(callbacks[raised]).toHaveBeenCalledOnce();
+    expect(callbacks[raised === "onConfirm" ? "onCancel" : "onConfirm"]).not.toHaveBeenCalled();
   });
-
-  it.each([translate("common.cancel"), translate("common.close")])(
-    "「%s」を押すと、取り消しの知らせだけが上がる",
-    async (name) => {
-      const { onConfirm, onCancel, dialog } = renderConfirm();
-
-      await userEvent.click(within(dialog).getByRole("button", { name }));
-
-      expect(onCancel).toHaveBeenCalledOnce();
-      expect(onConfirm).not.toHaveBeenCalled();
-    },
-  );
 });
 
 describe("スマホの「戻る」", () => {
-  it("重ねた窓のうち上の窓だけを閉じ、もう一度戻ると下の窓を閉じる", async () => {
+  it("重ねた窓のうち上の窓だけを閉じ、もう一度戻ると下の窓を閉じる。閉じている確認の窓は受けない", async () => {
     const onScreenClose = vi.fn();
     const onCancel = vi.fn();
+    const onClosedCancel = vi.fn();
     render(
       <DialogRoot open onOpenChange={(open) => !open && onScreenClose()}>
         <ScreenDialogContent title="地点を探す">
           <ConfirmDialog open title="消しますか?" confirmLabel="消す" onConfirm={vi.fn()} onCancel={onCancel} />
+          <ConfirmDialog
+            open={false}
+            title="閉じている確認"
+            confirmLabel="消す"
+            onConfirm={vi.fn()}
+            onCancel={onClosedCancel}
+          />
         </ScreenDialogContent>
       </DialogRoot>,
     );
@@ -73,22 +73,7 @@ describe("スマホの「戻る」", () => {
 
     act(() => window.history.back());
     await waitFor(() => expect(onScreenClose).toHaveBeenCalledOnce());
-  });
-
-  it("閉じている確認の窓は受けず、開いている窓を閉じる", async () => {
-    const onScreenClose = vi.fn();
-    const onCancel = vi.fn();
-    render(
-      <DialogRoot open onOpenChange={(open) => !open && onScreenClose()}>
-        <ScreenDialogContent title="地点を探す">
-          <ConfirmDialog open={false} title="消しますか?" confirmLabel="消す" onConfirm={vi.fn()} onCancel={onCancel} />
-        </ScreenDialogContent>
-      </DialogRoot>,
-    );
-
-    act(() => window.history.back());
-    await waitFor(() => expect(onScreenClose).toHaveBeenCalledOnce());
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(onClosedCancel).not.toHaveBeenCalled();
   });
 
   it("読み込み直す前の文書が積んだ項目の上でも、開くと自分の項目を積む", async () => {

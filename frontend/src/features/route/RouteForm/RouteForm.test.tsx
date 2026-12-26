@@ -1,6 +1,9 @@
 /**
  * `RouteForm/RouteForm.tsx`——「ルート設定」の条件（ルートの形・距離の目標・地点の一覧）。
  *
+ * 見るもの: 距離の目標の「指定なし」の押した状態と押して外すこと、周回の間は出さないこと、(i)の奥の許容差、ルーラーで値を上げ外していた
+ * 距離を決めること。
+ *
  * ここで見ないもの: 条件と「ルート生成」・候補の並び、詳細設定の板の開き方と、閉じても中身を外さないこと → `app/page.layout.test.tsx`。距離の札の名前と、
  * スマホの板での開き方 → `app/page.mobile.test.tsx`。
  * 書いた定数や受け取った値をそのまま渡すもの（今の値と km の表記・候補の距離の幅、(i)の奥の文）。
@@ -85,28 +88,20 @@ describe("RouteForm 距離の目標", () => {
     expect(await openDistanceGuide({})).not.toContain(head);
   });
 
-  it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げ、外していた距離を決める", async () => {
-    const { setDistanceInput, setDistanceTargeted } = await renderDistance({
-      distanceInput: "30",
-      distanceTargeted: false,
-    });
-
-    act(() => distanceRuler().focus());
-    await userEvent.keyboard("{ArrowRight}");
-
-    expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
-    expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
-  });
-
-  it("ルーラーに触れると、値を変えずに外していた距離を決める", async () => {
+  it("ルーラーに触れると値を変えずに、1コマ動かすと隣の値を文字列のまま上げて、外していた距離を決める", async () => {
     const { setDistanceInput, setDistanceTargeted } = await renderDistance({
       distanceInput: "30",
       distanceTargeted: false,
     });
 
     fireEvent.pointerDown(distanceRuler());
-
     expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
     expect(setDistanceInput).not.toHaveBeenCalled();
+
+    act(() => distanceRuler().focus());
+    await userEvent.keyboard("{ArrowRight}");
+    expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
+    expect(setDistanceTargeted).toHaveBeenCalledTimes(2);
+    expect(setDistanceTargeted).toHaveBeenNthCalledWith(2, true);
   });
 });

@@ -12,6 +12,7 @@ import pytest
 import respx
 
 from app.domain.time_zone import JST
+from app.domain.wbgt import WbgtPoint
 from app.infrastructure import wbgt_client
 from app.infrastructure.wbgt_client import new_forecast_cache, new_point_master_cache
 from tests.fake_http import answering, client_for
@@ -45,47 +46,20 @@ def _csv(rows):
     return "\n".join([header, *rows]) + "\n"
 
 
-async def test_point_master_converts_degrees_and_minutes():
-    client = answering(text=_csv([_row("11001", "宗谷岬", "45", "31.2", "141", "56.1", _ACTIVE)]))
+async def test_point_master_reads_the_active_points_in_degrees():
+    """緯度経度は度と分の2列を度へ直す。セルの余白は落とす（余白付きの地点番号はそのまま予測値APIのクエリへ載り、
+    その地点の予測が引けなくなる）。運用終了は配布元が宣言した除外で、末尾の空行はデータ行ではない。"""
+    rows = [
+        _row(" 11001 ", " 宗谷岬 ", " 45 ", " 31.2 ", " 141 ", " 56.1 ", f" {_ACTIVE} "),
+        _row("44166", "旧地点", "35", "30.0", "139", "30.0", "2025-03-31"),
+        "",
+    ]
 
-    points = await wbgt_client.fetch_point_master(client, new_point_master_cache())
+    points = await wbgt_client.fetch_point_master(answering(text=_csv(rows)), new_point_master_cache())
 
-    assert len(points) == 1
-    assert points[0].no == "11001"
-    assert points[0].name == "宗谷岬"
-    assert points[0].latitude == pytest.approx(45 + 31.2 / 60.0)
-    assert points[0].longitude == pytest.approx(141 + 56.1 / 60.0)
-
-
-@pytest.mark.parametrize(
-    "rows",
-    [
-        [
-            _row("44132", "東京", "35", "41.4", "139", "45.6", _ACTIVE),
-            _row("44166", "旧地点", "35", "30.0", "139", "30.0", "2025-03-31"),
-        ],
-        [_row("44132", "東京", "35", "41.4", "139", "45.6", _ACTIVE), ""],
-    ],
-    ids=["retired", "trailing-blank-line"],
-)
-async def test_point_master_leaves_out_retired_points_and_blank_lines(rows):
-    """運用終了は配布元が宣言した除外で、末尾の空行はデータ行ではない。"""
-    client = answering(text=_csv(rows))
-
-    points = await wbgt_client.fetch_point_master(client, new_point_master_cache())
-
-    assert [point.no for point in points] == ["44132"]
-
-
-async def test_point_master_trims_surrounding_whitespace():
-    """余白付きの地点番号はそのまま予測値APIのクエリへ載り、その地点の予測が引けなくなる。"""
-    client = answering(
-        text=_csv([_row(" 44132 ", " 東京 ", " 35 ", " 41.4 ", " 139 ", " 45.6 ", f" {_ACTIVE} ")])
-    )
-
-    points = await wbgt_client.fetch_point_master(client, new_point_master_cache())
-
-    assert [(point.no, point.name) for point in points] == [("44132", "東京")]
+    assert points == [
+        WbgtPoint(no="11001", name="宗谷岬", latitude=pytest.approx(45 + 31.2 / 60), longitude=pytest.approx(141 + 56.1 / 60))
+    ]
 
 
 async def test_point_master_is_cached_across_calls():

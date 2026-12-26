@@ -48,12 +48,14 @@ def http_error(status_code: int) -> httpx.HTTPStatusError:
     return httpx.HTTPStatusError("failed", request=request, response=httpx.Response(status_code, request=request))
 
 
-def call(category: str, elapsed_seconds: float = 0.0, monotonic_clock=None, **result: object) -> None:
+def call(category: str, elapsed_seconds: float = 0.0, monotonic_clock=None, failed: bool = False, **result: object) -> None:
     """`category`の呼び出しを1回記録する。`result`は呼び出し元が書き足す結果。"""
     with log_external_call(category) as fields:
         if monotonic_clock is not None:
             monotonic_clock.advance(elapsed_seconds)
         fields.update(result)
+        if failed:
+            mark_failed(fields, http_error(503))
 
 
 class TestCounting:
@@ -91,14 +93,8 @@ class TestFailures:
         assert "14/1/2" in warning
         assert "HTTPStatusError" in warning
 
-    def test_a_result_marked_as_error_without_a_reason_is_counted_as_unknown(self, cat, logs):
-        call(cat, result="error")
-
-        assert get_stats().external[cat].error_types == {"unknown": 1}
-        assert len(warnings_of(logs)) == 1
-
     def test_a_later_success_keeps_the_last_error(self, cat, clock):
-        call(cat, result="error")
+        call(cat, failed=True)
         clock.tick(60)
         call(cat)
 
@@ -111,7 +107,7 @@ class TestLogLines:
         with log_external_call(
             cat, lat=35.681236, bbox=(139.767125, 35.681236), points=[139.767125], area={"lat": 35.681236}
         ) as fields:
-            fields["result"] = "error"
+            mark_failed(fields, http_error(503))
 
         [warning] = warnings_of(logs)
         assert "35.681236" not in warning
@@ -153,7 +149,7 @@ class TestWindowSummary:
         for ms in range(1, 11):
             call(cat, ms / 1000, window, cache="hit")
         call(cat, 0.208, window, cache="miss")
-        call(cat, 0.3, window, cache="miss", result="error")
+        call(cat, 0.3, window, cache="miss", failed=True)
         window.advance(600 - 0.563)  # 区切りは記録の所要（0.563秒）と合わせて600秒
 
         log_window_summary()

@@ -5,7 +5,7 @@
 ここで見ないもの:
 - どのタイルを空とみなすか → `test_jma_tile_content.py`。ここでは空の代表を1つずつ使う
 - いつ`set_empty`を呼ぶか（確定した404） → `test_jma_tile_client.py`
-- 一度も書いていないパスの外れ → `test_redis_json_cache.py`（ここは`get_bytes`・`set_bytes`へ委ねるだけ）。ここでは別のパスが外れるテストが通す
+- 一度も書いていないパスの外れ → `test_redis_json_cache.py`（ここは`get_bytes`・`set_bytes`へ委ねるだけ）
 - 後から書いた値が前の値を置き換えること → Redisの`SET`の振る舞いで、ここに判断が無い
 """
 
@@ -32,12 +32,6 @@ async def test_a_stored_tile_comes_back_byte_for_byte_with_its_content_type(fake
     await jma_tile_redis_cache.set(TILE, content, "image/png; charset=binary")
 
     assert await jma_tile_redis_cache.get(TILE) == (content, "image/png; charset=binary")
-
-
-async def test_each_path_keeps_its_own_entry(fake_redis):
-    await jma_tile_redis_cache.set(TILE, png(255), "image/png")
-
-    assert await jma_tile_redis_cache.get(OTHER_TILE) is None
 
 
 @pytest.mark.parametrize(

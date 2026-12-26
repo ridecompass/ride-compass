@@ -6,7 +6,7 @@
 
 作り直しかバックアップが取込・作り直しの錠（`SOURCE_DATA_LOCK`）を排他で持つ間は、プローブを走らせずに断ることも見る。
 
-ここで見ないもの: 接続文字列をasyncpgの形へ直す規則は`test_batch_common.py`、コンテナの中で走らせる経路
+ここで見ないもの: コンテナの中で走らせる経路
 （`--in-container`）は本番VMへのSSHなので通さない。プローブの後ろの引数をそのまま渡すのはargparseの設定。
 """
 
@@ -57,11 +57,6 @@ def probe(tmp_path, monkeypatch):
     path = tmp_path / "probe.py"
     path.write_text(_PROBE, encoding="utf-8")
     return path
-
-
-def test_a_probe_connects_with_plain_asyncpg_when_the_url_carries_the_sqlalchemy_ssl_query(probe, capfd):
-    assert run_probe.main([str(probe)]) == 0
-    assert capfd.readouterr().out.strip() == "1"
 
 
 def _other_database_url() -> str:

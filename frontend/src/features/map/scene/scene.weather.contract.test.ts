@@ -46,34 +46,17 @@ function shownByWeather(handle: RecordingMap) {
 }
 
 describe("動的気象を地図へ伝えた結果", () => {
-  it("中身が来ていて表示ONなら、その中身の描き方のレイヤーだけが見えている", () => {
-    const { map, handle } = createRecordingMap();
-
-    apply(map, "precipitationNowcast", { main: raster("https://example.test/{z}/{x}/{y}.png") });
-
-    const shown = shownByWeather(handle);
-    expect(shown.map((layer) => layer.type)).toEqual(["raster"]);
-    expect(handle.sourceContent(shown[0].source!)?.tiles?.[0]).toContain("example.test/{z}/{x}/{y}.png");
-  });
-
-  it("表示ONでも、中身が来ていなければ見えない", () => {
-    const { map, handle } = createRecordingMap();
-
-    apply(map, "precipitationNowcast", { main: { visible: true, payload: undefined } });
-
-    expect(shownByWeather(handle)).toEqual([]);
-  });
-
-  it("同じチップの中でも、ソースごとに出し分けられる", () => {
+  it("同じチップの中でもソースごとに、中身が来ていて表示ONのものだけが、その中身の描き方のレイヤーで見えている", () => {
     const { map, handle } = createRecordingMap();
 
     apply(map, "disaster", {
       heavyRain: raster("https://example.test/rain/{z}/{x}/{y}.png"),
       landslide: { visible: false, payload: { kind: "rasterTile", tileUrlTemplate: "https://example.test/ls.png" } },
+      inundation: { visible: true, payload: undefined },
     });
 
     const shown = shownByWeather(handle);
-    expect(shown).toHaveLength(1);
-    expect(handle.sourceContent(shown[0].source!)?.tiles?.[0]).toContain("/rain/");
+    expect(shown.map((layer) => layer.type)).toEqual(["raster"]);
+    expect(handle.sourceContent(shown[0].source!)?.tiles?.[0]).toContain("example.test/rain/{z}/{x}/{y}.png");
   });
 });

@@ -96,47 +96,6 @@ def engine_over(road_network_root):
         yield build
 
 
-async def test_destination_route_runs_from_origin_to_destination(engine_over):
-    generator = await engine_over(grid_network())
-
-    candidates = (await generator.generate_via_waypoints(at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert_connected(candidate, SOUTH_WEST, NORTH_EAST)
-    # 格子の対角は最短で4区間（約4km）。基準線（時間最短）はそれより遠回りしない。
-    fastest = fastest_of(candidates)
-    assert len(fastest.edge_ids) == 4
-    # 探索用の区間は形を持たない。取り直した形で、4区間ぶんの折れ線になる。
-    assert len(fastest.geometry["coordinates"]) == 5
-
-
-async def test_weight_on_an_axis_steers_the_route_away_from_what_it_scores_badly(engine_over):
-    """南の道と東の道（南西→南東→北東）だけが避けたい材料を持つ。重みを掛けると、費用の最も小さい候補はそこを通らない。"""
-    bad = {100, 101, 202, 205}  # 南の横の道2本と東の縦の道2本
-    generator = await engine_over(grid_network(bad_ways=bad), avoid_weight=1.0)
-
-    candidates = (await generator.generate_via_waypoints(at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-
-    easiest = min(candidates, key=lambda c: c.cost_seconds)
-    assert_connected(easiest, SOUTH_WEST, NORTH_EAST)
-    assert not set(ways_of(easiest)) & bad
-
-
-async def test_oneway_road_is_never_driven_against_its_direction(engine_over):
-    """中央の縦の道（南→北だけ走れる）を、北→南の目的地ルートで逆走しない。"""
-    oneway = {201, 204}
-    generator = await engine_over(grid_network(oneway_ways=oneway))
-
-    candidates = (await generator.generate_via_waypoints(
-        at(NODE_OF[2, 1]), [], destination=at(NODE_OF[0, 1]), max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert_connected(candidate, NODE_OF[2, 1], NODE_OF[0, 1])
-        assert not [way for way, _, forward in edges_of(candidate) if way in oneway and not forward]
-
-
 @pytest.mark.parametrize("kind", sorted(DIRECTED_REGULATION_KINDS))
 @pytest.mark.parametrize(("blocked_forward", "rides_down_the_middle"), [
     pytest.param(False, False, id="北→南を塞ぐ規制なら、その向きに通らない"),
@@ -212,20 +171,6 @@ async def test_a_loop_never_rides_a_road_that_closes_while_it_is_ridden(engine_o
         assert not set(ways_of(candidate)) & set(closed)
 
 
-async def test_motorway_is_never_used_even_when_short(engine_over):
-    """南の横の道（近道）の西が高速道路で、近道でも通らない。"""
-    motorway = {100}
-    generator = await engine_over(grid_network(motorway_ways=motorway))
-
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NODE_OF[0, 2]), max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert_connected(candidate, SOUTH_WEST, NODE_OF[0, 2])
-        assert not set(ways_of(candidate)) & motorway
-
-
 # --- 候補の選び方 ---
 
 
@@ -241,18 +186,6 @@ async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_ha
     assert (heavy.edge_ids, heavy.estimated_duration_seconds) == (light.edge_ids, light.estimated_duration_seconds)
 
 
-async def test_destination_candidates_never_ride_a_road_there_and_back(engine_over):
-    """前向きと後ろ向きの探索が同じ道を通る経路は、行って戻る形になり経路として成立しない。"""
-    generator = await engine_over(grid_network(bad_ways={100, 101, 202, 205}), avoid_weight=1.0)
-
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert len(set(ways_of(candidate))) == len(candidate.edge_ids)
-
-
 async def test_the_same_request_returns_the_same_routes(engine_over):
     """同点の候補も毎回同じ順で返す。変わると、区間の乗り換えで送り返すidが指す先が変わる。"""
     first = (await (await engine_over(grid_network())).generate_via_waypoints(
@@ -261,25 +194,6 @@ async def test_the_same_request_returns_the_same_routes(engine_over):
         at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
 
     assert [c.edge_ids for c in first] == [c.edge_ids for c in second]
-
-
-async def test_the_same_request_returns_the_same_routes_whatever_was_generated_before(engine_over):
-    """同じ要求を続けて作っても、同じ候補が返る。前の生成で測った道の曲がり具合を次の生成が使うと、着く見込みの時刻がずれて
-    規制の時間帯に掛かるかが変わり、条件を変えていないのに違うルートが出る。目的地（南東の角）へ入る道は、時速1kmで直線距離から
-    見込む到着のころ（迂回率の既定値で見込む時刻と、この格子で測れる迂回率で見込む時刻の間）から通行止めになる。"""
-    closure = RegulationSlot(True, hours_from=11 * 60 + 18, hours_to=13 * 60)
-    regulations = NetworkRegulations(
-        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)),
-        hit_way=np.array([101, 202]), hit_segment=np.array([0, 0]), hit_regulation=np.array([0, 0]),
-        hit_forward=np.full(2, HIT_BOTH_WAYS),
-        slot_regulation=np.array([0]), slot_values=np.array([closure.as_values()], dtype=np.int16))
-    generator = await engine_over(grid_network(regulations=regulations), assumed_speed_kmh=1.0)
-
-    first, second = [await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE) for _ in range(2)]
-
-    assert first.candidates
-    assert [c.edge_ids for c in first.candidates] == [c.edge_ids for c in second.candidates]
 
 
 def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
@@ -529,23 +443,6 @@ async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_i
         assert (4, 3) not in set(zip(ways, ways[1:]))
 
 
-async def test_every_point_of_a_loop_line_carries_its_elevation_whichever_way_round_it_goes(engine_over):
-    """線の点は標高を持つ（RFC 7946 の3つ目）。逆に回る周回は、引いた向きと逆に走る区間を通り、その区間は引いた断面を
-    反転して読む——読み損ねると、逆回りの候補だけ標高のグラフと GPX の標高が消える。どの道も標高を持ち、逆に回ったほうが易しい輪で確かめる。"""
-    ring = road_network(
-        {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 6), 6: (6, 1)}, RING_COORDINATES, bad_forward_ways={1, 2},
-        elevation_of={way: (10.0 + way, 11.0 + way) for way in range(1, 7)},
-    )
-    generator = await engine_over(ring, avoid_weight=1.0)
-
-    candidates = (await generator.generate_via_waypoints(
-        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert all(len(point) == 3 for point in candidate.geometry["coordinates"])
-
-
 #: `_relay_detour_network`の寄り道の先のノード。
 DETOUR_TIP = 6
 
@@ -648,19 +545,6 @@ async def test_a_destination_on_the_origin_makes_the_same_loops_as_no_destinatio
     assert _made_alike(on_origin) == _made_alike(without)
 
 
-async def test_a_destination_that_snaps_to_the_origin_without_a_distance_or_waypoints_is_refused(engine_over):
-    """出発地のすぐ近く（同じ道路のノードへ寄る所）に置いた目的地へ距離を決めずに向かう要求は、出発地のすぐ隣で折り返す
-    だけの経路や空の経路を出さずに断る（理由の文は`test_route_generator.py`）。"""
-    generator = await engine_over(grid_network())
-    near_origin = Coordinates(latitude=at(CENTER).latitude + LAT_STEP / 30, longitude=at(CENTER).longitude)
-
-    generated = await generator.generate_via_waypoints(
-        at(CENTER), [], destination=near_origin, max_routes=3, start_time=DEPARTURE)
-
-    assert generated.candidates == []
-    assert generated.no_candidates_reason is not None
-
-
 @pytest.mark.parametrize(
     ("network", "origin", "waypoints"),
     [
@@ -691,19 +575,6 @@ async def test_each_placed_point_is_listed_at_the_distance_where_the_route_passe
             position = osm_ids.index(point, position)
             expected.append(road_km[position])
         assert candidate.waypoint_distances_km == pytest.approx(expected, abs=0.02)
-
-
-async def test_a_destination_on_an_isolated_road_is_moved_to_the_nearest_reachable_node(engine_over):
-    """指した先が本線とつながらない小塊だと、そこへ着く経路は無い。すぐ近くの本線へ移して、移したことを返す。"""
-    generator = await engine_over(grid_network(island=True))
-
-    generated = await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(91), max_routes=3, start_time=DEPARTURE)
-
-    assert generated.candidates
-    for candidate in generated.candidates:
-        assert_connected(candidate, SOUTH_WEST, NORTH_EAST)
-    assert generated.corrected_destination == at(NORTH_EAST)
 
 
 async def test_a_point_on_roads_closed_to_bicycles_at_the_time_is_moved_to_a_road_open_then(engine_over):

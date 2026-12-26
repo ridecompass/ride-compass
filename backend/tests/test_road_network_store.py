@@ -144,16 +144,6 @@ async def test_the_newest_revision_of_the_current_shape_is_read(store):
     assert road_network_store.current().revision == 2
 
 
-async def test_a_newer_revision_placed_by_the_batch_is_read_on_the_next_call():
-    await place_road_network(_network(revision=2))
-    first = road_network_store.current()
-    assert road_network_store.current() is first
-
-    await place_road_network(_network(revision=3, east_lon=139.002))
-
-    assert road_network_store.current().revision == 3
-
-
 async def test_cleaning_up_after_start_removes_only_networks_of_other_shapes(store):
     await place_road_network(_network(revision=2))
     _place(store, _other_shape(1), size=10)

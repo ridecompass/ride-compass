@@ -226,14 +226,14 @@ async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
 async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
-    map_marks: tuple[RideBandMark, ...] = (),
+    map_marks: tuple[RideBandMark, ...] = (), cost_preference: CostPreference = CostPreference(),
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
     await serve_road_network(root, network)
     return assemble_route_generation_setup(
         GraphService(SearchMemory(), road_network_store.current()), Weather(wind),
         RequestedConditions(
-            cost_preference=CostPreference(), road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
+            cost_preference=cost_preference, road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
             map_marks=map_marks, settings=current_model_settings(),
         ),
     ).generator

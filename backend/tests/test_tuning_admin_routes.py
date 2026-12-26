@@ -17,7 +17,6 @@
 
 import dataclasses
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -38,52 +37,29 @@ def _declared(param_id: str, effect) -> object:
     )
 
 
-def _declare(monkeypatch, *params) -> None:
-    """較正値の宣言を`params`だけにする。idで引く表は中身を入れ替え、どの読み手も同じ宣言を見る。"""
+A, B = "speed.crr_gravel", "speed.cda_m2"
+
+
+def test_list_names_the_surfaces_and_stop_kinds_that_use_a_value(admin_credentials, monkeypatch):
+    stop = _declared(stop_events.event_seconds_parameter_id("stop", "signal"), tuning.TuningEffect.IMMEDIATE)
+    params = (_declared(A, tuning.TuningEffect.CLIENT_RELOAD), _declared(B, tuning.TuningEffect.IMMEDIATE), stop)
+    # idで引く表は中身を入れ替え、どの読み手も同じ宣言を見る。
     monkeypatch.setattr(tuning, "TUNING_PARAMETERS", params)
     for param_id in list(tuning.TUNING_PARAMETERS_BY_ID):
         monkeypatch.delitem(tuning.TUNING_PARAMETERS_BY_ID, param_id)
     for param in params:
         monkeypatch.setitem(tuning.TUNING_PARAMETERS_BY_ID, param.id, param)
-
-
-A, B = "speed.crr_gravel", "speed.cda_m2"
-
-
-@pytest.fixture
-def declarations(monkeypatch):
-    params = (
-        _declared(A, tuning.TuningEffect.CLIENT_RELOAD),
-        _declared(B, tuning.TuningEffect.IMMEDIATE),
-    )
-    _declare(monkeypatch, *params)
-    return params
-
-
-@pytest.fixture
-def app():
-    application = FastAPI()
-    application.include_router(tuning_admin.router)
-    return application
-
-
-@pytest.fixture
-def client(app, admin_credentials):
-    return TestClient(app, headers=AUTH_HEADERS)
-
-
-def test_list_names_the_surfaces_and_stop_kinds_that_use_a_value(client, declarations, monkeypatch):
-    stop = _declared(stop_events.event_seconds_parameter_id("stop", "signal"), tuning.TuningEffect.IMMEDIATE)
-    _declare(monkeypatch, *declarations, stop)
     monkeypatch.setattr(traffic, "POI_COUNT_KINDS", {"signal": "種別K"})
     definitions = road_classes(
         {"surface": classification({"x": [], "y": []})},
         rolling_resistance_classification="surface",
         rolling_resistance_classes={"surface": {"x": A, "y": A}},
     )
+    app = FastAPI()
+    app.include_router(tuning_admin.router)
 
     with replaced_road_classes(definitions):
-        labels = {p["id"]: p["label"] for p in client.get("/api/admin/tuning").json()}
+        labels = {p["id"]: p["label"] for p in TestClient(app, headers=AUTH_HEADERS).get("/api/admin/tuning").json()}
 
     assert labels == {
         A: f"表示名-{A}（区分x／区分y）",

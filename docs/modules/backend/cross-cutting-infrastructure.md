@@ -504,10 +504,10 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
 ## ログ集計の詳細（`debug_log.py: log_external_call`）
 
 `log_external_call(category, **fields)`はコンテキストマネージャで、`yield`されたdictへ
-呼び出し元が`cache="hit"/"miss"`・`result="ok"/"error"`等を追記してから抜けると、
+呼び出し元が`cache="hit"/"miss"`等を追記してから抜けると、
 完了ログと`/api/debug/stats`の集計へ反映される。
 
-- 例外発生、または`fields["result"]=="error"`はWARNINGで**常時**出力する。
+- 例外発生、または`mark_failed`で記した失敗はWARNINGで**常時**出力する。
   例外を捕まえて既定値へ倒す呼び出し元は`mark_failed(fields, exc)`で失敗を記録する
   （結果・例外の詳細・種別のラベルをまとめて書く。警告は抜けるときにここが出す）。
 - 成功はDEBUG（`debug_mode`時のみ実質出力）。

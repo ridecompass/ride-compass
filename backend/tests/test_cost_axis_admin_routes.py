@@ -94,31 +94,20 @@ def _vibration(per_km: dict[str, float]) -> dict:
         "burden": {"kind": "categorical", "material": "class:surface_estimate", "per_km": per_km}}}}
 
 
-def _surplus_warnings(caplog) -> list[str]:
+async def _put_and_warnings(client, caplog, path: str, body: dict) -> list[str]:
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="ridecompass.cost_axes"):
+        assert (await client.put(path, json=body, headers=AUTH_HEADERS)).status_code == 200
     return [record.getMessage() for record in caplog.records if "分け方に無い区分の重さ" in record.getMessage()]
 
 
-async def test_a_class_is_added_after_its_weight_without_taking_the_axis_off(client, caplog):
-    """区分を足すときは、費用の軸へ重さを先に書ける。区分を足すまでは余りの重さとして警告する（区分名の打ち間違いを知らせる）。"""
-    with caplog.at_level("WARNING", logger="ridecompass.cost_axes"):
-        response = await client.put(PATH, json=_vibration({"paved": 0.0, "gravel": 0.6, "soil": 0.8}), headers=AUTH_HEADERS)
-    assert response.status_code == 200
-    assert _surplus_warnings(caplog) == ["費用の軸に分け方に無い区分の重さが残っています（vibration: 分け方に無い区分の重さ ['soil']）"]
-    caplog.clear()
+async def test_a_class_is_added_after_its_weight_and_removed_before_it_without_taking_the_axis_off(client, caplog):
+    """区分を足すときは費用の軸へ重さを先に書け、消すときは区分を先に消せる。区分に無い重さは余りとして警告する（区分名の打ち間違い・
+    消し忘れを知らせる）。"""
+    def surplus(classes):
+        return [f"費用の軸に分け方に無い区分の重さが残っています（vibration: 分け方に無い区分の重さ {classes}）"]
 
-    with caplog.at_level("WARNING", logger="ridecompass.cost_axes"):
-        response = await client.put(ROAD_CLASSES_PATH, json=_surface("paved", "gravel", "soil"), headers=AUTH_HEADERS)
-    assert response.status_code == 200
-    assert _surplus_warnings(caplog) == []
-
-
-async def test_a_class_is_removed_before_its_weight_without_taking_the_axis_off(client, caplog):
-    """区分を消すときは、区分を先に消せる。残った重さは余りとして警告し、あとで軸から消せる。"""
-    assert (await client.put(PATH, json=DEFINITIONS, headers=AUTH_HEADERS)).status_code == 200
-
-    with caplog.at_level("WARNING", logger="ridecompass.cost_axes"):
-        response = await client.put(ROAD_CLASSES_PATH, json=_surface("paved"), headers=AUTH_HEADERS)
-    assert response.status_code == 200
-    assert _surplus_warnings(caplog) == ["費用の軸に分け方に無い区分の重さが残っています（vibration: 分け方に無い区分の重さ ['gravel']）"]
-
-    assert (await client.put(PATH, json=_vibration({"paved": 0.0}), headers=AUTH_HEADERS)).status_code == 200
+    assert await _put_and_warnings(client, caplog, PATH, _vibration({"paved": 0.0, "gravel": 0.6, "soil": 0.8})) == surplus(["soil"])
+    assert await _put_and_warnings(client, caplog, ROAD_CLASSES_PATH, _surface("paved", "gravel", "soil")) == []
+    assert await _put_and_warnings(client, caplog, ROAD_CLASSES_PATH, _surface("paved", "soil")) == surplus(["gravel"])
+    assert await _put_and_warnings(client, caplog, PATH, _vibration({"paved": 0.0, "soil": 0.8})) == []

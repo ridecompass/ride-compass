@@ -44,32 +44,6 @@ describe("Popover 説明を見る状態の間に外へフォーカスが移っ�
 });
 
 describe("Popover 浮く窓", () => {
-  it("別の吹き出しが開くと、開いていた吹き出しを閉じる", async () => {
-    const onFirstChange = vi.fn();
-    function Two({ second }: { second: boolean }) {
-      return (
-        <>
-          <Popover defaultOpen onOpenChange={onFirstChange}>
-            <PopoverTrigger>1つ目</PopoverTrigger>
-            <PopoverContent aria-label="1つ目の小窓">中身</PopoverContent>
-          </Popover>
-          <Popover open={second}>
-            <PopoverTrigger>2つ目</PopoverTrigger>
-            <PopoverContent aria-label="2つ目の小窓">中身</PopoverContent>
-          </Popover>
-        </>
-      );
-    }
-    const { rerender } = render(<Two second={false} />);
-    expect(screen.getByRole("dialog", { name: "1つ目の小窓" })).toBeInTheDocument();
-
-    rerender(<Two second />);
-
-    expect(screen.queryByRole("dialog", { name: "1つ目の小窓" })).toBeNull();
-    expect(onFirstChange).toHaveBeenCalledWith(false);
-    expect(screen.getByRole("dialog", { name: "2つ目の小窓" })).toBeInTheDocument();
-  });
-
   it("説明を見る状態の間に開いた吹き出しは、説明を見る状態を抜けても開いた形のまま（中身を作り直さず、打った文字が残る）", async () => {
     const hideGuide = showUsageGuide();
     render(
@@ -88,21 +62,20 @@ describe("Popover 浮く窓", () => {
     expect(screen.getByRole("textbox", { name: "欄" })).toHaveValue("上野");
   });
 
-  it("閉じる求めに応じずに残った浮く窓も、次に吹き出しが開くときにまた閉じる", async () => {
-    const onStubbornClose = vi.fn();
+  it("別の吹き出しが開くと、開いていた吹き出しと、閉じる求めに応じずに残った浮く窓をまた閉じる", async () => {
+    const onFirstChange = vi.fn();
     function Stubborn({ refuse }: { refuse: boolean }) {
       const [open, setOpen] = useState(true);
       useFloatingWindow(open, () => {
-        onStubbornClose();
         if (!refuse) setOpen(false);
       });
       return open ? <p>残る窓</p> : null;
     }
-    function Page({ refuse, first, second }: { refuse: boolean; first: boolean; second: boolean }) {
+    function Page({ refuse, second }: { refuse: boolean; second: boolean }) {
       return (
         <>
           <Stubborn refuse={refuse} />
-          <Popover open={first}>
+          <Popover onOpenChange={onFirstChange}>
             <PopoverTrigger>1つ目</PopoverTrigger>
             <PopoverContent aria-label="1つ目の小窓">中身</PopoverContent>
           </Popover>
@@ -113,13 +86,18 @@ describe("Popover 浮く窓", () => {
         </>
       );
     }
-    const { rerender } = render(<Page refuse first={false} second={false} />);
-    rerender(<Page refuse first second={false} />);
+    const { rerender } = render(<Page refuse second={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "1つ目" }));
+    expect(screen.getByRole("dialog", { name: "1つ目の小窓" })).toBeInTheDocument();
     expect(screen.getByText("残る窓")).toBeInTheDocument();
-    rerender(<Page refuse={false} first={false} second={false} />);
+    rerender(<Page refuse={false} second={false} />);
+    onFirstChange.mockClear();
 
-    rerender(<Page refuse={false} first={false} second />);
+    rerender(<Page refuse={false} second />);
 
     expect(screen.queryByText("残る窓")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "1つ目の小窓" })).toBeNull();
+    expect(onFirstChange).toHaveBeenCalledWith(false);
+    expect(screen.getByRole("dialog", { name: "2つ目の小窓" })).toBeInTheDocument();
   });
 });

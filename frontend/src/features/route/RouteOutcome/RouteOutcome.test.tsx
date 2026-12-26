@@ -40,16 +40,21 @@ function listTexts(): string[] {
   );
 }
 
-describe("候補が無い間", () => {
-  it("生成中は進み方を出す", () => {
-    renderOutcome({ generation: generationOf({ running: true, progressLabel: "生成中...(3秒経過)" }) });
-    expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
+it.each([
+  ["候補が無い", []],
+  ["候補が並ぶ", [FAST, SLOW]],
+])("生成中は、%s間も進み方を出す", (_, generated) => {
+  renderOutcome({
+    generation: generationOf({ running: true, progressLabel: "生成中...(3秒経過)" }),
+    results: resultsOf({ generated }),
   });
+  expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
+});
 
+describe("候補が無い間", () => {
   it("案内が無ければ、一覧の代わりに生成の案内を出す", () => {
     renderOutcome();
     expect(screen.getByRole("paragraph")).not.toBeEmptyDOMElement();
-    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 });
 
@@ -60,14 +65,6 @@ describe("候補の上の知らせ", () => {
       generation: generationOf({ destinationCorrected: on }),
     });
     expect(screen.queryAllByRole("status")).toHaveLength(on ? 1 : 0);
-  });
-
-  it("作り直している間は、並んでいる候補の上に進み方を出す", () => {
-    renderOutcome({
-      generation: generationOf({ running: true, progressLabel: "生成中...(3秒経過)" }),
-      results: resultsOf({ generated: [FAST, SLOW] }),
-    });
-    expect(screen.getByText("生成中...(3秒経過)")).toBeInTheDocument();
   });
 
   it.each([
@@ -113,14 +110,6 @@ function sortedValues(): string[][] {
 }
 
 describe("候補の一覧", () => {
-  it("生成した候補を届いた順（おすすめの順）のまま、名前と所要時間を並べ、区切りの線を出さない", () => {
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW] }) });
-    expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
-      `${nameOf(1)} 30分`,
-      `${nameOf(2)} 42分`,
-    ]);
-  });
-
   it("おすすめの1番・最速・負荷が最も少ない・距離が最も短い候補に印を付け、最速の1本も前へ動かさない", () => {
     renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }] }) });
     expect(marksOnCards()).toEqual([

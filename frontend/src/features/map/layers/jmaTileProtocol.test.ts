@@ -92,19 +92,6 @@ describe("jmatile:// プロトコル", () => {
 });
 
 describe("配信の失敗の記録", () => {
-  it("5xxは空タイルで代替し、そのコマのタイルのテンプレートを失敗として記録して購読者へ知らせる", async () => {
-    const { request, jmaTileFailures, subscribeJmaTileFailures, warnings } = await load();
-    const listener = vi.fn();
-    subscribeJmaTileFailures(listener);
-    serveTiles(() => new Response(null, { status: 503 }));
-
-    const { data } = await request(PRESENT_PNG_URL);
-    expect(isFullyTransparentPng(data as Uint8Array)).toBe(true);
-    expect(jmaTileFailures()).toEqual(new Map([["inund", TEMPLATE]]));
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(warnings()).toEqual([expect.objectContaining({ category: "weather" })]);
-  });
-
   it("同じ失敗が続く間は記録の参照を変えず、知らせもしない", async () => {
     const { request, jmaTileFailures, subscribeJmaTileFailures } = await load();
     serveTiles(() => new Response(null, { status: 500 }));
@@ -117,8 +104,10 @@ describe("配信の失敗の記録", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it("配信元が応答すれば（404の空応答も含む）その要素の失敗を消す", async () => {
-    const { request, jmaTileFailures, warnings } = await load();
+  it("5xxは空タイルで代替し、そのコマのタイルのテンプレートを失敗として記録して購読者へ知らせ、配信元が応答すれば（404の空応答も含む）その要素の失敗を消す", async () => {
+    const { request, jmaTileFailures, subscribeJmaTileFailures, warnings } = await load();
+    const listener = vi.fn();
+    subscribeJmaTileFailures(listener);
     serveTiles(
       inTurn(
         new Response(null, { status: 502 }),
@@ -127,7 +116,12 @@ describe("配信の失敗の記録", () => {
         new Response(new Uint8Array([1])),
       ),
     );
-    await request(PRESENT_PNG_URL);
+    const { data } = await request(PRESENT_PNG_URL);
+    expect(isFullyTransparentPng(data as Uint8Array)).toBe(true);
+    expect(jmaTileFailures()).toEqual(new Map([["inund", TEMPLATE]]));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(warnings()).toEqual([expect.objectContaining({ category: "weather" })]);
+
     await request(PRESENT_PNG_URL);
     expect(jmaTileFailures().size).toBe(0);
     expect(warnings()).toHaveLength(1);

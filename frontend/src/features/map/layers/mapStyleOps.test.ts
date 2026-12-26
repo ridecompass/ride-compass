@@ -66,9 +66,13 @@ describe("面レイヤーの差し込み位置", () => {
     ]);
   });
 
-  it("同じスタイルには1度だけ当て、スタイルを差し替えたら新しいスタイルへ当て直す", () => {
-    const { map, screen } = drawMap(BASEMAP);
+  it("読めない間は決めず、読めてから1度だけ当て、スタイルを差し替えたら新しいスタイルへ当て直す", () => {
+    const { map, screen } = drawMap(undefined);
     prepareBasemap(map);
+    expect(areaLayerAnchor(map)).toBeUndefined();
+    screen.loadStyle(BASEMAP);
+    prepareBasemap(map);
+    expect(areaLayerAnchor(map)).toBe("road_minor");
 
     const replaced: StyleLayer[] = [
       { id: "water", type: "fill", "source-layer": "water" },
@@ -81,15 +85,6 @@ describe("面レイヤーの差し込み位置", () => {
 
     screen.emit("style.load");
     expect(areaLayerAnchor(map)).toBe("highway");
-  });
-
-  it("スタイルを読み込み中（読めない間）は決めず、読めるようになってから決める", () => {
-    const { map, screen } = drawMap(undefined);
-    prepareBasemap(map);
-    expect(areaLayerAnchor(map)).toBeUndefined();
-    screen.loadStyle(BASEMAP);
-    prepareBasemap(map);
-    expect(areaLayerAnchor(map)).toBe("road_minor");
   });
 
   it("道路網を持たないスタイルは差し込み先なし（面は最前面へ積まれる）", () => {

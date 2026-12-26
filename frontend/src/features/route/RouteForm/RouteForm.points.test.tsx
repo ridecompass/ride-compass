@@ -2,15 +2,15 @@
  * `RouteForm/PointList.tsx`——「ルート設定」の条件の、周回か目的地かの2択と地点の縦の一覧。`RouteForm`の中に置かれる子なので、
  * `RouteForm`を描いて確かめる。
  *
- * 見るもの: 2択（選んでいる側と、押して上げる値）、地点の一覧（出発地・経由地・終点を通る順に並べ、周回の間の終点は押せない
- * 「出発地へ戻る」）、行を押すとその地点を選んで上げ、その地点を探す小窓を開くこと、行の✕で消すこと、「経由地を追加」で目的地の手前に
- * 足す行を出し、✕でやめること・上限で押せないこと、つまみを押さえて上下へ動かす並べ替えと、動かせない行。仮の出発地の置き方の文。
- * キーボードで小窓へ入って出られること。
+ * 見るもの: 地点の一覧（出発地・経由地・終点を通る順に並べ、周回の間の終点は押せない「出発地へ戻る」）、行の✕で消すこと、
+ * 「経由地を追加」で目的地の手前に足す行を出し、✕でやめること・上限で押せないこと、つまみを押さえて上下へ動かす並べ替えと、
+ * 動かせない行。仮の出発地の置き方の文。キーボードで小窓へ入って出られること。
  *
  * ここで見ないもの: 選んでいる地点をどう決めるか・並べ替えで地点の役割がどう変わるか →
  * `features/route/usePointPlacement.test.ts`。小窓の中身 → `PlaceSearch/PointSearch.test.tsx`。説明を見る状態の案内へ移っても小窓を閉じないこと →
  * `components/ui/Popover/Popover.test.tsx`。
- * 生成を押したときに出発地の行を強調してフォーカスを移すこと → `app/page.places.test.tsx`。
+ * 2択を押して周回か目的地かを替えること・行を押すとその地点を選んで小窓を開くこと・生成を押したときに出発地の行を強調して
+ * フォーカスを移すこと → `app/page.places.test.tsx`。
  *
  * 差し替えたもの: 辺りの口の応答（網の層）。辺り無しと答える。行の枠（テスト環境はレイアウトを持たない）。
  */
@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
-import { DESTINATION, ORIGIN, button, openPointSearch, pointRows, renderForm, waypointsOf } from "@/testing/routeForm";
+import { DESTINATION, ORIGIN, button, pointRows, renderForm, waypointsOf } from "@/testing/routeForm";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 beforeEach(() => {
@@ -36,27 +36,7 @@ const CURRENT = translate("common.here");
 const MAP_PLACED = translate("route.points.mapPlaced");
 /** 地点の行の名前（地点の呼び名と置いた地点の名前）。 */
 const row = (title: string, name: string) => translate("route.pointRow.name", { title, name });
-const LOOP = translate("route.shape.loop");
-const TO_DESTINATION = translate("route.shape.destination");
 const ADD_WAYPOINT = translate("route.pointList.addWaypoint");
-
-describe("RouteForm 周回か目的地か", () => {
-  it.each([
-    [true, LOOP, TO_DESTINATION, false],
-    [false, TO_DESTINATION, LOOP, true],
-  ] as const)(
-    "周回か（%s）で「%s」を選んでいて、「%s」を押すと反対（%s）を上げる",
-    async (loop, chosen, other, raised) => {
-      const { switchShape } = renderForm({ loop });
-      await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.shape")}`) }));
-
-      expect(screen.getByRole("radio", { name: chosen })).toHaveAttribute("aria-checked", "true");
-      await userEvent.click(screen.getByRole("radio", { name: other }));
-
-      expect(switchShape).toHaveBeenCalledExactlyOnceWith(raised);
-    },
-  );
-});
 
 describe("RouteForm 地点の一覧", () => {
   it.each([
@@ -72,16 +52,6 @@ describe("RouteForm 地点の一覧", () => {
 
     expect(pointRows()).toEqual(rows);
     expect(screen.queryByText(translate("route.pointList.backToOrigin")) !== null).toBe(end);
-  });
-
-  it("行を押すとその地点を選んで上げ、その地点を探す小窓を開く", async () => {
-    const { selectPoint } = renderForm({ waypoints: waypointsOf(2) });
-
-    await openPointSearch("経由地2");
-
-    expect(selectPoint).toHaveBeenCalledExactlyOnceWith({ role: "waypoint", index: 1 });
-    await userEvent.keyboard("{Escape}");
-    expect(button(row("経由地2", MAP_PLACED))).toHaveAttribute("aria-pressed", "true");
   });
 
   it.each([

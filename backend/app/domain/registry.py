@@ -6,7 +6,7 @@
 
 from typing import Literal, get_args
 
-from pydantic import Field, model_validator
+from pydantic import Field
 from app.domain.strict_model import StrictModel
 
 
@@ -21,6 +21,8 @@ TileKind = Literal["road_surface", "regulation_reference", "footpath", "poi", "a
 #: 一次属性の軸・地図の線の層の色の作り方（`DisplayAxisSpec.palette`）。
 DisplayPalette = Literal["ordered", "nominal"]
 DISPLAY_PALETTES: tuple[DisplayPalette, ...] = get_args(DisplayPalette)
+#: 順序を持たない列挙の色相の起点の枠の数（色相環を等分する）。
+NOMINAL_HUE_SLOTS = 12
 
 
 class DisplayCategorySpec(StrictModel):
@@ -69,28 +71,11 @@ class DisplayAxisSpec(StrictModel):
     #: 順序を持たない列挙の、色相の起点（色相環を12に分けた枠の番号）。軸の行はここから
     #: 色相環を等分して配る。**軸をまたいで重複させない**——同じ起点だと、1行しか持たない
     #: 軸どうし（トンネルと一方通行）が必ず同じ色になる。
-    hue_slot: int | None = None
+    hue_slot: int | None = Field(default=None, ge=0, lt=NOMINAL_HUE_SLOTS)
     #: 順序を持たない列挙の明度と彩度の段（`None`は標準）。**同時に出る点のレイヤーどうしは段を変える**
     #: ——色相の起点を変えても、行を色相環へ等分して配る以上、レイヤーをまたいで近い色相が残る。
     tone: Literal["dark", "light", "vivid"] | None = None
     categories: tuple[DisplayCategorySpec, ...]
-
-    @model_validator(mode="after")
-    def _colors_follow_the_palette(self) -> "DisplayAxisSpec":
-        if self.palette is None and (self.hue_slot is not None or self.tone is not None):
-            raise ValueError(f"色を持たない軸'{self.key}'に色相の起点か段がある")
-        if self.palette == "nominal" and self.hue_slot is None:
-            raise ValueError(f"順序を持たない列挙の軸'{self.key}'に色相の起点が無い")
-        return self
-
-    @model_validator(mode="after")
-    def _rows_do_not_overlap(self) -> "DisplayAxisSpec":
-        # 2つの行に属する値は、地図ではどちらか一方の色でしか塗られない。凡例の絞り込みと点のまとめは行を鍵で持つ。
-        values = [value for category in self.categories for value in category.values]
-        keys = [category.key for category in self.categories]
-        if len(values) != len(set(values)) or len(keys) != len(set(keys)):
-            raise ValueError(f"軸'{self.key}'の行の値か鍵が重なる")
-        return self
 
 
 class PrimaryAttributeSpec(StrictModel):
@@ -120,44 +105,3 @@ class PrimaryAttributeSpec(StrictModel):
     #: 地図で同じ属性の印が重なったとき、どの印を残すかを先に決める軸（`DisplayAxisSpec.key`）。前の軸ほど強く、軸の中は行の
     #: 宣言の順に残す。軸で決まらない印は、束ねた点の数の多い印を残す。
     point_priority_axes: tuple[str, ...] = ()
-
-    @model_validator(mode="after")
-    def _point_display_is_for_points(self) -> "PrimaryAttributeSpec":
-        if self.geometry != "point" and (
-            self.point_opacity is not None
-            or self.point_min_zoom is not None
-            or self.point_priority != 0
-            or self.point_priority_axes
-        ):
-            raise ValueError(f"点でない一次属性'{self.attr_id}'に点の描き方がある")
-        unknown = set(self.point_priority_axes) - {spec.key for spec in self.display_axes}
-        if unknown or len(self.point_priority_axes) != len(set(self.point_priority_axes)):
-            raise ValueError(f"'{self.attr_id}'の残す順を決める軸{self.point_priority_axes}が、表示の軸を1本ずつ指していない")
-        return self
-
-    @model_validator(mode="after")
-    def _display_axes_mark_one_way(self) -> "PrimaryAttributeSpec":
-        if not self.display_axes:
-            return self
-        if self.geometry == "area":
-            raise ValueError(f"面の一次属性'{self.attr_id}'は配信元の画像の色で塗り、行を持たない")
-        if self.tile_kind is None:
-            raise ValueError(f"地図へ出す一次属性'{self.attr_id}'に、読むタイルの系統が無い")
-        first, *rest = self.display_axes
-        if first.palette is None or any(spec.palette is not None for spec in rest):
-            raise ValueError(f"'{self.attr_id}'の色は先頭の軸だけが持つ")
-        glyphs = [category.glyph for category in first.categories]
-        if any(category.glyph is not None for spec in rest for category in spec.categories):
-            raise ValueError(f"'{self.attr_id}'の2本目以降の軸の絵記号は地図に描かれない")
-        if self.geometry == "point" and (None in glyphs or len(glyphs) != len(set(glyphs))):
-            raise ValueError(f"'{self.attr_id}'の点の先頭の軸の行の全部に、行ごとに違う絵記号を付ける")
-        if self.geometry != "point" and any(glyph is not None for glyph in glyphs):
-            raise ValueError(f"'{self.attr_id}'は点でないので、絵記号を持たない")
-        sized = [spec for spec in self.display_axes if any(c.radius_px is not None for c in spec.categories)]
-        if len(sized) > 1 or (sized and self.geometry != "point"):
-            raise ValueError(f"'{self.attr_id}'の点の半径を持つ軸は、点の軸の1本だけ")
-        radii = [c.radius_px for c in sized[0].categories if c.radius_px is not None] if sized else []
-        if len(radii) != len(set(radii)):
-            raise ValueError(f"'{self.attr_id}'の点の半径は、行ごとに違う大きさにする")
-        return self
-
