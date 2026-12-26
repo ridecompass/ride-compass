@@ -1,5 +1,6 @@
 "use client";
 
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, type ReactNode } from "react";
 
@@ -217,12 +218,19 @@ function PointContent({
       )}
       <SpotActions at={chosen === null ? null : atOf(chosen)} name={chosen?.name ?? null} {...spot} />
       {sourceKey !== null && (
-        <details className="border-t border-border pt-1 [&_summary]:cursor-pointer">
-          <summary className={hint} data-usage={t("sourceKeyUsage")}>
-            {t("sourceKey")}
-          </summary>
+        <Disclosure
+          className="border-t border-border pt-1"
+          triggerClassName={cn(hint, "group flex items-center gap-1")}
+          usage={t("sourceKeyUsage")}
+          summary={
+            <>
+              <DisclosureChevron />
+              {t("sourceKey")}
+            </>
+          }
+        >
           <p className="m-0 font-mono text-caption wrap-anywhere">{sourceKey}</p>
-        </details>
+        </Disclosure>
       )}
     </div>
   );

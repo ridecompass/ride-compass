@@ -64,6 +64,10 @@ describe("AdminPage データ保守 本番DBの状態", () => {
     await user.click(within(card).getByRole("button", { name: translate("admin.report.run") }));
 
     expect(await within(card).findByText("osm")).toBeInTheDocument();
+    const calmTables = translate("admin.dbStatus.calmTables", { count: "1" });
+    for (const row of ["hot", calmTables]) {
+      await user.click(within(card).getByRole("button", { name: (name) => name.startsWith(row) }));
+    }
     for (const shown of ["hot", "VACUUMが遅れている", "calm"]) {
       expect(within(card).getByText(shown)).toBeInTheDocument();
     }
