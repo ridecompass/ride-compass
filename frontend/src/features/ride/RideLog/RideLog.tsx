@@ -108,7 +108,13 @@ function RideList({ trackMap }: RideLogProps) {
           >
             <RideLine ride={ride} />
           </Button>
-          {openId === ride.id && <RideOpened rideId={ride.id} trackMap={trackMap} onDeleted={() => setOpenId(null)} />}
+          {openId === ride.id && (
+            <RideOpened
+              rideId={ride.id}
+              trackMap={trackMap}
+              onDeleted={() => setOpenId((open) => (open === ride.id ? null : open))}
+            />
+          )}
         </li>
       ))}
     </List>
