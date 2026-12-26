@@ -17,6 +17,8 @@ interface UseRideProgressInputs {
   /** 走行モードが受けた現在地と、その誤差（m）。 */
   position: Coordinates | null;
   accuracyM: number | null;
+  /** 現在地が持つ進む向き（真北0・時計回りの度）。無ければnull。 */
+  headingDeg: number | null;
   /** 開いたときに期限の内の保存があれば、1度だけ呼ぶ。 */
   onRestore: (session: RideSession) => void;
 }
@@ -31,11 +33,18 @@ export function useRideProgress({
   resting,
   position,
   accuracyM,
+  headingDeg,
   onRestore,
 }: UseRideProgressInputs): RouteProgress {
   const [restored, setRestored] = useState<RideSession | null>(null);
   const startKm = restored !== null && route !== null && route.id === restored.route.id ? restored.km : null;
-  const progress = useRouteProgress(riding ? (route?.segments ?? null) : null, position, accuracyM, startKm);
+  const progress = useRouteProgress(
+    riding ? (route?.segments ?? null) : null,
+    position,
+    accuracyM,
+    headingDeg,
+    startKm,
+  );
   useRideSession({
     route,
     riding,

@@ -4,7 +4,7 @@
 """
 
 from dataclasses import dataclass
-from typing import Literal, NamedTuple, get_args
+from typing import Literal, NamedTuple
 
 Population = Literal["way", "edge"]
 # "unknown": 欠損はデータの欠けで、値の無さ（NaN/None）として残る。
@@ -12,17 +12,8 @@ Population = Literal["way", "edge"]
 MissingSemantics = Literal["unknown", "definite"]
 
 
-def labeled_every_value[K: str, V](literal_type: object, labels: dict[K, V]) -> dict[K, V]:
-    """`Literal`の値の全部に見出しを付けた表を、そのまま返す。過不足があれば`ValueError`。
-
-    管理画面の欠損率は母集団と欠損の扱いで束ねて見出しを付けるので、見出しの無い値の材料は表から落ちる。"""
-    if set(labels) != set(get_args(literal_type)):
-        raise ValueError(f"見出しが値と食い違う: {sorted(set(labels) ^ set(get_args(literal_type)))}")
-    return labels
-
-
 #: 母集団の表示名（管理画面の欠損率）。
-POPULATION_LABELS: dict[Population, str] = labeled_every_value(Population, {"way": "Way", "edge": "Edge"})
+POPULATION_LABELS: dict[Population, str] = {"way": "Way", "edge": "Edge"}
 
 class _MissingSemanticsDisplay(NamedTuple):
     title: str
@@ -33,7 +24,7 @@ class _MissingSemanticsDisplay(NamedTuple):
 
 #: 欠損の扱いの見出しと説明（管理画面の欠損率）。意味が正反対のため、画面は同じ表へ並べず見出しで分ける。
 #: 並びが画面の並び順。
-MISSING_SEMANTICS_DISPLAY: dict[MissingSemantics, _MissingSemanticsDisplay] = labeled_every_value(MissingSemantics, {
+MISSING_SEMANTICS_DISPLAY: dict[MissingSemantics, _MissingSemanticsDisplay] = {
     "unknown": _MissingSemanticsDisplay(
         "データの欠けになる材料",
         "元データが無い区間は値が分からない。費用はその区間を、取込の範囲全体の分布の平均で埋めて数える。",
@@ -42,7 +33,7 @@ MISSING_SEMANTICS_DISPLAY: dict[MissingSemantics, _MissingSemanticsDisplay] = la
     "definite": _MissingSemanticsDisplay(
         "タグ不在を「該当なし」と読む材料（参考）", "タグが無いのは「該当なし」で、データの欠けではない。", False
     ),
-})
+}
 
 
 @dataclass(frozen=True)

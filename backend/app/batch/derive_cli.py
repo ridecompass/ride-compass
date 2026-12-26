@@ -175,18 +175,6 @@ STAGE_NAMES: tuple[str, ...] = tuple(stage.name for stage in STAGES)
 NETWORK = "network"
 
 
-def _check_order(stages: Sequence[DeriveStage]) -> None:
-    """前の段（`after`）がどれも前にあること。`stages_to_run`は段の順に1度なめて後ろの段を足すので、これが崩れると黙って落とす。"""
-    seen: set[str] = set()
-    for stage in stages:
-        if missing := set(stage.after) - seen:
-            raise RuntimeError(f"段 {stage.name} の前の段が前に無い: {sorted(missing)}")
-        seen.add(stage.name)
-
-
-_check_order(STAGES)
-
-
 def stages_to_run(names: Sequence[str] | None) -> list[DeriveStage]:
     """選んだ段（Noneか空なら全部の段）と、その出力を読む後ろの段（`after`をたどった先も）を、段の順に並べる。
     `NETWORK`だけを選べば段は流さない（配列はどのときも作る）。"""

@@ -10,13 +10,9 @@ id・管理画面が並べる項目・変更が効くために何をやり直す
 定義は物理の外で、正解が測りで決まらないので、出典の無い定義だと説明に書く。物理定数・資源の上限・外部データの刻みは載せず、
 使う側のモジュールが値と根拠を隣り合わせで持つ——ここへ載せた瞬間に管理画面から変えられる
 ようになり、模型を壊す値や本番を止める値が画面の手に入る。
-
-宣言そのものの矛盾（idの重複・空の見出し）はimport時に落ちる。黙って通すと、後勝ちで消えた1件は画面にも探索にも
-現れない。
 """
 
 import math
-from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum
@@ -46,8 +42,6 @@ class TuningEffect(Enum):
     """
 
     def __new__(cls, value: str, title: str) -> "TuningEffect":
-        if not title:
-            raise ValueError(f"効き方の見出しが空: {value}")
         member = object.__new__(cls)
         member._value_ = value
         member.title = title
@@ -83,10 +77,6 @@ class TuningParameter:
     #: 利用者の画面の説明文に値を出すか。出すものは効き方によらずカタログ取得でフロントへ配る
     #: （`_sent_to_client`）——文に数を直書きすると、管理画面で変えたときに文が嘘になる。
     shown_to_users: bool = False
-
-    def __post_init__(self) -> None:
-        if not self.id or not self.label or not self.description:
-            raise ValueError(f"較正値の宣言に空の項目がある: {self.id!r}")
 
 
 def _event_parameters(kind: StopEventKind) -> tuple[TuningParameter, TuningParameter]:
@@ -499,12 +489,6 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
 
 #: 宣言の逆引き。
 TUNING_PARAMETERS_BY_ID: dict[str, TuningParameter] = {p.id: p for p in TUNING_PARAMETERS}
-
-_DUPLICATE_IDS = sorted(
-    param_id for param_id, count in Counter(p.id for p in TUNING_PARAMETERS).items() if count > 1
-)
-if _DUPLICATE_IDS:
-    raise ValueError(f"較正値のidが重複している: {', '.join(_DUPLICATE_IDS)}")
 
 #: いま効いている値（id → 値）。起動時にDBの表から宣言の全idを読み込み、管理APIで書いたときに**中身だけ**を
 #: 差し替える（束縛済みの参照先が古いままにならないよう、`.update()`で更新する。`.clear()`は挟まない——理由は

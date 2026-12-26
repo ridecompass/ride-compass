@@ -35,7 +35,8 @@ type Props = {
 
 function renderProgress(initialProps: Props) {
   return renderHook(
-    ({ route, position, accuracyM, startKm = null }: Props) => useRouteProgress(route, position, accuracyM, startKm),
+    ({ route, position, accuracyM, startKm = null }: Props) =>
+      useRouteProgress(route, position, accuracyM, null, startKm),
     { initialProps },
   );
 }

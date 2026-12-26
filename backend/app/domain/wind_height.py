@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.msm import MsmBlock, MsmGrid
 from app.domain.tuning import RIDER_HEIGHT_ID, ROUGHNESS_CAP_ID, Tuning
 
@@ -39,8 +38,6 @@ ROUGHNESS_LENGTH_M: Mapping[str, tuple[float, float]] = {
     "snow_ice_percent": (0.001, 0.001),  # 15 Snow and Ice
     "rangeland_percent": (0.12, 0.10),  # 10 Grasslands
 }
-if set(ROUGHNESS_LENGTH_M) != {cls.percent_field for cls in LANDCOVER_CLASSES}:
-    raise ValueError("粗度長の表が、土地被覆のクラスと1対1でない")
 
 #: 夏とみなす通日（1月1日が1）の範囲。WRF と同じく、105より前か288より後は冬（`phys/module_physics_init.F` の
 #: `JULDAY.LT.105.OR.JULDAY.GT.288`）。

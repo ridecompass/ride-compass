@@ -183,9 +183,6 @@ Effects of stair gradients and obesity of pedestrians"、Pedestrian and Evacuati
 本番を止められる。どちらに置くかを機械的に検出する仕組みは無く、数値を1つ置くときに書き手が
 この線引きで決める。
 
-宣言そのものの矛盾（idの重複・空の見出し）は`TuningParameter`と`TUNING_PARAMETERS_BY_ID`の構築がimport時に落とす。
-重複を黙って通すと後勝ちで消えた側が画面にも探索にも現れない。
-
 **暗黙の前提**: 計算（domain）は較正値・道の区分・費用の軸の定義をプロセス内の全体から読まず、入口（services・batch・道具）が
 1回の生成・応答ごとに写した束（`domain/model_settings.py: ModelSettings`）を値で受ける——管理APIが計算の途中で全体を書き換えても、
 1回の計算の中で値が食い違わない。プロセス内に束ねる（import時に評価する・

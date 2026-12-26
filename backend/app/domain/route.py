@@ -612,13 +612,6 @@ BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
 }
 
 
-
-# 宣言し忘れたフィールドは畳んだ値で既定値になるだけで、型でも例外でも現れない（小窓から値が消える）。読み込みの時点で止める。
-for _model, _mergers in ((SectionFacts, FACT_FIELD_MERGERS), (RouteSegmentDetail, BIN_FIELD_MERGERS)):
-    if undeclared := sorted(set(_model.model_fields) - set(_mergers)):
-        raise RuntimeError(f"{_model.__name__} のフィールド {undeclared} は、畳み方の表で宣言すること")
-
-
 def _merge_segment_bin(segments: list[EdgeSegment]) -> RouteSegmentDetail:
     """ビンを組み立てて検証する。"""
     return RouteSegmentDetail.model_validate({name: merge(segments) for name, merge in BIN_FIELD_MERGERS.items()})

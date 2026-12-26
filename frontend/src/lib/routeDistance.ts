@@ -5,7 +5,7 @@
 // 両端の道のりを形の上で直線に割り振る。形の無い区間（点ごとの道のりも無い）だけは、前の区間の終わりから区間の長さ
 // （`distance_km`）を始点と終点を結ぶ直線に置く。
 
-import { projectOnEdge } from "@/lib/localPlane";
+import { bearingDeg, projectOnEdge } from "@/lib/localPlane";
 import type { Coordinates, RouteCandidate, RouteSegmentDetail } from "@/types/route";
 
 export type RouteSegmentShape = Pick<
@@ -156,12 +156,18 @@ export interface TrackProjection {
   offsetM: number;
 }
 
-/** 辺ごとの、`position`に最も近い点（`TrackProjection`）。並びは`track`の順。 */
-export function projectOnTrack(track: readonly RouteTrackEdge[], position: Coordinates): TrackProjection[] {
+/** 辺1つへの射影（`TrackProjection`）と、その辺の進む向き`bearing`（`bearingDeg`。長さ0の辺は向きを持たないので null）。 */
+export interface EdgeProjection extends TrackProjection {
+  bearing: number | null;
+}
+
+/** 辺ごとの、`position`に最も近い点（`EdgeProjection`）。並びは`track`の順。 */
+export function projectOnTrack(track: readonly RouteTrackEdge[], position: Coordinates): EdgeProjection[] {
   const at: LngLat = [position.longitude, position.latitude];
   return track.map(({ from, to, fromKm, toKm }) => {
     const { fraction, offsetM } = projectOnEdge(at, from, to);
-    return { km: fromKm + (toKm - fromKm) * fraction, offsetM };
+    const still = from[0] === to[0] && from[1] === to[1];
+    return { km: fromKm + (toKm - fromKm) * fraction, offsetM, bearing: still ? null : bearingDeg(from, to) };
   });
 }
 

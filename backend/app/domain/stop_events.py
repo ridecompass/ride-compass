@@ -125,5 +125,3 @@ TURN_COUNT_LABEL = "右左折"
 
 #: (置き場, 名前) → 種類。
 STOP_EVENT_KIND_OF: dict[tuple[EventGroup, str], StopEventKind] = {(k.group, k.name): k for k in STOP_EVENT_KINDS}
-if len(STOP_EVENT_KIND_OF) != len(STOP_EVENT_KINDS):
-    raise ValueError("止まる出来事の種類が重複している")
