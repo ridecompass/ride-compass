@@ -344,7 +344,7 @@ class EvaluatedRoute(StrictModel):
     # 候補全体の代償の秒の内訳。
     penalty: PenaltyBreakdown
     # 候補全体の1kmあたりの負担の秒（曲がる所の漕ぎ出しを含むルート全体の負担。`penalty_seconds_per_km`）。好む・避ける・走りたい帯・
-    # 曲がる所の罰の秒は道の負担でないので入れない——入れると、候補の帯の色が道の負担とずれる。候補の帯はこれを`ROUTE_BURDEN_THRESHOLDS`の段で塗る。
+    # 曲がる所の罰の秒は道の負担でないので入れない——入れると、候補の帯の色が道の負担とずれる。候補の帯はこれを`ROUTE_BURDEN_BANDS`の段で塗る。
     penalty_seconds_per_km: float
 
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は

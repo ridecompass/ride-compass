@@ -85,22 +85,16 @@ export function generationOf(overrides: Partial<Generation> = {}): Generation {
   return { ...IDLE_GENERATION, destinationCorrected: false, ...overrides };
 }
 
-export type Splice = ComponentProps<typeof RouteOutcome>["splice"];
-
 export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
-  splice = { panel: null },
 }: {
   results?: RouteResults;
   generation?: Generation;
-  splice?: Splice;
 } = {}) {
-  const ui = (shown: RouteResults) => (
-    <RouteOutcome results={shown} generation={generation} splice={splice} mapTheme="light" />
-  );
+  const ui = (shown: RouteResults) => <RouteOutcome results={shown} generation={generation} splice={{ panel: null }} />;
   const view = render(ui(results));
   /** 結果を差し替えて描き直す（候補を選び直したときのように、部品の状態は持ち越す）。 */
   const rerender = (next: RouteResults) => view.rerender(ui(next));
-  return { results, splice, rerender };
+  return { results, rerender };
 }

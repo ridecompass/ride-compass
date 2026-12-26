@@ -1,7 +1,7 @@
 """`domain/jma_warning_timeline.py`——警報級の時系列の区域の段の並びの選び方・ルートの点の区域を通過へまとめること。
 
 ここで見ないもの:
-- 気象庁の応答の形を解くこと・段が注意報級かの読み替え → `test_jma_warning_timeline_client.py`
+- 気象庁の応答の形を解くこと・段が注意報級かの読み替え → `test_warning_timeline_service.py`
 - 地点から区域を引くこと → `test_jma_area_boundaries.py`
 - 通過と段を応答へ組むこと → `test_warning_timeline_service.py`
 """

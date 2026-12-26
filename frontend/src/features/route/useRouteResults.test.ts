@@ -2,12 +2,13 @@
  * 「ルートの候補」の状態（`useRouteResults.ts`）——生成した候補・編集で作ったルート・選んだルート・地図で押した区間を
  * 返す。生成の結果で入れ替えると先頭を選び、編集で作ったルートは元を
  * 上書きせず作った順の番号で足して選ぶ。乗り換えで作った経路と同じ道の候補は、同じ道で選んだと分かる形で選ぶ。
- * タブを選び替える・入れ替える・消すと、押した区間を外す。
+ * 入れ替えると、押した区間を外す。
  *
  * ここで見ないもの:
  * - 候補の並び（backendの並びのまま）・一覧の見出しと名前 → `useRouteGeneration.result.test.ts`・`routeTabLabel.test.ts`
  * - 状態の描き方（タブ・区間の詳細・元との違い） → `RouteOutcome/RouteOutcome.test.tsx`・`RouteOutcome/RouteOutcome.selected.test.tsx`・`EditDifference/EditDifference.test.tsx`
- * - 生成・乗り換えの結果を入れる受け渡しと、地図に描くルート → `app/page.test.tsx`
+ * - 生成・乗り換えの結果を入れる受け渡しと、地図に描くルート・「クリア」で消すこと → `app/page.test.tsx`
+ * - 候補を選び直すと押した区間を外すこと → `app/page.popups.test.tsx`・`app/page.map.test.tsx`
  *
  * 編集の元が一覧に無いとき（`selectedEdit.origin`がnull）は通さない: 編集は一覧にあるルートからしか作れず、一覧を
  * 入れ替える・消すと編集も一緒に消えるので、元だけが無くなる状態は作れない。
@@ -87,17 +88,6 @@ describe("生成の結果", () => {
 });
 
 describe("選ぶ", () => {
-  it("候補を切り替えるとそれを選び、押した区間は外す", () => {
-    const rendered = renderResults();
-    generated(rendered);
-    act(() => rendered.result.current.selectRoute("r2"));
-    pressSegment(rendered);
-
-    act(() => rendered.result.current.selectRoute("r1"));
-    expect(rendered.result.current.selectedCandidate).toEqual(FIRST);
-    expect(rendered.result.current.selectedRouteSegment).toBeNull();
-  });
-
   it("選んだ候補が区間の内訳を持つときだけ、区間まで確定したと返す", () => {
     const rendered = renderResults();
     generated(rendered, [FIRST, makeRouteCandidate({ id: "detailed", segments: [SEGMENT.segment] })]);
@@ -173,23 +163,5 @@ describe("選ぶ", () => {
 
     act(() => result.current.selectRoute("r2"));
     expect(result.current.reusedRouteId).toBeNull();
-  });
-});
-
-describe("消す", () => {
-  it("候補・編集で作ったルート・選択・押した区間を消す", () => {
-    const rendered = renderResults();
-    generated(rendered);
-    act(() => rendered.result.current.addEdit(SPLICED, "r1"));
-    pressSegment(rendered);
-
-    act(() => rendered.result.current.clear());
-
-    const { result } = rendered;
-    expect(result.current.routes).toEqual([]);
-    expect(result.current.selectedRouteId).toBeNull();
-    expect(result.current.selectedCandidate).toBeNull();
-    expect(result.current.hasDetail).toBe(false);
-    expect(result.current.selectedRouteSegment).toBeNull();
   });
 });

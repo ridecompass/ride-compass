@@ -1,12 +1,12 @@
 /**
- * 区間の乗り換えの編集（`useSpliceSession.ts`）の「作成」——評価の間は作成中で、評価した経路を元の候補と一緒に渡して
- * 編集を終える（評価が既にある候補と同じ道なら、作らずにその候補を渡す）。差分を見た組み合わせは投げ直さない。
- * 差分の評価を待つ間に押した作成は、その評価のあとに作る。評価を待つ間に作り直して始め直すと、作らない。
+ * 区間の乗り換えの編集（`useSpliceSession.ts`）の「作成」——作成中は乗り換えない。評価が既にある候補と同じ道なら、作らずに
+ * その候補を渡す。差分の評価を待つ間に押した作成は、その評価のあとに作る。評価を待つ間に作り直して始め直すと、作らない。
  *
  * ここで見ないもの:
  * - 始め方・乗り換え・戻す・やめる → `useSpliceSession.test.ts`
  * - 評価の中身（送る入力・同じ組み合わせを覚える） → `useSpliceSession.preview.test.ts`
- * - 作った経路を結果へ足す・既存の候補を選ぶ → `useRouteResults.test.ts`・`app/page.splice.test.tsx`
+ * - 評価した経路を元の候補と一緒に渡して編集を終える・差分を見た組み合わせを投げ直さずに作る・作った経路を結果へ足す・
+ *   既存の候補を選ぶ → `useRouteResults.test.ts`・`app/page.splice.test.tsx`
  *
  * 差し替えたもの: 評価（生成のジョブ）と画面の設定の応答（網の層。`testing/spliceSession.ts`）。評価はジョブを作り
  * backendの回数制限に数えられるので、出した要求の数を確かめる。
@@ -40,28 +40,6 @@ beforeEach(() => {
 });
 
 describe("作成", () => {
-  it("評価の間は作成中で、評価した経路を元の候補と一緒に渡して編集を終える", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    swapStretch(rendered);
-    const created = evaluated(ELSEWHERE);
-    const pending = evaluations.deferred();
-    let applying: unknown;
-    act(() => {
-      applying = rendered.result.current.panel?.onApply();
-    });
-    expect(rendered.onApplied).not.toHaveBeenCalled();
-    expect(rendered.result.current.panel?.applying).toBe(true);
-
-    await act(async () => {
-      await pending.resolve([created]);
-      await applying;
-    });
-
-    expect(rendered.onApplied).toHaveBeenCalledWith({ created, originId: "base" });
-    expect(rendered.result.current.editingRoute).toBeNull();
-  });
-
   it("作成中に地図の乗り換え先を押しても乗り換えない（押した時点の組み合わせで作って編集を閉じるので、押した乗り換えが黙って消える）", async () => {
     const rendered = renderSplice({ routes: [BASE, VIA_Q, VIA_Q_R] });
     await startEditing(rendered);
@@ -79,20 +57,6 @@ describe("作成", () => {
       await pending.resolve([evaluated(ELSEWHERE)]);
       await applying;
     });
-  });
-
-  it("差分を見た組み合わせは、作るときに投げ直さず、見た評価で作る", async () => {
-    const rendered = renderSplice();
-    await startEditing(rendered);
-    swapStretch(rendered);
-    const created = evaluated(ELSEWHERE);
-    evaluations.respond([created]);
-
-    await press(rendered.result.current.panel?.onPreview);
-    await press(rendered.result.current.panel?.onApply);
-
-    expect(evaluations.submitted).toHaveLength(1);
-    expect(rendered.onApplied).toHaveBeenCalledWith({ created, originId: "base" });
   });
 
   it.each([

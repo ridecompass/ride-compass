@@ -35,15 +35,6 @@ async def test_get_warnings_returns_empty_when_the_point_is_in_no_area(boundary_
     assert result.valid_area is None
 
 
-async def test_get_warnings_carries_the_area_the_same_warnings_hold_for(boundary_path):
-    """同じ警報が当たる範囲（地点を含む区域）を添える。画面は今の地点がこの中にある間は取り直さない。"""
-    result = await _service(area_lookup_upstream(boundary_path, warning_documents=[])).get_warnings(CHIYODA_POINT)
-
-    assert result is not None and result.valid_area is not None
-    assert holds(result.valid_area, CHIYODA_POINT)
-    assert not holds(result.valid_area, OFFSHORE_POINT)
-
-
 async def test_get_warnings_merges_across_documents(boundary_path):
     """区域の項目の無い電文は、二次細分区域で引く。"""
     documents = [
@@ -67,3 +58,6 @@ async def test_get_warnings_merges_across_documents(boundary_path):
         ("14", "雷注意報", "advisory"),
         ("43", "大雨危険警報", "severe_warning"),
     ]
+    # 同じ中身が当たる範囲（地点を含む区域）を添える。画面は今の地点がこの中にある間は取り直さない。
+    assert holds(result.valid_area, CHIYODA_POINT)
+    assert not holds(result.valid_area, OFFSHORE_POINT)

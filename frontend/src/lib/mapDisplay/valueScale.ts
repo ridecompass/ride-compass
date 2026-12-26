@@ -1,5 +1,4 @@
 // 負荷の値を塗る段と配色。ルート前の道路の線・ルートの線・凡例が同じ関数を通るので、同じレンズの同じ段はどこでも同じ色になる。
-// 候補の帯は、段の境目だけが違う同じ配色。
 
 import { hexToRgb, rgbToHsl } from "@/lib/rgbHsl";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";

@@ -69,15 +69,12 @@ def reach_text(minutes: int) -> str:
     return f"{minutes // 60}時間" if minutes > 60 and minutes % 60 == 0 else f"{minutes}分"
 
 
-def forecast_reach(*element_ids: str) -> str:
-    """配信要素の予測が届く先を言う語（`reach_text`）。配信の宣言の値から作る。並べた要素の届く先がそろわなければ
-    落とす（1つの語で言えない）。"""
-    minutes = {JMA_ELEMENTS[element_id].forecast_minutes for element_id in element_ids}
-    if len(minutes) != 1 or None in minutes:
-        raise ValueError(f"予測が届く先がそろっていない: {element_ids} {minutes}")
-    (value,) = minutes
-    assert value is not None
-    return reach_text(value)
+def forecast_reach(element_id: str) -> str:
+    """配信要素の予測が届く先を言う語（`reach_text`）。配信の宣言の値から作る。予測の無い要素なら落とす。"""
+    minutes = JMA_ELEMENTS[element_id].forecast_minutes
+    if minutes is None:
+        raise ValueError(f"予測が無い配信要素: {element_id}")
+    return reach_text(minutes)
 
 
 class WeatherElement(NamedTuple):
