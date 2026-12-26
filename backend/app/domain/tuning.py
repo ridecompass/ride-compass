@@ -469,10 +469,10 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         "する。点へ寄るためだけに折れ曲がる道を除く。" + _SEARCH_BASE_LENGTH,
     ),
     TuningParameter(
-        "search.two_relay_first_separation_ratio",
-        "1つ目の途中の点どうしの間隔の割合", "", TuningEffect.IMMEDIATE,
-        "距離ありで、アプリが置く1つ目の途中の点を軽い順に試すとき、先に並べた点から直線で目標の距離のこの割合より近い点を"
-        "後へ回す。候補が足りなければ、間隔を半分にして回した点を試す。0より大きい。",
+        "search.relay_separation_ratio",
+        "途中の点どうしの間隔の割合", "", TuningEffect.IMMEDIATE,
+        "距離ありで、アプリが置く途中の点を軽い順に選ぶとき、先に選んだ点から直線で目標の距離のこの割合より近い点を飛ばす。下げるほど"
+        "細かく道を選べ、時間とメモリが増える。0より大きい。",
     ),
     # --- 地図の評価 ---
     # どちらも backend が費用の軸の一覧（`/api/cost-axes`）を組むときに読み、画面は値そのものを読まない（画面へ配らない）。

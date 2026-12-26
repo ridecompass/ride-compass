@@ -371,21 +371,6 @@ def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():
     assert (float(structure.turn_kickoffs[right]), float(structure.turn_kickoffs[left])) == pytest.approx((1.0, 1.0))
 
 
-def test_reverse_transitions_flip_direction_and_point_at_the_original_transition():
-    """後ろ向きの遷移は向きだけを反転し、元の前向きの遷移の位置を持つ（遷移ごとの時間・費用はその位置で並べ替え、元の
-    進行方向の値のまま運ぶ）。"""
-    graph = make_graph(PLUS_NODES, PLUS_EDGES)
-    lazy, _, structure = build_all(graph, spec=TURN_SPEC)
-    forward = transition_seconds(lazy, structure)
-    indptr, source_state, order = structure.reverse_transitions()
-    backward = {}
-    for target in range(structure.state_count):
-        for entry in range(int(indptr[target]), int(indptr[target + 1])):
-            key = (lazy.edge_ids[int(source_state[entry])], lazy.edge_ids[target])
-            backward[key] = float(structure.turn_seconds[order[entry]])
-    assert backward == forward
-
-
 def _entries(lazy, structure):
     """`(遷移元edge_id, 遷移先edge_id) -> 遷移の位置`。"""
     return {

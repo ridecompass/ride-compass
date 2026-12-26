@@ -1,15 +1,21 @@
-"""乱数で作る小さな道路網と、その上の素朴な探し方。探索の部品（`app/domain/routing.py`・`route_joining.py`・`route_rules.py`）の答えを、
-速くする工夫の無い探し方の答えと比べるために使う。
+"""乱数で作る小さな道路網と、その上の素朴な探し方。探索の部品（`app/domain/routing.py`・`route_joining.py`・`route_rules.py`・
+`shortcut_table.py`・`route_halves.py`）の答えを、速くする工夫の無い探し方の答えと比べるために使う。
 
-使う側: `test_routing.py`・`test_route_joining.py`・`test_route_rules.py`。
+使う側: `test_routing.py`・`test_route_joining.py`・`test_route_rules.py`・`test_shortcut_table.py`・`test_route_halves.py`。
 """
 import heapq
 from dataclasses import dataclass
+from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude, plane_m, to_coordinate_units
+from app.domain.road_network import RoadNetwork
 from app.domain.routing import Entries, Transitions
+from app.domain.search_graph import SEARCH_INDEX_DTYPE, CsrGraphStructure, row_starts
+from app.domain.shortcut_shape import shortcut_columns
+from app.domain.shortcut_table import PointLinks, ShortcutTable, links_between
 
 _SIDE = 7
 
@@ -33,6 +39,10 @@ class RandomWorld:
     @property
     def node_count(self) -> int:
         return len(self.latitude)
+
+    @property
+    def csr(self) -> CsrGraphStructure:
+        return CsrGraphStructure(self.node_count, row_starts(self.edge_from, self.node_count).astype(SEARCH_INDEX_DTYPE), self.edge_to)
 
     def leaving(self, node: int) -> Entries:
         return Entries.of(np.flatnonzero(self.edge_from == node))
@@ -102,3 +112,13 @@ def plain_costs(transitions: Transitions, cost: np.ndarray, entries: Entries) ->
 def path_cost(transitions: Transitions, cost: np.ndarray, path: np.ndarray) -> float:
     """経路を走り終える費用（走り出しへ入る分を除く）。通れない曲がりがあれば無限大。"""
     return float(cost[path].sum()) + sum(turn_cost(transitions, a, b) for a, b in zip(path[:-1].tolist(), path[1:].tolist()))
+
+
+def table_and_links(world: RandomWorld, points: np.ndarray, usable: np.ndarray, inbound_cost: np.ndarray, link_max_m: float) -> tuple[ShortcutTable, PointLinks]:
+    """`usable`の区間だけを使う近道の表と、`points`（Nodeの番号）を結ぶ道。区間までの費用は、届く所を全部持つ。"""
+    place = plane_m(world.latitude, world.longitude, LatLonPoint(35.0, 139.0))
+    network = cast(RoadNetwork, SimpleNamespace(**shortcut_columns(world.edge_from, world.edge_to, *place)))
+    table = ShortcutTable.of(network, np.arange(len(world.cost)), usable, world.slim, world.cost, inbound_cost)
+    links = links_between(table, world.slim, points, world.csr, world.edge_from, world.length_m, world.cost, inbound_cost, place,
+                          (to_coordinate_units(world.longitude), to_coordinate_units(world.latitude)), link_max_m, 1e9)
+    return table, links

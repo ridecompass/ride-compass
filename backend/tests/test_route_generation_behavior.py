@@ -559,10 +559,14 @@ def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tupl
         1: (0.0, 0.0), 2: (-1.6, 1.2), 3: (-0.15, far_side_km), 4: (0.15, far_side_km), 5: (1.6, 1.2),
         DETOUR_TIP: (0.0, far_side_km + math.sqrt(0.7**2 - 0.15**2)),
     }
+    # 寄り道の付け根から1kmの所。遠回りは決まった長さの区間で見るので、付け根のそばの道をその長さより短くしておく。
+    for node, root, corner in ((7, 3, 2), (8, 4, 5)):
+        ratio = 1.0 / math.dist(east_north_km[root], east_north_km[corner])
+        east_north_km[node] = tuple(a + (b - a) * ratio for a, b in zip(east_north_km[root], east_north_km[corner]))
     coordinates = {node: (BASE_LAT + north / KM_PER_DEGREE_LATITUDE, BASE_LON + east / km_lon)
                    for node, (east, north) in east_north_km.items()}
-    ways = {1: (1, 2), 2: (2, 3), 3: (3, 4), 4: (4, 5), 5: (5, 1), 6: (3, DETOUR_TIP), 7: (DETOUR_TIP, 4)}
-    network = road_network(ways, coordinates, bad_ways={1, 2, 3, 4, 5}, regulations=regulations)
+    ways = {1: (1, 2), 2: (7, 3), 3: (3, 4), 4: (4, 8), 5: (5, 1), 6: (3, DETOUR_TIP), 7: (DETOUR_TIP, 4), 8: (2, 7), 9: (8, 5)}
+    network = road_network(ways, coordinates, bad_ways={1, 2, 3, 4, 5, 8, 9}, regulations=regulations)
     return network, node_point(network, 1)
 
 

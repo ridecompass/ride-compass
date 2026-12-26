@@ -4,7 +4,7 @@
 遷移はグラフを物理展開せず`domain/search_graph.py: CsrGraphStructure`から導く。
 """
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import IntEnum
 from itertools import product
 
@@ -13,7 +13,7 @@ from numba import njit
 from numba.extending import register_jitable
 
 from app.domain.geo import turn_deg
-from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_positions
+from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_members
 from app.domain.stop_events import (
     MOVEMENTS,
     REFERENCE_PASSAGES,
@@ -90,11 +90,6 @@ class TurnExpandedStructure:
     # 交差点に集まる道の向きも同じ値から読む。
     start_bearing_deg: np.ndarray
     end_bearing_deg: np.ndarray
-    # 逆向き（転置）の遷移。目的地から遡る木が使う。最初に要求されたときだけ組む
-    # （前向きだけの探索では要らないため）。
-    _reverse: tuple[np.ndarray, np.ndarray, np.ndarray] | None = field(
-        default=None, repr=False, compare=False
-    )
 
     def entries_along(self, path: Sequence[int]) -> list[int | None]:
         """経路`path`（区間の番号の並び）の隣り合う区間の遷移が、遷移の列のどこにあるか（区間の数−1個）。遷移が無ければNone。"""
@@ -105,31 +100,12 @@ class TurnExpandedStructure:
         sources, targets = np.asarray(sources, dtype=np.int64), np.asarray(targets, dtype=np.int64)
         start = np.asarray(self.indptr, dtype=np.int64)[sources]
         count = np.asarray(self.indptr, dtype=np.int64)[sources + 1] - start
-        positions = range_positions(start, count)
-        owner = np.repeat(np.arange(len(sources)), count)
+        owner, positions = range_members(start, count)
         match = self.target_state[positions] == targets[owner]
         found = np.full(len(sources), -1, dtype=np.int64)
         matched, first = np.unique(owner[match], return_index=True)
         found[matched] = positions[match][first]
         return found
-
-    def reverse_transitions(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """`(indptr, source_state, order)`を遷移の向きを反転した形で返す。`order`は後ろ向きの並びの各遷移が、前向きの
-        遷移の列のどこか——遷移ごとの値（時間・費用）は`値[order]`で並べ替える。
-
-        前向きの遷移「状態a→状態b、待ちw」を、後ろ向きでは「状態b→状態a、待ちw」として
-        並べ替える（待ちは元の進行方向で決まるため値は変えない）。
-        """
-        if self._reverse is None:
-            source = np.repeat(
-                np.arange(self.state_count, dtype=SEARCH_INDEX_DTYPE), np.diff(self.indptr)
-            )
-            order = np.argsort(self.target_state, kind="stable")
-            counts = np.bincount(self.target_state, minlength=self.state_count)
-            indptr = np.zeros(self.state_count + 1, dtype=SEARCH_INDEX_DTYPE)
-            np.cumsum(counts, out=indptr[1:])
-            self._reverse = (indptr, source[order], order)
-        return self._reverse
 
 
 class TurnKind(IntEnum):

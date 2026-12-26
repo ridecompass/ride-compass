@@ -6,6 +6,7 @@ import numpy as np
 
 from app.domain.geo import haversine_distance_km_array, km_per_degree_longitude
 from app.domain.route import Coordinates
+from app.domain.search_graph import row_starts
 
 
 @dataclass
@@ -73,10 +74,9 @@ def build_node_spatial_index(
     column -= bounds[1]
     cell = (row + column).astype(np.int64)
     order = _stable_order_of_cells(cell, cell_count)
-    counts = np.bincount(cell, minlength=cell_count)
     return NodeSpatialIndex(
         latitude=latitude, longitude=longitude,
-        cell_nodes=ids[order], cell_starts=[0, *np.cumsum(counts).tolist()], cell_bounds=bounds,
+        cell_nodes=ids[order], cell_starts=row_starts(cell, cell_count).tolist(), cell_bounds=bounds,
     )
 
 

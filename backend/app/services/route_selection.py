@@ -1,40 +1,42 @@
 """置いた点をつないだ道の先（最後に置いた点から終点まで）の道を選び、候補の経路を決める。
 
-長さの指定があってもなくても同じ流れで選ぶ: 終点への木と最後に置いた点からの木を途中の点でつないで道を組み、費用の軽い順の1本の列に
-並べ、軽いものから決まり（`domain/route_rules.py`）に合うかを確かめて採る。採ったあとに道は変えない。
+長さの指定があってもなくても同じ流れで選ぶ: 組んだ道を軽い順の1本の列から取り出し、軽いものから決まり（`domain/route_rules.py`）に
+合うかを確かめて採る。採ったあとに道は変えない。
 
-長さの指定で変わるのは次だけ。指定があれば、途中の点を1つか2つ置いて長さを目標±許容にし、1kmあたりの費用で比べる。無ければ、途中の点を
-置かない一番軽い道を必ず採り、残りは途中の点を1つ置いて、合計の費用で比べる。
+道の組み方と、軽さの測り方は、長さの指定で変わる。指定があれば、途中の点を短い道でつないで目標±許容の長さの道を組み、1mあたりの費用で
+比べる（`_Selector.loops`）。無ければ、途中の点を置かない一番軽い道を必ず採り、残りは途中の点を1つ置いて、合計の費用で比べる（`_Selector.one_relay`）。
 """
 
 import heapq
 import itertools
 import math
-from collections import deque
-from collections.abc import Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
+from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import dataclass, field
-from functools import cached_property
-from queue import SimpleQueue
+from functools import cached_property, partial
 
 import numpy as np
 
 from app.domain.connectivity import nodes_reached_without_retracing
-from app.domain.geo import haversine_distance_km_array
+from app.domain.geo import haversine_distance_km_array, plane_m, to_coordinate_units
 from app.domain.loop_routing import TracedLoop
-from app.domain.route_joining import FirstRelayCheck, JoinedPaths, join_at_nodes, well_travelled_nodes
+from app.domain.road_network import outline_along
+from app.domain.route_halves import LoopQueue, link_cells
+from app.domain.route_joining import join_at_nodes, joined_path, well_travelled_nodes
 from app.domain.route_rules import DetourCheck, LegWeights, Piece, RoadUse, RouteRules
 from app.domain.route_search import (
     LengthBand,
     alternative_cost_limit,
     loop_bearing,
     order_by_cost_per_km,
+    relay_separation_km,
     reverse_leg_assignment,
     spaced_in_order,
-    two_relay_first_separation_km,
 )
-from app.domain.routing import Entries, RelayTree, SearchTree, build_tree, shortest_lengths_to
+from app.domain.routing import Entries, SearchTree, build_tree, shortest_lengths_to
 from app.domain.search_graph import SEARCH_INDEX_DTYPE, kernel_array
+from app.domain.shortcut_table import LightestCosts, PointLinks, ShortcutTable, links_between
 from app.domain.stopwatch import add_elapsed_ms, start_timer, steps_note
 from app.services.road_graph_context import (
     FixedLegs,
@@ -53,11 +55,13 @@ from app.services.road_graph_context import (
     shortest_edges,
 )
 
-#: 1つ目の途中の点ごとの計算を並べて走らせるスレッドの数と、先に頼んでおく数。
+#: 並べて走らせるスレッドの数。
 _WORKERS = 2
-_AHEAD = 4
-#: 本数が足りないときに、1つ目の途中の点を、間隔を半分にしながら足す回数の上限（最初の1回を含む）。
-_FIRST_LAYERS = 4
+#: 途中の点を結ぶ道の長さの上限（mと、目標の長さに対する割合の大きいほう）。橋や峠までの間に途中の点が無い所も、1本で越えられる長さ。
+_LINK_MAX_M, _LINK_MAX_RATIO = 6000.0, 0.2
+#: 途中の点から周りの区間までの費用を持っておく道のり（遠回りを見る区間の長さに対する割合と、上限のm）。長いほど遠回りを早く見つけるが、
+#: 使うメモリは道のりの2乗で増える。
+_REACH_RATIO, _REACH_MAX_M = 1.2, 5400.0
 #: 直線距離で木を止めるとき、球面の計算の端数で届くはずの点を落とさないための割り引き。
 _STRAIGHT_MARGIN = 0.999
 
@@ -82,23 +86,16 @@ class _Path:
     pieces: tuple[Piece, ...]
     # `pieces`のうち、アプリが道を選ぶ部分。
     chosen: int
-    # 途中の点の位置（`edges`の区間の数）。
-    joints: tuple[int, ...]
+    # レグの替わる途中の点の位置（`edges`の区間の数）。途中の点を置かない道はNone。
+    joint: int | None
     waypoint_offsets: list[int]
     backwards: bool = False
 
 
-@dataclass(frozen=True)
-class _Batch:
-    """同じ木から組んだ道の集まり。"""
-
-    # 組んだ道の手前に付く、1つ目の途中の点までの区間（途中の点が1つなら空）。
-    head: np.ndarray
-    paths: JoinedPaths
-    # 道ごとの列の鍵と経路全体の費用、鍵の軽い順の並び。
-    keys: np.ndarray
-    cost: np.ndarray
-    order: np.ndarray
+#: 確かめた結果: 採ったか・遠回りで断ったなら、確かめた部品とその場所（経路の区間の範囲）。
+_Verdict = tuple[bool, tuple[DetourCheck, int, int] | None]
+#: 組んだ道を、鍵の軽い順に1本ずつ出すもの。次を出す前に、出した道を確かめた結果を受け取る。
+_Paths = Generator[tuple[float, _Path], _Verdict, None]
 
 
 @dataclass
@@ -182,11 +179,9 @@ class _Selector:
             limit_m = self.band.upper_m - fixed.length_m
             straight_m = haversine_distance_km_array(
                 context.node_lat, context.node_lon, node_coordinates(context, fixed.last_node)) * 1000 * _STRAIGHT_MARGIN
-            home_m = shortest_lengths_to(
-                graph.edge_from, graph.edge_to, self._length_m, self._passable, self._node_count, fixed.end_node, limit_m)
-        # 区間ごとの、走り終えてから終点までの一番短い道のり。
-        self._home_after_m = home_m[graph.edge_to]
-        into_end = destination_states(context.turn_structure, fixed.end_node)
+            home_m = self._home_m = shortest_lengths_to(
+                context.statics.csr.arriving, graph.edge_from, self._length_m, self._passable, fixed.end_node, limit_m)
+        into_end = destination_states(context.statics, fixed.end_node)
         into_end = into_end[self._through[graph.edge_from[into_end]]]
 
         def before() -> SearchTree:
@@ -209,135 +204,127 @@ class _Selector:
 
     @cached_property
     def _weights(self) -> dict[int, LegWeights]:
-        """レグの添字→探し直す重み。木を張ったレグは、木の費用から費用の下界を出す。
+        """レグの添字→遠回りを確かめる重み。道を選ぶ部分のレグは、長さの指定があれば近道の表から費用を引き、無ければ木の費用から
+        下界を出して探す。
 
         木が途中で止まっていると、届いていない区間の費用は`settled_cost`以上としか分からない。そこで頭打ちにした費用も、道を進んで増える
         分は実際の費用を超えないので、下界のままになる。"""
-        context, per_m, graph = self.context, seconds_per_m(self.context), self.context.lazy_graph
-        before, after, cost = self.before, self.after, self._costs[self._in]
+        context, per_m, before = self.context, seconds_per_m(self.context), self.before
+        weights = {leg: LegWeights(self._costs[leg], leg_transitions(context, [leg]), per_m) for leg in range(self._out)}
+        if self.band is not None:
+            lightest = LightestCosts(self._table, context.statics.csr)
+            for leg, inbound in ((self._out, False), (self._in, True)):
+                weights[leg] = LegWeights(
+                    self._costs[leg], self._slim, per_m,
+                    lightest=partial(lightest.to, edge_cost=self._costs[leg], inbound=inbound))
+            return weights
         from_start = -np.minimum(before.state_cost, before.settled_cost)
-        with np.errstate(invalid="ignore"):
-            to_end = np.where(np.isfinite(cost), np.minimum(after.state_cost, after.settled_cost) - cost, 0.0)
-        arriving = np.argsort(graph.edge_to, kind="stable")
-        starts = np.concatenate([[0], np.cumsum(np.bincount(graph.edge_to, minlength=self._node_count))])
 
         def by_start(goal: int) -> tuple[np.ndarray, float] | None:
             reach = min(float(before.node_cost[goal]), before.settled_cost)
             return (from_start, reach) if math.isfinite(reach) else None
 
-        def by_end(goal: int) -> tuple[np.ndarray, float] | None:
-            states = arriving[starts[goal]:starts[goal + 1]]
-            states = states[self._through[graph.edge_from[states]] & np.isfinite(cost[states])]
-            left = float((after.state_cost[states] - cost[states]).max(initial=0.0))
-            return (to_end, -left) if math.isfinite(left) else None
-
-        weights = {leg: LegWeights(self._costs[leg], leg_transitions(context, [leg]), per_m) for leg in range(self._out)}
-        weights[self._in] = LegWeights(cost, self._slim, per_m, by_end)
         weights[self._out] = LegWeights(self._costs[self._out], self._slim, per_m, by_start)
         return weights
 
     # --- 組む ---
 
-    def _key[T: (float, np.ndarray)](self, cost: T, length_m: T) -> T:
-        """列の鍵: 長さの指定があれば1kmあたりの費用、無ければ合計の費用。"""
-        return cost if self.band is None else cost / (length_m / 1000.0)
-
-    def _batch(self, head: np.ndarray, head_cost: float, head_m: float, nodes: np.ndarray, cost: np.ndarray,
-               before: SearchTree | RelayTree) -> _Batch:
-        total = self._fixed_cost + head_cost + cost
-        length = self.fixed.length_m + head_m + before.state_length_m[before.node_best_state[nodes]] + self.after.node_length_m[nodes]
-        keys = self._key(total, length)
-        return _Batch(head, JoinedPaths.of(nodes, before, self.after), keys, total, np.argsort(keys, kind="stable"))
-
-    def through_one(self, cost_limit: float, join_m: float) -> _Batch:
-        """途中の点を1つ置く道。"""
-        started = start_timer()
-        nodes = np.flatnonzero(self._candidates)
-        if self.band is not None:
-            nodes = nodes[self.band.contains(self.fixed.length_m + self.before.node_length_m[nodes] + self.after.node_length_m[nodes])]
-        nodes, cost = join_at_nodes(
-            nodes, self._slim, self._edge_from, self._edge_to, self._length_m, join_m, self.before, self.after,
-            both_sides=True)
-        kept = cost <= cost_limit
-        batch = self._batch(np.empty(0, dtype=np.int32), 0.0, 0.0, nodes[kept], cost[kept], self.before)
-        self.tally.add("one_relay", len(batch.order))
-        add_elapsed_ms(self.tally.steps_ms, "one_relay", started)
-        return batch
-
-    def first_layers(self) -> Iterator[list[tuple[float, int]]]:
-        """1つ目の途中の点の（列の鍵, Nodeの番号）を、鍵の軽い順に。呼ぶたびに間隔を半分にして、まだ出していない点を返す。"""
+    def relay_points(self) -> np.ndarray:
+        """途中の点（Nodeの番号）。最初は最後に置いた点で、終点が違えば次が終点。"""
         assert self.band is not None and self.distance_km is not None
-        started = start_timer()
         graph, context, before, after = self.context.lazy_graph, self.context, self.before, self.after
         nodes = np.flatnonzero(self._candidates)
-        reachable = self.fixed.length_m + before.node_length_m[nodes] + after.node_length_m[nodes] <= self.band.upper_m
-        nodes = well_travelled_nodes(
-            before, after, graph.edge_from, graph.edge_to, context.node_lat, context.node_lon, nodes[reachable])
-        length = self.fixed.length_m + before.node_length_m[nodes] + after.node_length_m[nodes]
-        cost = self._fixed_cost + before.node_cost[nodes] + after.node_cost[nodes]
-        ranked = order_by_cost_per_km(nodes, cost, length)
-        nodes, keys = nodes[ranked], self._key(cost, length)[ranked]
-        add_elapsed_ms(self.tally.steps_ms, "first_relays", started)
-        gap = two_relay_first_separation_km(self.distance_km, context.tuning)
-        shown: set[int] = set()
-        for _ in range(_FIRST_LAYERS):
-            at = [k for k in spaced_in_order(context.node_lat[nodes], context.node_lon[nodes], gap).tolist() if k not in shown]
-            shown.update(at)
-            self.tally.add("layers")
-            yield sorted(((float(keys[k]), int(nodes[k])) for k in at), key=lambda first: first[0])
-            gap /= 2
+        nodes = nodes[self.fixed.length_m + before.node_length_m[nodes] + after.node_length_m[nodes] <= self.band.upper_m]
+        nodes = well_travelled_nodes(before, after, graph.edge_from, graph.edge_to, context.node_lat, context.node_lon, nodes)
+        nodes = nodes[order_by_cost_per_km(
+            nodes, before.node_cost[nodes] + after.node_cost[nodes], before.node_length_m[nodes] + after.node_length_m[nodes])]
+        spaced = spaced_in_order(
+            context.node_lat[nodes], context.node_lon[nodes], relay_separation_km(self.distance_km, context.tuning))
+        return np.concatenate([list(dict.fromkeys([self.fixed.last_node, self.fixed.end_node])), nodes[spaced]]).astype(np.int64)
 
-    def through_two(self, first: int, rules: RouteRules, relay: RelayTree, check: FirstRelayCheck) -> _Batch | None:
-        """途中の点を2つ置く道のうち、1つ目が`first`のもの。`relay`・`check`はこのスレッドだけが使う作業の場所。"""
+    def links(self, points: np.ndarray, rules: RouteRules) -> PointLinks:
+        """途中の点`points`を結ぶ道と、点から周りの区間までの費用。"""
+        assert self.band is not None and self.distance_km is not None
+        context, graph, fixed, length_m, csr = self.context, self.context.lazy_graph, self.fixed, self._length_m, self.context.statics.csr
+        outbound, inbound = self._costs[self._out], self._costs[self._in]
+        room_m = self.band.upper_m - fixed.length_m
+        usable = self._through[graph.edge_from] & self._through[graph.edge_to] & np.isfinite(outbound) & np.isfinite(inbound)
+        # 向きを逆に見れば、点から出る区間の一覧が、点へ着く区間の一覧になる。
+        away_m = shortest_lengths_to((csr.indptr, np.arange(len(length_m))), graph.edge_to, length_m, usable, fixed.last_node, room_m)
+        usable &= away_m[graph.edge_from] + length_m + self._home_m[graph.edge_to] <= room_m
+        self._table = ShortcutTable.of(
+            context.road.network, context.road.rows[graph.edge_rows], usable, self._slim, outbound, inbound)
+        reach_m = min(rules.detour_window_m * _REACH_RATIO, _REACH_MAX_M)
+        return links_between(
+            self._table, self._slim, points, csr, graph.edge_from, length_m, outbound, inbound,
+            plane_m(context.node_lat, context.node_lon, context.origin),
+            (to_coordinate_units(context.node_lon), to_coordinate_units(context.node_lat)),
+            max(_LINK_MAX_M, self.distance_km * 1000 * _LINK_MAX_RATIO),
+            reach_m * float(np.median(outbound[usable] / np.maximum(length_m[usable], 1.0))))
+
+    def loops(self, rules: RouteRules) -> _Paths:
+        """途中の点を短い道でつないだ、目標の長さの道を、1mあたりの費用の軽い順に出す。"""
         assert self.band is not None
-        before = self.before
-        head = before.path_to(int(before.node_best_state[first]))
-        head_cost, head_m = float(before.node_cost[first]), float(before.node_length_m[first])
-        entries = Entries.of(*self._slim.leaving(int(head[-1])))
-        cost = self._costs[self._in]
-        room = self.band.upper_m - self.fixed.length_m - head_m
-        nodes = relay.grow(self._slim, entries, cost, self._length_m, before, int(head[-1]), self._home_after_m, room, rules.join_m)
-        states = relay.node_best_state[nodes]
-        length = self.fixed.length_m + head_m + relay.state_length_m[states] + self.after.node_length_m[nodes]
-        kept = self._candidates[nodes] & (relay.usable[states] == 1) & self.band.contains(length) & (nodes != first)
-        nodes, joined = join_at_nodes(
-            np.sort(nodes[kept]), self._slim, self._edge_from, self._edge_to, self._length_m, rules.join_m, relay, self.after,
-            both_sides=False)
-        if len(nodes) == 0:
-            return None
-        head_at = np.concatenate([[0.0], np.cumsum(self._length_m[head])])
-        plain = ~check.detours(
-            relay.node_best_state[nodes], head, head_at, rules.detour_window_m, rules.detour_max_ratio, self._slim, entries,
-            self._costs[self._out], before, relay)
-        nodes, joined = nodes[plain], joined[plain]
-        return self._batch(head, head_cost, head_m, nodes, joined, relay) if len(nodes) else None
+        context, graph, fixed, tally = self.context, self.context.lazy_graph, self.fixed, self.tally
+        started = start_timer()
+        points = self.relay_points()
+        links = self.links(points, rules)
+        tally.add("relays", len(points))
+        tally.add("links", len(links.start_point))
+        add_elapsed_ms(tally.steps_ms, "links", started)
+        started = start_timer()
+        used = np.unique(links.edges)
+        latitudes, longitudes, counts = outline_along(context.road.network, context.road.rows[graph.edge_rows[used]])
+        cells = link_cells(links, used, *plane_m(latitudes, longitudes, context.origin), counts, rules.same_place_m)
+        start_cost = np.full(len(self._length_m), np.inf)
+        start_cost[self._entries.states] = self._entries.cost + self._fixed_cost
+        queue = LoopQueue(
+            links, self._slim, (self._costs[self._out], self._costs[self._in]), self._length_m, start_cost, int(np.argmax(points == fixed.end_node)),
+            cells, self.band, fixed.length_m, rules, self.max_routes, graph.edge_from, graph.edge_to, new_ground=fixed.closes)
+        add_elapsed_ms(tally.steps_ms, "loops", started)
+        while (candidate := queue.next()) is not None:
+            path = self.chosen_path(candidate.edges, candidate.joint_edge)
+            # 費用が無限大なら、レグの替わる所か、最後に置いた点を出る所で、曲がれない。
+            kept, detour = (yield candidate.key, path) if math.isfinite(path.cost) else (False, None)
+            if kept:
+                queue.keep(candidate)
+                continue
+            queue.drop(candidate)
+            if detour is not None:
+                check, start, stop = detour
+                before = path.pieces[path.chosen].start
+                queue.reject(candidate, start - before, stop - before, check.bypass(start, stop))
 
-    def assembled(self, batch: _Batch, index: int) -> _Path:
-        """組んだ道`index`番に、置いた点をつないだ道を付けた経路。"""
-        joint = len(self._fixed_edges) + len(batch.head) + int(batch.paths.joints[index])
-        joints = (joint,) if len(batch.head) == 0 else (len(self._fixed_edges) + len(batch.head), joint)
-        return self._chosen_path(np.concatenate([batch.head, batch.paths.path(index)]), joints, float(batch.cost[index]))
-
-    def _chosen_path(self, chosen: np.ndarray, joints: tuple[int, ...], cost: float) -> _Path:
-        """置いた点をつないだ道に、選んだ道`chosen`を継いだ経路。1つ目の途中の点で、離れるレグから終点へ着くレグへ替わる。"""
+    def chosen_path(self, chosen: np.ndarray, joint: int | None) -> _Path:
+        """置いた点をつないだ道に、選んだ道`chosen`を継いだ経路。`chosen`の`joint`番目の区間から、離れるレグが終点へ着くレグへ替わる。"""
         start = len(self._fixed_edges)
         edges = np.concatenate([self._fixed_edges, chosen.astype(np.int32)])
         legs = np.full(len(edges), self._in, dtype=np.int64)
-        legs[:joints[0] if joints else len(edges)] = self._out
+        legs[:len(edges) if joint is None else start + joint] = self._out
         legs[:start] = self._fixed_legs
         pieces = [Piece(a, b, lightest=True) for a, b in itertools.pairwise([0, *self.fixed.waypoint_offsets])]
-        return _Path(edges, legs, cost, float(self._length_m[edges].sum()), (*pieces, Piece(start, len(edges), lightest=False)),
-                     len(pieces), joints, self.fixed.waypoint_offsets)
+        return _Path(edges, legs, self._path_cost(edges, legs), float(self._length_m[edges].sum()),
+                     (*pieces, Piece(start, len(edges), lightest=False)), len(pieces), None if joint is None else start + joint,
+                     self.fixed.waypoint_offsets)
+
+    def one_relay(self, cost_limit: float, rules: RouteRules) -> _Paths:
+        """途中の点を1つ置く道を、費用の軽い順に出す。断っても採っても、次に出す道は変わらない。"""
+        started = start_timer()
+        nodes, cost = join_at_nodes(np.flatnonzero(self._candidates), self._slim, self._edge_from, self._edge_to, self._length_m, rules.join_m,
+                                    self.before, self.after)
+        self.tally.add("one_relay", int(np.count_nonzero(cost <= cost_limit)))
+        add_elapsed_ms(self.tally.steps_ms, "one_relay", started)
+        for i in np.argsort(cost, kind="stable").tolist():
+            if cost[i] > cost_limit:
+                return
+            yield self._fixed_cost + float(cost[i]), self.chosen_path(*joined_path(int(nodes[i]), self.before, self.after))
 
     def lightest(self) -> _Path | None:
         """途中の点を置かない、一番軽い道。"""
         edges = shortest_edges(self.context, self._out, self.fixed.last_node, self.fixed.end_node, self.fixed.last_step)
         if edges is None:
             return None
-        chosen = np.array(edges, dtype=np.int32)
-        whole = np.concatenate([self._fixed_edges, chosen])
-        legs = np.concatenate([self._fixed_legs, np.full(len(chosen), self._out, dtype=np.int64)])
-        return self._chosen_path(chosen, (), self._path_cost(whole, legs))
+        return self.chosen_path(np.array(edges, dtype=np.int32), None)
 
     def turned_around(self, path: _Path) -> _Path | None:
         """経由地が1つの周回を逆に回った経路。逆に通れない所があればNone。置いた経由地が2つ以上なら、逆に回ると置いた順に通らない。
@@ -356,7 +343,7 @@ class _Selector:
         count = len(edges)
         waypoint = count - path.waypoint_offsets[0]
         return _Path(edges.astype(np.int32), legs, cost, path.length_m, (Piece(0, waypoint, False), Piece(waypoint, count, False)), 0,
-                     tuple(count - joint for joint in reversed(path.joints)), [waypoint], backwards=True)
+                     None if path.joint is None else count - path.joint, [waypoint], backwards=True)
 
     # --- 確かめる ---
 
@@ -366,7 +353,8 @@ class _Selector:
         shape = shape_of_path(self.context, path.edges[chosen.start:chosen.stop])
         return RoadUse.of(*shape, self.context.origin, rules.same_place_m)
 
-    def makes_detour(self, path: _Path, rules: RouteRules) -> bool:
+    def detour_in(self, path: _Path, rules: RouteRules) -> tuple[DetourCheck, int, int] | None:
+        """経路の、遠回りの場所（確かめた部品と、区間の範囲）。無ければNone。"""
         context, graph = self.context, self.context.lazy_graph
         weights, entries = self._weights, self._entries
         if path.backwards:
@@ -377,8 +365,10 @@ class _Selector:
             entries = self._through_entries(Entries.of(origin_states(context.statics, context.origin_node)))
         check = DetourCheck(context.search, weights, self._turns, graph.edge_from, graph.edge_to, self._length_m, path.edges,
                             path.legs, path.pieces, path.chosen, entries, rules)
-        # 途中の点をまたがない区間は、木の道の一部なので一番軽い。
-        return check.finds_detour(check.everywhere if path.backwards else check.crossing(path.joints), path.joints)
+        # 途中の点を1つ置く道は、途中の点をまたがない区間が木の道の一部なので、そこは一番軽い。
+        whole = path.backwards or self.band is not None
+        found = check.find_detour(check.everywhere if whole or path.joint is None else check.crossing(path.joint), path.joint)
+        return None if found is None else (check, *found)
 
     # --- 選ぶ ---
 
@@ -399,63 +389,40 @@ class _Selector:
             if taken.full:
                 return taken.paths
         self.grow(cost_limit)
-        self._run_queue(taken, rules, cost_limit)
+        self._run_queue(taken, self.one_relay(cost_limit, rules) if self.band is None else self.loops(rules))
         return taken.paths
 
-    def _run_queue(self, taken: "_Taken", rules: RouteRules, cost_limit: float) -> None:
-        """道と1つ目の途中の点を鍵の軽い順に見て、採れるものを`taken`へ採る。列の先頭が、採った一番重いものより重くなったら止める。"""
-        # 要素は、1つ目の途中の点（Nodeの番号）・組んだ道の集まりとその何番目か・組み終えた経路のどれか。
-        queue: list[tuple[float, int, int | tuple[_Batch, int] | _Path]] = []
+    def _run_queue(self, taken: "_Taken", source: _Paths) -> None:
+        """組んだ道と、それを逆に回った道を鍵の軽い順に見て、採れるものを`taken`へ採る。列の先頭が、採った一番重いものより重くなったら
+        止める。"""
+        queue: list[tuple[float, int, _Path]] = []
         order = itertools.count()
 
-        def push(key: float, item: int | tuple[_Batch, int] | _Path) -> None:
-            heapq.heappush(queue, (key, next(order), item))
+        def push(found: tuple[float, _Path]) -> None:
+            key, path = found
+            heapq.heappush(queue, (key, next(order), path))
+            turned = self.turned_around(path)
+            if turned is not None:
+                # 同じ道を走るので、長さで割った鍵も費用に比例する。
+                heapq.heappush(queue, (key * turned.cost / path.cost, next(order), turned))
 
-        def push_from(batch: _Batch | None, at: int) -> None:
-            if batch is not None and at < len(batch.order):
-                push(float(batch.keys[batch.order[at]]), (batch, at))
-
-        push_from(self.through_one(cost_limit, rules.join_m), 0)
-        layers = self.first_layers() if self.band is not None else iter(())
+        with suppress(StopIteration):
+            push(next(source))
         started = start_timer()
-        with _FirstRelays(self, rules) as firsts:
-            while True:
-                if not queue:
-                    layer = None if taken.full else next(layers, None)
-                    if layer is None:
-                        break
-                    firsts.expect([node for _, node in layer])
-                    for key, node in layer:
-                        push(key, node)
-                    continue
-                key, _, item = heapq.heappop(queue)
-                if key > taken.worst:
-                    break
-                if isinstance(item, int):
-                    self.tally.add("firsts")
-                    push_from(firsts.batch(item), 0)
-                    continue
-                if isinstance(item, _Path):
-                    taken.consider(item, key)
-                    continue
-                batch, at = item
-                push_from(batch, at + 1)
-                path = self.assembled(batch, int(batch.order[at]))
-                turned = self.turned_around(path)
-                if turned is not None:
-                    turned_key = self._key(turned.cost, turned.length_m)
-                    push(turned_key, turned)
-                    if turned_key < key:
-                        push(key, path)
-                        continue
-                taken.consider(path, key)
+        while queue:
+            key, _, path = heapq.heappop(queue)
+            if key >= taken.worst:
+                break
+            verdict = taken.consider(path, key)
+            if not path.backwards and not taken.full:
+                with suppress(StopIteration):
+                    push(source.send(verdict))
         add_elapsed_ms(self.tally.steps_ms, "queue", started)
 
     def traced(self, path: _Path) -> TracedLoop:
         context, bearing = self.context, None
-        if self.fixed.closes and path.joints and self.band is not None:
-            relays = [node_coordinates(context, int(context.lazy_graph.edge_to[path.edges[joint - 1]])) for joint in path.joints]
-            bearing = loop_bearing(context.origin, relays[0], relays[1] if len(relays) > 1 else None)
+        if self.fixed.closes and path.joint is not None and self.band is not None:
+            bearing = loop_bearing(context.origin, node_coordinates(context, int(context.lazy_graph.edge_to[path.edges[path.joint - 1]])))
         edges = path.edges.tolist()
         return TracedLoop(bearing=bearing, distance_km=path_km(context, edges), data=edges, leg_of_edge=path.legs.tolist(),
                           waypoint_offsets=list(path.waypoint_offsets))
@@ -485,73 +452,35 @@ class _Taken:
         """確かめずに採り、入れ替えない（途中の点を置かない一番軽い道）。"""
         self._kept.append((-math.inf, path, self._selector.road_use(path, self._rules)))
 
-    def consider(self, path: _Path, key: float) -> None:
+    def consider(self, path: _Path, key: float) -> _Verdict:
         """決まりに合えば採る。"""
         selector, rules, tally = self._selector, self._rules, self._selector.tally
         roads = path.edges.tobytes()
         if roads in self._seen or key >= self.worst:
-            return
+            return False, None
         self._seen.add(roads)
         tally.add("examined")
         use = selector.road_use(path, rules)
         if use.repeated_m > rules.retrace_max_m:
             tally.add("retraced")
-            return
-        similar = [kept for kept in self._kept if use.overlap_ratio(kept[2]) > rules.max_overlap_ratio]
-        if any(kept[0] <= key for kept in similar):
-            tally.add("similar")
-            return
+            return False, None
+        # 軽いほうから見て、軽い道と似ていれば断る。重い道だけと似ていれば、入れ替える。
+        similar = []
+        for kept in sorted(self._kept, key=lambda kept: kept[0]):
+            if use.overlap_ratio(kept[2]) > rules.max_overlap_ratio:
+                if kept[0] <= key:
+                    tally.add("similar")
+                    return False, None
+                similar.append(kept)
         started = start_timer()
-        detour = selector.makes_detour(path, rules)
+        detour = selector.detour_in(path, rules)
         add_elapsed_ms(tally.steps_ms, "detour_check", started)
-        if detour:
+        if detour is not None:
             tally.add("detours")
-            return
+            return False, detour
         replaced = similar or ([max(self._kept, key=lambda kept: kept[0])] if self.full else [])
         self._kept = [kept for kept in self._kept if all(kept is not old for old in replaced)] + [(key, path, use)]
-
-
-class _FirstRelays:
-    """1つ目の途中の点ごとの計算（`_Selector.through_two`）を、列で使う順に先回りして走らせる。結果は走らせた順に依らない。"""
-
-    def __init__(self, selector: _Selector, rules: RouteRules):
-        self._selector, self._rules = selector, rules
-        self._waiting: deque[int] = deque()
-        self._running: dict[int, Future[_Batch | None]] = {}
-        # スレッドの数だけの、作業の場所。
-        self._tools: SimpleQueue[tuple[RelayTree, FirstRelayCheck]] = SimpleQueue()
-
-    def __enter__(self) -> "_FirstRelays":
-        self._pool = ThreadPoolExecutor(_WORKERS)
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        self._pool.shutdown(wait=True, cancel_futures=True)
-
-    def expect(self, nodes: list[int]) -> None:
-        """これから`batch`で受け取る点を、受け取る順に伝える。"""
-        graph = self._selector.context.lazy_graph
-        while self._tools.qsize() < _WORKERS:
-            self._tools.put((RelayTree(graph.edge_to, graph.node_count), FirstRelayCheck(graph.edge_to)))
-        self._waiting.extend(nodes)
-        self._fill()
-
-    def batch(self, node: int) -> _Batch | None:
-        found = self._running.pop(node).result()
-        self._fill()
-        return found
-
-    def _fill(self) -> None:
-        while self._waiting and len(self._running) < _AHEAD:
-            node = self._waiting.popleft()
-            self._running[node] = self._pool.submit(self._run, node)
-
-    def _run(self, node: int) -> _Batch | None:
-        tools = self._tools.get()
-        try:
-            return self._selector.through_two(node, self._rules, *tools)
-        finally:
-            self._tools.put(tools)
+        return True, None
 
 
 def select_routes(

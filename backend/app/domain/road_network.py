@@ -46,7 +46,7 @@ from app.domain.place_cells import covering_cell_ranges
 from app.domain.region import BoundingBox, SearchDisc, bbox_covering_points
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
 from app.domain.search_materials import ColumnsOrEmpty
-from app.domain.search_graph import EdgeValues, range_positions, run_starts
+from app.domain.search_graph import EdgeValues, range_members, range_positions, run_starts
 from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.tuning import RIDER_HEIGHT_ID, ROUGHNESS_CAP_ID, Tuning
 from app.domain.wind_height import ROUGHNESS_LENGTH_M, WindHeights, height_factors
@@ -57,8 +57,8 @@ _WIND_HEIGHTS_LOCK = threading.Lock()
 
 logger = logging.getLogger("ridecompass.graph")
 
-#: 行数が区間でも頂点でもなく、点（形・断面の点・点の間）の数の欄の頭。
-_POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_")
+#: 行数が区間でも頂点でもなく、点（形・断面の点・点の間）や近道の数の欄の頭。
+_POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_", "shortcut_")
 #: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）と、その行数を決める欄。同じ頭の欄は行数が揃う。
 _OTHER_ROWS = (("node_", "node_osm_id"), ("place_", "place_cell_key"), ("sorted_", "sorted_edge_key"),
                ("reference_", "reference_hit_key"))
@@ -198,6 +198,17 @@ class RoadNetwork:
     sorted_edge_key: NDArray[np.int64]
     sorted_edge_row: NDArray[np.int64]
 
+    # 近道の表の形（`domain/shortcut_shape.py`）。区間の行ごとの順位（同じ2点を結ぶ並行の区間は、1本のほかは-1）と、順位ごとの、それより
+    # 上で近道がつながる一番低い順位（無ければ-1）。
+    shortcut_order: NDArray[np.int32]
+    shortcut_parent: NDArray[np.int32]
+    # 順位の低いほうの区間から高いほうへ進む近道の行き先と、高いほうから低いほうへ進む近道の出どころ。どちらも低いほうの順位の範囲
+    # `[start[i], start[i + 1])`に、高いほうの順位の昇順で並ぶ。
+    shortcut_up_start: NDArray[np.int64]
+    shortcut_up_to: NDArray[np.int32]
+    shortcut_down_start: NDArray[np.int64]
+    shortcut_down_from: NDArray[np.int32]
+
     def __post_init__(self) -> None:
         """行数と列数が揃い、区間の長さが0より大きいことを、組み立てた場所で確かめる。
 
@@ -218,7 +229,7 @@ class RoadNetwork:
             if len(first) and int(np.max(first + number)) > len(getattr(self, points)):
                 wrong[start] = len(getattr(self, points))
         for name, same_as in (("profile_position", "profile_elevation_m"), ("shape_lat_e7", "shape_lon_e7"),
-                              ("span_grade", "span_length_m"), ("regulation_kind", "regulation_slot_count"),
+                              ("span_grade", "span_length_m"), ("shortcut_order", "edge_way_id"), ("regulation_kind", "regulation_slot_count"),
                               *((name, "regulation_turn_index") for name in (
                                   "regulation_turn_entry_key", "regulation_turn_entry_forward", "regulation_turn_exit_key"))):
             if len(getattr(self, name)) != len(getattr(self, same_as)):
@@ -569,17 +580,22 @@ def _points_along(start: np.ndarray, count: np.ndarray, forward: np.ndarray, row
     return np.where(np.repeat(forward[rows], counts), along, np.repeat(2 * first + counts - 1, counts) - along)
 
 
+def outline_along(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """全体の行`rows`の区間を順に走る道の、形の点の緯度・経度と、区間ごとの点の数。"""
+    points = _points_along(network.edge_shape_start, network.edge_shape_points, network.edge_forward, rows)
+    return to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
+
+
 def shape_along(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """全体の行`rows`の区間を順に走る道の、形の点と断面の点を並べた緯度・経度・標高（m）。
 
     点の間は直線で結ぶ。標高の無い所は前後の標高を結び、どこにも無ければNaN。"""
-    points = _points_along(network.edge_shape_start, network.edge_shape_points, network.edge_forward, rows)
-    latitudes, longitudes = to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points])
+    latitudes, longitudes, counts = outline_along(network, rows)
     profile = _points_along(network.edge_profile_start, network.edge_profile_points, network.edge_forward, rows)
     elevations_m = network.profile_elevation_m[profile]
     known = ~np.isnan(elevations_m)
     # 何番目の区間の、どこまで進んだか（区間の番号＋区間の長さに対する割合）で、形の点と断面の点を並べる。
-    order, counts = np.arange(len(rows)), network.edge_shape_points[rows]
+    order = np.arange(len(rows))
     along_km = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(latitudes[:-1], longitudes[:-1], latitudes[1:], longitudes[1:]))])
     last = np.cumsum(counts) - 1
     start_km, end_km = np.repeat(along_km[last - counts + 1], counts), np.repeat(along_km[last], counts)
@@ -663,7 +679,7 @@ def key_rows(network: RoadNetwork, keys: np.ndarray) -> tuple[np.ndarray, np.nda
     """鍵（`edge_key`）ごとの区間の行を、（鍵の位置, 行）の組で並べたもの。"""
     keys = np.asarray(keys, dtype=np.int64)
     start, end = key_row_ranges(network, keys, keys + 1)
-    return np.repeat(np.arange(len(keys)), end - start), range_positions(start, end - start)
+    return range_members(start, end - start)
 
 
 def key_row_ranges(network: RoadNetwork, low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
