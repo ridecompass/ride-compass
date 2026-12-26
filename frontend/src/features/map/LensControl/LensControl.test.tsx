@@ -5,7 +5,6 @@
  * - 選択肢・凡例の中身を費用の軸の一覧から組むこと → `features/map/view/lens.test.ts`
  * - 浮かせた一覧の位置取り・外を押すと閉じること → Radix Popover
  * - 選んでいない間のピルの名前（ルートの前と後） → `app/page.test.tsx`
- * - 行の（i）で説明を開くこと → `features/map/LegendCheckboxList/LegendCheckboxList.test.tsx`
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -89,5 +88,16 @@ describe("LensControl", () => {
     }
     await userEvent.click(clear);
     expect(onLensChange).toHaveBeenCalledWith(UNSELECTED_LENS_ID);
+  });
+
+  it("(i) で軸の説明を行の下に開く", async () => {
+    renderLens();
+    await open();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: translate("map.legend.descriptionToggle", { label: "idleの軸", open: "false" }),
+      }),
+    );
+    expect(screen.getByText("idleの説明")).toBeInTheDocument();
   });
 });

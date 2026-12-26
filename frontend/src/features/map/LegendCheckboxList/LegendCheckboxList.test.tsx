@@ -9,7 +9,7 @@ import { translate } from "@/i18n/config";
 
 const LEGEND = [
   roadClass("a", { label: "舗装", color: "#111111", description: "アスファルトの道" }),
-  { key: "b", label: "大きい点", color: "#222222", filter: [] },
+  { key: "b", label: "砂利", color: "#222222", filter: [] },
 ];
 
 function renderList() {
@@ -31,7 +31,7 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
     const onToggle = renderList();
     expect(
       screen.queryByRole("button", {
-        name: translate("map.legend.descriptionToggle", { label: "大きい点", open: "false" }),
+        name: translate("map.legend.descriptionToggle", { label: "砂利", open: "false" }),
       }),
     ).toBeNull();
     expect(screen.queryByText("アスファルトの道")).toBeNull();
