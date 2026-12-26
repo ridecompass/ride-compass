@@ -487,7 +487,6 @@ Docker の既定（`json-file`）のログはコンテナに付き、デプロ�
 - **読み方**: 開発機から SSH で、`sudo journalctl CONTAINER_NAME=<コンテナの名前> --since "<日時>"`（配信のコンテナは
   `ridecompass-backend`。`docker run --rm` のバッチは名前を付けなければ Docker が付けた名前になるので、`IMAGE_NAME=ridecompass-backend:latest`
   で絞って日時で見分ける）。動いているコンテナの分は `docker logs` でも読める。
-- **管理画面の「開発者」タブ**の直近のログはプロセスのメモリの中だけにあり、再起動で消える。後から調べる記録には journal を読む。
 - **応答の速さの1行**: 配信のコンテナは、外部I/Oとキャッシュの記録（`backend/app/infrastructure/debug_log.py: log_external_call`。地図のタイルの
   `region:<道の区間の線のレイヤー>-tile`・`region:<点のレイヤー>-tile`・`region:landcover-tile`・レンズの`region:lens`等）を時計の10分ちょうどで区切り、その間に記録の
   あった種類ごとに1行を INFO で出す（コンテナを止めるときも、その時点までの分を出す）。書式は

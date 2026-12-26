@@ -1125,7 +1125,6 @@
       "tuningSave": "較正値の保存",
       "routeProfilesList": "プリセットの取得",
       "routeProfilesSave": "プリセットの保存",
-      "logs": "ログの取得",
       "debugStats": "システム状況",
       "healthFailure": "バックエンドへの疎通確認に失敗しました"
     },
@@ -1214,21 +1213,6 @@
       "noAttention": "注意はなし",
       "flagged": "注意が要る",
       "ok": "問題なし"
-    },
-    "logs": {
-      "title": "バックエンドの直近ログ",
-      "hint": "debug_modeがOFFでもWARNING以上は記録される。DEBUGの詳細は、backend側でdebug_modeを有効にすると出る（`POST /api/admin/debug/mode`。上の「{debugLog}」とは別）。",
-      "minLevel": "最小レベル",
-      "allLevels": "すべてのレベル",
-      "levelOrAbove": "{level}以上",
-      "contains": "絞り込み（部分一致、例: jma-tile）",
-      "limit": "件数",
-      "fetch": "取得",
-      "fetching": "取得中…",
-      "failed": "取得失敗: {message}",
-      "empty": "該当するログはありません。",
-      "copy": "ログ全体をコピー",
-      "copied": "ログ全体をコピーしました"
     },
     "systemStatus": {
       "title": "システム状況",
