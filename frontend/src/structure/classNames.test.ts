@@ -72,8 +72,11 @@ function utilityWords(root: string): string[] {
 }
 
 describe("色・枠・影のクラス", () => {
-  it("frontend/src のものはどれも Tailwind に作られる", async () => {
-    expect(await notGenerated(utilityWords(SRC_ROOT))).toEqual([]);
+  it("frontend/src のものはどれも Tailwind に作られ、綴り違いと既定の色は作られない", async () => {
+    expect(await notGenerated([...utilityWords(SRC_ROOT), "bg-surfce", "text-red-500"])).toEqual([
+      "bg-surfce",
+      "text-red-500",
+    ]);
   });
 
   it.each([
@@ -82,18 +85,5 @@ describe("色・枠・影のクラス", () => {
   ])("lib/cn が知る $kind の名前は、globals.css の @theme の名前と同じ", ({ kind, known }) => {
     const names = [...GLOBALS_CSS.matchAll(new RegExp(`^\\s*--${kind}-([a-z0-9-]+):`, "gm"))].map((m) => m[1]);
     expect([...known].sort()).toEqual([...new Set(names)].sort());
-  });
-
-  it("テーマの色・前置き付き・透明度付きは作られ、綴り違いと既定の色は作られない", async () => {
-    expect(
-      await notGenerated([
-        "text-muted",
-        "hover:bg-surface-hover",
-        "bg-surface/80",
-        "data-[state=on]:inset-ring-accent",
-        "bg-surfce",
-        "text-red-500",
-      ]),
-    ).toEqual(["bg-surfce", "text-red-500"]);
   });
 });

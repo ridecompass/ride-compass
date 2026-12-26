@@ -13,7 +13,7 @@ from numba import njit
 from numba.extending import register_jitable
 
 from app.domain.geo import turn_deg
-from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_positions
+from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_members
 from app.domain.stop_events import (
     MOVEMENTS,
     REFERENCE_PASSAGES,
@@ -100,8 +100,7 @@ class TurnExpandedStructure:
         sources, targets = np.asarray(sources, dtype=np.int64), np.asarray(targets, dtype=np.int64)
         start = np.asarray(self.indptr, dtype=np.int64)[sources]
         count = np.asarray(self.indptr, dtype=np.int64)[sources + 1] - start
-        positions = range_positions(start, count)
-        owner = np.repeat(np.arange(len(sources)), count)
+        owner, positions = range_members(start, count)
         match = self.target_state[positions] == targets[owner]
         found = np.full(len(sources), -1, dtype=np.int64)
         matched, first = np.unique(owner[match], return_index=True)

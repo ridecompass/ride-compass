@@ -397,7 +397,7 @@ class RoadGraphRepository:
             for name in raw:
                 raw[name].extend(getattr(row, f"c_{name}") or [])
 
-        # 断面から求める材料（`MaterialSpec.source`が`profile`）は値式を持たず、列は値を持たない（NaN）。
+        # 断面から求める材料（`domain/material_catalog.py: ProfileMaterial`）は値式を持たず、列は値を持たない（NaN）。
         numeric_values = np.full((n, len(numeric_ids)), np.nan, dtype=EDGE_VALUE_DTYPE)
         for i, material_id in enumerate(numeric_ids):
             if material_id in raw:
@@ -406,7 +406,7 @@ class RoadGraphRepository:
         return EdgeMaterialArrays(
             numeric_ids=numeric_ids, numeric_values=numeric_values,
             categorical_ids=categorical_ids,
-            # 値式を持たない分類の材料（出どころが`regulation`）は、宣言の語彙の値なしの列で返す（配列を作るときに埋める）。
+            # 値式を持たない分類の材料（`domain/material_catalog.py: RegulationMaterial`）は、宣言の語彙の値なしの列で返す（配列を作るときに埋める）。
             categorical_columns=tuple(
                 CategoricalColumn.encode(raw[material_id]) if material_id in raw
                 else CategoricalColumn(np.zeros(n, dtype=np.int16), (None, *MATERIAL_CATALOG[material_id].value_labels))

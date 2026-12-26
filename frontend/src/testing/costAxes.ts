@@ -27,10 +27,6 @@ export function costAxisEntry(axisId: string, overrides: Partial<CostAxisEntry> 
   };
 }
 
-/** 道の向きの値をそのまま塗る式の木（向きの選び方は backend の木が持ち、ここでは見ない）。 */
-export const ALONG_FORMULA: CostAxisEntry["map_lens"]["formula"] = {
-  value: { op: "feature", name: "lens_along" },
-};
 /** 走行方位で、道の向きの値を読むか逆向きの値を読むかを選ぶ木（走行方位で値が変わるレンズ）。 */
 export const BEARING_FORMULA: CostAxisEntry["map_lens"]["formula"] = {
   value: {
@@ -40,9 +36,9 @@ export const BEARING_FORMULA: CostAxisEntry["map_lens"]["formula"] = {
     otherwise: { op: "feature", name: "lens_against" },
   },
 };
-/** 出発時刻と巡航速度を材料の要求へ載せるレンズの塗る決まり（雛形の既定）。 */
+/** 出発時刻と巡航速度を材料の要求へ載せ、道の向きの値をそのまま塗るレンズの塗る決まり（雛形の既定）。 */
 const ALL_CONDITIONS_LENS: CostAxisEntry["map_lens"] = {
-  formula: ALONG_FORMULA,
+  formula: { value: { op: "feature", name: "lens_along" } },
   material_conditions: ["at", "speed_kmh"],
 };
 

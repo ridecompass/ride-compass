@@ -277,9 +277,10 @@ def origin_states(statics: SearchGraphStatics, node_index: int) -> np.ndarray:
 
 
 
-def destination_states(structure: TurnExpandedStructure, node_index: int) -> np.ndarray:
+def destination_states(statics: SearchGraphStatics, node_index: int) -> np.ndarray:
     """`node_index`へ入る有向Edge（＝逆向きの辺基準木の始点となる状態）。"""
-    return np.flatnonzero(structure.edge_to == node_index)
+    begin, edges = statics.csr.arriving
+    return edges[begin[node_index]:begin[node_index + 1]].astype(np.int64)
 
 
 _NO_TURNS = np.zeros(0, dtype=np.int64)

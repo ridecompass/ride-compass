@@ -18,7 +18,7 @@ from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.hard_filters import HARD_FILTER_FACT_KEYS, hard_filtered
 from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, road_avoidance_masks
 from app.domain.road_classes import RoadClassDefinitions, class_columns, fact_keys, layer_columns
-from app.domain.search_graph import range_positions
+from app.domain.search_graph import range_members, range_positions
 from app.domain.road_network import RoadNetwork, positions_in
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import as_jst
@@ -130,8 +130,7 @@ def turn_rows(network: RoadNetwork, network_rows: np.ndarray) -> tuple[np.ndarra
     entry, exit_, regulation = network.turn_hit_rows
     rows = np.asarray(network_rows, dtype=np.int64)
     start, end = np.searchsorted(entry, rows, side="left"), np.searchsorted(entry, rows, side="right")
-    hits = range_positions(start, end - start)
-    entry_at = np.repeat(np.arange(len(rows)), end - start)
+    entry_at, hits = range_members(start, end - start)
     exit_at = positions_in(rows, exit_[hits])
     sliced = exit_at >= 0
     return entry_at[sliced], exit_at[sliced], regulation[hits[sliced]]

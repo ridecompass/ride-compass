@@ -74,11 +74,11 @@ describe("RoadInspectorPopup", () => {
     renderPopup();
     await screen.findByText("0.09km");
 
-    const summary = screen.getByText(translate("map.roadInspector.osmTags"));
-    expect(screen.getByText("residential")).not.toBeVisible();
-    await user.click(summary);
+    expect(screen.queryByText("residential")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: translate("map.roadInspector.osmTags") }));
 
-    const rows = Array.from(summary.closest("details")!.querySelectorAll("dl > div")).map((row) =>
+    const body = screen.getByRole("region", { name: translate("map.roadInspector.osmTags") });
+    const rows = Array.from(body.querySelectorAll("dl > div")).map((row) =>
       Array.from(row.children).map((cell) => cell.textContent),
     );
     expect(rows).toEqual([

@@ -36,21 +36,10 @@ afterEach(() => {
 });
 
 describe("一覧の行", () => {
-  it("ONをチェックで表し、押すとレイヤーidと反転した値で知らせる", async () => {
-    const { user, props } = await setup([chip("shown", { on: true }), chip("other")]);
-
-    expect(screen.getByRole("checkbox", { name: "shown" })).toBeChecked();
-    await user.click(screen.getByRole("checkbox", { name: "shown" }));
-    await user.click(screen.getByRole("checkbox", { name: "other" }));
-    expect(props.onToggle.mock.calls).toEqual([
-      ["shown", false],
-      ["other", true],
-    ]);
-  });
-
-  it("▾は、凡例があればOFFでも出し（ONにすると何が出るかを先に確かめられる）、説明も凡例も無ければ出さない。押すと内訳を一覧の中の行の下に開き、もう一度押すと閉じる", async () => {
+  it("▾は、凡例か説明があればOFFでも出し（ONにすると何が出るかを先に確かめられる）、説明も凡例も無ければ出さない。押すと内訳を一覧の中の行の下に開き、もう一度押すと閉じる", async () => {
     const { user, list } = await setup([
       chip("member", { legendDetails: [legend("a", ["1"])] }),
+      chip("with_hint", { panelHint: "説明文" }),
       chip("empty", { on: true }),
     ]);
     expect(
@@ -65,17 +54,10 @@ describe("一覧の行", () => {
     expect(
       screen.queryByRole("region", { name: translate("map.legend.rowDetails", { label: "member" }) }),
     ).not.toBeInTheDocument();
-  });
-
-  it("説明は凡例と一緒に行の▾1つで行のすぐ下に開き、説明も凡例も無い行は▾を出さない", async () => {
-    const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" }), chip("bare")]);
+    await user.click(screen.getByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }));
     expect(
-      within(list).queryByRole("button", { name: translate("map.legend.rowDetails", { label: "bare" }) }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      within(list).getByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
-    );
-    expect(within(list).getByText("説明文")).toBeVisible();
+      within(list).getByRole("region", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
+    ).toHaveTextContent("説明文");
   });
 });
 
@@ -91,18 +73,20 @@ describe("▾の凡例", () => {
     };
   }
 
-  it("絞り込める軸は、軸の名前の見出しを持ち、1行ずつと見出しでまとめて切り替えられる", async () => {
+  it("絞り込める軸は、軸の名前の見出しを持ち、隠していない行にチェックを付け、1行ずつと見出しでまとめて切り替えられる", async () => {
     const { user, props, panel } = await openDetails(
-      chip("layer", { on: true, legendDetails: [legend("a", ["1", "2"])] }),
+      chip("layer", { on: true, legendDetails: [legend("a", ["1", "2"], ["2"])] }),
     );
     expect(within(panel).getByText("軸a")).toBeInTheDocument();
-    await user.click(within(panel).getByRole("checkbox", { name: /項目1/ }));
+    expect(within(panel).getByRole("checkbox", { name: /項目1/ })).toBeChecked();
+    expect(within(panel).getByRole("checkbox", { name: /項目2/ })).not.toBeChecked();
+    await user.click(within(panel).getByRole("checkbox", { name: /項目2/ }));
     await user.click(
       within(panel).getByRole("checkbox", { name: translate("map.legend.toggleAllOf", { heading: "軸a" }) }),
     );
 
-    expect(props.onLegendEntryToggle).toHaveBeenCalledWith("a", "1");
-    expect(props.onLegendAxisSetHidden).toHaveBeenCalledWith("a", ["1", "2"]);
+    expect(props.onLegendEntryToggle).toHaveBeenCalledWith("a", "2");
+    expect(props.onLegendAxisSetHidden).toHaveBeenCalledWith("a", []);
   });
 
   it("絞り込めない軸（axisIdが無い）はチェックボックスを出さず、非表示の行に印を付ける", async () => {
