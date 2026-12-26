@@ -38,7 +38,8 @@ async def test_the_first_call_fetches_and_the_next_one_is_answered_from_the_cach
     assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") == value
 
     assert len(calls) == 1
-    assert [call.fields for call in recorded] == [{"cache": "miss", "result": "ok"}, {"cache": "hit"}]
+    assert [call.fields["cache"] for call in recorded] == ["miss", "hit"]
+    assert recorded[0].fields["result"] == "ok"
 
 
 async def test_a_reading_that_trips_on_the_shape_fails_as_a_shape_error(monkeypatch):

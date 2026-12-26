@@ -13,11 +13,13 @@ DBを触る呼び出しはすべてスタブへ差し替え、実接続を残さ
 import gc
 import inspect
 import logging
-import threading
 import time
 from unittest.mock import create_autospec
 
 import pytest
+from apscheduler.events import EVENT_JOB_SUBMITTED
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 from fastapi.testclient import TestClient
 
 from app import main as main_module
@@ -37,16 +39,14 @@ async def _noop(*args, **kwargs) -> None:
 
 
 @pytest.fixture(autouse=True)
-def startup_jobs_ran(monkeypatch) -> dict[str, threading.Event]:
+def _harmless_startup(monkeypatch):
     """**起動時ジョブはすべて無害化する**: いずれも起動直後に即時実行される登録のため、
     TestClientのcontext manager内でイベントループが回っている間に実際に発火しうる。
-    本物は外部への実HTTP問い合わせや**実ディスクの削除**を行う。返すのは、ジョブの名前ごとの走った印。
+    本物は外部への実HTTP問い合わせや**実ディスクの削除**を行う。
     """
     monkeypatch.setattr(main_module, "refresh_definitions", create_autospec(refresh_definitions, side_effect=_noop))
-    ran = {name: threading.Event() for name in _STARTUP_JOBS}
     for name, job in _STARTUP_JOBS.items():
-        monkeypatch.setattr(main_module, name, create_autospec(job, side_effect=lambda event=ran[name]: event.set()))
-    return ran
+        monkeypatch.setattr(main_module, name, create_autospec(job, side_effect=_noop))
 
 
 def test_lifespan_fails_fast_when_the_definitions_cannot_be_loaded(monkeypatch):
@@ -79,16 +79,32 @@ def test_objects_loaded_at_startup_are_left_out_of_gc_collections(monkeypatch):
     assert any(obj is definitions for obj in gc.get_objects())
 
 
-def test_every_startup_job_also_runs_immediately_at_startup(startup_jobs_ran):
-    """起動直後に1回も走らない定期ジョブを作らない。
+def test_every_interval_job_also_runs_immediately_at_startup(monkeypatch):
+    """起動直後に1回も走らないintervalジョブを作らない。
 
     走らないと、次の定期実行までキャッシュが空のままになり、その間のリクエストは502を返し続ける。
+    **ジョブを名指ししない**——登録された側から導くので、ジョブを1本足したときにも効く。
     """
-    assert startup_jobs_ran, "起動時ジョブが1本も見つからない"
+    submitted: set[str] = set()
+    schedulers: list[AsyncIOScheduler] = []
+
+    def _scheduler() -> AsyncIOScheduler:
+        scheduler = AsyncIOScheduler()
+        scheduler.add_listener(lambda event: submitted.add(event.job_id), EVENT_JOB_SUBMITTED)
+        schedulers.append(scheduler)
+        return scheduler
+
+    monkeypatch.setattr(main_module, "AsyncIOScheduler", _scheduler)
 
     with TestClient(app):
-        for name, ran in startup_jobs_ran.items():
-            assert ran.wait(5), f"{name}が起動直後に走らなかった"
+        [scheduler] = schedulers
+        interval_jobs = {job.id for job in scheduler.get_jobs() if isinstance(job.trigger, IntervalTrigger)}
+        assert interval_jobs, "intervalジョブが1本も登録されていない"
+        deadline = time.monotonic() + 5
+        while not interval_jobs <= submitted and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    assert interval_jobs <= submitted, f"起動直後に走らなかった: {sorted(interval_jobs - submitted)}"
 
 
 def test_a_failing_scheduled_job_is_logged_under_the_project_prefix(caplog, monkeypatch):
