@@ -19,6 +19,8 @@ from app.domain.stop_events import (
     STOP_EVENT_KIND_OF,
     STOP_EVENT_KINDS,
     EventGroup,
+    EventName,
+    StopCountKind,
     event_seconds_parameter_id,
     event_share_parameter_id,
 )
@@ -148,10 +150,10 @@ STOP_POI_KINDS: frozenset[str] = frozenset(get_args(_StopPoiKind))
 #   まとめる（自転車にとってはどちらも同じ「線路を渡る点」）
 # - 車止め（`barrier`）と減速構造（`traffic_calming`）は`barrier`へまとめる（どちらも
 #   「構造物のせいで止まる・大きく減速する」点で、重みを分ける根拠がまだ無い）
-POI_COUNT_KINDS: dict[str, str] = {kind.name: kind.label for kind in STOP_EVENT_KINDS if kind.group == "stop"}
+POI_COUNT_KINDS: dict[EventName, str] = {kind.name: kind.label for kind in STOP_EVENT_KINDS if kind.group == "stop"}
 
 
-def _count_kind(kind: _StopPoiKind) -> str:
+def _count_kind(kind: _StopPoiKind) -> StopCountKind:
     # 種別を足して畳み先を書き漏らすと、mypy が戻り値の無い道として落とす。
     match kind:
         case "traffic_signals":
@@ -169,7 +171,7 @@ def _count_kind(kind: _StopPoiKind) -> str:
 #: 取込時の種別 → 数える種別（`POI_COUNT_KINDS`のキー）。畳み方は上の説明のとおり。
 #: 数える側・地図へ出す側とも、この表と信号の読み替えは`count_kind_sql`・`stop_kind_sql`
 #: からだけ読む。
-COUNT_KIND_OF: dict[_StopPoiKind, str] = {kind: _count_kind(kind) for kind in get_args(_StopPoiKind)}
+COUNT_KIND_OF: dict[_StopPoiKind, StopCountKind] = {kind: _count_kind(kind) for kind in get_args(_StopPoiKind)}
 
 def stop_parameter_subjects() -> dict[str, tuple[str, ...]]:
     """停止要因の較正値（割合・待ち）のid → 数える種別の名前。管理画面が較正値の名前へ添える。"""
@@ -200,7 +202,7 @@ class StopEvent:
 NO_EVENT = StopEvent(share=0.0, wait_seconds=0.0, kickoffs=0.0)
 
 
-def stop_event(group: EventGroup, name: str, tuning: Tuning) -> StopEvent:
+def stop_event(group: EventGroup, name: EventName, tuning: Tuning) -> StopEvent:
     """止まる出来事（種類は`domain/stop_events.py: STOP_EVENT_KINDS`）を、較正値`tuning`から組む（走ってみて決める値のため、
     管理画面から変えられる）。減速だけの出来事は巡航速度の`stop.slowed_speed_ratio`倍から戻すので、漕ぎ出しは止まってからの
     （1 − 割合²）倍。"""
@@ -240,7 +242,7 @@ def place_count_sql(inside_ends: str) -> str:
     return f"CASE {inside_ends} WHEN 0 THEN 1.0 WHEN 1 THEN {PLACE_SHARE_PER_END} ELSE 0 END"
 
 
-def stop_kind_bit(kind: str) -> int:
+def stop_kind_bit(kind: EventName) -> int:
     """数える種別`kind`（`POI_COUNT_KINDS`のキー）の、頂点が中にある場所の種別の組（`domain/road_network.py: RoadNetwork.node_stop_kinds`）の
     ビット。"""
     return 1 << list(POI_COUNT_KINDS).index(kind)
@@ -251,7 +253,7 @@ def stop_kind_bit_sql(kind: str) -> str:
     return f"CASE {kind} {' '.join(f"WHEN '{k}' THEN {stop_kind_bit(k)}" for k in POI_COUNT_KINDS)} END"
 
 
-def places_passed(halves_by_kind: Mapping[str, np.ndarray], start_kinds: int) -> dict[str, np.ndarray]:
+def places_passed(halves_by_kind: Mapping[EventName, np.ndarray], start_kinds: int) -> dict[EventName, np.ndarray]:
     """経路の順の区間ごとの、数える種別 → 区間が端に持つ場所の半分（`PLACE_SHARE_PER_END`）の数（値の無い区間はNaN）から、
     種別 → 区間ごとに通る場所の数。値の無い区間は0か所。
 

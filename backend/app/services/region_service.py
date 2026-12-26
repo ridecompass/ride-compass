@@ -10,7 +10,6 @@ import shapely
 
 from app.domain.drawn_roads import undrawn_edges
 from app.domain.road_inspection import RoadInspection, feature_rows, feature_section
-from app.domain.map_display import FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
     ROADS_AT_LIMIT,
@@ -181,8 +180,14 @@ class RegionService:
 
     async def get_road_tile(self, layer: RoadTileLayer, z: int, x: int, y: int, frame: str | None,
                             time_frames: TimeFrameService) -> bytes:
-        """道の線のタイル1つ。焼く口は層ごとに`_ROAD_TILE_READS`が決める。"""
-        return await _ROAD_TILE_READS[layer.tile](self, layer, z, x, y, frame, time_frames)
+        """道の線のタイル1つ。焼く口は層の名前で選ぶ（層を足して口を書き漏らすと、mypy が戻り値の無い道として落とす）。"""
+        match layer.tile.name:
+            case "road_surface":
+                return await self.get_road_surface_tile(layer, z, x, y, frame, time_frames)
+            case "regulation_reference":
+                return await self.get_regulation_reference_tile(layer, z, x, y)
+            case "footpath":
+                return await self.get_footpath_tile(layer, z, x, y)
 
     async def get_point_tile(self, layer: PointTileLayer, z: int, x: int, y: int) -> bytes:
         """点のレイヤー（`infrastructure/point_tile_layers.py`）のタイル。レイヤーの SQL 1本で焼く。"""
@@ -255,17 +260,6 @@ class RegionService:
             if area is None:
                 logger.warning("道路の取込が成功した記録が無く、対象範囲が決まらない")
             return area
-
-
-#: 道の線のタイルの系統→焼く口。
-_ROAD_TILE_READS: dict[RoadTileSource, Callable[[RegionService, RoadTileLayer, int, int, int, str | None, TimeFrameService],
-                                                Awaitable[bytes]]] = {
-    ROAD_SURFACE_TILE: lambda service, layer, z, x, y, frame, time_frames: service.get_road_surface_tile(layer, z, x, y, frame,
-                                                                                                         time_frames),
-    REGULATION_REFERENCE_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(
-        layer, z, x, y),
-    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y),
-}
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,

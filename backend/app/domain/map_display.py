@@ -9,7 +9,7 @@ from typing import Literal, NamedTuple, get_args
 from app.domain.landcover import LANDCOVER_TILE_MIN_ZOOM
 from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
-from app.domain.registry import DisplayAxisSpec, TileKind
+from app.domain.registry import DisplayAxisSpec, RoadTileKind, TileKind
 from app.domain.region import FOOTPATH_TILE_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
@@ -17,17 +17,24 @@ from app.domain.weather_elements import (
 )
 
 
+#: 地図に重ねる情報の一覧の群の名前。
+OverlayGroupKey = Literal["road", "environment", "spot"]
+
+
 class OverlayGroup(NamedTuple):
-    key: str
+    key: OverlayGroupKey
     label: str
     #: 地図に重ねる情報の一覧に、並びの先頭から最初に並べる項目の数。残りは利用者がこの群で選んで足す。
     initial_items: int
 
 
+#: レイヤーの種別の名前。
+LayerCategoryKey = Literal["roadCondition", "weather", "terrain", "disaster", "amenity", "trafficSafety"]
+
+
 class LayerCategory(NamedTuple):
-    key: str
-    #: 属するグループの`key`。
-    group: str
+    key: LayerCategoryKey
+    group: OverlayGroupKey
 
 
 #: 道路のまとまり。
@@ -64,8 +71,13 @@ LEGEND_SHARED_ROWS: dict[str, _LegendSharedRow] = {
     ),
 }
 
+#: レイヤーの絵の出所の名前。タイルで配る一次属性の系統（`TileKind`）は、その名前を情報源の名前にそのまま使う。
+#: `lens`は費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
+MapLayerDataSourceKey = TileKind | Literal["lens", "gsiRelief", "landcoverRaster", "ownFetch", "msmGrid"]
+
+
 class MapLayerDataSource(NamedTuple):
-    key: str
+    key: MapLayerDataSourceKey
     #: このズーム未満では配信されない（ONにしても地図には何も出ない）。無いものはNone。
     min_zoom: int | None = None
 
@@ -74,7 +86,7 @@ class RoadTileSource(NamedTuple):
     """道の線のタイル（`/api/region/road-tiles/{layer}`）1つの絵の出所。名前が配信のパスとタイルのキャッシュの系統を兼ね、
     配信の宣言（`infrastructure/road_tile_layers.py: ROAD_TILE_LAYERS`）は名前と最小ズームをここから読む。"""
 
-    name: TileKind
+    name: RoadTileKind
     #: 配る一番引いたズーム。
     min_zoom: int
 
@@ -90,21 +102,17 @@ REGULATION_REFERENCE_TILE = RoadTileSource("regulation_reference", ROAD_TILE_MIN
 #: 歩行者用の道の層の絵の出所。
 FOOTPATH_TILE = RoadTileSource("footpath", FOOTPATH_TILE_MIN_ZOOM)
 
-#: タイルで配る一次属性の系統（`domain/registry.py: TileKind`の名前）。道の線の層の情報源は`ROAD_SURFACE_TILE`。
-#: 情報源の名前にそのまま使う。
-_TILE_KINDS: tuple[str, ...] = tuple(
+#: タイルで配る一次属性の系統。道の線の層の情報源は`ROAD_SURFACE_TILE`。
+_TILE_KINDS: tuple[TileKind, ...] = tuple(
     dict.fromkeys(attr.tile_kind for attr in PRIMARY_ATTRIBUTES if attr.tile_kind is not None)
 )
-
-#: 費用の軸のレンズのレイヤーの絵の出所（`/api/region/lens-tiles`。路面タイルと同じ道の形に道ごとの材料を載せたタイル）。
-_LENS_DATA_SOURCE = "lens"
 
 #: レイヤーの絵がどこから来るか。取得状態（読み込み中・空・失敗）の判定はここから導く。
 #: 最小ズームは配信の性質なので情報源の側で持つ——レイヤーごとに書くと、同じタイルを
 #: 読むレイヤーの1つだけ書き忘れても型が通り、その行だけ案内が出ない。
 MAP_LAYER_DATA_SOURCES: tuple[MapLayerDataSource, ...] = (
     ROAD_SURFACE_TILE.data_source,
-    MapLayerDataSource(_LENS_DATA_SOURCE, ROAD_TILE_MIN_ZOOM),
+    MapLayerDataSource("lens", ROAD_TILE_MIN_ZOOM),
     REGULATION_REFERENCE_TILE.data_source,
     FOOTPATH_TILE.data_source,
     *(MapLayerDataSource(kind, ROAD_TILE_MIN_ZOOM) for kind in _TILE_KINDS),
@@ -171,30 +179,29 @@ SegmentSeries = Literal["landcoverClass"]
 
 
 class MapLayerSpec(NamedTuple):
-    #: 絵の出所（`MAP_LAYER_DATA_SOURCES`の`key`）。
-    data_source: str
-    #: 種別（`MAP_LAYER_CATEGORIES`の`key`）。どのグループにも属さないものはNone。
-    category: str | None
+    data_source: MapLayerDataSourceKey
+    #: どのグループにも属さないものはNone。
+    category: LayerCategoryKey | None
+    #: 何が分かるかの短い説明（1文。句点は付けない）。一覧の行のtitleと、ⓘの文の頭になる。地図に載るものは必ず持つ。
+    #: 費用の軸のレンズの説明は費用の軸の定義から作るので、レンズの層は空にする。
+    description: LayerText
+    #: 利用者がまだ入り切りしていないときに出すか。層の一覧に出る層は必ず書く（`AXIS_LAYER_SPECS`の`road`も）。
+    #: 出るかを選んだレンズで決めるレンズの層はNone。
+    initially_shown: bool | None
     data_nature: MapLayerDataNature = "raw"
     #: 名前。一次属性を描くレイヤーは書かない——属性の名前をそのまま使う（`map_layer_label`）。
     label: str | None = None
-    #: 何が分かるかの短い説明（1文。句点は付けない）。一覧の行のtitleと、ⓘの文の頭になる。地図に載るものは必ず持つ。
-    #: 費用の軸のレンズの説明は費用の軸の定義から作る。
-    description: LayerText = ()
     #: ⓘで短い説明に続ける補足。1文ずつ「・」で始まる行にし（画面が箇条書きにする）、短い説明を繰り返さない。
     panel_hint: LayerText = ()
     #: 描き始める縮尺。情報源がタイルを配る縮尺より寄ってから描く層だけが持つ。
     draw_min_zoom: int | None = None
     #: ルートの区間がこの層のidを鍵に区分の並びを持つなら、その値の語彙。道の線の層の並びは区分の配りが持つので、ここには書かない。
     segment_series: SegmentSeries | None = None
-    #: 利用者がまだ入り切りしていないときに出すか。層の一覧に出る層は必ず書く（`AXIS_LAYER_SPECS`の`road`も）。
-    #: 出るかを選んだレンズで決めるレンズの層は持たない。
-    initially_shown: bool | None = None
 
 
 def _tile_layer(
     attr_id: str,
-    category: str,
+    category: LayerCategoryKey,
     *,
     description: LayerText,
     panel_hint: LayerText = (),
@@ -365,8 +372,9 @@ def segment_series_layer(series: SegmentSeries) -> str:
 #: 1kmあたりの代償の秒の色を塗る（値は時刻の風で変わりうる）。`road`は道の線の層で、種別は層ごとに画面の設定の`road_classes`が配る。
 AXIS_LAYER_SPECS: dict[str, MapLayerSpec] = {
     # レンズのタイルは、押した所の道と同じ縮尺から配る。
-    "dedicated": MapLayerSpec(_LENS_DATA_SOURCE, None, data_nature="dynamic", draw_min_zoom=ROAD_TILE_MIN_ZOOM),
-    "road": MapLayerSpec(ROAD_SURFACE_TILE.name, None, initially_shown=False),
+    "dedicated": MapLayerSpec("lens", None, description=(), initially_shown=None, data_nature="dynamic",
+                              draw_min_zoom=ROAD_TILE_MIN_ZOOM),
+    "road": MapLayerSpec(ROAD_SURFACE_TILE.name, None, description=(), initially_shown=False),
 }
 
 

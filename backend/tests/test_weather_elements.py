@@ -37,34 +37,34 @@ def _declared(monkeypatch):
         monkeypatch.setitem(weather_elements.JMA_ELEMENTS, element_id, element)
 
 
-def _element(kind, jma_elements) -> WeatherElement:
-    return WeatherElement("group", "source", kind, tuple(jma_elements), "架空", FrameRule("nearest"))
+def _element(kind, origin) -> WeatherElement:
+    return WeatherElement("group", "source", kind, origin, "架空", FrameRule("nearest"))
 
 
 def test_an_element_not_drawn_from_tiles_has_no_tile_spec():
-    assert weather_element_tile(_element("outline", ())) is None
+    assert weather_element_tile(_element("outline", ("t_vector",))) is None
 
 
 @pytest.mark.usefixtures("_declared")
 def test_stages_sharing_one_zoom_range_give_the_first_stage_spec():
     """最大ズームは偶奇へ下げた後で比べる（10と11はどちらも10まで）。"""
-    element = _element("rasterTile", ["t_even10", "t_even11"])
+    element = _element("rasterTile", ("t_even10", "t_even11"))
     assert weather_element_tile(element) == DECLARED["t_even10"].tile
 
 
 @pytest.mark.usefixtures("_declared")
 @pytest.mark.parametrize(
-    ("kind", "jma_elements"),
+    ("kind", "origin"),
     [
-        ("rasterTile", ()),
-        ("rasterTile", ["t_even10", "t_even12"]),
-        ("vectorTile", ["t_vector", "t_even10"]),
+        ("rasterTile", "precipitation"),
+        ("rasterTile", ("t_even10", "t_even12")),
+        ("vectorTile", ("t_vector", "t_even10")),
     ],
     ids=["no_delivery", "max_zooms_differ", "vector_layers_differ"],
 )
-def test_a_tile_element_whose_stages_cannot_share_one_source_is_refused(kind, jma_elements):
+def test_a_tile_element_whose_stages_cannot_share_one_source_is_refused(kind, origin):
     with pytest.raises(ValueError):
-        weather_element_tile(_element(kind, jma_elements))
+        weather_element_tile(_element(kind, origin))
 
 
 def _frames(*validtimes: str) -> list[JmaFrame]:
