@@ -1,7 +1,6 @@
 /**
- * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方・選んだプリセットを返す。
- * 保存する値（地点以外）は開き直しても残る。倍率は、費用の軸の一覧が届いた後に、
- * 今の軸のものだけを送る。名前を付けて端末に保存していたコースの値は、読み込みのときに消す。
+ * 生成の条件（`useGenerationConditions.ts`）——周回か・距離の目標を決めるか・距離・候補数・つまみと倍率・道ごとの避け方・選んだ
+ * プリセットの既定と、変えた値が開き直しても残ること。
  *
  * ここで見ないもの:
  * - 地点（出発地以外）の置き方・動かし方・消し方と、検索・名前のある点で置いた地点の候補と、周回の間に覚えておく目的地 →
@@ -12,11 +11,11 @@
  * - 地図の小窓から置く場面 → `app/page.map.test.tsx`
  * - 条件を生成へ送る形 → `useRouteGeneration.test.ts`
  *
- * 差し替えたもの: 費用の軸の一覧の応答（網の層）。保存はテスト環境の`localStorage`を
- * 本物のまま使い、開き直しは同じ保存の上でフックを描き直して作る。
+ * 差し替えたもの: 費用の軸の一覧の応答（網の層。届かないままにし、保存した倍率をそのまま返させる）。保存はテスト環境の
+ * `localStorage`を本物のまま使い、開き直しは同じ保存の上でフックを描き直して作る。
  */
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { holdCostAxisCatalog } from "@/testing/backendServer";
 
@@ -24,94 +23,51 @@ import { useGenerationConditions } from "./useGenerationConditions";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 
 function renderConditions() {
-  const onOriginPlace = vi.fn();
-  const rendered = renderHook(() => useGenerationConditions({ onOriginPlace }));
-  return { ...rendered, onOriginPlace };
-}
-
-/** 同じ保存の上で開き直す。 */
-function reopen(rendered: { unmount: () => void }) {
-  rendered.unmount();
-  return renderConditions();
+  return renderHook(() => useGenerationConditions({ onOriginPlace: vi.fn() }));
 }
 
 beforeEach(() => {
   window.localStorage.clear();
-  // 既定は届かないまま（倍率を見るテストだけが届ける）。
   holdCostAxisCatalog();
 });
 
-describe("周回と距離の目標", () => {
-  it.each([
-    { label: "周回", initial: true, read: "loop", set: "switchShape" },
-    { label: "距離の目標", initial: false, read: "distanceTargeted", set: "setDistanceTargeted" },
-  ] as const)("$labelは既定で $initial で、変えたことは開き直しても残る", ({ initial, read, set }) => {
-    const first = renderConditions();
-    // 周回の間は距離の目標をいつも送るので、目的地へ向かう形で見る（周回の行は既定を見てから切り替える）。
-    if (read === "distanceTargeted") act(() => first.result.current.switchShape(false));
-    expect(first.result.current[read]).toBe(initial);
+it("周回は既定で入り、距離の目標は既定で外れ、変えた条件は欄ごとに開き直しても残る", () => {
+  const first = renderConditions();
+  expect(first.result.current.loop).toBe(true);
+  // 周回の間は距離の目標をいつも送るので、目的地へ向かう形にしてから既定を見る。
+  act(() => first.result.current.switchShape(false));
+  expect(first.result.current.distanceTargeted).toBe(false);
+  const costPreference = {
+    ...STANDARD_COST_PREFERENCE,
+    strength: 1.5,
+    multipliers: { ascent: 2, vibration: 1, gone: 2 },
+  };
+  const night = {
+    name: "夜",
+    short_label: null,
+    description: "",
+    cost_preference: STANDARD_COST_PREFERENCE,
+    road_avoidance: { gravel: "exclude" as const },
+  };
 
-    act(() => first.result.current[set](!initial));
-
-    expect(reopen(first).result.current[read]).toBe(!initial);
+  act(() => {
+    first.result.current.setDistanceTargeted(true);
+    first.result.current.setDistanceInput("55");
+    first.result.current.setMaxRoutesInput("3");
+    first.result.current.setCostPreference(costPreference);
+    first.result.current.setRoadAvoidance({ gravel: "exclude" });
+    first.result.current.setChosenProfile(night);
   });
-});
+  first.unmount();
 
-describe("距離と候補数", () => {
-  it("入力した値は文字列のまま持ち、開き直しても残る", () => {
-    const first = renderConditions();
-    act(() => first.result.current.setDistanceInput("55"));
-    act(() => first.result.current.setMaxRoutesInput("3"));
-
-    const { result } = reopen(first);
-
-    expect(result.current.distanceInput).toBe("55");
-    expect(result.current.maxRoutesInput).toBe("3");
-  });
-});
-
-describe("つまみと倍率", () => {
-  it("変えたつまみと倍率は開き直しても残る", () => {
-    const first = renderConditions();
-    act(() =>
-      first.result.current.setCostPreference({
-        ...STANDARD_COST_PREFERENCE,
-        strength: 1.5,
-        multipliers: { ascent: 2, vibration: 1, gone: 2 },
-      }),
-    );
-
-    expect(reopen(first).result.current.costPreference).toEqual({
-      ...STANDARD_COST_PREFERENCE,
-      strength: 1.5,
-      multipliers: { ascent: 2, vibration: 1, gone: 2 },
-    });
-  });
-});
-
-describe("道ごとの避け方", () => {
-  it("変えた避け方は開き直しても残る", () => {
-    const first = renderConditions();
-
-    act(() => first.result.current.setRoadAvoidance({ gravel: "exclude" }));
-
-    expect(reopen(first).result.current.roadAvoidance).toEqual({ gravel: "exclude" });
-  });
-});
-
-describe("選んだプリセット", () => {
-  it("選んだものは中身ごと、開き直しても残る", () => {
-    const first = renderConditions();
-    const night = {
-      name: "夜",
-      short_label: null,
-      description: "",
-      cost_preference: STANDARD_COST_PREFERENCE,
-      road_avoidance: { gravel: "exclude" as const },
-    };
-
-    act(() => first.result.current.setChosenProfile(night));
-
-    expect(reopen(first).result.current.chosenProfile).toEqual(night);
+  const { result } = renderConditions();
+  expect(result.current).toMatchObject({
+    loop: false,
+    distanceTargeted: true,
+    distanceInput: "55",
+    maxRoutesInput: "3",
+    costPreference,
+    roadAvoidance: { gravel: "exclude" },
+    chosenProfile: night,
   });
 });

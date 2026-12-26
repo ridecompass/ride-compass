@@ -88,28 +88,19 @@ describe("RouteForm 距離の目標", () => {
     expect(await openDistanceGuide({})).not.toContain(head);
   });
 
-  it("ルーラーを1コマ動かすと、隣の値を文字列のまま上げ、外していた距離を決める", async () => {
-    const { setDistanceInput, setDistanceTargeted } = await renderDistance({
-      distanceInput: "30",
-      distanceTargeted: false,
-    });
-
-    act(() => distanceRuler().focus());
-    await userEvent.keyboard("{ArrowRight}");
-
-    expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
-    expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
-  });
-
-  it("ルーラーに触れると、値を変えずに外していた距離を決める", async () => {
+  it("ルーラーに触れると値を変えずに、1コマ動かすと隣の値を文字列のまま上げて、外していた距離を決める", async () => {
     const { setDistanceInput, setDistanceTargeted } = await renderDistance({
       distanceInput: "30",
       distanceTargeted: false,
     });
 
     fireEvent.pointerDown(distanceRuler());
-
     expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(true);
     expect(setDistanceInput).not.toHaveBeenCalled();
+
+    act(() => distanceRuler().focus());
+    await userEvent.keyboard("{ArrowRight}");
+    expect(setDistanceInput).toHaveBeenCalledExactlyOnceWith("35");
+    expect(setDistanceTargeted).toHaveBeenNthCalledWith(2, true);
   });
 });
