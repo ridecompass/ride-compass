@@ -1,25 +1,13 @@
-"""debug_modeのランタイム切替・直近ログ取得の管理API。
+"""debug_modeのランタイム切替の管理API（HTTP Basic認証で保護する）。"""
 
-`require_admin_basic_auth`（HTTP Basic認証）で保護する——ログ出力の
-内容にはルート生成のリクエスト座標等が含まれうるため、`/api/debug/stats`（集計値のみ、
-認可不要）とは異なり認可を要求する。
-"""
-
-import logging
-from typing import Literal
-
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 
 from app.api.admin_auth import require_admin_basic_auth
 from app.config import settings
-from app.infrastructure.debug_control import get_recent_logs, set_debug_mode
+from app.infrastructure.debug_control import set_debug_mode
 from app.domain.strict_model import StrictModel
 
 router = APIRouter(prefix="/api/admin/debug", tags=["debug-admin"], dependencies=[Depends(require_admin_basic_auth)])
-
-# contains（部分一致）とは別の軸として、Python標準loggingのレベル名で「このレベル以上」に
-# 絞り込めるようにする。名前→数値の対応はlogging標準のものをそのまま使う。
-LogLevelName = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
 class DebugModeRequest(StrictModel):
@@ -42,22 +30,3 @@ def update_debug_mode(payload: DebugModeRequest) -> DebugModeResponse:
 @router.get("/mode")
 def read_debug_mode() -> DebugModeResponse:
     return DebugModeResponse(debug_mode=settings.debug_mode)
-
-
-@router.get("/logs")
-def read_recent_logs(
-    limit: int | None = Query(default=None, gt=0),
-    contains: str | None = None,
-    min_level: LogLevelName | None = None,
-) -> list[str]:
-    """直近のログ行を返す（プロセス内メモリのリングバッファ）。
-
-    `min_level`で「このレベル以上」に絞り込める（例: `WARNING`を渡すとWARNING/ERROR/
-    CRITICALだけになる）。`contains`で部分一致フィルタ（例:
-    `distance filter rejected`）、両方指定するとAND条件。`limit`でフィルタ後の末尾N件に
-    絞り込める。debug_modeがOFFの間はDEBUGレベルの行が記録されないので、先に`POST /mode`で有効化する。
-
-    `limit`は末尾からの件数として読むので、0以下を`gt=0`で断る。上限は持たない（保持件数より多くは返らない）。
-    """
-    min_level_number = logging.getLevelNamesMapping()[min_level] if min_level is not None else None
-    return get_recent_logs(limit=limit, contains=contains, min_level=min_level_number)

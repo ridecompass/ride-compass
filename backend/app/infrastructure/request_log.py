@@ -34,11 +34,7 @@ class JstLogFormatter(logging.Formatter):
 
 
 def format_log_lines(handler: logging.Handler) -> None:
-    """ハンドラへログ1行の書式（JSTの時刻・リクエストID）を付ける。
-
-    標準出力（main.py）と管理画面のリングバッファ（debug_control.py）が同じ行を出すよう、
-    書式とリクエストIDの入れ方はここだけに置く。リクエストの外で出た行のIDは`-`になる。
-    """
+    """ハンドラへログ1行の書式（JSTの時刻・リクエストID）を付ける。リクエストの外で出た行のIDは`-`になる。"""
     handler.addFilter(CorrelationIdFilter(default_value="-"))
     handler.setFormatter(JstLogFormatter(LOG_FORMAT))
 
