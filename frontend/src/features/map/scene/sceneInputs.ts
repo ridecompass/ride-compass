@@ -26,7 +26,6 @@ import {
   ROUTE_SEGMENT_INDEX_PROPERTY,
   SPLICE_BAND_FOCUSED_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
-  ROUTE_SEGMENT_SELECTED_PROPERTY,
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
 import { ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM, landcoverTileUrl, pointTileUrl } from "@/features/map/regionApi";
@@ -152,12 +151,11 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
     [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
     [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
-    // 作っている途中のルートの区間も、継いだ候補の区間そのものを持つので、同じ区間かで見分けられる。
-    [ROUTE_SEGMENT_SELECTED_PROPERTY]: segment === props.selectedSection,
     [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km,
   });
   // 編集中は、選んでいるルートの線と区間を作っている途中のルートに替える（入れ替えで外れた元の道は描かない）。
   const spliced = props.splicedSegments;
+  const drawn = spliced?.map(({ segment }) => segment) ?? segments;
   return {
     candidates: props.routes.map((route) => ({
       routeId: route.id,
@@ -193,7 +191,13 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     })),
     spliceReplaced: bands.filter((band) => band.focused).map((band) => ({ path: band.replaced })),
     spliceEnds: spliceEndPoints(bands).map((point, index) => ({ point, onPin: props.spliceEndsOnPin[index] === true })),
-    selectedSection: props.selectedSection === null ? null : segmentPath(props.selectedSection),
+    selectedSection:
+      props.selectedSection === null
+        ? null
+        : {
+            path: segmentPath(props.selectedSection),
+            indices: drawn.flatMap((segment, index) => (segment === props.selectedSection ? [index] : [])),
+          },
     semantic: semanticColorsOn(look.mapTheme),
   };
 }

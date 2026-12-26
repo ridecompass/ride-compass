@@ -16,8 +16,8 @@ import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapScen
 import { avoidanceRailPaint, noDataDashExpression, zoomScaleExpression } from "@/features/map/scene/sceneBuilders";
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
+  ROUTE_SEGMENT_INDEX_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
-  ROUTE_SEGMENT_SELECTED_PROPERTY,
   ROUTE_SOURCE as SOURCE,
   SPLICE_BAND_FOCUSED_PROPERTY,
   SPLICE_END_ON_PIN_PROPERTY,
@@ -50,8 +50,9 @@ const HIT_PAINT = { "line-color": palette.semantic.hit, "line-opacity": 0, "line
 /** 好む・避けるの区間の両脇の線を、区間の線の中心から離す量。縁取りの外へ間隔だけ出す。 */
 const RAIL_OFFSET_PX = ROUTE.casingWidthsPx.detail / 2 + mapDisplay.avoidanceRail.gapPx;
 const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
+/** 選んだ区間の帯の端。ほかの区間の線より手前にあるので、丸く伸ばすと隣の区間の色を覆う。 */
+const SECTION_ENDS = { "line-cap": "butt", "line-join": "round" } as const;
 const FOCUSED_BAND: ExpressionSpecification = ["==", ["get", SPLICE_BAND_FOCUSED_PROPERTY], true];
-const SELECTED_SEGMENT: ExpressionSpecification = ["==", ["get", ROUTE_SEGMENT_SELECTED_PROPERTY], true];
 
 export const ROUTE_HIT_TARGET_SEGMENT = "routeSegment";
 export const ROUTE_HIT_TARGET_CANDIDATE = "routeCandidate";
@@ -72,8 +73,8 @@ export type RouteState = {
   readonly spliceReplaced: readonly RouteShape[];
   /** 外れる区間の両端（入れ替え先が分かれる所と戻る所）。`onPin`の端は地点のピンと重なり、点の代わりにピンの周りの輪にする。 */
   readonly spliceEnds: readonly { readonly point: Position; readonly onPin: boolean }[];
-  /** 選んだ地点を含む区間の形。選んでいなければnull。 */
-  readonly selectedSection: RoutePath | null;
+  /** 選んだ区間の形と、それを描く`segments`の地物の区間の番号。選んでいなければnull。 */
+  readonly selectedSection: { readonly path: RoutePath; readonly indices: readonly number[] } | null;
   /** 線を塗る役割の色。地図の地の明るさに合う組。 */
   readonly semantic: SemanticColors;
 };
@@ -126,7 +127,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
     spliceBands: state.spliceBands,
     spliceReplaced: state.spliceReplaced,
     spliceEnds: state.spliceEnds,
-    selectedSection: state.selectedSection,
+    selectedSection: state.selectedSection?.path ?? null,
   });
 
   /** ルートの線。どれも進む向きの左へ同じだけずらす。 */
@@ -232,7 +233,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
         "line-color": state.semantic.selected_section_edge,
         "line-width": ROUTE.lineWidthsPx.selectedSectionEdge,
       },
-      { visible: sectionShown, layout: ROUND_CAP },
+      { visible: sectionShown, layout: SECTION_ENDS },
     ),
     lineLayer(
       "selectedSection",
@@ -241,7 +242,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
         "line-color": state.semantic.selected_section,
         "line-width": ROUTE.lineWidthsPx.selectedSection,
       },
-      { visible: sectionShown, layout: ROUND_CAP },
+      { visible: sectionShown, layout: SECTION_ENDS },
     ),
     ...segmentLayers(
       {
@@ -250,7 +251,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
         preferredRail: "selectedSectionPreferredRail",
         avoidedRail: "selectedSectionAvoidedRail",
       },
-      SELECTED_SEGMENT,
+      ["in", ["get", ROUTE_SEGMENT_INDEX_PROPERTY], ["literal", [...(state.selectedSection?.indices ?? [])]]],
     ).map((layer) => ({ ...layer, visible: sectionShown })),
     // 外れる区間は、区間の色分けの上へ縁取りの太さで重ね、縁取りごと沈ませる（残る線と見分ける）。
     lineLayer(
