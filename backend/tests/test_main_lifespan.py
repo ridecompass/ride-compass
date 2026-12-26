@@ -100,8 +100,9 @@ def test_every_interval_job_also_runs_immediately_at_startup(monkeypatch):
         [scheduler] = schedulers
         interval_jobs = {job.id for job in scheduler.get_jobs() if isinstance(job.trigger, IntervalTrigger)}
         assert interval_jobs, "intervalジョブが1本も登録されていない"
-        deadline = time.monotonic() + 5
-        while not interval_jobs <= submitted and time.monotonic() < deadline:
+        for _ in range(100):  # 5秒まで待つ（テストの時計は止まっているので、時刻でなく回数で切る）
+            if interval_jobs <= submitted:
+                break
             time.sleep(0.05)
 
     assert interval_jobs <= submitted, f"起動直後に走らなかった: {sorted(interval_jobs - submitted)}"
@@ -123,8 +124,9 @@ def test_a_failing_scheduled_job_is_logged_under_the_project_prefix(caplog, monk
         return [r for r in caplog.records if r.name == "ridecompass.scheduler"]
 
     with caplog.at_level(logging.WARNING, logger="ridecompass.scheduler"), TestClient(app):
-        deadline = time.monotonic() + 5
-        while not failures() and time.monotonic() < deadline:
+        for _ in range(100):  # 5秒まで待つ（テストの時計は止まっているので、時刻でなく回数で切る）
+            if failures():
+                break
             time.sleep(0.05)
 
     assert [r.levelno for r in failures()] == [logging.WARNING]
