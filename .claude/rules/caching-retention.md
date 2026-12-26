@@ -129,7 +129,7 @@ await set_json(key, payload, ttl_seconds=TTL, category="cache:xxx")
 書いた側が捨てる。道路網の配列は世代を**置き場の名前に入れ**（`road_network_store.py`）、読み手は読むたびに一番新しい世代の置き場を
 選ぶ。地図のタイル（路面・点・土地被覆と、タイルの材料）は鍵にDBの世代を持たず、**DBを書き換えた側が書き終えた後に捨てる**
 （`region_tile_cache.py: discard_region_tiles`。派生の作り直しの終わり（`batch/derive_cli.py: run`）と、道の区分の入れ替え
-（`services/road_class_service.py: RoadClassAdminService.replace`））。取込のあとは必ず派生を作り直すので、取込そのものは捨てない。
+（`services/road_class_service.py: RoadClassAdminService.replace`）と、較正値の保存（`services/tuning_service.py: TuningService.save_value`））。取込のあとは必ず派生を作り直すので、取込そのものは捨てない。
 捨てる前に読み始めたタイルが捨てた後に書かれると、そのタイルだけ前の表のまま残る（次に捨てるまで）。ブラウザは捨てた後もタイルの
 `max-age`（`api/cache_policy.py`）の間は前の絵を出す。
 
@@ -154,7 +154,7 @@ docs/architecture/design-principles.md構造仕様12の例外条項）。中身�
 実体ではないので、入れ替わりの間に旧コンテナが読み書きしている世代を消してよい（消したタイルが冷えるだけ）。
 
 **捨てた直後の地図のタイルは、事前に焼かない。** 各タイルは捨てたあと最初に要求されたときに焼かれ、待つのは
-その区画を最初に開いた1人だけ。今、捨てるのは派生の作り直し・道の区分の書き換えのあと、形が変わるのはタイルのSQLを変えたデプロイのあとで、
+その区画を最初に開いた1人だけ。今、捨てるのは派生の作り直し・道の区分や較正値の書き換えのあと、形が変わるのはタイルのSQLを変えたデプロイのあとで、
 どれも頻繁には起きない。頻繁に起きるようになった・冷えたタイルの待ちが伸びたときは、焼くかを決め直す。比べる基準は次の値:
 
 - 本番の公開の口を GitHub Actions のランナーから引いた値（2026-10-04、往復の約0.4秒を含む）で、道の密な所の路面の z12 は1枚の中央値が

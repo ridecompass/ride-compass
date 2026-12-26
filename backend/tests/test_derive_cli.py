@@ -19,6 +19,7 @@ from app.infrastructure import road_network_store, tile_cache
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS
 from app.infrastructure.cache_identity import region_tile_key
 from app.infrastructure.orm_base import derived_tables
+from app.infrastructure.road_graph_repository import NETWORK_TUNING
 from tests.conftest import (
     empty_ingested_tables,
     override_tuning,
@@ -251,9 +252,10 @@ async def test_the_signal_radius_set_on_the_admin_screen_decides_which_nodes_get
 
 
 async def test_every_value_that_waits_for_a_rebuild_is_read_by_the_rebuild():
-    """管理画面に「派生データを作り直すまで効かない」と出る較正値は、どれも段か道路網の配列が読み、作り直しの記録に残る。
-    読まれない値は変えても何にも効かず、記録に残らない値は、派生の外の読み手が読めない。"""
-    assert set(derive_cli.TUNING_USERS) == {
+    """管理画面に「派生データを作り直すまで効かない」と出る較正値は、どれも段か道路網の配列が読む。読まれない値は変えても
+    何にも効かない。"""
+    read = {param_id for stage in derive_cli.STAGES for param_id in stage.tuning.values()} | set(NETWORK_TUNING)
+    assert read == {
         param.id for param in TUNING_PARAMETERS if param.effect is TuningEffect.DERIVE_REBUILD}
 
 

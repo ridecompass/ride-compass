@@ -18,7 +18,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from itertools import chain
 
 import numpy as np
-from sqlalchemy import Row, TextClause, select, text
+from sqlalchemy import Row, TextClause, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
@@ -49,6 +49,7 @@ from app.infrastructure.ground_m_srs import insert_ground_m_srs
 from app.infrastructure.material_joins import material_from_clause
 from app.infrastructure.orm_base import declared_metadata
 from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_MVT_SQL, WAY_NAMES_SQL
+from app.infrastructure.tuning_overrides import TuningOverrideStore
 from app.infrastructure.source_models import (
     INGESTED_BBOX_SQL,
     Source,
@@ -170,7 +171,7 @@ ORDER BY re.osm_way_id, re.segment_index
 """)
 
 
-#: 道路網全体の配列を作る読み出しが読む較正値。値は作り直しに使った値（`get_recorded_tuning`）で、文へ引数で渡る。
+#: 道路網全体の配列を作る読み出しが読む較正値。値は管理画面の今の値（`get_network_tuning`）で、文へ引数で渡る。
 NETWORK_TUNING = (TURN_BEARING_DISTANCE_ID, MAX_PLAUSIBLE_GRADE_ID)
 
 #: 区間の端点全件（`road_edges`の端点は外部キーで`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）と、集まる道の本数と、
@@ -263,16 +264,9 @@ class RoadGraphRepository:
     # --- グラフ --------------------------------------------------------------
 
     async def get_network_tuning(self) -> dict[str, float]:
-        """道路網全体の配列を作る読み出しが読む較正値（`NETWORK_TUNING`）の、作り直しに使った値。"""
-        return await self.get_recorded_tuning(NETWORK_TUNING)
-
-    async def get_recorded_tuning(self, param_ids: Sequence[str]) -> dict[str, float]:
-        """`param_ids`の較正値の、作り直しに使った値（id → 値）。記録に無ければ`KeyError`。"""
-        recorded = dict((await self._session.execute(
-            select(derived_data_meta.DerivedTuningRow.param_id, derived_data_meta.DerivedTuningRow.value)
-            .where(derived_data_meta.DerivedTuningRow.param_id.in_(param_ids))
-        )).all())
-        return {param_id: recorded[param_id] for param_id in param_ids}
+        """道路網全体の配列を作る読み出しが読む較正値（`NETWORK_TUNING`）の、管理画面の今の値。"""
+        values = await TuningOverrideStore(self._session).read_values()
+        return {param_id: values[param_id] for param_id in NETWORK_TUNING}
 
     def stream_network_edges(self, chunk_size: int, tuning: Mapping[str, float]) -> AsyncIterator[Sequence[Row]]:
         """取込範囲全体の区間を`chunk_size`行ずつ流す（`_NETWORK_EDGES_SQL`の並び）。`tuning`は`get_network_tuning`の値。"""

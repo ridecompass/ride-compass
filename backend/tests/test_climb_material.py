@@ -15,15 +15,14 @@ from app.batch import derive_topology, derive_way_directions
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.region import BoundingBox
-from app.infrastructure import derived_data_meta, road_network_assembly
-from app.infrastructure.road_graph_repository import NETWORK_TUNING, RoadGraphRepository
+from app.infrastructure import road_network_assembly
+from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import raw_connection
 from tests.road_network_fixture import MemoryColumns
 from tests.source_ingest import (
     derive_elevation_at_default_step, derive_nodes_at_default_radius, ingest_records, point_record, stage_tuning,
     store_dem_tiles, way_record,
 )
-from tests.tuning_fixture import TUNING
 
 pytestmark = [pytest.mark.asyncio(loop_scope="module"), pytest.mark.usefixtures("dem_tile_root")]
 
@@ -60,7 +59,6 @@ async def _derive() -> None:
         await derive_way_directions.derive(conn, **stage_tuning("directions"))
         await derive_nodes_at_default_radius(conn)
         await derive_elevation_at_default_step(conn, profile_step_m=PROFILE_STEP_M)
-        await derived_data_meta.replace_tuning(conn, {param_id: TUNING[param_id] for param_id in NETWORK_TUNING})
 
 
 async def _climb_of_way_1(session, *, forward: bool) -> tuple[np.ndarray, np.ndarray]:
