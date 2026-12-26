@@ -9,6 +9,7 @@
 # - 段: 軽い検査（backend・api-contract・frontend・scripts・frontend-image・backend-image と、置き場に依らない
 #   docs-consistency・doc-reading-tests・repo-wide・flow-gate）を段1として並べて走らせ、
 #   重い検査（e2e）は段1のどれも落ちず・取り消されずに終わったときだけ始める。落ちた版の残りにランナーを使わない。
+#   名指しの検査（named-references）は段1と並べて走らせるが、e2e は待たない（下の ci-ok）。
 # - e2e: frontend-image が作った本番の像の中のアプリを実ブラウザで開き、実機でしか出ないもの（収まる・押せる、ブラウザと地図の
 #   実挙動、カスケード）を見る（対象の定義は .claude/rules/testing-e2e.md パターン4）。
 #   バックエンド・外部APIには依存せず、frontend/e2e/fixtures.tsのネットワークモックで置き換える
@@ -22,7 +23,7 @@
 #   frontend-image が作った像は、中のアプリを e2e が試し、masterではその像をそのまま deploy-frontend が出す
 #   （確かめた中身と出す中身を同じにする）。
 # - scripts: 根の scripts/ の道具のテスト（scripts/tests/）。PostGIS も backend の依存も要らない。
-# - docs-consistency・doc-reading-tests・repo-wide・flow-gate: どの置き場の変更でも毎回走らせる（文書だけ・ワークフローだけ・
+# - docs-consistency・doc-reading-tests・named-references・repo-wide・flow-gate: どの置き場の変更でも毎回走らせる（文書だけ・ワークフローだけ・
 #   タスク管理だけの変更も見る）。何を見るかは各ジョブの上。検知器は常に全件を見る（.claude/rules/fixing.md「機械で強制する条件は厳しい」）。
 # - deploy-gate: master への push で、flow-gate が通ったら、ゲートと回答フォームを Cloudflare へ公開する（製品の検査は待たない）。
 # - changes: 変わった置き場（backend/・frontend/・scripts/）から、どのジョブとデプロイを走らせるかを決める
@@ -33,9 +34,12 @@
 #   （失敗・取り消しを探す形では、それを見逃して通した）。
 #   （必須にするのをこの1本にまとめると、ジョブを足し引きしても必須チェックの設定を変えずに済む）。
 #   タスクの流れのゲート（tools/flow-gate/）も、作業ブランチの検査の合否をこの1本の結論で読む（flow.config.json: checks）。
+#   master の push では named-references の結果を数えない。文書・コメントの名指しのずれは利用者に届く壊れではないので、
+#   反映を止めない。落ちた job は実行の結論を失敗にするので、ゲートが master の落ちとして直す issue を起こす。
+#   Pull Request では数え、ずれたまま master へ入れない。
 # - deploy-backend・deploy-frontend: masterへのpushで、changes が要ると決め、ci-ok が通ったときだけ、backend・frontendを
 #   本番へ出す（出すかの判定と手順は deploy-backend.yml・deploy-frontend.yml）。**本番へ出る前の検査はこのワークフロー**で、
-#   どれかが赤ならデプロイは起動しない。
+#   named-references のほかのどれかが赤ならデプロイは起動しない。
 # - 持ち時間（各ジョブの timeout-minutes）: 2026-10-07 に測った成功した実行（masterへのpushの直近20件と
 #   Pull Requestの直近60件）の、ジョブごとの最長の所要の2倍を5分単位へ切り上げた値（e2e は組ごと。全状態の走査は幅のうち長いほう）。
 #   e2e の持ち時間は、container の用意と npm ci を数えないよう、テストの step（npx playwright test）に置く。
@@ -48,7 +52,8 @@
 #   成功した22回。最長180秒）。遅い回はどの段も一様に約1.5倍延び（ランナーの速さの揺れ）、速くする手（npm ci の audit を
 #   止める・vitest のワーカーをコア数いっぱいにする）で縮む見込みは約1割なので、上げて4分にした。
 #   docs-consistency・doc-reading-tests・repo-wide・flow-gate は、2026-10-14 に測った成功した実行（マージした Pull Request の
-#   直近40件。最長はそれぞれ9秒・50秒・13秒・19秒）から同じ決め方で決めた。段1の検査が延びると、その分
+#   直近40件。最長はそれぞれ9秒・50秒・13秒・19秒）から同じ決め方で決めた。named-references は、そのときの doc-reading-tests が
+#   一緒に走らせていたテストなので、doc-reading-tests と同じ持ち時間にした。段1の検査が延びると、その分
 #   だけ通る版の待ちが延びる。持ち時間で切られたら、上げる前に検査を速くするか段2へ移せないかを見て、上げるならその理由を
 #   Pull Request の本文に書く。
 #   段が止まったジョブ（playwright install が進まなくなった等）を既定の360分まで待たせず、取り消しで終わらせて、
@@ -203,7 +208,7 @@ jobs:
           fi
           push=$([ "$GITHUB_EVENT_NAME" = push ] && echo true || echo false)
           # master の push で検査済みのときも、frontend の像（出し直す像を置き場へ置く）・出し直し・ゲートの公開（flow-gate の後に走る）は走らせる。
-          # docs-consistency・doc-reading-tests・repo-wide は if を持たずいつも走るので、ci-ok が突き合わせる組でもいつも true にする。
+          # docs-consistency・doc-reading-tests・named-references・repo-wide は if を持たずいつも走るので、ci-ok が突き合わせる組でもいつも true にする。
           # 定義が変わったジョブは、置き場が変わっていなくても走らせる（デプロイは master の push だけ）。
           # deploy-frontend はこの実行の frontend-image が置き場へ置いた像を引くので、出すなら像も作る（像は出力で渡らず、feeds は拾わない）。
           # frontend が変わらずに像を作るのは定義が変わったときで、その像はどの実行の e2e も試していないので、e2e も走らせる（本番へ出す像は試したものにする）。
@@ -213,7 +218,7 @@ jobs:
               | {backend: ($b and $check), "api-contract": (($b or $f) and $check), "backend-image": ($b and $check),
                 frontend: ($f and $check), e2e: ($f and $check), "frontend-image": ($f and ($check or $push)), scripts: ($s and $check),
                 "deploy-backend": ($b and $push), "deploy-frontend": ($f and $push),
-                "docs-consistency": true, "doc-reading-tests": true, "repo-wide": true, "flow-gate": true}
+                "docs-consistency": true, "doc-reading-tests": true, "named-references": true, "repo-wide": true, "flow-gate": true}
               | reduce ($jobs[] | select(IN("deploy-backend", "deploy-frontend") | not)) as $j (.; if has($j) then .[$j] = true else . end)
               | reduce ($jobs[] | select(IN("deploy-backend", "deploy-frontend"))) as $j (.; .[$j] = $push)
               | .["frontend-image"] = (.["frontend-image"] or .["deploy-frontend"])
@@ -282,7 +287,8 @@ jobs:
       # 実行順はpytest-randomlyがばらす。-qでは種が見出しに出ないため、runのIDを種に渡す——落ちた並びは
       # 手元で --randomly-seed=<runのID> を付けて同じ順に並べ直せる。所要の長い順に20件をログへ出し、ジョブが延びたときに
       # どのテストが延ばしたかを測り直さずに読めるようにする。
-      - run: python -m pytest -q -n auto --dist worksteal --randomly-seed=${{ github.run_id }} --durations=20
+      # 名指しの検査は named-references が持つ（ここで落ちると、master で反映を止めてしまう）。
+      - run: python -m pytest -q -n auto --dist worksteal --randomly-seed=${{ github.run_id }} --durations=20 --ignore=tests/structure/test_named_references.py
 
   api-contract:
     needs: changes
@@ -361,7 +367,7 @@ jobs:
   # 持ち時間（timeout）は組ごとに先頭の「持ち時間」の決め方で決める。組はレーン（lane）へ1本ずつ載せ、全部が1回の波で始まるようにする
   # （同じレーンの2本目は1本目の終わりを待ち、用意の段（container・npm ci）の分だけ待ちが延びる）。
   e2e:
-    # 段1を全部待つ。置き場が変わらずに飛ばされた段1のジョブは、始めるのを止めない。
+    # 段1を全部待つ。置き場が変わらずに飛ばされた段1のジョブは、始めるのを止めない。named-references は待たない（先頭の ci-ok）。
     needs: [changes, backend, api-contract, frontend, scripts, frontend-image, backend-image, docs-consistency, doc-reading-tests, repo-wide, flow-gate]
     if: "!cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && fromJSON(needs.changes.outputs.run)['e2e']"
     strategy:
@@ -501,8 +507,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/python
       - run: python scripts/review_checks.py docs
-  # 全ての文書（と、持ち主の値の写しを照らすときはほかの追跡しているファイル）と、ワークフローを読むbackendのテスト。
-  # 文書だけ・ワークフローだけの変更では backend ジョブが走らないので、ここで回す。
+  # ワークフローを読むbackendのテスト。文書だけ・ワークフローだけの変更では backend ジョブが走らないので、ここで回す。
   doc-reading-tests:
     concurrency:
       group: ${{ github.head_ref || github.ref_name }}-lane-5
@@ -518,7 +523,25 @@ jobs:
       - uses: ./.github/actions/python
         with:
           requirements: requirements-batch.txt requirements-dev.txt
-      - run: python -m pytest -q tests/structure/test_named_references.py tests/test_deploy_gate.py
+      - run: python -m pytest -q tests/test_deploy_gate.py
+  # 文書とコメントの名指し（「パス: 名前」・ファイルのパス・APIのパス）の実在。全ての文書と追跡しているファイルを読むので、
+  # どの変更でも走らせる。
+  named-references:
+    concurrency:
+      group: ${{ github.head_ref || github.ref_name }}-lane-5
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      # tests/conftest.py（派生バッチも読む）と pytest.ini が読む依存。
+      - uses: ./.github/actions/python
+        with:
+          requirements: requirements-batch.txt requirements-dev.txt
+      - run: python -m pytest -q tests/structure/test_named_references.py
   # 運用の道具（backendの外のPython・追跡しているsh）の静的検査。
   repo-wide:
     concurrency:
@@ -554,7 +577,7 @@ jobs:
       - run: npm ci && npm run lint
         working-directory: tools/flow-gate
   ci-ok:
-    needs: [changes, backend, api-contract, frontend, e2e, frontend-image, backend-image, scripts, docs-consistency, doc-reading-tests, repo-wide, flow-gate]
+    needs: [changes, backend, api-contract, frontend, e2e, frontend-image, backend-image, scripts, docs-consistency, doc-reading-tests, named-references, repo-wide, flow-gate]
     if: always()
     concurrency:
       group: ${{ github.head_ref || github.ref_name }}-lane-4
@@ -566,9 +589,9 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS"
-          jq -e '(.changes.outputs.run // "null" | fromjson) as $run
+          jq -e --arg event "$GITHUB_EVENT_NAME" '(.changes.outputs.run // "null" | fromjson) as $run
             | .changes.result == "success" and $run != null
-              and (del(.changes) | to_entries | all(.value.result == ($run[.key] | if . == true then "success" elif . == false then "skipped" else null end)))' <<< "$NEEDS"
+              and (del(.changes) | if $event == "push" then del(.["named-references"]) else . end | to_entries | all(.value.result == ($run[.key] | if . == true then "success" elif . == false then "skipped" else null end)))' <<< "$NEEDS"
   # どちらも、changes が決めたときだけ呼ぶ（ci-ok を待つので、この実行の検査が全部決めたとおりに終わってから）。
   # 状態の関数（!cancelled()）を外すと、ci-ok が needs する飛ばされたジョブを受けてデプロイも飛ばされるので、
   # ci-ok の結果を条件に書く（公式の文書 Workflow syntax の jobs.<job_id>.needs）。
