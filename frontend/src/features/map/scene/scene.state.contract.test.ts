@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { evaluateExpression } from "@/testing/mapExpressions";
+import { evaluateExpression, matchesFilter } from "@/testing/mapExpressions";
 import { createRecordingMap } from "@/testing/mapTrace/recordingMap";
 import { rebuild, ROAD_LAYERS, roadLayerId, shown } from "@/testing/sceneContract";
 import { AREA_SOURCE_ID } from "@/features/map/scene/groups/areaRasters";
@@ -202,6 +202,42 @@ describe("状態を地図へ伝えた結果", () => {
 
       const neutral = evaluateExpression(["to-color", LENS_NEUTRAL_COLOR], {});
       expect(detailColors(handle)).toEqual([neutral, neutral]);
+    });
+
+    // 帯がほかの区間の線より後ろにあると、同じ道を折り返す所で隣に並ぶ帰りの線が帯を覆い、どこを選んだか分からない。
+    it("選んだ区間の帯は、同じ道を戻るほかの区間の線より手前に敷き、その上に選んだ区間の線だけを描き直す", () => {
+      const going = segment(139.7, 139.71);
+      const back = { ...segment(139.71, 139.7), point_distances_m: [1000, 2000] };
+      const { map, handle } = createRecordingMap();
+      rebuild(
+        map,
+        sceneState({
+          look: {},
+          routes: [{ ...route, segments: [going, back] }] as never,
+          selectedRouteId: "a",
+          selectedSection: going as never,
+        }),
+      );
+
+      const order = handle.layerOrder().filter((id) => handle.layer(id)!.visibility === "visible");
+      const at = (role: string) => order.findIndex((id) => id.endsWith(`-${role}`));
+      const detail = handle.layer(order[at("detailLine")])!;
+      const { features } = handle.sourceContent(detail.source!)!.data as {
+        features: { properties: Record<string, unknown> }[];
+      };
+      // 帯より手前にある、区間の線と同じ塗りの層が描く区間（0: 行き・1: 帰り）。
+      const redrawn = order
+        .slice(at("selectedSection") + 1)
+        .map((id) => handle.layer(id)!)
+        .filter((layer) => layer.source === detail.source && layer.paint["line-color"] === detail.paint["line-color"])
+        .map((layer) =>
+          features.flatMap((feature, index) =>
+            matchesFilter(layer.filter ?? true, feature.properties) ? [index] : [],
+          ),
+        );
+
+      expect(at("selectedSection")).toBeGreaterThan(at("detailLine"));
+      expect(redrawn).toEqual([[0]]);
     });
   });
 });

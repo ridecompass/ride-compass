@@ -26,7 +26,7 @@ import {
   ROUTE_SEGMENT_INDEX_PROPERTY,
   SPLICE_BAND_FOCUSED_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
-  type RoutePath,
+  ROUTE_SEGMENT_SELECTED_PROPERTY,
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
 import { ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM, landcoverTileUrl, pointTileUrl } from "@/features/map/regionApi";
@@ -123,8 +123,8 @@ type SceneWiringProps = {
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 選んだ候補の上で走り終えた距離（km）。走っていなければnull。 */
   readonly travelledKm: number | null;
-  /** 道のりのグラフか地図で選んだ、選んでいる候補の区間の形。選んでいなければnull。 */
-  readonly selectedSection: RoutePath | null;
+  /** 道のりのグラフか地図で選んだ、選んでいる候補の区間。選んでいなければnull。 */
+  readonly selectedSection: RouteCandidate["segments"][number] | null;
   /** 選んでいるルートの線。無ければnull。編集中は、点を`splicedRoute`の線の近くに絞る。 */
   readonly routePath: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまでは null。 */
@@ -152,6 +152,8 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
     [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
     [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
+    // 作っている途中のルートの区間も、継いだ候補の区間そのものを持つので、同じ区間かで見分けられる。
+    [ROUTE_SEGMENT_SELECTED_PROPERTY]: segment === props.selectedSection,
     [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km,
   });
   // 編集中は、選んでいるルートの線と区間を作っている途中のルートに替える（入れ替えで外れた元の道は描かない）。
@@ -191,7 +193,7 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     })),
     spliceReplaced: bands.filter((band) => band.focused).map((band) => ({ path: band.replaced })),
     spliceEnds: spliceEndPoints(bands).map((point, index) => ({ point, onPin: props.spliceEndsOnPin[index] === true })),
-    selectedSection: props.selectedSection,
+    selectedSection: props.selectedSection === null ? null : segmentPath(props.selectedSection),
     semantic: semanticColorsOn(look.mapTheme),
   };
 }

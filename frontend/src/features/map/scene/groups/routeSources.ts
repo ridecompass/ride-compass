@@ -16,6 +16,8 @@ export const ROUTE_SEGMENT_INDEX_PROPERTY = "index";
  * 0でないか）。両脇の線を絞る。 */
 export const ROUTE_SEGMENT_PREFERRED_PROPERTY = "preferred";
 export const ROUTE_SEGMENT_AVOIDED_PROPERTY = "avoided";
+/** 区間の線の地物が持つ、道のりのグラフか地図で選んだ区間か。選んだ区間の線を、ほかの区間の線より手前へ描き直すのに絞る。 */
+export const ROUTE_SEGMENT_SELECTED_PROPERTY = "selected";
 
 /** 入れ替え先の帯の地物が持つ、選んでいる入れ替え先か。 */
 export const SPLICE_BAND_FOCUSED_PROPERTY = "focused";

@@ -1,4 +1,4 @@
-/** ルート（選んだ区間の範囲の縁取り・候補の参考線・選択中候補・区間の色分け・入れ替え先の帯と外れる区間とその両端・
+/** ルート（候補の参考線・選択中候補・区間の色分け・選んだ区間の範囲の縁取り・入れ替え先の帯と外れる区間とその両端・
  * 進行方向の矢印）。
  *
  * **重なりはこのファイルの宣言の並びだけが決める**（背面→前面）。押したときに拾う対象は
@@ -17,6 +17,7 @@ import { avoidanceRailPaint, noDataDashExpression, zoomScaleExpression } from "@
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
+  ROUTE_SEGMENT_SELECTED_PROPERTY,
   ROUTE_SOURCE as SOURCE,
   SPLICE_BAND_FOCUSED_PROPERTY,
   SPLICE_END_ON_PIN_PROPERTY,
@@ -50,6 +51,7 @@ const HIT_PAINT = { "line-color": palette.semantic.hit, "line-opacity": 0, "line
 const RAIL_OFFSET_PX = ROUTE.casingWidthsPx.detail / 2 + mapDisplay.avoidanceRail.gapPx;
 const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
 const FOCUSED_BAND: ExpressionSpecification = ["==", ["get", SPLICE_BAND_FOCUSED_PROPERTY], true];
+const SELECTED_SEGMENT: ExpressionSpecification = ["==", ["get", ROUTE_SEGMENT_SELECTED_PROPERTY], true];
 
 export const ROUTE_HIT_TARGET_SEGMENT = "routeSegment";
 export const ROUTE_HIT_TARGET_CANDIDATE = "routeCandidate";
@@ -144,37 +146,53 @@ export const routeGroup = declareGroup<RouteState>((state) => {
   });
   const hitLayer = (role: string, source: SceneLayerEntry["source"], target: string): SceneLayerEntry =>
     lineLayer(role, source, HIT_PAINT, { hitTargets: [target] });
-  /** 区間の線の地物の真偽`property`が立つ区間の両脇の線。 */
-  const railLayer = (role: string, property: string, color: string, dashed: boolean): SceneLayerEntry =>
-    lineLayer(
-      role,
-      SOURCE.segments,
-      { ...avoidanceRailPaint(color, dashed, RAIL_OFFSET_PX), "line-opacity": TRAVELLED_OPACITY },
-      { filter: ["==", ["get", property], true] },
-    );
+  /** 区間の縁取り・色分けの線と、好む・避けるにした道の区分を通った区間の両脇の線。`only`を渡すと、それが真の区間だけを描く。 */
+  const segmentLayers = (
+    roles: { casing: string; line: string; preferredRail: string; avoidedRail: string },
+    only?: ExpressionSpecification,
+  ): SceneLayerEntry[] => {
+    const narrow = (filter: ExpressionSpecification): ExpressionSpecification =>
+      only === undefined ? filter : ["all", only, filter];
+    const filtered = only === undefined ? {} : { filter: only };
+    /** 区間の線の地物の真偽`property`が立つ区間の両脇の線。 */
+    const railLayer = (role: string, property: string, color: string, dashed: boolean): SceneLayerEntry =>
+      lineLayer(
+        role,
+        SOURCE.segments,
+        { ...avoidanceRailPaint(color, dashed, RAIL_OFFSET_PX), "line-opacity": TRAVELLED_OPACITY },
+        { filter: narrow(["==", ["get", property], true]) },
+      );
+    return [
+      lineLayer(
+        roles.casing,
+        SOURCE.segments,
+        {
+          "line-color": state.semantic.route_casing,
+          "line-width": ROUTE.casingWidthsPx.detail,
+          "line-opacity": TRAVELLED_OPACITY,
+        },
+        filtered,
+      ),
+      lineLayer(
+        roles.line,
+        SOURCE.segments,
+        {
+          "line-color": state.segmentColor,
+          "line-width": ROUTE.lineWidthsPx.detail,
+          "line-opacity": TRAVELLED_OPACITY,
+          ...(state.segmentNoData === undefined ? {} : { "line-dasharray": noDataDashExpression(state.segmentNoData) }),
+        },
+        filtered,
+      ),
+      // 選んだ区間の帯（太い紫の線）と形で見分ける。
+      railLayer(roles.preferredRail, ROUTE_SEGMENT_PREFERRED_PROPERTY, state.semantic.avoidance_preferred, false),
+      railLayer(roles.avoidedRail, ROUTE_SEGMENT_AVOIDED_PROPERTY, state.semantic.avoidance_avoided, true),
+    ];
+  };
+  const sectionShown = state.selectedSection !== null;
 
   // 背面から前面。
   const layers: readonly SceneLayerEntry[] = [
-    // 選んだ区間の範囲は、どのルートの線より後ろに太く敷き、線の外側へはみ出た所で示す——線の上に重ねると、区間の色分けを隠す。
-    // 帯は不透明にし、その外を白い縁で囲む——半透明の帯だけでは、下に透ける道の色分けの紫・青の線に紛れる。
-    lineLayer(
-      "selectedSectionEdge",
-      SOURCE.selectedSection,
-      {
-        "line-color": state.semantic.selected_section_edge,
-        "line-width": ROUTE.lineWidthsPx.selectedSectionEdge,
-      },
-      { visible: state.selectedSection !== null, layout: ROUND_CAP },
-    ),
-    lineLayer(
-      "selectedSection",
-      SOURCE.selectedSection,
-      {
-        "line-color": state.semantic.selected_section,
-        "line-width": ROUTE.lineWidthsPx.selectedSection,
-      },
-      { visible: state.selectedSection !== null, layout: ROUND_CAP },
-    ),
     lineLayer("selectedHalo", SOURCE.selected, {
       "line-color": state.semantic.route_selected_halo,
       "line-width": ROUTE.lineWidthsPx.selectedHalo,
@@ -198,20 +216,42 @@ export const routeGroup = declareGroup<RouteState>((state) => {
       },
       { visible: state.spliceBands.length > 0, filter: ["!=", ["get", SPLICE_BAND_FOCUSED_PROPERTY], true] },
     ),
-    lineLayer("detailCasing", SOURCE.segments, {
-      "line-color": state.semantic.route_casing,
-      "line-width": ROUTE.casingWidthsPx.detail,
-      "line-opacity": TRAVELLED_OPACITY,
+    ...segmentLayers({
+      casing: "detailCasing",
+      line: "detailLine",
+      preferredRail: "preferredRail",
+      avoidedRail: "avoidedRail",
     }),
-    lineLayer("detailLine", SOURCE.segments, {
-      "line-color": state.segmentColor,
-      "line-width": ROUTE.lineWidthsPx.detail,
-      "line-opacity": TRAVELLED_OPACITY,
-      ...(state.segmentNoData === undefined ? {} : { "line-dasharray": noDataDashExpression(state.segmentNoData) }),
-    }),
-    // 利用者が好む・避けるにした道の区分を通った区間の両脇の線。選んだ区間の帯（線の後ろに太く敷く）と形で見分ける。
-    railLayer("preferredRail", ROUTE_SEGMENT_PREFERRED_PROPERTY, state.semantic.avoidance_preferred, false),
-    railLayer("avoidedRail", ROUTE_SEGMENT_AVOIDED_PROPERTY, state.semantic.avoidance_avoided, true),
+    // 選んだ区間は、帯と白い縁を敷いてから区間の線を描き直し、ほかのルートの線より手前に出す——後ろに敷くと、同じ道を
+    // 折り返す所で隣に並ぶ帰りの線が帯を覆う。帯は不透明にし、その外を白い縁で囲む——半透明の帯だけでは、下に透ける
+    // 道の色分けの紫・青の線に紛れる。
+    lineLayer(
+      "selectedSectionEdge",
+      SOURCE.selectedSection,
+      {
+        "line-color": state.semantic.selected_section_edge,
+        "line-width": ROUTE.lineWidthsPx.selectedSectionEdge,
+      },
+      { visible: sectionShown, layout: ROUND_CAP },
+    ),
+    lineLayer(
+      "selectedSection",
+      SOURCE.selectedSection,
+      {
+        "line-color": state.semantic.selected_section,
+        "line-width": ROUTE.lineWidthsPx.selectedSection,
+      },
+      { visible: sectionShown, layout: ROUND_CAP },
+    ),
+    ...segmentLayers(
+      {
+        casing: "selectedSectionCasing",
+        line: "selectedSectionLine",
+        preferredRail: "selectedSectionPreferredRail",
+        avoidedRail: "selectedSectionAvoidedRail",
+      },
+      SELECTED_SEGMENT,
+    ).map((layer) => ({ ...layer, visible: sectionShown })),
     // 外れる区間は、区間の色分けの上へ縁取りの太さで重ね、縁取りごと沈ませる（残る線と見分ける）。
     lineLayer(
       "spliceReplacedLine",
