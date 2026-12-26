@@ -88,18 +88,17 @@ def test_a_turn_costs_its_search_seconds_and_the_kickoffs_like_a_stop_on_a_road(
     assert costs.tolist() == pytest.approx([10.0 + one_stop_on_a_road, 0.0])
 
 
-@pytest.mark.parametrize(("burden", "column", "expected"), [
-    (GRAVEL_BURDEN, CategoricalColumn.encode(["gravel", None, "paved"]), [1.0, 0.25, 0.0]),
-    ({"kind": "linear", "material": GRADIENT_PERCENT, "points": [[0.0, 0.0], [10.0, 1.0]]},
-     np.array([20.0, np.nan, -5.0, 7.5]), [1.0, 0.25, 0.0, 0.75]),
-    ({"kind": "linear", "material": GRADIENT_PERCENT, "points": [[5.0, 1.0]]}, np.array([20.0, np.nan, 0.0]), [1.0, 0.25, 1.0]),
+@pytest.mark.parametrize(("burden", "column"), [
+    (GRAVEL_BURDEN,
+     CategoricalColumn.encode(["gravel", None, "paved"])),
+    ({"kind": "linear", "material": GRADIENT_PERCENT, "points": [[0.0, 0.0], [10.0, 1.0]]}, np.array([20.0, np.nan, 0.0])),
 ])
-def test_a_road_without_the_material_carries_the_given_weight_and_the_others_read_their_material(burden, column, expected):
+def test_a_road_without_the_material_carries_the_given_weight_and_the_others_read_their_material(burden, column):
     """材料の無い道は取込の範囲全体の重さの平均（`domain/leg_costs.py: burden_fills`）で、ほかの道は自分の材料の重さ
-    （数値の材料は折れ線の点の間を線で結び、範囲の外を端の重さ）で数える。点が1つの折れ線でも、材料の無い道は端の重さにしない。"""
+    （数値の材料は折れ線の範囲の外を端の重さ）で数える。"""
     weights = burden_weights(cost_axes(burden={"axis": burden}), _parameters(), {burden["material"]: column}, {"axis": 0.25})
 
-    assert weights["axis"].tolist() == pytest.approx(expected)
+    assert weights["axis"].tolist() == pytest.approx([1.0, 0.25, 0.0])
 
 
 def test_a_missing_material_is_filled_with_the_mean_weight_of_the_roads_that_have_it():

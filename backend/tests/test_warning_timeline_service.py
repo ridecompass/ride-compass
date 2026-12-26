@@ -48,6 +48,7 @@ async def test_the_route_gets_the_thunder_levels_of_each_area_it_passes_as_the_a
     assert result is not None
     [area] = result.areas
     assert (area.area_code, area.area_name, area.start_index, area.end_index) == (CLASS20_CODE, "千代田区", 0, 1)
+    assert set(area.kinds) == {"thunder", "snow"}
     thunder = area.kinds["thunder"]
     assert [(slot.start, slot.code, slot.advisory) for slot in thunder.slots] == [
         (datetime.fromisoformat(start), code, code == "20") for start, code in zip(TIMELINE_SLOT_STARTS, THUNDER_CODES, strict=True)
