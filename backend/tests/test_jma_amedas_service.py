@@ -26,7 +26,7 @@ from PIL import Image
 
 from app.domain.jma_amedas import apparent_temperature_from_amedas
 from app.domain.route import Coordinates
-from app.infrastructure import jma_amedas_client, jma_suikei_client, jma_tile_client
+from app.infrastructure import jma_amedas_client, jma_tile_client
 from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_station_table_cache
 from app.infrastructure.jma_tile_client import JmaTileClient, JmaTileSharedState
 from app.services.jma_amedas_service import JmaAmedasService
@@ -175,6 +175,10 @@ def _raining(precipitation_10min_mm):
     [
         (0.0, CLEAR, 0),  # 地点の周りはくもりで塗ってある
         (0.0, CLOUDY, 3),
+        (0.0, RAIN, 3),  # 雨・雨または雪・雪の区分は、観測所が降っていなければくもりに数える
+        (0.0, RAIN_OR_SNOW, 3),
+        (0.0, SNOW, 3),
+        (0.0, NO_DATA, None),
         (0.2, CLEAR, 63),  # 降っているかは観測所の実測が決める（10分0.2mm＝1時間1.2mm相当）
     ],
 )
@@ -185,26 +189,6 @@ async def test_weather_code_takes_rain_from_the_station_and_the_sky_from_the_poi
 
     assert result is not None
     assert result.weather_code == expected
-
-
-@pytest.mark.parametrize(
-    ("color_at_point", "expected"),
-    [
-        (NO_DATA, None),
-        (CLEAR, "clear"),
-        (CLOUDY, "cloudy"),
-        (RAIN, "rain"),
-        (RAIN_OR_SNOW, "rain_or_snow"),
-        (SNOW, "snow"),
-    ],
-)
-async def test_fetch_weather_reads_each_color_of_the_tile_palette(color_at_point, expected):
-    # 天気コードは雨・雨または雪・雪をどれもくもりに数えるので、区分の読み分けはクライアントの入口で見る。
-    tile_client = JmaTileClient(_upstream(suikei=suikei_tile(color_at_point)), JmaTileSharedState())
-
-    weather = await jma_suikei_client.fetch_weather(tile_client, POINT.latitude, POINT.longitude)
-
-    assert weather == expected
 
 
 async def test_get_nearest_observation_says_why_when_not_yet_cached():

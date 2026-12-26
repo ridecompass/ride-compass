@@ -1,9 +1,10 @@
 /**
- * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方・
- * 表示中の候補を作った条件といまの条件のずれを返し、案内と生成の結果を消せる。
+ * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方と、作り直している
+ * 間の条件のずれ（候補がある間だけ）を返し、案内と生成の結果を消せる。
  *
  * ここで見ないもの:
- * - 結果の並べ方と知らせ方・候補0件の理由・失敗の文言・目的地の補正 → `useRouteGeneration.result.test.ts`
+ * - 結果の並べ方と知らせ方・目的地の補正 → `useRouteGeneration.result.test.ts`
+ * - 条件を変えたことを「ルート生成」に添えること・「クリア」を押すこと → `app/page.test.tsx`・`app/page.mobile.test.tsx`
  * - 目的地が無い間は「ルート生成」を押せないこと → `app/page.mobile.test.tsx`
  * - 条件の値の持ち方（保存・地点の置き方・倍率の送り方） → `useGenerationConditions.test.ts`
  * - 入力から要求の形を組む細部（どの項目を比べないか・選んでいない出発時刻・キーの並びに依らない比較） →
