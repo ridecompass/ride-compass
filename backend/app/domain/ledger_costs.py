@@ -44,6 +44,10 @@ class LedgerParameters:
     def multiplier(self, axis_id: str) -> float:
         return self.multipliers.get(axis_id, STANDARD_COST_FACTOR)
 
+    def standard_seconds(self, axis_seconds: Mapping[str, float]) -> float:
+        """この値で求めた軸ごとの代償の秒`axis_seconds`の和を、つまみと倍率が標準の人の秒に直したもの（数えない軸は入らないまま）。"""
+        return sum(seconds / (self.strength * self.multiplier(axis_id)) for axis_id, seconds in axis_seconds.items())
+
 
 def ledger_parameters(preference: CostPreference, tuning: Tuning) -> LedgerParameters:
     """利用者の値`preference`と較正値`tuning`で組む。標準の人の値は`CostPreference()`で組む。"""

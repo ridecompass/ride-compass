@@ -77,31 +77,31 @@
       "color": "#16a34a"
     },
     {
-      "from": 45.0,
+      "from": 65.0,
       "color": "#84cc16"
     },
     {
-      "from": 55.0,
+      "from": 80.0,
       "color": "#fde047"
     },
     {
-      "from": 65.0,
+      "from": 100.0,
       "color": "#f59e0b"
     },
     {
-      "from": 80.0,
+      "from": 130.0,
       "color": "#ea580c"
     },
     {
-      "from": 120.0,
+      "from": 180.0,
       "color": "#dc2626"
     },
     {
-      "from": 200.0,
+      "from": 260.0,
       "color": "#db2777"
     },
     {
-      "from": 500.0,
+      "from": 400.0,
       "color": "#7c3aed"
     }
   ],

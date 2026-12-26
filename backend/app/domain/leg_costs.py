@@ -257,7 +257,7 @@ class LegCostComposer:
         self._material_fills = material_fills
         self._burden_fills = burden_fills
         self._settings = settings
-        self._parameters = parameters
+        self.parameters = parameters
         # 所要時間と費用の式が読む材料の値（材料の表の列をそのまま指す。切り出した区間の順）。
         self._static_material_arrays = dict(zip(search_materials.material_ids, search_materials.material_values, strict=True))
         self._categorical_material_arrays = dict(
@@ -418,12 +418,12 @@ class LegCostComposer:
     @cached_property
     def _ledger(self) -> LedgerCosts:
         """費目の帳簿の式。道のストレスは時刻に依らないので、ここで1回だけ求める。"""
-        return LedgerCosts.for_model(self._parameters, self._travel_inputs.model, self._burden_per_km)
+        return LedgerCosts.for_model(self.parameters, self._travel_inputs.model, self._burden_per_km)
 
     @cached_property
     def _burden_per_km(self) -> dict[str, np.ndarray]:
         """道のストレスの軸id→区間ごとの1kmあたりの重さ。"""
-        return burden_weights(self._settings.cost_axes, self._parameters, self._materials, self._burden_fills)
+        return burden_weights(self._settings.cost_axes, self.parameters, self._materials, self._burden_fills)
 
     def turn_penalty_by_axis(self, kickoffs: float) -> dict[str, float]:
         """曲がる所の漕ぎ出し`kickoffs`回の代償の秒（軸id → 秒。`LedgerCosts.turn_penalty_by_axis`）。"""

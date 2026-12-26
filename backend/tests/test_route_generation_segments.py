@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from app.domain.cost_axes import EFFORT_AXES
+from app.domain.cost_preference import CostPreference
 from app.domain.geo import bearing_between, haversine_distance_km
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.road_classes import AvoidanceClassification
@@ -432,6 +433,23 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
             assert getattr(segment.penalty, part) * sign > 0
         for segment in without_yes:
             assert getattr(segment.penalty, part) == 0
+
+
+async def test_the_penalty_per_km_of_a_road_does_not_change_with_how_heavily_the_rider_counts_the_burdens(engine_over):
+    """候補の帯の色を引く値。負荷を重く見る設定では代償の秒が増えるが、同じ道の1kmあたりの値は標準の設定と同じ。"""
+    corridor = road_network({1: (1, 2), 2: (2, 3)}, {node: (BASE_LAT, BASE_LON + (node - 1) * LON_STEP) for node in range(1, 4)},
+                            stop_density_of={2: 3.0})
+
+    async def ride(preference: CostPreference):
+        return (await (await engine_over(corridor, cost_preference=preference)).generate_via_waypoints(
+            node_point(corridor, 1), [], destination=node_point(corridor, 3), max_routes=1, start_time=DEPARTURE)).candidates[0]
+
+    standard = await ride(CostPreference())
+    heavy = await ride(CostPreference(strength=1.5, multipliers={"stopping": 2.0}))
+
+    assert standard.penalty_seconds_per_km > 0
+    assert heavy.penalty.burden_seconds > 2 * standard.penalty.burden_seconds
+    assert heavy.penalty_seconds_per_km == pytest.approx(standard.penalty_seconds_per_km, abs=0.1)
 
 
 async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_the_duration_or_the_penalty_per_km(
