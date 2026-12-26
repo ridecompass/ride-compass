@@ -3,7 +3,7 @@
  * 画面は一覧から選ぶだけ。
  *
  * ここで見ないもの:
- * - 印を要求へ載せること → `regionApi.test.ts`・`lensTiles.test.ts`
+ * - 印を要求へ載せること → `features/map/scene/groups/roadTiles.test.ts`・`lensTiles.test.ts`
  */
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

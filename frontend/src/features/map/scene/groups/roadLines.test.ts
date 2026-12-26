@@ -99,14 +99,15 @@ describe("道の区分ごとの避け方の段", () => {
   }).avoidance;
   // 全部の行を塗る形。
   const SHOWN = () => true;
-  // 好む道・好む道かつ避ける道・選べない行（通らない）の道かつ好む道・どの行にも当たらない道・避ける道。段の組み方の決まりの全部は
-  // 下の「backend が出す段の組み方の表」が見る。
+  // 好む道・好む道かつ避ける道・選べない行（通らない）の道かつ好む道・どの行にも当たらない道・避ける道・好む区分と通らない区分の
+  // 両方に当たる道。層をまたぐ段の組み方は、下の「backend が出す段の組み方の表」が見る。
   const roads = [
     { surface: "gravel" },
     { surface: "gravel", highway: "trunk" },
     { surface: "gravel", fixed: "closed" },
     {},
     { highway: "trunk" },
+    { surface: "dirt;gravel" },
   ];
 
   /** 道ごとに段の線が塗る色（描かない道は null）。線を出していなければ null。 */
@@ -128,8 +129,8 @@ describe("道の区分ごとの避け方の段", () => {
     return theme === "dark" ? level.color_on_dark : level.color;
   };
 
-  it("道の区分ごとの避け方の段（選んでいなければ既定。選べない行＝いつも通れない道も数える）を費用と同じに組んだ段の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
-    const chosen = { "surface.gravel": "prefer", "fixed.closed": "pass" } as const;
+  it("道の区分ごとの避け方の段（選んでいなければ既定。選べない行＝いつも通れない道も数える）を費用と同じに組んだ段（通らないは必ず効く）の色で、地の明るさに合わせて塗り、色の無い段の道は灰で塗り、どの行にも当たらない道は描かず、見ていなければ線を出さない", () => {
+    const chosen = { "surface.gravel": "prefer", "surface.dirt": "exclude", "fixed.closed": "pass" } as const;
     const unset = palette.semantic.road_avoidance_unset;
     for (const theme of ["light", "dark"] as const) {
       const [prefer, exclude, avoid] = (["prefer", "exclude", "avoid"] as const).map((key) => colorOf(key, theme));
@@ -140,13 +141,14 @@ describe("道の区分ごとの避け方の段", () => {
         exclude,
         null,
         avoid,
+        exclude,
       ]);
     }
     expect(paintedColors(avoidanceChoiceOf(avoidance, { "surface.gravel": "pass" }, "light", SHOWN))?.[0]).toBe(unset);
     expect(paintedColors({ levels: [], rows: [] })).toBeNull();
     // 塗る行に当たる道だけを塗り、色は塗らない行も組んだ段（砂利だけなら、幹線だけの道は描かず、砂利と幹線の道は通るの灰）。
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", (row) => row.key === "surface.gravel"))).toEqual(
-      [colorOf("prefer"), unset, colorOf("exclude"), null, null],
+      [colorOf("prefer"), unset, colorOf("exclude"), null, null, colorOf("exclude")],
     );
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", () => false))).toBeNull();
   });
