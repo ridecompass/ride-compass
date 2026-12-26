@@ -36,7 +36,13 @@ from app.domain.display_palette import (
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.map_display import AREA_OPACITY, HAZARD_OPACITY, LANDCOVER_OPACITY, ROAD_UNKNOWN_OPACITY
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
-from app.domain.registry import DisplayAxisSpec, DisplayCategorySpec, PrimaryAttributeSpec
+from app.domain.registry import (
+    ColorAxisSpec,
+    GlyphCategorySpec,
+    PointAttributeSpec,
+    SizeAxisSpec,
+    SizedCategorySpec,
+)
 from app.domain.weather_display import LINEAR_RAINBAND_COLOR, PRECIPITATION_COLOR_STOPS
 from app.domain.weather_elements import LEVELS_OF_SCALE
 
@@ -107,32 +113,29 @@ def over_ground(color: str, opacity: float) -> str:
     )
 
 
-def axis(key: str, count: int, glyphs: bool = False, **fields) -> DisplayAxisSpec:
-    """`glyphs`は行ごとに違う絵記号を付ける（点の先頭の軸）。"""
-    return DisplayAxisSpec(
-        key=key,
-        property=key,
-        categories=tuple(
-            DisplayCategorySpec(
-                key=f"{key}{i}", label=f"行{i}", values=(f"v{i}",), description=f"行{i}の道", glyph=f"g{i}" if glyphs else None
-            )
-            for i in range(count)
-        ),
-        **fields,
+def rows(cls, key: str, count: int, **fields) -> tuple:
+    return tuple(
+        cls(key=f"{key}{i}", label=f"行{i}", values=(f"v{i}",), description=f"行{i}の道", **{k: v[i] for k, v in fields.items()})
+        for i in range(count)
     )
 
 
 # --- 色の配り方 -------------------------------------------------------------------
 
 
-def test_only_the_first_axis_with_a_palette_gets_colors_and_only_declared_glyphs_reach_the_screen():
+def test_only_the_color_axis_gets_colors_and_only_declared_glyphs_reach_the_screen():
     """2本目の軸（大きさで示す事故の「死亡事故か」等）に色を配ると、地図のどこにも塗られない色が凡例にだけ並ぶ。画面は行が`glyph`の
     鍵を持つかで凡例の見本を絵にするかを分けるので、持たない行に空の値を配ると、大きさだけを示す行まで絵の見本になる。"""
-    attribute = PrimaryAttributeSpec(
+    attribute = PointAttributeSpec(
         attr_id="attr_a",
         label="属性A",
         geometry="point",
-        display_axes=(axis("main", 3, glyphs=True, palette="nominal", hue_slot=4), axis("size", 2)),
+        display_axes=(
+            ColorAxisSpec(
+                key="main", property="main", hue_slot=4, categories=rows(GlyphCategorySpec, "main", 3, glyph=["g0", "g1", "g2"])
+            ),
+            SizeAxisSpec(key="size", property="size", categories=rows(SizedCategorySpec, "size", 2, radius_px=[3, 6])),
+        ),
         tile_kind="poi",
     )
 
@@ -141,7 +144,7 @@ def test_only_the_first_axis_with_a_palette_gets_colors_and_only_declared_glyphs
     assert [c["color"] for c in main["categories"]] == nominal_colors(4, 3, None)
     assert [c["glyph"] for c in main["categories"]] == ["g0", "g1", "g2"]
     assert all("color" not in c and "glyph" not in c for c in size["categories"])
-    assert "palette" not in main and "hue_slot" not in main
+    assert "hue_slot" not in main and "tone" not in main
 
 
 @pytest.mark.parametrize(("ground", "on_dark"), GROUNDS)
@@ -228,18 +231,14 @@ COLORED = [
     (attr, spec, [c["color"] for c in resolved["categories"]])
     for attr in DISPLAYED
     for spec, resolved in zip(attr.display_axes, resolved_display_axes(attr), strict=True)
-    if spec.palette is not None
+    if isinstance(spec, ColorAxisSpec)
 ]
 
 
 @pytest.mark.parametrize(("attr", "spec", "colors"), COLORED, ids=[f"{a.attr_id}:{s.key}" for a, s, _ in COLORED])
 def test_colors_in_an_axis_stand_out_from_each_other(attr, spec, colors):
-    if spec.palette == "nominal":
-        pairs, threshold = itertools.combinations(colors, 2), NOMINAL_DELTA_E
-    else:
-        pairs, threshold = zip(colors, colors[1:]), ORDERED_DELTA_E
-    for a, b in pairs:
-        assert delta_e(a, b) >= threshold, (attr.attr_id, a, b)
+    for a, b in itertools.combinations(colors, 2):
+        assert delta_e(a, b) >= NOMINAL_DELTA_E, (attr.attr_id, a, b)
 
 
 def test_colors_of_point_layers_shown_together_are_not_too_close():

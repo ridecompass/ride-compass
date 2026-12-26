@@ -10,7 +10,7 @@
 import math
 from typing import Literal, NamedTuple
 
-from app.domain.registry import NOMINAL_HUE_SLOTS, PrimaryAttributeSpec
+from app.domain.registry import NOMINAL_HUE_SLOTS, ColorAxisSpec, PrimaryAttributeSpec
 
 #: 明度の上限。**基礎地図の背景（`SEMANTIC_COLORS["basemap_ground"]`）に対してコントラスト比3:1を割らない明るさ**
 #: ——これより明るい分類色は「薄い＝対象外」の表現と見分けられない。
@@ -311,20 +311,18 @@ def cost_series_colors(count: int) -> list[str]:
 def resolved_display_axes(attr: PrimaryAttributeSpec) -> list[dict]:
     """行の色を解決した表示定義。**色は宣言に無い**ので、配る直前にここで決める。
 
-    色を持つのは`palette`を宣言した軸（先頭の軸）の行だけで、他の軸の行は`color`を持たない
+    色を持つのは色の軸の行だけで、大きさの軸の行は`color`を持たない
     ——地図が塗らない色を配ると、凡例がそれを色見本として出す。"""
     axes = []
     for axis in attr.display_axes:
         count = len(axis.categories)
-        if axis.palette == "ordered":
-            colors: list[str | None] = list(ordered_colors(count))
-        elif axis.palette == "nominal":
-            colors = list(nominal_colors(axis.hue_slot or 0, count, axis.tone))
+        if isinstance(axis, ColorAxisSpec):
+            colors: list[str | None] = list(nominal_colors(axis.hue_slot, count, axis.tone))
         else:
             colors = [None] * count
         axes.append(
             {
-                **axis.model_dump(exclude={"categories", "palette", "hue_slot", "tone"}),
+                **axis.model_dump(exclude={"categories", "hue_slot", "tone"}),
                 "categories": [
                     {**c.model_dump(exclude_none=True), **({} if color is None else {"color": color})}
                     for c, color in zip(axis.categories, colors, strict=True)

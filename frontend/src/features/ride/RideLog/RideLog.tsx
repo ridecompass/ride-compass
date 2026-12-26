@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { Callout } from "@/components/ui/Callout/Callout";
+import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { List } from "@/components/ui/List/List";
 import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
@@ -107,7 +108,13 @@ function RideList({ trackMap }: RideLogProps) {
           >
             <RideLine ride={ride} />
           </Button>
-          {openId === ride.id && <RideOpened rideId={ride.id} trackMap={trackMap} onDeleted={() => setOpenId(null)} />}
+          {openId === ride.id && (
+            <RideOpened
+              rideId={ride.id}
+              trackMap={trackMap}
+              onDeleted={() => setOpenId((open) => (open === ride.id ? null : open))}
+            />
+          )}
         </li>
       ))}
     </List>
@@ -183,8 +190,10 @@ function RideOpened({
   const client = getQueryClient();
   const ride = useQuery({ queryKey: ["my-ride", rideId], queryFn: () => getMyRide(rideId) }, client);
   const [confirming, setConfirming] = useState(false);
+  const deleteKey = ["delete-ride", rideId];
   const remove = useMutation(
     {
+      mutationKey: deleteKey,
       mutationFn: () => deleteMyRide(rideId),
       onSuccess: () => {
         onDeleted();
@@ -194,6 +203,8 @@ function RideOpened({
     },
     client,
   );
+  // 消す要求は、走りを畳んで開き直しても続いているので、状態はこの部品の分でなく要求の置き場から読む。
+  const deleting = useMutationState({ filters: { mutationKey: deleteKey }, select: (m) => m.state }, client).at(-1);
 
   return (
     <div className="flex flex-col gap-2">
@@ -206,22 +217,29 @@ function RideOpened({
       ) : (
         trackMap(ride.data.track.coordinates)
       )}
-      {confirming ? (
-        <div className="flex items-center justify-end gap-2">
-          <span className={textVariants({ variant: "body" })}>{t("deleteWarning")}</span>
-          <Button usage={null} variant="ghost" onClick={() => setConfirming(false)}>
-            {t("deleteCancel")}
-          </Button>
-          <Button usage={null} variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            {t("deleteConfirm")}
-          </Button>
-        </div>
-      ) : (
-        <Button usage={null} variant="ghost" className="self-end" onClick={() => setConfirming(true)}>
-          {t("delete")}
-        </Button>
-      )}
-      {remove.error && <ErrorText error={remove.error} />}
+      <Button
+        usage={null}
+        variant="ghost"
+        className="self-end"
+        aria-haspopup="dialog"
+        disabled={deleting?.status === "pending"}
+        onClick={() => setConfirming(true)}
+      >
+        {t("delete")}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        title={t("deleteTitle")}
+        confirmLabel={t("deleteConfirm")}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          remove.mutate();
+        }}
+      >
+        {t("deleteWarning")}
+      </ConfirmDialog>
+      {deleting?.error && <ErrorText error={deleting.error} />}
     </div>
   );
 }

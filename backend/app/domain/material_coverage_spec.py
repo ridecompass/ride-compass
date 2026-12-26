@@ -84,7 +84,7 @@ class EdgeMaterialCoverageSpec:
 @dataclass(frozen=True)
 class NetworkMaterialCoverageSpec:
     """道路網の配列の区間（区間ごとに一番若い行）を母集団とし、配列の値が無い（NaN）区間を欠損に数える材料。DBに列を持たず、
-    配列を作るときに求める材料（`domain/material_catalog.py: MaterialSpec.source`が`profile`）に使う。"""
+    配列を作るときに求める材料（`domain/material_catalog.py: ProfileMaterial`）に使う。"""
 
     source: str
     missing_semantics: MissingSemantics

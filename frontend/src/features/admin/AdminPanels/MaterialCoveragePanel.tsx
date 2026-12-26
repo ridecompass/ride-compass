@@ -1,5 +1,6 @@
 "use client";
 
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { useTranslations } from "next-intl";
 import { vocabulary } from "@/types/generated/vocabulary";
 import { getMaterialCoverage } from "@/features/admin/adminApi";
@@ -148,14 +149,18 @@ function CoverageReport({ report }: { report: MaterialCoverageResponse }) {
         <CoverageSection title={t("ungroupedTitle")} hint={t("ungroupedHint")} entries={ungrouped} />
       )}
       {excluded.length > 0 && (
-        <details
-          className={cn(
-            textVariants({ variant: "hint" }),
-            "[&_summary]:cursor-pointer [&_ul]:mt-1 [&_ul]:mb-0 [&_ul]:pl-5",
-          )}
+        <Disclosure
+          className={textVariants({ variant: "hint" })}
+          triggerClassName="group flex items-center gap-1"
+          usage={null}
+          summary={
+            <>
+              <DisclosureChevron />
+              {t("excluded", { count: String(excluded.length) })}
+            </>
+          }
         >
-          <summary>{t("excluded", { count: String(excluded.length) })}</summary>
-          <ul>
+          <ul className="mt-1 mb-0 pl-5">
             {excluded.map((entry) => (
               <li key={entry.material_id}>
                 {t.rich("excludedEntry", {
@@ -166,7 +171,7 @@ function CoverageReport({ report }: { report: MaterialCoverageResponse }) {
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </>
   );

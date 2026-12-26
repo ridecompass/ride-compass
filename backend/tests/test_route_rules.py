@@ -1,7 +1,6 @@
 """`app/domain/route_rules.py`——候補として出してよい道の決まり（遠回り・往復・重なり）。
 
-遠回りは、乱数の道路網で、経路のどの区間についても一番軽い道を探す素朴な判定と比べる。早めに落とす`FirstRelayCheck`は、落とした道が
-本当に遠回りであることを、同じ素朴な判定で見る。同じ所を走る長さは、全部の点どうしを比べる素朴な数えと比べる。
+遠回りは、乱数の道路網で、経路のどの区間についても一番軽い道を探す素朴な判定と比べる。同じ所を走る長さは、全部の点どうしを比べる素朴な数えと比べる。
 
 ここで見ないもの:
 - 決まりを読んで候補を採る順 → `test_route_generation_behavior.py`
@@ -15,9 +14,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude
-from app.domain.route_joining import FirstRelayCheck
 from app.domain.route_rules import DetourCheck, LegWeights, Piece, RoadUse, RouteRules
-from app.domain.routing import Entries, PathSearch, RelayTree, Transitions, build_tree
+from app.domain.routing import Entries, PathSearch, Transitions, build_tree
 from tests.random_road_world import RandomWorld, path_cost, plain_costs, random_world, turn_cost
 
 SEEDS = st.integers(0, 2**32 - 1)
@@ -95,30 +93,7 @@ def test_a_detour_is_found_exactly_when_some_stretch_has_a_much_cheaper_way(seed
         search, {0: LegWeights(world.cost, world.slim, 0.5)}, world.turns, world.edge_from, world.edge_to, world.length_m, np.array(path),
         np.zeros(len(path), dtype=np.int64), pieces, chosen, _entries_after(world, path, pieces[chosen].start, world.turns), rules)
 
-    assert check.finds_detour(check.everywhere, joints) == _holds_detour(world, path, pieces, rules)
-
-
-@given(seed=SEEDS, window_m=st.floats(150.0, 600.0))
-def test_the_early_check_at_the_first_relay_drops_only_detours(seed, window_m):
-    world, rules = random_world(seed), _rules(window_m)
-    before = build_tree(world.slim, world.cost, world.length_m, world.leaving(0), world.edge_to, world.node_count)
-    relay, check = RelayTree(world.edge_to, world.node_count), FirstRelayCheck(world.edge_to)
-    for first in np.flatnonzero(before.node_best_state >= 0)[1::11].tolist():
-        head = before.path_to(int(before.node_best_state[first]))
-        entries = Entries.of(*world.slim.leaving(int(head[-1])))
-        nodes = relay.grow(world.slim, entries, world.cost, world.length_m, before, int(head[-1]), np.zeros(len(world.cost)), np.inf, 1.0)
-        states = relay.node_best_state[nodes]
-        states = states[relay.usable[states] == 1]
-        dropped = check.detours(
-            states, head, np.concatenate([[0.0], np.cumsum(world.length_m[head])]), window_m, rules.detour_max_ratio, world.slim,
-            entries, world.cost, before, relay)
-
-        for state in states[dropped].tolist():
-            path = [state]
-            while relay.predecessor[path[-1]] >= 0:
-                path.append(int(relay.predecessor[path[-1]]))
-            whole = head.tolist() + path[::-1]
-            assert _holds_detour(world, whole, (Piece(0, len(whole), False),), rules)
+    assert (check.find_detour(check.everywhere, joints[-1]) is not None) == _holds_detour(world, path, pieces, rules)
 
 
 def _use(east_north_m: list[tuple[float, float]], rises: list[float]) -> RoadUse:

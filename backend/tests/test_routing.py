@@ -16,7 +16,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.domain import routing
-from app.domain.routing import Entries, PathSearch, RelayTree, build_tree, shortest_lengths_to
+from app.domain.routing import Entries, PathSearch, build_tree, shortest_lengths_to
 from tests.random_road_world import path_cost, plain_costs, random_world, turn_cost
 
 SEEDS = st.integers(0, 2**32 - 1)
@@ -55,8 +55,7 @@ def test_a_tree_stopped_by_length_keeps_the_values_of_the_whole_tree(seed, limit
     """長さの上限で止めた木は、使う範囲（木の道のり＋そこから終点までが上限以内）の区間の値が、最後まで広げた木と同じ。範囲の外の
     届いていない区間は、`settled_cost`を下回る費用では着けない。"""
     world = random_world(seed)
-    home_m = shortest_lengths_to(world.edge_from, world.edge_to, world.length_m, np.ones(len(world.cost), dtype=bool),
-                                 world.node_count, 0, np.inf)
+    home_m = shortest_lengths_to(world.csr.arriving, world.edge_from, world.length_m, np.ones(len(world.cost), dtype=bool), 0, np.inf)
     whole, stopped = (build_tree(world.turns, world.cost, world.length_m, world.leaving(0), world.edge_to, world.node_count, **limits)
                       for limits in ({}, {"beyond_m": home_m, "limit_m": limit_m}))
 
@@ -82,7 +81,7 @@ def test_the_shortest_lengths_ignore_turns_and_the_roads_that_cannot_be_ridden(s
     passable = np.random.default_rng(seed).random(len(world.cost)) > 0.2
     free = world.turns.of(world.turns.indptr, world.turns.target, np.zeros(len(world.turns.target)))
     lengths = np.where(passable, world.length_m, np.inf)
-    got = shortest_lengths_to(world.edge_from, world.edge_to, world.length_m, passable, world.node_count, 0, np.inf)
+    got = shortest_lengths_to(world.csr.arriving, world.edge_from, world.length_m, passable, 0, np.inf)
 
     for node in range(1, world.node_count, 5):
         plain = plain_costs(free, lengths, world.leaving(node))[world.edge_to == 0].min(initial=np.inf)
@@ -125,34 +124,6 @@ def test_searches_between_two_points_return_a_cheapest_path_however_often_the_wo
         assert world.edge_from[path[0]] == start and world.edge_to[path[-1]] == goal
         assert path_cost(world.slim, world.cost, path if onward is None else np.append(path, onward)) == pytest.approx(
             cheapest + (0.0 if onward is None else float(world.cost[onward])))
-
-
-# --- 途中の点から先の木 ---
-
-
-@given(seed=SEEDS, join_m=st.floats(1.0, 400.0))
-def test_a_tree_from_a_relay_marks_the_roads_that_pass_the_relay_naturally(seed, join_m):
-    """使えるのは、途中の点から`join_m`の所まで（区間の途中なら区間の終わりまで）、手前の木でも途中の点を通る道が一番軽いもの。使える道の
-    費用は素朴な探し方と同じ。1つの作業の場所で続けて広げても、前の木の値が残らない。"""
-    world = random_world(seed)
-    tree = build_tree(world.slim, world.cost, world.length_m, world.leaving(0), world.edge_to, world.node_count)
-    relay_tree = RelayTree(world.edge_to, world.node_count)
-    home_m = np.zeros(len(world.cost))
-    for relay in np.flatnonzero(tree.node_best_state >= 0)[1::9].tolist():
-        last = int(tree.node_best_state[relay])
-        entries = Entries.of(*world.slim.leaving(last))
-        relay_tree.grow(world.slim, entries, world.cost, world.length_m, tree, last, home_m, np.inf, join_m)
-        plain = plain_costs(world.slim, world.cost, entries)
-
-        whole = build_tree(world.slim, world.cost, world.length_m, entries, world.edge_to, world.node_count)
-        paths = {state: whole.path_to(state) for state in np.flatnonzero(np.isfinite(plain)).tolist()}
-        reached = {state: np.cumsum(world.length_m[path]) for state, path in paths.items()}
-        beyond = [state for state in paths if reached[state][-1] >= join_m]
-        joins = {state: world.edge_to[paths[state][int(np.searchsorted(reached[state], join_m))]] for state in beyond}
-        natural = [state for state in beyond if last in tree.path_to(int(tree.node_best_state[joins[state]]))]
-
-        assert [state for state in beyond if relay_tree.usable[state] == 1] == natural
-        assert relay_tree.state_cost[natural] == pytest.approx(plain[natural])
 
 
 # --- 優先度キューの伸長 ---

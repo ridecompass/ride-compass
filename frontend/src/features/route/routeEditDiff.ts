@@ -6,10 +6,10 @@
  * には手順の全部が要る。差なら、隣り合った乗り換えが1つの区間にまとまることも含めて、利用者が
  * 地図で見比べる形そのものになる。
  */
-import { DISTANCE_SHOWN, ROUTE_FIGURES, type RouteFigure } from "@/features/route/routeFigures";
+import { ROUTE_FIGURES, type RouteFigure } from "@/features/route/routeFigures";
 import { pairedStretches } from "@/features/route/routeSplice";
 import { MINUTE_UNIT, secondsToMinutes } from "@/lib/duration";
-import { roundToDigits, signMark } from "@/lib/numberFormat";
+import { DISTANCE_SHOWN, roundToDigits, signMark } from "@/lib/numberFormat";
 import { routeEdgeKms } from "@/lib/routeDistance";
 import type { RouteCandidate } from "@/types/route";
 

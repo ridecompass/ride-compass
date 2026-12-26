@@ -20,7 +20,6 @@ from app.domain.graph import LeanEdge
 from app.domain.route import elevation_gain
 from app.domain.route_line import concat_edge_geometries
 from app.domain.route_search import (
-    LengthBand,
     PER_KM_QUANTUM,
     candidate_order,
     order_by_cost_per_km,
@@ -150,17 +149,6 @@ def test_route_passages_start_each_edge_after_the_ride_and_the_waits_before_it()
 # --------------------------------------------------------------------------------------
 # 途中の点の選び
 # --------------------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("length_m", "inside"),
-    [(18999.0, False), (19000.0, True), (21000.0, True), (21001.0, False), (np.nan, False)],
-    ids=["below", "lower_end", "upper_end", "above", "unreachable"],
-)
-def test_a_length_is_in_the_band_from_the_lower_to_the_upper_end(length_m, inside):
-    """目標20km±1km。帯の外の経路を返すと利用者の距離から外れる。届かない点（長さが無い）は帯に入らない。"""
-    (got,) = LengthBand.from_km(20.0, 1.0).contains(np.array([length_m]))
-    assert bool(got) is inside
 
 
 def test_cost_per_km_order_treats_differences_below_the_quantum_as_ties():

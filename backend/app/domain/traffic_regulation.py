@@ -18,7 +18,7 @@ from functools import cache
 import holidays
 import numpy as np
 
-from app.domain.search_graph import range_positions
+from app.domain.search_graph import range_members
 from app.domain.time_zone import JST, as_jst
 
 MINUTES_PER_DAY = 24 * 60
@@ -317,8 +317,8 @@ def regulation_codes(
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
-    owner = np.repeat(np.arange(len(rows)), count)
-    regulation = np.asarray(edge_regulations, dtype=np.int64)[range_positions(first, count)]
+    owner, hits = range_members(first, count)
+    regulation = np.asarray(edge_regulations, dtype=np.int64)[hits]
     kind_of_hit = np.asarray(regulation_kind, dtype=np.int64)[regulation]
     codes = {}
     for kind in EDGE_REGULATION_KINDS:
