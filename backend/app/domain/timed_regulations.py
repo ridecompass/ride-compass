@@ -51,7 +51,6 @@ class RegulationJudgement:
     turns: np.ndarray
 
     def _position(self, row: int) -> int | None:
-        """切り出した区間の順の行`row`の、`rows`の中の位置。規制の当たらない区間はNone。"""
         position = int(np.searchsorted(self.rows, row))
         return position if position < len(self.rows) and self.rows[position] == row else None
 
@@ -93,10 +92,9 @@ class TimedRegulations:
             return None
         active = active_slots(self._network.regulation_slot_values, start, end)
         key = np.packbits(active).tobytes()
-        cached = self._cache.get(key)
-        if cached is None:
-            cached = self._cache[key] = self._judge(key, active, (start, end))
-        return cached
+        if key not in self._cache:
+            self._cache[key] = self._judge(key, active, (start, end))
+        return self._cache[key]
 
     def _judge(self, key: bytes, active: np.ndarray, between: tuple[datetime, datetime]) -> RegulationJudgement:
         network = self._network
@@ -110,17 +108,20 @@ class TimedRegulations:
         masks = road_avoidance_masks(classes, self._levels, self._multipliers, n)
         excluded = masks.excluded | hard_filtered(facts, n)
         base = self._base_masks
-        full_excluded, full_scale = base.excluded.copy(), base.cost_scale.copy()
-        full_deciding, full_deciding_level = base.deciding_row.copy(), base.deciding_level.copy()
-        full_excluded[self.rows] = excluded
-        full_scale[self.rows] = np.where(excluded, 1.0, masks.cost_scale)
-        full_deciding[self.rows] = masks.deciding_row
-        full_deciding_level[self.rows] = masks.deciding_level
+
+        def spliced(whole: np.ndarray, part: np.ndarray) -> np.ndarray:
+            whole = whole.copy()
+            whole[self.rows] = part
+            return whole
+
         entry, exit_, regulation = self._turns
         prohibited = prohibited_turns(network, regulation, between)
         return RegulationJudgement(
-            key=key, masks=replace(base, excluded=full_excluded, cost_scale=full_scale, deciding_row=full_deciding,
-                                   deciding_level=full_deciding_level),
+            key=key, masks=replace(
+                base, excluded=spliced(base.excluded, excluded),
+                cost_scale=spliced(base.cost_scale, np.where(excluded, 1.0, masks.cost_scale)),
+                deciding_row=spliced(base.deciding_row, masks.deciding_row),
+                deciding_level=spliced(base.deciding_level, masks.deciding_level)),
             rows=self.rows, layers=layer_columns(self._definitions, {**facts, **classes}),
             timed=np.logical_or.reduce([kind_codes != 0 for kind_codes in timed.values()]),
             turns=np.stack([entry[prohibited], exit_[prohibited]], axis=1))
