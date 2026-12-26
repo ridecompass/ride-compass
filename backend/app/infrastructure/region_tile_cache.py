@@ -110,7 +110,7 @@ def prune_other_generations() -> int:
 def discard_region_tiles() -> int:
     """ディスクの地域タイル（全系統）を全部消し、消したタイルの数を返す。
 
-    タイルが焼く中身（派生の表・道の区分）を変えた側が、変更をコミットしたあとに呼ぶ。コミットの前に読み始めて捨てたあとに
+    タイルが焼く中身（派生の表・道の区分・較正値）を変えた側が、変更をコミットしたあとに呼ぶ。コミットの前に読み始めて捨てたあとに
     書き終えた1枚は、前の中身のまま次に捨てるまで残る。
     """
     return tile_cache.delete_where(lambda key: region_tile_kind(key) is not None)

@@ -195,6 +195,9 @@ _POI_POINTS_SQL = f"""
 
 _POI_CLUSTERED_SQL = _clustered_mvt_sql(_POI_POINTS_SQL, rows=("map_group",), properties=("kind",), preference="celled.kind")
 
+#: 点のタイルを焼くSQLが読む較正値のid。この値を保存したら、前の値で焼いたタイルを捨てる。
+TILE_TUNING_IDS = frozenset({STOP_CLUSTER_DISTANCE_ID})
+
 _POI_TILE_MVT_SQL = text(
     f"""
     WITH coverage AS ({COVERAGE_SQL}),

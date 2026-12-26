@@ -173,8 +173,8 @@ TUNING_PARAMETERS: tuple[TuningParameter, ...] = (
         STOP_CLUSTER_DISTANCE_ID,
         "停止の点をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ場所にある同種の停止要因の点を、1回の停止としてまとめる距離。日本のOSMは1つの信号交差点を流入路ごとの"
-        "信号と横断歩道の位置の複数の点で描くため、点をそのまま数えると停止回数を上回る。停止回数・地図の停止の点・"
-        "ルートの印が同じ値でまとめる。",
+        "信号と横断歩道の位置の複数の点で描くため、点をそのまま数えると停止回数を上回る。地図の停止の点は保存するとすぐに、"
+        "停止回数とルートの印は派生データを作り直すとこの値でまとめる。",
     ),
     TuningParameter(
         TURN_BEARING_DISTANCE_ID,

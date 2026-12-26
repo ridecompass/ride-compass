@@ -129,7 +129,7 @@ await set_json(key, payload, ttl_seconds=TTL, category="cache:xxx")
 書いた側が捨てる。道路網の配列は世代を**置き場の名前に入れ**（`road_network_store.py`）、読み手は読むたびに一番新しい世代の置き場を
 選ぶ。地図のタイル（路面・点・土地被覆と、タイルの材料）は鍵にDBの世代を持たず、**DBを書き換えた側が書き終えた後に捨てる**
 （`region_tile_cache.py: discard_region_tiles`。派生の作り直しの終わり（`batch/derive_cli.py: run`）と、道の区分の入れ替え
-（`services/road_class_service.py: RoadClassAdminService.replace`）と、較正値の保存（`services/tuning_service.py: TuningService.save_value`））。取込のあとは必ず派生を作り直すので、取込そのものは捨てない。
+（`services/road_class_service.py: RoadClassAdminService.replace`）と、タイルが読む較正値の保存（`services/tuning_service.py: TuningService.save_value`））。取込のあとは必ず派生を作り直すので、取込そのものは捨てない。
 捨てる前に読み始めたタイルが捨てた後に書かれると、そのタイルだけ前の表のまま残る（次に捨てるまで）。ブラウザは捨てた後もタイルの
 `max-age`（`api/cache_policy.py`）の間は前の絵を出す。
 
