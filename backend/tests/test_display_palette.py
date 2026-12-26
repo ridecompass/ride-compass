@@ -9,7 +9,6 @@
 このファイルで計算し、実装の換算式を使わない。
 
 ここで見ないもの:
-- 一次属性の表示の宣言そのものの不変条件（行の重なり・色相の起点・種別の網羅）→ `test_registry.py`・`test_primary_attributes.py`、欠損の意味 → `test_material_catalog.py`
 - 地図のレイヤー・グループ・情報源の宣言 → `test_map_display.py`
 - 行の値が画面の塗り分けの式になること → 画面側のテスト
 """

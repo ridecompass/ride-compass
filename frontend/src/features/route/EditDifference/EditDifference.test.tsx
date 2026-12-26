@@ -1,10 +1,10 @@
 /**
  * `features/route/EditDifference/EditDifference.tsx`——編集で作ったルートの中身の先頭に出す「元のルートとの違い」。
  *
- * 見るもの: 変えた区間の数（元と編集後で対応づけられなければ数と区間の並びを出さずにそう言う）、指標ごとの差の書き方（桁・単位・値の無い側があれば「—」）と増減の印を
- * 付けること、変えた区間ごとの元の位置と長さの差。
+ * 見るもの: 変えた区間の数（元と編集後で対応づけられなければ数と区間の並びを出さずにそう言う）、変えた区間ごとの元の位置と長さの差。
  *
- * ここで見ないもの: 差の求め方（Edge id列の差・区間からの距離）と、どの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。
+ * ここで見ないもの: 差の求め方（Edge id列の差・区間からの距離）と、差の書き方とどの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。
+ * 指標ごとの差に単位を付けること → `features/route/RouteOutcome/RouteOutcome.selected.test.tsx`。
  * 元の名前と距離・「元のルートを表示」で元へ切り替えること → `features/route/RouteOutcome/RouteOutcome.selected.test.tsx`。
  * 増減の印の色 → スタイル（テスト環境はTailwindを通さない）。
  */
@@ -79,14 +79,6 @@ function metric(figure: "distance" | "duration" | "burden"): HTMLElement {
 }
 
 describe("EditDifference", () => {
-  it("差は指標ごとの桁と単位で符号付きに書き、差の増減の印を付ける", () => {
-    renderDifference();
-    expect(metric("distance")).toHaveTextContent("+2.3km");
-    expect(metric("distance")).toHaveAttribute("data-worse", "true");
-    expect(metric("duration")).toHaveTextContent("−10分");
-    expect(metric("burden")).toHaveTextContent("±0分");
-  });
-
   it("変えた区間の数と、区間ごとに元の何km〜何kmかと長さの差を出す", () => {
     renderDifference();
     expect(region().querySelector('[data-state="matched"]')).toHaveTextContent(/\D1\D/);

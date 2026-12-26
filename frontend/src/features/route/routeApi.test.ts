@@ -3,11 +3,12 @@
  * `features/route/routeApi.ts: generateRoutes`——生成のジョブをbackendへ出し、終わるまで状態を問い合わせて結果を返す口。
  * - 出した直後に問い合わせ、backendに終わるまで（生成物`route-generate-config.json: job_wait_seconds`まで）待たせる。
  *   待ってから返ればすぐ次を問い合わせ、待たずに返れば前の問い合わせから間をおく。待ち・実行中の応答のたびに知らせる
- * - 終われば候補・条件・候補0件の理由を返し、失敗ならbackendの文言で投げる
+ * - 終われば候補と条件を返す
  * - 問い合わせの失敗は取り直す
  *
  * ここで見ないもの:
  * - 失敗の文言の組み立て・通信の失敗の包み直し → `lib/apiClient.test.ts`
+ * - 候補0件の理由とジョブの失敗の文言を画面に出すこと → `app/page.mobile.test.tsx`・`app/page.splice.test.tsx`
  * - 送る値を組み立てること・結果と進み方を画面の状態にすること → `generationRequest.test.ts`・`useRouteGeneration.test.ts`・
  *   `useRouteGeneration.result.test.ts`
  *
@@ -92,16 +93,6 @@ describe("generateRoutes", () => {
     ]);
   });
 
-  it("候補が0件なら、backendが返した理由を添えて返す", async () => {
-    stubJob([done([], "距離の条件に合う周回が見つかりませんでした")]);
-
-    await expect(generateRoutes(REQUEST)).resolves.toEqual({
-      routes: [],
-      conditions: CONDITIONS,
-      noCandidatesReason: "距離の条件に合う周回が見つかりませんでした",
-    });
-  });
-
   it("backendが待ってから返せばすぐ次を問い合わせ、待たずに返せば前の問い合わせから1.5秒おく。待ち・実行中の応答のたびに知らせる", async () => {
     // backendの代役: 1回目は待つ上限まで待って実行中、2回目は待たずに実行中、3回目で完了を返す。
     const replies = [
@@ -133,12 +124,6 @@ describe("generateRoutes", () => {
 
     await expect(result).resolves.toMatchObject({ routes: [expect.objectContaining({ id: "r1" })] });
     expect(onProgress).toHaveBeenCalledTimes(2);
-  });
-
-  it("ジョブが失敗したら、backendの文言で投げる", async () => {
-    stubJob([Response.json({ status: "failed", error: "ルートの生成に失敗しました" })]);
-
-    await expect(generateRoutes(REQUEST)).rejects.toThrow("ルートの生成に失敗しました");
   });
 
   it("問い合わせの失敗は取り直す", async () => {
