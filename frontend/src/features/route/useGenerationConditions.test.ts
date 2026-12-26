@@ -5,7 +5,8 @@
  * ここで見ないもの:
  * - 地点（出発地以外）の置き方・動かし方・消し方と、検索・名前のある点で置いた地点の候補と、周回の間に覚えておく目的地 →
  *   `usePointPlacement.test.ts`
- * - 一覧が届かない間に倍率を送らないこと → `useRouteGeneration.result.test.ts`
+ * - 一覧が届かない間は、選んだ倍率をそのまま送ること → `useRouteGeneration.result.test.ts`
+ * - 一覧が届いたあと、今の軸に無い倍率と無効を画面に出さず送らないこと → `app/page.test.tsx`
  * - 保存の読み書きそのもの → `hooks/useStoredState.test.tsx`
  * - 置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
  * - 地図の小窓から置く場面 → `app/page.map.test.tsx`
