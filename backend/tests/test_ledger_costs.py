@@ -29,10 +29,10 @@ VIBRATION = GRAVEL_BURDEN["material"]
 AXES = cost_axes(burden={"vibration": GRAVEL_BURDEN})
 
 
-def _parameters(strength=1.0, alpha=1.0, beta=180.0, exponent=0.0, disabled=(), **multipliers) -> LedgerParameters:
+def _parameters(strength=1.0, alpha=1.0, beta=180.0, exponent=0.0, **multipliers) -> LedgerParameters:
     return LedgerParameters(strength=strength, multipliers=multipliers, effort_alpha=alpha,
                             burden_seconds_per_km=beta, effort_weight_exponent=exponent,
-                            counts=CostPreference(disabled_axes=list(disabled)).counts)
+                            counts=CostPreference().counts)
 
 
 def _ledger(parameters: LedgerParameters, vibration_km: list[float]) -> LedgerCosts:
@@ -58,29 +58,23 @@ def test_the_penalty_is_the_strength_times_the_effort_over_the_flat_power_and_th
     assert penalty.tolist() == pytest.approx([expected])
 
 
-def test_a_disabled_axis_is_not_built_and_a_disabled_stop_axis_does_not_count_the_turns_either():
+@pytest.mark.parametrize(("preference", "built"), [
+    (CostPreference(disabled_axes=["ascent", "vibration", "stopping"]), {"headwind", "friction"}),
+    (CostPreference(strength=0.0), set()),
+], ids=["軸を無効にする", "全体の割合を0にする"])
+def test_a_disabled_axis_is_not_built_and_a_disabled_stop_axis_does_not_count_the_turns_either(preference, built):
     """無効の軸は組まず、軸ごとの秒にも和にも入らない（道のストレスの軸は、区間ごとの重さを作る所で落ちる）。停止（慣性の費目）を
-    無効にすると、曲がる所の漕ぎ出しも数えず、曲がる所の費用は時間だけになる。"""
-    parameters = _parameters(disabled=("ascent", "vibration", "stopping"))
+    無効にすると、曲がる所の漕ぎ出しも数えず、曲がる所の費用は時間だけになる。負荷の全体の割合を0にすると、全部の軸を無効に
+    したのと同じく、どの軸も組まない（内訳にも地図のレンズにも出ない）。"""
+    parameters = ledger_parameters(preference, TUNED)
     weights = burden_weights(AXES, parameters, {VIBRATION: CategoricalColumn.encode(["gravel"])}, NO_FILLS)
     ledger = LedgerCosts(parameters, wheel_power_w(RIDER), kickoff_extra_j(RIDER, TUNED), weights, np.full(1, 1000.0))
     ride = _ride(1, gravity=5000.0, inertia=kickoff_extra_j(RIDER, TUNED))
 
-    assert set(ledger.penalty_by_axis(ride)) == {"headwind", "friction"}
+    assert set(ledger.penalty_by_axis(ride)) == built
     assert ledger.penalty_seconds(ride).tolist() == [0.0]
     assert ledger.turn_penalty_by_axis(2.0) == {}
     assert ledger.transition_costs(np.array([10.0], dtype=np.float32), np.array([1.0], dtype=np.float32)).tolist() == [10.0]
-
-
-def test_with_the_strength_off_no_axis_is_built():
-    """負荷の全体の割合を無効（0）にすると、全部の軸を無効にしたのと同じく、どの軸も組まない（内訳にも地図のレンズにも出ない）。"""
-    parameters = ledger_parameters(CostPreference(strength=0.0), TUNED)
-    weights = burden_weights(AXES, parameters, {VIBRATION: CategoricalColumn.encode(["gravel"])}, NO_FILLS)
-    ledger = LedgerCosts(parameters, wheel_power_w(RIDER), kickoff_extra_j(RIDER, TUNED), weights, np.full(1, 1000.0))
-    ride = _ride(1, gravity=5000.0, inertia=kickoff_extra_j(RIDER, TUNED))
-
-    assert ledger.penalty_by_axis(ride) == {}
-    assert ledger.turn_penalty_by_axis(2.0) == {}
 
 
 def test_a_turn_costs_its_search_seconds_and_the_kickoffs_like_a_stop_on_a_road():

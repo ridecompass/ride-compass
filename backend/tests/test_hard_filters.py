@@ -39,8 +39,7 @@ MULTIPLIERS = level_multipliers(TUNED)
 @pytest.mark.parametrize(
     ("levels", "excluded", "scaled_by", "deciding"),
     [
-        ({"kind.national": "pass"}, False, "pass", None),
-        ({"kind.national": "avoid"}, False, "avoid", ("kind.national", "avoid")),
+        # 段ごとの倍率と理由の行は`test_road_avoidance.py`が見る。ここは区分の行が道に当たって探索へ届くこと。
         ({"kind.national": "exclude"}, True, "pass", ("kind.national", "exclude")),
         # 1つの道が2つの分け方の行に当たれば、段を組んだ段（組み方は`test_road_avoidance.py`）。
         ({"kind.national": "slight_prefer", "surface.gravel": "prefer"}, False, "prefer", ("surface.gravel", "prefer")),

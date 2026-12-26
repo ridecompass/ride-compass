@@ -217,18 +217,16 @@ _AMEDAS_UNAVAILABLE = (AmedasUnavailableError("置き場を読めない"), 503, 
 
 @pytest.mark.parametrize(("method", "path", "call", "dependency", "failure"), [
     ("GET", "/api/weather/warnings", {"params": POINT}, get_warning_service, _UPSTREAM_FAILED),
-    ("GET", "/api/weather/wbgt", {"params": POINT}, get_wbgt_service, _UPSTREAM_FAILED),
-    ("GET", "/api/weather/flood-forecast", {"params": POINT}, get_flood_service, _UPSTREAM_FAILED),
     ("GET", "/api/weather/amedas", {"params": POINT}, get_amedas_service, _AMEDAS_UNAVAILABLE),
     ("GET", "/api/weather", {"params": POINT}, get_weather_service, _MSM_UNAVAILABLE),
     ("GET", "/api/weather/msm-grid", {"params": TOKYO_BBOX}, get_weather_service, _MSM_UNAVAILABLE),
-    ("POST", "/api/weather/route-warning-timeline", {"json": ROUTE_POINTS}, get_warning_timeline_service, _UPSTREAM_FAILED),
 ])
 def test_a_source_that_could_not_be_obtained_is_a_failure_not_an_empty_answer(
     override_dependency, method, path, call, dependency, failure
 ):
     """空の応答は「出ていない」を表す（ルートの警報級の時系列なら「どの区域にも入らない」）。取れなかったことを同じ空で
-    返すと、画面は出ていないと見せるので、理由つきの失敗にする。"""
+    返すと、画面は出ていないと見せるので、理由つきの失敗にする。失敗の理由ごとの状態と文はアプリが1か所で決めるので、
+    例外を捕まえる処理を持つ口と、理由の種類ごとに1行を置く。"""
     error, status, detail = failure
     override_dependency(dependency, lambda: FakeService(error))
 

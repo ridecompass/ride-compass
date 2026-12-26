@@ -3,7 +3,6 @@
 時系列は気象庁の応答の形のまま上流の代役から返し、解くクライアント・区域の境界・domainの判定は本物を通す。
 
 ここで見ないもの:
-- 時系列の形を解くこと → `test_jma_warning_timeline_client.py`
 - 点の区域を通過へまとめる・区域の段の並びを選ぶ・注意報級の判定 → `test_jma_warning_timeline_domain.py`
 - 地点から区域を引くこと → `test_jma_area_boundaries.py`
 """
@@ -20,6 +19,7 @@ from tests.jma_area_fixtures import (
     CHIYODA_POINT,
     CLASS20_CODE,
     OFFSHORE_POINT,
+    SNOW_CODES,
     THUNDER_ADDITIONS,
     THUNDER_CODES,
     TIMELINE_DOCUMENT,
@@ -39,7 +39,7 @@ def _service(upstream) -> WarningTimelineService:
 
 async def test_the_route_gets_the_thunder_levels_of_each_area_it_passes_as_the_agency_gave_them(boundary_path):
     """段は気象庁のコマのまま（補間も読み替えもせず）、コードと注意報級かを添えて返る。区域の名前は地域マスタの
-    名前で、画面はこれを注意報級の時間帯の見出しに出す。"""
+    名前で、画面はこれを注意報級の時間帯の見出しに出す。千代田区の項目に無い種別は、東京地方（一次細分区域）の段で返る。"""
     upstream = area_lookup_upstream(boundary_path, timeline_document=TIMELINE_DOCUMENT)
     route = [CHIYODA_POINT, NEAR_CHIYODA_POINT, OFFSHORE_POINT]
 
@@ -48,12 +48,14 @@ async def test_the_route_gets_the_thunder_levels_of_each_area_it_passes_as_the_a
     assert result is not None
     [area] = result.areas
     assert (area.area_code, area.area_name, area.start_index, area.end_index) == (CLASS20_CODE, "千代田区", 0, 1)
+    assert set(area.kinds) == {"thunder", "snow"}
     thunder = area.kinds["thunder"]
     assert [(slot.start, slot.code, slot.advisory) for slot in thunder.slots] == [
         (datetime.fromisoformat(start), code, code == "20") for start, code in zip(TIMELINE_SLOT_STARTS, THUNDER_CODES, strict=True)
     ]
     assert all((slot.end - slot.start).total_seconds() == 3 * 60 * 60 for slot in thunder.slots)
     assert thunder.additions == THUNDER_ADDITIONS
+    assert [slot.code for slot in area.kinds["snow"].slots] == SNOW_CODES
 
 
 async def test_a_route_in_no_area_has_no_passes(boundary_path):
