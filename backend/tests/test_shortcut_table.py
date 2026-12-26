@@ -41,9 +41,11 @@ def test_the_points_are_linked_by_the_lightest_paths(seed):
     truth = [plain_costs(world.slim, np.where(usable, world.cost, np.inf), world.leaving(int(point))) for point in points]
     for i, costs in enumerate(truth):
         np.testing.assert_allclose(_reached(links.reach, i), costs, atol=SAME_COST)
-        for j in np.flatnonzero(np.hypot(x[points] - x[points[i]], y[points] - y[points[i]]) <= 300.0).tolist():
-            if i != j:
-                assert links.pairs.cost[0, i, j] == pytest.approx(costs[world.edge_to == points[j]].min(initial=np.inf), abs=SAME_COST)
+    apart_m = np.hypot(*(np.subtract.outer(values[points], values[points]) for values in (x, y)))
+    near = np.argwhere((apart_m <= 300.0) & (apart_m > 0)).tolist()
+    assert near
+    for i, j in near:
+        assert links.pairs.cost[0, i, j] == pytest.approx(truth[i][world.edge_to == points[j]].min(initial=np.inf), abs=SAME_COST)
     for k in range(len(links.start_point)):
         path = links.edges[links.offsets[k]:links.offsets[k + 1]]
         assert world.edge_from[path[0]] == points[links.start_point[k]] and world.edge_to[path[-1]] == points[links.end_point[k]]

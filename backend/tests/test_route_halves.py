@@ -5,10 +5,11 @@
 - 取り出した経路を候補として採るか → `test_route_generation_behavior.py`
 """
 import dataclasses
+import itertools
 
 import numpy as np
 import pytest
-from hypothesis import example, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
 from app.domain.route_halves import Half, LinkCells, LoopQueue, grown_half, joined_halves, link_cells, link_network, onward_links
@@ -52,7 +53,8 @@ def _check(world: RandomWorld, path: np.ndarray, rules: RouteRules) -> DetourChe
 
 def _queue(world: RandomWorld, inbound: np.ndarray, links: PointLinks, rules: RouteRules) -> LoopQueue:
     # 区間を1つの升目とみなす。向きの違う同じ道は同じ升目。
-    cells = LinkCells(links.offsets, np.maximum(np.minimum(links.edges, world.reverse_edge[links.edges]), 0), 50.0)
+    road = np.unique(np.sort(np.stack([world.edge_from, world.edge_to], axis=1), axis=1), axis=0, return_inverse=True)[1]
+    cells = LinkCells(links.offsets, road[links.edges], 50.0)
     return LoopQueue(links, world.slim, (world.cost, inbound), world.length_m, np.where(world.edge_from == HOME, 0.0, np.inf), 0, cells,
                      LengthBand(TARGET_M, TARGET_M - SHORTEST_M), 0.0, rules, 8, world.edge_from, world.edge_to, new_ground=False)
 
@@ -86,10 +88,7 @@ def test_the_loops_come_out_from_the_lightest(seed):
     rules = RouteRules(detour_window_m=240.0, detour_max_ratio=0.5, same_place_m=40.0, retrace_max_m=0.15 * TARGET_M, max_overlap_ratio=0.5, join_m=1.0)
     queue = _queue(world, inbound, links, rules)
     lightest, refilled = 0.0, False
-    for _ in range(10):
-        candidate = queue.next()
-        if candidate is None:
-            break
+    for candidate in itertools.islice(iter(queue.next, None), 10):
         path, joint = candidate.edges, candidate.joint_edge
         length_m = float(world.length_m[path].sum())
         legs_cost = np.where(np.arange(len(path)) < joint, world.cost[path], inbound[path]).sum()
@@ -108,6 +107,7 @@ def test_the_loops_come_out_from_the_lightest(seed):
         heads = np.concatenate([[0], np.cumsum(np.diff(links.offsets)[candidate.links])])
         queue.reject(candidate, int(heads[first]) + 1, int(heads[last + 1]) - 1, None)
         refilled = True
+    assume(lightest > 0)
 
 
 @given(seed=SEEDS)
@@ -142,10 +142,7 @@ def test_a_detour_with_a_known_bypass_never_comes_out_again(seed):
     # 列は、区間へ曲がって入る費用も区間の費用に入れるので、その分だけ遠回りとみなす割合が高い。
     turning = world.turns.cost[np.isfinite(world.turns.cost)].max() / (rules.detour_window_m * (world.cost / world.length_m).min())
     surely = dataclasses.replace(rules, detour_max_ratio=rules.detour_max_ratio * (1 + float(turning)) + 1e-3)
-    for _ in range(30):
-        candidate = queue.next()
-        if candidate is None:
-            break
+    for candidate in itertools.islice(iter(queue.next, None), 30):
         path = candidate.edges
         assert not any(np.array_equal(path[at:at + len(detour)], detour) for detour in known for at in range(len(path)))
         check = _check(world, path, surely)
@@ -158,3 +155,4 @@ def test_a_detour_with_a_known_bypass_never_comes_out_again(seed):
         if bypass is not None:
             # 手前と先の区間まで同じなら、曲がる費用も同じ。
             known.append(path[found[0] - 1:found[1] + 1])
+    assume(known)
