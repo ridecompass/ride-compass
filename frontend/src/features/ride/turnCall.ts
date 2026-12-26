@@ -1,5 +1,6 @@
 import { turnLabel } from "@/components/TurnArrow/TurnArrow";
 import { translate } from "@/i18n/config";
+import { roundToDigits } from "@/lib/numberFormat";
 import type { RouteTurn } from "@/types/route";
 
 /** 曲がる所の手前で向きを読む所（m）。遠い順で、最後の所だけは道のりの代わりに「まもなく」と読む。 */
@@ -21,7 +22,7 @@ export function turnCallStage(distanceM: number): TurnCallStage {
 function spokenDistance(distanceM: number): string {
   const roundedM = Math.round(distanceM / SPOKEN_DISTANCE_STEP_M) * SPOKEN_DISTANCE_STEP_M;
   if (roundedM < 1000) return translate("ride.voice.meters", { meters: String(roundedM) });
-  return translate("ride.voice.kilometers", { km: String(Number((distanceM / 1000).toFixed(1))) });
+  return translate("ride.voice.kilometers", { km: String(roundToDigits(distanceM / 1000, 1)) });
 }
 
 /** 読む段の言葉。道のりは刻みへ丸め、1km からはキロで小数1桁まで読む。曲がった先が押して歩く道なら、そのことを続けて読む。 */

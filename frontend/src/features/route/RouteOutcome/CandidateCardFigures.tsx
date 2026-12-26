@@ -9,7 +9,7 @@ import {
   RecommendedRouteIcon,
 } from "@/components/ui/icons/lucideIcons";
 import { candidateMeasure, type CandidateSort } from "@/features/route/routeTabLabel";
-import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
+import { DISTANCE_SHOWN, formatKm, formatMetric, roundToDigits } from "@/lib/numberFormat";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { formatPenalty } from "@/lib/routePenalty";
@@ -39,9 +39,9 @@ export function candidateMarks(
       const seconds = route.penalty.burden_seconds;
       return { value: seconds, text: formatPenalty(seconds) };
     }
-    const km = Number(route.distance_km.toFixed(DISTANCE_SHOWN.digits));
+    const km = roundToDigits(route.distance_km, DISTANCE_SHOWN.digits);
     const value = candidateMeasure("distance", { ...route, distance_km: km }, distanceGoalKm);
-    return { value, text: value.toFixed(DISTANCE_SHOWN.digits) };
+    return { value, text: formatKm(value) };
   };
   const bestOf = (measure: "burden" | "distance"): ReadonlySet<string> => {
     if (generated.length < 2) return new Set();
