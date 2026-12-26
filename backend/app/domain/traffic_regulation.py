@@ -14,6 +14,7 @@ from dataclasses import astuple, dataclass, fields
 from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
+from typing import Any
 
 import holidays
 import numpy as np
@@ -191,7 +192,7 @@ class RegulationSlot:
         return cls(bool(bicycle), *(None if v == _NONE else v for v in rest))
 
 
-def except_fields(slot: RegulationSlot) -> dict[str, int | None]:
+def except_fields(slot: RegulationSlot) -> dict[str, Any]:
     """組`slot`の当たる時間を、ほかの組の除外の欄にしたもの。"""
     return {"except_hours_from": slot.hours_from, "except_hours_to": slot.hours_to, "except_days": slot.days,
             "except_period_from": slot.period_from, "except_period_to": slot.period_to}
