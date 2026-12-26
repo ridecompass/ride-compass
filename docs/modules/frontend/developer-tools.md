@@ -24,7 +24,7 @@
 | `features/admin/SystemStatusPanel/SystemStatusPanel.tsx` | backend `/api/debug/stats`の集計・フロントバージョン・予報（MSM）の同期鮮度を表示するフローティングパネル | `/admin`「開発者」タブ |
 | `features/admin/BackendStatus/BackendStatus.tsx` | バックエンドの死活確認の簡易表示 | `/admin`「開発者」タブ |
 | `components/FloatingPanel/FloatingPanel.tsx` | `DebugConsole`/`SystemStatusPanel`が共有するドラッグ可能な浮動パネルの共通シェル（`react-rnd`ベース）。画面の大きさが変わったら（端末の回転等）画面の中へ寄せ直す。使い方の説明の案内（[ページ全体構成](page-composition.md)「使い方の説明」）も使う | 両パネルと使い方の説明の案内の実装基盤 |
-| `hooks/useCopyToClipboard.ts` | クリップボードへの書き込みと結果表示（コピー済み・失敗）。Clipboard APIは[SecureContext]のため、httpのIPアクセス等では`navigator.clipboard`自体がundefinedになる——`.catch()`はPromiseの拒否しか捕まえず、プロパティアクセスの同期TypeErrorをtryで受けないとボタンが無反応のままになる。失敗は握り潰さず文言を返す | `DebugConsole` |
+| `hooks/useCopyToClipboard.ts` | クリップボードへの書き込みと結果表示（コピー済み・失敗）。Clipboard APIは[SecureContext]のため、httpのIPアクセス等では`navigator.clipboard`自体がundefinedになる——`.catch()`はPromiseの拒否しか捕まえず、プロパティアクセスの同期TypeErrorをtryで受けないとボタンが無反応のままになる。失敗は握り潰さず文言を返す | `DebugConsole`・`HeaderMenu` |
 | `hooks/useDebugLog.ts`・`lib/debugLog.ts` | デバッグモードON/OFF状態・ログエントリのシングルストア（`useSyncExternalStore`） | |
 | `lib/longFrameLog.ts` | デバッグモードの間、画面を止めた長いコマ（Long Animation Frames）を、そのコマで時間を使ったスクリプトと一緒にデバッグログへ出す（対応しないブラウザではそう出して何もしない） | `app/HomeHeader.tsx`がデバッグモードの間だけ張る |
 | `lib/mapFrameLog.ts` | デバッグモードの間、地図の1コマが長かったときに、段（スタイルの更新・ソースごとのタイルの更新・層ごとの描く処理等）ごとの時間の上位をデバッグログへ出す。MapLibre の公開でない内部を包むので、無ければそう出して何もしない | `features/map/MapView/MapView.tsx`がデバッグモードの間だけ張る |

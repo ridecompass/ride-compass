@@ -25,4 +25,3 @@ def test_the_mode_switches_without_restart_and_reads_back(admin_credentials, ena
 
     assert (update_response.status_code, read_response.status_code) == (200, 200)
     assert update_response.json() == read_response.json() == {"debug_mode": enabled}
-
