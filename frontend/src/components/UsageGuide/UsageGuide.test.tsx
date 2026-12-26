@@ -33,33 +33,23 @@ afterEach(() => {
 });
 
 describe("UsageGuide", () => {
+  const byName = (name: string) => () => screen.getByRole("button", { name });
   it.each([
-    ["読み上げの名前の指定", "地図の色分け"],
-    ["名前を指す要素（複数なら空白でつなぐ）", "距離 km"],
-    ["中の文字（空白はまとめる）", "地図の 明るさ ▼"],
-    ["中の文字が無ければ題", "現在地へ移動"],
-  ])("名前は%sから引く", async (_, name) => {
+    ["読み上げの名前の指定から引く", byName("地図の色分け"), "地図の色分け"],
+    ["名前を指す要素（複数なら空白でつなぐ）から引く", byName("距離 km"), "距離 km"],
+    [
+      "部品の中の要素を押しても、部品の中の文字（空白はまとめる）から引く",
+      () => screen.getByText("▼"),
+      "地図の 明るさ ▼",
+    ],
+    ["中の文字が無ければ題から引く", byName("現在地へ移動"), "現在地へ移動"],
+    ["引けない部品は「この項目」とする", () => screen.getByTestId("no-name"), translate("common.usageGuide.unnamed")],
+  ])("名前は、%s", async (_, pressed, name) => {
     renderScreen();
 
-    await userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(pressed());
 
     expect(explanation()?.querySelector("p")).toHaveTextContent(name);
-  });
-
-  it("名前を引けない部品は「この項目」とし、使い方の文が無ければまだ無いと出す", async () => {
-    renderScreen();
-
-    await userEvent.click(screen.getByTestId("no-name"));
-
-    expect(explanation()).toHaveTextContent(translate("common.usageGuide.unnamed"));
-  });
-
-  it("部品の中の要素を押しても、その部品を説明する", async () => {
-    renderScreen();
-
-    await userEvent.click(screen.getByText("▼"));
-
-    expect(explanation()?.querySelector("p")).toHaveTextContent("地図の 明るさ ▼");
   });
 
   it.each([["ラベル", () => screen.getByText("段階1")]])(
@@ -106,23 +96,17 @@ describe("UsageGuide", () => {
     expect(explanation() !== null).toBe(shown);
   });
 
-  it("押したあと取り消されたら、離しても説明を出さない", () => {
-    renderScreen();
-    const button = screen.getByRole("button", { name: "地図の色分け" });
-
-    fireEvent.pointerDown(button, { clientX: 0, clientY: 0 });
-    fireEvent.pointerCancel(button);
-    fireEvent.pointerUp(button, { clientX: 0, clientY: 0 });
-
-    expect(explanation()).not.toBeInTheDocument();
-  });
-
-  it("部品の外で押して案内の上で離したら、押し始めは捨て、のちに案内で押して部品の上で離しても説明を出さない", () => {
+  it("押したあと取り消された押し方と、部品の外で押し始めた押し方（案内の上で離して押し始めは捨て、のちに案内で押して部品の上で離す）では説明を出さない", () => {
     renderScreen();
     const part = screen.getByRole("button", { name: "地図の色分け" });
     const guide = screen.getByRole("button", {
       name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
     });
+
+    fireEvent.pointerDown(part, { clientX: 0, clientY: 0 });
+    fireEvent.pointerCancel(part);
+    fireEvent.pointerUp(part, { clientX: 0, clientY: 0 });
+    expect(explanation()).not.toBeInTheDocument();
 
     fireEvent.pointerDown(screen.getByText("本文の文字"), { clientX: 100, clientY: 100 });
     fireEvent.pointerUp(guide, { clientX: 100, clientY: 100 });
@@ -204,17 +188,7 @@ describe("UsageGuide", () => {
     expect(document.querySelector<HTMLElement>(`[${USAGE_GUIDE_ATTRIBUTE}="frame"]`)?.style.left).toBe("200px");
   });
 
-  it("部品の上のマウスの操作は既定の動きまで止め、タッチは部品へ届けずにスクロールを残す", () => {
-    renderScreen();
-    const target = screen.getByRole("button", { name: "地図の色分け" });
-
-    expect(fireEvent.mouseDown(target)).toBe(false);
-    expect(fireEvent.contextMenu(target)).toBe(false);
-    expect(fireEvent.dblClick(target)).toBe(false);
-    expect(fireEvent.touchStart(target, { touches: [{ clientX: 0, clientY: 0 }] })).toBe(true);
-  });
-
-  it("タッチは部品の受け口へ届かない", () => {
+  it("部品の上のマウスの操作は既定の動きまで止め、タッチは部品の受け口へ届けずにスクロールを残す", () => {
     const onTouchStart = vi.fn();
     render(
       <>
@@ -224,9 +198,12 @@ describe("UsageGuide", () => {
         <UsageGuide onEnd={vi.fn()} />
       </>,
     );
+    const target = screen.getByRole("button", { name: "押す" });
 
-    fireEvent.touchStart(screen.getByRole("button", { name: "押す" }), { touches: [{ clientX: 0, clientY: 0 }] });
-
+    expect(fireEvent.mouseDown(target)).toBe(false);
+    expect(fireEvent.contextMenu(target)).toBe(false);
+    expect(fireEvent.dblClick(target)).toBe(false);
+    expect(fireEvent.touchStart(target, { touches: [{ clientX: 0, clientY: 0 }] })).toBe(true);
     expect(onTouchStart).not.toHaveBeenCalled();
   });
 });

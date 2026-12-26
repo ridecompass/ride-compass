@@ -10,8 +10,7 @@
  * - 乗り換え先の求め方の細部（区間の割り方・下限・折り返しを出さない・重なる代替のまとめ方） → `stretchAlternatives.test.ts`、
  *   形の継ぎ方 → `routeSplice.test.ts`。ここでは分かれ道が1つずつの網で、出る・乗り換えた経路から次が出ることを見る
  * - 編集面の表示（差・戻す操作・失敗の出し方） → `RouteSplicePanel/RouteSplicePanel.test.tsx`
- * - 地図に帯が出る・消えることとタップ → `app/page.splice.test.tsx`、選んだ帯・外れる区間・作っている途中のルートの描き方 →
- *   `features/map/scene/scene.routes.contract.test.ts`
+ * - 地図に帯が出る・消えることとタップ → `app/page.splice.test.tsx`
  * - 作った経路を結果へ足す・既存の候補を選ぶ → `useRouteResults.test.ts`・`app/page.splice.test.tsx`
  *
  * 差し替えたもの: 画面の設定の応答（網の層。`testing/spliceSession.ts`）。

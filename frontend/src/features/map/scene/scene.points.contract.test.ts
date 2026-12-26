@@ -150,19 +150,12 @@ describe("基礎地図の店・施設の印", () => {
   const stopPlace = POINT_LAYERS.find((layer) => layer.attr_id === "stop_place")!;
   const stopPlaceAxisKey = pointAxisKey(stopPlace, stopPlace.display_axes[0]);
 
-  it("立ち寄り先を出しても、補給休憩のコンビニは基礎地図に描く", () => {
-    const { map } = drawBasemap();
-
-    rebuild(map, shown({ stop_place: true }));
-
-    expect(drawsAnyRank(map, CONVENIENCE)).toBe(true);
-  });
-
-  it("凡例で隠した群の種類は、立ち寄り先を出していても基礎地図に描く", () => {
+  it("立ち寄り先を出しても、補給休憩のコンビニと凡例で隠した群の種類は基礎地図に描く", () => {
     const { map } = drawBasemap();
 
     rebuild(map, shown({ stop_place: true }, { hiddenLegendKeys: { [stopPlaceAxisKey]: ["eat_drink"] } }));
 
+    expect(drawsAnyRank(map, CONVENIENCE)).toBe(true);
     expect(drawsAnyRank(map, { class: "restaurant", subclass: "restaurant" })).toBe(true);
     expect(drawsAnyRank(map, { class: "park", subclass: "park" })).toBe(false);
   });

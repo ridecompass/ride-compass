@@ -44,25 +44,44 @@ describe("sourceTimeline（段を1本の時系列へつなぐ）", () => {
 
 describe("selectFrame（選んだ時刻に描くコマ）", () => {
   const now = new Date("2026-09-24T00:00:00Z");
-  const minutes = (value: number) => new Date(now.getTime() + value * 60_000);
+  const seconds = (value: number) => new Date(now.getTime() + value * 1000);
+  const minutes = (value: number) => seconds(value * 60);
   // 0分・10分・20分の3コマ。
   const frames = [0, 10, 20].map((value) => ({ time: minutes(value), ref: value }));
-  const pick = (rule: FrameRule, at: Date) => selectFrame(rule, frames, at, now)?.ref;
+  const nearest: FrameRule = { kind: "nearest", windowMinutes: null };
+  const latestObservation: FrameRule = { kind: "latestObservation", windowMinutes: 20 };
+  const windowed: FrameRule = { kind: "current", windowMinutes: 180 };
 
-  it("一番近いコマ: 最も近いコマ", () => {
-    expect(pick({ kind: "nearest", windowMinutes: null }, minutes(6))).toBe(10);
-  });
-
-  it("最新の観測: 最新の観測から窓の幅までは最新の観測を出し、それより先では描かない", () => {
-    const rule: FrameRule = { kind: "latestObservation", windowMinutes: 20 };
-    expect(pick(rule, minutes(40))).toBe(20);
-    expect(pick(rule, minutes(41))).toBeUndefined();
-  });
-
-  it("現在: 窓が無ければ選んだ時刻によらず現在のコマ、窓があれば現在から窓の幅の間だけ", () => {
-    expect(pick({ kind: "current", windowMinutes: null }, minutes(24 * 60))).toBe(0);
-    const windowed: FrameRule = { kind: "current", windowMinutes: 180 };
-    expect(pick(windowed, minutes(180))).toBe(0);
-    expect(pick(windowed, minutes(181))).toBeUndefined();
+  // コマの端と窓の今の側は、1秒の揺れまで範囲内。
+  it.each([
+    ["一番近いコマ: 範囲内なら最も近いコマ", nearest, frames, minutes(6), 10],
+    ["一番近いコマ: 最初のコマの前は1秒の揺れまで", nearest, frames, seconds(-1), 0],
+    [
+      "一番近いコマ: 最初のコマより前は描かない（過ぎた時刻に最初のコマを出し続けない）",
+      nearest,
+      frames,
+      minutes(-1),
+      undefined,
+    ],
+    ["一番近いコマ: 最後のコマの後は1秒の揺れまで", nearest, frames, seconds(20 * 60 + 1), 20],
+    ["一番近いコマ: 最後のコマより後は描かない", nearest, frames, seconds(20 * 60 + 1.001), undefined],
+    ["一番近いコマ: コマが無ければ描かない", nearest, [], now, undefined],
+    ["最新の観測: 観測の範囲内は最も近いコマ", latestObservation, frames, minutes(12), 10],
+    ["最新の観測: 最新の観測から窓の幅までは最新の観測", latestObservation, frames, minutes(40), 20],
+    ["最新の観測: 窓の幅より先では描かない", latestObservation, frames, seconds(40 * 60 + 1), undefined],
+    ["最新の観測: 観測が無ければ描かない", latestObservation, [], now, undefined],
+    [
+      "現在: 窓が無ければ選んだ時刻によらず現在のコマ",
+      { kind: "current", windowMinutes: null },
+      frames,
+      minutes(24 * 60),
+      0,
+    ],
+    ["現在: 窓の今の側は1秒の揺れまで", windowed, frames, seconds(-1), 0],
+    ["現在: 今より前は描かない", windowed, frames, seconds(-1.001), undefined],
+    ["現在: 窓の幅ちょうどまで", windowed, frames, minutes(180), 0],
+    ["現在: 窓の幅より先では描かない", windowed, frames, seconds(180 * 60 + 1), undefined],
+  ] as const)("%s", (_scene, rule, given, at, expected) => {
+    expect(selectFrame(rule, given, at, now)?.ref).toBe(expected);
   });
 });
