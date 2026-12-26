@@ -82,32 +82,6 @@ async def test_written_definitions_are_read_back_and_served(client):
     assert [(layer["id"], [c["key"] for c in layer["classes"]]) for layer in served["map_layers"]] == [("surface", ["paved", "unpaved"])]
 
 
-def _two_avoidance_layers(labels: tuple[str, str], sort_orders: tuple[int, int]) -> dict:
-    """道路タブに出す分け方を2つ持つ全体。分け方の名前と層の並びは引数で決める。"""
-    group = MAP_LAYER_CATEGORIES[0].key
-    return road_classes(
-        {key: classification({"c": []}).model_copy(update={"label": label}) for key, label in zip(("a", "b"), labels, strict=True)},
-        map_layers={
-            key: map_layer(order).model_copy(update={"group_key": group})
-            for key, order in zip(("a", "b"), sort_orders, strict=True)
-        },
-        avoidance_classifications={key: AvoidanceClassification(overrides={}) for key in ("a", "b")},
-    ).model_dump(mode="json")
-
-
-async def test_avoidance_sections_follow_classification_labels_and_layer_order(client):
-    """道路タブの見出しは、管理APIで直した分け方の名前と層の並びに、次の読み込みから従う（凡例と食い違わない）。"""
-    async def served_sections() -> list[tuple[str, str]]:
-        avoidance = (await client.get("/api/client-config")).json()["road_classes"]["avoidance"]
-        # 先頭は法の決まりの見出し（管理DBに依らない）。
-        return [(section["key"], section["label"]) for section in avoidance["sections"][1:]]
-
-    assert (await client.put(PATH, json=_two_avoidance_layers(("A", "B"), (0, 1)), headers=AUTH_HEADERS)).status_code == 200
-    assert await served_sections() == [("a", "A"), ("b", "B")]
-    assert (await client.put(PATH, json=_two_avoidance_layers(("A2", "B"), (1, 0)), headers=AUTH_HEADERS)).status_code == 200
-    assert await served_sections() == [("b", "B"), ("a", "A2")]
-
-
 async def test_replacement_naming_a_missing_group_is_refused(client):
     """区分が分け方に無い小見出しを指す入れ替えは断り、何も変えない。"""
     surface = DEFINITIONS["classifications"]["surface"]

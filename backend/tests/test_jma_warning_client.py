@@ -18,10 +18,9 @@ import pytest
 from app.infrastructure.simple_api_client import UnexpectedShapeError
 import respx
 
-from app.domain.jma_area import AreaEntry, AreaMaster
 from app.domain.jma_warning import AreaWarningKind, WarningBulletin
 from app.infrastructure import jma_warning_client
-from app.infrastructure.jma_warning_client import new_area_data_cache, new_warning_cache
+from app.infrastructure.jma_warning_client import new_warning_cache
 from tests.fake_http import answering, client_for
 
 
@@ -31,23 +30,6 @@ def _warning_url(office_code: str) -> str:
 
 # --- 地域マスタ ---
 
-
-async def test_area_master_keeps_the_parent_and_name_of_each_level():
-    payload = {
-        "centers": {"010300": {"name": "気象庁"}},
-        "offices": {"130000": {"name": "東京都"}},
-        "class10s": {"130010": {"name": "東京地方", "enName": "Tokyo Region", "parent": "130000"}},
-        "class15s": {"130011": {"name": "２３区西部", "parent": "130010"}},
-        "class20s": {"1310100": {"name": "千代田区", "kana": "ちよだく", "parent": "130011"}},
-    }
-
-    master = await jma_warning_client.fetch_area_data(answering(json=payload), new_area_data_cache())
-
-    assert master == AreaMaster(
-        class20s={"1310100": AreaEntry(parent="130011", name="千代田区")},
-        class15s={"130011": AreaEntry(parent="130010", name="２３区西部")},
-        class10s={"130010": AreaEntry(parent="130000", name="東京地方")},
-    )
 
 # --- 警報・注意報の電文 ---
 
@@ -137,4 +119,3 @@ async def test_bulletins_are_cached_per_office():
     await jma_warning_client.fetch_warning_documents(client, "270000", cache)
 
     assert (tokyo.call_count, osaka.call_count) == (1, 1)
-

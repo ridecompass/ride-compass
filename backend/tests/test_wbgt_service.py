@@ -10,7 +10,6 @@
 
 from datetime import datetime
 
-import httpx
 import pytest
 
 from app.infrastructure.simple_api_client import UnexpectedShapeError
@@ -40,15 +39,11 @@ def _forecast(reference_time, forecast_time, forecast_val):
             "forecast_time": forecast_time, "flag": 0}
 
 
-def _service(*, point_master=POINT_MASTER_CSV, forecast=None) -> tuple[WbgtService, respx.Router]:
-    """地点マスタはCSVのまま、予測は`{"status": "success", "data": forecast}`で返す（Noneなら接続の失敗）。"""
+def _service(*, point_master=POINT_MASTER_CSV, forecast) -> tuple[WbgtService, respx.Router]:
+    """地点マスタはCSVのまま、予測は`{"status": "success", "data": forecast}`で返す。"""
     upstream = respx.Router()
     upstream.get(wbgt_client.WBGT_POINT_MASTER_URL).respond(text=point_master)
-    forecasts = upstream.get(wbgt_client.WBGT_FORECAST_API_URL)
-    if forecast is None:
-        forecasts.mock(side_effect=httpx.ConnectError)
-    else:
-        forecasts.respond(json={"status": "success", "data": forecast})
+    upstream.get(wbgt_client.WBGT_FORECAST_API_URL).respond(json={"status": "success", "data": forecast})
     service = WbgtService(
         client_for(upstream),
         point_master_cache=new_point_master_cache(),

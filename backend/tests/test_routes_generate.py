@@ -37,8 +37,7 @@ from app.domain.cost_axes import EFFORT_AXES
 from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
-from app.domain.road_avoidance import avoidance_rows
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification
+from app.domain.road_classes import AvoidanceClassification
 from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_SPLICED_EDGES, MAX_WAYPOINTS
 from app.infrastructure import rate_limiter, road_network_store
@@ -318,10 +317,7 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
     assert conditions["cost_preference"] == {
         "strength": 2.0, "multipliers": {**{axis_id: 1.0 for axis_id in EFFORT_AXES if axis_id != "headwind"}, BAD_AXIS: 0.5},
         "disabled_axes": ["headwind"]}
-    # 管理DBの分け方の行だけを比べる（コードが持つ行は、既定の段でいつも並ぶ）。
-    code_rows = {row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
-    assert {key: level for key, level in conditions["road_avoidance"].items()
-            if key not in code_rows} == {"kind.local": "avoid"}
+    assert conditions["road_avoidance"] == {"kind.local": "avoid"}
     assert conditions["assumed_speed_kmh"] == 25.0
     assert conditions["map_marks"] == [RIDE_BAND]
 
