@@ -71,14 +71,39 @@
   },
   "lens_quantity_label": "1kmあたりの負荷",
   "lens_unit": "秒/km",
-  "route_burden_thresholds": [
-    45.0,
-    55.0,
-    65.0,
-    80.0,
-    120.0,
-    200.0,
-    500.0
+  "route_burden_bands": [
+    {
+      "from": 0.0,
+      "color": "#16a34a"
+    },
+    {
+      "from": 45.0,
+      "color": "#84cc16"
+    },
+    {
+      "from": 55.0,
+      "color": "#fde047"
+    },
+    {
+      "from": 65.0,
+      "color": "#f59e0b"
+    },
+    {
+      "from": 80.0,
+      "color": "#ea580c"
+    },
+    {
+      "from": 120.0,
+      "color": "#dc2626"
+    },
+    {
+      "from": 200.0,
+      "color": "#db2777"
+    },
+    {
+      "from": 500.0,
+      "color": "#7c3aed"
+    }
   ],
   "client_tuning": {
     "speed.max_descent_kmh": null,

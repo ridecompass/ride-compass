@@ -22,7 +22,7 @@ from pydantic import Field, field_validator, model_validator
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.axis_templates import evaluate_breakpoint_linear
 from app.domain.cycling_speed import SegmentRide
-from app.domain.display_palette import cost_series_colors
+from app.domain.display_palette import ROUTE_BURDEN_COLORS, cost_series_colors
 from app.domain.lens_total import TOTAL_LENS_ID
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import CLASS_MATERIAL_PREFIX, RoadClassDefinitions
@@ -91,9 +91,9 @@ _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 LENS_QUANTITY_LABEL = "1kmあたりの負荷"
 LENS_UNIT = "秒/km"
 
-#: ルートの候補全体の1kmあたりの負担の秒を色で見せる段の境目（昇順）。道1本の段（`LensBands`）では分けられない——ルート全体では急な所が
+#: ルートの候補全体の1kmあたりの負担の秒を色で見せる段（下限の秒→色。昇順）。道1本の段（`LensBands`）では分けられない——ルート全体では急な所が
 #: 平らな所とならされ、平地の周回はどれも道1本の下の数段に入る。境目は、平地・坂のある街・山・峠の周回30kmの候補が別の段に分かれる値。
-ROUTE_BURDEN_THRESHOLDS = (45.0, 55.0, 65.0, 80.0, 120.0, 200.0, 500.0)
+ROUTE_BURDEN_BANDS = dict(zip((0.0, 45.0, 55.0, 65.0, 80.0, 120.0, 200.0, 500.0), ROUTE_BURDEN_COLORS, strict=True))
 
 
 class LensBands(StrictModel):
