@@ -45,8 +45,7 @@ _MATERIAL_BATCH = 200_000
 async def build(repository: RoadGraphRepository, revision: int, columns: NetworkColumns, ordered: NetworkColumns
                 ) -> RoadNetwork:
     """DBから道路網全体の事実を読んで`columns`へ書き、場所の順に並べ替えて`ordered`へ写した`revision`の世代の`RoadNetwork`を
-    組む（`domain/road_network_build.py`）。
-    較正値は、読む表を作り直したときに使った値で読む。"""
+    組む（`domain/road_network_build.py`）。較正値は管理画面の今の値で読む。"""
     started = time.monotonic()
     return_large_buffers_at_once()
     await _read_nodes(repository, columns)

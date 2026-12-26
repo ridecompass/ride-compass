@@ -5,10 +5,11 @@
 見るのは、取り込んだ道が通るタイル（道から1画素の内に掛かる隣のタイルを含む）だけを、宣言した製品ごとにPNG形式のURLから取り、
 返ったものをタイルごとに置いて404は置かないこと。道の通らないタイルを取ると、公共の配信元へ範囲の全タイルぶんを求め、
 置き場が道の無い山や海のタイルで埋まる。隣のタイルを取らないと、タイルの端の点が隣の画素を読めず、境で値が段になる。
+どの製品も1枚も返さないときは、前のタイルを残すこと（消すと、作り直しがどの区間も標高の無いものに入れ替える）。
 
 ここで見ないもの:
 - 置き場のパスの形（`app/infrastructure/dem_tile_store.py`）→ 置いたものを同じモジュールで読み戻すだけで、形は見ない
-- 取込の後の回にだけ取ること・置き換わらなかった前のタイルを消すこと → `test_fetch_cli.py`
+- 取込の後の回にだけ取ること・置き換わらなかった前のタイルを消すこと・上流が1つも出さなかった置き場を残すこと → `test_fetch_cli.py`
 """
 
 import asyncio
@@ -61,12 +62,15 @@ def _serve(respx_mock) -> list[tuple[str, int, int, int]]:
 
 @pytest.mark.asyncio(loop_scope="module")
 async def test_only_the_tiles_a_road_passes_are_fetched_and_stored_per_product(
-        app_on_test_database, derive_conn, dem_tile_root, respx_mock):
+        app_on_test_database, derive_conn, dem_tile_root, respx_mock, caplog):
     """1つの製品が返しても他の製品を取りやめず、各製品を宣言したズームで取る。道はTの右端から半画素の内を通るので、右隣の
-    タイルも取り、ほかの隣は取らない。z14ではTの右端が親タイルの中ほどなので、親の1枚だけを取る。"""
+    タイルも取り、ほかの隣は取らない。z14ではTの右端が親タイルの中ほどなので、親の1枚だけを取る。1つの製品でも返せば、道の通らなく
+    なった前のタイルは消える。どの製品も1枚も返さなければ（配信元の URL の変更・配信の終了）、失敗にせず警告して前のタイルを残す。"""
     profile = load_source_profile(None)
     await ingest_records("osm_way", [way_record(1, [_pixel_center(100, 250), _pixel_center(100, 255)], [10, 11])],
                          conn=derive_conn)
+    stale = ("dem5a", ZOOM, X, Y + 1)
+    dem_tile_store.write_tile(dem_tile_root, *stale, b"stale")
     requested = _serve(respx_mock)
 
     await asyncio.to_thread(fetch_sources, profile, ["dem"])
@@ -79,6 +83,15 @@ async def test_only_the_tiles_a_road_passes_are_fetched_and_stored_per_product(
     assert {tile for tile in expected if dem_tile_store.is_stored(dem_tile_root, *tile)} == served
     assert {tile: dem_tile_store.read_tile(dem_tile_root, *tile) for tile in served} == {
         tile: _body(*tile) for tile in served}
+    assert not dem_tile_store.is_stored(dem_tile_root, *stale)
+
+    respx_mock.get(path__regex=PNG_PATH).mock(return_value=httpx.Response(404))
+    caplog.set_level("WARNING", logger="ridecompass")
+    await asyncio.to_thread(fetch_sources, profile, ["dem"])
+
+    assert {tile: dem_tile_store.read_tile(dem_tile_root, *tile) for tile in served} == {
+        tile: _body(*tile) for tile in served}
+    assert any(record.levelname == "WARNING" and "source=dem" in record.getMessage() for record in caplog.records)
 
 
 

@@ -78,6 +78,8 @@ function makeRouteCandidate(
       ),
     ],
     ...candidatePenaltyFields({ ascent: 70 }, distanceKm),
+    // 距離を指定した周回の応答なので、1kmあたりで並べた値（費用は既定の0）。
+    order: { per_km: true, seconds: 0 },
   });
 }
 

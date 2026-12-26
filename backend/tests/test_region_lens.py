@@ -22,7 +22,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.cost_axes import EFFORT_AXES, LensScale, replace_cost_axes
 from app.domain.region import tile_position
-from app.domain.route_request import ASSUMED_SPEED_KMH
+from app.domain.route_request import ASSUMED_SPEED_KMH, FixedPoints
 from app.domain.traffic import POI_COUNT_KINDS, stop_event
 from app.domain.gradient import ROAD_BEARING_LEAF
 from app.domain.lens_total import LENS_VALUE_DECIMALS
@@ -192,8 +192,8 @@ async def test_the_route_and_the_map_lens_count_the_same_seconds_on_the_same_roa
     決まる曲がる所の漕ぎ出しを区間に含むので、レンズより多い。候補の内訳は区間の和で、和は費用に合う。"""
     network = road_network(WAYS, COORDINATES, bad_ways=(FLAT_ROUGH_WAY,), gradient_of={CLIMBING_WAY: 6.0},
                            stop_density_of={STOPPING_WAY: 3.0})
-    candidates = (await (await generator_for(road_network_root, network)).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
+    candidates = (await (await generator_for(road_network_root, network)).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
     # 格子はタイルの端をまたぐので、格子のノードを含むタイルを全部取って重ねる（またぐ道は両方のタイルに同じ値で載る）。
     tiles = {tuple(int(v) for v in tile_position(lon, lat, Z)) for lat, lon in COORDINATES.values()}
     lenses: dict[str, dict[str, dict[str, float]]] = {}
@@ -229,8 +229,8 @@ async def test_the_map_paints_a_climb_alike_at_any_hour_and_the_total_in_the_air
     同じ時刻の予報の空気で解き、暑い日のルートが坂の道を登る区間の秒の和は、暑い日の総合のレンズの値に道の長さを掛けたものと同じ
     （違えば、ルートの線と周りの道が総合で違う色になる）。"""
     network = road_network(WAYS, COORDINATES, gradient_of={CLIMBING_WAY: 6.0})
-    candidates = (await (await generator_for(road_network_root, network, HOT)).generate_via_waypoints(
-        at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
+    candidates = (await (await generator_for(road_network_root, network, HOT)).generate(
+        at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(CENTER)), None, max_routes=3, start_time=datetime(2026, 5, 1, 9, tzinfo=JST))).candidates
     standard = {lens_id: (await _lens(client, lens_id))[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
     override_dependency(dependencies.get_lens_service, lambda: _lens_service(Weather(HOT)))
     hot = {lens_id: (await _lens(client, lens_id))[_key(CLIMBING_WAY)][LENS_ALONG_LEAF] for lens_id in ("ascent", "total")}
@@ -278,8 +278,8 @@ async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_b
     network = road_network(WAYS, COORDINATES, landcover_of={
         way: covered_by("trees_percent" if way % 2 else "water_percent") for way in WAYS})
     departure = datetime.now(JST).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-    candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate_via_waypoints(
-        at(NODE_OF[0, 1]), [], destination=at(CENTER), max_routes=3, start_time=departure)).candidates
+    candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate(
+        at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(CENTER)), None, max_routes=3, start_time=departure)).candidates
     time_frames = TimeFrameService(Weather(NORTH_WIND), new_frame_cache())
     service = LensService(Weather(NORTH_WIND), new_response_cache(), time_frames)
     frame = await _lens_frame_at(time_frames, departure)

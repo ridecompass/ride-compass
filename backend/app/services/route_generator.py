@@ -32,7 +32,7 @@ from app.domain.no_route_reasons import (
 )
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.tuning import Tuning
-from app.domain.route_search import keep_routes_with_baseline, quickest_route
+from app.domain.route_search import LengthBand, candidate_order, keep_routes_with_baseline, quickest_route
 
 if TYPE_CHECKING:
     from app.services.road_graph_context import FixedLegs, RoadGraphContext
@@ -50,8 +50,9 @@ from app.domain.route import (
 logger = logging.getLogger("ridecompass.generate")
 
 
-def _label(drafts: list[EvaluatedRoute], kind: RouteKind, name: str | None = None) -> list[RouteCandidate]:
-    """並べ終えた経路へ応答のid・種類・名前・最速の印を付けて候補にする。候補を返す経路はすべて最後にここを通る。
+def _label(drafts: list[EvaluatedRoute], kind: RouteKind, *, per_km: bool, name: str | None = None) -> list[RouteCandidate]:
+    """並べ終えた経路へ応答のid・種類・名前・最速の印・並べた値（`per_km`は1kmあたりで並べたか）を付けて候補にする。候補を返す経路は
+    すべて最後にここを通る。
 
     idは種類と並びの位置から作り、応答の中で一意になる。`name`を渡さなければエンジンが方位から付けた名前のまま。
     最速の印は、どの形でも返す候補のうち見積もりの所要時間がいちばん短い1本に付く（`domain/route_search.py: quickest_route`）
@@ -64,6 +65,7 @@ def _label(drafts: list[EvaluatedRoute], kind: RouteKind, name: str | None = Non
             "id": f"{kind}-{rank:02d}",
             "kind": kind,
             "is_fastest": draft is fastest,
+            "order": candidate_order(draft, per_km=per_km),
             **({"direction_label": name} if name is not None else {}),
         })
         for rank, draft in enumerate(drafts)
@@ -109,13 +111,12 @@ class _Order:
 
     points: FixedPoints
     max_routes: int
-    # 全長の目標と許容（km）。長さの指定が無ければNoneと0。
-    distance_km: float | None = None
-    distance_tolerance_km: float = 0.0
+    # 全長の帯。長さの指定が無ければNone。
+    band: LengthBand | None
 
     @property
     def log_detail(self) -> str:
-        target = "-" if self.distance_km is None else f"{self.distance_km:.1f}"
+        target = "-" if self.band is None else f"{self.band.target_km:.1f}"
         return (
             f"target_km={target} max_routes={self.max_routes} waypoints={len(self.points.waypoints)} "
             f"destination={self.points.destination is not None}"
@@ -123,17 +124,17 @@ class _Order:
 
     def search_radius_km(self, origin: Coordinates, tuning: Tuning) -> float:
         """置いた点を覆う探索の範囲に、さらに足す半径（km）。長さの指定が無ければ、置いた点を覆う範囲（と固定の余裕）の中で探す。"""
-        if self.distance_km is None:
+        if self.band is None:
             return 0.0
         # アプリが道を選ぶ部分の長さは、目標から前段の長さを引いた残り。前段の長さを直線で見積もるので、残りは実際より長く、
         # 範囲は広い側に倒れる。
         stops = [origin, *self.points.waypoints]
         fixed_km = sum(haversine_distance_km(a, b) for a, b in zip(stops, stops[1:]))
-        return max(0.0, self.distance_km - fixed_km) * tuning.value("search.turnaround_radius_ratio")
+        return max(0.0, self.band.target_km - fixed_km) * tuning.value("search.turnaround_radius_ratio")
 
     def no_routes_reason(self, closes: bool) -> str:
-        if self.distance_km is not None:
-            return no_route_of_length_reason(self.distance_km, closes and not self.points.waypoints)
+        if self.band is not None:
+            return no_route_of_length_reason(self.band.target_km, closes and not self.points.waypoints)
         return UNREACHABLE_POINTS_REASON if self.points.waypoints else UNREACHABLE_DESTINATION_REASON
 
 
@@ -193,28 +194,17 @@ class RouteGenerator:
             return no_road_data_reason
         return context
 
-    async def generate_loops(
+    async def generate(
         self,
         origin: Coordinates,
-        distance_km: float,
-        distance_tolerance_km: float,
-        max_routes: int,
-        start_time: datetime,
         points: FixedPoints,
-    ) -> _Generated:
-        """長さの指定がある生成。置いた点（`points`）の経由地を順に通り、全長が目標±許容に入る経路で目的地（無ければ起点）へ向かう。"""
-        return await self._generate(origin, start_time, _Order(points, max_routes, distance_km, distance_tolerance_km))
-
-    async def generate_via_waypoints(
-        self,
-        origin: Coordinates,
-        waypoints: list[Coordinates],
-        destination: Coordinates | None,
+        band: LengthBand | None,
         max_routes: int,
         start_time: datetime,
     ) -> _Generated:
-        """長さの指定が無い生成。置いた経由地を順に通り、目的地（省略時は起点）へ向かう。"""
-        return await self._generate(origin, start_time, _Order(FixedPoints(waypoints=waypoints, destination=destination), max_routes))
+        """置いた点（`points`）の経由地を順に通り、目的地（無ければ起点）へ向かう経路を探して候補にする。`band`があれば全長がその帯に
+        入る経路だけを候補にする。"""
+        return await self._generate(origin, start_time, _Order(points, max_routes, band))
 
     async def _select(self, context: "RoadGraphContext", fixed: "FixedLegs", order: _Order) -> _Selection:
         """前段の先の道を選び、並べ方を決める。
@@ -222,29 +212,28 @@ class RouteGenerator:
         長さの指定が無く、終点が出発地と違えば、所要時間が最短の経路を基準線として1本含める。好みの重みをすべて0にしたときの経路で、
         好みに沿った候補が何分余計にかかるかを読めるようにするため。
         """
-        if order.distance_km is None and fixed.closes and not order.points.waypoints:
+        if order.band is None and fixed.closes and not order.points.waypoints:
             # 出発地のすぐ隣で折り返すだけの経路しか作れない。
             return _Selection.empty(NOTHING_TO_GENERATE, "destination snapped to the origin")
-        selected = await self._engine.select_routes(context, fixed, order.distance_km, order.distance_tolerance_km, order.max_routes)
+        selected = await self._engine.select_routes(context, fixed, order.band, order.max_routes)
         traced = list(selected.traced)
         if not traced:
             return _Selection.empty(order.no_routes_reason(fixed.closes), selected.summary)
         baseline_index: int | None = None
-        if order.distance_km is None and not fixed.closes:
-            fastest = await self._engine.fastest_route(context, fixed)
-            if fastest is not None:
-                baseline_index = next((i for i, route in enumerate(traced) if route.data == fastest.data), len(traced))
-                if baseline_index == len(traced):
-                    traced.append(fastest)
+        if selected.fastest is not None:
+            baseline_index = next((i for i, route in enumerate(traced) if route.data == selected.fastest.data), len(traced))
+            if baseline_index == len(traced):
+                traced.append(selected.fastest)
+        per_km = order.band is not None
 
         def arrange(drafts: list[EvaluatedRoute]) -> list[RouteCandidate]:
             # 件数を切るときに残すために、基準線をオブジェクトの同一性で覚えておく。
             baseline = None if baseline_index is None else drafts[baseline_index]
-            kept = keep_routes_with_baseline(drafts, baseline, order.max_routes, per_km=order.distance_km is not None)
+            kept = keep_routes_with_baseline(drafts, baseline, order.max_routes, per_km=per_km)
             if not fixed.closes:
-                return _label(kept, "destination", DESTINATION_ROUTE_NAME)
+                return _label(kept, "destination", per_km=per_km, name=DESTINATION_ROUTE_NAME)
             # 長さの指定がある周回の名前は、エンジンが方位から付けたもの（同じ方位に複数並びうる）。
-            return _label(kept, "loop", WAYPOINT_LOOP_NAME if order.distance_km is None else None)
+            return _label(kept, "loop", per_km=per_km, name=None if per_km else WAYPOINT_LOOP_NAME)
 
         return _Selection(traced, arrange, selected.summary)
 
@@ -344,7 +333,7 @@ class RouteGenerator:
 
         evaluate_started = start_timer()
         drafts = await self._engine.evaluate_loops(context, [traced], start_time)
-        candidates = _label(drafts, "spliced", SPLICED_ROUTE_NAME)
+        candidates = _label(drafts, "spliced", per_km=False, name=SPLICED_ROUTE_NAME)
         evaluate_ms = elapsed_ms(evaluate_started)
         logger.info(
             "generate(spliced) origin=%s edges=%d -> distance_km=%.1f "

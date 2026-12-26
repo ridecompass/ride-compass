@@ -23,6 +23,7 @@ from app.domain.road_classes import AvoidanceClassification
 from app.domain.road_conditions import TRUE_FACT_VALUE
 from app.domain.road_network import RoadNetwork
 from app.domain.route import COST_SECONDS_DECIMALS, Coordinates
+from app.domain.route_request import FixedPoints
 from app.domain.stop_events import STOP_EVENT_KINDS, TURN_COUNT_LABEL
 from app.domain.traffic import POI_COUNT_KINDS, stop_kind_bit
 from app.domain.tuning import BASE_CRR_ID
@@ -70,8 +71,8 @@ def engine_over(road_network_root):
 async def test_a_route_ridden_on_the_wind_of_a_previous_run_is_marked(engine_over, latest_run_end, expected):
     """配信元が新しいrunを出さない間も前に出たrunの風で作り、画面が但し書きを出せるよう候補に印を付ける。08:10に出て
     数分で着くので、08:00の風を引く。"""
-    candidates = (await (await engine_over(grid_network(), wind=replace(CALM, latest_run_end=latest_run_end))).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await (await engine_over(grid_network(), wind=replace(CALM, latest_run_end=latest_run_end))).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     assert {candidate.wind_previous_run_from for candidate in candidates} == {latest_run_end if expected else None}
@@ -81,8 +82,8 @@ async def test_segment_arrival_times_run_from_the_departure_within_the_duration(
     """到達予想は探索と同じ時計で積む。最初の区間は出発時刻に始まり、どの区間も所要時間の内に入る。"""
     generator = await engine_over(grid_network())
 
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=1, start_time=DEPARTURE)).candidates
+    (candidate, *_) = (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=1, start_time=DEPARTURE)).candidates
 
     arrivals = [datetime.fromisoformat(s.estimated_arrival_time) for s in candidate.segments]
     assert arrivals[0] == DEPARTURE
@@ -97,8 +98,8 @@ async def test_turns_are_listed_where_the_route_changes_direction_at_a_branch(en
     generator = await engine_over(grid_network())
     degree = Counter(node for ends in WAYS.values() for node in ends)
 
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -125,8 +126,8 @@ async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the
     """曲がる所の漕ぎ出しの秒は、曲がる所を含む区間（ビン）の軸の秒と1kmあたりの値に入り、区間の軸の秒を足すと候補の内訳の軸の秒に
     なる。区間に入らないと、区間を塗るグラフの帯と地図のルートの線が候補の合計と合わず、曲がる所の多い道の負荷が出ない。格子の道は
     停止要因を持たないので、停止の軸の秒は漕ぎ出しの分だけになる。"""
-    candidates = (await (await engine_over(grid_network())).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(CENTER), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await (await engine_over(grid_network())).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(CENTER)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     turned = [candidate for candidate in candidates if candidate.turns]
     assert turned
@@ -153,8 +154,8 @@ async def test_a_segment_counts_the_stops_it_rides_through_and_a_stop_between_tw
     density = {way: n * 0.5 / haversine_distance_km(*(at(node) for node in WAYS[way])) for way, n in halves.items()}
     every_kind = sum(stop_kind_bit(kind) for kind in POI_COUNT_KINDS)
     network = grid_network(stop_density_of=density, stop_kinds_of={SOUTH_WEST: every_kind} if starts_inside else None)
-    candidates = (await (await engine_over(network)).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await (await engine_over(network)).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     straight = [candidate for candidate in candidates if not candidate.turns]
     assert straight
@@ -178,9 +179,8 @@ async def test_a_turn_lists_the_other_roads_of_its_crossing_by_the_direction_the
     ways = {1: (1, 2), 2: (2, 3), 3: (4, 2), 4: (2, 5)}
     generator = await engine_over(road_network(ways, points, oneway_ways=oneway_ways))
 
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        Coordinates(latitude=south[0], longitude=south[1]), [],
-        destination=Coordinates(latitude=east[0], longitude=east[1]), max_routes=1, start_time=DEPARTURE)).candidates
+    (candidate, *_) = (await generator.generate(
+        Coordinates(latitude=south[0], longitude=south[1]), FixedPoints(waypoints=[], destination=Coordinates(latitude=east[0], longitude=east[1])), None, max_routes=1, start_time=DEPARTURE)).candidates
 
     at_crossing = Coordinates(latitude=crossing[0], longitude=crossing[1])
     away = sorted(round(bearing_between(at_crossing, Coordinates(latitude=p[0], longitude=p[1]))) for p in (west, north_west))
@@ -200,9 +200,8 @@ async def test_a_turn_says_whether_the_road_after_it_is_walked(engine_over, walk
         {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]})}, walking_classes={"tunnel": ["yes"]})
     with replaced_road_classes(definitions):
         generator = await engine_over(road_network(ways, points, tunnel_ways=walking_ways))
-        (candidate, *_) = (await generator.generate_via_waypoints(
-            Coordinates(latitude=south[0], longitude=south[1]), [],
-            destination=Coordinates(latitude=east[0], longitude=east[1]), max_routes=1, start_time=DEPARTURE)).candidates
+        (candidate, *_) = (await generator.generate(
+            Coordinates(latitude=south[0], longitude=south[1]), FixedPoints(waypoints=[], destination=Coordinates(latitude=east[0], longitude=east[1])), None, max_routes=1, start_time=DEPARTURE)).candidates
 
     assert [(turn.direction, turn.on_foot) for turn in candidate.turns] == [("right", on_foot)]
 
@@ -213,8 +212,8 @@ async def test_a_segment_and_a_turn_sit_where_the_line_points_say(engine_over):
     曲がる所は線のどれかの点に来る。線の終わりの道のりは経路の全長になる。"""
     generator = await engine_over(grid_network())
 
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(CENTER), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(CENTER)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert any(candidate.turns for candidate in candidates)
     for candidate in candidates:
@@ -232,9 +231,8 @@ async def test_the_distance_along_the_route_is_the_length_of_the_roads_behind(en
     start, far, east = (BASE_LAT, BASE_LON), (BASE_LAT + 20 * LAT_STEP, BASE_LON), (BASE_LAT + 20 * LAT_STEP, BASE_LON + LON_STEP)
     generator = await engine_over(road_network({1: (1, 2), 2: (2, 3)}, {1: start, 2: far, 3: east}))
 
-    (candidate, *_) = (await generator.generate_via_waypoints(
-        Coordinates(latitude=start[0], longitude=start[1]), [],
-        destination=Coordinates(latitude=east[0], longitude=east[1]), max_routes=1, start_time=DEPARTURE)).candidates
+    (candidate, *_) = (await generator.generate(
+        Coordinates(latitude=start[0], longitude=start[1]), FixedPoints(waypoints=[], destination=Coordinates(latitude=east[0], longitude=east[1])), None, max_routes=1, start_time=DEPARTURE)).candidates
 
     beyond = next(s for s in candidate.segments if (s.start_latitude, s.start_longitude) == pytest.approx(far))
     road_km = haversine_distance_km(Coordinates(latitude=start[0], longitude=start[1]), Coordinates(latitude=far[0], longitude=far[1]))
@@ -247,8 +245,8 @@ async def test_each_segment_line_carries_the_elevation_of_its_road_in_the_direct
     西→東に引いた道100を東→西へ走る区間。"""
     generator = await engine_over(grid_network(elevation_of={100: (10.0, 12.0)}, no_gradient_ways={101}))
 
-    candidates = (await generator.generate_via_waypoints(
-        at(SOUTH_EAST), [], destination=at(SOUTH_WEST), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        at(SOUTH_EAST), FixedPoints(waypoints=[], destination=at(SOUTH_WEST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     first, second = fastest_of(candidates).segments
     # 区間の境目の点は次の道（標高のある道）の始まりと同じ点なので、標高を持つ。
@@ -270,8 +268,8 @@ async def test_each_segment_carries_the_height_climbed_in_the_direction_ridden_a
     坂がルート全体のときに2つの数字が食い違う。道100は西→東に2m登り、道101は標高を持たない。"""
     generator = await engine_over(grid_network(elevation_of={100: (10.0, 12.0)}, no_gradient_ways={101}))
 
-    candidate = fastest_of((await generator.generate_via_waypoints(
-        at(start), [], destination=at(end), max_routes=3, start_time=DEPARTURE)).candidates)
+    candidate = fastest_of((await generator.generate(
+        at(start), FixedPoints(waypoints=[], destination=at(end)), None, max_routes=3, start_time=DEPARTURE)).candidates)
 
     gains = [segment.elevation_gain_m for segment in candidate.segments]
     assert sorted(gains, key=lambda gain: gain is not None) == [None, climbed]
@@ -300,9 +298,8 @@ async def test_the_route_rides_the_forecast_wind_lowered_to_the_rider_by_the_rou
 
     async def ride_north(cover: str):
         network = road_network({1: (1, 2)}, {1: south, 2: north}, landcover_of={1: covered_by(cover)})
-        (candidate, *_) = (await (await engine_over(network, wind=wind)).generate_via_waypoints(
-            Coordinates(latitude=south[0], longitude=south[1]), [],
-            destination=Coordinates(latitude=north[0], longitude=north[1]), max_routes=1, start_time=DEPARTURE)).candidates
+        (candidate, *_) = (await (await engine_over(network, wind=wind)).generate(
+            Coordinates(latitude=south[0], longitude=south[1]), FixedPoints(waypoints=[], destination=Coordinates(latitude=north[0], longitude=north[1])), None, max_routes=1, start_time=DEPARTURE)).candidates
         return candidate
 
     forest, waterside = await ride_north("trees_percent"), await ride_north("water_percent")
@@ -321,8 +318,8 @@ async def test_the_road_after_a_waypoint_is_ridden_on_the_wind_of_the_time_it_is
 
     async def duration(wind) -> float:
         generator = await engine_over(network, wind=wind)
-        (candidate, *_) = (await generator.generate_via_waypoints(
-            origin, [waypoint], destination=end, max_routes=1, start_time=DEPARTURE)).candidates
+        (candidate, *_) = (await generator.generate(
+            origin, FixedPoints(waypoints=[waypoint], destination=end), None, max_routes=1, start_time=DEPARTURE)).candidates
         return candidate.estimated_duration_seconds
 
     assert await duration(from_ten) < await duration(CALM)
@@ -343,8 +340,8 @@ async def test_each_segment_carries_the_road_classes_of_the_roads_it_rides(engin
     network = grid_network(tunnel_ways={101}, landcover_of=landcover)
     with replaced_road_classes(definitions):
         generator = await engine_over(network)
-        candidates = (await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+        candidates = (await generator.generate(
+            at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -373,10 +370,10 @@ async def test_the_share_of_the_route_timed_without_data_is_reported(engine_over
     """値が欠けて埋めて所要時間を出した道の距離の割合を候補が持ち、画面が利用者へ知らせる。どの候補も、値の無い道（道100）を走った
     距離の割合を持ち、値の欠けない道路網ではどの候補も0。"""
     network = grid_network(**missing)
-    candidates = (await (await engine_over(network)).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
-    complete = (await (await engine_over(grid_network(landcover_of=_COVERED))).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await (await engine_over(network)).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
+    complete = (await (await engine_over(grid_network(landcover_of=_COVERED))).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates and complete
     for candidate in candidates:
@@ -411,8 +408,7 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
                                 bad_ways={1}, stop_density_of={2: 3.0}, tunnel_ways={2})
         candidates = (await (await engine_over(
             corridor, road_avoidance={"tunnel.yes": "prefer", "bad.yes": "avoid"},
-        )).generate_via_waypoints(node_point(corridor, 1), [], destination=node_point(corridor, 4), max_routes=3,
-                                  start_time=DEPARTURE)).candidates
+        )).generate(node_point(corridor, 1), FixedPoints(waypoints=[], destination=node_point(corridor, 4)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -441,8 +437,8 @@ async def test_the_penalty_per_km_of_a_road_does_not_change_with_how_heavily_the
                             stop_density_of={2: 3.0})
 
     async def ride(preference: CostPreference):
-        return (await (await engine_over(corridor, cost_preference=preference)).generate_via_waypoints(
-            node_point(corridor, 1), [], destination=node_point(corridor, 3), max_routes=1, start_time=DEPARTURE)).candidates[0]
+        return (await (await engine_over(corridor, cost_preference=preference)).generate(
+            node_point(corridor, 1), FixedPoints(waypoints=[], destination=node_point(corridor, 3)), None, max_routes=1, start_time=DEPARTURE)).candidates[0]
 
     standard = await ride(CostPreference())
     heavy = await ride(CostPreference(strength=1.5, multipliers={"stopping": 2.0}))
@@ -462,9 +458,8 @@ async def test_a_u_turn_penalty_goes_into_the_cost_and_its_own_row_but_not_into_
     network = road_network({**WAYS, DEAD_END_WAY: (SOUTH_EAST, DEAD_END_NODE)},
                            {**COORDINATES, DEAD_END_NODE: (end_lat, end_lon + LON_STEP)})
 
-    candidates = (await (await engine_over(network)).generate_via_waypoints(
-        at(SOUTH_WEST), [node_point(network, DEAD_END_NODE)], destination=at(NORTH_EAST), max_routes=3,
-        start_time=DEPARTURE)).candidates
+    candidates = (await (await engine_over(network)).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[node_point(network, DEAD_END_NODE)], destination=at(NORTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:

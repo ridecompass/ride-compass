@@ -105,11 +105,12 @@ async function masterFailure(gh, config, w) {
   if (found) return found.number;
   if (w.run_attempt > 1) return null;
   const body = `master の検査（${config.checks.workflow}）の最新の実行が落ちている。落ちたジョブを読んで直す。` +
-    "変更と関係なく揺れて落ちた・外の要因で落ちたなら、打ち直して通す（本番への書き込み待ち等で担当に直せなければ、原因を持つ issue を前提に張る）。\n\n" +
+    "変更と関係なく揺れて落ちた・外の要因で落ちたなら、打ち直して通す（本番への書き込み待ち等で担当に直せなければ、原因を持つ issue を前提に張る）。" +
+    "この issue が開いている間の別の落ちでは、新しい issue は起きない。条件にチェックを付ける前に、あとから落ちて終わった master の実行を見て、原因が別なら一緒に直す。\n\n" +
     "<details><summary>不具合: 起きていること</summary>\n\n" +
     `- 落ちた実行: ${w.html_url}（${w.display_title}）\n` +
     "- master の検査が通るまで、マージしたタスクは本番に出たと読まれず、検査で待つ（tools/flow-gate/src/decide.js）。\n\n</details>\n\n" +
-    "<details><summary>完了の条件</summary>\n\n- [ ] master の最新のコミットの検査の実行が通っている\n\n</details>\n";
+    "<details><summary>完了の条件</summary>\n\n- [ ] 落ちた原因が無くなり、落ちたジョブが、直しか打ち直しを含む master の実行で通っている（そのあとにマージされた版の検査は待たない）\n\n</details>\n";
   const made = await gh.gql("mutation($in:CreateIssueInput!){createIssue(input:$in){issue{number}}}", { in: { repositoryId: r.repository.id, title, body,
     issueTypeId: byName(r.repository.issueTypes)[type], issueFields: fieldValues(config, [["size", "S"], ["priority", "高"]]) } });
   return made.createIssue.issue.number;

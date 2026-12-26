@@ -72,9 +72,6 @@ export function useRouteResults(told: RouteResultsEvents) {
   const [sort, setSort] = useState<CandidateSort>("recommended");
   // 距離で並べるときの基準（周回で頼んだ距離。無ければ短い順）。
   const [distanceGoalKm, setDistanceGoalKm] = useState<number | null>(null);
-  // おすすめの順が1kmあたりの費用で比べたものか（距離の目標がある生成はそう、無い生成は費用の合計。backend の
-  // `domain/route_search.py: candidate_order`）。
-  const [ordersPerKm, setOrdersPerKm] = useState(false);
   const segmentOnMap = useMemo(
     () => ({ outside: segmentOutsideMap, onShow: () => latestTold.current.onShowSegment() }),
     [segmentOutsideMap],
@@ -87,7 +84,6 @@ export function useRouteResults(told: RouteResultsEvents) {
       setGenerated(generated);
       setSort("recommended");
       setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
-      setOrdersPerKm(requestedKm !== null);
       setEdits([]);
       nextEditNumber.current = 1;
       setSelection({ routeId: generated[0]?.id ?? null, reused: false });
@@ -172,7 +168,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     /** 距離で並べるときの基準（周回で頼んだ距離。null なら短い順）。 */
     distanceGoalKm,
     /** おすすめの順が1kmあたりの費用で比べたものか（偽なら費用の合計）。 */
-    ordersPerKm,
+    ordersPerKm: generated[0]?.order.per_km ?? false,
     /** そのルートを指す名前。カード・地図の札・「元のルートとの違い」が同じ名前を出す。 */
     nameOf,
     selectedRouteId,

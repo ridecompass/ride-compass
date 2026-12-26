@@ -33,10 +33,10 @@
 何も読み込まれていない。
 段へ渡るのは`STAGES`が宣言した較正値と、宣言した段への道の区分だけである。
 
-**作り直しの記録（作った取込・使った較正値。`derived_data_meta.py`）は、鍵（取込のソース・較正値）ごとに、
-それを使う段が全部流れたときだけ今の値にし、ほかは前回の記録を残す**（`_carried_over`）——流さなかった段の表は前回の取込・
-較正値で作ったままなので、今の値を書くと記録を読む所（地図の点のタイル等）が表と食い違う。
-道路網の配列が読む較正値は、配列（`NETWORK`）が毎回流れるので毎回今の値になる。
+**作り直しの記録（作った取込。`derived_data_meta.py`）は、取込のソースごとに、それを読む段が全部流れたときだけ今の取込にし、
+ほかは前回の記録を残す**（`_carried_over`）——流さなかった段の表は前回の取込で作ったままである。
+較正値は記録しない。段は作り直しを始めるときの、道路網の配列は配列を作るときの管理画面の値で作り、派生の外の読み手も管理画面の今の値を読む
+（`docs/architecture/design-principles.md`の構造仕様19）。
 """
 
 import argparse
@@ -48,7 +48,6 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from types import ModuleType
-from typing import TypeVar
 
 import asyncpg
 from sqlalchemy import text
@@ -96,7 +95,7 @@ from app.domain.tuning import (
     SIGNAL_MATCH_RADIUS_ID,
     STOP_CLUSTER_DISTANCE_ID,
 )
-from app.infrastructure.road_graph_repository import NETWORK_TUNING, RoadGraphRepository
+from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.source_models import LATEST_SUCCEEDED_RUNS_SQL, Source
 
 logger = logging.getLogger("ridecompass.derive_cli")
@@ -195,20 +194,15 @@ def _users(pairs: Iterable[tuple[str, str]]) -> dict[str, frozenset[str]]:
     return {key: frozenset(names) for key, names in users.items()}
 
 
-#: 作り直しの記録の鍵ごとの、その鍵を使う段（道路網の配列は`NETWORK`）。
+#: 取込のソースごとの、そのソースを読む段。
 SOURCE_USERS = _users((source, stage.name) for stage in STAGES for source in stage.sources)
-TUNING_USERS = _users([*((param, stage.name) for stage in STAGES for param in stage.tuning.values()),
-                       *((param, NETWORK) for param in NETWORK_TUNING)])
-
-_V = TypeVar("_V")
 
 
-def _carried_over(previous: Mapping[str, _V], current: Mapping[str, _V], users: Mapping[str, frozenset[str]],
-                 ran: Iterable[str]) -> dict[str, _V]:
-    """作り直しの記録に書く値（鍵は`users`の鍵）: 使う段が全部流れた鍵は今の値、ほかは前回の記録。前回に無ければ書かない——
-    読み手は記録の無い較正値を読めない（読む段を流し直す）。"""
-    done = {*ran, NETWORK}
-    result: dict[str, _V] = {}
+def _carried_over(previous: Mapping[str, int], current: Mapping[str, int], users: Mapping[str, frozenset[str]],
+                 ran: Iterable[str]) -> dict[str, int]:
+    """作り直しの記録に書く値（鍵は`users`の鍵）: 使う段が全部流れた鍵は今の値、ほかは前回の記録。前回に無ければ書かない。"""
+    done = set(ran)
+    result: dict[str, int] = {}
     for key, used_by in users.items():
         if key in current and used_by <= done:
             result[key] = current[key]
@@ -322,14 +316,12 @@ async def run(database_url: str, stages: Sequence[str] | None = None) -> int:
     started = time.perf_counter()
     try:
         runs = {row["source"]: row["run_id"] for row in await conn.fetch(LATEST_SUCCEEDED_RUNS_SQL)}
-        previous = await derived_data_meta.read_records(conn)
-        # 作った取込・較正値の記録も作業用のスキーマで書く——作業用のスキーマから作る道路網の配列も、記録した較正値で読むため。
-        # どの記録も派生の表と一緒に入れ替わる。
-        tables = [*(table for stage in ran for table in stage.tables), *derived_data_meta.RECORD_TABLES]
+        previous = await derived_data_meta.read_source_runs(conn)
+        # 作った取込の記録も作業用のスキーマで書き、派生の表と一緒に入れ替える。
+        tables = [*(table for stage in ran for table in stage.tables), derived_data_meta.DerivedSourceRunRow.__tablename__]
         await _create_work_tables(conn, tables)
-        done = [stage.name for stage in ran]
-        await derived_data_meta.replace_source_runs(conn, _carried_over(previous.runs, runs, SOURCE_USERS, done))
-        await derived_data_meta.replace_tuning(conn, _carried_over(previous.tuning, tuning, TUNING_USERS, done))
+        await derived_data_meta.replace_source_runs(
+            conn, _carried_over(previous, runs, SOURCE_USERS, [stage.name for stage in ran]))
         for index, stage in enumerate(ran, 1):
             stage_started = time.perf_counter()
             logger.info("段 %s を開始（%d/%d）", stage.name, index, len(ran))

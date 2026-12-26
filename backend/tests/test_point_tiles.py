@@ -21,6 +21,7 @@ from collections import Counter
 
 import json
 
+import httpx
 import mapbox_vector_tile
 import pytest
 
@@ -32,11 +33,12 @@ from app.domain.map_display import (
     POINT_MEMBERS_PROPERTY,
     POINT_SOURCE_KEY_PROPERTY,
 )
-from app.domain.region import BoundingBox, tile_bounds_lonlat, tiles_covering_bbox
+from app.domain.region import ROAD_TILE_MAX_ZOOM, BoundingBox, tile_bounds_lonlat, tiles_covering_bbox
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
-from app.infrastructure import derived_data_meta
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.road_graph_repository import RoadGraphRepository
+from app.main import app as main_app
+from tests.admin_auth import AUTH_HEADERS
 from tests.conftest import raw_connection
 from tests.source_ingest import (
     accident_record,
@@ -49,7 +51,7 @@ from tests.source_ingest import (
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
-Z = 16
+Z = ROAD_TILE_MAX_ZOOM + 1
 [(X, Y)] = tiles_covering_bbox(
     BoundingBox(min_latitude=35.6501, min_longitude=139.7001, max_latitude=35.6502, max_longitude=139.7002), Z)
 TILE = tile_bounds_lonlat(Z, X, Y)
@@ -58,6 +60,8 @@ CELL = (TILE.max_longitude - TILE.min_longitude) / POINT_CLUSTER_CELLS_PER_TILE
 #: タイルの真ん中の升目の中の点。経度・緯度とも升目の境目から升目の幅の1/4ずつ離す（緯度の升目の高さは経度の幅に近い）。
 LON = (TILE.min_longitude + TILE.max_longitude) / 2 + CELL / 4
 LAT = (TILE.min_latitude + TILE.max_latitude) / 2 + CELL / 4
+#: 配信の口が受ける一番細かいズーム（`Z`より1つ粗く、`Z`のタイルを含むのは`(X // 2, Y // 2)`）。升目は`Z`の倍の幅で、`LON`・`LAT`と`NEAR`だけずらした点は同じ升目に入る。
+SERVED_Z = ROAD_TILE_MAX_ZOOM
 #: まとめる距離（40m）より十分に近い／遠いずれ（度）。経度0.0001度は約9mで、束ねる升目の幅より狭い。0.002度は約180m。
 NEAR = 0.0001
 FAR = 0.002
@@ -142,18 +146,22 @@ async def test_nearby_stop_pois_merge_only_within_the_same_legend_row(road_graph
         {"level_crossing": 1, "stop": 1, "give_way": 1})
 
 
-async def test_stop_pois_merge_within_the_distance_the_counts_were_built_with(road_graph_repository):
-    """停止の点は、管理画面の今の上書きではなく、派生を作り直したときのまとめる距離でまとめる。地図の点の数が、停止回数として
-    数えた数と食い違わない。"""
-    await _ingest_pois([(LON, LAT, BOLLARD), (LON + CELL, LAT, BOLLARD)])
-    async with raw_connection() as conn:
-        await derived_data_meta.replace_tuning(conn, {STOP_CLUSTER_DISTANCE_ID: 5.0})
-        try:
-            tile = await _tile(road_graph_repository, "poi")
-        finally:
-            await derived_data_meta.replace_tuning(conn, {})
+async def test_stop_pois_merge_within_the_distance_set_on_the_admin_page(
+        road_graph_repository, app_on_test_database, admin_credentials):
+    """管理画面でまとめる距離を変えると、作り直さなくても、配る点のタイルのまとめ方がその値に変わる（前の値で焼いて置いた
+    タイルも配らない）。同じ升目の2つの停止の点は、まとめる距離の内なら1つの所、外なら2つの所として数える。"""
+    await _ingest_pois([(LON, LAT, BOLLARD), (LON + NEAR, LAT, BOLLARD)])
+    url = f"/api/region/point-tiles/poi/{SERVED_Z}/{X // 2}/{Y // 2}.pbf"
 
-    assert _kinds(tile) == Counter({"barrier": 2})
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_app), base_url="http://test") as client:
+        before = (await client.get(url)).content
+        response = await client.put(f"/api/admin/tuning/{STOP_CLUSTER_DISTANCE_ID}", json={"value": 5.0},
+                                    headers=AUTH_HEADERS)
+        after = (await client.get(url)).content
+
+    assert response.status_code == 200
+    assert [f["properties"][POINT_COUNT_PROPERTY] for f in _features(before, "poi")] == [1]
+    assert [f["properties"][POINT_COUNT_PROPERTY] for f in _features(after, "poi")] == [2]
 
 
 async def test_supply_pois_are_not_merged_into_one_place(road_graph_repository):
