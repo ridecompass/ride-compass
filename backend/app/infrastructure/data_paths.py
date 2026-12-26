@@ -11,5 +11,13 @@ DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 #: キャッシュと違い、消えると取り直すまで土地被覆を配れない。
 RASTER_DIR = DATA_DIR.parent / "raster"
 
-#: 取得途中の一時ファイルの印。所定の名前と紛れないもの。
+#: 書きかけ・取得途中の一時ファイルの印。所定の名前と紛れないもの。
 FETCH_PART_SUFFIX = ".part"
+
+
+def write_replacing(path: Path, content: bytes) -> None:
+    """`content`を`path`へ書く。隣の一時ファイルへ書き終えてから置き換え、読む側に書きかけを掴ませない。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + FETCH_PART_SUFFIX)
+    temporary.write_bytes(content)
+    temporary.replace(path)

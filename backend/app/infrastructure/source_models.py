@@ -32,7 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.domain.accident import PartyType
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
-from app.domain.traffic import route_network_way_sql
+from app.domain.traffic import route_network_way_sql, sql_literal
 from app.infrastructure.orm_base import Base
 
 
@@ -161,7 +161,7 @@ def _latest_succeeded_run_sql(source: Source) -> str:
 
     生データに入っているのはこのrunの行だけなので、派生の基準も取込の範囲もここから読む。
     """
-    return latest_succeeded_run_by_column_sql(f"'{source}'")
+    return latest_succeeded_run_by_column_sql(sql_literal(source))
 
 
 def latest_succeeded_run_by_column_sql(source_column: str) -> str:

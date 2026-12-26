@@ -5,6 +5,8 @@ import json
 import shapely
 from shapely.geometry import MultiPoint
 
+from app.domain.material_sql import sql_literals
+from app.domain.traffic import sql_literal
 from app.domain.jartic_acceptance import JarticDays, JarticSlot, JarticVehicles
 from app.domain.traffic_regulation import (
     HOLIDAY_BIT,
@@ -63,7 +65,7 @@ def jartic_approach_wkb(attrs: dict[str, str]) -> bytes | None:
 _REVERSED_DIRECTION_PREFECTURES = frozenset({"11"})
 _TRAVEL_ALONG_SQL = (
     "(CASE attrs->>'指定・禁止方向の別コード' WHEN '2' THEN true WHEN '1' THEN false END)"
-    f" <> (attrs->>'都道府県コード' IN ({', '.join(map(repr, sorted(_REVERSED_DIRECTION_PREFECTURES)))}))"
+    f" <> (attrs->>'都道府県コード' IN ({sql_literals(sorted(_REVERSED_DIRECTION_PREFECTURES))}))"
 )
 
 #: 交通規制の条件の組の欄（`{i}`が組の番号）。中立の名前 → 配布の列の名前。
@@ -94,8 +96,8 @@ def _jartic_text(column: str) -> str:
 
 
 def _jartic_slot_sql(i: int) -> str:
-    fields = [f"'{name}', {_jartic_text(column.format(i=i))}" for name, column in _JARTIC_SLOT_COLUMNS.items()]
-    fields += [f"'{name}', jsonb_build_array({', '.join(_jartic_text(column.format(i=i, c=c)) for c in 'ABCD')})"
+    fields = [f"{sql_literal(name)}, {_jartic_text(column.format(i=i))}" for name, column in _JARTIC_SLOT_COLUMNS.items()]
+    fields += [f"{sql_literal(name)}, jsonb_build_array({', '.join(_jartic_text(column.format(i=i, c=c)) for c in 'ABCD')})"
                for name, column in _JARTIC_VEHICLE_COLUMNS.items()]
     return f"jsonb_build_object({', '.join(fields)})"
 
