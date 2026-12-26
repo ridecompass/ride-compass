@@ -31,7 +31,7 @@ engine.evaluate_loops   選んだ経路だけに、形・標高・風・路面�
 
 **流れの中で分かれるのは「長さの指定があるか」の1つだけ**で、周回か目的地か・経由地があるかでは選び方を変えない:
 
-| | 長さの指定あり（`generate_loops`） | 長さの指定なし（`generate_via_waypoints`） |
+| | 長さの指定あり（`LengthBand`を渡す） | 長さの指定なし（`None`を渡す） |
 |---|---|---|
 | 基準の長さ（決まりの割合を掛ける長さ） | 目標の長さ | 最後に置いた点から終点までの一番軽い道の長さ |
 | 途中の点 | 1つか2つ置いて、全長を目標±許容に入れる | 置かない一番軽い道を必ず採り、残りは1つ置く |
@@ -66,7 +66,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
 
 | 決まり | 較正値 |
 |---|---|
-| **長さ**: 指定があれば、全長が目標±許容に入る（`domain/route_search.py: distance_tolerance_km`） | `search.distance_tolerance_ratio` |
+| **長さ**: 指定があれば、全長が目標±許容に入る（`domain/route_search.py: LengthBand.around`） | `search.distance_tolerance_ratio` |
 | **遠回りしない**: 基準の長さに割合を掛けた長さの、どの区間を取っても、同じ所を結ぶ一番軽い道に替えて減らせる重さが、その区間の重さの決めた割合に届かない | `search.detour_window_ratio`・`search.detour_max_ratio` |
 | **往復しない**: 一度離れてから同じ所へ戻って走る長さ（向きを問わない）の上限 | `search.retrace_max_ratio`・`divided.named_gap_m` |
 | **似ていない**: 候補どうしで同じ所を走る割合（向きを問わない）の上限 | `search.loop_max_overlap_ratio`・`divided.named_gap_m` |
@@ -154,7 +154,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
 
 ### 最速の基準線
 
-長さの指定が無く終点が出発地と違うときは、`engine.fastest_route`（所要時間だけで選ぶ、[ルート生成エンジン](routing-engine.md)「`fastest_route`」）を1本必ず含める。
+長さの指定が無く終点が出発地と違うときは、道の選び（`engine.select_routes`）が所要時間だけで選んだ1本（[ルート生成エンジン](routing-engine.md)「最速の基準線（代償を0にしたとき）」）を必ず含める。
 好みに沿った候補が基準線からどれだけ余計にかかるかを読むための基準である。
 他の候補と同じ経路になった場合は候補を増やさない。最速の印（`is_fastest`）は、ほかの形と同じく返す候補のうち見積もりの
 所要時間がいちばん短い1本に付ける（下の「応答の候補のid・種類・最速の印」）——基準線よりほかの候補の方が速く見積もられることがあり、
@@ -168,7 +168,7 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
 
 ## 応答の候補の並び順
 
-返す`RouteCandidate`一覧は、長さの指定があれば1kmあたりの費用（`cost_seconds`を道のりで割ったもの）、無ければ費用の小さい順に並べる
+返す`RouteCandidate`一覧は、長さの指定があれば1kmあたりの費用（`cost_seconds`を道のりで割ったもの）、無ければ費用の小さい順に並べ、並べた値を候補の`order`に載せる
 （`domain/route_search.py: candidate_order`）。費用は探索が最小にした値（区間の費用と曲がる所の費用の和、`domain/route_search.py: route_cost`）で、
 道の選びが比べた値と同じなので、先頭が探索の考え方でいちばん良い候補になる。長さの指定があると道のりが目標の幅の中で
 ばらつき、総量で並べると短いルートが先頭に寄るので、1kmあたりにならす。

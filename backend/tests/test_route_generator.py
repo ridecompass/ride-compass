@@ -25,6 +25,7 @@ from app.domain.model_settings import ModelSettings
 from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.route_request import DEFAULT_MAX_ROUTES, FixedPoints
+from app.domain.route_search import LengthBand
 from app.domain.time_zone import JST
 from app.services import route_generator
 from app.services.road_graph_context import FixedLegs, ResolvedEnd
@@ -109,12 +110,8 @@ class FakeEngine:
                          end_node=end.node, end_point=end.point)
 
     @_as_engine
-    async def select_routes(self, context, fixed, distance_km, distance_tolerance_km, max_routes):
-        return SelectedRoutes(list(self.selected), "selected")
-
-    @_as_engine
-    async def fastest_route(self, context, fixed):
-        return self.fastest
+    async def select_routes(self, context, fixed, band, max_routes):
+        return SelectedRoutes(list(self.selected), "selected", self.fastest)
 
     @_as_engine
     def build_traced_from_edge_ids(self, context, edge_ids, waypoints, end):
@@ -137,18 +134,18 @@ async def _loops(
 ):
     """目標10km±1kmの距離ありの生成（`points`を省けば周回）。"""
     generator = engine if isinstance(engine, RouteGenerator) else RouteGenerator(engine)
-    return await generator.generate_loops(ORIGIN, 10.0, 1.0, max_routes, START, points=points)
+    return await generator.generate(ORIGIN, points, LengthBand(10000, 1000), max_routes, START)
 
 
 async def _no_distance(engine: FakeEngine | RouteGenerator, waypoints, destination, max_routes: int = 3):
     generator = engine if isinstance(engine, RouteGenerator) else RouteGenerator(engine)
-    return await generator.generate_via_waypoints(ORIGIN, waypoints, destination, max_routes, START)
+    return await generator.generate(ORIGIN, FixedPoints(waypoints=waypoints, destination=destination), None, max_routes, START)
 
 
 ENTRANCES = {
-    "loops": lambda generator: generator.generate_loops(ORIGIN, 10.0, 1.0, DEFAULT_MAX_ROUTES, START, NO_POINTS),
-    "waypoints": lambda generator: generator.generate_via_waypoints(ORIGIN, [WAYPOINT], None, 1, START),
-    "destination": lambda generator: generator.generate_via_waypoints(ORIGIN, [], DESTINATION, 1, START),
+    "loops": lambda generator: generator.generate(ORIGIN, NO_POINTS, LengthBand(10000, 1000), DEFAULT_MAX_ROUTES, START),
+    "waypoints": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[WAYPOINT], destination=None), None, 1, START),
+    "destination": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), None, 1, START),
     "spliced": lambda generator: generator.generate_spliced_route(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), ("e1",), START),
 }
 
@@ -281,13 +278,11 @@ async def test_distance_routes_through_placed_points_without_a_route_say_so(capl
     [(None, None), (DESTINATION, True)],  # 目的地を置かない・目的地が出発地へ寄った
 )
 async def test_waypoint_routes_back_to_the_origin_mark_the_quickest_of_their_own_as_fastest(destination, closes):
-    """出発地へ戻るルートは所要時間だけで選んだ基準線を足さず、返す候補のうち所要時間がいちばん短い1本に最速の印を付ける。"""
+    """出発地へ戻るルートは、返す候補のうち所要時間がいちばん短い1本に最速の印を付ける。"""
     engine = FakeEngine(selected=[_route(k, bearing=None) for k in ("hard", "easy", "mid")], closes=closes,
-                        fastest=_route("fastest", bearing=None),
                         routes={"hard": _candidate("hard", 30.0), "easy": _candidate("easy", 10.0),
                                 # 所要時間だけが短い（費用は時間の短い分だけ小さい）
-                                "mid": _candidate("mid", 20.0, estimated_duration_seconds=80.0, cost_seconds=100.0),
-                                "fastest": _candidate("fastest", 5.0)})
+                                "mid": _candidate("mid", 20.0, estimated_duration_seconds=80.0, cost_seconds=100.0)})
 
     result = (await _no_distance(engine, [WAYPOINT], destination, max_routes=2)).candidates
 

@@ -32,6 +32,7 @@ from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
 from app.domain.route_request import FixedPoints
+from app.domain.route_search import LengthBand
 from app.domain.tuning import current_tuning
 from tests.route_world import (
     BAD_MATERIAL,
@@ -113,8 +114,8 @@ async def test_a_directed_regulation_closes_only_the_direction_it_applies_to(
         slot_values=np.array([RegulationSlot(True).as_values()], dtype=np.int16))
     generator = await engine_over(grid_network(regulations=regulations))
 
-    candidates = (await generator.generate_via_waypoints(
-        at(NODE_OF[2, 1]), [], destination=at(NODE_OF[0, 1]), max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        at(NODE_OF[2, 1]), FixedPoints(waypoints=[], destination=at(NODE_OF[0, 1])), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     assert any(way in middle and not forward for c in candidates for way, _, forward in edges_of(c)) == rides_down_the_middle
@@ -134,9 +135,8 @@ async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
     """南→北の目的地ルートは、規制が効く間は中央の交差点を直進せず回り道をし、効かない間は一番短い直進を通る。"""
     generator = await engine_over(straight_through_the_center_prohibited(slot))
 
-    candidates = (await generator.generate_via_waypoints(
-        at(NODE_OF[0, 1]), [at(node) for node in waypoints], destination=at(NODE_OF[2, 1]), max_routes=3,
-        start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        at(NODE_OF[0, 1]), FixedPoints(waypoints=[at(node) for node in waypoints], destination=at(NODE_OF[2, 1])), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -163,8 +163,8 @@ async def test_a_loop_never_rides_a_road_that_closes_while_it_is_ridden(engine_o
     network = lattice_network(size, bad_ways=set(ways) - set(closed), regulations=regulations)
     generator = await engine_over(network, avoid_weight=1.0, assumed_speed_kmh=4.0)
 
-    candidates = (await generator.generate_loops(
-        lattice_at(0, 2), 12.0, 2.0, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
+    candidates = (await generator.generate(
+        lattice_at(0, 2), NO_POINTS, LengthBand(12000, 2000), max_routes=5, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -178,8 +178,8 @@ async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_ha
     """基準線は代償を一切使わない（対価として比べる相手のため）。避けたい道の重みを変えても、基準線の道と所要時間は変わらない。"""
     async def fastest(weight: float):
         generator = await engine_over(grid_network(bad_ways={100}), avoid_weight=weight)
-        return fastest_of((await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [], destination=at(SOUTH_EAST), max_routes=3, start_time=DEPARTURE)).candidates)
+        return fastest_of((await generator.generate(
+            at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates)
 
     light, heavy = await fastest(1.0), await fastest(5.0)
 
@@ -188,10 +188,10 @@ async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_ha
 
 async def test_the_same_request_returns_the_same_routes(engine_over):
     """同点の候補も毎回同じ順で返す。変わると、区間の乗り換えで送り返すidが指す先が変わる。"""
-    first = (await (await engine_over(grid_network())).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
-    second = (await (await engine_over(grid_network())).generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=5, start_time=DEPARTURE)).candidates
+    first = (await (await engine_over(grid_network())).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=5, start_time=DEPARTURE)).candidates
+    second = (await (await engine_over(grid_network())).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=5, start_time=DEPARTURE)).candidates
 
     assert [c.edge_ids for c in first] == [c.edge_ids for c in second]
 
@@ -249,7 +249,7 @@ async def test_loops_come_in_the_requested_number_even_when_the_easiest_points_c
     network, origin = _clustered_ring_network()
     generator = await engine_over(network, avoid_weight=1.0)
 
-    candidates = (await generator.generate_loops(origin, 12.0, 3.0, max_routes=4, start_time=DEPARTURE, points=NO_POINTS)).candidates
+    candidates = (await generator.generate(origin, NO_POINTS, LengthBand(12000, 3000), max_routes=4, start_time=DEPARTURE)).candidates
 
     assert len(candidates) == 4
 
@@ -258,7 +258,7 @@ async def test_loop_never_drives_against_a_one_way_road(engine_over):
     oneway = {101, 103, 105, 202, 205}  # 東側の横の道（西→東だけ）と東の縦の道（南→北だけ）
     generator = await engine_over(grid_network(oneway_ways=oneway))
 
-    candidates = (await generator.generate_loops(at(CENTER), 4.0, 1.5, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
+    candidates = (await generator.generate(at(CENTER), NO_POINTS, LengthBand(4000, 1500), max_routes=5, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -308,8 +308,8 @@ async def test_loops_never_turn_back_in_a_dead_end(engine_over, origin, distance
     network = _dead_end_network()
     generator = await engine_over(network, avoid_weight=1.0)
 
-    candidates = (await generator.generate_loops(
-        node_point(network, origin), distance_km, 3.0, max_routes=5, start_time=DEPARTURE, points=NO_POINTS)).candidates
+    candidates = (await generator.generate(
+        node_point(network, origin), NO_POINTS, LengthBand(distance_km * 1000, 3000), max_routes=5, start_time=DEPARTURE)).candidates
 
     assert candidates
     dead_ends = set(EAST_SPUR + NORTH_POCKET + WEST_SPUR) - set(own_spur)
@@ -352,13 +352,12 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
     end_point = None if destination is None else town_at(*destination)
 
     if distance is None:
-        candidates = (await generator.generate_via_waypoints(
-            town_at(*origin), [town_at(*point) for point in waypoints], destination=end_point, max_routes=5, start_time=DEPARTURE)).candidates
+        candidates = (await generator.generate(
+            town_at(*origin), FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=end_point), None, max_routes=5, start_time=DEPARTURE)).candidates
     else:
         target, tolerance = distance
-        candidates = (await generator.generate_loops(
-            town_at(*origin), target, tolerance, max_routes=5, start_time=DEPARTURE,
-            points=FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=end_point))).candidates
+        candidates = (await generator.generate(
+            town_at(*origin), FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=end_point), LengthBand(target * 1000, tolerance * 1000), max_routes=5, start_time=DEPARTURE)).candidates
 
     assert len(candidates) >= 2
     for candidate in candidates:
@@ -371,9 +370,8 @@ async def test_routes_through_placed_points_keep_their_order_come_in_several_and
 @pytest.mark.parametrize(
     ("waypoints", "destination"), [pytest.param([], (8, 8), id="目的地まで届かない"), pytest.param([(8, 8)], None, id="経由地まで行って戻れない")])
 async def test_a_distance_too_short_for_the_placed_points_is_answered_with_the_reason(engine_over, waypoints, destination):
-    generated = await (await engine_over(TOWN)).generate_loops(
-        town_at(1, 1), 8.0, 1.0, max_routes=5, start_time=DEPARTURE,
-        points=FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=None if destination is None else town_at(*destination)))
+    generated = await (await engine_over(TOWN)).generate(
+        town_at(1, 1), FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=None if destination is None else town_at(*destination)), LengthBand(8000, 1000), max_routes=5, start_time=DEPARTURE)
 
     assert generated.candidates == []
     assert generated.no_candidates_reason is not None
@@ -390,9 +388,8 @@ async def test_the_freely_chosen_part_hardly_rides_a_road_twice_and_the_placed_l
     generator = await engine_over(network, avoid_weight=1.0)
     origin, waypoint = town_node(4, 3), town_node(4, 6)
 
-    candidates = (await generator.generate_loops(
-        town_at(4, 3), 10.0, 1.5, max_routes=3, start_time=DEPARTURE,
-        points=FixedPoints(waypoints=[town_at(4, 6)], destination=None))).candidates
+    candidates = (await generator.generate(
+        town_at(4, 3), FixedPoints(waypoints=[town_at(4, 6)], destination=None), LengthBand(10000, 1500), max_routes=3, start_time=DEPARTURE)).candidates
 
     assert len(candidates) == 3
     ridden: list[list[frozenset[int]]] = []
@@ -445,8 +442,8 @@ async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_i
     )
     generator = await engine_over(ring, avoid_weight=1.0)
 
-    candidates = (await generator.generate_via_waypoints(
-        node_point(ring, 1), [node_point(ring, 3)], destination=None, max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        node_point(ring, 1), FixedPoints(waypoints=[node_point(ring, 3)], destination=None), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -480,8 +477,8 @@ def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tupl
 
 async def _detour_loops(engine_over, network: RoadNetwork, origin: Coordinates):
     generator = await engine_over(network, avoid_weight=1.0)
-    return (await generator.generate_loops(
-        origin, 12.0, 1.5, max_routes=2, start_time=DEPARTURE, points=NO_POINTS)).candidates
+    return (await generator.generate(
+        origin, NO_POINTS, LengthBand(12000, 1500), max_routes=2, start_time=DEPARTURE)).candidates
 
 
 async def test_a_loop_cuts_across_a_detour(engine_over):
@@ -542,12 +539,11 @@ async def test_a_destination_on_the_origin_makes_the_same_loops_as_no_destinatio
 
     async def generate(destination):
         if distance is None:
-            return (await generator.generate_via_waypoints(
-                start, stops, destination=destination, max_routes=3, start_time=DEPARTURE)).candidates
+            return (await generator.generate(
+                start, FixedPoints(waypoints=stops, destination=destination), None, max_routes=3, start_time=DEPARTURE)).candidates
         target, tolerance = distance
-        return (await generator.generate_loops(
-            start, target, tolerance, max_routes=3, start_time=DEPARTURE,
-            points=FixedPoints(waypoints=stops, destination=destination))).candidates
+        return (await generator.generate(
+            start, FixedPoints(waypoints=stops, destination=destination), LengthBand(target * 1000, tolerance * 1000), max_routes=3, start_time=DEPARTURE)).candidates
 
     without = await generate(None)
     on_origin = await generate(start)
@@ -571,9 +567,8 @@ async def test_each_placed_point_is_listed_at_the_distance_where_the_route_passe
     経由地の印が地図のピンと別の所に出る。"""
     generator = await engine_over(network, avoid_weight=1.0)
 
-    candidates = (await generator.generate_via_waypoints(
-        node_point(network, origin), [node_point(network, point) for point in waypoints], destination=None,
-        max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        node_point(network, origin), FixedPoints(waypoints=[node_point(network, point) for point in waypoints], destination=None), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     for candidate in candidates:
@@ -598,8 +593,8 @@ async def test_a_point_on_roads_closed_to_bicycles_at_the_time_is_moved_to_a_roa
         slot_regulation=np.array([0]), slot_values=np.array([morning.as_values()], dtype=np.int16))
     generator = await engine_over(grid_network(regulations=regulations))
 
-    generated = await generator.generate_via_waypoints(
-        at(SOUTH_WEST), [], destination=at(NORTH_EAST), max_routes=3, start_time=DEPARTURE)
+    generated = await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=3, start_time=DEPARTURE)
 
     assert generated.candidates
     for candidate in generated.candidates:
@@ -621,10 +616,10 @@ async def test_a_point_whose_nearest_road_cannot_be_left_is_moved_to_the_nearest
     generator = await engine_over(network)
 
     if placed == "origin_of_distance_loop":
-        candidates = (await generator.generate_loops(point, 6.0, 1.5, max_routes=3, start_time=DEPARTURE, points=NO_POINTS)).candidates  # 角から回れる長さ
+        candidates = (await generator.generate(point, NO_POINTS, LengthBand(6000, 1500), max_routes=3, start_time=DEPARTURE)).candidates  # 角から回れる長さ
     else:
-        candidates = (await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [point], destination=None, max_routes=3, start_time=DEPARTURE)).candidates
+        candidates = (await generator.generate(
+            at(SOUTH_WEST), FixedPoints(waypoints=[point], destination=None), None, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
     start = SOUTH_WEST if placed == "waypoint" else NORTH_EAST
@@ -651,13 +646,13 @@ async def test_a_point_with_no_road_it_can_ride_nearby_is_refused(engine_over, n
     generator = await engine_over(network)
 
     if placed == "origin":
-        generated = await generator.generate_loops(point, 6.0, 1.5, max_routes=3, start_time=DEPARTURE, points=NO_POINTS)  # 角から回れる長さ
+        generated = await generator.generate(point, NO_POINTS, LengthBand(6000, 1500), max_routes=3, start_time=DEPARTURE)  # 角から回れる長さ
     elif placed == "waypoint":
-        generated = await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [point], destination=None, max_routes=3, start_time=DEPARTURE)
+        generated = await generator.generate(
+            at(SOUTH_WEST), FixedPoints(waypoints=[point], destination=None), None, max_routes=3, start_time=DEPARTURE)
     else:
-        generated = await generator.generate_via_waypoints(
-            at(SOUTH_WEST), [], destination=point, max_routes=3, start_time=DEPARTURE)
+        generated = await generator.generate(
+            at(SOUTH_WEST), FixedPoints(waypoints=[], destination=point), None, max_routes=3, start_time=DEPARTURE)
 
     assert generated.candidates == []
     assert generated.no_candidates_reason

@@ -15,27 +15,28 @@ from app.domain.geo import (
     km_per_degree_longitude,
 )
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
-from app.domain.lens_total import LENS_VALUE_DECIMALS
-from app.domain.route import EvaluatedRoute, seconds_per_km
+from app.domain.lens_total import LENS_VALUE_DECIMALS, round_lens_values
+from app.domain.route import CandidateOrder, EvaluatedRoute, seconds_per_km
 from app.domain.tuning import Tuning
 from app.domain.wind import kmh_to_ms
 
 
-def distance_tolerance_km(distance_km: float, tuning: Tuning) -> float:
-    """全長の目標からの許容（km）。目標の距離に対する割合の較正値から決め、長い目標ほど広くする。"""
-    return distance_km * tuning.value("search.distance_tolerance_ratio")
-
-
 @dataclass(frozen=True)
 class LengthBand:
-    """候補にする全長の帯（m）。目標±許容で、帯に入る全長だけを候補にする。"""
+    """候補にする全長の帯（m）。目標±許容で、帯に入る全長だけを候補にする。生成が長さの指定を運ぶ唯一の値で、指定が無ければNone。"""
 
     target_m: float
     tolerance_m: float
 
     @classmethod
-    def from_km(cls, distance_km: float, tolerance_km: float) -> "LengthBand":
-        return cls(target_m=distance_km * 1000.0, tolerance_m=tolerance_km * 1000.0)
+    def around(cls, distance_km: float, tuning: Tuning) -> "LengthBand":
+        """全長の目標（km）の帯。許容は目標の距離に対する割合の較正値から決め、長い目標ほど広くする。"""
+        return cls(target_m=distance_km * 1000.0,
+                   tolerance_m=distance_km * 1000.0 * tuning.value("search.distance_tolerance_ratio"))
+
+    @property
+    def target_km(self) -> float:
+        return self.target_m / 1000.0
 
     @property
     def lower_m(self) -> float:
@@ -169,12 +170,13 @@ CANDIDATE_ORDER_WORDING = {
 }
 
 
-def candidate_order(candidate: EvaluatedRoute, *, per_km: bool) -> float:
-    """候補を返す並びの鍵。どの形も探索が最小にした費用（所要時間と代償の和）で比べ、先頭が最も良い候補という契約で配る。
-    長さの指定があれば、長さが目標の幅の中でばらつくので1kmあたり（`per_km`。`PER_KM_QUANTUM`の刻みで同点）、無ければ合計で比べる。"""
+def candidate_order(candidate: EvaluatedRoute, *, per_km: bool) -> CandidateOrder:
+    """候補を返す並びの値。どの形も探索が最小にした費用（所要時間と代償の和）で比べ、値の小さい順の先頭が最も良い候補という契約で配る。
+    長さの指定があれば、長さが目標の幅の中でばらつくので1kmあたり（`per_km`。応答に出す桁へ丸め、丸めて同じなら同点）、無ければ合計で比べる。"""
     if not per_km:
-        return candidate.cost_seconds
-    return float(_per_km_key(seconds_per_km(candidate.cost_seconds, candidate.distance_km * 1000.0)))
+        return CandidateOrder(per_km=False, seconds=candidate.cost_seconds)
+    return CandidateOrder(
+        per_km=True, seconds=float(round_lens_values(seconds_per_km(candidate.cost_seconds, candidate.distance_km * 1000.0))))
 
 
 def quickest_route(drafts: list[EvaluatedRoute]) -> EvaluatedRoute | None:
@@ -194,7 +196,7 @@ def keep_routes_with_baseline(
     残さない。基準線は**比べる相手があって初めて基準**であり、1本だけ返すなら比べる相手が無い。残すと返る
     唯一の候補が常に時間最短になり、軸の倍率が結果に一切現れない（利用者から見ると「設定が効かない」）。
     """
-    ordered = sorted(candidates, key=lambda candidate: candidate_order(candidate, per_km=per_km))
+    ordered = sorted(candidates, key=lambda candidate: candidate_order(candidate, per_km=per_km).seconds)
     excess = len(ordered) - max_routes
     if excess > 0:
         keep_baseline = max_routes >= 2

@@ -166,9 +166,11 @@ describe("候補の一覧", () => {
   ] as const)(
     "おすすめ順の間は、おすすめの順を決めた費用を強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
     (ordersPerKm, sorted) => {
+      // 応答の並びの値（費用 2400秒・10km と 4200秒・20km の1kmあたりか合計）
+      const orderOf = (cost: number, km: number) => ({ per_km: ordersPerKm, seconds: ordersPerKm ? cost / km : cost });
       const generated = [
-        route("a", { distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400 }),
-        route("b", { distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200 }),
+        route("a", { distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400, order: orderOf(2400, 10) }),
+        route("b", { distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200, order: orderOf(4200, 20) }),
       ];
       renderOutcome({ results: resultsOf({ generated, ordersPerKm }) });
       expect(sortedValues()).toEqual(sorted);

@@ -2866,6 +2866,25 @@
         ],
         "title": "BurdenAxis"
       },
+      "CandidateOrder": {
+        "properties": {
+          "per_km": {
+            "type": "boolean",
+            "title": "Per Km"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_km",
+          "seconds"
+        ],
+        "title": "CandidateOrder"
+      },
       "Case": {
         "properties": {
           "op": {
@@ -6229,6 +6248,9 @@
             "type": "boolean",
             "title": "Is Fastest"
           },
+          "order": {
+            "$ref": "#/components/schemas/CandidateOrder"
+          },
           "network_revision": {
             "anyOf": [
               {
@@ -6265,6 +6287,7 @@
           "id",
           "kind",
           "is_fastest",
+          "order",
           "network_revision"
         ],
         "title": "RouteCandidate"

@@ -377,11 +377,19 @@ class EvaluatedRoute(StrictModel):
     ride_band_km: list[float]
 
 
+class CandidateOrder(StrictModel):
+    """生成の応答が候補を並べた値（`domain/route_search.py: candidate_order`）。応答はこの値の小さい順に並ぶ。"""
+
+    # 長さの指定がある生成ならTrueで、`seconds`は費用（`cost_seconds`）を道のり1kmあたりにした秒（レンズの値と同じ桁へ丸めたもの）。
+    # 無い生成と、区間を乗り換えて作った経路はFalseで、`seconds`は費用の合計。
+    per_km: bool
+    seconds: float
+
+
 class RouteCandidate(EvaluatedRoute):
     """応答の1本のルート候補。
 
-    生成の応答は、目的地で終わる候補を費用（`cost_seconds`）、出発地へ戻る候補を1kmあたりの費用の小さい順に並べる
-    （`domain/route_search.py: candidate_order`）。
+    生成の応答は、長さの指定があれば1kmあたりの費用、無ければ費用（`cost_seconds`）の合計の小さい順に並べる（`order`）。
     """
 
     # 応答の中で一意のid・種類・最速の印は、並べ終えた最後に`services/route_generator.py: _label`だけが付ける。
@@ -393,6 +401,8 @@ class RouteCandidate(EvaluatedRoute):
     # 返す候補のうち見積もりの所要時間がいちばん短い1本。候補が2本以上あるときだけ1本に付く
     # （`domain/route_search.py: quickest_route`）。
     is_fastest: bool
+    # 並べた値と、その単位。
+    order: CandidateOrder
     # 探索が区間を切り出した道路網の世代（`RoadNetwork.revision`）。`edge_ids`がどの版の道路網の区間かを、後から照らすときに
     # 分ける。候補を組み立てる途中はNoneで、候補を返す生成の入口が付ける。
     network_revision: int | None = None

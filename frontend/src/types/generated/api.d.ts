@@ -887,6 +887,13 @@ export interface components {
             /** Burden */
             burden: components["schemas"]["CategoricalBurden"] | components["schemas"]["LinearBurden"];
         };
+        /** CandidateOrder */
+        CandidateOrder: {
+            /** Per Km */
+            per_km: boolean;
+            /** Seconds */
+            seconds: number;
+        };
         /** Case */
         Case: {
             /**
@@ -1954,6 +1961,7 @@ export interface components {
             kind: "loop" | "destination" | "spliced";
             /** Is Fastest */
             is_fastest: boolean;
+            order: components["schemas"]["CandidateOrder"];
             /** Network Revision */
             network_revision: number | null;
         };
