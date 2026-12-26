@@ -6,7 +6,8 @@
 道から1画素の内にあるタイルも取る。取った後に置き場に残る前のタイル（道が通らなくなったタイル）は、取得の入口が消す。
 
 取得は**プロファイルが挙げた製品を、それぞれのズームで取る**。1つの製品が返したからといって他の製品を取りやめない。その製品に無い
-タイル（404）は置かない。ほかの失敗は置かずに止まる。
+タイル（404）は置かない。ほかの失敗は置かずに止まる。道の通るタイルがあるのに、どの製品も1枚も置けなければ（配信元の URL の
+変更・配信の終了）、上流が1つも出さなかった取得（`NothingServed`）にする。
 
 どの製品をどのズームで読むかはプロファイルが持ち、実装は持たない。
 """
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 import asyncpg
 import httpx
 
-from app.batch.common import asyncpg_dsn
+from app.batch.common import NothingServed, asyncpg_dsn
 from app.batch.ingest import Fetcher, register_fetch_only
 from app.batch.source_adapters.gsi_tile_fetch import fetch_tiles, road_tiles
 from app.batch.source_profile import SourceProfile, SourceSpec
@@ -45,10 +46,14 @@ async def _fetch_products(spec: SourceSpec) -> None:
                     for zoom in set(spec.grid.products.values())}
     finally:
         await conn.close()
+    placed = 0
     async with httpx.AsyncClient() as client:
         for product, zoom in spec.grid.products.items():
-            await fetch_tiles(client, f"{product} z{zoom}", tiles_of[zoom], functools.partial(gsi_dem_png_path, product, zoom),
-                              functools.partial(dem_tile_store.write_tile, dem_tile_store.TILE_ROOT, product, zoom))
+            placed += await fetch_tiles(client, f"{product} z{zoom}", tiles_of[zoom],
+                                        functools.partial(gsi_dem_png_path, product, zoom),
+                                        functools.partial(dem_tile_store.write_tile, dem_tile_store.TILE_ROOT, product, zoom))
+    if not placed and any(tiles_of.values()):
+        raise NothingServed("道の通る標高のタイルが、どの製品も配信元に1枚もありません")
 
 
 def _fetch_dem_tiles(spec: SourceSpec, profile: SourceProfile) -> None:
