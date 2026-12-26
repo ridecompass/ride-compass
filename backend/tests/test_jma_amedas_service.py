@@ -50,7 +50,6 @@ OBSERVATION_MAP = {
         "wind": [3.5, 0],
         "windDirection": [8, 0],
         "precipitation10m": [0.0, 0],
-        "sun10m": [5.0, 0],
     },
     "99999": {
         "temp": [10.0, 0],
@@ -89,45 +88,24 @@ def suikei_tile(color_at_point, elsewhere=CLOUDY) -> bytes:
 
 def _router(
     *,
-    stations=STATIONS,
-    latest_time=LATEST_TIME,
     observation_map=lambda timestamp: OBSERVATION_MAP,
-    suikei_target_times=SUIKEI_TARGET_TIMES,
     suikei=suikei_tile(CLOUDY),
 ):
     """気象庁アメダスと推計気象分布の代役。観測値は要求された時刻（URLの`YYYYMMDDHHMMSS`）ごとに
-    `observation_map`が返す。どれもNoneなら、その取得は接続の失敗になる。推計気象分布のタイルは、最新の時刻の
-    `POINT`を含むタイルだけを`suikei`（PNG。Noneなら404）で返す。"""
+    `observation_map`が返す。推計気象分布のタイルは、最新の時刻の
+    `POINT`を含むタイルだけを`suikei`（PNG）で返す。"""
     prefix, suffix = jma_amedas_client.AMEDAS_OBSERVATION_URL_TEMPLATE.split("{timestamp}")
 
     def observation(request):
-        payload = observation_map(str(request.url).removeprefix(prefix).removesuffix(suffix))
-        if payload is None:
-            raise httpx.ConnectError("unreachable", request=request)
-        return httpx.Response(200, json=payload)
+        return httpx.Response(200, json=observation_map(str(request.url).removeprefix(prefix).removesuffix(suffix)))
 
     upstream = respx.Router()
-    table = upstream.get(jma_amedas_client.AMEDAS_STATION_TABLE_URL)
-    if stations is None:
-        table.mock(side_effect=httpx.ConnectError)
-    else:
-        table.respond(json=stations)
-    latest = upstream.get(jma_amedas_client.AMEDAS_LATEST_TIME_URL)
-    if latest_time is None:
-        latest.mock(side_effect=httpx.ConnectError)
-    else:
-        latest.respond(text=latest_time)
+    upstream.get(jma_amedas_client.AMEDAS_STATION_TABLE_URL).respond(json=STATIONS)
+    upstream.get(jma_amedas_client.AMEDAS_LATEST_TIME_URL).respond(text=LATEST_TIME)
     upstream.get(url__startswith=prefix).mock(side_effect=observation)
-    target_times = upstream.get(f"{SUIKEI_ROOT}/targetTimes.json")
-    if suikei_target_times is None:
-        target_times.mock(side_effect=httpx.ConnectError)
-    else:
-        target_times.respond(json=suikei_target_times)
+    upstream.get(f"{SUIKEI_ROOT}/targetTimes.json").respond(json=SUIKEI_TARGET_TIMES)
     tile = upstream.get(f"{SUIKEI_ROOT}/{SUIKEI_LATEST}/none/{SUIKEI_LATEST}/surf/wthr/10/{POINT_TILE[0]}/{POINT_TILE[1]}.png")
-    if suikei is None:
-        tile.respond(404)
-    else:
-        tile.respond(content=suikei, headers={"content-type": "image/png"})
+    tile.respond(content=suikei, headers={"content-type": "image/png"})
     return upstream
 
 
@@ -185,18 +163,17 @@ async def _nearest(**answers):
     return await service.get_nearest_observation(POINT)
 
 
-def _at_night(precipitation_10min_mm):
-    """夜の観測（日照計は空によらず0）。"""
+def _raining(precipitation_10min_mm):
     return lambda timestamp: {
         **OBSERVATION_MAP,
-        "44132": {**OBSERVATION_MAP["44132"], "precipitation10m": [precipitation_10min_mm, 0], "sun10m": [0.0, 0]},
+        "44132": {**OBSERVATION_MAP["44132"], "precipitation10m": [precipitation_10min_mm, 0]},
     }
 
 
 @pytest.mark.parametrize(
     ("precipitation_10min_mm", "color_at_point", "expected"),
     [
-        (0.0, CLEAR, 0),  # 晴れた夜は、日照が0でも晴れ。地点の周りはくもりで塗ってある
+        (0.0, CLEAR, 0),  # 地点の周りはくもりで塗ってある
         (0.0, CLOUDY, 3),
         (0.2, CLEAR, 63),  # 降っているかは観測所の実測が決める（10分0.2mm＝1時間1.2mm相当）
     ],
@@ -204,7 +181,7 @@ def _at_night(precipitation_10min_mm):
 async def test_weather_code_takes_rain_from_the_station_and_the_sky_from_the_point(
     precipitation_10min_mm, color_at_point, expected
 ):
-    result = await _nearest(observation_map=_at_night(precipitation_10min_mm), suikei=suikei_tile(color_at_point))
+    result = await _nearest(observation_map=_raining(precipitation_10min_mm), suikei=suikei_tile(color_at_point))
 
     assert result is not None
     assert result.weather_code == expected

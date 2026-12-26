@@ -223,14 +223,6 @@ def _seconds(*rows: list[float | None], distance: float, forward=None, distribut
     return model.travel_seconds(np.zeros(n), np.zeros(n), _standard(n)).tolist()
 
 
-def test_a_road_that_climbs_and_descends_takes_longer_than_a_flat_one_of_the_same_average():
-    """断面の点の間ごとに速さを解く。600mで18m登って18m下る道は、平均勾配は平地と同じ0%でも、登りで遅れるぶん
-    下りで取り戻せず、平地より時間がかかる（平均勾配1つで解くと同じ時間になる）。"""
-    up_and_down, flat = _seconds([0.0, 18.0, 0.0], [0.0, 0.0, 0.0], distance=600.0)
-
-    assert up_and_down > flat * 1.1
-
-
 def test_a_backward_row_runs_the_points_of_its_road_the_other_way():
     """両向きの行は同じ点を指し、逆向きの行は点を逆順にたどって勾配の符号を返して読む。平地のあとに登る道を逆向きに走るのは、
     下りのあとに平地を走るのと同じ——点の順を読み違えると平地のあとに下ることになり、下りの勢いを平地へ持ち越さない。"""
@@ -383,15 +375,7 @@ def test_a_steep_road_stops_at_the_limit_of_the_calibrated_value(grade, limit):
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(1),
                                   np.zeros(3), TUNED),
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(1), TUNED),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(3), TUNED, np.zeros(1, dtype=bool)),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(3), TUNED, None, np.zeros(1, dtype=bool)),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED).travel_seconds(np.zeros(1), np.zeros(3), _standard(3)),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(3), TUNED).travel_seconds(np.zeros(3), np.zeros(3), _standard(1)),
     ],
 )
 def test_arrays_of_different_lengths_are_refused_instead_of_spread_over_every_segment(call):

@@ -14,7 +14,6 @@ from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
-from hypothesis import strategies as st
 
 from app.domain.geo import EARTH_RADIUS_KM
 from app.domain.route import Coordinates
@@ -23,12 +22,6 @@ from app.domain.wind import (
     estimate_passage_hours,
 )
 from tests.weather_forecast import weather_forecast
-
-#: 風速・走行速度の本番の範囲（m/s）。台風の暴風と、巡航速度の上限60km/hを覆う。
-WIND_SPEEDS = st.floats(0.0, 40.0)
-TRAVEL_SPEEDS = st.floats(1.0, 17.0)
-BEARINGS = st.floats(0.0, 360.0)
-
 
 # --- 時別の予報 ---
 

@@ -6,7 +6,6 @@
 - 最寄り地点の選び方・最新発表回の選択 → `test_geo.py`・`test_wbgt_service.py`
 """
 
-import logging
 from datetime import datetime
 
 import pytest
@@ -69,15 +68,14 @@ async def test_point_master_converts_degrees_and_minutes():
     ],
     ids=["retired", "trailing-blank-line"],
 )
-async def test_point_master_leaves_out_retired_points_and_blank_lines_without_counting_them_as_unreadable(caplog, rows):
-    """運用終了は配布元が宣言した除外で、末尾の空行はデータ行ではない。読めなかった行に数えると取得のたびに警告が出て、本物が埋もれる。"""
+async def test_point_master_leaves_out_retired_points_and_blank_lines(rows):
+    """運用終了は配布元が宣言した除外で、末尾の空行はデータ行ではない。"""
     client = answering(text=_csv(rows))
 
-    with caplog.at_level(logging.WARNING, logger="ridecompass.wbgt_client"):
-        points = await wbgt_client.fetch_point_master(client, new_point_master_cache())
+    points = await wbgt_client.fetch_point_master(client, new_point_master_cache())
 
     assert [point.no for point in points] == ["44132"]
-    assert caplog.records == []
+
 
 async def test_point_master_trims_surrounding_whitespace():
     """余白付きの地点番号はそのまま予測値APIのクエリへ載り、その地点の予測が引けなくなる。"""

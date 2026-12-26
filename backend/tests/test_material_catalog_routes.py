@@ -6,10 +6,10 @@
 """
 
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_material_coverage_service
+from app.domain.material_catalog import MATERIAL_CATALOG
 from app.infrastructure.material_coverage import (
     MATERIAL_COVERAGE_EXCLUSIONS,
     MATERIAL_COVERAGE_SPECS,
@@ -23,19 +23,6 @@ from tests.route_world import grid_network, serve_road_network
 client = TestClient(app)
 
 
-@pytest.fixture
-def override(override_dependency):
-    """経路の依存（`get_material_coverage_service`）を、テストが置いた値へ差し替える。"""
-
-    def _set(dependency, value):
-        override_dependency(dependency, lambda: value)
-
-    return _set
-
-
-# --- 欠損割合 ---
-
-
 class FakeCoverageQuery:
     """DBの代役。集計の件数だけを答える。"""
 
@@ -46,15 +33,15 @@ class FakeCoverageQuery:
         return self._counts
 
 
-async def test_coverage_returns_the_report_of_counted_and_excluded_materials(admin_credentials, override, road_network_root):
+async def test_coverage_returns_the_report_of_counted_and_excluded_materials(admin_credentials, override_dependency, road_network_root):
     counted, excluded = next(iter(MATERIAL_COVERAGE_SPECS)), next(iter(MATERIAL_COVERAGE_EXCLUSIONS))
     missing = dict.fromkeys(MATERIAL_COVERAGE_SPECS, 0) | {counted: 1}
     counts = MaterialCoverageCounts(way_total=4, edge_total=4, network_edge_total=4, missing_by_material=missing)
-    override(get_material_coverage_service, MaterialCoverageService(FakeCoverageQuery(counts)))
+    override_dependency(get_material_coverage_service, lambda: MaterialCoverageService(FakeCoverageQuery(counts)))
     await serve_road_network(road_network_root, grid_network())
 
     response = client.get("/api/admin/material-catalog/coverage", headers=AUTH_HEADERS)
 
     entries = {entry["material_id"]: entry for entry in response.json()["materials"]}
     assert entries[counted]["missing"] == 1
-    assert entries[excluded]["excluded_reason"] == MATERIAL_COVERAGE_EXCLUSIONS[excluded]
+    assert entries[excluded]["excluded_reason"] == MATERIAL_CATALOG[excluded].coverage.reason
