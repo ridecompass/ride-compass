@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import { cn } from "@/lib/cn";
@@ -23,8 +23,6 @@ interface RulerProps {
   index: number;
   onIndexChange: (index: number) => void;
   ariaLabel: string;
-  /** 押せない間は動かせず、薄く出す（選んでいるコマは見せたまま）。 */
-  disabled?: boolean;
   /** 置き場の並べ方（幅・`touch-action`等）。 */
   className?: string;
   /** 長押しで出す使い方の説明。 */
@@ -42,7 +40,7 @@ interface RulerProps {
 // コマは`data-ruler-frame`の子だけにする（行の直下に置く数字の札をコマに数えない）。
 // 針はどのコマでも真ん中に留め、先頭の近くでは並びの外の空きを見せたまま目盛りを流す。`containScroll`で空きを詰めると、
 // 先頭の近くのコマが同じ位置に重なって選べなくなる。
-const baseEmblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
+const emblaOptions = { align: "center" as const, containScroll: false as const, slides: "[data-ruler-frame]" };
 
 // 線の行の高さ（px）。札（`h-6`）を行の上に重ねても、札の左右を線が埋め、札の下に針が見える高さにする。
 // 両端を薄く消すのはこの行の線だけにし、下の数字には薄れをかけない（薄れた数字は切れて見える）。
@@ -74,7 +72,6 @@ export default function Ruler({
   index,
   onIndexChange,
   ariaLabel,
-  disabled = false,
   className,
   usage,
   badge,
@@ -90,7 +87,6 @@ export default function Ruler({
           ? "mid"
           : undefined,
   );
-  const emblaOptions = useMemo(() => ({ ...baseEmblaOptions, active: !disabled }), [disabled]);
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions, [WheelGesturesPlugin({ forceWheelAxis: "x" })]);
   // 最後に自分が報告した（または反映済みの）添字。外から変わったときだけスクロールし直す（自分のドラッグの報告で
   // 変わるたびにスクロールすると、ループになる）。
@@ -103,8 +99,7 @@ export default function Ruler({
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     emblaApi?.scrollTo(index, prefersReducedMotion);
   }, [emblaApi, index]);
-  // できたカルーセルは、アニメーションさせずに今の添字へ合わせる（`startIndex`で渡すと、`disabled`が替わって作り直したときに
-  // 初めの添字へ戻る）。
+  // できたカルーセルは、アニメーションさせずに今の添字へ合わせる。
   useEffect(() => {
     emblaApi?.scrollTo(syncedIndexRef.current, true);
   }, [emblaApi]);
@@ -147,7 +142,6 @@ export default function Ruler({
 
   // スクロールの追従は外からの変化としてuseEffectが受ける。
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
     let next: number | null = null;
     if (e.key === "ArrowRight") next = Math.min(frames.length - 1, index + 1);
     else if (e.key === "ArrowLeft") next = Math.max(0, index - 1);
@@ -160,15 +154,14 @@ export default function Ruler({
   };
 
   return (
-    <div className={cn("relative", disabled && "opacity-40", className)}>
+    <div className={cn("relative", className)}>
       <div
         ref={emblaRef}
-        className="h-14 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-disabled:cursor-default"
+        className="h-14 cursor-grab overflow-hidden select-none [-webkit-tap-highlight-color:transparent] [-webkit-user-drag:none] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         onKeyDown={handleKeyDown}
         role="slider"
-        tabIndex={disabled ? -1 : 0}
+        tabIndex={0}
         aria-label={ariaLabel}
-        aria-disabled={disabled || undefined}
         aria-orientation="horizontal"
         aria-valuemin={0}
         aria-valuemax={frames.length - 1}

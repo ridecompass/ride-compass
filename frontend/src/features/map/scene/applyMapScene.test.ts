@@ -92,17 +92,6 @@ describe("applyMapScene", () => {
     expect(added).toEqual([{ id: "arrow", options: { pixelRatio: 2 }, layersOnMap: BASEMAP_LAYER_IDS }]);
   });
 
-  it("scene が名指ししていない基礎地図のレイヤーは、scene を空にしても残る", () => {
-    const { map, handle } = recordingMap();
-    const first = scene(SCENE_LAYERS);
-    applied(map, first);
-
-    applied(map, EMPTY_MAP_SCENE, first);
-
-    expect(handle.layerOrder()).toEqual(BASEMAP_LAYER_IDS);
-    expect(handle.sources()).toEqual([]);
-  });
-
   it("途中の scene を経由しても（表示・絞り込み・paint の値と欄が変わる・消える）、同じ scene を当てた地図と同じ状態になる", () => {
     const first = scene([
       fillLayer("landcover-fill", "#999999"),

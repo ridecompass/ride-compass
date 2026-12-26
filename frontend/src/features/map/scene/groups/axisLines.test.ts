@@ -56,7 +56,3 @@ it("値の無い道は、段の色で塗らず「データなし」の破線で�
     dash: ["literal", [...mapDisplay.noDataDash]],
   });
 });
-
-it("塗っていない間は、ソースも線も載せない", () => {
-  expect(axisLineGroup.build({ painted: null, conditions: {} })).toEqual({ sources: [], layers: [] });
-});

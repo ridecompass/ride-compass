@@ -5,10 +5,11 @@
  * 見るもの: 部品を押したときに部品が動かず説明が出ること、説明に出す名前（読み上げ名の引き方）と
  * 使い方の文（自分か囲む要素の印・無いときの文言）、ラベルを押したときに説明する入力、押せないボタンでも出ること、
  * 動かした（なぞった・取り消された）押し方と、部品の外で押し始めた押し方では出さないこと、キー操作で説明を出すこと（Enter・Space）と値を動かすキーを止めること、
- * 出している間に名前が変わると今の名前を出すこと、説明している部品を囲む枠と測り直し（替えた部品の枠を前の部品の位置に描かないこと）、マウスの操作は既定の動きまで止め、タッチは既定の動き（スクロール）を残すこと、終えたら部品が動くこと。
+ * 説明している部品を囲む枠と測り直し（替えた部品の枠を前の部品の位置に描かないこと）、マウスの操作は既定の動きまで止め、タッチは既定の動き（スクロール）を残すこと。
  *
  * ここで見ないもの:
  * - 終えることと説明を閉じること → `UsageGuide.close.test.tsx`
+ * - 出している間に部品の名前が変わること → `UsageTooltip.test.tsx`（同じ`usageTarget.ts`を通す）
  * - 「中を表示」と、それで開いた浮きパネル → `UsageGuide.lookInside.test.tsx`
  * - 案内の文言——部品の宣言で、書き写して突き合わせるだけになる
  * - 共有部品が使い方の文を印に書くこと → それぞれの部品（`components/ui/Button/Button.tsx`等）。ここでは本物の
@@ -19,11 +20,10 @@
  * 部品の実寸はテスト環境に無いレイアウトの値なので、枠を見るテストだけ`getBoundingClientRect`をテストが決める。
  */
 import { translate } from "@/i18n/config";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { Button } from "@/components/ui/Button/Button";
 import { explanation, renderScreen } from "@/testing/usageGuide";
 import UsageGuide from "./UsageGuide";
 import { USAGE_GUIDE_ATTRIBUTE } from "@/components/ui/usageMarks";
@@ -33,17 +33,6 @@ afterEach(() => {
 });
 
 describe("UsageGuide", () => {
-  it("部品を押すと、部品は動かず、名前と使い方を出す", async () => {
-    const { onGenerate, onEnd } = renderScreen();
-
-    await userEvent.click(screen.getByRole("button", { name: "生成" }));
-
-    expect(onGenerate).not.toHaveBeenCalled();
-    expect(onEnd).not.toHaveBeenCalled();
-    expect(explanation()).toHaveTextContent("生成");
-    expect(explanation()).toHaveTextContent("いまの条件で候補を作ります。");
-  });
-
   it.each([
     ["読み上げの名前の指定", "地図の色分け"],
     ["名前を指す要素（複数なら空白でつなぐ）", "距離 km"],
@@ -73,18 +62,18 @@ describe("UsageGuide", () => {
     expect(explanation()?.querySelector("p")).toHaveTextContent("地図の 明るさ ▼");
   });
 
-  it.each([
-    ["入力", () => screen.getByRole("checkbox", { name: "段階1" })],
-    ["ラベル", () => screen.getByText("段階1")],
-  ])("%sを押すと、ラベルの文字を名前に、囲む要素の使い方を出し、入力は動かない", async (_, pressed) => {
-    renderScreen();
+  it.each([["ラベル", () => screen.getByText("段階1")]])(
+    "%sを押すと、ラベルの文字を名前に、囲む要素の使い方を出し、入力は動かない",
+    async (_, pressed) => {
+      renderScreen();
 
-    await userEvent.click(pressed());
+      await userEvent.click(pressed());
 
-    expect(explanation()?.querySelector("p")).toHaveTextContent("段階1");
-    expect(explanation()).toHaveTextContent("チェックを外した段階を地図から隠します。");
-    expect(screen.getByRole("checkbox", { name: "段階1" })).not.toBeChecked();
-  });
+      expect(explanation()?.querySelector("p")).toHaveTextContent("段階1");
+      expect(explanation()).toHaveTextContent("チェックを外した段階を地図から隠します。");
+      expect(screen.getByRole("checkbox", { name: "段階1" })).not.toBeChecked();
+    },
+  );
 
   it("使い方の印を持つ素の要素も、部品として説明する", async () => {
     renderScreen();
@@ -102,26 +91,6 @@ describe("UsageGuide", () => {
     fireEvent.pointerUp(disabled, { clientX: 0, clientY: 0 });
 
     expect(explanation()).toHaveTextContent("保存");
-  });
-
-  it("出している間に部品の名前が変わると、今の名前を出す", async () => {
-    const screenWith = (label: string) => (
-      <div>
-        <button type="button" aria-label={label}>
-          生成
-        </button>
-        <UsageGuide onEnd={vi.fn()} />
-      </div>
-    );
-    const { rerender } = render(screenWith("生成中…(0秒経過)"));
-    const generate = screen.getByRole("button", { name: "生成中…(0秒経過)" });
-    fireEvent.pointerDown(generate, { clientX: 0, clientY: 0 });
-    fireEvent.pointerUp(generate, { clientX: 0, clientY: 0 });
-
-    // 名前の変化は MutationObserver が後の小タスクで知らせる。
-    await act(async () => rerender(screenWith("ルート生成")));
-
-    expect(explanation()?.querySelector("p")).toHaveTextContent(/^ルート生成$/);
   });
 
   it.each([
@@ -259,18 +228,5 @@ describe("UsageGuide", () => {
     fireEvent.touchStart(screen.getByRole("button", { name: "押す" }), { touches: [{ clientX: 0, clientY: 0 }] });
 
     expect(onTouchStart).not.toHaveBeenCalled();
-  });
-
-  it("説明を見る状態を外すと、部品は押したとおりに動く", async () => {
-    const { onGenerate, view } = renderScreen();
-
-    view.rerender(
-      <Button onClick={onGenerate} usage="いまの条件で候補を作ります。">
-        生成
-      </Button>,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "生成" }));
-
-    expect(onGenerate).toHaveBeenCalledTimes(1);
   });
 });

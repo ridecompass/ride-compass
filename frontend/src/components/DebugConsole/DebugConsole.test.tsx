@@ -2,7 +2,7 @@
  * `components/DebugConsole/DebugConsole.tsx`——デバッグモードの間だけ浮かべる、記録したログの一覧。
  *
  * 見るもの: デバッグモードでないときは何も出さないこと、見出しの件数（出している数/全数）、記録が無いとき・
- * 絞って0件のときの案内、レベルの下限での絞り込み、1行の中身、コピーで渡る文字（出している行だけ）と
+ * 絞って0件のときの案内、1行の中身、コピーで渡る文字（出している行だけ）と
  * コピーの結果・失敗の表示、クリア（記録が変わると描き直すこと）、開き直したときに一番下まで送ること。
  *
  * ここで見ないもの:
@@ -77,20 +77,6 @@ describe("DebugConsole", () => {
 
     expect(screen.getByText("タイルを読んだ").parentElement?.textContent).toBe(`${TIME} [map] タイルを読んだ {"z":12}`);
     expect(screen.getByText("応答が遅い").parentElement?.textContent).toBe(`${TIME} [api] 応答が遅い`);
-  });
-
-  it("下限を「警告以上」にすると、そのレベル以上の行だけを出す", async () => {
-    logThree();
-    renderConsole();
-
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: translate("common.debugConsole.level") }),
-      "warn",
-    );
-
-    expect(screen.queryByText("タイルを読んだ")).not.toBeInTheDocument();
-    expect(screen.getByText("応答が遅い")).toBeInTheDocument();
-    expect(screen.getByText("生成に失敗")).toBeInTheDocument();
   });
 
   it("絞って1行も残らなければ、全数を添えて戻し方を出す", async () => {

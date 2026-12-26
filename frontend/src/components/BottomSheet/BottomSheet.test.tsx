@@ -1,15 +1,14 @@
 /**
  * `components/BottomSheet/BottomSheet.tsx`——地図の下の板。
  *
- * 見るもの: つまみを押すと閉じると開くを切り替えること、引くと引いた向きの段へ動き、引いたあとに届く押す出来事では変わらないこと、
+ * 見るもの: つまみを引くと引いた向きの段へ動き、引いたあとに届く押す出来事では変わらないこと、
  * 見出しの行の縦の払いで向きの段へ動き、横の動きの大きい払いでは変わらないこと。
  *
  * ここで見ないもの: 引いている間の高さと、板が覆う高さを地図の隅へ渡すこと（実寸が要る。`e2e/mobile-route-result.spec.ts`）。
- * 段ごとに何を出すか（中身が決める）→ `app/page.mobile.test.tsx`。
+ * つまみを押すと開け閉めすること・段ごとに何を出すか（中身が決める）→ `app/page.mobile.test.tsx`。
  */
 import { translate } from "@/i18n/config";
 import { fireEvent, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -28,16 +27,6 @@ const grip = () => screen.getByRole("button", { name: translate("common.bottomSh
 const level = () => screen.getByRole("region", { name: "板" }).getAttribute("data-level");
 
 describe("BottomSheet", () => {
-  it("つまみを押すと、閉じると開くを切り替える", async () => {
-    render(<Harness initial="closed" />);
-
-    await userEvent.click(grip());
-    expect(level()).toBe("open");
-    expect(grip()).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(grip());
-    expect(level()).toBe("closed");
-  });
-
   it.each([
     ["closed", 300, "open"],
     ["open", 700, "closed"],
