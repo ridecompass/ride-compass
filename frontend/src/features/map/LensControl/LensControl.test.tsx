@@ -19,7 +19,6 @@ import { translate } from "@/i18n/config";
 const option = (id: string, overrides: Partial<LensOption> = {}): LensOption => ({
   id,
   label: `${id}の軸`,
-  color: "#123456",
   description: `${id}の説明`,
   ...overrides,
 });
