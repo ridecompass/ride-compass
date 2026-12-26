@@ -16,6 +16,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | domain | `time_zone.py` | 日本標準時（`time_zone.py: JST`）の正準定義と時刻の読み方（タイムゾーンの無い時刻はJSTとして読む`time_zone.py: as_jst`、予報の系列の時刻＝タイムゾーンの無いJSTへ直す`time_zone.py: as_series_time`）と、応答へ書くタイムゾーンの無い時刻の形（`time_zone.py: jst_local_text`。画面と同じ形になることは生成物`time-expectations.json`の表を画面のテストが通して確かめる）。時刻を扱う全モジュールがここを参照する |
 | domain | `warning_levels.py` | 警戒度バッジ4段階（`warning_levels.py: WarningBadgeLevel`）の正準定義。JMA警報・WBGT・河川氾濫予報が判定根拠は別々のまま同じ語彙を返す |
 | domain | `stopwatch.py` | ログへ出す所要時間の測り方（測り始めの`stopwatch.py: start_timer`とミリ秒の整数の`stopwatch.py: elapsed_ms`）。測り始めと終わりは同じ時計で読む |
+| domain | `loaded_at_startup.py` | 起動で読み込むDBの定義（道の区分・費用の軸の定義・ひな形）をプロセス内に持つ入れ物（`loaded_at_startup.py: LoadedAtStartup`）。読み込む前に読むと止め、差し替えは全体を1回で替える |
 | domain | `strict_model.py` | 全Pydanticモデルの基底（`strict_model.py: StrictModel`）。未知のフィールドを黙って捨てず例外にする |
 | api | `admin_auth.py` | 管理API共通の認可境界 |
 | api | `failure_replies.py` | 想定した失敗（上流から取れない・DBに届かない等）を、どの口でも理由つきで返すアプリ単位の例外の扱い。ルート生成のジョブの失敗の文も同じ`api/failure_replies.py: failure_reply`で決める（下の「DB障害として扱う例外」・`fetch_upstream`の段） |

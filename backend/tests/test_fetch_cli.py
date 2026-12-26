@@ -5,7 +5,7 @@
 取り直しは本物のアダプタ（警察庁の本票CSV）で、配布元の応答（`respx_mock`）と置き場だけを差し替えて見る。
 
 ここで見ないもの:
-- ソースごとの取り方 → 各取得のテスト（`test_fetch_osm_pbf.py`・`test_fetch_jartic_regulations.py`・`test_fetch_dem_tiles.py`）
+- ソースごとの取り方 → 各取得のテスト（`test_fetch_osm_pbf.py`・`test_fetch_address_sources.py`・`test_fetch_dem_tiles.py`）
 - 本票の列の読み方 → `test_npa_honhyo.py`
 """
 
@@ -103,40 +103,29 @@ def test_a_store_keeps_the_previous_files_while_fetching_and_drops_those_not_pla
         "added", "nested", "replaced", "rewritten"]
 
 
-def test_refetches_from_the_upstream_even_when_a_previous_file_is_in_the_store(tmp_path: Path, monkeypatch, respx_mock):
-    """手元に前のファイルがあっても上流から取り直す。大きなファイルは配布元から何度にも分けて届くので、つないで置く。"""
+@pytest.mark.parametrize(("cuts", "placed"), [
+    pytest.param(FETCH_ATTEMPTS - 1, True, id="上限の1回前まで切られても置く"),
+    pytest.param(FETCH_ATTEMPTS, False, id="上限まで切られたら落ちる"),
+])
+def test_a_file_cut_off_by_the_upstream_is_fetched_again(tmp_path: Path, monkeypatch, respx_mock, cuts, placed):
+    """配布元が接続を1回切っただけで、元の取り直しの全体を落とさない。手元に前のファイルがあっても上流から取り直し、
+    大きなファイルは配布元から何度にも分けて届くので、つないで置く。"""
     monkeypatch.setattr(npa_honhyo, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
     previous = npa_honhyo.honhyo_path(2024)
     previous.write_bytes(b"previous")
     (tmp_path / "honhyo_2019.csv").write_bytes(b"unlisted")
     respx_mock.get(npa_honhyo.LISTING_URL).respond(
         text='<a href="/publications/statistics/koutsuu/opendata/2024/opendata_2024.html">2024</a>')
     whole = "資料区分,都道府県コード,本票番号\n1,25,0001\n".encode(npa_honhyo.ENCODING)
-    respx_mock.get(npa_honhyo.HONHYO_URL_TEMPLATE.format(year=2024)).respond(content=iter([whole[:10], whole[10:]]))
-
-    fetch_sources(load_source_profile(None), ["accident"])
-
-    assert previous.read_bytes() == whole
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([previous.name, FETCH_RECORD_NAME])
-
-
-@pytest.mark.parametrize(("cuts", "placed"), [
-    pytest.param(FETCH_ATTEMPTS - 1, True, id="上限の1回前まで切られても置く"),
-    pytest.param(FETCH_ATTEMPTS, False, id="上限まで切られたら落ちる"),
-])
-def test_a_file_cut_off_by_the_upstream_is_fetched_again(tmp_path: Path, monkeypatch, respx_mock, cuts, placed):
-    """配布元が接続を1回切っただけで、元の取り直しの全体を落とさない。"""
-    monkeypatch.setattr(npa_honhyo, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(time, "sleep", lambda seconds: None)
-    respx_mock.get(npa_honhyo.LISTING_URL).respond(
-        text='<a href="/publications/statistics/koutsuu/opendata/2024/opendata_2024.html">2024</a>')
-    whole = "資料区分,都道府県コード,本票番号\n1,25,0001\n".encode(npa_honhyo.ENCODING)
     respx_mock.get(npa_honhyo.HONHYO_URL_TEMPLATE.format(year=2024)).side_effect = [
-        *[httpx.ConnectError("[Errno 104] Connection reset by peer")] * cuts, httpx.Response(200, content=whole)]
+        *[httpx.ConnectError("[Errno 104] Connection reset by peer")] * cuts,
+        httpx.Response(200, content=iter([whole[:10], whole[10:]]))]
 
     if placed:
         fetch_sources(load_source_profile(None), ["accident"])
-        assert npa_honhyo.honhyo_path(2024).read_bytes() == whole
+        assert previous.read_bytes() == whole
+        assert sorted(p.name for p in tmp_path.iterdir()) == sorted([previous.name, FETCH_RECORD_NAME])
     else:
         with pytest.raises(httpx.ConnectError):
             fetch_sources(load_source_profile(None), ["accident"])

@@ -658,7 +658,7 @@ z9で約3MB（28万本・167万点）。z9より引くと1画面で数十MBに�
 停止要因・補給休憩のPOIと事故のように、点を焼くタイルは**1つの配信（`GET /api/region/point-tiles/{layer}/...`）と
 1つのレジストリ（`point_tile_layers.py: POINT_TILE_LAYERS`）**で配る。レイヤーごとに違うのは、名前・source-layer名・
 焼き込むSQLだけで、どれも路面タイルと同じ`RegionService._get_tile`の道（キャッシュのパス`region/<名前>/v<世代>/…`・
-空タイル・ログ）を通る。**点のレイヤーを足すのは、レジストリへ1エントリ足すことだけ**——配信・世代の表
+空タイル・ログ）を通る。**点のレイヤーを足すのは、系統（`domain/registry.py: PointTileKind`）を足してレジストリにレイヤーを書くことだけ**（書き漏らすと mypy が落とす）——配信・世代の表
 （`region_tile_cache.py: MVT_TILE_GENERATIONS`）・生成物（`region-tile-config.json`の`point_layers`。名前→source-layer名）は
 レジストリから組み立て、画面はレイヤー名でURLを組みsource-layer名を生成物から読む。地図へ点として出す一次属性の
 `tile_kind`は、レジストリの名前を指す。

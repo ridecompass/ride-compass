@@ -5,7 +5,7 @@
 
 ここで見ないもの:
 - 規制を区間へ当てる派生 → その段のテスト
-- 配布元から手元へ写す取得 → `test_fetch_jartic_regulations.py`
+- 配布元から手元へ写す取得 → `test_fetch_address_sources.py`
 """
 
 import csv

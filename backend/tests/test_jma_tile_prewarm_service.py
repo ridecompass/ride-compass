@@ -9,7 +9,7 @@
 
 ここで見ないもの:
 - タイルの取得・キャッシュ・空タイルの扱い・読めない時刻一覧の形 → `test_jma_tile_client.py`・`test_jma_tile_redis_cache.py`
-- 空かどうかの判定（取得の結果が空なら`UPSTREAM_NOT_FOUND`になる） → `test_jma_tile_content.py`・`test_jma_tile_client.py`
+- 空かどうかの判定（取得の結果が空なら`UPSTREAM_NOT_FOUND`になる） → `test_jma_tile_redis_cache.py`・`test_jma_tile_client.py`
 - 配信元仕様（ズームの偶奇・時刻一覧のファイル）・時刻一覧の読み方（別の要素の行・最新の実況・最新の行・
   メンバーごとの最新の完全なラン）・タイルのパスと拡張子 → `test_jma_tile_specs.py`
 
@@ -141,8 +141,9 @@ async def test_tiles_are_fetched_at_the_zooms_the_source_has_data_for(fake_redis
 # --- 在否インデックス ---
 
 
-async def test_the_index_lists_the_tiles_that_have_something_to_draw(fake_redis):
-    """中身のあるタイルだけを載せる。空タイルは載せない。"""
+async def test_the_index_lists_the_tiles_that_have_something_to_draw_and_the_zooms_filled_from_them(fake_redis):
+    """中身のあるタイルだけを載せる。空タイルは載せない。補間で埋めるズームを載せないと、クライアントはそこを空と見なして
+    取りに来ず、補間が一度も動かないので、親に中身のある所には子のズームも載せる。"""
     source = Source(tiles={
         "/surf/rain_mesh/4/": (OPAQUE, "image/png"),
         "/surf/rain_mesh/6/": UPSTREAM_NOT_FOUND,
@@ -152,24 +153,12 @@ async def test_the_index_lists_the_tiles_that_have_something_to_draw(fake_redis)
     await _run(source)
 
     payload = await _stored()
-    rain_mesh = payload["elements"]["rain_mesh"]
-    parts = [_tile_parts(p) for p in source.tile_requests("rain_mesh")]
-    z4 = sorted([part["x"], part["y"]] for part in parts if part["z"] == 4)
-    assert sorted(rain_mesh["zooms"]["4"]) == z4
-    assert "6" not in rain_mesh["zooms"]
-    assert payload["elements"]["flood"]["zooms"] == {}
-
-
-async def test_a_zoom_filled_from_its_parent_is_listed_wherever_the_parent_has_something(fake_redis):
-    """補間で埋めるズームを載せないと、クライアントはそこを空と見なして取りに来ず、補間が一度も動かない。"""
-    source = Source(tiles={"/surf/rain_mesh/4/": (OPAQUE, "image/png")})
-
-    await _run(source)
-
-    zooms = (await _stored())["elements"]["rain_mesh"]["zooms"]
+    zooms = payload["elements"]["rain_mesh"]["zooms"]
     assert zooms["4"] == [[14, 6]]
     assert sorted(zooms["5"]) == [[28, 12], [28, 13], [29, 12], [29, 13]]
+    assert "6" not in zooms
     assert "7" not in zooms  # 親の6に中身が無い
+    assert payload["elements"]["flood"]["zooms"] == {}
 
 
 async def test_the_index_says_which_frame_and_which_area_it_describes(fake_redis):
@@ -181,7 +170,3 @@ async def test_the_index_says_which_frame_and_which_area_it_describes(fake_redis
         "basetime": "20260922000000", "validtime": "20260922020000", "member": "m1", "zooms": None,
     }
     assert BoundingBox(**payload["coverage"]) == AREA
-
-
-# --- 時刻一覧が取れないとき ---
-

@@ -14,11 +14,13 @@
 import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from app.domain.geo import LatLonPoint
 from app.domain.region import BoundingBox
 
 _PROFILE_PATH = Path(__file__).resolve().parent / "source_profile.yaml"
@@ -42,8 +44,7 @@ class Target:
 
     def contains(self, lat: float, lon: float) -> bool:
         """点が範囲に入るか（境界を含む）。"""
-        min_lat, min_lon, max_lat, max_lon = self.bbox
-        return min_lat <= lat <= max_lat and min_lon <= lon <= max_lon
+        return self.bounding_box.contains(LatLonPoint(lat, lon))
 
     def first_inside(self, points: Iterable[tuple[float, float]]) -> tuple[float, float] | None:
         """点（緯度, 経度）の並びのうち、範囲に入る最初の点。無ければNone。線や点の集まりは、点が1つでも範囲に入れば範囲に掛かる。"""
@@ -54,6 +55,7 @@ class Target:
         点を1つも持たない都道府県は、範囲が端に掛かっていても入らない。"""
         return sorted({prefecture for prefecture, lat, lon in points if self.contains(lat, lon)})
 
+    @cached_property
     def bounding_box(self) -> BoundingBox:
         min_lat, min_lon, max_lat, max_lon = self.bbox
         return BoundingBox(min_latitude=min_lat, min_longitude=min_lon, max_latitude=max_lat, max_longitude=max_lon)

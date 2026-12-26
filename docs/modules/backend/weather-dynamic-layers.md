@@ -34,7 +34,7 @@ MSMは数値予報モデルの出力で観測値・公式発表の代わりに�
 | レイヤー | ファイル |
 |---|---|
 | domain | `msm.py`（MSM格子の幾何・格子点の値の取り出し）・`jma_tile_specs.py`（配信元の要素ごとの宣言`jma_tile_specs.py: JMA_ELEMENTS`。要素1件がパスの系統・時刻一覧のファイルと読み方・タイルで配るならズームとベクタのレイヤー名と降水の段の色で塗った画像か・配信の遅れを持つ（遅れは画面だけが読み、プリウォームの読み方は持たないので、タイルで配る要素には宣言できない）。予測を持つ要素は予測が届く先（地図の説明の文と凡例が引く）も持つ。ほかに系統ごとの時刻一覧の更新間隔。読み方に従って時刻一覧の行をコマにする`jma_tile_specs.py: read_target_times`と、配信元のパスの形——時刻一覧のパス・コマのパスのテンプレート`jma_tile_specs.py: jma_url_template`・タイルのパスの組み立て`jma_tile_specs.py: jma_tile_path`——も持つ）・`weather_elements.py`（動的気象で地図に描くものの宣言。要素ごとに、選んだ時刻に描くコマの規則と、配信元が段の色を焼き込むなら塗る段（`weather_display.py`の段の名前。画面の凡例と説明文がこれでまとめる）も持つ。時刻の段をつないだとき各段が最初に描くコマを求める`stage_first_frames`と、配信要素の予測が届く先を説明の文の語にする`forecast_reach`も持つ。画面へは生成物で届き、本番プロセスではプリウォームが温める要素をここから導く。**本番が読むため**、地図の束ね方と表示値の宣言`map_display.py`とは別のファイルに置く）・`weather.py`・`jma_amedas.py`・`jma_area.py`・`jma_warning.py`・`jma_warning_timeline.py`（警報級の時系列、後述）・`wbgt.py`・`twilight.py`・`flood_forecast.py`・`terrain_rgb.py`（Terrain-RGBの刻みと原点。画面が標高を読み戻す係数として生成物へ出る）・`gsi_tiles.py`（国土地理院タイルの製品ごとの事実——配信元の住所・実データを持つズーム範囲・色別標高図を画面が直に読む住所・出典表記。標高タイルの画面へ配るURLは受ける層の`api/routers/gsi_tile.py`が持つ）・`weather_display.py`（気象の値を色へ写す段と、天気コードの分類と名前。段は値の昇順でなければ読み込んだ時点で落とす——画面はこの順のまま塗り分けの式を組み、MapLibreの`step`式は昇順でないと式ごと失敗してレイヤーが黙って消える。画面へは`scripts/export_openapi.py`の生成物で届き、本番プロセスは気象庁のタイルの塗り替え（`jma_tile_recolor.py`）で降水の段と気象庁の色・災害の段の塗るかとタイルの色を読む）・`warning_display.py`（警戒度バッジの出所ごとの段階の呼び名と色。呼び名はそれぞれの段階の宣言（`jma_warning.py`・`wbgt.py`・`flood_forecast.py`）から読む。本番プロセスは読まず、生成物`vocabulary.ts`だけが届く） |
-| services | `weather_service.py`・`jma_amedas_service.py`・`wbgt_service.py`・`warning_service.py`・`warning_timeline_service.py`（ルートが通る区域ごとの警報級の時系列、後述）・`flood_service.py`・`nearest_point_areas.py`（最寄りの点の範囲の図を、点の表ごとに一度だけ作って引く。後述）・`jma_tile_prewarm_service.py`（定期プリウォームバッチ）・`jma_tile_proxy_service.py`（タイルの中継の段取り。キャッシュ→配信元が持たないズームの補間と書き戻し→上流）・`terrain_tile_service.py`（地理院の標高タイルをTerrain-RGBへ変換して配信） |
+| services | `weather_service.py`・`jma_amedas_service.py`・`wbgt_service.py`・`warning_service.py`・`warning_timeline_service.py`（ルートが通る区域ごとの警報級の時系列、後述）・`flood_service.py`・`nearest_point_areas.py`（値が当てはまる範囲を引く。区域の範囲と、点の表ごとに一度だけ作る最寄りの点の図。後述）・`jma_tile_prewarm_service.py`（定期プリウォームバッチ）・`jma_tile_proxy_service.py`（タイルの中継の段取り。キャッシュ→配信元が持たないズームの補間と書き戻し→上流）・`terrain_tile_service.py`（地理院の標高タイルをTerrain-RGBへ変換して配信） |
 | infrastructure | `msm_client.py`（MSMの同期・読み出し）・`jma_tile_client.py`・`jma_tile_redis_cache.py`（タイル本体のRedis cache-aside）・`jma_tile_paths.py`（配信元のパスをテンプレートに当ててタイルとして読み戻す・404が確定した事実かを決める）・`jma_tile_interpolation.py`（配信元が持たないズームの補間）・`jma_tile_index.py`（在否インデックス）・`jma_tile_content.py`（タイルが空かどうかの判定。キャッシュと在否インデックスが共有する）・`jma_tile_recolor.py`（気象庁の降水のタイルの色をアプリの降水の段の色へ塗り替え、段で塗る災害のタイルの注意の段を薄くする、後述）・`jma_amedas_client.py`・`jma_suikei_client.py`（推計気象分布（天気）の地点の天気の区分。時刻一覧とタイルのパス・地点を含むタイルと画素・タイルのパレットの色から区分への読み替えを持つ。地図に重ねる`JMA_ELEMENTS`のタイルとは画素数と座標の数え方が違うので、宣言に入れずに持つ。時刻一覧とタイルは`jma_tile_client.py: JmaTileClient`を通る）・`jma_amedas_store.py`（アメダスの観測値と1時間雨量の履歴のRedisの置き場。鍵・項目名・TTL・保存した形の検査を持ち、サービスとは値でやり取りする）・`jma_warning_client.py`（警報のコード→種別の名称の表（配信元のコード表の写し）と、状態の文字列→発表中か）・`jma_warning_timeline_client.py`（警報級の時系列のJSONを`jma_warning_timeline.py: WarningTimeline`へ解く。段のコードが注意報級以上かの読み替えも持つ）・`wbgt_client.py`・`flood_client.py`（洪水予報のコード→段の表（配信元のコード表の写し））・`gsi_tile_client.py`・`simple_api_client.py`（TTLキャッシュで持つクライアントが共有する定型文、後述）・`gsi_dem_png.py`（地理院の標高タイルの画素を標高として読み、Terrain-RGBのPNGへ詰め直す、後述。読む部分は道と走った地点の標高の引き方（`infrastructure/dem_elevation.py`）も使う。画面へは変換したタイルを自前のルートで配るので、取得元のパスも持つ）・`jma_area_boundaries.py`（地点→区域のコード。気象庁の区域の境界をディスクから読む。引いた区域を地域マスタで警報のエリアまで辿る段取りも持ち、警報と洪水予報が共有する、後述） |
 | api | `weather.py`・`jma_tile.py`・`gsi_tile.py` |
 | scripts | `fetch_jma_area_boundaries.py`（気象庁の区域の境界を取得し、`jma_area_boundaries.py`が読む形で置く。デプロイが呼ぶ） |
@@ -71,7 +71,7 @@ MSMは数値予報モデルの出力で観測値・公式発表の代わりに�
 中身が変われば、次の要求で作り直す。持ち場は`api/dependencies.py`が表ごとに1つ作って注入し、作り直したかは
 `/api/debug/stats`の`weather:nearest-point-cells`の命中・外れで読む。区域は地点を含む1つの面だけを送り
 （島の多い区域を丸ごと送ると重い）、座標の桁は区域の境界を置くときの簡略化に合わせて丸める。範囲は取ってある境界・点の
-表（キャッシュ）から作り、外部への問い合わせは増やさない。アメダスの天気コード・日の出と日没はリクエストの地点で決まり、
+表（キャッシュ）から作り、外部への問い合わせは増やさない。区域の範囲も`services/nearest_point_areas.py`が作り、警報・洪水予報は区域のコードを渡して引く。アメダスの天気コード・日の出と日没はリクエストの地点で決まり、
 範囲の中でも変わる（範囲はこれらの値を約束しない）。
 
 ## API（`api/routers/weather.py`）
@@ -536,7 +536,7 @@ MSM（`.om`形式、CC-BY-4.0）をローカルへ同期して読む。予報を
 時刻は応答の`times`の1本だけで、格子点ごとの配列の並びはこれと揃う。読む量は間引く前の格子点の数に比例するので、
 広すぎる範囲（`MSM_GRID_MAX_AREA_SQ_DEG`を超える面積）は読まずに400で断る。画面がこの口を呼び始めるズームは
 `MSM_GRID_MIN_ZOOM`で、生成物`mapDisplay.ts`の`layerDataSources`の`msmGrid`に載る。どの要素がこの口の値で描くかは
-`domain/weather_elements.py: WeatherElement.grid_value`が宣言する（配信元から取る段を持つ要素は持たない）。
+`domain/weather_elements.py: WeatherElement.origin`が宣言する（配信元から取る段の並びと、格子の値のどちらか一方だけを持つ）。
 
 **読めないときの振る舞い**: 同期が済んでいない・現在時刻にどのrunの値も無い・置き場のファイルが
 読めない場合は`MsmUnavailableError`を投げる。サービスもルートの生成も地図のレンズも受けずに通し（無風で計算しない）、
