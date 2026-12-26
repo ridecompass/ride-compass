@@ -34,6 +34,7 @@ import app.domain.place_cells
 import app.domain.regulation_notes
 import app.domain.regulation_reference
 import app.domain.road_network_build
+import app.domain.shortcut_shape
 import app.domain.traffic_regulation
 import app.infrastructure.road_network_columns
 from app.domain.road_network_build import NetworkColumns
@@ -41,7 +42,17 @@ from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays, combine
 from app.domain.geo import bearings_between, to_coordinate_units, to_degrees
 from app.domain.material_catalog import MATERIAL_CATALOG, material_array_columns
 from app.domain.road_network import EDGE_POINT_RUNS, RoadNetwork, edge_key, is_edge_row_field, positions_in
-from app.domain.search_graph import EDGE_VALUE_DTYPE, range_positions, run_starts
+from app.domain.search_graph import (
+    EDGE_VALUE_DTYPE,
+    build_lazy_road_graph,
+    kept_rows,
+    range_members,
+    range_positions,
+    reverse_edge_indices,
+    reversed_rows,
+    row_starts,
+    run_starts,
+)
 from app.domain.traffic import HIGHWAY_RANK, highway_rank, travel_allowed
 from app.infrastructure import road_network_assembly
 from app.infrastructure.cache_identity import shape_digest
@@ -246,9 +257,9 @@ NETWORK_SHAPE = shape_digest(
      for material_id in sum(material_array_columns(), ())], *(
         inspect.getsource(code) for code in (
             road_network_assembly, app.infrastructure.road_network_columns, app.domain.road_network_build, app.domain.elevation_profile,
-            app.domain.traffic_regulation, app.domain.place_cells, edge_key,
+            app.domain.traffic_regulation, app.domain.place_cells, app.domain.shortcut_shape, build_lazy_road_graph, reverse_edge_indices, edge_key,
             RoadGraphRepository.get_network_regulations, RoadGraphRepository.get_reference_regulations_of_network,
-            app.domain.regulation_reference, app.domain.regulation_notes, bearings_between, run_starts, range_positions,
+            app.domain.regulation_reference, app.domain.regulation_notes, bearings_between, run_starts, range_positions, range_members, row_starts, reversed_rows, kept_rows,
             highway_rank, travel_allowed, positions_in, EdgeMaterialArrays, CategoricalColumn.encode, value_members, combined_value, float_array,
             RoadGraphRepository.stream_network_nodes, RoadGraphRepository.stream_network_edges,
             RoadGraphRepository.get_network_tuning, RoadGraphRepository.get_edge_material_arrays,

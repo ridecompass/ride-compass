@@ -38,6 +38,11 @@ class RouteRules:
     # 途中の点の前後で、途中の点へ寄らなくても通る道であることを見る長さ。
     join_m: float
 
+    @property
+    def return_after_m(self) -> float:
+        """戻ってきたとみなすまでに走る長さ。"""
+        return self.same_place_m * _RETURN_AFTER
+
     @staticmethod
     def of(base_m: float, tuning: Tuning) -> "RouteRules":
         def ratio(name: str) -> float:
@@ -52,11 +57,11 @@ class RouteRules:
 
 #: 通る所を表す点の間隔（同じ所とみなす幅に対する割合）。
 _POINT_STEP = 0.5
-#: 戻ってきたとみなすまでに走る長さ（同じ所とみなす幅の倍数）。続けて走っているだけの前後の点を、戻ったと数えない。
+#: 戻ってきたとみなすまでに走る長さ（同じ所とみなす幅の倍数）。続けて走っているだけの前後の所を、戻ったと数えない。
 _RETURN_AFTER = 3.0
 #: 同じ所とみなす高さの差（m）。つづら折りの坂の隣の段は、横に近くても高さが違うので、戻ったと数えない（差がまだ小さい、折り返しの
 #: 近くは数える。段が短く坂が緩いほど長い）。
-_SAME_HEIGHT_M = 10.0
+SAME_HEIGHT_M = 10.0
 
 
 @njit(cache=True, nogil=True)
@@ -65,7 +70,7 @@ def _comes_near(point: np.ndarray, others: np.ndarray, width_m: float, step_m: f
     at = 0
     while at < len(others):
         apart_m = math.hypot(others[at, 0] - point[0], others[at, 1] - point[1])
-        if apart_m <= width_m and not abs(others[at, 2] - point[2]) >= _SAME_HEIGHT_M:
+        if apart_m <= width_m and not abs(others[at, 2] - point[2]) >= SAME_HEIGHT_M:
             return True
         # 隣の点は`step_m`より離れないので、幅まで近づくのに要る数だけ飛ばせる。
         at += max(int((apart_m - width_m) / step_m), 1)
@@ -122,12 +127,16 @@ class RoadUse:
 @dataclass(frozen=True)
 class LegWeights:
     """レグの、道を選ぶ部分を探す重み: 区間の費用・遷移・直線距離1mあたりの費用の下界と、`goal`（Nodeの番号）までの費用の下界
-    （`domain/routing.py: PathSearch.shortest`の`bound`。無ければNone）。"""
+    （`domain/routing.py: PathSearch.shortest`の`bound`。無ければNone）。
+
+    `lightest`は、探さずに費用を引けるレグの、走り出し・着くNode・着いたあとに走る区間への遷移とその区間から、一番軽い道の費用を返す関数
+    （道が無ければ無限大）。"""
 
     cost: np.ndarray
     transitions: Transitions
     seconds_per_m: float
     bound_to: Callable[[int], tuple[np.ndarray, float] | None] = lambda goal: None
+    lightest: Callable[[Entries, int, tuple[Transitions, int] | None], float] | None = None
 
 
 @dataclass(frozen=True)
@@ -137,6 +146,15 @@ class Piece:
     start: int
     stop: int
     lightest: bool
+
+
+@dataclass(frozen=True)
+class Bypass:
+    """遠回りの代わりに走れる一番軽い道のうち、経路と違う所。`edges`は、両端が同じNodeで走らずに済むなら空。"""
+
+    start_node: int
+    end_node: int
+    edges: np.ndarray
 
 
 class DetourCheck:
@@ -180,6 +198,13 @@ class DetourCheck:
         """`position`から始まる区間を測るレグ。"""
         return int(self._legs[min(max(position, self._chosen.start), self._chosen.stop - 1)])
 
+    def _ends(self, piece: Piece, start: int, stop: int, priced: LegWeights) -> tuple[Entries, tuple[Transitions, int] | None]:
+        """`piece`の中の`start`〜`stop`に替わる道の、走り出しと、着いたあとに走る区間への遷移。置いた点（`piece`の両端）では、来た道へ戻っても
+        よい。"""
+        entries = self._chosen_entries if start == self._chosen.start else Entries.of(
+            *(self._turns if start == piece.start else priced.transitions).leaving(int(self._path[start - 1])))
+        return entries, (priced.transitions if stop < piece.stop else self._turns, int(self._path[stop])) if stop < len(self._path) else None
+
     def _saving(self, piece: Piece, start: int, stop: int, leg: int, worth: float) -> float:
         """`piece`の中の`start`〜`stop`を、同じ所を結ぶ一番軽い道に替えて減る費用。`worth`に届かなければ0。"""
         path, sums = self._path, self._sums[leg]
@@ -187,19 +212,18 @@ class DetourCheck:
         leaving = float(self._turn_in[stop]) if stop < len(path) else 0.0
         old = float(sums[stop] - sums[start]) + leaving
         tail, head = int(self._edge_from[path[start]]), int(self._edge_to[path[stop - 1]])
-        # 置いた点（`piece`の両端）では、来た道へ戻ってもよい。
-        after = priced.transitions if stop < piece.stop else self._turns
+        entries, onward = self._ends(piece, start, stop, priced)
         if tail == head:
-            if start == 0 or stop == len(path):
+            if start == 0 or onward is None:
                 return old
-            skipped = float((self._turns if start == piece.start else after).costs_along(path[[start - 1, stop]])[0])
+            skipped = float((self._turns if start == piece.start else onward[0]).costs_along(path[[start - 1, stop]])[0])
             if math.isfinite(skipped):
                 return max(old - skipped, 0.0)
-        entries = self._chosen_entries if start == self._chosen.start else Entries.of(
-            *(self._turns if start == piece.start else priced.transitions).leaving(int(path[start - 1])))
+        if priced.lightest is not None:
+            return max(old - priced.lightest(entries, head, onward), 0.0)
         found = self._search.shortest(
             priced.transitions, priced.cost, entries, head, priced.seconds_per_m, cost_limit=old - worth + 1e-6,
-            bound=priced.bound_to(head) if piece is self._chosen else None, onward=(after, int(path[stop])) if stop < len(path) else None,
+            bound=priced.bound_to(head), onward=onward,
         )
         return 0.0 if found is None else max(old - found[1], 0.0)
 
@@ -226,21 +250,23 @@ class DetourCheck:
         worth = self._limit * float(self._window_cost(np.arange(first, last + 1), leg).min())
         return self._savings(max(first - 1, 0), min(int(self._end[last]) + 1, len(self._path)), leg, worth) >= worth
 
-    def crossing(self, joints: Sequence[int]) -> tuple[int, int]:
-        """位置`joints`の一番前のものをまたぐ区間から、一番後ろのものをまたぐ区間までの、始まりの範囲（両端を含む）。"""
-        return int(np.searchsorted(self._end, min(joints), "right")), min(max(joints), self._last)
+    def crossing(self, joint: int) -> tuple[int, int]:
+        """位置`joint`をまたぐ区間の、始まりの範囲（両端を含む）。"""
+        return int(np.searchsorted(self._end, joint, "right")), min(joint, self._last)
 
     @property
     def everywhere(self) -> tuple[int, int]:
         """全部の区間の、始まりの範囲（両端を含む）。"""
         return 0, self._last
 
-    def finds_detour(self, starts: tuple[int, int], joints: Sequence[int]) -> bool:
-        """始まりが`starts`の範囲の区間に、遠回りが1つでもあるか。`joints`を真ん中に置く区間（一番ありそうな所）から見る。"""
-        for joint in joints:
+    def find_detour(self, starts: tuple[int, int], joint: int | None) -> tuple[int, int] | None:
+        """始まりが`starts`の範囲の区間のうち、遠回りの1つ（`path`の中の範囲）。無ければNone。`joint`を真ん中に置く区間
+        （一番ありそうな所）から見る。"""
+        if joint is not None:
             middle = float(self._at_m[joint]) - self._width / 2
-            if self._is_detour(min(max(int(np.searchsorted(self._at_m, middle, "right")) - 1, 0), self._last)):
-                return True
+            start = min(max(int(np.searchsorted(self._at_m, middle, "right")) - 1, 0), self._last)
+            if self._is_detour(start):
+                return start, int(self._end[start])
         pending = []
         first, stop = starts
         while first <= stop:
@@ -254,8 +280,27 @@ class DetourCheck:
             first, last = pending.pop()
             if first == last:
                 if self._is_detour(first):
-                    return True
+                    return first, int(self._end[first])
             elif self._may_hold_detour(first, last):
                 middle_start = (first + last) // 2
                 pending += [(middle_start + 1, last), (first, middle_start)]
-        return False
+        return None
+
+    def bypass(self, start: int, stop: int) -> Bypass | None:
+        """経路の`start`〜`stop`の代わりに走れる一番軽い道。道を選ぶ部分の両端に接していれば、前後に曲がる相手が無いのでNone。"""
+        chosen, own, around = self._chosen, self._path[start:stop], self._path[:0]
+        if start <= chosen.start or stop >= chosen.stop:
+            return None
+        goal = int(self._edge_to[own[-1]])
+        if self._edge_from[own[0]] != goal:
+            priced = self._weights[self._leg_at(start)]
+            entries, onward = self._ends(chosen, start, stop, priced)
+            found = self._search.shortest(priced.transitions, priced.cost, entries, goal, priced.seconds_per_m, onward=onward)
+            if found is None:
+                return None
+            around = found[0]
+            same = min(len(own), len(around))
+            ahead = int(np.append(own[:same] != around[:same], True).argmax())
+            behind = int(np.append(own[::-1][:same - ahead] != around[::-1][:same - ahead], True).argmax())
+            own, around = own[ahead:len(own) - behind], around[ahead:len(around) - behind]
+        return Bypass(int(self._edge_from[own[0]]), int(self._edge_to[own[-1]]), around)
