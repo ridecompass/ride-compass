@@ -1,6 +1,6 @@
 // チャットで決めたことを、今の問いへの答えの形で記録する。組み立てと照らしは回答フォームと同じ（tools/flow-gate/src/questions.js:
 // answerProblem・answerBody）。合わなければ書かずに理由を出して 1 で終わる。書く前に、答えたあとの事実でゲートの決め方を下見し
-// （tools/flow-gate/src/gate.js: preview）、行き先の無い項目・言葉が残ってゲートが確かめを問わず・閉じずに実装担当へ戻すなら断る。
+// （tools/flow-gate/src/gate.js: preview）、行き先の無い言葉が残ってゲートが確かめを問わず・閉じずに実装担当へ戻すなら断る。
 // 使い方: node .claude/skills/ask/scripts/answer.mjs <issue の番号> --next <続ける|保留|見送り> [--plan <選んだ案>] [--yes <行>]... [--no <行>]... [--text <書いた文のファイル>]
 //   --next は回答フォームの「この issue を」。--yes は確かめること・済ませることのうちユーザーが YES と答えた行（行ごとに1つ。済ませることのほかの行は NO）。
 //   確かめることを続けるときは、どの行も --yes か --no で名指す（答えていない行を NO と書かない）。--yes・--no・--plan は、行と案を文の頭で指す（ちょうど1つに当たる頭だけを受ける）。

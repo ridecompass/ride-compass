@@ -1,4 +1,4 @@
-// issue の本文の読み書き（本文の頭の回答のボタンの印・完了の条件・折り畳み・やることと言葉の行き先・チェックの印）。書き方は .claude/skills/file-issue/SKILL.md「issue の形」。
+// issue の本文の読み書き（本文の頭の回答のボタンの印・完了の条件・折り畳み・ユーザーの言葉の行き先・チェックの印）。書き方は .claude/skills/file-issue/SKILL.md「issue の形」。
 export const norm = (t) => (t ?? "").replace(/\r\n/g, "\n");
 const BLOCK = /^<!-- flow-gate -->\n([\s\S]*?)<!-- \/flow-gate -->\n*/;
 const BUTTON = /^\[!\[回答する\]\([^)]*\/button\.svg\)\]\([^)]*\/answer\?issue=\d+\)$/;
@@ -82,26 +82,18 @@ export function folds(body) {
   });
   return all;
 }
-// 行き先を持つ項目（.claude/skills/file-issue/SKILL.md「issue の形」）: 本文の「やること」の節の字下げの無い番号付きの行と、「ユーザーの言葉」の
-// 節の字下げの無い箇条の行。項目は次の項目の前までで、字下げした続きの行のうち「- 行き先: 」で始まる行が行き先。「やること」の字下げの無い
-// 箇条の行（前提の1行等）は項目に数えない。section は節の名前、name は節と項目の文の頭（番号を振り直した並びが節に2つあっても見分ける。
-// 言葉は引用の「」の部分）、text は項目の文。
-const STEP = /^(\d+)\. (.+)$/;
+// 行き先を持つ言葉（.claude/skills/file-issue/SKILL.md「issue の形」）: 本文の「ユーザーの言葉」の節の字下げの無い箇条の行。言葉は次の言葉の
+// 前までで、字下げした続きの行のうち「- 行き先: 」で始まる行が行き先。name は言葉の頭（引用の「」の部分）、text は言葉の文。
 const WORD = /^- (.+)$/;
 const TO = /^- 行き先: (.+)$/;
-const KINDS = [["やること", (l) => STEP.exec(l), (m) => `やることの ${m[1]}「${m[2].slice(0, 20)}」`, (m) => m[2]],
-  ["ユーザーの言葉", (l) => !TO.test(l) && WORD.exec(l), (m) => `ユーザーの言葉の ${(/^「[^」]*」/.exec(m[1])?.[0] ?? m[1]).slice(0, 22)}`, (m) => m[1]]];
 function items(body) {
   const all = [];
-  const fs = folds(body);
-  for (const [section, head, name, text] of KINDS) {
-    let last = null;
-    for (const l of fs.find((f) => f.name === section)?.lines ?? []) {
-      const m = head(l);
-      const t = TO.exec(l.trim());
-      if (m) all.push(last = { section, name: name(m), text: text(m).trim(), to: [] });
-      else if (t && indent(l) && last) last.to.push(t[1].trim());
-    }
+  let last = null;
+  for (const l of folds(body).find((f) => f.name === "ユーザーの言葉")?.lines ?? []) {
+    const m = !TO.test(l) && WORD.exec(l);
+    const t = TO.exec(l.trim());
+    if (m) all.push(last = { name: `ユーザーの言葉の ${(/^「[^」]*」/.exec(m[1])?.[0] ?? m[1]).slice(0, 22)}`, text: m[1].trim(), to: [] });
+    else if (t && indent(l) && last) last.to.push(t[1].trim());
   }
   return all;
 }
@@ -123,13 +115,13 @@ function naming(body, number) {
     return "完了の条件「<条件の文の頭>」・#<番号>・見送り（<理由>）のどの形でもない";
   };
 }
-// 行き先を名指していない項目の name（ゲートは、これが残る間は完成で閉じない）。
+// 行き先を名指していない言葉の name（ゲートは、これが残る間は完成で閉じない）。
 export function unboundSteps(body, number) {
   const missed = naming(body, number);
   return items(body).filter((s) => s.to.every(missed)).map((s) => s.name);
 }
-// 行き先を書いたのに、どれも当たらない項目（name と、行ごとに当たらない理由を並べた why）。書いた時点で照らす（起票の new-issue.mjs・
-// 本文を書く body.mjs・条件に印を付ける check.mjs）ほか、ゲートが行き先の無い項目を知らせるときに添える。行き先がまだ無い項目は数えない
+// 行き先を書いたのに、どれも当たらない言葉（name と、行ごとに当たらない理由を並べた why）。書いた時点で照らす（起票の new-issue.mjs・
+// 本文を書く body.mjs・条件に印を付ける check.mjs）ほか、ゲートが行き先の無い言葉を知らせるときに添える。行き先がまだ無い言葉は数えない
 // （起票のときに決まらなければ、着手した実装担当が書く）。
 export function misboundSteps(body, number) {
   const missed = naming(body, number);
@@ -162,11 +154,11 @@ export function withWord(body, line) {
   return withRest(body, lines);
 }
 export const remaining = (body) => conditions(body).filter((c) => !c.done);
-// 本文から読む事実（本文・残りの条件・行き先を名指していない項目）。下見（src/gate.js: preview）は、書いたあとの本文をこれで事実へ入れる。
+// 本文から読む事実（本文・残りの条件・行き先を名指していない言葉）。下見（src/gate.js: preview）は、書いたあとの本文をこれで事実へ入れる。
 export const bodyFacts = (body, number) => ({ body, remaining: remaining(body), unbound: unboundSteps(body, number) });
 // ユーザーが確かめる残りの条件と、それぞれを行き先にしたユーザーの言葉の文（words。確かめの問いで見る所と要点の前に並べる）。
 export function confirmConditions(body) {
-  const words = items(body).filter((s) => s.section === "ユーザーの言葉");
+  const words = items(body);
   const names = (c) => (to) => {
     const h = conditionHead(to);
     return Boolean(h) && c.text.startsWith(h);
