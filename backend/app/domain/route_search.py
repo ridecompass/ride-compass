@@ -95,8 +95,9 @@ PER_KM_QUANTUM = 10.0 ** -LENS_VALUE_DECIMALS
 
 
 def _per_km_key(per_km: np.ndarray) -> np.ndarray:
-    """1kmあたりの秒を、`PER_KM_QUANTUM`の刻みの数にしたもの（同点の比べに使う）。"""
-    return np.rint(np.asarray(per_km, dtype=float) / PER_KM_QUANTUM).astype(np.int64)
+    """1kmあたりの秒を、`PER_KM_QUANTUM`の刻みの数にしたもの（同点の比べに使う）。応答の並びの値（`candidate_order`）と同じ丸めを通し、
+    探索と応答で同点の判定をそろえる。"""
+    return np.rint(round_lens_values(per_km) / PER_KM_QUANTUM).astype(np.int64)
 
 
 def heuristic_seconds_per_m(cruise_speed_kmh: float, cost_scale: float, tuning: Tuning) -> float:
