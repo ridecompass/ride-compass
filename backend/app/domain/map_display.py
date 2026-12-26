@@ -390,7 +390,7 @@ ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
     "splice": 3,
     "composite": 7,
     "detail": 6,
-    # 選んだ区間の範囲の縁取り。選んだ候補の縁取り（`selectedHalo`）の外へはみ出す太さにする。
+    # 選んだ区間の範囲の縁取り。区間の線の縁取り（`ROUTE_CASING_WIDTHS_PX["detail"]`）の外へはみ出す太さにする。
     "selectedSection": _SELECTED_SECTION_WIDTH_PX,
     # その外を一回り囲む白い縁。道の色分けの紫・青の線と、縁取りの紫を切り離す。
     "selectedSectionEdge": _SELECTED_SECTION_WIDTH_PX + 6,
@@ -515,7 +515,7 @@ ROAD_INSPECTED_POINT_PX: dict[str, float] = {"radius": 6, "stroke": 3, "halo": 1
 #: 輪の線の太さ（px）。暗い細線・白い縁・選んだ道の色の線を、太い順に下へ敷いて重ねる（MapLibre の丸の縁は1本しか描けない）。
 ROAD_INSPECTED_RING_STROKES_PX: dict[str, float] = {"halo": 7, "edge": 5.5, "line": 3}
 
-#: 道路タブで好む・避けるにした道を通ったルートの区間の強調。ルートの線の両脇に細い線を添え、ルートの線の後ろに太く敷く
+#: 道路タブで好む・避けるにした道を通ったルートの区間の強調。ルートの線の両脇に細い線を添え、ルートの線の下に太く敷く
 #: 選んだ区間の帯（`ROUTE_LINE_WIDTHS_PX["selectedSection"]`）と形で見分ける。好むは実線、避けるは破線で、破線の刻みは値の無い線
 #: （`NO_DATA_DASH`）・乗り換え帯（`ROUTE_SPLICE_DASH`）と別にする。添える線の中心は、ルートの線の縁取りから間隔だけ外に置く。
 AVOIDANCE_RAIL_WIDTH_PX = 2
