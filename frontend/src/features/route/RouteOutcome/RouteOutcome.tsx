@@ -12,7 +12,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog, type CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
 import { windPreviousRunNotice } from "@/lib/previousRun";
-import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
+import { costLensStrip } from "@/lib/mapDisplay/costLensPaint";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import type { MapTheme } from "@/lib/mapTheme";
 import { routeClock } from "@/lib/routeClock";
@@ -47,10 +47,10 @@ interface RouteOutcomeProps {
   mapTheme: MapTheme;
 }
 
-/** カードの下の帯の色。ルート全体の1kmあたりの負担（`penalty_seconds_per_km`）を、総合のレンズの段で示す。段がまだ届いていなければ値なしの色。 */
-function penaltyColorOf(catalog: CostAxisCatalog, ground: MapTheme): (route: RouteCandidate) => string {
-  const colorOf = catalog.lenses === null ? null : costLensColorOf(catalog.lenses.totalLens, ground);
-  return (route) => (colorOf === null ? NO_DATA_LEGEND_BAND.color : colorOf(route.penalty_seconds_per_km));
+/** カードの下の帯の塗り。区間ごとの負荷を、地図の色分けの選択に依らず総合のレンズの段で示す。段がまだ届いていなければ値なしの色。 */
+function burdenBand(route: RouteCandidate, catalog: CostAxisCatalog, ground: MapTheme): string {
+  if (catalog.lenses === null) return NO_DATA_LEGEND_BAND.color;
+  return costLensStrip(route.segments, catalog.lenses.totalLens, ground);
 }
 
 /**
@@ -110,7 +110,6 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
   // 選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
   const { distanceGoalKm } = results;
   const marksOf = candidateMarks(results.generated, distanceGoalKm);
-  const penaltyColor = penaltyColorOf(costCatalog, mapTheme);
   const tabUsage = t("outcome.tabUsage", { marks: t("outcome.marks") });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
@@ -160,7 +159,7 @@ export default function RouteOutcome({ results, generation, splice, mapTheme }: 
                     if (route.id !== selectedRouteId) results.selectRoute(route.id);
                     results.focusRoute(route);
                   }}
-                  bandColor={penaltyColor(route)}
+                  band={burdenBand(route, costCatalog, mapTheme)}
                   marks={marks.length > 0 && <CandidateMarks marks={marks} distanceGoalKm={distanceGoalKm} />}
                 >
                   {/* 1段目の左に名前、右に所要時間、2段目に並べ方に合わせた値を置き、名前の右の空きを詰める。 */}

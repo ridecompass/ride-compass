@@ -2,6 +2,8 @@
 import type { MapTheme } from "@/lib/mapTheme";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { bandAt, valueBands, type MapPaintDeclaration } from "@/lib/mapDisplay/valueScale";
+import { routeStretches } from "@/lib/routeDistance";
+import type { RouteSegmentDetail } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** レンズの値の単位。段の境目も凡例の範囲もこの単位で書く。 */
@@ -26,4 +28,21 @@ export function costLensColorOf(
 ): (value: number | null | undefined) => string {
   const bands = valueBands(costLensPaint(presentation, ground));
   return (value) => (value == null ? NO_DATA_LEGEND_BAND.color : bandAt(bands, value).color);
+}
+
+/** ルートの区間を出発から終わりまで左から並べ、道のりの割合の幅で、地図のルートの線と同じ段の色に塗る背景（CSS の`background`）。 */
+export function costLensStrip(
+  segments: readonly RouteSegmentDetail[],
+  presentation: CostLensBands & { readonly axisId: string },
+  ground: MapTheme,
+): string {
+  const colorOf = costLensColorOf(presentation, ground);
+  const stretches = routeStretches(segments);
+  const totalKm = stretches.at(-1)?.endKm ?? 0;
+  const percent = (km: number) => `${((km / totalKm) * 100).toFixed(2)}%`;
+  const stops = stretches.map(
+    ({ segment, startKm, endKm }) =>
+      `${colorOf(segment.lens_seconds_per_km[presentation.axisId])} ${percent(startKm)} ${percent(endKm)}`,
+  );
+  return `linear-gradient(to right, ${stops.join(", ")})`;
 }
