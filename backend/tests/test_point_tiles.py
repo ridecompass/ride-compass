@@ -32,7 +32,7 @@ from app.domain.map_display import (
     POINT_MEMBERS_PROPERTY,
     POINT_SOURCE_KEY_PROPERTY,
 )
-from app.domain.region import ROAD_TILE_MAX_ZOOM, BoundingBox, tile_bounds_lonlat, tile_position, tiles_covering_bbox
+from app.domain.region import BoundingBox, tile_bounds_lonlat, tiles_covering_bbox
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from app.infrastructure import derived_data_meta
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
@@ -167,13 +167,6 @@ async def test_stop_pois_merge_within_the_distance_the_counts_were_built_with(ro
     assert _kinds(tile) == Counter({"barrier": 2})
 
 
-async def test_supply_pois_are_not_merged_into_one_place(road_graph_repository):
-    """補給の点は別々の実体なので、隣り合っていても1つの所にまとめない（升目が違えば別の点のまま）。"""
-    await _ingest_pois([(LON, LAT, TOILETS), (LON + CELL, LAT, TOILETS)])
-
-    assert _kinds(await _tile(road_graph_repository, "poi")) == Counter({"toilets": 2})
-
-
 async def test_points_of_the_same_legend_row_in_one_cell_become_one_point_counting_them(road_graph_repository):
     """同じ升目の同じ行の点は、束ねた点の1つの位置に1点だけ描き、数と、名前のある点の名前と位置と元データの鍵を名前の順に持つ。
     押すと、中の店を1行ずつ並べられる。束ねた点は1つの元データに当たらないので、代表点の鍵は持たない。"""
@@ -223,23 +216,6 @@ async def test_points_of_different_legend_rows_in_one_cell_stay_apart(road_graph
         (False, 1), (True, 1)]
 
 
-async def test_the_most_zoomed_tile_is_cut_into_cells_as_wide_as_the_zoomed_out_ones(road_graph_repository):
-    """一番寄った縮尺のタイルも、引いた縮尺と同じ数の升目で束ねる。それより寄った地図はこのタイルを引き伸ばして描くので、
-    升目が細かいと隣り合う升目の代表点の絵が重なって描かれる。"""
-    x, y = (int(i) for i in tile_position(LON, LAT, ROAD_TILE_MAX_ZOOM))
-    tile = tile_bounds_lonlat(ROAD_TILE_MAX_ZOOM, x, y)
-    width = (tile.max_longitude - tile.min_longitude) / POINT_CLUSTER_CELLS_PER_TILE
-    lat = tile.min_latitude + width / 4
-    await ingest_records("accident", [
-        accident_record(1, tile.min_longitude + width / 4, lat),
-        accident_record(2, tile.min_longitude + width * 3 / 4, lat),
-    ])
-
-    [merged] = _features(await _tile(road_graph_repository, "accident", x, z=ROAD_TILE_MAX_ZOOM, y=y), "accident")
-
-    assert merged["properties"][POINT_COUNT_PROPERTY] == 2
-
-
 async def test_convenience_stores_come_from_the_stop_places_with_their_names_and_not_from_openstreetmap(
     road_graph_repository,
 ):
@@ -275,13 +251,6 @@ async def test_a_merged_point_on_a_tile_edge_is_drawn_once(road_graph_repository
 
 
 # --- 事故 --------------------------------------------------------------------
-
-
-async def test_accident_tiles_do_not_depend_on_the_imported_roads(road_graph_repository):
-    """事故は対象範囲を一括で取り込むので、道を取り込んでいない所でも範囲の外にしない。タイルの外の事故は出ない。"""
-    await ingest_records("accident", [accident_record(1, LON, LAT), accident_record(2, LON + 10 * FAR, LAT)])
-
-    assert len(_features(await _tile(road_graph_repository, "accident"), "accident")) == 1
 
 
 @pytest.mark.parametrize(

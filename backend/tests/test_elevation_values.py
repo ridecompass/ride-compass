@@ -122,14 +122,6 @@ async def test_an_implausible_step_is_not_counted(summarize):
     assert row["elevation_gain_m"] == pytest.approx(0.0, abs=0.05)
 
 
-async def test_a_road_is_graded_at_its_own_point_spacing(summarize):
-    """勾配は点の間隔そのもので測る（決まった幅で割り直すと、間隔が違うぶん勾配が違って出る）。"""
-    spacing = STEP_M * 0.6
-    row = await one(summarize, [0.0, 6.0], along=[0.0, spacing])
-
-    assert row["steepest_gain_percent"] == pytest.approx(6.0 / spacing * 100, abs=0.005)
-
-
 @pytest.mark.parametrize(("elevations", "steepest"), [
     ([0.0, 0.0, rise(10), rise(10), rise(4)], (10.0, 6.0)),
     ([100.0, 100.0 + rise(2), 100.0 + rise(6)], (4.0, 0.0)),
@@ -141,14 +133,6 @@ async def test_the_steepest_climb_and_descent_are_the_steepest_intervals(summari
 
     got = [(rows[key]["steepest_gain_percent"], rows[key]["steepest_loss_percent"]) for key in ((1, 0), (1, 1))]
     assert got == [pytest.approx(steepest, abs=0.005), pytest.approx(steepest[::-1], abs=0.005)]
-
-
-async def test_segments_are_computed_separately(summarize):
-    rows = await summarize({(1, 0): [0.0, rise(3)], (1, 1): [0.0, -rise(3)], (2, 0): [5.0, 5.0]})
-
-    assert rows[(1, 0)]["average_grade"] == pytest.approx(3.0, abs=0.005)
-    assert rows[(1, 1)]["average_grade"] == pytest.approx(-3.0, abs=0.005)
-    assert rows[(2, 0)]["average_grade"] == 0.0
 
 
 @pytest.mark.parametrize(

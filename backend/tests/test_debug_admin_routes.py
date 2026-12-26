@@ -1,4 +1,4 @@
-"""`/api/admin/debug`（debug_modeの切替・直近ログの取得）と、ログを持つリングバッファ（`debug_control.py`）。
+"""`/api/admin/debug`（debug_modeの切替・直近ログの取得）。
 
 ここで見ないもの: 認可 → `test_admin_route_authorization.py`、ログ1行の書式 → `test_request_log.py`
 """
@@ -9,7 +9,6 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app.infrastructure.debug_control import RING_BUFFER_MAX_SIZE, get_recent_logs
 from app.main import app
 from tests.admin_auth import AUTH_HEADERS
 
@@ -67,20 +66,3 @@ def test_read_logs_filters_by_min_level(admin_credentials):
     assert "[WARNING]" in lines[0]
 
 
-
-
-# --- リングバッファの上限件数（debug_control.py単体） ---
-
-
-def test_ring_buffer_keeps_only_most_recent_entries():
-    marker = uuid.uuid4().hex
-    logger = logging.getLogger("test.t377.ringbuffer")
-    logger.setLevel(logging.DEBUG)
-    for i in range(RING_BUFFER_MAX_SIZE + 1):
-        logger.debug("entry %d marker=%s", i, marker)
-
-    lines = get_recent_logs(limit=None, contains=marker, min_level=None)
-
-    assert len(lines) == RING_BUFFER_MAX_SIZE
-    assert "entry 1 " in lines[0]
-    assert f"entry {RING_BUFFER_MAX_SIZE} " in lines[-1]

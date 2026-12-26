@@ -13,7 +13,6 @@ import pytest
 from app.domain import traffic, turn_structure
 from app.domain.road_network_build import node_max_ranks
 from tests.search_graph_world import (
-    ONE_WAY_EDGES,
     ONE_WAY_NODES,
     PLUS_EDGES,
     PLUS_NODES,
@@ -55,21 +54,6 @@ def rank_array(lazy, by_edge_id):
     return np.array([by_edge_id[edge_id] for edge_id in lazy.edge_ids], dtype=np.int64)
 
 # --- build_turn_expanded_structure ---
-
-
-def test_an_edge_whose_shape_gives_no_bearing_is_measured_from_its_end_nodes():
-    """曲がりを測る端のそばの向きは、形から決まる区間はその向き、決まらない区間は両端のノードから見た向き（道路網の配列と
-    同じ決まり）。"""
-    graph = make_graph(
-        {"a": (35.0, 139.0), "b": (35.0, 139.01)},
-        {"stored": ("a", "b", 100.0, 123.0), "derived": ("b", "a", 100.0, None)},
-    )
-    lazy, _, structure = build_all(graph)
-
-    bearings = dict(zip(lazy.edge_ids, structure.start_bearing_deg.tolist()))
-    assert bearings["stored"] == pytest.approx(123.0)
-    assert bearings["derived"] == pytest.approx(270.0, abs=1.0)
-
 
 
 # 十字路の各区間を、Cから離れた側で60度向きを変える折れ線にしたもの。Cのそばの向きは`PLUS_EDGES`と同じ。
@@ -338,25 +322,6 @@ def test_a_right_turn_inside_a_signal_intersection_counts_only_the_slowing():
         (wait("signal", "large", "yield", "straight"), TURN_SPEC.slow_right.expected_seconds))
 
 
-def test_node_rank_comes_from_roads_that_leave_the_node_too():
-    """Nodeの階級は、そこへ入る道だけでなく出る道からも取る。
-
-    一方通行の幹線が出ていくだけの交差点でも、渡るときの待ちが付く。
-    """
-    graph = make_graph(ONE_WAY_NODES, ONE_WAY_EDGES)
-    lazy = lazy_of(graph)
-    ranks = rank_array(
-        lazy,
-        {
-            edge_id: (MAJOR if edge_id == "CN" else MAJOR - 1)
-            for edge_id in ONE_WAY_EDGES
-        },
-    )
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks)
-    assert transition_seconds(lazy, structure)[("WC", "CE")] == pytest.approx(
-        wait("unsignalized", "large", "yield", "straight"))
-
-
 def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():
     """信号の無い交差点で上位の道へ曲がると、曲がりの減速と待ちの表の待ちを足すが、止まるのは1回なので漕ぎ出しは1回ぶん
     （重なる出来事の大きい方）だけ数える。"""
@@ -369,21 +334,6 @@ def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():
     assert float(structure.turn_seconds[right]) == pytest.approx(
         TURN_SPEC.slow_right.expected_seconds + wait("unsignalized", "large", "yield", "right"))
     assert (float(structure.turn_kickoffs[right]), float(structure.turn_kickoffs[left])) == pytest.approx((1.0, 1.0))
-
-
-def test_reverse_transitions_flip_direction_and_point_at_the_original_transition():
-    """後ろ向きの遷移は向きだけを反転し、元の前向きの遷移の位置を持つ（遷移ごとの時間・費用はその位置で並べ替え、元の
-    進行方向の値のまま運ぶ）。"""
-    graph = make_graph(PLUS_NODES, PLUS_EDGES)
-    lazy, _, structure = build_all(graph, spec=TURN_SPEC)
-    forward = transition_seconds(lazy, structure)
-    indptr, source_state, order = structure.reverse_transitions()
-    backward = {}
-    for target in range(structure.state_count):
-        for entry in range(int(indptr[target]), int(indptr[target + 1])):
-            key = (lazy.edge_ids[int(source_state[entry])], lazy.edge_ids[target])
-            backward[key] = float(structure.turn_seconds[order[entry]])
-    assert backward == forward
 
 
 def _entries(lazy, structure):

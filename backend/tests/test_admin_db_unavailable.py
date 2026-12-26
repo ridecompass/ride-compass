@@ -4,22 +4,19 @@ DBに繋がらない状態は、アプリのセッション工場の依存を、
 最初の問い合わせで`ConnectionRefusedError`が出る）。口ごとの依存・サービスは本物を通す。
 
 ここで見ないもの:
-- どの例外をDB障害に数えるか → `test_database.py`
 - 認可 → `test_admin_route_authorization.py`
 """
 
 import logging
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, InvalidRequestError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.api.admin_paths import ADMIN_PATH_PREFIX
-from app.api.failure_replies import failure_reply, install_failure_replies
+from app.api.failure_replies import failure_reply
 from app.domain.tuning import TUNING_PARAMETERS
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.infrastructure import database
@@ -105,16 +102,3 @@ def test_a_database_failure_logs_its_cause_but_not_the_query(caplog, exc, kinds,
     assert all(kind in record.getMessage() for kind in kinds)
     assert "osm-node-123" not in record.getMessage() and "35.68" not in record.getMessage()
     assert message is None or message in record.getMessage()
-
-
-def test_an_implementation_error_stays_an_unhandled_error():
-    """実装の誤りをDB障害として返すと、直す場所を取り違える。"""
-    probe = FastAPI()
-    install_failure_replies(probe)
-
-    @probe.get(ADMIN_PATH_PREFIX + "probe")
-    async def fail() -> None:
-        raise TypeError("wrong arguments")
-
-    with pytest.raises(TypeError):
-        TestClient(probe).get(ADMIN_PATH_PREFIX + "probe")

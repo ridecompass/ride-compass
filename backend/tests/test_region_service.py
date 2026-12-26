@@ -244,6 +244,3 @@ async def test_a_pressed_road_carries_the_layer_values_of_the_frame_the_map_pain
             for road in (pressed[day], pressed[night])] == [("900-0", 900, False), ("900-0-1", 900, True)]
 
 
-# --- 事故データ収録年数 ---
-
-

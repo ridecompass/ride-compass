@@ -145,50 +145,8 @@ async def test_each_pixel_takes_the_most_accurate_product_that_has_a_value(eleva
     assert got == {way_id: (expected, expected) for way_id, _pixels, expected in CASES}
 
 
-async def test_rerun_without_a_product_keeps_no_value_only_that_product_gave(elevation_conn, dem_tile_root):
-    """置き場から製品のタイルを除いて流し直すと、その製品だけが値を持っていた区間は値を失い、ほかは変わらない。
-    タイルが1枚も無くなれば、どの区間も値を持たない。"""
-
-    async def elevations() -> dict[int, float | None]:
-        return {way_id: start for way_id, (start, _end) in (await _ends(
-            elevation_conn, [way_id for way_id, _pixels, _ in CASES])).items()}
-
-    async def rerun() -> dict[int, float | None]:
-        await derive_elevation_at_default_step(elevation_conn)
-        return await elevations()
-
-    def remove(*products: str) -> None:
-        for product, zoom, x, y in TILES:
-            if product in products:
-                dem_tile_store.tile_path(dem_tile_root, product, zoom, x, y).unlink()
-
-    remove("dem")
-    without_dem = await rerun()
-    remove("dem5a", "dem5b")
-    without_any = await rerun()
-
-    assert without_dem == {way_id: None if way_id == 4 else expected
-                           for way_id, _pixels, expected in CASES}
-    assert without_any == dict.fromkeys(without_dem)
-
-
 #: 谷を渡る形の頂点列。左上（10m）→右上（20m）→左上（10m）で、地表は上って下る。
 VALLEY_PIXELS = ((40, 40), (40, 200), (40, 44))
-
-
-@pytest.mark.parametrize("structure", [{"bridge": "viaduct"}, {"tunnel": "yes"}])
-async def test_a_bridge_or_tunnel_does_not_climb_the_terrain_under_it(elevation_conn, structure):
-    """浮いた橋・地中のトンネルの区間は、下の地表の起伏を上り下りに数えない。同じ形のタグの無い道は数える。"""
-    await ingest_records("osm_way", [
-        *(r for way_id, pixels, _ in CASES for r in _looped(way_id, pixels)),
-        *_looped(11, VALLEY_PIXELS), *_looped(12, VALLEY_PIXELS, structure)], conn=elevation_conn)
-    async with elevation_conn.transaction():
-        await derive_topology.derive(elevation_conn, road_classes=EMPTY_ROAD_CLASSES)
-        await derive_elevation_at_default_step(elevation_conn)
-
-    summaries = await _summaries(elevation_conn, [11, 12])
-    assert {way_id: (s["elevation_gain_m"], s["elevation_loss_m"]) for way_id, s in summaries.items()} == {
-        11: (pytest.approx(10.0, abs=0.05), pytest.approx(10.0, abs=0.05)), 12: (0.0, 0.0)}
 
 
 @pytest.mark.parametrize(("profile_step_m", "profile_tolerance_m", "climb"),

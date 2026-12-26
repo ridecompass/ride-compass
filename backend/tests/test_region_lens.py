@@ -142,13 +142,12 @@ def _lens_service(weather: Weather, responses=None) -> LensService:
                        TimeFrameService(weather, new_frame_cache()))
 
 
-def _serve_weather(override_dependency, weather: Weather) -> LensService:
-    """地図のレンズと、そのコマの一覧に、同じ天気の代役を読ませる（持ちは本番と同じく、要求をまたいで1つ）。その地図のレンズを返す。"""
+def _serve_weather(override_dependency, weather: Weather) -> None:
+    """地図のレンズと、そのコマの一覧に、同じ天気の代役を読ませる（持ちは本番と同じく、要求をまたいで1つ）。"""
     time_frames = TimeFrameService(weather, new_frame_cache())
     lens = LensService(weather, new_response_cache(), time_frames)
     override_dependency(dependencies.get_lens_service, lambda: lens)
     override_dependency(dependencies.get_time_frame_service, lambda: time_frames)
-    return lens
 
 
 async def _lens_frame(client, hours_ahead: int) -> str:
@@ -387,11 +386,11 @@ async def test_a_value_on_a_part_of_a_road_is_painted_on_that_part_alone_at_any_
 
 
 def _flat_network(nodes: dict[int, tuple[float, float]], segments: dict[tuple[int, int], tuple[int, int]],
-                  forward_rough: bool = False, regulations: NetworkRegulations | None = None):
-    """平らな道の道路網。`forward_rough`なら、どの区間も道の向きに走るときだけ避けたい材料が1。`regulations`は区間に当たる交通規制。"""
+                  regulations: NetworkRegulations | None = None):
+    """平らな道の道路網。`regulations`は区間に当たる交通規制。"""
     return build_road_network(
         nodes, segments, elevation_of=dict.fromkeys(segments, (0.0, 0.0)), regulations=regulations,
-        numeric={BAD_MATERIAL: lambda rows: (rows.forward & forward_rough).astype(float),
+        numeric={BAD_MATERIAL: lambda rows: np.zeros(len(rows.way)),
                  **{material: lambda rows: np.zeros(len(rows.way)) for material in stop_count_material_ids()}},
         categorical={"highway": lambda rows: ["residential"] * len(rows.way)})
 
@@ -521,26 +520,6 @@ async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(
     assert frame["wind_previous_run_from"] == (None if ends_after_the_frame else f"{next_hour:%Y-%m-%dT%H:%M}")
 
 
-async def test_each_road_carries_the_direction_from_its_start_to_its_end(client, rough_axis_declared, road_network_root):
-    """地図の向きで辿る向きを選ぶ値（道の向き）は、道の始点から終点を見た向き。201は南から北へ、103は西から東へ向く。"""
-    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-
-    total = await _lens(client, "total")
-
-    assert total[_key(CLIMBING_WAY)][ROAD_BEARING_LEAF] == pytest.approx(0.0, abs=0.1)
-    assert total[_key(FLAT_ROUGH_WAY)][ROAD_BEARING_LEAF] == pytest.approx(90.0, abs=0.1)
-
-
-async def test_the_lens_does_not_paint_a_road_the_route_never_takes(client, rough_axis_declared, road_network_root):
-    """生成が通らない道（0次ハードフィルタ。ここでは高速道路）はレンズのタイルに載せない——載せると、走れない道を負荷の色で塗る。"""
-    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
-    way = min(int(key.split("-")[0]) for key in await _lens(client, "total"))
-
-    await serve_road_network(road_network_root, road_network(WAYS, COORDINATES, motorway_ways=[way]))
-
-    assert _key(way) not in await _lens(client, "total")
-
-
 async def test_a_tile_without_roads_paints_nothing(client, rough_axis_declared, road_network_root):
     """道の無いタイル（取込範囲の中の海・道の無い山）は、値の無い応答を返す。落ちると、地図がその場所の要求を失敗として扱う。"""
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
@@ -648,4 +627,3 @@ async def test_a_frame_of_a_replaced_forecast_is_refused(client, override_depend
                                 params={"speed_kmh": ASSUMED_SPEED_KMH, "frame": replaced})
 
     assert response.status_code == 409
-

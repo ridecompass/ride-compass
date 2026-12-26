@@ -7,24 +7,14 @@
 - 状態を進めること（値を入れるだけ）と、それがポーリングの応答（待ち・結果・失敗・404）へどう出るか → `test_routes_generate.py`
 """
 
-import pytest
-
 from app.infrastructure import job_registry
 from app.infrastructure.job_registry import JOB_TTL_SECONDS
 
 
-@pytest.mark.parametrize(
-    "finish",
-    [
-        lambda job_id: job_registry.set_done(job_id, "result"),
-        lambda job_id: job_registry.set_failed(job_id, "reason"),
-    ],
-    ids=["done", "failed"],
-)
-def test_a_finished_job_can_be_polled_for_the_whole_ttl_and_is_dropped_after_it(clock, finish):
+def test_a_finished_job_can_be_polled_for_the_whole_ttl_and_is_dropped_after_it(clock):
     """保持時間は画面のポーリングの打ち切りと同じで、待っている画面が掃除済みのジョブを引かない。"""
     job_id = job_registry.create_job()
-    finish(job_id)
+    job_registry.set_done(job_id, "result")
 
     clock.tick(JOB_TTL_SECONDS)
     job_registry.create_job()

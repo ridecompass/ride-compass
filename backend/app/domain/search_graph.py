@@ -81,8 +81,7 @@ class CsrGraphStructure:
     そのまま区間の番号（コスト配列の行）で、各行の中は終点の昇順。
     """
 
-    node_count: int
-    # 標準CSR: 行（from Node index）ごとのエントリ範囲。長さnode_count+1。
+    # 標準CSR: 行（from Node index）ごとのエントリ範囲。長さはNodeの数+1。
     indptr: np.ndarray
     # CSRエントリ順のto Node index（各行内で昇順）。
     indices: np.ndarray
@@ -94,7 +93,6 @@ def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
     indptr = np.zeros(node_count + 1, dtype=SEARCH_INDEX_DTYPE)
     np.cumsum(np.bincount(lazy_graph.edge_from, minlength=node_count), out=indptr[1:])
     return CsrGraphStructure(
-        node_count=node_count,
         indptr=indptr,
         indices=lazy_graph.edge_to.astype(SEARCH_INDEX_DTYPE),
     )

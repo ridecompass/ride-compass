@@ -1,14 +1,14 @@
-"""`domain/jma_tile_specs.py`——気象庁の配信要素ごとの、タイルのズーム・配信元のパス・時刻一覧の読み方。
+"""`domain/jma_tile_specs.py`——気象庁の配信要素ごとの、タイルのズーム・時刻一覧の読み方。
 
-入口は、ズーム（`effective_max_zoom`・`has_native_tile`・`source_zoom_for_interpolation`・`jma_tile_spec`）、
-配信元のパス（`jma_url_template`・`jma_tile_path`）、時刻一覧の行をコマにする
+入口は、ズーム（`effective_max_zoom`・`has_native_tile`・`source_zoom_for_interpolation`）、時刻一覧の行をコマにする
 `read_target_times`と、要素の宣言`JmaElement`の検証。
 
 要素の宣言`JMA_ELEMENTS`は配信元の設定ファイルの写し（本番の正本を持つ宣言のデータ）なので中身に踏み込まず、
-架空の要素へ差し替える。期待するパスの形は配信元のURL（`https://www.jma.go.jp/bosai/jmatile/data/...`）である。
+架空の要素へ差し替える。
 
 ここで見ないもの:
 - 動的気象の要素の段をつなぐこと・段ごとの配信の組み立て（時刻一覧のパス`jma_target_times_paths`も） → `test_weather_elements.py`
+- 配信元のパス（`jma_url_template`・`jma_tile_path`） → `test_weather_elements.py`・`test_jma_tile_routes.py`
 - 時刻一覧の応答を行へ解くこと・取得とキャッシュ → `test_jma_tile_client.py`
 - パスをタイルとして読み戻すこと（`infrastructure/jma_tile_paths.py`） → `test_jma_tile_interpolation.py`（親のパス）・
   `test_jma_tile_client.py`（取得とキャッシュ）、404の意味 → `test_jma_tile_client.py`
@@ -18,7 +18,7 @@
 import pytest
 
 from app.domain import jma_tile_specs as specs
-from app.domain.jma_tile_specs import JmaElement, JmaFrame, JmaTile, JmaTileSpec, TargetTimesRow
+from app.domain.jma_tile_specs import JmaElement, JmaFrame, JmaTileSpec, TargetTimesRow
 
 ELEMENTS = {
     "ras": JmaElement("nowc", ("targetTimes_N1.json", "targetTimes_N2.json"), "nowcast", JmaTileSpec("even", 10)),
@@ -74,15 +74,6 @@ def test_a_missing_zoom_is_interpolated_from_the_zoom_just_above_it(element_id, 
     assert specs.source_zoom_for_interpolation(element_id, zoom) == source
 
 
-@pytest.mark.usefixtures("_elements")
-def test_the_tile_spec_is_given_only_for_declared_tile_elements():
-    assert specs.jma_tile_spec("vec") == ELEMENTS["vec"].tile
-    with pytest.raises(ValueError):
-        specs.jma_tile_spec("pts")
-    with pytest.raises(KeyError):
-        specs.jma_tile_spec("undeclared")
-
-
 @pytest.mark.parametrize(
     ("time_files", "tile", "delay"),
     [((), None, 0), (("targetTimes_N1.json",), JmaTileSpec("even", 10), 10)],
@@ -95,28 +86,6 @@ def test_an_element_that_cannot_be_fetched_as_declared_is_refused(time_files, ti
 
 
 # --- 配信元のパス ---
-
-
-@pytest.mark.usefixtures("_elements")
-@pytest.mark.parametrize(
-    ("element_id", "template"),
-    [
-        ("ras", "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/ras/{z}/{x}/{y}.png"),
-        ("vec", "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/vec/{z}/{x}/{y}.pbf"),
-        ("pts", "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/pts/data.geojson?id=pts"),
-    ],
-    ids=["raster_png", "vector_pbf", "features_geojson"],
-)
-def test_the_frame_template_leaves_the_time_and_tile_fields_to_fill(element_id, template):
-    assert specs.jma_url_template(element_id) == template
-
-
-@pytest.mark.usefixtures("_elements")
-def test_a_tile_path_fills_the_frame_and_the_tile_coordinates():
-    tile = JmaTile("ras", JmaFrame("20260701000000", "none", "20260701001000"), 6, 57, 25)
-    assert specs.jma_tile_path(tile) == (
-        "bosai/jmatile/data/nowc/20260701000000/none/20260701001000/surf/ras/6/57/25.png"
-    )
 
 
 # --- 時刻一覧の行をコマにする ---

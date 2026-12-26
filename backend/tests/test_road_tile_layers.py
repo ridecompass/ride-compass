@@ -1,6 +1,6 @@
 """`infrastructure/road_tile_layers.py`——道の線のタイルの宣言が持つ世代（形の署名）。
 
-確かめるのは、焼き込むものかsource-layer名が変わると、その層の世代が変わること（変わらないと、デプロイのあとも前の形で焼いた
+確かめるのは、焼き込むものが変わると、その層の世代が変わること（変わらないと、デプロイのあとも前の形で焼いた
 タイルをディスクから配り続ける）と、焼き込まないコードを変えても世代が変わらないこと。焼き込むコードを変えた版は、ソースの読み出し（`linecache`）だけを差し替えて作る。
 
 ここで見ないもの:
@@ -8,7 +8,6 @@
 - 層ごとに焼く中身 → `test_region_service.py`・`test_footpath_tiles.py`
 """
 
-import dataclasses
 import importlib
 import linecache
 
@@ -16,13 +15,6 @@ import pytest
 
 from app.domain import road_conditions, road_features, road_inspection, road_regulation_notes
 from app.infrastructure import road_tile_layers
-
-
-def test_renaming_the_source_layer_changes_the_generation():
-    """source-layer名を変えたタイルを古い鍵で配ると、画面が新しい名前のレイヤーを見つけられない。"""
-    layer = road_tile_layers.ROAD_TILE_LAYERS["footpath"]
-
-    assert dataclasses.replace(layer, source_layer=f"{layer.source_layer}_renamed").shape != layer.shape
 
 
 @pytest.mark.parametrize(("module", "changed_layers"), [

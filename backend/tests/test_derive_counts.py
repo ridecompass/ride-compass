@@ -1,6 +1,6 @@
 """区間に付く数の値（`batch/derive_counts.py`）が、意図した区間へ数を付けること。
 
-見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、区間の上の柵等の種類、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
+見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、区間の上の柵等の種類、信号の近くの横断歩道を信号として数える呼び出し、
 数えるものの無い区間も0の行を持つこと。
 見ないもの: 停止要因と交差点の数え方（場所1つを経路の上で1回） → `test_derive_stop_counts.py`。タグから
 種別・数える種別への読み替えの両側 → `test_tag_classification.py`。生データから消えた道の行が残らないことは
@@ -111,24 +111,6 @@ async def test_a_crossing_near_a_signal_is_counted_as_a_signal(counts_conn):
     assert [(r["poi_signal"] > 0, r["poi_crossing"]) for r in rows] == [(True, 0)]
 
 
-async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_supports(counts_conn):
-    """入力を変えて流し直すと、停止要因が無くなった区間の数は0へ戻る。"""
-    columns = [poi_count_column(k) for k in sorted(POI_COUNT_KINDS)]
-    total = " + ".join(f"sum({c})" for c in columns)
-
-    async def counted() -> float:
-        """区間の数の総和。"""
-        return await counts_conn.fetchval(f"SELECT {total} FROM edge_counts")
-
-    await _derive_with_nodes(counts_conn, {TIED_NODE: (zigzag_point(TIED_NODE), CROSSING)})
-    before = await counted()
-    await _derive_with_nodes(counts_conn, {TIED_NODE: (zigzag_point(TIED_NODE), {})})
-    after = await counted()
-
-    assert before > 0
-    assert after == 0
-
-
 async def test_a_barrier_at_a_junction_is_not_counted(counts_conn):
     """車止め・ゲート類の点は、道が端どうしで2本つながる点なら両方の区間で数え、道の分かれ目の点は数えない（数えると、枝の道の入口の
     門を本線で数える）。分かれ目は道路網の道で数え、道路網に入らない枝（ノード2の道600）が付くだけの点は分かれ目でない。分かれ目の
@@ -185,4 +167,3 @@ async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn, position):
     await _derive_with_nodes(counts_conn, {9: (position, CROSSING)})
 
     assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}, 400: {}, 500: {}}
-

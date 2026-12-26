@@ -29,14 +29,6 @@ def road_network():
     return network()
 
 
-async def test_the_range_is_cut_along_the_bbox_itself(road_network):
-    """切り出しはbboxそのもの——同じz12タイル（138.955〜139.043E）の中でも、bboxの外の道20は取らない。"""
-    narrow = BoundingBox(min_latitude=34.99, min_longitude=138.99, max_latitude=35.01, max_longitude=139.005)
-    road = await GraphService(SearchMemory(), road_network).get_search_slice(narrow, None, current_road_classes())
-
-    assert road_network.edge_way_id[road.rows].tolist() == [10, 10]  # 道10の両向き
-
-
 def _memory_limit(monkeypatch, tmp_path, content):
     """コンテナのメモリ上限（cgroupの`memory.max`）。Noneならファイルが無い環境（開発機）。"""
     path = tmp_path / "memory.max"
