@@ -550,9 +550,10 @@ async def test_the_same_request_is_answered_from_the_kept_response_until_an_inpu
 
 
 async def test_the_same_frame_of_the_same_forecast_shares_the_kept_response(
-        client, override_dependency, monkeypatch, rough_axis_declared, road_network_root):
+        client, override_dependency, monkeypatch, clock, rough_axis_declared, road_network_root):
     """風に依るレンズは、予報の同じコマの要求どうしで持ちを分け合い、別のコマでは求め直す。同期が予報を入れ替えたら、
-    前の予報で塗った持ちを返さずに求め直す。"""
+    前の予報で塗った持ちを返さずに求め直す。今は正時の前半に置く（後半の今は次の正時の風を引き、1時間先のコマと同じ持ちになる）。"""
+    clock.move_to(datetime(2026, 12, 8, 9, 10, tzinfo=JST))
     weather = Weather(NORTH_WIND)
     _serve_weather(override_dependency, weather)
     await serve_road_network(road_network_root, road_network(WAYS, COORDINATES))
