@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, FROZEN_AT, test } from "./test";
 import { ROAD_LINE_SOURCE_ID, ROAD_LINE_TILE_LAYER } from "@/features/map/scene/groups/roadLines";
 import type { TimeFrames } from "@/features/map/regionApi";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
@@ -137,7 +138,7 @@ test("宣言された地図レイヤーを全部ONにしても、スタイル検
 // 読み込み中のまま残る（単体テストの代役地図はタイルを持たない）。回数の上限（429）で道のタイルを1枚断ってから時刻の枠を替え、
 // そのタイルが新しい枠で取り直されて、道のソースが読み終わることを見る。
 test("回数の上限で断られた道のタイルは、時刻の枠を替えると取り直されて読み終わる", async ({ page }) => {
-  const boundary = `${tomorrowJst(6)}:00+09:00`;
+  const boundary = `${tomorrowJst(FROZEN_AT, 6)}:00+09:00`;
   const frames: TimeFrames = {
     ...WIDE_TIME_FRAMES,
     road_surface: [
@@ -169,7 +170,7 @@ test("回数の上限で断られた道のタイルは、時刻の枠を替え�
   });
   await expect.poll(() => refused, { timeout: 15_000 }).not.toBeNull();
 
-  await setDeparture(page, tomorrowJst(10));
+  await setDeparture(page, tomorrowJst(FROZEN_AT, 10));
 
   await expect.poll(() => requested, { timeout: 15_000 }).toContain(`${refused}?after`);
   await expect

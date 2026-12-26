@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { jst } from "@/testing/jst";
@@ -33,12 +33,7 @@ function conditionButton(name: string) {
 
 beforeEach(() => {
   window.localStorage.clear();
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 type Props = RideConditionBarProps;

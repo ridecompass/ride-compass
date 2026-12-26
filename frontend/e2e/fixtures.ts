@@ -106,9 +106,9 @@ export const DEPARTURE = new RegExp(
   `^${translate("conditions.bar.withValue", { name: translate("conditions.departure.name"), value: "" })}`,
 );
 
-/** 翌日の日本時間`hour`時（datetime-localの値）。予報の範囲に収まり、実行した時刻に左右されない。 */
-export function tomorrowJst(hour: number): string {
-  const tomorrow = toJstLocalValue(new Date(Date.now() + 24 * HOUR_MS)).slice(0, "YYYY-MM-DD".length);
+/** `now`の翌日の日本時間`hour`時（datetime-localの値）。 */
+export function tomorrowJst(now: Date, hour: number): string {
+  const tomorrow = toJstLocalValue(new Date(now.getTime() + 24 * HOUR_MS)).slice(0, "YYYY-MM-DD".length);
   return `${tomorrow}T${String(hour).padStart(2, "0")}:00`;
 }
 

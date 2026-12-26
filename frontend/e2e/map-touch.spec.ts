@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { MAIN_MAP_CANVAS, MOBILE_VIEWPORT, featurePoint, generateRoutes, openMobileApp } from "./fixtures";
 import { pinchOpen } from "./componentScans";
 import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";

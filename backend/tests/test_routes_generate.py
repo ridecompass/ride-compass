@@ -21,7 +21,6 @@ import asyncio
 import logging
 import re
 import threading
-import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -163,14 +162,17 @@ async def _post_as(rider, **body):
 
 
 async def _wait(client, job_id):
-    # 回数でなく時刻で切る（遅い機械では、問い合わせ1回の重さで回数の上限が先に尽きる）。
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        status = (await client.get(f"/api/routes/generate/{job_id}")).json()
-        if status["status"] in ("done", "failed"):
-            return status
-        await asyncio.sleep(0.01)
-    raise AssertionError("ジョブが終わらない")
+    # 回数でなく時刻で切る（遅い機械では、問い合わせ1回の重さで回数の上限が先に尽きる）。テストの時計は止まっているので、
+    # 実時間で進むイベントループの時計で切る。
+    try:
+        async with asyncio.timeout(30):
+            while True:
+                status = (await client.get(f"/api/routes/generate/{job_id}")).json()
+                if status["status"] in ("done", "failed"):
+                    return status
+                await asyncio.sleep(0.01)
+    except TimeoutError:
+        raise AssertionError("ジョブが終わらない") from None
 
 
 async def _generate(client, **body):

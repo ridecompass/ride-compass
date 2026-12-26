@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { translate } from "@/i18n/config";
 import { controlsOutside, openMapApp, openMobileApp, openMobileSheet } from "./fixtures";
 import { WIDTHS } from "./states";

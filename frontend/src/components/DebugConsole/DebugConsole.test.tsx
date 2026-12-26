@@ -37,7 +37,6 @@ function logThree() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(AT);
   vi.spyOn(console, "debug").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -48,7 +47,6 @@ beforeEach(() => {
 afterEach(() => {
   setDebugEnabled(false);
   clearDebugLog();
-  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 

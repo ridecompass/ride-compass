@@ -271,15 +271,13 @@ async def test_the_lens_paints_with_the_users_strength_and_multipliers_like_the_
         assert response.status_code == 422, broken
 
 
-async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_by_the_same_factor(
-        clock, rough_axis_declared, road_network_root):
+async def test_the_route_and_the_map_lens_lower_the_forecast_wind_to_the_rider_by_the_same_factor(rough_axis_declared, road_network_root):
     """ルートと地図のレンズは、同じ道で同じ倍率で予報の10mの風を乗り手の高さへ下ろす。どの候補の向かい風の秒も、走った道ごとの
     地図のレンズの値（走った向きの値）に道の長さを掛けたものの和と同じ（違えば、ルートの線と周りの道が同じ道で違う色になる）。
     道ごとに周りを森か水辺にして、道ごとに倍率を変える。"""
     network = road_network(WAYS, COORDINATES, landcover_of={
         way: covered_by("trees_percent" if way % 2 else "water_percent") for way in WAYS})
-    clock.move_to(datetime(2026, 12, 8, 9, 10, tzinfo=JST))
-    departure = datetime(2026, 12, 8, 10, tzinfo=JST)
+    departure = datetime.now(JST).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     candidates = (await (await generator_for(road_network_root, network, NORTH_WIND)).generate(
         at(NODE_OF[0, 1]), FixedPoints(waypoints=[], destination=at(CENTER)), None, max_routes=3, start_time=departure)).candidates
     time_frames = TimeFrameService(Weather(NORTH_WIND), new_frame_cache())
@@ -493,11 +491,10 @@ async def test_a_new_road_network_generation_paints_its_own_roads(client, rough_
     assert _key(new_way) in await _lens(client, "total")
 
 
-async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(client, override_dependency, clock):
+async def test_the_lens_frame_tells_that_it_paints_the_wind_of_a_previous_run(client, override_dependency):
     """配信元が新しいrunを出さない間も前に出たrunの風で塗り、画面が但し書きを出せるよう、最新のrunの終わりから先のコマに
     runの終わりの時刻を載せる（どのタイルも同じ予報から引くので、コマで配る）。最新のrunの中のコマには載せない。"""
-    clock.move_to(datetime(2026, 12, 8, 9, 10, tzinfo=JST))
-    next_hour = datetime(2026, 12, 8, 10)
+    next_hour = datetime.now(JST).replace(minute=0, second=0, microsecond=0, tzinfo=None) + timedelta(hours=1)
     run_end = next_hour + timedelta(hours=1)
     _serve_weather(override_dependency, Weather(replace(CALM, latest_run_end=run_end)))
 

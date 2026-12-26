@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, newFrozenContext, test } from "./test";
 import { installApiMocks } from "./apiMocks";
 import { installMapFinder } from "./liveMap";
 import { scanPinch, scanSpacingUtilities } from "./componentScans";
@@ -29,7 +29,7 @@ for (const base of BASES) {
     const started = Date.now();
     const { width, phase, face } = base;
     const touch = width === "mobile";
-    const context = await browser.newContext({ viewport: WIDTHS[width], isMobile: touch, hasTouch: touch });
+    const context = await newFrozenContext(browser, { viewport: WIDTHS[width], isMobile: touch, hasTouch: touch });
     const page = await context.newPage();
     await page.addInitScript(installPageHelpers);
     await page.addInitScript(installMapFinder);

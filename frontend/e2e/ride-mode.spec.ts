@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { trueHeadingDeg } from "@/lib/magneticDeclination";
 import { translate } from "@/i18n/config";
 import { moved } from "@/testing/movedPoint";
