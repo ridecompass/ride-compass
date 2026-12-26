@@ -20,7 +20,6 @@ type NodeOf<Op extends FormulaOp> = FormulaNode extends infer Node
       : Node
     : never
   : never;
-type ConditionName = NodeOf<"condition">["name"];
 
 /** 式の木が読む走る条件の値。名前は木の `condition` の名前で、値の無い条件は鍵ごと無い。 */
 export type WayConditions = Readonly<Record<string, number>>;
@@ -100,18 +99,4 @@ const CONVERTERS: { readonly [Op in FormulaOp]: (node: NodeOf<Op>, conversion: C
  * `conditions` の値を式へ埋め込む（条件が変わると式が変わる）。 */
 export function wayValueExpression(formula: WayValueFormula, conditions: WayConditions): unknown {
   return new Conversion(conditions).number(formula.value);
-}
-
-/** 木が読む走る条件の名前（重ねずに、木で先に出た順）。条件の値が変わると、道の値も変わる。 */
-export function formulaConditions(formula: WayValueFormula): ConditionName[] {
-  const names = new Set<ConditionName>();
-  // 節の子の欄は種類ごとに違うので、欄の名前を持たずに全部の値をたどる。
-  const visit = (value: unknown): void => {
-    if (typeof value !== "object" || value === null) return;
-    const node = value as Partial<NodeOf<"condition">>;
-    if (node.op === "condition" && node.name !== undefined) names.add(node.name);
-    Object.values(value).forEach(visit);
-  };
-  visit(formula);
-  return [...names];
 }

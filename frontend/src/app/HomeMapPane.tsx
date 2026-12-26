@@ -144,7 +144,6 @@ export default function HomeMapPane({
         location={place.location}
         locationSource={place.locationSource}
         look={mapView.look}
-        compassLinked={mapView.lensConditions.includes("bearing_deg")}
         selectedRouteSegment={results.selectedRouteSegment}
         onRouteSegmentSelect={results.selectSegment}
         onSegmentOutsideChange={results.setSegmentOutsideMap}

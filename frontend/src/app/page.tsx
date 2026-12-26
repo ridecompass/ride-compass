@@ -180,8 +180,6 @@ function HomeMap({ open }: { open: boolean }) {
     onDepartureNow: ride.departure.followNow,
     speedKmh: ride.speedKmh,
     onSpeedKmhChange: ride.setSpeedKmh,
-    linkedDeparture: mapView.lensConditions.includes("at"),
-    linkedSpeed: mapView.lensConditions.includes("speed_kmh"),
   };
   const rideChips = {
     departure: <DepartureChip ride={rideConditionProps} />,

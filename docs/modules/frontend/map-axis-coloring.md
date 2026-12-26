@@ -26,7 +26,6 @@
 | `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
 | `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の帯（段の数に依らない固定の幅）を示し（帯に数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）、タップで縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの帯の色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
 | `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「地図に表示する情報」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を行のすぐ下に開く |
-| `lib/lensLink.ts` | 走る条件のボタン（地図の向きの方位磁針・出発時刻・巡航速度）に付ける、いまの周りの道の塗りがその条件で決まっている印（輪と読み上げ）。下記「周りの道の色が拠る走る条件」 |
 | `features/map/layers/mapLayers.ts` | レンズの層（`features/map/layers/mapLayers.ts: isLensLayer`。記述子の印で判定。地図上チップの一覧`overlayChips`が除くのに使う） |
 | `features/map/MapView/MapView.tsx`（レンズの線の箇所のみ） | 画面の状態を宣言の入力へ渡すだけの配線（下記「MapView.tsx側の配線」）。レンズごとの処理は持たない |
 | `features/map/scene/groups/routes.ts` | 色分け線そのものを引く側。レンズの配色式と「値が無い」の式を受け取ってMapLibreの線レイヤーへ流す |
@@ -74,12 +73,9 @@
 **レンズを選んでいない状態は`UNSELECTED_LENS_ID`で表す**: ルート前は道を塗らず（ピルは画面の名前の短い形（辞書`frontend/messages/ja.json`の`common.burdenPaintShort`）を出し、読み上げは画面の名前（辞書の`common.burdenPaint`））、ルート後はルートの
 線を総合のレンズで塗る（ピルは費用の軸の一覧の総合の名前）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「地図に表示する情報」で消せる。
 
-**周りの道の色が拠る走る条件は、その条件を決めるボタンに印を付けて見せる**（`features/map/view/useLensControl.ts: lensConditions`を`useMapView`から
-`app/HomeMapPane.tsx`が地図の右の列の方位磁針へ、`app/page.tsx`が旅程の出発時刻・巡航速度の札へ渡し、ボタンは`lib/lensLink.ts`の輪と読み上げを付ける）。
-周りの道を塗っている間、そのレンズが変わる条件（`MapLens.conditions`。材料の要求へ載せる条件と、式の木の条件の節が読む条件）の
-ボタンにだけ付ける。走る向きは走行中の進む向きだけを木へ渡すので、方位磁針の印も走行中だけ付く（ルートの前は木がどの道も
-両向きのきつい向きで塗り、地図を回しても色は変わらない）。走行中の進む向きは保存されない——印が無いと、見えない条件で同じ道の
-色が変わる。
+**周りの道の色が走る条件（出発時刻・巡航速度・走る向き）で変わることは、条件の部品の説明の文で述べ、条件のボタンに印を付けない。**
+条件の札は色分けから離れた板の中にあり、印だけでは何を指すかが読めず、選んでいる・入力を求めていると読まれる。
+走る向きは走行中の進む向きだけを木へ渡す（ルートの前は木がどの道も両向きのきつい向きで塗り、地図を回しても色は変わらない）。
 
 **レンズ状態は1つ**（`features/map/view/useLensControl.ts: lens`。localStorageキーは`ridecompass:route-style-mode`。選択肢に無い値は
 `UNSELECTED_LENS_ID`へ戻す——費用の軸の一覧が届いてから読み直す）。ルート前は全道路、ルート後はルート線をこの1つの値から

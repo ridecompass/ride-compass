@@ -28,7 +28,6 @@ import type { Coordinates, RoadAvoidanceOverride } from "@/types/route";
 import type { MapTheme } from "@/lib/mapTheme";
 import { useTimeFrames } from "@/features/map/useTimeFrames";
 import { snapDeg } from "@/lib/cardinalLabel";
-import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { initiallyHiddenLegendKeys } from "@/features/map/scene/legends";
 import { WAY_BEARING_STEP_DEG } from "@/features/map/mapHeading";
@@ -75,8 +74,6 @@ interface MapViewState {
   look: MapLook;
   lensControl: ComponentProps<typeof LensControl>;
   overlayControls: ComponentProps<typeof MapOverlayControls>;
-  /** 周りの道を塗っているレンズが使う走る条件（向き・速さ・出発時刻）。地図の右の列の、その条件のボタンに印を付ける。 */
-  lensConditions: readonly WayValueCondition[];
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
   /** 避け方を選ぶ所の「避け方の色で表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
@@ -167,13 +164,12 @@ export function useMapView({
   const bearingDeg = riding === null ? null : snapDeg(riding.bearingDeg, WAY_BEARING_STEP_DEG);
   const speedKmh = riding?.speedKmh ?? ride.speedKmh;
   const frames = useTimeFrames(ride.at);
-  const { lens, totalCounted, lensTileUrl, lensConditions, control } = useLensControl({
+  const { lens, totalCounted, lensTileUrl, control } = useLensControl({
     hasDetail,
     costPreference,
     surroundingsShown,
     mapCatalog,
     frames,
-    bearingDeg,
     speedKmh,
     mapLayerStatus,
   });
@@ -299,7 +295,6 @@ export function useMapView({
         },
       },
     },
-    lensConditions,
     redrawMap: () => setRefreshToken((token) => token + 1),
     roadsOnMap: avoidanceColoring.roadsOnMap,
     center,

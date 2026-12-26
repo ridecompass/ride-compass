@@ -5,7 +5,6 @@ import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { cn } from "@/lib/cn";
-import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 
 /** 開いても中の欄へは移さない。日時の欄へ移ると、端末が欄の一部（年）を選んだ見た目で出す。読み上げとキーボードのために、面そのもの
  * （Radix が tabIndex=-1 を付ける）へ移す。 */
@@ -64,7 +63,6 @@ interface ValueChipProps {
   caption: ReactNode;
   /** 値をうすくする（今の作り方では効かない値）。 */
   quiet?: boolean;
-  linked?: boolean;
   /** 今の値。 */
   label: ReactNode;
   /** 吹き出しの中の部品。 */
@@ -75,19 +73,11 @@ interface ValueChipProps {
  * 値の札: 帯の1区画。押すと、その値の部品だけを吹き出しで板の上に開く。開いている札は、押した部品と分かるよう
  * 選んだ見た目にする（Radix が付ける `data-state=open` を読む）。
  */
-export function ValueChip({ name, usage, caption, quiet = false, linked = false, label, children }: ValueChipProps) {
+export function ValueChip({ name, usage, caption, quiet = false, label, children }: ValueChipProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <ValueTile
-          caption={caption}
-          value={label}
-          quiet={quiet}
-          className={cn(linked && LENS_LINK_CLASS)}
-          aria-label={name}
-          aria-description={linked ? LENS_LINK_DESCRIPTION : undefined}
-          usage={usage}
-        />
+        <ValueTile caption={caption} value={label} quiet={quiet} aria-label={name} usage={usage} />
       </PopoverTrigger>
       <PopoverContent
         side="top"
