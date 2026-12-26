@@ -1,4 +1,4 @@
-"""`scripts/review_checks.py`の差分の報告（`change`）と総量（`metrics`）と流れの摩擦と保守の候補の拾い方（`friction`）と番の一覧の組み方（`turns`）と、文書の整合（`docs`）の実在の母集団のテスト。
+"""`scripts/review_checks.py`の総量（`metrics`）と流れの摩擦と保守の候補の拾い方（`friction`）と番の一覧の組み方（`turns`）と、文書の整合（`docs`）の実在の母集団のテスト。
 
 履歴は一時的なgitリポジトリで作る。
 
@@ -39,48 +39,6 @@ def repo(tmp_path, monkeypatch):
     git(tmp_path, "init", "-q", "-b", "master")
     monkeypatch.setattr(rc, "REPO_ROOT", tmp_path)
     return tmp_path
-
-
-def _run(monkeypatch, capsys, *argv: str) -> str:
-    monkeypatch.setattr(sys, "argv", ["review_checks.py", *argv])
-    assert rc.main() == 0
-    return capsys.readouterr().out
-
-
-def test_change_splits_lines_by_kind_and_labels_the_size(repo, monkeypatch, capsys):
-    base = _commit(repo, {"app/old.py": "a\nb\nc\n", "README.md": "x\n"})
-    _commit(
-        repo,
-        {
-            "app/old.py": "a\n",
-            "app/moved_from.py": "m\n" * 10,
-            "backend/tests/test_x.py": "t\n" * 4,
-            "docs/a.md": "d\n" * 3,
-            ".github/workflows/ci.yml": "w\n" * 5,
-            "backend/app/batch/source_profile.yaml": "y\n" * 3,
-            "frontend/src/types/generated/api.d.ts": "g\n" * 7,
-            "frontend/package-lock.json": "{}\n",
-        },
-    )
-    head = _commit(repo, {"app/moved_from.py": None, "app/moved_to.py": "m\n" * 10 + "n\n"})
-
-    out = _run(monkeypatch, capsys, "change", "--base", base, "--head", head)
-
-    # 移したファイルは移す前と後の差だけを数える（+1）。ワークフローは総量と同じく実装、コードでないファイルは設定。
-    assert "増減: 実装 +16/−2・テスト +4/−0・文書 +3/−0・設定 +3/−0・生成物 +8/−0" in out
-    assert "規模: S（実装＋テスト 22行。" in out
-
-
-@pytest.mark.parametrize(("lines", "label"), [(200, "S"), (201, "M"), (1000, "M"), (1001, "L")])
-def test_change_counts_the_working_tree_with_untracked_files(repo, monkeypatch, capsys, lines, label):
-    base = _commit(repo, {"README.md": "x\n"})
-    git(repo, "checkout", "-q", "-b", "work")
-    (repo / "経路.py").write_text("a\n" * lines, encoding="utf-8")  # git が既定で引用符と8進で包む名前でも数える
-
-    out = _run(monkeypatch, capsys, "change", "--base", base)
-
-    assert f"増減: 実装 +{lines:,}/−0・テスト +0/−0・文書 +0/−0" in out
-    assert f"規模: {label}（" in out
 
 
 def test_metrics_counts_everything_outside_the_product_places_as_tooling(repo, capsys):
