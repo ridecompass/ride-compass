@@ -519,7 +519,7 @@ DB は読まない）。
 
 ### `domain/routing.py`
 
-numbaでJITする探索と、探索の中へ展開する部品を置く。JITの中から呼ぶJITは呼ぶ側と同じファイルに置く（`cache=True`のキャッシュは別のファイルにある呼び先の変更に気づかない）。
+numbaでJITする探索と、探索の中へ展開する部品を置く。
 
 - **`Transitions`/`Entries`**: 探索が読む遷移の表（通れない曲がりを除いたもの）と、走り出す区間とその費用の組。どの探索も同じ2つを受け取る。
 - **`SearchTree`/`build_tree`**: 一対全のDijkstra（前任者・区間ごとの長さ付き）。終点へさかのぼる木は、`Transitions.reversed`と終点へ着く区間を渡す
