@@ -14,17 +14,16 @@ import pytest
 
 from app.domain import map_display
 from app.domain.map_display import MapLayerSpec, map_layer_label, size_sentence
-from app.domain.registry import DisplayAxisSpec, DisplayCategorySpec
+from app.domain.registry import SizeAxisSpec, SizedCategorySpec
 
 
-def axis(*rows: tuple[str, int | None]) -> DisplayAxisSpec:
+def axis(*rows: tuple[str, int]) -> SizeAxisSpec:
     """架空の行（名前・半径）を並べた見方。"""
-    return DisplayAxisSpec(
+    return SizeAxisSpec(
         key="axis",
         property="prop",
-        palette=None,
         categories=tuple(
-            DisplayCategorySpec(key=f"k{i}", label=label, values=(f"v{i}",), description="架空の行", radius_px=radius)
+            SizedCategorySpec(key=f"k{i}", label=label, values=(f"v{i}",), description="架空の行", radius_px=radius)
             for i, (label, radius) in enumerate(rows)
         ),
     )
@@ -40,11 +39,10 @@ def test_the_size_sentence_names_the_row_drawn_largest(rows, named):
     assert size_sentence(axis(*rows)) == f"{named}は円を大きく表示します。"
 
 
-@pytest.mark.parametrize("rows", [[("重い", 4), ("軽い", 4)], [("重い", 6), ("軽い", None)]], ids=["同じ半径", "半径の無い行"])
-def test_the_size_sentence_is_refused_when_the_rows_are_not_told_apart_by_size(rows):
+def test_the_size_sentence_is_refused_when_the_rows_are_not_told_apart_by_size():
     """大きさで分けていない見方に「大きく表示」と書かない。"""
     with pytest.raises(ValueError, match="違う半径"):
-        size_sentence(axis(*rows))
+        size_sentence(axis(("重い", 4), ("軽い", 4)))
 
 
 def test_a_layer_drawing_a_primary_attribute_takes_the_name_of_the_attribute():

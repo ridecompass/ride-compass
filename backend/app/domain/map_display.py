@@ -8,8 +8,15 @@ from typing import Literal, NamedTuple, get_args
 
 from app.domain.landcover import LANDCOVER_TILE_MIN_ZOOM
 from app.domain.msm_grid import MSM_GRID_MIN_ZOOM
-from app.domain.primary_attributes import PRIMARY_ATTRIBUTES, PRIMARY_ATTRIBUTES_BY_ID
-from app.domain.registry import DisplayAxisSpec, TileKind
+from app.domain.primary_attributes import (
+    ATTR_ACCIDENT_POINT,
+    ATTR_STOP_PLACE,
+    ATTR_STOP_POI,
+    ATTR_SUPPLY_POI,
+    PRIMARY_ATTRIBUTES,
+    PRIMARY_ATTRIBUTES_BY_ID,
+)
+from app.domain.registry import PointAttributeSpec, SizeAxisSpec, TileKind
 from app.domain.region import FOOTPATH_TILE_MIN_ZOOM, ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MIN_ZOOM
 from app.domain.weather_elements import (
     MSM_FORECAST_HOURS,
@@ -193,7 +200,7 @@ class MapLayerSpec(NamedTuple):
 
 
 def _tile_layer(
-    attr_id: str,
+    attr: PointAttributeSpec,
     category: str,
     *,
     description: LayerText,
@@ -202,11 +209,8 @@ def _tile_layer(
     label: str | None = None,
 ) -> MapLayerSpec:
     """タイルで配る一次属性のレイヤー。情報源と描き始める縮尺は属性自身の宣言から決める。"""
-    attr = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
-    tile_kind = attr.tile_kind
-    assert tile_kind is not None, attr_id
     return MapLayerSpec(
-        tile_kind,
+        attr.tile_kind,
         category,
         initially_shown=initially_shown,
         label=label,
@@ -216,21 +220,17 @@ def _tile_layer(
     )
 
 
-def _size_text(attr_id: str) -> str:
-    """大きさで示す見方の文。半径を宣言した軸の、半径の最も大きい行の名前から組む。"""
-    attribute = PRIMARY_ATTRIBUTES_BY_ID[attr_id]
-    axis = next(
-        axis for axis in attribute.display_axes if all(category.radius_px is not None for category in axis.categories)
-    )
+def _size_text(attr: PointAttributeSpec) -> str:
+    """大きさで示す見方の文。大きさの軸の、半径の最も大きい行の名前から組む。"""
+    axis = next(axis for axis in attr.display_axes if isinstance(axis, SizeAxisSpec))
     return size_sentence(axis)
 
 
-def size_sentence(axis: DisplayAxisSpec) -> str:
-    """半径を宣言した軸の、半径の最も大きい行を名指す文。どの行も同じ半径なら、大きさで示していないので落とす。"""
-    radii = {category.radius_px for category in axis.categories}
-    if None in radii or len(radii) < 2:
+def size_sentence(axis: SizeAxisSpec) -> str:
+    """大きさの軸の、半径の最も大きい行を名指す文。どの行も同じ半径なら、大きさで示していないので落とす。"""
+    if len({category.radius_px for category in axis.categories}) < 2:
         raise ValueError(f"{axis.key}は行ごとに違う半径を宣言していない")
-    largest = max(axis.categories, key=lambda category: category.radius_px or 0)
+    largest = max(axis.categories, key=lambda category: category.radius_px)
     return f"{largest.label}は円を大きく表示します。"
 
 
@@ -280,31 +280,31 @@ _LAYER_SPECS: dict[str, MapLayerSpec] = {
         description=("畑・草地・林・水辺など、土地の使われ方を色で見られます",),
     ),
     "stop_poi": _tile_layer(
-        "stop_poi",
+        ATTR_STOP_POI,
         "trafficSafety",
         initially_shown=False,
         description=("信号・一時停止・踏切など、止まったり減速したりする所です",),
     ),
     "supply_poi": _tile_layer(
-        "supply_poi",
+        ATTR_SUPPLY_POI,
         "amenity",
         initially_shown=False,
         description=("コンビニ・自販機・トイレ・給水などの場所です",),
         panel_hint=("・コンビニはチェーンの店だけです。",),
     ),
     "stop_place": _tile_layer(
-        "stop_place",
+        ATTR_STOP_PLACE,
         "amenity",
         initially_shown=False,
         description=("飲食店・銭湯・景色などの場所です",),
         panel_hint=("・寺社は国の文化財の建物を持つものです。",),
     ),
     "accident_point": _tile_layer(
-        "accident_point",
+        ATTR_ACCIDENT_POINT,
         "trafficSafety",
         initially_shown=False,
         description=("交通事故の起きた場所です", LayerTextSlot("accidentYears", "（", "）")),
-        panel_hint=(f"・{_size_text('accident_point')}",),
+        panel_hint=(f"・{_size_text(ATTR_ACCIDENT_POINT)}",),
     ),
     "precipitationNowcast": MapLayerSpec(
         "ownFetch",
@@ -526,7 +526,7 @@ AVOIDANCE_AVOIDED_DASH: tuple[float, ...] = (3, 2)
 #: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。
 NO_DATA_DASH: tuple[float, ...] = (1, 2)
 
-#: 点の大きさを決める軸で、半径（`DisplayCategorySpec.radius_px`）を宣言しない行の半径。点の絵の大きさは行の半径の比で決まる。
+#: 大きさの軸を持たない点の半径。点の絵の大きさは行の半径の比で決まる。
 POINT_RADIUS_PX = 4
 POINT_STROKE_WIDTH_PX = 1
 #: 点の絵の一辺。中の絵を読める大きさにする。
@@ -556,11 +556,11 @@ SEGMENT_NEARBY_POINT_MAX_DISTANCE_M = 100.0
 
 
 def _point_opacities() -> dict[str, float]:
-    """地図に点で出す一次属性（点の幾何・行の定義・タイルの系統を持つもの）ごとの不透明度。行が宣言しなければ既定。"""
+    """地図に点で出す一次属性ごとの不透明度。属性が宣言しなければ既定。"""
     return {
         attr.attr_id: POINT_OPACITY if attr.point_opacity is None else attr.point_opacity
         for attr in PRIMARY_ATTRIBUTES
-        if attr.geometry == "point" and attr.display_axes and attr.tile_kind is not None
+        if isinstance(attr, PointAttributeSpec)
     }
 
 

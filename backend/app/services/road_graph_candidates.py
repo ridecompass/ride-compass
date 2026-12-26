@@ -8,7 +8,7 @@ import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TypeVar, cast
+from typing import Literal, TypeVar, cast
 
 import numpy as np
 
@@ -302,7 +302,7 @@ def _segment_penalties(ridden: _Ridden) -> list[_SegmentPenalty]:
     return _per_segment(ridden.reads, len(ridden.edges), of)
 
 
-_TURN_DIRECTION = {TurnKind.LEFT: "left", TurnKind.RIGHT: "right", TurnKind.UTURN: "uturn"}
+_TURN_DIRECTION: dict[TurnKind, Literal["left", "right", "uturn"]] = {TurnKind.LEFT: "left", TurnKind.RIGHT: "right", TurnKind.UTURN: "uturn"}
 
 
 def _route_turns(
