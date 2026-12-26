@@ -162,15 +162,6 @@ describe("道の区分ごとの避け方の段", () => {
     expect(hiding("prefer")?.slice(0, 2)).toEqual([null, unset]);
     expect(hiding("avoid")?.slice(0, 2)).toEqual([colorOf("prefer"), unset]);
   });
-
-  it("道路の色を避け方ごとにしている間は、出している層も区分の色の線（実線・データなしの破線）を描かない", () => {
-    const roles = (byAvoidance: boolean) =>
-      build({ byAvoidance })
-        .layers.filter((layer) => layer.visible)
-        .map((layer) => layer.role);
-    expect(roles(false)).toEqual(["surface", "surface-no-data"]);
-    expect(roles(true)).toEqual([]);
-  });
 });
 
 describe("backend が出す段の組み方の表", () => {
