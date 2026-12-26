@@ -41,6 +41,11 @@ describe("locateOnRoute", () => {
   // 折り返しの手前の行き（1.8km）に当てたあと、折り返しをまたいで位置が途切れ、行きの1.5km・帰りの2.5kmの地点に届いた。
   // 前の位置からは行きの側が近い。
   const BEYOND_TURN = { latitude: 35, longitude: 139.015 };
+  // 往復の行きの途中で同じ点 X を2度続けて通る（長さ0の辺）。X は行きの1kmと帰りの3kmにある。
+  const X: readonly [number, number] = [139.01, 35];
+  const REPEATED_POINT = routeTrack(
+    routeThrough({ WEST, X, EAST }, ["WEST", "X", "X", "EAST", "X", "WEST"], [1, 0, 1, 1, 1]).segments,
+  );
   const EAST_ONLY = routeTrack(routeThrough({ WEST, EAST }, ["WEST", "EAST"], [2]).segments);
 
   it.each([
@@ -75,6 +80,14 @@ describe("locateOnRoute", () => {
       previousKm: null,
       headingDeg: 270,
       expected: 0.5,
+    },
+    {
+      case: "長さ0の辺は向きを持たず、前の位置の側にあっても向きに合うとしない",
+      track: REPEATED_POINT,
+      at: { latitude: 35, longitude: 139.01 },
+      previousKm: 0.9,
+      headingDeg: 270,
+      expected: 3,
     },
   ])("進む向きに合う側を選ぶ: $case", ({ track, at, previousKm, headingDeg, expected }) => {
     expect(locateOnRoute(projectOnTrack(track, at), previousKm, headingDeg)).toBeCloseTo(expected);

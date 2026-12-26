@@ -48,7 +48,9 @@ export function locateOnRoute(
   const aligned =
     headingDeg === null
       ? []
-      : candidates.filter(({ bearing }) => turnBetween(bearing, headingDeg) <= HEADING_MISMATCH_DEG);
+      : candidates.filter(
+          ({ bearing }) => bearing !== null && turnBetween(bearing, headingDeg) <= HEADING_MISMATCH_DEG,
+        );
   const reference = previousKm ?? 0;
   const cost = (km: number) => (km >= reference ? km - reference : (reference - km) * BACKWARD_WEIGHT);
   let best: number | null = null;

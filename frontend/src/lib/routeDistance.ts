@@ -156,9 +156,9 @@ export interface TrackProjection {
   offsetM: number;
 }
 
-/** 辺1つへの射影（`TrackProjection`）と、その辺の進む向き`bearing`（`bearingDeg`）。 */
+/** 辺1つへの射影（`TrackProjection`）と、その辺の進む向き`bearing`（`bearingDeg`。長さ0の辺は向きを持たないので null）。 */
 export interface EdgeProjection extends TrackProjection {
-  bearing: number;
+  bearing: number | null;
 }
 
 /** 辺ごとの、`position`に最も近い点（`EdgeProjection`）。並びは`track`の順。 */
@@ -166,7 +166,8 @@ export function projectOnTrack(track: readonly RouteTrackEdge[], position: Coord
   const at: LngLat = [position.longitude, position.latitude];
   return track.map(({ from, to, fromKm, toKm }) => {
     const { fraction, offsetM } = projectOnEdge(at, from, to);
-    return { km: fromKm + (toKm - fromKm) * fraction, offsetM, bearing: bearingDeg(from, to) };
+    const still = from[0] === to[0] && from[1] === to[1];
+    return { km: fromKm + (toKm - fromKm) * fraction, offsetM, bearing: still ? null : bearingDeg(from, to) };
   });
 }
 
