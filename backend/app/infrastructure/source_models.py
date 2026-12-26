@@ -30,6 +30,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.accident import PartyType
+from app.domain.landcover import PerLandcoverClass
 from app.domain.material_sql import sql_literals
 from app.domain.place_search import PlaceMatchLevel
 from app.domain.traffic import route_network_way_sql
@@ -454,10 +455,9 @@ LANDCOVER_TILES_SQL = _raster_tiles_sql(Source.LULC)
 #: 土地被覆のクラスの割合列の名前（`domain/landcover.py: LandcoverClass.percent_field`）→ 配布の画素値（画素値の順）。画素値とクラスの
 #: 対応は配布元が決めたもの。出典は配布元のSTACの各ラスタの`file:values`
 #: （https://api.impactobservatory.com/stac-aws/collections/io-10m-annual-lulc/items）。
-LULC_CLASS_PIXELS: dict[str, int] = {
-    "water_percent": 1, "trees_percent": 2, "flooded_veg_percent": 4, "crops_percent": 5, "built_percent": 7,
-    "bare_percent": 8, "snow_ice_percent": 9, "rangeland_percent": 11,
-}
+LULC_CLASS_PIXELS: dict[str, int] = dict(sorted(PerLandcoverClass(
+    water=1, trees=2, flooded_veg=4, crops=5, built=7, bare=8, snow_ice=9, rangeland=11,
+).items(), key=lambda item: item[1]))
 #: どのクラスでもなく、割合の分母（有効画素数）から外す画素値（No Data・Clouds）。
 _LULC_INVALID_PIXELS = frozenset({0, 10})
 
