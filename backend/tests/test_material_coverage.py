@@ -36,43 +36,22 @@ from tests.source_ingest import ingest_records, zigzag_way_record
 COMPUTED_AT = datetime(2026, 9, 4, tzinfo=timezone.utc)
 
 
-def _counts(way_total: int = 10, edge_total: int = 4, network_edge_total: int = 4,
-            **missing_overrides: int) -> MaterialCoverageCounts:
+def _counts(way_total: int, **missing_overrides: int) -> MaterialCoverageCounts:
     missing = dict.fromkeys(MATERIAL_COVERAGE_SPECS, 0)
     missing.update(missing_overrides)
-    return MaterialCoverageCounts(way_total=way_total, edge_total=edge_total, network_edge_total=network_edge_total,
-                                  missing_by_material=missing)
+    return MaterialCoverageCounts(way_total=way_total, edge_total=4, network_edge_total=4, missing_by_material=missing)
 
 
 # --- レポート組み立て（純関数） ---
 
 
-def test_build_report_computes_ratio_against_population_total():
-    report = build_material_coverage_report(
-        _counts(way_total=10, edge_total=5, network_edge_total=4, surface=8, gradient_percent=3), COMPUTED_AT)
-    by_id = {e.material_id: e for e in report.materials}
+@pytest.mark.parametrize(("way_total", "missing", "ratio"), [(10, 8, pytest.approx(0.8)), (0, 0, None)])
+def test_the_missing_ratio_is_against_the_population_and_none_without_one(way_total, missing, ratio):
+    report = build_material_coverage_report(_counts(way_total=way_total, surface=missing), COMPUTED_AT)
+    [surface] = [e for e in report.materials if e.material_id == "surface"]
 
-    surface = by_id["surface"]
     assert isinstance(surface, MaterialCoverageCounted)
-    assert surface.population == "way"
-    assert (surface.total, surface.missing) == (10, 8)
-    assert surface.missing_ratio == pytest.approx(0.8)
-
-    gradient = by_id["gradient_percent"]
-    assert isinstance(gradient, MaterialCoverageCounted)
-    assert gradient.population == "edge"
-    assert (gradient.total, gradient.missing) == (4, 3)
-    assert gradient.missing_ratio == pytest.approx(0.75)
-
-
-def test_build_report_returns_none_ratio_when_population_is_empty():
-    report = build_material_coverage_report(_counts(way_total=0, edge_total=0, network_edge_total=0), COMPUTED_AT)
-
-    measured = [entry for entry in report.materials if isinstance(entry, MaterialCoverageCounted)]
-    assert measured, "測る材料が1つも無い"
-    for entry in measured:
-        assert entry.total == 0
-        assert entry.missing_ratio is None
+    assert surface.missing_ratio == ratio
 
 
 # --- 集計（テスト用DB） ---
@@ -97,4 +76,5 @@ async def test_the_report_counts_missing_values_per_population(road_graph_sessio
     by_id = {e.material_id: e for e in report.materials}
 
     assert (report.way_total, report.edge_total) == (3, 3)
-    assert [(by_id[m].total, by_id[m].missing) for m in ("surface", "gradient_percent")] == [(3, 2), (4, 3)]
+    assert [(by_id[m].total, by_id[m].missing, by_id[m].missing_ratio) for m in ("surface", "gradient_percent")] == [
+        (3, 2, pytest.approx(2 / 3)), (4, 3, 0.75)]

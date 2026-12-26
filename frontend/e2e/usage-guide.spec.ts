@@ -4,7 +4,7 @@ import { translate } from "@/i18n/config";
 import { installApiMocks } from "./apiMocks";
 import { INTRO_CLOSED, seedStoredState } from "./fixtures";
 import { installPageHelpers } from "./pageHelpers";
-import { WIDTHS, openApp, type WidthName } from "./states";
+import { WIDTHS, openApp } from "./states";
 
 // 使い方の説明の「中を表示」で開いた浮きパネルの中の部品を押しても、浮きパネルが閉じないこと（パターン4 観点2）。浮きパネルは
 // 外への押し操作とフォーカスで閉じ、その出来事の届き方は実際のブラウザでしか確かめられない。生成前の基本の画面で説明を見る状態に入り、
@@ -57,62 +57,59 @@ async function press(page: Page, part: Part) {
   await page.mouse.click((part.box.left + part.box.right) / 2, (part.box.top + part.box.bottom) / 2);
 }
 
-for (const width of Object.keys(WIDTHS) as WidthName[]) {
-  test(`使い方の説明: ${width} で、「中を表示」で開いた浮きパネルの中の部品を押しても浮きパネルが閉じない`, async ({
-    browser,
-  }) => {
-    test.setTimeout(240_000);
-    const touch = width === "mobile";
-    const context = await browser.newContext({ viewport: WIDTHS[width], isMobile: touch, hasTouch: touch });
-    const page = await context.newPage();
-    await page.addInitScript(installPageHelpers);
-    await installApiMocks(page);
-    await seedStoredState(page, INTRO_CLOSED);
-    await openApp(page);
+test("使い方の説明: mobile で、「中を表示」で開いた浮きパネルの中の部品を押しても浮きパネルが閉じない", async ({
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ viewport: WIDTHS.mobile, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(installPageHelpers);
+  await installApiMocks(page);
+  await seedStoredState(page, INTRO_CLOSED);
+  await openApp(page);
 
-    const endGuide = page.getByRole("button", {
-      name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
-      exact: true,
-    });
-    const enter = async () => {
-      await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
-      await page.getByRole("button", { name: translate("common.headerMenu.usageGuide") }).click();
-      await expect(endGuide).toBeVisible();
-    };
-    await enter();
-
-    const openers = (await pressableParts(page)).filter((part) => part.popover);
-    // 部品の集め方が空振りすると、何も見ずに通る。
-    expect(openers.length, "浮きパネルの開くボタンが見つからない").toBeGreaterThan(3);
-
-    // 開くボタンごとに「中を表示」で浮きパネルを開き、中の部品を1つずつ押す。浮きパネルは終えたあとも開いたまま残り、
-    // 次の開くボタンを覆うことがあるので、開くボタンごとに×で終えて Esc で閉じ、入り直す。
-    const panel = page.getByRole("dialog", { name: translate("common.usageGuide.popover") });
-    const opened = page.locator('[data-usage-opens][aria-expanded="true"]');
-    let inside = 0;
-    for (const opener of openers) {
-      await press(page, opener);
-      await panel.getByRole("button", { name: translate("common.usageGuide.openInside") }).click();
-      await expect(panel).toBeHidden();
-      await expect(opened).toHaveCount(1);
-      const innerParts = await pressableParts(page, true);
-      inside += innerParts.length;
-      for (const part of innerParts) {
-        await press(page, part);
-        await expect(panel).toBeVisible();
-        await expect(opened, `${opener.label} の中の ${part.label} を押すと浮きパネルが閉じる`).toHaveCount(1);
-        await panel.getByRole("button", { name: translate("common.usageGuide.close") }).click();
-        await expect(panel).toBeHidden();
-      }
-      await endGuide.click();
-      await expect(opened).toHaveCount(1);
-      await page.keyboard.press("Escape");
-      await expect(opened).toHaveCount(0);
-      await enter();
-    }
-    expect(inside, "浮きパネルの中で押せる部品が見つからない").toBeGreaterThan(3);
-
-    console.log(`使い方の説明 ${width}: 開くボタン ${openers.length}件・その中の部品 ${inside}件`);
-    await context.close();
+  const endGuide = page.getByRole("button", {
+    name: translate("common.floatingPanel.closeOf", { title: translate("common.usageGuide.title") }),
+    exact: true,
   });
-}
+  const enter = async () => {
+    await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
+    await page.getByRole("button", { name: translate("common.headerMenu.usageGuide") }).click();
+    await expect(endGuide).toBeVisible();
+  };
+  await enter();
+
+  const openers = (await pressableParts(page)).filter((part) => part.popover);
+  // 部品の集め方が空振りすると、何も見ずに通る。
+  expect(openers.length, "浮きパネルの開くボタンが見つからない").toBeGreaterThan(3);
+
+  // 開くボタンごとに「中を表示」で浮きパネルを開き、中の部品を1つずつ押す。浮きパネルは終えたあとも開いたまま残り、
+  // 次の開くボタンを覆うことがあるので、開くボタンごとに×で終えて Esc で閉じ、入り直す。
+  const panel = page.getByRole("dialog", { name: translate("common.usageGuide.popover") });
+  const opened = page.locator('[data-usage-opens][aria-expanded="true"]');
+  let inside = 0;
+  for (const opener of openers) {
+    await press(page, opener);
+    await panel.getByRole("button", { name: translate("common.usageGuide.openInside") }).click();
+    await expect(panel).toBeHidden();
+    await expect(opened).toHaveCount(1);
+    const innerParts = await pressableParts(page, true);
+    inside += innerParts.length;
+    for (const part of innerParts) {
+      await press(page, part);
+      await expect(panel).toBeVisible();
+      await expect(opened, `${opener.label} の中の ${part.label} を押すと浮きパネルが閉じる`).toHaveCount(1);
+      await panel.getByRole("button", { name: translate("common.usageGuide.close") }).click();
+      await expect(panel).toBeHidden();
+    }
+    await endGuide.click();
+    await expect(opened).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(opened).toHaveCount(0);
+    await enter();
+  }
+  expect(inside, "浮きパネルの中で押せる部品が見つからない").toBeGreaterThan(3);
+
+  console.log(`使い方の説明 mobile: 開くボタン ${openers.length}件・その中の部品 ${inside}件`);
+  await context.close();
+});

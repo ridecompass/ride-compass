@@ -12,6 +12,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, get_args
 
+import numpy as np
+
 from app.domain.geo import ground_m_sql
 from app.domain.stop_events import (
     STOP_EVENT_KIND_OF,
@@ -237,6 +239,37 @@ def place_count_sql(inside_ends: str) -> str:
     0本なら場所を通り抜けるので1、1本なら入るか出るかなので`PLACE_SHARE_PER_END`、2本なら場所の中なので0。
     """
     return f"CASE {inside_ends} WHEN 0 THEN 1.0 WHEN 1 THEN {PLACE_SHARE_PER_END} ELSE 0 END"
+
+
+def stop_kind_bit(kind: str) -> int:
+    """数える種別`kind`（`POI_COUNT_KINDS`のキー）の、頂点が中にある場所の種別の組（`domain/road_network.py: RoadNetwork.node_stop_kinds`）の
+    ビット。"""
+    return 1 << list(POI_COUNT_KINDS).index(kind)
+
+
+def stop_kind_bit_sql(kind: str) -> str:
+    """数える種別の列`kind`を、その種別の`stop_kind_bit`へ写すSQL式。"""
+    return f"CASE {kind} {' '.join(f"WHEN '{k}' THEN {stop_kind_bit(k)}" for k in POI_COUNT_KINDS)} END"
+
+
+def places_passed(halves_by_kind: Mapping[str, np.ndarray], start_kinds: int) -> dict[str, np.ndarray]:
+    """経路の順の区間ごとの、数える種別 → 区間が端に持つ場所の半分（`PLACE_SHARE_PER_END`）の数（値の無い区間はNaN）から、
+    種別 → 区間ごとに通る場所の数。値の無い区間は0か所。
+
+    区間の端の場所は前後の区間が半分ずつ持つので、経路の始めからの累計を切り上げて差を取り、先に通る区間の1か所にする。出発点が
+    中にある種別（`start_kinds`。`stop_kind_bit`の組）は、出発点の場所の半分に対になる区間が無いので数えない（残すと、その場所を
+    1か所と数え、後の境目の場所がどれも次の区間へずれる）。その半分は、0でない最初の区間が持つ（両端が場所の中の区間は0を持つ）。
+    そこまでに値の無い区間があれば、半分がどこにあるか分からないので引かない（引くと、次の場所が1つ先の区間へずれうる）。"""
+    counts = {}
+    for kind, halves in halves_by_kind.items():
+        halves = np.array(halves, dtype=np.float64)
+        if start_kinds & stop_kind_bit(kind):
+            first = np.flatnonzero(halves != 0)[:1]
+            if first.size and not np.isnan(halves[first[0]]):
+                halves[first[0]] -= 1.0
+        passed = np.ceil(np.cumsum(np.nan_to_num(halves)) * PLACE_SHARE_PER_END)
+        counts[kind] = np.diff(passed, prepend=0.0).astype(np.int64)
+    return counts
 
 
 def stop_cluster_sql(geom: str, eps_m: str, partition: str) -> str:

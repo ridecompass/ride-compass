@@ -34,6 +34,7 @@ from app.domain.regulation_notes import regulation_note
 from app.domain.regulation_reference import ReferenceHit
 from app.domain.road_network_build import HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations, ReferenceRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
+from app.domain.traffic import stop_kind_bit_sql
 from app.domain.traffic_regulation import (
     REGULATION_KINDS,
     SLOT_FIELDS,
@@ -44,6 +45,7 @@ from app.domain.traffic_regulation import (
 )
 from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, TURN_BEARING_DISTANCE_ID, require_tuning
 from app.infrastructure import derived_data_meta
+from app.infrastructure.ground_m_srs import insert_ground_m_srs
 from app.infrastructure.material_joins import material_from_clause
 from app.infrastructure.orm_base import declared_metadata
 from app.infrastructure.road_tile_sql import REGULATION_REFERENCE_HITS_SQL, ROAD_SURFACE_TILE_MVT_SQL, WAY_NAMES_SQL
@@ -70,7 +72,7 @@ REQUIRED_EXTENSIONS = ("postgis", "postgis_raster", "pg_trgm", "btree_gist")
 
 
 async def create_tables(engine: AsyncEngine) -> None:
-    """ORMが宣言するスキーマを作る（まっさらなDB向け）。
+    """ORMが宣言するスキーマと、地面の m の投影の行を作る（まっさらなDB向け）。
 
     実DBとの差は`backend/scripts/schema_gap.py`が測る。積み上げ式のmigrationは持たない
     ——正本は実DBで、ORMの宣言は「あるべき姿」である。
@@ -89,6 +91,7 @@ async def create_tables(engine: AsyncEngine) -> None:
                 f"スーパーユーザーで先に実行してください: {commands}")
         await conn.run_sync(declared_metadata().create_all)
         await derived_data_meta.insert_first_revision(conn)
+        await insert_ground_m_srs(conn)
 
 
 # --- 区間粒度の材料 -----------------------------------------------------------
@@ -170,10 +173,13 @@ ORDER BY re.osm_way_id, re.segment_index
 #: 道路網全体の配列を作る読み出しが読む較正値。値は作り直しに使った値（`get_recorded_tuning`）で、文へ引数で渡る。
 NETWORK_TUNING = (TURN_BEARING_DISTANCE_ID, MAX_PLAUSIBLE_GRADE_ID)
 
-#: 区間の端点全件（`road_edges`の端点は外部キーで`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）と、集まる道の本数。
-_NETWORK_NODES_SQL = text("""
+#: 区間の端点全件（`road_edges`の端点は外部キーで`road_nodes`に行を持つ）と、入る信号の交差点（入らなければ-1）と、集まる道の本数と、
+#: 中にある停止要因の場所の種別の組（無ければ0）。
+_NETWORK_NODES_SQL = text(f"""
 SELECT rn.osm_node_id, ST_X(rn.geom) AS longitude, ST_Y(rn.geom) AS latitude,
-       coalesce(sp.place_id, -1) AS signal_place, rn.branch_count
+       coalesce(sp.place_id, -1) AS signal_place, rn.branch_count,
+       coalesce((SELECT bit_or({stop_kind_bit_sql("s.count_kind")}) FROM stop_place_nodes s
+                 WHERE s.osm_node_id = rn.osm_node_id), 0) AS stop_kinds
 FROM road_nodes rn
 LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = rn.osm_node_id
 ORDER BY rn.osm_node_id

@@ -26,7 +26,6 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
 }) => {
   await openRideMapApp(page, context, START);
 
-  // 走行モードの入切と休んでいる間は、ボタンの面の色と縁で見分けられる（パターン4 観点3: 地図の操作のボタンの既定の面に負けない）。
   const rideButton = page.getByRole("button", { name: translate("ride.mode.label") });
   await rideButton.click();
   await expect(rideButton).toHaveAttribute("aria-pressed", "true");

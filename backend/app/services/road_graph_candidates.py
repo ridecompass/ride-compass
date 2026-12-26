@@ -260,7 +260,7 @@ def _build_segment_details(
     start_nodes = context.road.nodes[context.turn_structure.edge_from[ridden.path[:1]]]
     place_counts = {label: counts.tolist() for label, counts in context.composer.stop_counts_along(
         np.asarray(ridden.rows, dtype=np.int64),
-        starts_at_signal=bool((context.road.network.node_signal_place[start_nodes] >= 0).any())).items()}
+        start_kinds=int(np.bitwise_or.reduce(context.road.network.node_stop_kinds[start_nodes], initial=0))).items()}
     turned = {turn.index for turn in path_turns if turn.kind != TurnKind.UTURN}
     segments = []
     for index, fact in enumerate(facts):

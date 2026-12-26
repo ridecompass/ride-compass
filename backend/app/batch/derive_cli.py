@@ -72,6 +72,7 @@ from app.batch.common import (
     format_duration,
     run_batch_cli,
 )
+from app.infrastructure.ground_m_srs import check_ground_m_srs
 from app.infrastructure.road_class_repository import read_road_classes
 from app.infrastructure.tuning_overrides import load_tuning_values
 from app.infrastructure import (
@@ -136,7 +137,7 @@ STAGES: tuple[DeriveStage, ...] = (
                 ("node_kinds", "signal_places", "signal_place_nodes"),
                 {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
-                ("topology", "nodes"), ("edge_counts",),
+                ("topology", "nodes"), ("edge_counts", "stop_place_nodes"),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     # 標高の段は、道から区間が橋かトンネルかと階段かだけを読み、標高は置き場の標高タイルと道路中心線（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。
@@ -316,9 +317,10 @@ async def _swap(conn: asyncpg.Connection, tables: list[str]) -> None:
 
 
 async def _read_definitions(database_url: str) -> tuple[dict[str, float], RoadClassDefinitions]:
-    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。"""
+    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。読む前に地面の m の投影の行を照らす。"""
     async with batch_session_factory(database_url) as session_factory:
         async with session_factory() as session:
+            await check_ground_m_srs(session)
             return await load_tuning_values(session), await read_road_classes(session)
 
 

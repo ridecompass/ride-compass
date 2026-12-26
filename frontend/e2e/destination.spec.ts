@@ -220,8 +220,12 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await expect(page).toHaveURL("about:blank");
 });
 
-// 観点1（押せる）: 生成を待つ間に開いた地点の検索（スマホは全面の画面、PC は小窓）があっても、押した「生成」の結果の窓は
-// その前に出て、閉じられる。閉じたあとも、地点の検索は開いたまま残る。
+/** 候補0件の理由。1行に収まらない長さにして、折り返した全体が見えるかを見る（本番の文は使わない）。 */
+const LONG_NO_CANDIDATES_REASON =
+  "出発地の近くに、条件に合う道路がありませんでした。距離を変えるか、除外した道路の種類を減らしてから試してください。";
+
+// 観点1（収まる・押せる）: 生成を待つ間に開いた地点の検索（スマホは全面の画面、PC は小窓）があっても、押した「生成」の結果の窓は
+// その前に、長い理由の文でも画面に収まって出て、閉じられる。閉じたあとも、地点の検索は開いたまま残る。
 for (const [layout, viewport] of [
   ["スマホ", MOBILE_VIEWPORT],
   ["PC", null],
@@ -237,7 +241,11 @@ for (const [layout, viewport] of [
         page.route("**/api/routes/generate/*", async (route) => {
           await jobReleased;
           await route.fulfill({
-            json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [], no_candidates_reason: "候補なし" }),
+            json: doneJobFixture({
+              ...routeGenerateResponseFixture(),
+              routes: [],
+              no_candidates_reason: LONG_NO_CANDIDATES_REASON,
+            }),
           });
         }),
     });
@@ -263,6 +271,22 @@ for (const [layout, viewport] of [
       return hit !== null && el.contains(hit);
     });
     expect(onTop).toBe(true);
+    const reason = await notice.getByText(LONG_NO_CANDIDATES_REASON).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      // 文は行ごとの箱に分かれ、行の間の余白は文に当たらないので、字のある箱（幅0の改行の位置を除く）ごとの中央で重なりを見る。
+      const lines = [...el.getClientRects()].filter((line) => line.width > 0);
+      return {
+        withinWidth: box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
+        withinHeight: box.top >= 0 && box.bottom <= window.innerHeight,
+        onTop:
+          lines.length > 0 &&
+          lines.every((line) => {
+            const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+            return hit !== null && el.contains(hit);
+          }),
+      };
+    });
+    expect(reason).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
     // 窓が開いている間は後ろの当たり判定が切られ（`pointer-events: none`）、重ならない所の小窓は当たり判定では見えないので、
     // 描く順で比べる。body の直下へ出た層どうしは、計算後の`z-index`、同じなら並びの後ろが前に描かれる。
     const drawOrder = (el: Element) => {
