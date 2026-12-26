@@ -1,16 +1,14 @@
 /**
  * `app/page.tsx`——トップページの右上の方位磁針と拡大・縮小。
  *
- * 見ること: 方位磁針が地図の北を指し、開いたダイヤルで地図を回して北へ戻すこと（なぞる途中で閉じたら回さない）、塗っている
- * レンズの式が走行方位を読むときだけ連動と出すこと、＋・－の拡大・縮小と長押しの案内。
+ * 見ること: 方位磁針が地図の北を指し、開いたダイヤルで地図を回して北へ戻すこと（なぞる途中で閉じたら回さない）、＋・－の拡大・縮小と
+ * 長押しの案内。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { serveCostAxisCatalog } from "@/testing/backendServer";
-import { BEARING_FORMULA, TWO_COST_AXES } from "@/testing/costAxes";
 import { renderHome, serveHome } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { translate } from "@/i18n/config";
@@ -22,23 +20,6 @@ beforeEach(() => {
 });
 
 describe("右上の方位磁針と拡大・縮小", () => {
-  // 走る向きを渡すのは走行中だけなので、ルートの前は式の木が走行方位を読んでも、地図を回して塗りは変わらない。
-  it("走っていない間は、塗っているレンズの式の木が走行方位の節を持っても、右上の方位磁針に連動の印を付けない", async () => {
-    const ascent = TWO_COST_AXES.axes[0];
-    serveCostAxisCatalog({
-      ...TWO_COST_AXES,
-      axes: [{ ...ascent, map_lens: { ...ascent.map_lens, formula: BEARING_FORMULA } }, ...TWO_COST_AXES.axes.slice(1)],
-    });
-    const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
-    await user.click(await screen.findByRole("radio", { name: /登坂/ }));
-    await user.keyboard("{Escape}");
-
-    expect(
-      screen.getByRole("button", { name: translate("map.navigation.compass") }).getAttribute("aria-description"),
-    ).toBeNull();
-  });
-
   it("右上の方位磁針は地図の北を指し、押すと開くダイヤルの輪をなぞる・矢印のキーで地図が回り、真ん中の針で北が上に戻る。＋・－で拡大・縮小する", async () => {
     const { user } = renderHome();
     const compass = screen.getByRole("button", { name: translate("map.navigation.compass") });

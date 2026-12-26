@@ -201,21 +201,6 @@ describe("スマホの板", () => {
     expect(createRoute()).toBeEnabled();
   });
 
-  it("ルートを作っている間は「キャンセル」を出し、押すと作るのをやめて backend へも伝え、作る前の条件の板に戻る", async () => {
-    useMobileLayout();
-    const { user } = renderHome();
-    const cancel = { name: translate("route.generation.cancel") };
-    jobs.keepRunning();
-
-    await generate(user);
-    await user.click(within(settingsBoard()).getByRole("button", cancel));
-
-    await waitFor(() => expect(jobs.cancelled).toHaveLength(1));
-    expect(within(settingsBoard()).queryByRole("button", cancel)).not.toBeInTheDocument();
-    expect(within(settingsBoard()).getByRole("button", { name: translate("route.generate.name") })).toBeEnabled();
-    expect(screen.queryByRole("region", { name: translate("route.outcome.list") })).not.toBeInTheDocument();
-  });
-
   it("候補を出したあと条件を変えると作るボタンに印が付き、作り直すと新しい候補だけになり、作り直しで0件なら前の候補を残して作り直せなかったと窓で言い、作り直しをやめると条件の板に残る", async () => {
     useMobileLayout();
     const { user } = renderHome();

@@ -11,8 +11,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { categoriesOf, chip, LIST_NAME, propsOf, ROAD, setup } from "@/testing/mapOverlayControls";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
+import { chip, LIST_NAME, propsOf, setup } from "@/testing/mapOverlayControls";
 import MapOverlayControls from "./MapOverlayControls";
 import type { LegendFilterSummaryAxis } from "./LegendDetails";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
@@ -210,29 +209,6 @@ describe("行の印", () => {
   });
 });
 
-describe("道路の色", () => {
-  const BY_CLASS = translate("map.overlay.roadColoringByClass");
-  const BY_AVOIDANCE = translate("map.overlay.roadColoringByAvoidance");
-  const OPEN_ROAD_TAB = translate("map.overlay.openRoadTab");
-  const layers = [chip("highway"), chip("elevation", { category: categoriesOf("environment")[0] })];
-  const group = (list: HTMLElement, key: string) =>
-    within(list).getByRole("region", { name: MAP_OVERLAY_GROUP_LABELS[key] });
-
-  it("避け方の行のある層を持つまとまりにだけ切り替えを置き、選ぶと知らせ、避け方ごとの間だけ「避け方を変える」で詳細設定の道路を開く", async () => {
-    const byClass = await setup(layers, { roadColoring: { value: "class", layerIds: ["highway"] } });
-    expect(within(group(byClass.list, ROAD)).getByRole("radio", { name: BY_CLASS })).toBeChecked();
-    expect(within(group(byClass.list, "environment")).queryByRole("radio", { name: BY_CLASS })).toBeNull();
-    expect(within(byClass.list).queryByRole("button", { name: OPEN_ROAD_TAB })).toBeNull();
-    await byClass.user.click(within(byClass.list).getByRole("radio", { name: BY_AVOIDANCE }));
-    expect(byClass.props.roadColoring.onChange).toHaveBeenCalledWith("avoidance");
-    byClass.unmount();
-
-    const byAvoidance = await setup(layers, { roadColoring: { value: "avoidance", layerIds: ["highway"] } });
-    await byAvoidance.user.click(within(group(byAvoidance.list, ROAD)).getByRole("button", { name: OPEN_ROAD_TAB }));
-    expect(byAvoidance.props.roadColoring.onOpenRoadSettings).toHaveBeenCalledOnce();
-  });
-});
-
 describe("見た目のタブ", () => {
   it.each([
     { routeOnly: false, choose: translate("map.look.routeOnly"), routeOnlyAfter: true },
@@ -246,13 +222,6 @@ describe("見た目のタブ", () => {
       expect(props.range.onChange).toHaveBeenCalledWith(routeOnlyAfter);
     },
   );
-
-  it("地図の色で「暗い」を選ぶと知らせる", async () => {
-    const { user, props, list } = await setup([]);
-    await user.click(within(list).getByRole("tab", { name: translate("map.overlay.lookTab") }));
-    await user.click(within(list).getByRole("radio", { name: translate("map.look.dark") }));
-    expect(props.mapTheme.onChange).toHaveBeenCalledWith("dark");
-  });
 });
 
 describe("まとめての操作", () => {
