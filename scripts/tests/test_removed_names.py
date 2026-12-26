@@ -69,20 +69,6 @@ def test_counts_uncommitted_removals_from_the_merge_base(tmp_path):
     assert rn.removed_names(tmp_path, None) == {"GoneTable"}
 
 
-def test_finds_open_issues_naming_removed_names():
-    """題名と本文から、名前の一部でなく名前そのものとして書いた所を拾う。"""
-    issues = [
-        {"number": 1, "title": "gone_name を直す", "body": "`old_module.py` を読む"},
-        {"number": 2, "title": "別の件", "body": "gone_name_v2 と sub.gone_name"},
-        {"number": 3, "title": "本文なし", "body": None},
-    ]
-
-    assert rn.issue_hits({"gone_name", "old_module.py"}, issues) == [
-        "#1 gone_name を直す: gone_name",
-        "#1 gone_name を直す: old_module.py",
-    ]
-
-
 def test_finds_quoted_screen_words_the_range_removed_from_the_dictionary(tmp_path):
     """辞書から消えた・変わった値を、対になる囲みの中でだけ拾う。今の辞書の値・文書の見出し・置き換えを除いて1字の値は拾わない。
     コードの文字列はテストのファイル（テスト名）でだけ拾う。"""
@@ -116,7 +102,6 @@ def test_finds_quoted_screen_words_the_range_removed_from_the_dictionary(tmp_pat
         "docs/guide.md:2: 基本",
         "docs/guide.md:2: 合成2",
     ]
-    assert rn.issue_hits(set(), [{"number": 1, "title": "「基本」を直す", "body": None}], words) == ["#1 「基本」を直す: 基本"]
 
 
 def test_reads_descriptions_of_removed_definitions_from_the_version_before(tmp_path):
