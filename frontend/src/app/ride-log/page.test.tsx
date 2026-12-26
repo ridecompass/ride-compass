@@ -98,7 +98,7 @@ describe("走行ログ", () => {
     ]);
 
     await user.click(screen.getByRole("button", { name: translate("ride.log.delete") }));
-    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteCancel") }));
+    await user.click(screen.getByRole("button", { name: translate("common.cancel") }));
     expect(deleted).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: translate("ride.log.delete") }));
     await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
@@ -106,6 +106,32 @@ describe("走行ログ", () => {
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/18 17:05820m15分"]));
     expect(deleted.map(({ path }) => path)).toEqual(["/api/me/rides/ride-morning"]);
     expect(screen.queryByRole("region", { name: translate("map.rideTrack") })).not.toBeInTheDocument();
+  });
+
+  it("確かめて消している間は消す操作をもう一度始められず、消せなければ誤りを出して走りを一覧に残す", async () => {
+    serveRides([MORNING, EVENING]);
+    onBackend("GET", "/api/me/rides/:id", () =>
+      Response.json({ ...MORNING, track: { type: "MultiLineString", coordinates: [] } }),
+    );
+    let fail = () => {};
+    const deleted = onBackend(
+      "DELETE",
+      "/api/me/rides/:id",
+      () => new Promise<Response>((resolve) => (fail = () => resolve(new Response(null, { status: 500 })))),
+    );
+    const user = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /2026\/11\/21/ }));
+    await user.click(await screen.findByRole("button", { name: translate("ride.log.delete") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
+    await waitFor(() => expect(deleted).toHaveLength(1));
+    expect(screen.getByRole("button", { name: translate("ride.log.delete") })).toBeDisabled();
+
+    act(() => fail());
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: translate("ride.log.delete") })).toBeEnabled();
+    expect(deleted).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /2026\/11\/21/ })).toBeInTheDocument();
   });
 
   it("「同意の取り消し」で同意をやめ、走りの一覧は残したまま、記録をやめていることを出す", async () => {

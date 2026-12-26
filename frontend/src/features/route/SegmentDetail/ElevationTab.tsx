@@ -5,14 +5,17 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { lensLevel, levelShade } from "@/features/route/RouteProfile/burdenProfile";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
+import { signMark } from "@/lib/numberFormat";
 import { costAxisColor } from "@/lib/routePenalty";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import { vocabulary } from "@/types/generated/vocabulary";
 import type { SectionFacts } from "@/types/route";
 
-/** 勾配（%）。向きが決まっていれば符号つきで、決まっていなければ大きさだけ。 */
-const formatGrade = (grade: number, signed: boolean) =>
-  signed ? `${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%` : `${Math.abs(grade).toFixed(1)}%`;
+/** 勾配（%）。向きが決まっていれば符号つきで、決まっていなければ大きさだけ。符号は丸めた値で決め、「−0.0%」を出さない。 */
+function formatGrade(grade: number, signed: boolean): string {
+  const shown = Math.abs(grade).toFixed(1);
+  return `${signed ? signMark(Number(shown) === 0 ? 0 : grade) : ""}${shown}%`;
+}
 
 /** 絵で塗る坂の段の下限（勾配の絶対値、%）。急な段ほど濃く塗る。 */
 export const SLOPE_STEPS = mapDisplay.slope.gradeStepsPercent;

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import { Callout } from "@/components/ui/Callout/Callout";
+import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { List } from "@/components/ui/List/List";
 import { Button, buttonVariants, MapCtrlLabel } from "@/components/ui/Button/Button";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
@@ -206,21 +207,28 @@ function RideOpened({
       ) : (
         trackMap(ride.data.track.coordinates)
       )}
-      {confirming ? (
-        <div className="flex items-center justify-end gap-2">
-          <span className={textVariants({ variant: "body" })}>{t("deleteWarning")}</span>
-          <Button usage={null} variant="ghost" onClick={() => setConfirming(false)}>
-            {t("deleteCancel")}
-          </Button>
-          <Button usage={null} variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            {t("deleteConfirm")}
-          </Button>
-        </div>
-      ) : (
-        <Button usage={null} variant="ghost" className="self-end" onClick={() => setConfirming(true)}>
-          {t("delete")}
-        </Button>
-      )}
+      <Button
+        usage={null}
+        variant="ghost"
+        className="self-end"
+        aria-haspopup="dialog"
+        disabled={remove.isPending}
+        onClick={() => setConfirming(true)}
+      >
+        {t("delete")}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        title={t("deleteTitle")}
+        confirmLabel={t("deleteConfirm")}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          remove.mutate();
+        }}
+      >
+        {t("deleteWarning")}
+      </ConfirmDialog>
       {remove.error && <ErrorText error={remove.error} />}
     </div>
   );
