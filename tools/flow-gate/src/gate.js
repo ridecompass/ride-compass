@@ -63,9 +63,9 @@ export async function preview(gh, config, number, change) {
   return { facts: f, decision: d };
 }
 // 1つのタスクを決め直して、今と違う所だけを書く。runs は出来事1件につき1回読んだ担当の実行の一覧（src/facts.js: recentRuns）。
-// moved は、ユーザーがステータスの欄を変えた出来事で決め直すとき（戻したら知らせる）。
-export async function settle(gh, config, number, runs, moved = false) {
-  const { f, d } = await judge(gh, config, number, runs, (x) => ({ ...x, moved }));
+// moved は、ユーザーがステータスの欄を変えた出来事で決め直すとき（戻したら知らせる）。recheck は、定時の決め直し（src/flow.js: handle）のとき。
+export async function settle(gh, config, number, runs, { moved = false, recheck = false } = {}) {
+  const { f, d } = await judge(gh, config, number, runs, (x) => ({ ...x, moved, recheck }));
   const ops = writesOf(f, d, config);
   if (ops.length) await gh.gql(...batch(ops));
   // 取り消しは、もう終わった・取り消し中の実行なら済んでいる（GitHub は 409 を返す）。
@@ -97,7 +97,7 @@ const FAILED = ["failure", "timed_out", "startup_failure"];
 async function masterFailure(gh, config, w) {
   if (!FAILED.includes(w.conclusion) || w.event !== "push") return null;
   if ((await gh.rest("GET", `/repos/${config.code}/commits/${config.base}`)).sha !== w.head_sha) return null;
-  const { title, type } = config.masterFailure;
+  const { title } = config.masterFailure;
   const { owner: o, name: n } = config.repos.tasks;
   const r = await gh.gql(`query($o:String!,$n:String!,$q:String!){repository(owner:$o,name:$n){id issueTypes(first:50){nodes{id name}}}
     search(query:$q,type:ISSUE,first:10){nodes{...on Issue{number title}}}}`, { o, n, q: `repo:${config.tasks} is:issue is:open in:title "${title}"` });
@@ -112,7 +112,7 @@ async function masterFailure(gh, config, w) {
     "- master の検査が通るまで、マージしたタスクは本番に出たと読まれず、検査で待つ（tools/flow-gate/src/decide.js）。\n\n</details>\n\n" +
     "<details><summary>完了の条件</summary>\n\n- [ ] 落ちた原因が無くなり、落ちたジョブが、直しか打ち直しを含む master の実行で通っている（そのあとにマージされた版の検査は待たない）\n\n</details>\n";
   const made = await gh.gql("mutation($in:CreateIssueInput!){createIssue(input:$in){issue{number}}}", { in: { repositoryId: r.repository.id, title, body,
-    issueTypeId: byName(r.repository.issueTypes)[type], issueFields: fieldValues(config, [["size", "S"], ["priority", "高"]]) } });
+    issueTypeId: byName(r.repository.issueTypes)[config.bugType], issueFields: fieldValues(config, [["size", "S"], ["priority", "高"]]) } });
   return made.createIssue.issue.number;
 }
 

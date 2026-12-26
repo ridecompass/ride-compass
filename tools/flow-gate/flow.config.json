@@ -10,6 +10,7 @@
   "ids": { "hidakagit": "MDQ6VXNlcjY3MzE4OTE=", "hidakagit-bot": "U_kgDOE_ZrBg" },
   "urls": { "gate": "https://ridecompass-gate.h7g4bin.workers.dev", "form": "https://ride-compass-answer.h7g4bin.workers.dev" },
   "dialogType": "対話作業",
+  "bugType": "不具合",
   "fields": {
     "status": {"name": "ステータス"},
     "run": {"name": "実行の status"},
@@ -25,7 +26,7 @@
   "workflow": "claude-task.yml",
   "runGroup": "claude-task-",
   "checks": { "workflow": "ci.yml" },
-  "masterFailure": { "title": "master の検査が落ちている", "type": "不具合" },
+  "masterFailure": { "title": "master の検査が落ちている" },
   "slots": { "実装": 6, "検証": 4 },
   "quotaStep": "利用の上限で止まった",
   "pauseMinutes": 60,
