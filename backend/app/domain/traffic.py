@@ -19,6 +19,8 @@ from app.domain.stop_events import (
     STOP_EVENT_KIND_OF,
     STOP_EVENT_KINDS,
     EventGroup,
+    EventName,
+    StopCountKind,
     event_seconds_parameter_id,
     event_share_parameter_id,
 )
@@ -148,10 +150,10 @@ STOP_POI_KINDS: frozenset[str] = frozenset(get_args(_StopPoiKind))
 #   まとめる（自転車にとってはどちらも同じ「線路を渡る点」）
 # - 車止め（`barrier`）と減速構造（`traffic_calming`）は`barrier`へまとめる（どちらも
 #   「構造物のせいで止まる・大きく減速する」点で、重みを分ける根拠がまだ無い）
-POI_COUNT_KINDS: dict[str, str] = {kind.name: kind.label for kind in STOP_EVENT_KINDS if kind.group == "stop"}
+POI_COUNT_KINDS: dict[EventName, str] = {kind.name: kind.label for kind in STOP_EVENT_KINDS if kind.group == "stop"}
 
 
-def _count_kind(kind: _StopPoiKind) -> str:
+def _count_kind(kind: _StopPoiKind) -> StopCountKind:
     # 種別を足して畳み先を書き漏らすと、mypy が戻り値の無い道として落とす。
     match kind:
         case "traffic_signals":
@@ -169,7 +171,7 @@ def _count_kind(kind: _StopPoiKind) -> str:
 #: 取込時の種別 → 数える種別（`POI_COUNT_KINDS`のキー）。畳み方は上の説明のとおり。
 #: 数える側・地図へ出す側とも、この表と信号の読み替えは`count_kind_sql`・`stop_kind_sql`
 #: からだけ読む。
-COUNT_KIND_OF: dict[_StopPoiKind, str] = {kind: _count_kind(kind) for kind in get_args(_StopPoiKind)}
+COUNT_KIND_OF: dict[_StopPoiKind, StopCountKind] = {kind: _count_kind(kind) for kind in get_args(_StopPoiKind)}
 
 def stop_parameter_subjects() -> dict[str, tuple[str, ...]]:
     """停止要因の較正値（割合・待ち）のid → 数える種別の名前。管理画面が較正値の名前へ添える。"""
@@ -200,7 +202,7 @@ class StopEvent:
 NO_EVENT = StopEvent(share=0.0, wait_seconds=0.0, kickoffs=0.0)
 
 
-def stop_event(group: EventGroup, name: str, tuning: Tuning) -> StopEvent:
+def stop_event(group: EventGroup, name: EventName, tuning: Tuning) -> StopEvent:
     """止まる出来事（種類は`domain/stop_events.py: STOP_EVENT_KINDS`）を、較正値`tuning`から組む（走ってみて決める値のため、
     管理画面から変えられる）。減速だけの出来事は巡航速度の`stop.slowed_speed_ratio`倍から戻すので、漕ぎ出しは止まってからの
     （1 − 割合²）倍。"""
@@ -240,7 +242,7 @@ def place_count_sql(inside_ends: str) -> str:
     return f"CASE {inside_ends} WHEN 0 THEN 1.0 WHEN 1 THEN {PLACE_SHARE_PER_END} ELSE 0 END"
 
 
-def stop_kind_bit(kind: str) -> int:
+def stop_kind_bit(kind: EventName) -> int:
     """数える種別`kind`（`POI_COUNT_KINDS`のキー）の、頂点が中にある場所の種別の組（`domain/road_network.py: RoadNetwork.node_stop_kinds`）の
     ビット。"""
     return 1 << list(POI_COUNT_KINDS).index(kind)
@@ -251,7 +253,7 @@ def stop_kind_bit_sql(kind: str) -> str:
     return f"CASE {kind} {' '.join(f"WHEN '{k}' THEN {stop_kind_bit(k)}" for k in POI_COUNT_KINDS)} END"
 
 
-def places_passed(halves_by_kind: Mapping[str, np.ndarray], start_kinds: int) -> dict[str, np.ndarray]:
+def places_passed(halves_by_kind: Mapping[EventName, np.ndarray], start_kinds: int) -> dict[EventName, np.ndarray]:
     """経路の順の区間ごとの、数える種別 → 区間が端に持つ場所の半分（`PLACE_SHARE_PER_END`）の数（値の無い区間はNaN）から、
     種別 → 区間ごとに通る場所の数。値の無い区間は0か所。
 
@@ -362,8 +364,8 @@ def normalized_text_sql(value: str) -> str:
 def route_network_way_sql(tags: str) -> str:
     """OSMのタグのjsonbの式`tags`の道を道路網に入れるかのSQL式（`is_route_network_way`と同じ判断）。`tags`は`highway`を
     持つ道の行のタグに限る（`infrastructure/source_models.py: source_features_way_has_kind`が保証する）——持たない行ではNULLになる。"""
-    return (f"({tags}->>'highway') NOT IN ({', '.join(map(_quote, sorted(NOT_ROAD_HIGHWAYS)))})"
-            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{_quote(key)}, {_quote("no")})')} = 'no'" for key in NOT_ROAD_TAGS))
+    return (f"({tags}->>'highway') NOT IN ({', '.join(map(sql_literal, sorted(NOT_ROAD_HIGHWAYS)))})"
+            + "".join(f" AND {normalized_text_sql(f'COALESCE({tags}->>{sql_literal(key)}, {sql_literal("no")})')} = 'no'" for key in NOT_ROAD_TAGS))
 
 
 # OSMのoneway値のうち「逆方向への通行不可」を意味するもの。
@@ -470,22 +472,23 @@ DIRECTIONS: frozenset[str] = frozenset(
     direction for _key, _value, direction, _priority in DIRECTION_RULES) | {DIRECTION_BOTH}
 
 
-def _quote(value: str) -> str:
+def sql_literal(value: str) -> str:
+    """文字列をSQLの文字列リテラルにする（引用符はエスケープする）。"""
     return "'" + value.replace("'", "''") + "'"
 
 
 def one_way_sql(direction: str) -> str:
     """通行方向の式`direction`の道が、片方向にだけ通れるかのSQL式。"""
-    return f"{direction} <> {_quote(DIRECTION_BOTH)}"
+    return f"{direction} <> {sql_literal(DIRECTION_BOTH)}"
 
 
 def physical_direction_sql(tagged: str, highway: str, junction: str, divided: str) -> str:
     """物理の造りで決まる通行方向のSQL式。片向きにしか走れない造りの道（上下線の片側`divided`・`*_link`・環状交差点）は
     タグの通行方向`tagged`（`DIRECTION_RULES`）、ほかは両方向。`junction`はタグ`junction`の値。標識の一方通行は法規で、ここでは読まない。"""
-    junctions = ", ".join(map(_quote, sorted(_ONEWAY_JUNCTION_VALUES)))
+    junctions = ", ".join(map(sql_literal, sorted(_ONEWAY_JUNCTION_VALUES)))
     return (f"(CASE WHEN {divided} OR {highway} LIKE '%\\_link'"
             f" OR {normalized_text_sql(f"coalesce({junction}, '')")} IN ({junctions}) THEN {tagged}"
-            f" ELSE {_quote(DIRECTION_BOTH)} END)")
+            f" ELSE {sql_literal(DIRECTION_BOTH)} END)")
 
 
 _TRAVEL_ALLOWED: dict[str, tuple[bool, bool]] = {
@@ -510,15 +513,15 @@ def stop_kind_sql(alias: str, signal_place: str) -> str:
     地図へ出す種別も数える種別もこの式から導く——別々に書くと、見えている点の数と
     評価の停止回数が合わなくなる。
     """
-    read = ", ".join(_quote(kind) for kind in _SIGNAL_READ_KINDS)
+    read = ", ".join(sql_literal(kind) for kind in _SIGNAL_READ_KINDS)
     return (f"(CASE WHEN {signal_place} IS NOT NULL AND {alias}.kind IN ({read})"
-            f" THEN {_quote(SIGNAL_KIND)} ELSE {alias}.kind END)")
+            f" THEN {sql_literal(SIGNAL_KIND)} ELSE {alias}.kind END)")
 
 
 def kind_map_sql[K: str](kind_sql: str, mapping: Mapping[K, str], *, otherwise: str = "NULL") -> str:
     """種別の式`kind_sql`を表`mapping`で読み替えるSQL式。表に無い種別は`otherwise`。"""
     whens = " ".join(
-        f"WHEN {_quote(kind)} THEN {_quote(mapped)}" for kind, mapped in sorted(mapping.items()))
+        f"WHEN {sql_literal(kind)} THEN {sql_literal(mapped)}" for kind, mapped in sorted(mapping.items()))
     return f"(CASE {kind_sql} {whens} ELSE {otherwise} END)"
 
 
@@ -536,7 +539,7 @@ def count_kind_sql(alias: str, signal_place: str) -> str:
 
 def _values_clause(rules: tuple[tuple[str, str, str, int], ...]) -> str:
     return ", ".join(
-        f"({_quote(key)}, {_quote(value)}, {_quote(result)}, {priority})"
+        f"({sql_literal(key)}, {sql_literal(value)}, {sql_literal(result)}, {priority})"
         for key, value, result, priority in rules)
 
 
@@ -562,8 +565,8 @@ def vending_kind_sql(tags: str) -> str:
 
     `vending`が無い・空なら`vending_unknown`。
     """
-    vending = ", ".join(_quote(v) for v in sorted(_SUPPLY_VENDING_VALUES))
-    return f"""(CASE WHEN {normalized_text_sql(f'{tags}->>{_quote(_VENDING_MACHINE[0])}')} = {_quote(_VENDING_MACHINE[1])} THEN (
+    vending = ", ".join(sql_literal(v) for v in sorted(_SUPPLY_VENDING_VALUES))
+    return f"""(CASE WHEN {normalized_text_sql(f'{tags}->>{sql_literal(_VENDING_MACHINE[0])}')} = {sql_literal(_VENDING_MACHINE[1])} THEN (
         SELECT CASE WHEN coalesce(array_length(q.vals, 1), 0) = 0 THEN 'vending_unknown'
                     WHEN q.vals && ARRAY[{vending}] THEN 'vending_drinks' END
         FROM (SELECT array_remove(array_agg(nullif({normalized_text_sql('t')}, '')), NULL) AS vals
@@ -572,4 +575,4 @@ def vending_kind_sql(tags: str) -> str:
 
 def direction_or_default_sql(direction: str) -> str:
     """規則で決めた通行方向の式`direction`（どれにも当たらなければ NULL）を、当たらない道を両方向にして返すSQL式。"""
-    return f"coalesce({direction}, {_quote(DIRECTION_BOTH)})"
+    return f"coalesce({direction}, {sql_literal(DIRECTION_BOTH)})"

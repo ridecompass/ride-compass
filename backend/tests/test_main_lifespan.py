@@ -13,74 +13,40 @@ DBを触る呼び出しはすべてスタブへ差し替え、実接続を残さ
 import gc
 import inspect
 import logging
-import threading
-from datetime import datetime
+import time
+from unittest.mock import create_autospec
 
 import pytest
-from apscheduler.events import EVENT_JOB_ERROR
+from apscheduler.events import EVENT_JOB_SUBMITTED
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 from fastapi.testclient import TestClient
 
 from app import main as main_module
 from app.main import app
-from tests.bound_fake import bound
+from app.services.definitions_loading import refresh_definitions
+
+_STARTUP_JOBS = {
+    name: obj
+    for name, obj in vars(main_module).items()
+    if name.endswith("_job") and inspect.iscoroutinefunction(obj)
+}
+"""`lifespan`がスケジューラへ載せるジョブ。**名前を並べない。** 並べると、ジョブを1本足したときに無害化から漏れて本物が走る。"""
 
 
 async def _noop(*args, **kwargs) -> None:
     return None
 
 
-def _startup_job_attribute_names() -> list[str]:
-    """`lifespan`がスケジューラへ載せるジョブの属性名。
-
-    **名前を並べない。** 並べると、ジョブを1本足したときに無害化から漏れて本物が走る。
-    """
-    return [
-        name
-        for name, obj in vars(main_module).items()
-        if name.endswith("_job") and inspect.iscoroutinefunction(obj)
-    ]
-
-
 @pytest.fixture(autouse=True)
 def _harmless_startup(monkeypatch):
     """**起動時ジョブはすべて無害化する**: いずれも起動直後に即時実行される登録のため、
     TestClientのcontext manager内でイベントループが回っている間に実際に発火しうる。
-    本物は外部への実HTTP問い合わせや**実ディスクの削除**を行う。対象は`main.py`の
-    宣言から導く。
+    本物は外部への実HTTP問い合わせや**実ディスクの削除**を行う。
     """
-    monkeypatch.setattr(main_module, "refresh_definitions", bound(main_module.refresh_definitions, _noop))
-    for name in _startup_job_attribute_names():
-        monkeypatch.setattr(main_module, name, bound(getattr(main_module, name), _noop))
-
-
-class _RecordingScheduler(AsyncIOScheduler):
-    """`lifespan`が作るスケジューラ。`add_job`へ渡された引数を残す。
-
-    起動後に`scheduler.get_job()`で読み戻す方式だと、next_run_time=nowのジョブが
-    TestClient退出前に実際に発火し、次のinterval分先へ進んだ状態を読むことがある。
-    """
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.add_job_calls: list[dict[str, object]] = []
-
-    def add_job(self, func, trigger=None, **kwargs):
-        self.add_job_calls.append({"trigger": trigger, **kwargs})
-        return super().add_job(func, trigger=trigger, **kwargs)
-
-
-@pytest.fixture
-def lifespan_schedulers(monkeypatch) -> list[_RecordingScheduler]:
-    """`lifespan`が作ったスケジューラ。スケジューラはアプリの寿命の中で作られるので、作る所で受け取る。"""
-    created: list[_RecordingScheduler] = []
-
-    def _create() -> _RecordingScheduler:
-        created.append(_RecordingScheduler())
-        return created[-1]
-
-    monkeypatch.setattr(main_module, "AsyncIOScheduler", _create)
-    return created
+    monkeypatch.setattr(main_module, "refresh_definitions", create_autospec(refresh_definitions, side_effect=_noop))
+    for name, job in _STARTUP_JOBS.items():
+        monkeypatch.setattr(main_module, name, create_autospec(job, side_effect=_noop))
 
 
 def test_lifespan_fails_fast_when_the_definitions_cannot_be_loaded(monkeypatch):
@@ -105,7 +71,7 @@ def test_objects_loaded_at_startup_are_left_out_of_gc_collections(monkeypatch):
     async def _load(*args, **kwargs) -> None:
         loaded.append({"axis": []})
 
-    monkeypatch.setattr(main_module, "refresh_definitions", bound(main_module.refresh_definitions, _load))
+    monkeypatch.setattr(main_module, "refresh_definitions", create_autospec(refresh_definitions, side_effect=_load))
 
     with TestClient(app):
         [definitions] = loaded
@@ -113,45 +79,53 @@ def test_objects_loaded_at_startup_are_left_out_of_gc_collections(monkeypatch):
     assert any(obj is definitions for obj in gc.get_objects())
 
 
-def test_every_interval_job_also_runs_immediately_at_startup(lifespan_schedulers):
+def test_every_interval_job_also_runs_immediately_at_startup(monkeypatch):
     """起動直後に1回も走らないintervalジョブを作らない。
 
-    走らないと、次の定期実行までキャッシュが空のままになり、その間のリクエストは
-    502を返し続ける。**ジョブを名指ししない**——登録された側から導くので、ジョブを
-    1本足したときにも効く。
+    走らないと、次の定期実行までキャッシュが空のままになり、その間のリクエストは502を返し続ける。
+    **ジョブを名指ししない**——登録された側から導くので、ジョブを1本足したときにも効く。
     """
-    before = datetime.now()
+    submitted: set[str] = set()
+    schedulers: list[AsyncIOScheduler] = []
+
+    def _scheduler() -> AsyncIOScheduler:
+        scheduler = AsyncIOScheduler()
+        scheduler.add_listener(lambda event: submitted.add(event.job_id), EVENT_JOB_SUBMITTED)
+        schedulers.append(scheduler)
+        return scheduler
+
+    monkeypatch.setattr(main_module, "AsyncIOScheduler", _scheduler)
 
     with TestClient(app):
-        pass
+        [scheduler] = schedulers
+        interval_jobs = {job.id for job in scheduler.get_jobs() if isinstance(job.trigger, IntervalTrigger)}
+        assert interval_jobs, "intervalジョブが1本も登録されていない"
+        deadline = time.monotonic() + 5
+        while not interval_jobs <= submitted and time.monotonic() < deadline:
+            time.sleep(0.05)
 
-    [scheduler] = lifespan_schedulers
-    interval_jobs = [call for call in scheduler.add_job_calls if call["trigger"] == "interval"]
-    assert interval_jobs, "intervalジョブが1本も登録されていない"
-    for call in interval_jobs:
-        started_at = call.get("next_run_time")
-        assert started_at is not None, f"{call['id']}にnext_run_timeが無い"
-        assert abs((started_at - before).total_seconds()) < 5, call["id"]
+    assert interval_jobs <= submitted, f"起動直後に走らなかった: {sorted(interval_jobs - submitted)}"
 
 
-def test_a_failing_scheduled_job_is_logged_under_the_project_prefix(caplog, lifespan_schedulers):
+def test_a_failing_scheduled_job_is_logged_under_the_project_prefix(caplog, monkeypatch):
     """起動後のスケジューラで失敗した定期ジョブは、`ridecompass.`のロガーにWARNINGで残る。
 
     接頭辞の外にしか残らないと、接頭辞単位でレベルを絞ったときに失敗が見えなくなる。
     """
-    ran = threading.Event()
+    name, job = next(iter(_STARTUP_JOBS.items()))
 
     async def _boom() -> None:
         raise RuntimeError("boom")
 
-    with caplog.at_level(logging.WARNING, logger="ridecompass.scheduler"):
-        with TestClient(app):
-            [scheduler] = lifespan_schedulers
-            scheduler.add_listener(lambda event: ran.set(), EVENT_JOB_ERROR)
-            scheduler.add_job(_boom, trigger="date", run_date=datetime.now(), id="boom")
-            assert ran.wait(5), "失敗させたジョブが走らなかった"
+    monkeypatch.setattr(main_module, name, create_autospec(job, side_effect=_boom))
 
-    failures = [r for r in caplog.records if r.name == "ridecompass.scheduler"]
-    assert [r.levelno for r in failures] == [logging.WARNING]
-    assert "boom" in failures[0].getMessage()
+    def failures() -> list[logging.LogRecord]:
+        return [r for r in caplog.records if r.name == "ridecompass.scheduler"]
 
+    with caplog.at_level(logging.WARNING, logger="ridecompass.scheduler"), TestClient(app):
+        deadline = time.monotonic() + 5
+        while not failures() and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    assert [r.levelno for r in failures()] == [logging.WARNING]
+    assert "boom" in failures()[0].getMessage()

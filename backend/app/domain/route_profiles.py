@@ -14,6 +14,7 @@ from pydantic import Field, model_validator
 
 from app.domain.cost_axes import CostAxisDefinitions, cost_axis_ids
 from app.domain.cost_preference import CostPreference
+from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.road_avoidance import AvoidanceLevel, avoidance_rows
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.strict_model import StrictModel
@@ -118,18 +119,7 @@ def without_missing_rows(profiles: RouteProfiles, road_classes: RoadClassDefinit
     return RouteProfiles(profiles=kept), removed
 
 
-#: プロセス内のひな形の全体。起動で読み込む（`services/route_profile_service.py: refresh_route_profiles`）までは None。
-_current: RouteProfiles | None = None
-
-
-def current_route_profiles() -> RouteProfiles:
-    """プロセス内のひな形の全体。読み込む前に読むのは起動の順の誤りなので、止める。"""
-    if _current is None:
-        raise RuntimeError("ひな形を読み込む前に読んだ（services/definitions_loading.py: refresh_definitions を先に通す）")
-    return _current
-
-
-def replace_route_profiles(profiles: RouteProfiles) -> None:
-    """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
-    global _current
-    _current = profiles
+#: プロセス内のひな形の全体。起動で読み込む（`services/route_profile_service.py: refresh_route_profiles`）。
+_loaded = LoadedAtStartup[RouteProfiles]("ひな形")
+current_route_profiles = _loaded.current
+replace_route_profiles = _loaded.replace

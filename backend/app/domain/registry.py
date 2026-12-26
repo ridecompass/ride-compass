@@ -16,7 +16,10 @@ _PrimaryAttributeGeometry = Literal["line", "point", "area"]
 
 #: DBから焼いて配るタイルの系統。配信のパス・世代の表（`infrastructure/region_tile_cache.py: MVT_TILE_GENERATIONS`）・
 #: ディスクの鍵・点のレイヤーの名前（`infrastructure/point_tile_layers.py`）が、この名前でつながる。
-TileKind = Literal["road_surface", "regulation_reference", "footpath", "poi", "accident", "stop_place"]
+#: 道の線のタイル（`domain/map_display.py: RoadTileSource`）と点のタイル（`infrastructure/point_tile_layers.py`）に分かれる。
+RoadTileKind = Literal["road_surface", "regulation_reference", "footpath"]
+PointTileKind = Literal["poi", "accident", "stop_place"]
+TileKind = RoadTileKind | PointTileKind
 
 #: 地図の線の層の色の作り方。
 DisplayPalette = Literal["ordered", "nominal"]

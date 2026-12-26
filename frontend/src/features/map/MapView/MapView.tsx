@@ -242,7 +242,7 @@ export default function MapView({
     spliceEndsOnPin,
     inspectedShape,
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
-    selectedSection: selectedSectionPath,
+    selectedSection,
     routePath: side?.path ?? null,
     bands: routeMarksShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,

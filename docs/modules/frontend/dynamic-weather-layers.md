@@ -304,8 +304,8 @@ MSMの格子点の段（`origin`が`grid`）は、`useWeatherGrid`の応答の`t
 ## 新しい動的要素を追加する1本道
 
 1. backend: `domain/weather_elements.py: WEATHER_ELEMENTS`へ宣言を1件足す（チップid・名前付き
-   ソース・描き方の種類・気象庁の配信要素id・選んだ時刻に描くコマの規則、配信元が段の色を焼き込むなら
-   塗る段`level_scale`、MSMの格子点から描くなら読む値`grid_value`）。配信元から取るなら`domain/jma_tile_specs.py: JMA_ELEMENTS`へ配信要素の宣言を1件足す
+   ソース・描き方の種類・出所（気象庁の配信要素idの並びか、MSMの格子点から描くなら読む値）・選んだ時刻に描くコマの規則、
+   配信元が段の色を焼き込むなら塗る段`level_scale`）。配信元から取るなら`domain/jma_tile_specs.py: JMA_ELEMENTS`へ配信要素の宣言を1件足す
    （パスの系統・時刻一覧のファイルと読み方、タイルで描くならズームとベクタのレイヤー名、公式の画面の設定が
    `dataDelay`を持つなら配信の遅れ。宣言が無いと生成が落ちる）。
    新しいチップidを名乗ればチップも増える（`WEATHER_LAYER_GROUPS`はこの宣言から導かれ、

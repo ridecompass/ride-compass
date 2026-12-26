@@ -14,7 +14,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal, cast, get_args
 
 import numpy as np
 from pydantic import Field, field_validator, model_validator
@@ -24,6 +24,7 @@ from app.domain.axis_templates import evaluate_breakpoint_linear
 from app.domain.cycling_speed import SegmentRide
 from app.domain.display_palette import ROUTE_BURDEN_COLORS, cost_series_colors
 from app.domain.lens_total import TOTAL_LENS_ID
+from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import CLASS_MATERIAL_PREFIX, RoadClassDefinitions
 from app.domain.strict_model import StrictModel
@@ -31,14 +32,6 @@ from app.domain.way_value_formula import RIDE_CONDITION_ORDER, WayValueCondition
 
 #: 体力の費目（走行の模型の抵抗。`domain/cycling_speed.py: SegmentRide`の`*_extra_j`と1対1）。
 EffortItem = Literal["gravity", "air", "inertia", "rolling"]
-
-#: 体力の軸のid → その軸が持つ体力の費目。軸と費目は1対1で、ここが唯一の対応表。
-EFFORT_AXES: dict[str, EffortItem] = {
-    "ascent": "gravity",
-    "headwind": "air",
-    "stopping": "inertia",
-    "friction": "rolling",
-}
 
 @dataclass(frozen=True)
 class EffortNumberFact:
@@ -52,6 +45,8 @@ class EffortNumberFact:
 class EffortItemRule:
     """体力の費目1つの決まり。"""
 
+    #: その費目を持つ体力の軸のid。軸と費目は1対1。
+    axis_id: str
     #: 走りの内訳の、その費目の欄。
     ride_j: Callable[[SegmentRide], np.ndarray]
     #: 地図のレンズの値が変わる走る条件（`domain/cycling_speed.py: SegmentSpeedModel.ride`が読む入力のうち、地図が読むもの）。時刻を
@@ -70,18 +65,27 @@ class EffortItemRule:
 #: （`domain/traffic.py: StopEvent.kickoffs`）。向かい風は予報の風を乗り手の高さへ直して区間で平均した、格子点に無い値なので、事実に出さない
 #: （`docs/architecture/data-sources.md`「今の扱い」。地図のレンズの物差しの m/s は、1kmの道の仮の値で予報の値ではない）。
 _TIMELESS = tuple(name for name in RIDE_CONDITION_ORDER if name != "at")
-EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {
-    "gravity": EffortItemRule(
-        ride_j=lambda ride: ride.gravity_extra_j, conditions=_TIMELESS,
-        number=EffortNumberFact(lens_road="grade_percent")),
-    "air": EffortItemRule(
-        ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
-        number=EffortNumberFact(lens_road="headwind_ms")),
-    "inertia": EffortItemRule(
-        ride_j=lambda ride: ride.inertia_extra_j, conditions=("speed_kmh",), kickoff=True,
-        number=EffortNumberFact(lens_road="kickoffs")),
-    "rolling": EffortItemRule(ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None),
-}
+
+
+def _effort_item_rule(item: EffortItem) -> EffortItemRule:
+    # 費目を足して決まりを書き漏らすと、mypy が戻り値の無い道として落とす。
+    match item:
+        case "gravity":
+            return EffortItemRule("ascent", ride_j=lambda ride: ride.gravity_extra_j, conditions=_TIMELESS,
+                                  number=EffortNumberFact(lens_road="grade_percent"))
+        case "air":
+            return EffortItemRule("headwind", ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
+                                  number=EffortNumberFact(lens_road="headwind_ms"))
+        case "inertia":
+            return EffortItemRule("stopping", ride_j=lambda ride: ride.inertia_extra_j, conditions=("speed_kmh",),
+                                  kickoff=True, number=EffortNumberFact(lens_road="kickoffs"))
+        case "rolling":
+            return EffortItemRule("friction", ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None)
+
+
+EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {item: _effort_item_rule(item) for item in get_args(EffortItem)}
+#: 体力の軸のid → その軸が持つ体力の費目（並びは`EffortItem`の順）。
+EFFORT_AXES: dict[str, EffortItem] = {rule.axis_id: item for item, rule in EFFORT_ITEM_RULES.items()}
 
 _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 
@@ -240,21 +244,10 @@ def surplus_class_weights(definitions: CostAxisDefinitions, road_classes: RoadCl
 
 
 #: プロセス内の費用の軸の定義。起動で読み込む（`services/cost_axis_service.py: refresh_cost_axes`。表に行が無ければ起動を
-#: 止める）までは None。
-_current: CostAxisDefinitions | None = None
-
-
-def current_cost_axes() -> CostAxisDefinitions:
-    """プロセス内の費用の軸の定義。読み込む前に読むのは起動の順の誤りなので、止める。"""
-    if _current is None:
-        raise RuntimeError("費用の軸の定義を読み込む前に読んだ（services/definitions_loading.py: refresh_definitions を先に通す）")
-    return _current
-
-
-def replace_cost_axes(definitions: CostAxisDefinitions) -> None:
-    """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
-    global _current
-    _current = definitions
+#: 止める）。
+_loaded = LoadedAtStartup[CostAxisDefinitions]("費用の軸の定義")
+current_cost_axes = _loaded.current
+replace_cost_axes = _loaded.replace
 
 
 def cost_axis_ids(definitions: CostAxisDefinitions) -> tuple[str, ...]:

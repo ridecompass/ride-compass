@@ -86,19 +86,17 @@ class WeatherElement(NamedTuple):
     #: （届いた中身の種類がどちらを出すかを決める）。
     source: str
     kind: WeatherRenderKind
-    #: 気象庁の配信要素id（配信元のパス`.../surf/<id>/`）を、**時刻の段の順**（近い時刻から）に並べる
+    #: 配信元から取る要素は、気象庁の配信要素id（配信元のパス`.../surf/<id>/`）を**時刻の段の順**（近い時刻から）に並べたもの
     #: ——1つの名前付きソースが、選んだ時刻によって別の配信要素から届くことがある。タイルで描くものは
     #: 全段が`JMA_ELEMENTS`にタイルの仕様を持ち、ソースのズーム範囲は1つなので段の間で一致する。
-    #: MSMの格子点から描くものは空。
-    jma_elements: tuple[str, ...]
+    #: MSMの格子点から描く要素は、読む値。
+    origin: tuple[str, *tuple[str, ...]] | GridValue
     #: 画面で要素を呼ぶ名前（▶パネルで要素ごとに表示を切り替える行の名前）。同じ名前付き
     #: ソースの要素は同じ名前を持つ。
     label: str
     #: 選んだ時刻に対して描くコマの規則。同じ名前付きソースの要素は同じ規則を持つ
     #: （1つのソースの時刻の段は1本の時系列につながる）。
     frame_rule: FrameRule
-    #: MSMの格子点から描く要素が読む値。配信元から取る要素はNone。
-    grid_value: GridValue | None = None
     #: 地図がこの要素を塗る段。災害のチップは、同じ段で塗る要素の名前を見出しにして段を凡例に並べる。
     #: 段を持たない要素（記号・輪郭線・升目の塗り）と、凡例を別に持つ降水の要素はNone。
     level_scale: LevelScale | None = None
@@ -111,6 +109,16 @@ class WeatherElement(NamedTuple):
     #: チップを出したとき、この要素を隠した状態で始めるか（▶パネルの要素の行から出せる）。ほかの要素と同じ範囲に
     #: 同じ段を重ねる要素に付ける。同じ名前付きソースの要素は同じ値を持つ。
     initially_hidden: bool = False
+
+    @property
+    def jma_elements(self) -> tuple[str, ...]:
+        """配信元から取る時刻の段。MSMの格子点から描く要素は空。"""
+        return () if isinstance(self.origin, str) else self.origin
+
+    @property
+    def grid_value(self) -> GridValue | None:
+        """MSMの格子点から描く要素が読む値。配信元から取る要素はNone。"""
+        return self.origin if isinstance(self.origin, str) else None
 
 
 #: 線状降水帯予測を重ねる幅（分）。「今後3時間以内に大雨のおそれ」という予報なので、現在から3時間先の間だけ重ねる。
@@ -126,7 +134,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
     # 降水。60分先までは降水ナウキャスト、その先15時間先までは降水短時間予報を配信元のラスタで描き、
     # その先はMSMの格子点の値で升目を塗る。どれが届くかは選んだ時刻で決まる。
     WeatherElement("precipitationNowcast", "main", "rasterTile", ("hrpns", "rasrf"), "降水", _NEAREST),
-    WeatherElement("precipitationNowcast", "main", "gridFill", (), "降水", _NEAREST, grid_value="precipitation"),
+    WeatherElement("precipitationNowcast", "main", "gridFill", "precipitation", "降水", _NEAREST),
     # 矩形に見えることも説明に書く（細かい雨域と重なると描画の不具合に見える）。
     WeatherElement(
         "precipitationNowcast",
@@ -162,7 +170,7 @@ WEATHER_ELEMENTS: tuple[WeatherElement, ...] = (
             ("linearRainbandAreaForecast", "slmcs_unifyfcst"),
         )
     ),
-    WeatherElement("windVector", "arrow", "gridMark", (), "風", _NEAREST, grid_value="wind"),
+    WeatherElement("windVector", "arrow", "gridMark", "wind", "風", _NEAREST),
     # キキクルは「現在の危険度」だけを配るので、選んだ時刻によらず描く。
     WeatherElement(
         "disaster",

@@ -14,6 +14,7 @@ from pydantic import Field
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn, combined_value
 from app.domain.display_palette import NOMINAL_TONES
+from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
 from app.domain.material_coverage_spec import CoverageExcluded
@@ -216,21 +217,10 @@ def undeclared_references(definitions: RoadClassDefinitions) -> list[str]:
     return problems
 
 
-#: プロセス内の道の区分。起動で読み込む（`services/road_class_service.py: refresh_road_classes`）までは None。
-_current: RoadClassDefinitions | None = None
-
-
-def current_road_classes() -> RoadClassDefinitions:
-    """プロセス内の道の区分。入口（services・batch・道具）だけが呼ぶ。読み込む前に読むのは起動の順の誤りなので、止める。"""
-    if _current is None:
-        raise RuntimeError("道の区分を読み込む前に読んだ（services/definitions_loading.py: refresh_definitions を先に通す）")
-    return _current
-
-
-def replace_road_classes(definitions: RoadClassDefinitions) -> None:
-    """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
-    global _current
-    _current = definitions
+#: プロセス内の道の区分。起動で読み込む（`services/road_class_service.py: refresh_road_classes`）。読むのは入口（services・batch・道具）だけ。
+_loaded = LoadedAtStartup[RoadClassDefinitions]("道の区分")
+current_road_classes = _loaded.current
+replace_road_classes = _loaded.replace
 
 
 def published_map_layers(definitions: RoadClassDefinitions) -> list[tuple[str, RoadMapLayer]]:

@@ -4,7 +4,7 @@
 """
 
 from dataclasses import dataclass
-from typing import Literal, NamedTuple
+from typing import Literal, NamedTuple, get_args
 
 Population = Literal["way", "edge"]
 # "unknown": 欠損はデータの欠けで、値の無さ（NaN/None）として残る。
@@ -12,8 +12,17 @@ Population = Literal["way", "edge"]
 MissingSemantics = Literal["unknown", "definite"]
 
 
-#: 母集団の表示名（管理画面の欠損率）。
-POPULATION_LABELS: dict[Population, str] = {"way": "Way", "edge": "Edge"}
+def _population_label(population: Population) -> str:
+    """母集団の表示名（管理画面の欠損率）。母集団を足して書き漏らすと、mypy が戻り値の無い道として落とす。"""
+    match population:
+        case "way":
+            return "Way"
+        case "edge":
+            return "Edge"
+
+
+POPULATION_LABELS: dict[Population, str] = {population: _population_label(population) for population in get_args(Population)}
+
 
 class _MissingSemanticsDisplay(NamedTuple):
     title: str
@@ -22,17 +31,25 @@ class _MissingSemanticsDisplay(NamedTuple):
     affects_evaluation: bool
 
 
-#: 欠損の扱いの見出しと説明（管理画面の欠損率）。意味が正反対のため、画面は同じ表へ並べず見出しで分ける。
-#: 並びが画面の並び順。
+def _missing_semantics_display(semantics: MissingSemantics) -> _MissingSemanticsDisplay:
+    """欠損の扱いの見出しと説明（管理画面の欠損率）。意味が正反対のため、画面は同じ表へ並べず見出しで分ける。
+    扱いを足して書き漏らすと、mypy が戻り値の無い道として落とす。"""
+    match semantics:
+        case "unknown":
+            return _MissingSemanticsDisplay(
+                "データの欠けになる材料",
+                "元データが無い区間は値が分からない。費用はその区間を、取込の範囲全体の分布の平均で埋めて数える。",
+                True,
+            )
+        case "definite":
+            return _MissingSemanticsDisplay(
+                "タグ不在を「該当なし」と読む材料（参考）", "タグが無いのは「該当なし」で、データの欠けではない。", False
+            )
+
+
+#: 並びが画面の並び順（`MissingSemantics`の並び）。
 MISSING_SEMANTICS_DISPLAY: dict[MissingSemantics, _MissingSemanticsDisplay] = {
-    "unknown": _MissingSemanticsDisplay(
-        "データの欠けになる材料",
-        "元データが無い区間は値が分からない。費用はその区間を、取込の範囲全体の分布の平均で埋めて数える。",
-        True,
-    ),
-    "definite": _MissingSemanticsDisplay(
-        "タグ不在を「該当なし」と読む材料（参考）", "タグが無いのは「該当なし」で、データの欠けではない。", False
-    ),
+    semantics: _missing_semantics_display(semantics) for semantics in get_args(MissingSemantics)
 }
 
 

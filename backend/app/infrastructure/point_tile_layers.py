@@ -1,6 +1,6 @@
 """点データのタイル（停止要因・補給休憩のPOI・事故・立ち寄り先）のレイヤーの宣言。
 
-レイヤーごとに違うのは焼き込むSQLとsource-layer名だけで、点のレイヤーを足すのはここへ1エントリ足すことだけである。
+レイヤーごとに違うのは焼き込むSQLとsource-layer名だけで、点のレイヤーを足すのは`domain/registry.py: PointTileKind`へ系統を足し、ここへレイヤーを書くことである。
 
 どのSQLも`(covered, tile)`の1行を返す。取込範囲を判定するレイヤーは`source_models.py: COVERAGE_SQL`を
 読み、判定しないレイヤー（事故・立ち寄り先は対象範囲を一括で取り込むため「範囲の一部だけ取得済み」が無い）は`covered`を
@@ -14,6 +14,7 @@
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from typing import get_args
 
 from sqlalchemy import BindParameter, Float, Integer, Text, TextClause, bindparam, text
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -28,7 +29,7 @@ from app.domain.map_display import (
     POINT_SOURCE_KEY_PROPERTY,
 )
 from app.domain.primary_attributes import SUPPLY_PLACE_GROUPS, stop_poi_map_group_sql
-from app.domain.registry import TileKind
+from app.domain.registry import PointTileKind
 from app.domain.stop_place import StopPlaceGroup
 from app.domain.traffic import SIGNAL_KIND, STOP_CLUSTER_REACH_STEPS, STOP_POI_KINDS, stop_cluster_sql, stop_kind_sql
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
@@ -42,7 +43,7 @@ from app.infrastructure.vector_tile import TILE_BUFFER
 @dataclass(frozen=True)
 class PointTileLayer:
     #: 配信のパス・キャッシュのパスに入る名前。一次属性の`tile_kind`はこの名前を指す。
-    name: TileKind
+    name: PointTileKind
     #: タイルの中のレイヤー名（MapLibreのsource-layer）。空タイルもこの名前を名乗る。
     source_layer: str
     sql: TextClause
@@ -254,12 +255,17 @@ _STOP_PLACE_TILE_MVT_SQL = text(
     """
 ).bindparams(_place_groups_param(set(StopPlaceGroup) - SUPPLY_PLACE_GROUPS), *_CLUSTER_PARAMS)
 
+
+def _point_tile_layer(kind: PointTileKind) -> PointTileLayer:
+    """系統`kind`の点のレイヤー。系統を足してレイヤーを書き漏らすと、mypy が戻り値の無い道として落とす。"""
+    match kind:
+        case "poi":
+            return PointTileLayer(kind, source_layer="stop_poi", sql=_POI_TILE_MVT_SQL)
+        case "accident":
+            return PointTileLayer(kind, source_layer="accidents", sql=_ACCIDENT_TILE_MVT_SQL)
+        case "stop_place":
+            return PointTileLayer(kind, source_layer="stop_places", sql=_STOP_PLACE_TILE_MVT_SQL)
+
+
 #: 名前→点のレイヤー。
-POINT_TILE_LAYERS: dict[str, PointTileLayer] = {
-    layer.name: layer
-    for layer in (
-        PointTileLayer(name="poi", source_layer="stop_poi", sql=_POI_TILE_MVT_SQL),
-        PointTileLayer(name="accident", source_layer="accidents", sql=_ACCIDENT_TILE_MVT_SQL),
-        PointTileLayer(name="stop_place", source_layer="stop_places", sql=_STOP_PLACE_TILE_MVT_SQL),
-    )
-}
+POINT_TILE_LAYERS: dict[str, PointTileLayer] = {kind: _point_tile_layer(kind) for kind in get_args(PointTileKind)}

@@ -37,7 +37,7 @@ from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.main import app
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.domain.landcover import LANDCOVER_TILE_MAX_ZOOM
-from tests.bound_fake import bound
+from unittest.mock import create_autospec
 
 client = TestClient(app)
 
@@ -226,7 +226,7 @@ def landcover_tiles(override_dependency):
         state["calls"].append((z, x, y))
         return state["result"]
 
-    reader = bound(dependencies.get_landcover_tile_reader(), fake)
+    reader = create_autospec(dependencies.get_landcover_tile_reader(), side_effect=fake)
     override_dependency(dependencies.get_landcover_tile_reader, lambda: reader)
     yield state
 
