@@ -116,7 +116,7 @@ describe("区間の入れ替え", () => {
   });
 
   it("編集している間も、点を押すと点の小窓を開き、長押しで近い道を開く", async () => {
-    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    serveRoadsAt([ELSEWHERE]);
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     const { user } = renderHome();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
@@ -134,7 +134,7 @@ describe("区間の入れ替え", () => {
   });
 
   it("入れ替えの帯が区間と道に重なった所を押すと、帯を選ぶだけで入れ替えず、区間も道も開かない。選んだ帯へ外れる区間と両端を移し、選んだ帯と外れる区間へ地図を寄せる", async () => {
-    serveRoadsAt([{ at: HERE, properties: { feature_key: "1-0" } }]);
+    serveRoadsAt([HERE]);
     const { user } = renderHome();
     await generateTwo(user);
     await startEditing(user);

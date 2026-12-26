@@ -106,6 +106,7 @@ describe("画面の枠", () => {
       signedInAndConsented();
       render(<Home />);
       act(() => vi.runOnlyPendingTimers());
+      expect(screen.getByText(translate("map.load.loading"))).toBeInTheDocument();
       act(() => mapOnScreen().emit("load"));
       expect(screen.queryByText(translate("map.load.loading"))).toBeNull();
     } finally {

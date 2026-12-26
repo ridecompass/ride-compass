@@ -14,6 +14,7 @@ import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
+import { roundToDigits } from "@/lib/numberFormat";
 
 export type DistanceConditions = Pick<
   GenerationConditionsState,
@@ -46,9 +47,8 @@ export function distanceText(distanceTargeted: boolean, distanceInput: string): 
     : translate("route.routeForm.noDistance");
 }
 
-// 割合は小数1桁へ丸める（0.15×100は15.000000000000002になる）。
 function toleranceNote(ratio: number): string {
-  return translate("route.routeForm.tolerance", { percent: String(Math.round(ratio * 1000) / 10) });
+  return translate("route.routeForm.tolerance", { percent: String(roundToDigits(ratio * 100, 1)) });
 }
 
 /**

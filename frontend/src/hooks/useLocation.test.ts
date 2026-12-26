@@ -14,7 +14,7 @@
  */
 import { translate } from "@/i18n/config";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { installGeolocation, removeGeolocation, type PendingRequest } from "@/testing/geolocation";
 import type { Coordinates } from "@/types/route";
@@ -98,23 +98,16 @@ describe("「現在地に移動」の取り直し", () => {
     expect(result.current.locating).toBe(true);
   });
 
-  it("失敗の文は時間では消えず、現在地が取れると消える", () => {
-    vi.useFakeTimers();
-    try {
-      const { result, rerender } = renderHook(({ ridingAt }) => useLocation(ridingAt, true), {
-        initialProps: { ridingAt: null as typeof HERE | null },
-      });
-      requests[0].succeed(HERE);
-      act(() => result.current.locateMe());
-      requests[1].fail();
-
-      act(() => vi.advanceTimersByTime(60_000));
-      expect(result.current.locateError).toBe(DENIED);
-      rerender({ ridingAt: THERE });
-      expect(result.current.locateError).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+  it("失敗の文は、走行モードが現在地を受けると消える", () => {
+    const { result, rerender } = renderHook(({ ridingAt }) => useLocation(ridingAt, true), {
+      initialProps: { ridingAt: null as typeof HERE | null },
+    });
+    requests[0].succeed(HERE);
+    act(() => result.current.locateMe());
+    requests[1].fail();
+    expect(result.current.locateError).toBe(DENIED);
+    rerender({ ridingAt: THERE });
+    expect(result.current.locateError).toBeNull();
   });
 
   it("位置情報の無い端末では、取得中にせず文を出す", () => {

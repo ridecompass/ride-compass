@@ -7,6 +7,8 @@ import numpy as np
 from numba import njit
 from numpy.typing import NDArray
 
+from app.domain.search_graph import range_members, row_starts
+
 #: まっすぐ続くとみなす、進む向きの差の上限の余弦（45度。直進と直角に曲がる道の真ん中）。
 STRAIGHT_COS = math.cos(math.radians(45))
 
@@ -29,7 +31,7 @@ class RoadGraph:
         """`node`は頂点の名（どんな整数でもよい）。"""
         names, numbered = np.unique(node, return_inverse=True)
         numbered = numbered.ravel()
-        return cls(numbered, leaving_rad, length_m, np.r_[0, np.cumsum(np.bincount(numbered, minlength=len(names)))],
+        return cls(numbered, leaving_rad, length_m, row_starts(numbered, len(names)),
                    np.argsort(numbered, kind="stable"))
 
     @property
@@ -38,10 +40,8 @@ class RoadGraph:
 
     def ends_at(self, nodes: NDArray[np.int64]) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
         """頂点`nodes`に接する端と、それぞれが`nodes`の何番目の頂点のものか。"""
-        count = self.first[nodes + 1] - self.first[nodes]
-        which = np.repeat(np.arange(len(nodes)), count)
-        offset = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
-        return self.ends[self.first[nodes][which] + offset], which
+        which, at = range_members(self.first[nodes], self.first[nodes + 1] - self.first[nodes])
+        return self.ends[at], which
 
     def beyond(self, ends: NDArray[np.int64], reach_m: float) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
         """端`ends`ごとの、その端の先へ一番まっすぐ続く道（`STRAIGHT_COS`）を、道のりが`reach_m`に届くまでたどった並び。返すのは、

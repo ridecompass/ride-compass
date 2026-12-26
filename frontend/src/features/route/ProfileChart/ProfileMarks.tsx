@@ -5,6 +5,7 @@ import { pinMarkName } from "@/components/PinMark/PinMark";
 import PointMark from "@/components/PinMark/PointMark";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
+import { formatKm } from "@/lib/numberFormat";
 import { formatJstHourMinute } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { PinRole } from "@/types/route";
@@ -129,10 +130,10 @@ export default function ProfileMarks({
               role="img"
               aria-label={
                 arrival === null
-                  ? t("waypoint", { name: pinMarkName("waypoint", String(index + 1)), km: km.toFixed(1) })
+                  ? t("waypoint", { name: pinMarkName("waypoint", String(index + 1)), km: formatKm(km) })
                   : t("waypointArrival", {
                       name: pinMarkName("waypoint", String(index + 1)),
-                      km: km.toFixed(1),
+                      km: formatKm(km),
                       arrival,
                     })
               }

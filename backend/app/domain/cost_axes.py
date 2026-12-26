@@ -276,8 +276,9 @@ def cost_axis_catalog(definitions: CostAxisDefinitions, bands: Mapping[str, Lens
     axis_ids = cost_axis_ids(definitions)
     entries = []
     for axis_id, color in zip(axis_ids, cost_series_colors(len(axis_ids)), strict=True):
-        ledger, axis = ("effort", definitions.effort[axis_id]) if axis_id in EFFORT_AXES else ("burden", definitions.burden[axis_id])
-        entries.append(CostAxisCatalogEntry(axis_id=axis_id, ledger=ledger, label=axis.label, short_label=axis.short_label,
+        is_effort = axis_id in EFFORT_AXES
+        axis = definitions.effort[axis_id] if is_effort else definitions.burden[axis_id]
+        entries.append(CostAxisCatalogEntry(axis_id=axis_id, ledger="effort" if is_effort else "burden", label=axis.label, short_label=axis.short_label,
                                             description=axis.description, icon_id=axis.icon_id, color=color, lens=bands[axis_id]))
     return entries
 

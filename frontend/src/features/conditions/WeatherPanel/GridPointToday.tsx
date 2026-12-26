@@ -12,6 +12,7 @@ import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import { textVariants } from "@/components/ui/Text/Text";
 import { cardinalLabel, downwindOnMapDeg } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
+import { formatKm } from "@/lib/numberFormat";
 import { isPreviousRunTime, previousRunNotice } from "@/lib/previousRun";
 import { jstParts, parseJstLocalValue } from "@/lib/time";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -69,7 +70,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
         <span className="inline-flex items-center gap-0.5 tabular-nums">
           <SelectedSpotIcon size={12} />
           {cardinalLabel(today.bearing_deg)}
-          {t("distance", { km: today.distance_km.toFixed(1) })}
+          {t("distance", { km: formatKm(today.distance_km) })}
         </span>
       </p>
       <p className="mt-1 grid grid-cols-3 tabular-nums font-bold">

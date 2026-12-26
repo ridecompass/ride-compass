@@ -4,6 +4,7 @@
  * ここで見ないもの:
  * - 選択肢・凡例の中身を費用の軸の一覧から組むこと → `features/map/view/lens.test.ts`
  * - 浮かせた一覧の位置取り・外を押すと閉じること → Radix Popover
+ * - 選んでいない間のピルの名前（ルートの前と後） → `app/page.test.tsx`
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -51,17 +52,10 @@ const open = () => userEvent.click(pill());
 const list = () => screen.getByRole("radiogroup", { name: LENS_NAME });
 
 describe("LensControl", () => {
-  it.each([
-    ["used", false, translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "usedの軸" })],
-    [UNSELECTED_LENS_ID, false, translate("map.lens.pill", { name: LENS_NAME })],
-    [UNSELECTED_LENS_ID, true, translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "総合" })],
-  ])(
-    "ピルは選んでいるレンズ（%s・ルートの確定後 %s）の名前を出し、選んでいなければ塗り方を出す",
-    (lens, hasDetail, name) => {
-      renderLens({ lens, hasDetail });
-      expect(pill()).toHaveAccessibleName(name);
-    },
-  );
+  it("ピルは選んでいるレンズの名前を出す", () => {
+    renderLens();
+    expect(pill()).toHaveAccessibleName(translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "usedの軸" }));
+  });
 
   it("取得状態は、ピルのtitleと、開いた先の文で伝える", async () => {
     renderLens({ dataStatus: "error" });

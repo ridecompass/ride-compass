@@ -2,7 +2,7 @@
 
 道の事実から安く導ける値は、ここで取込範囲全体について1回だけ求める: 区間と頂点の階級、端のそばの向きの欠け、
 形の外接矩形、断面から決まる値（要約・点の間・標高の無い長さ・気圧を出す標高。勾配の規則は
-`domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（出どころが`profile`の勾配と登りの量。読み出した
+`domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（`domain/material_catalog.py: ProfileMaterial`の勾配と登りの量。読み出した
 行列の列は値を持たず、ここで埋める）、数値の材料の平均。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの
 書き出しは、ここで出した値を読み、要求の中で求め直さない。値は区間ごとに持ち、道1本にまとめた値は持たない。
 
@@ -29,7 +29,8 @@ from app.domain.geo import bearings_between, to_degrees
 from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
 from app.domain.road_network import EDGE_POINT_RUNS, HIT_BOTH_WAYS, RoadNetwork, edge_key, is_edge_row_field
-from app.domain.search_graph import range_positions, run_starts
+from app.domain.search_graph import range_members, range_positions, run_starts
+from app.domain.shortcut_shape import shortcut_columns
 from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
 
 
@@ -111,9 +112,7 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
     row_key = edge_key(edge_way_id, edge_segment)
     hit_key = edge_key(regulations.hit_way, regulations.hit_segment)
     low, high = np.searchsorted(row_key, hit_key, "left"), np.searchsorted(row_key, hit_key, "right")
-    per_hit = high - low
-    row = range_positions(low, per_hit)
-    hit = np.repeat(np.arange(len(hit_key)), per_hit)
+    hit, row = range_members(low, high - low)
     wanted = np.asarray(regulations.hit_forward)[hit]
     keep = (wanted == HIT_BOTH_WAYS) | (np.asarray(edge_forward)[row] == (wanted == 1))
     row, hit = row[keep], hit[keep]
@@ -296,7 +295,7 @@ _NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categori
 
 def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
     """`columns`の区間の行（道・区間の番号順）を、道ごとにまとめたまま道の外接矩形の入る場所の升目（`domain/place_cells.py`）の
-    順に並べ替えて`ordered`へ写し、升目ごとの行の範囲と区間の鍵の昇順の索引を書く。区間の行ごとの点（`EDGE_POINT_RUNS`）は
+    順に並べ替えて`ordered`へ写し、升目ごとの行の範囲と区間の鍵の昇順の索引と近道の表の形を書く。区間の行ごとの点（`EDGE_POINT_RUNS`）は
     道ごとのかたまりのまま並べ直す。ほかの列（頂点・規制）は行の意味が変わらないので、そのまま写す。"""
     way = columns["edge_way_id"]
     way_first = np.flatnonzero(run_starts(np.asarray(way)))
@@ -362,6 +361,8 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
     keys = edge_key(ordered["edge_way_id"][first], ordered["edge_segment"][first])
     by_edge = np.argsort(keys, kind="stable")
     indexes |= {"sorted_edge_key": keys[by_edge], "sorted_edge_row": first[by_edge].astype(np.int64)}
+    # 近道の順位は、点を地図の上で並べて決める。向きを問わないので、座標の単位のまま渡す。
+    indexes |= shortcut_columns(ordered["edge_from"], ordered["edge_to"], columns["node_lon_e7"], columns["node_lat_e7"])
     for name, values in indexes.items():
         put(ordered, name, values)
     ordered.settle()

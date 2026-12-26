@@ -3,7 +3,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { Card } from "@/components/ui/Card/Card";
 import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
@@ -19,6 +18,7 @@ import {
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { getQueryClient } from "@/lib/queryClient";
+import { PanelErrorCallout } from "./PanelErrorCallout";
 
 const ROUTE_PROFILES_QUERY_KEY = ["route-profiles"];
 
@@ -107,16 +107,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         {query.isFetching && <span className={textVariants({ variant: "note" })}>{t("loading")}</span>}
       </div>
 
-      {error && (
-        <Callout tone="danger" className="flex flex-wrap items-center gap-2">
-          {error}
-          {saved === null && (
-            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
-              {t("reload")}
-            </Button>
-          )}
-        </Callout>
-      )}
+      <PanelErrorCallout error={error} onReload={saved === null ? () => void query.refetch() : null} />
 
       {saved && profiles.length === 0 && (
         <p className={textVariants({ variant: "hint" })}>{t("routeProfiles.empty")}</p>

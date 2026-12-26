@@ -25,6 +25,7 @@ from scipy.sparse.linalg import spsolve
 
 from app.batch.road_graph import RoadGraph
 from app.domain.gsi_tiles import PRODUCT_PRIORITY, ROAD_CENTERLINE_STATES
+from app.domain.search_graph import range_members
 from app.infrastructure.dem_elevation import elevations_at
 from app.infrastructure.road_centerline import road_states
 
@@ -127,8 +128,8 @@ async def _goes_on_m(graph: RoadGraph, kind: NDArray[np.int64], read_lines: Read
             lines = await read_lines(np.unique(ends >> 1))
             ends = ends[_same_structure(graph, lines, ends, np.zeros(len(ends)), structure)]
             steps = np.ceil(graph.length_m[ends >> 1]).astype(np.int64) + 1
-            which = np.repeat(np.arange(len(ends)), steps)
-            along = np.minimum(np.arange(len(which)) - np.repeat(np.cumsum(steps) - steps, steps), graph.length_m[ends >> 1][which])
+            which, step = range_members(np.zeros_like(steps), steps)
+            along = np.minimum(step, graph.length_m[ends >> 1][which])
             broken = np.flatnonzero(~_same_structure(graph, lines, ends[which], along, structure))
             # 端ごとの最初の途切れの、1つ手前の点まで続く。途切れなければ区間の全部。
             cut, at = np.unique(which[broken], return_index=True)

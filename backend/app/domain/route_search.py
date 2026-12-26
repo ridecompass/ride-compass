@@ -10,7 +10,6 @@ from app.domain.cycling_speed import top_speed_kmh
 from app.domain.geo import (
     KM_PER_DEGREE_LATITUDE,
     LatLon,
-    LatLonPoint,
     bearing_between,
     compass_degrees,
     km_per_degree_longitude,
@@ -46,16 +45,10 @@ class LengthBand:
     def upper_m(self) -> float:
         return self.target_m + self.tolerance_m
 
-    def contains(self, length_m: np.ndarray | float) -> np.ndarray:
-        """全長`length_m`（m。配列か1つの値）が帯に入るか。有限でない長さは入らない。"""
-        length = np.asarray(length_m, dtype=float)
-        with np.errstate(invalid="ignore"):
-            return np.isfinite(length) & (length >= self.lower_m) & (length <= self.upper_m)
 
-
-def two_relay_first_separation_km(distance_km: float, tuning: Tuning) -> float:
-    """1つ目の途中の点どうしを空ける直線の間隔（目標×較正値の割合）。"""
-    return distance_km * tuning.checked("search.two_relay_first_separation_ratio", lambda v: v > 0, "0より大きい")
+def relay_separation_km(distance_km: float, tuning: Tuning) -> float:
+    """途中の点どうしを空ける直線の間隔（目標×較正値の割合）。"""
+    return distance_km * tuning.checked("search.relay_separation_ratio", lambda v: v > 0, "0より大きい")
 
 
 def spaced_in_order(lat: np.ndarray, lon: np.ndarray, separation_km: float) -> np.ndarray:
@@ -91,14 +84,9 @@ def order_by_cost_per_km(ids: np.ndarray, cost: np.ndarray, length_m: np.ndarray
     return np.lexsort((np.asarray(ids), _per_km_key(seconds_per_km(cost, length_m))))
 
 
-def loop_bearing(origin: LatLon, relay: LatLon, second_relay: LatLon | None) -> int:
-    """周回の向き（出発地から見た方位、度）。途中の点が2つなら、2つの緯度経度の真ん中の方位にする。"""
-    far = relay
-    if second_relay is not None:
-        far = LatLonPoint(
-            (relay.latitude + second_relay.latitude) / 2, (relay.longitude + second_relay.longitude) / 2,
-        )
-    return compass_degrees(bearing_between(origin, far))
+def loop_bearing(origin: LatLon, turning_point: LatLon) -> int:
+    """周回の向き（出発地から見た、折り返しあたりの点の方位、度）。"""
+    return compass_degrees(bearing_between(origin, turning_point))
 
 
 #: 1kmあたりの費用の秒の、区別する最小の差。並べ方は、この刻みで同点とみなす。刻みは応答に出す1kmあたりの秒の桁。

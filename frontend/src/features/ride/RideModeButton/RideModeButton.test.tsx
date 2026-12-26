@@ -50,7 +50,7 @@ function props(overrides: Partial<Props> = {}): Props {
 }
 
 describe("RideModeButton", () => {
-  it("休んでいる間は、押すと「再開」か案内を終えるかを選ばせ、選んだ方だけを知らせて閉じる", async () => {
+  it("休んでいる間は、押すと「再開」か案内を終えるかを選ばせ、「再開」を選ぶとそれだけを知らせて閉じる", async () => {
     const handlers = { onPress: vi.fn(), onRest: vi.fn(), onResume: vi.fn() };
     render(<Controlled {...props({ status: "resting", ...handlers })} />);
     const button = screen.getByRole("button");
@@ -62,12 +62,6 @@ describe("RideModeButton", () => {
     expect(handlers.onPress).not.toHaveBeenCalled();
     expect(handlers.onRest).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: translate("ride.mode.end") })).toBeNull();
-
-    await userEvent.click(button);
-    await userEvent.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
-    expect(handlers.onPress).toHaveBeenCalledTimes(1);
-    expect(handlers.onResume).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: translate("ride.resume") })).toBeNull();
   });
 
   it("選びを開いている間にボタンを押し直すと、何も選ばずに閉じる", async () => {

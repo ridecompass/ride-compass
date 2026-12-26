@@ -1,5 +1,5 @@
 /**
- * 候補を見比べる値（距離・所要時間・負荷）の取り出しと、距離の表記。書式は使う側が選ぶ。
+ * 候補を見比べる値（距離・所要時間・負荷）の取り出し。書式は使う側が選ぶ。
  */
 import type { RouteCandidate } from "@/types/route";
 
@@ -11,11 +11,3 @@ export const ROUTE_FIGURES = {
   burden: (route: RouteCandidate): number => route.penalty.burden_seconds,
 };
 export type RouteFigure = keyof typeof ROUTE_FIGURES;
-
-/** 距離の表示の桁と単位。 */
-export const DISTANCE_SHOWN = { digits: 1, unit: "km" } as const;
-
-/** 値の表記（例: `12.3km`・`38分`）。 */
-export function formatMetric(shown: { digits: number; unit: string }, value: number): string {
-  return `${value.toFixed(shown.digits)}${shown.unit}`;
-}

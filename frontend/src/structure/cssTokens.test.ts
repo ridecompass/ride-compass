@@ -135,46 +135,8 @@ describe("CSSカスタムプロパティの参照", () => {
     let root = "";
     afterEach(() => removeTree(root));
 
-    const project = (files: Record<string, string>) =>
-      writeTree({ "package.json": "{}", "src/app/globals.css": "", ...files });
-
-    it("定義の無い参照を、フォールバック付き・theme()も含めて出す", () => {
-      root = project({
-        "src/a.css": `:root { --color-a: red; }\n.x { color: ${ref("color-a")}; fill: ${ref("color-b", "red")}; }\n@media (max-width: ${themeRef("bp")}) {}`,
-      });
-      expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([
-        { file: "a.css", token: "--color-b" },
-        { file: "a.css", token: "--bp" },
-      ]);
-    });
-
-    it("globals.cssと同じファイルの宣言だけを数え、ほかのCSSファイルの宣言は数えない", () => {
-      root = project({
-        "src/app/globals.css": `@theme { --color-g: red; }`,
-        "src/b.css": `.b { --b-only: 1px; width: ${ref("b-only")}; }`,
-        "src/c.css": `.c { color: ${ref("color-g")}; width: ${ref("b-only")}; }`,
-      });
-      expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([{ file: "c.css", token: "--b-only" }]);
-    });
-
-    it("tsxの属性・テンプレート・styleのキー・変数の短い書き方を読み、コメントは読まない", () => {
-      root = project({
-        "src/a.tsx": [
-          `// ${ref("in-comment")}`,
-          `const n = 1;`,
-          `export const A = () => <div style={{ "--tint": "1" }} className="bg-[${ref("tint")}] text-[${ref("typo")}] z-${shortRef("short-typo")}" />;`,
-          `export const b = \`w-[\${n}px] h-[${ref("tmpl")}]\`;`,
-        ].join("\n"),
-        "src/app/globals.css": `/* ${ref("css-comment")} */ @property --tmpl { syntax: "*"; inherits: false; }`,
-      });
-      expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([
-        { file: "a.tsx", token: "--typo" },
-        { file: "a.tsx", token: "--short-typo" },
-      ]);
-    });
-
-    it("dependenciesのパッケージが入口で置く名前を定義に数え、devDependenciesのものは数えない", () => {
-      root = project({
+    it("globals.css・同じCSSファイル・tsの名前だけの文字列・dependenciesの入口の名前を定義に数え、定義の無い参照だけを出す", () => {
+      root = writeTree({
         "package.json": JSON.stringify({
           dependencies: { "cjs-lib": "1", "esm-lib": "1" },
           devDependencies: { "dev-lib": "1" },
@@ -185,10 +147,25 @@ describe("CSSカスタムプロパティの参照", () => {
         "node_modules/esm-lib/index.mjs": `const style = { "--esm-size": "1px" };`,
         "node_modules/dev-lib/package.json": JSON.stringify({ main: "index.js" }),
         "node_modules/dev-lib/index.js": `el.style.setProperty("--dev-size", "1px");`,
-        "src/a.css": `.x { width: ${ref("cjs-size")}; height: ${ref("esm-size")}; top: ${ref("dev-size")}; }`,
+        "src/app/globals.css": `/* ${ref("css-comment")} */ @theme { --color-g: red; } @property --tmpl { syntax: "*"; inherits: false; }`,
+        "src/a.css": `:root { --color-a: red; }\n.x { color: ${ref("color-a")}; fill: ${ref("color-b", "red")}; }\n@media (max-width: ${themeRef("bp")}) {}`,
+        "src/b.css": `.b { --b-only: 1px; width: ${ref("b-only")}; }`,
+        "src/c.css": `.c { color: ${ref("color-g")}; width: ${ref("b-only")}; }`,
+        "src/d.css": `.x { width: ${ref("cjs-size")}; height: ${ref("esm-size")}; top: ${ref("dev-size")}; }`,
+        "src/a.tsx": [
+          `// ${ref("in-comment")}`,
+          `const n = 1;`,
+          `export const A = () => <div style={{ "--tint": "1" }} className="bg-[${ref("tint")}] text-[${ref("typo")}] z-${shortRef("short-typo")}" />;`,
+          `export const b = \`w-[\${n}px] h-[${ref("tmpl")}]\`;`,
+        ].join("\n"),
       });
       expect(undefinedReferences(scanTokens(join(root, "src")), root)).toEqual([
-        { file: "a.css", token: "--dev-size" },
+        { file: "a.css", token: "--color-b" },
+        { file: "a.css", token: "--bp" },
+        { file: "a.tsx", token: "--typo" },
+        { file: "a.tsx", token: "--short-typo" },
+        { file: "c.css", token: "--b-only" },
+        { file: "d.css", token: "--dev-size" },
       ]);
     });
   });

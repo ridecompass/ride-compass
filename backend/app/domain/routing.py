@@ -6,9 +6,8 @@
 
 - 一対全の木（`build_tree`）: 前向き・後ろ向き。使う所までで広げるのを止められる。
 - 2点間（`PathSearch`）: 作業の場所を使い回すので、近くの短い探索を何千回呼んでも、触った状態の数だけの手間で済む。
-- 途中の点から先の木（`RelayTree`）: 使える道の枝が残る間だけ広げる。
 
-ライブラリ（scipy等）へ委ねられないのは、木を途中で止める条件・枝へ付ける印・作業の場所の使い回しが要るため。
+ライブラリ（scipy等）へ委ねられないのは、木を途中で止める条件と、作業の場所の使い回しが要るため。
 
 Pythonから呼ぶ探索のJITはGILを放してコンパイルする（`nogil=True`）。別のスレッドで流す間もイベントループとほかの探索が
 動くので、探索が書く配列は、関数の中で作るか、呼び手が自分のスレッドの分として持つ作業の場所だけにする。
@@ -25,7 +24,7 @@ from functools import cached_property
 
 import numpy as np
 from numba import njit
-from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, kernel_array
+from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, kernel_array, reversed_rows
 
 #: 優先度キューの初期容量。満杯になれば倍へ伸びる。小さく始めることで、伸長の経路が普通の探索で毎回通る（使われない分岐にしない）。
 HEAP_INITIAL_CAPACITY = 64
@@ -121,27 +120,6 @@ def heap_pop(heap: _Heap, size: int) -> tuple[float, int, int]:
 
 
 @njit(cache=True, nogil=True)
-def _reversed_transitions(indptr: np.ndarray, target: np.ndarray, cost: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """遷移の向きを反転した`(indptr, 遷移元, 費用)`。各行の中は遷移元の昇順。"""
-    count = len(indptr) - 1
-    starts = np.zeros(count + 1, dtype=np.int32)
-    for entry in range(len(target)):
-        starts[target[entry] + 1] += 1
-    for state in range(count):
-        starts[state + 1] += starts[state]
-    fill = starts[:-1].copy()
-    source = np.empty(len(target), dtype=np.int32)
-    reversed_cost = np.empty(len(target), dtype=np.float32)
-    for state in range(count):
-        for entry in range(indptr[state], indptr[state + 1]):
-            at = fill[target[entry]]
-            source[at] = state
-            reversed_cost[at] = cost[entry]
-            fill[target[entry]] = at + 1
-    return starts, source, reversed_cost
-
-
-@njit(cache=True, nogil=True)
 def _kept_transitions(
     indptr: np.ndarray, target: np.ndarray, cost: np.ndarray, edge_from: np.ndarray, edge_to: np.ndarray, reverse_edge: np.ndarray,
     nodes: np.ndarray,
@@ -178,7 +156,8 @@ class Transitions:
     @cached_property
     def reversed(self) -> "Transitions":
         """向きを反転した表（行＝遷移先）。終点から遡る木が使う。"""
-        return Transitions(*_reversed_transitions(self.indptr, self.target, self.cost))
+        begin, source, position = reversed_rows(self.indptr, self.target)
+        return Transitions.of(begin, source, self.cost[position])
 
     def without_returning(self, edge_from: np.ndarray, edge_to: np.ndarray, reverse_edge: np.ndarray, nodes: np.ndarray) -> "Transitions":
         """両端が`nodes`（Nodeごとの真偽）に入る区間への、同じ道をすぐ戻らない遷移だけの表。通れない遷移も落とす。"""
@@ -380,15 +359,14 @@ def _shortest_lengths_to(indptr: np.ndarray, tail: np.ndarray, weight: np.ndarra
     return best
 
 
-def shortest_lengths_to(edge_from: np.ndarray, edge_to: np.ndarray, length_m: np.ndarray, passable: np.ndarray, node_count: int,
-                        goal: int, limit_m: float) -> np.ndarray:
-    """Nodeごとの、`goal`までの一番短い道のり（m）。曲がりの禁止は見ないので、実際に走れる道より長くはならない。`limit_m`より遠い
-    Nodeと、行けないNodeは無限大。"""
-    order = np.argsort(edge_to, kind="stable")
-    indptr = np.zeros(node_count + 1, dtype=np.int32)
-    np.cumsum(np.bincount(edge_to, minlength=node_count), out=indptr[1:])
-    weight = np.where(passable, np.asarray(length_m, dtype=np.float64), np.inf)
-    return _shortest_lengths_to(indptr, kernel_array(edge_from[order], SEARCH_INDEX_DTYPE), kernel_array(weight[order], np.float64),
+def shortest_lengths_to(
+    arriving: tuple[np.ndarray, np.ndarray], edge_from: np.ndarray, length_m: np.ndarray, passable: np.ndarray, goal: int, limit_m: float,
+) -> np.ndarray:
+    """Nodeごとの、`goal`までの一番短い道のり（m）。`arriving`は、Nodeごとの範囲と、そこへ着く区間の番号。曲がりの禁止は見ないので、実際に
+    走れる道より長くはならない。`limit_m`より遠いNodeと、行けないNodeは無限大。"""
+    begin, edges = arriving
+    weight = np.where(passable, np.asarray(length_m, dtype=np.float64), np.inf)[edges]
+    return _shortest_lengths_to(kernel_array(begin, SEARCH_INDEX_DTYPE), kernel_array(edge_from[edges], SEARCH_INDEX_DTYPE), weight,
                                 int(goal), float(limit_m))
 
 
@@ -513,185 +491,3 @@ class PathSearch:
         found = None if end < 0 else (walk_predecessors(self._predecessor, end)[::-1], float(spent))
         _wipe(self._touched, touched, self._best, self._predecessor)
         return found
-
-
-@njit(cache=True, nogil=True)
-def _grow_relay_tree(
-    indptr: np.ndarray, target: np.ndarray, turn_cost: np.ndarray, cost: np.ndarray, length_m: np.ndarray, edge_to: np.ndarray,
-    entry: np.ndarray, entry_cost: np.ndarray, home_m: np.ndarray, limit_m: float, join_m: float,
-    last: int, arriving_best: np.ndarray, arriving_predecessor: np.ndarray,
-    best: np.ndarray, dist: np.ndarray, predecessor: np.ndarray, usable: np.ndarray, waits: np.ndarray, touched: np.ndarray,
-    through: np.ndarray, seen: np.ndarray,
-) -> int:
-    """`RelayTree.grow`の本体。戻りは触った区間の数。
-
-    usable: 0=触っていない・1=使える・2=使えない。親から子へ受け継ぎ、使えない親から使える子は生まれないので、使える区間が待ち行列に
-    無くなったら、そこから先に使える区間は無い。waits: 待ち行列にある区間の印（使えるなら1）。through: 手前の木の区間が`last`を
-    通るか（0=まだ見ていない・1=通る・2=通らない）。"""
-    count = 0
-    seen_count = 0
-    waiting = 0
-    heap = empty_heap(HEAP_INITIAL_CAPACITY, False)
-    size = 0
-    for i in range(entry.shape[0]):
-        state = entry[i]
-        g = entry_cost[i] + cost[state]
-        if not g < best[state] or not length_m[state] + home_m[state] <= limit_m:
-            continue
-        if usable[state] == 0:
-            touched[count] = state
-            count += 1
-        elif waits[state] == 1:
-            waiting -= 1
-        best[state] = g
-        dist[state] = length_m[state]
-        mark = 1
-        if length_m[state] >= join_m:
-            mark, seen_count = _joins_naturally(state, edge_to, last, arriving_best, arriving_predecessor, through, seen, seen_count)
-        usable[state] = mark
-        waits[state] = mark
-        waiting += int(mark == 1)
-        heap, size = heap_push(heap, size, g, state)
-    while size > 0 and waiting > 0:
-        g, state, size = heap_pop(heap, size)
-        if g > best[state]:
-            continue
-        waiting -= int(waits[state] == 1)
-        waits[state] = 0
-        for first in range(indptr[state], indptr[state + 1]):
-            previous, at, previous_g = state, first, g
-            # 行き先が1つしか無い区間は、待ち行列に積まずにそのまま先へたどる。
-            while True:
-                nxt = target[at]
-                next_g = previous_g + cost[nxt] + turn_cost[at]
-                d = dist[previous] + length_m[nxt]
-                if not next_g < best[nxt] or not d + home_m[nxt] <= limit_m:
-                    if previous != state:
-                        # たどってきた区間は、費用がここまで下がりきったと分かるまで使えるかが決まらないので、端を積んで待つ。
-                        waits[previous] = usable[previous]
-                        waiting += int(usable[previous] == 1)
-                        heap, size = heap_push(heap, size, previous_g, previous)
-                    break
-                mark = usable[previous]
-                if mark == 1 and dist[previous] < join_m <= d:
-                    mark, seen_count = _joins_naturally(
-                        nxt, edge_to, last, arriving_best, arriving_predecessor, through, seen, seen_count)
-                if usable[nxt] == 0:
-                    touched[count] = nxt
-                    count += 1
-                elif waits[nxt] == 1:
-                    waiting -= 1
-                best[nxt] = next_g
-                dist[nxt] = d
-                predecessor[nxt] = previous
-                usable[nxt] = mark
-                if indptr[nxt + 1] - indptr[nxt] == 1:
-                    waits[nxt] = 0
-                    previous, at, previous_g = nxt, indptr[nxt], next_g
-                    continue
-                waits[nxt] = mark
-                waiting += int(mark == 1)
-                heap, size = heap_push(heap, size, next_g, nxt)
-                break
-    for i in range(seen_count):
-        through[seen[i]] = 0
-    return count
-
-
-@njit(cache=True, inline="always")
-def _joins_naturally(
-    state: int, edge_to: np.ndarray, last: int, arriving_best: np.ndarray, arriving_predecessor: np.ndarray,
-    through: np.ndarray, seen: np.ndarray, seen_count: int,
-) -> tuple[int, int]:
-    """手前の木で、区間`state`の終点へ着く一番軽い道が、途中の点へ着く区間`last`を通るなら1、通らなければ2。たどった区間を`through`に
-    覚えて`seen`へ積み、積んだ数を一緒に返す。"""
-    begin = seen_count
-    current = arriving_best[edge_to[state]]
-    while current >= 0 and through[current] == 0 and current != last:
-        seen[seen_count] = current
-        seen_count += 1
-        through[current] = 2
-        current = arriving_predecessor[current]
-    if current >= 0 and (current == last or through[current] == 1):
-        for i in range(begin, seen_count):
-            through[seen[i]] = 1
-        return 1, seen_count
-    return 2, seen_count
-
-
-@njit(cache=True, nogil=True)
-def _fold_touched(touched: np.ndarray, count: int, edge_to: np.ndarray, best: np.ndarray, node_best: np.ndarray, nodes: np.ndarray) -> int:
-    """触った区間から、Nodeごとの費用が最小の区間（同じ費用なら番号の小さいほう）を`node_best`へ、触ったNodeを`nodes`へ入れる。"""
-    node_count = 0
-    for i in range(count):
-        state = touched[i]
-        node = edge_to[state]
-        held = node_best[node]
-        if held < 0:
-            nodes[node_count] = node
-            node_count += 1
-            node_best[node] = state
-        elif best[state] < best[held] or (best[state] == best[held] and state < held):
-            node_best[node] = state
-    return node_count
-
-
-@njit(cache=True, nogil=True)
-def _clear_relay_tree(
-    touched: np.ndarray, count: int, nodes: np.ndarray, node_count: int, best: np.ndarray, predecessor: np.ndarray,
-    usable: np.ndarray, waits: np.ndarray, node_best: np.ndarray,
-) -> None:
-    for i in range(count):
-        state = touched[i]
-        best[state] = np.inf
-        predecessor[state] = -1
-        usable[state] = 0
-        waits[state] = 0
-    for i in range(node_count):
-        node_best[nodes[i]] = -1
-
-
-class RelayTree:
-    """途中の点から先の、費用が最小の道の木。使える道の枝が残る間だけ広げる。作業の場所を持ち、次に広げるときに前の分を戻す。
-    1つを同時に2つのスレッドから使わない。
-
-    使える道は、途中の点から先の`join_m`の所まで、手前の木でも途中の点を通る道が一番軽いもの（途中の点へ寄らなくても通る道なので、
-    途中の点で折れ曲がらない）。
-    """
-
-    def __init__(self, edge_to: np.ndarray, node_count: int):
-        self._edge_to = kernel_array(edge_to, SEARCH_INDEX_DTYPE)
-        count = len(self._edge_to)
-        # 区間ごとの費用・道のり・親と、使えるか（1なら使える）。触っていない区間の費用は無限大。
-        self.state_cost = np.full(count, np.inf)
-        self.state_length_m = np.zeros(count)
-        self.predecessor = np.full(count, -1, dtype=np.int32)
-        self.usable = np.zeros(count, dtype=np.int8)
-        # Nodeごとの、一番軽く着く区間（無ければ-1）と、触ったNode。
-        self.node_best_state = np.full(node_count, -1, dtype=np.int32)
-        self._nodes = np.empty(node_count, dtype=np.int32)
-        self._waits = np.zeros(count, dtype=np.int8)
-        self._touched = np.empty(count, dtype=np.int32)
-        self._through = np.zeros(count, dtype=np.int8)
-        self._seen = np.empty(count, dtype=np.int32)
-        self._touched_count = 0
-        self._node_count = 0
-
-    def grow(
-        self, transitions: Transitions, entries: Entries, cost: np.ndarray, length_m: np.ndarray, arriving: SearchTree, last: int,
-        home_m: np.ndarray, limit_m: float, join_m: float,
-    ) -> np.ndarray:
-        """手前の木`arriving`の区間`last`で着いた途中の点から`entries`で走り出して広げ、触ったNodeを返す。`home_m`は区間ごとの、走り終えて
-        から終点までの一番短い道のりで、道のりとの和が`limit_m`を超える道はたどらない。"""
-        _clear_relay_tree(self._touched, self._touched_count, self._nodes, self._node_count, self.state_cost, self.predecessor,
-                          self.usable, self._waits, self.node_best_state)
-        self._touched_count = _grow_relay_tree(
-            transitions.indptr, transitions.target, transitions.cost, kernel_array(cost, EDGE_VALUE_DTYPE),
-            kernel_array(length_m, np.float64), self._edge_to, entries.states, entries.cost,
-            kernel_array(home_m, np.float64), float(limit_m), float(join_m), int(last), arriving.node_best_state,
-            arriving.predecessor, self.state_cost, self.state_length_m, self.predecessor, self.usable, self._waits, self._touched,
-            self._through, self._seen,
-        )
-        self._node_count = _fold_touched(
-            self._touched, self._touched_count, self._edge_to, self.state_cost, self.node_best_state, self._nodes)
-        return self._nodes[:self._node_count]

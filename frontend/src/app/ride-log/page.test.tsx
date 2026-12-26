@@ -51,6 +51,20 @@ function serveRides(rides: RideSummary[]) {
   onBackend("GET", "/api/me/rides", () => Response.json(rides));
 }
 
+/** 走りの詳しい中身を返し、消す要求は`settle`を呼ぶまで返さない。 */
+function holdDelete() {
+  onBackend("GET", "/api/me/rides/:id", () =>
+    Response.json({ ...MORNING, track: { type: "MultiLineString", coordinates: [] } }),
+  );
+  let settle: (status: number) => void = () => {};
+  const deleted = onBackend(
+    "DELETE",
+    "/api/me/rides/:id",
+    () => new Promise<Response>((resolve) => (settle = (status) => resolve(new Response(null, { status })))),
+  );
+  return { deleted, settle: (status: number) => act(() => settle(status)) };
+}
+
 function renderPage() {
   const user = userEvent.setup();
   render(<RideLogPage />);
@@ -98,7 +112,7 @@ describe("走行ログ", () => {
     ]);
 
     await user.click(screen.getByRole("button", { name: translate("ride.log.delete") }));
-    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteCancel") }));
+    await user.click(screen.getByRole("button", { name: translate("common.cancel") }));
     expect(deleted).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: translate("ride.log.delete") }));
     await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
@@ -106,6 +120,42 @@ describe("走行ログ", () => {
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/18 17:05820m15分"]));
     expect(deleted.map(({ path }) => path)).toEqual(["/api/me/rides/ride-morning"]);
     expect(screen.queryByRole("region", { name: translate("map.rideTrack") })).not.toBeInTheDocument();
+  });
+
+  it("確かめて消している間は、ほかの走りを開いてから戻っても消す操作を始められず、消せなければ誤りを出して走りを一覧に残す", async () => {
+    serveRides([MORNING, EVENING]);
+    const { deleted, settle } = holdDelete();
+    const user = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /2026\/11\/21/ }));
+    await user.click(await screen.findByRole("button", { name: translate("ride.log.delete") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
+    await user.click(screen.getByRole("button", { name: /2026\/11\/18/ }));
+    await user.click(screen.getByRole("button", { name: /2026\/11\/21/ }));
+    expect(await screen.findByRole("button", { name: translate("ride.log.delete") })).toBeDisabled();
+
+    settle(500);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: translate("ride.log.delete") })).toBeEnabled();
+    expect(deleted).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /2026\/11\/21/ })).toBeInTheDocument();
+  });
+
+  it("消している間にほかの走りを開くと、消し終えてもその走りは開いたまま", async () => {
+    let rides = [MORNING, EVENING];
+    onBackend("GET", "/api/me/rides", () => Response.json(rides));
+    const { settle } = holdDelete();
+    const user = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /2026\/11\/21/ }));
+    await user.click(await screen.findByRole("button", { name: translate("ride.log.delete") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.log.deleteConfirm") }));
+    await user.click(screen.getByRole("button", { name: /2026\/11\/18/ }));
+
+    rides = [EVENING];
+    settle(204);
+    await waitFor(() => expect(screen.queryByRole("button", { name: /2026\/11\/21/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /2026\/11\/18/ })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("「同意の取り消し」で同意をやめ、走りの一覧は残したまま、記録をやめていることを出す", async () => {

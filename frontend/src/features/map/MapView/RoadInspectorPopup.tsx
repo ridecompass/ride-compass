@@ -1,5 +1,6 @@
 "use client";
 
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -115,10 +116,17 @@ function OsmTags({ wayId, result }: { wayId: number | null; result: RoadInspecti
     ...(result === null ? [] : Object.entries({ highway: result.highway, ...result.tags })),
   ];
   return (
-    <details className="border-t border-border pt-1 [&_summary]:cursor-pointer">
-      <summary className={hintClass} data-usage={t("osmTagsUsage")}>
-        {t("osmTags")}
-      </summary>
+    <Disclosure
+      className="border-t border-border pt-1"
+      triggerClassName={cn(hintClass, "group flex items-center gap-1")}
+      usage={t("osmTagsUsage")}
+      summary={
+        <>
+          <DisclosureChevron />
+          {t("osmTags")}
+        </>
+      }
+    >
       <dl className="m-0 grid gap-0.5 font-mono text-caption">
         {rows.map(([key, value]) => (
           <div key={key} className="grid grid-cols-[minmax(0,auto)_1fr] gap-1.5">
@@ -127,6 +135,6 @@ function OsmTags({ wayId, result }: { wayId: number | null; result: RoadInspecti
           </div>
         ))}
       </dl>
-    </details>
+    </Disclosure>
   );
 }
