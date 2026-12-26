@@ -4,7 +4,6 @@
 import { Need, decide } from "./decide.js";
 import { batch } from "./github.js";
 import { byName, masterRuns, readFacts, recentRuns, subjectTasks } from "./facts.js";
-import { NO_GRANDCHILD, makesGrandchild } from "./family.js";
 import { fieldValues } from "./fields.js";
 import { confirmConditions, norm } from "./body.js";
 import { askText, droppedQuestion, isQuestionLabel } from "./questions.js";
@@ -33,10 +32,6 @@ function writesOf(f, d, config) {
   for (const b of d.unblock) {
     ops.push(["removeBlockedBy", "RemoveBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
       body: `#${f.number} の変更が master に入り、#${f.number} に残るのはユーザーの確かめだけなので、前提（blocked by #${f.number}）を外しました。` }]);
-  }
-  for (const b of d.reblock) {
-    ops.push(["addBlockedBy", "AddBlockedByInput", { issueId: b.id, blockingIssueId: f.id }], ["addComment", "AddCommentInput", { subjectId: b.id,
-      body: `#${f.number} に確かめのほかの残りができたので、外した前提（blocked by #${f.number}）を張り直しました。` }]);
   }
   if (d.closePr) ops.push(["closePullRequest", "ClosePullRequestInput", { pullRequestId: d.closePr }]);
   if (d.ready) ops.push(["markPullRequestReadyForReview", "MarkPullRequestReadyForReviewInput", { pullRequestId: f.pr.id }]);
@@ -72,8 +67,7 @@ export async function settle(gh, config, number, runs, moved = false) {
   await Promise.all(d.cancel.map((id) => gh.rest("POST", `/repos/${config.code}/actions/runs/${id}/cancel`).catch((e) => {
     if (!/: 409 /.test(e.message)) throw e;
   })));
-  // 張り直した後の issue は、今の前提の一覧（near）に無いので足す。
-  return { ...f, ...d, closedNow: f.open && !d.open, near: [...f.near, ...d.reblock.map((b) => b.number)] };
+  return { ...f, ...d, closedNow: f.open && !d.open };
 }
 
 // 事実を変える出来事だけを、決まった置き場から受ける。ゲート自身の書き込みのこだまは受けない（ゲートが閉じた issue の先は、閉じたその場で決め直す。src/flow.js: handle）。
@@ -131,21 +125,8 @@ const ROUTES = {
     if (p.action === "field_added" || p.action === "field_removed") return { numbers: [p.issue.number], moved: p.sender.login === config.user };
     return { numbers: [p.issue.number], around: p.action === "closed" || p.action === "reopened" };
   },
-  // 親子が張られた・外された。孫になる張り方（src/family.js: makesGrandchild）は、張られた直後に外して子に知らせる（作る前に止める口は GitHub に無い）。
-  async sub_issues(gh, config, p) {
-    const [parent, child] = [p.parent_issue, p.sub_issue];
-    if (p.action === "sub_issue_added") {
-      const { owner: o, name: r } = config.repos.tasks;
-      const x = (await gh.gql(`query($o:String!,$r:String!,$p:Int!,$c:Int!){repository(owner:$o,name:$r){p:issue(number:$p){parent{number}}
-        c:issue(number:$c){subIssues(first:1){nodes{number}}}}}`, { o, r, p: parent.number, c: child.number })).repository;
-      if (makesGrandchild(x.p.parent, x.c.subIssues.nodes.length)) {
-        await gh.gql(`mutation($p:ID!,$c:ID!,$b:String!){removeSubIssue(input:{issueId:$p,subIssueId:$c}){clientMutationId}
-          addComment(input:{subjectId:$c,body:$b}){clientMutationId}}`,
-        { p: parent.node_id, c: child.node_id, b: `#${parent.number} との親子の関係を外しました。${NO_GRANDCHILD}` });
-      }
-    }
-    return { numbers: [parent.number, child.number] };
-  },
+  // 親子が張られた・外された。
+  sub_issues: (gh, config, p) => ({ numbers: [p.parent_issue.number, p.sub_issue.number] }),
   issue_comment: (gh, config, p) => ({ numbers: [p.issue.number] }),
   pull_request: (gh, config, p) => ({ numbers: branch(config, p.pull_request.head.ref) }),
   // 検査の実行の出来事（申し込み・始まり・終わり）。作業ブランチの実行はブランチの名前から、master の実行（マージのコミットの検査）は

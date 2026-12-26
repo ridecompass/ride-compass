@@ -1,7 +1,7 @@
 // issue の本文を書き直す。--pull で今の本文（頭のゲートの印を除いたもの）をファイルへ出し、読んだ時の本文を <ファイル>.orig に取っておく。
-// 直したファイルを渡すと、本文が読んだ時から変わっていれば（ゲートや担当が書いた）上書きせずに断り、行き先がどれにも当たらない項目・言葉が
+// 直したファイルを渡すと、本文が読んだ時から変わっていれば（ゲートや担当が書いた）上書きせずに断り、行き先がどれにも当たらない言葉が
 // あれば断る（tools/flow-gate/src/body.js: misboundSteps）。書く前に、書いたあとの本文でゲートの決め方を下見し（tools/flow-gate/src/gate.js: preview）、
-// 行き先の無い項目・言葉が残れば、ゲートが実装担当へ渡すことを書いてから書く（行き先は着手した実装担当が書いてよい）。頭のゲートの印は今のものを残す。
+// 行き先の無い言葉が残れば、ゲートが実装担当へ渡すことを書いてから書く（行き先は着手した実装担当が書いてよい）。頭のゲートの印は今のものを残す。
 // 使い方: node .claude/skills/file-issue/scripts/body.mjs <issue の番号> --pull <ファイル>
 //         node .claude/skills/file-issue/scripts/body.mjs <issue の番号> <ファイル>
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
