@@ -3,7 +3,6 @@
 型は`domain/registry.py`が持つ。
 """
 
-
 from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.registry import (
     DisplayAxisSpec,
