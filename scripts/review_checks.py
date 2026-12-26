@@ -10,17 +10,12 @@
     python scripts/review_checks.py trigger   # 周期レビューの発火判定
     python scripts/review_checks.py friction  # 前のレビューより後の流れの摩擦と保守の候補の行（gh で置き場を読む）
     python scripts/review_checks.py turns     # ユーザーの番と開発機が持っている issue の一覧（gh で置き場を読む）
-    python scripts/review_checks.py change    # 変更の増減と規模の札（master との差分から）
 
 終了コード: `docs`は違反があれば1、`friction`は前回レビューのタグが無ければ1。どれも、測れずに止まれば（下の HEAD の遅れ等）0でない。
 それ以外は表示のみで0。
 
-`change`は検知器ではなく、作業者が自分の差分に対してその場で打つ報告である
-（差分の起点を選ぶので、検知器を足す条件の外にある）。
-
 `size`・`metrics`・`trigger`はプロジェクトの今の姿を HEAD から測るので、HEAD が origin/master より
-遅れていれば止まる（`scripts/checkout_freshness.py`）。`docs`は手元の作業ツリーそのものを検査し、
-`change`は origin/master との差分を報告するので、遅れに左右されない。`friction`はタグの時刻と置き場の issue だけを、`turns`は置き場の
+遅れていれば止まる（`scripts/checkout_freshness.py`）。`docs`は手元の作業ツリーそのものを検査するので、遅れに左右されない。`friction`はタグの時刻と置き場の issue だけを、`turns`は置き場の
 issue だけを読む。
 """
 
@@ -37,7 +32,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from repo_git import UPSTREAM, merge_base, run
+from repo_git import run
 from repo_population import (
     EXAMPLE,
     GENERATED_PREFIXES,
@@ -552,59 +547,6 @@ def cmd_turns(args: argparse.Namespace) -> int:
     return 0
 
 
-# --- 差分の報告（作業者が自分の差分に対して打つ。検査ではない） -----------------
-
-#: .claude/skills/file-issue/SKILL.md「規模の札」の閾値（実装＋テストの変更行の上限）。
-SIZE_LABELS = ((200, "S"), (1000, "M"))
-GENERATED_NAMES = ("package-lock.json",)
-
-
-def change_kind(path: str) -> str:
-    """変更の行数を分ける種別。規模の札は実装とテストだけで決まる。
-
-    実装とテストは総量と同じ分け方（`volume_kind`）で、コードでないファイルは設定。
-    """
-    if path.startswith(GENERATED_PREFIXES) or path.endswith(GENERATED_NAMES):
-        return "生成物"
-    if path.endswith(".md"):
-        return "文書"
-    return volume_kind(path) or "設定"
-
-
-def cmd_change(args: argparse.Namespace) -> int:
-    target = args.head or "HEAD"
-    mb = merge_base(target, args.base, cwd=REPO_ROOT)
-    # -z では、移したファイルの行が「追加\t削除\t」のあと移す前と後のパスを別の欄に持つ。
-    fields = git("diff", "-M", "--numstat", "-z", mb, *([args.head] if args.head else [])).split("\0")
-    rows = []
-    i = 0
-    while i < len(fields) - 1:
-        plus, minus, path = fields[i].split("\t", 2)
-        i += 1
-        if not path:
-            path = fields[i + 1]
-            i += 2
-        if plus != "-":
-            rows.append((path, int(plus), int(minus)))
-    if not args.head:
-        for path in filter(None, git("ls-files", "-z", "--others", "--exclude-standard").split("\0")):
-            rows.append((path, len(read_text(REPO_ROOT / path).splitlines()), 0))
-    totals = {kind: [0, 0] for kind in ("実装", "テスト", "文書", "設定", "生成物")}
-    for path, added, deleted in rows:
-        pair = totals[change_kind(path)]
-        pair[0] += added
-        pair[1] += deleted
-    measured = sum(totals["実装"]) + sum(totals["テスト"])
-    label = next((name for limit, name in SIZE_LABELS if measured <= limit), "L")
-    shown = git("rev-parse", "--short", args.head).strip() if args.head else "作業ツリー（未追跡のファイルを含む）"
-    print(f"## 変更の増減（{mb[:8]}..{shown}）")
-    print("増減: " + "・".join(f"{kind} +{a:,}/−{d:,}" for kind, (a, d) in totals.items()
-                             if kind in ("実装", "テスト", "文書") or a or d))
-    print(f"規模: {label}（実装＋テスト {measured:,}行。{SIZE_LABELS[0][0]}以下 S・"
-          f"{SIZE_LABELS[1][0]}以下 M・超えると L。本番DBへ書くタスクは行数によらず L）")
-    return 0
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -620,10 +562,6 @@ def main() -> int:
     p = sub.add_parser("trigger", help="周期レビューの発火判定")
     p.add_argument("--only-fired", action="store_true", help="発火したときだけ出す（セッションの始まりのフック）")
     p.set_defaults(func=cmd_trigger, measures_head=True)
-    p = sub.add_parser("change", help="変更の増減と規模の札")
-    p.add_argument("--base", default=UPSTREAM, help="比べる相手（合流点から見る）")
-    p.add_argument("--head", help="見る版（省くと作業ツリー）")
-    p.set_defaults(func=cmd_change, measures_head=False)
     p = sub.add_parser("size", help="規模と前回比")
     p.add_argument("--top", type=int, default=5, help="領域ごとに見る上位件数")
     p.set_defaults(func=cmd_size, measures_head=True)
