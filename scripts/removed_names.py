@@ -1,4 +1,4 @@
-"""範囲で消えた名前を、今の維持する対象の人が読む文と、置き場の開いた issue から探す。
+"""範囲で消えた名前を、今の維持する対象の人が読む文から探す。
 
 撤去のあとに、消えた名前を今のもののように名指す文が残るのを見つける。消えた名前は次の3つで、今の作業ツリーに無いものに限る。
   - 範囲の各コミットの削除行にある定義名（`DEFINITIONS`の形の複合の名前。今の作業ツリーのコードの字句に無いもの）
@@ -10,12 +10,11 @@
     囲みの中の何にでも当たるので引かない。`select`・`plural`の入れ子の`{}`を持つ値は形が定まらないので引かない。
 消えた定義の、消す前の版の説明（直前のコメントと、Python の docstring）も出す。名前を出さずに振る舞い・置き場で語る文を、人が grep する手がかりにする。
 探す先は、維持する対象（`repo_population.py: is_maintained_prose`）の人が読む文（テストのファイル（`review_checks.py: is_test`）は、
-テスト名を文字列で書くので全文）と、置き場の開いた issue の題名と本文。
+テスト名を文字列で書くので全文）。
 出すのは候補で、断りつきで経緯を書いた文と、たまたま同じ綴りの外の名前は、読んで外す。
 
-使い方: python scripts/removed_names.py [<範囲>] [--no-issues]
+使い方: python scripts/removed_names.py [<範囲>]
   範囲（`A..B`）を省くと、origin の master との合流点から今の作業ツリーまで（まだコミットしていない変更を含む）。
-  開いた issue は`gh issue list`を1回打って読む。担当は置き場を読めるよう`GH_TOKEN=$FLOW_BOT_TOKEN`を付ける。
 """
 
 from __future__ import annotations
@@ -23,7 +22,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -40,7 +38,6 @@ from repo_population import (
 from review_checks import is_test
 
 ROOT = Path(__file__).resolve().parents[1]
-TASKS_REPO = "ridecompass/ride-compass-tasks"
 MESSAGES = "frontend/messages/ja.json"
 #: 画面の語を名指すときの囲み（開き→閉じ）。
 QUOTES = {"「": "」", "『": "』", "“": "”", '"': '"', "`": "`"}
@@ -260,30 +257,9 @@ def prose_hits(root: Path, names: set[str], words: set[str] = frozenset()) -> li
             for rel_path, prose in _maintained_prose(root) for m in _hits(word, prose)]
 
 
-def issue_hits(names: set[str], issues: list[dict], words: set[str] = frozenset()) -> list[str]:
-    """開いた issue の題名・本文が、消えた名前か画面の語を書いた所（`#番号 題名: 名前`）。"""
-    if not names and not words:
-        return []
-    word = _word(names, words)
-    hits = []
-    for issue in issues:
-        found = sorted({m[m.lastgroup] for m in _hits(word, f"{issue['title']}\n{issue.get('body') or ''}")})
-        hits += [f"#{issue['number']} {issue['title']}: {name}" for name in found]
-    return hits
-
-
-def _open_issues() -> list[dict]:
-    out = subprocess.run(
-        ["gh", "issue", "list", "-R", TASKS_REPO, "--state", "open", "--limit", "1000", "--json", "number,title,body"],
-        capture_output=True, text=True, encoding="utf-8", check=True,
-    ).stdout
-    return json.loads(out)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("range", nargs="?", help="範囲（A..B）。省くと origin の master との合流点から今の作業ツリーまで")
-    parser.add_argument("--no-issues", action="store_true", help="置き場の開いた issue を読まない")
     args = parser.parse_args(argv)
 
     names = removed_names(ROOT, args.range)
@@ -294,9 +270,6 @@ def main(argv: list[str] | None = None) -> int:
     descriptions = removed_descriptions(ROOT, args.range, names)
     print("## 消えた定義の説明（振る舞い・置き場の語で、今の文を引く手がかり）")
     print("\n".join(f"{name}: {text}" for name, text in sorted(descriptions.items())) or "なし")
-    if not args.no_issues:
-        print("## 開いた issue に残る名前（前提に書いていれば、その issue へ知らせる）")
-        print("\n".join(issue_hits(names, _open_issues(), words)) or "なし")
     return 0
 
 
