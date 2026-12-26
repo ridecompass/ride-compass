@@ -36,6 +36,8 @@ TIMELINE_SLOT_STARTS = [
 #: 先頭の2つは、注意報級の境目（十の位が2から）の両側。
 THUNDER_CODES = ["11", "20", "20", "01", "01", "01", "01", "01", "01", "01"]
 THUNDER_ADDITIONS = ["突風", "ひょう"]
+#: 東京地方（一次細分区域）の雪の段。千代田区の項目は雪を持たない。
+SNOW_CODES = ["01"] * 10
 
 
 def _significancy(kind_type: str, locals_: list[dict]) -> dict:
@@ -54,7 +56,7 @@ TIMELINE_DOCUMENT = {
             "timeDefinesKey": "7f145200e9ecb57c28bcef00431b510b08e0d02c7ff7bd72f09d80000c53d2d4",
             "timeDefines": [{"dateTime": start, "duration": "PT3H"} for start in TIMELINE_SLOT_STARTS],
             "class10Items": [
-                {"areaCode": CLASS10_CODE, "kinds": [_significancy("雷危険度", [{"codes": ["01"] * 10}])]},
+                {"areaCode": CLASS10_CODE, "kinds": [_significancy("雪危険度", [{"codes": SNOW_CODES}])]},
             ],
             "class20Items": [
                 {

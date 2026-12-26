@@ -9,11 +9,10 @@
 ここで見ないもの:
 - 材料の値を求めるSQLが返す値 → `test_material_values.py`
 - 材料を数値と分類の行列へ分けること → `test_road_graph_repository_contracts.py`
-- 欠損率をDBで数えること・測らない材料の理由 → `test_material_coverage.py`・`test_material_catalog_routes.py`
+- 欠損率をDBで数えること・測らない材料の理由・それを配るAPI → `test_material_coverage.py`
 - 一次属性の行に配る色 → `test_display_palette.py`
 - 一次属性の表示の宣言の検証 → `test_registry.py`・`test_primary_attributes.py`
 - 停止要因の点を地図でまとめるSQL（`stop_poi_map_group_sql`）→ タイルを焼くテスト（`test_road_graph_repository_contracts.py`）
-- 材料の欠損割合を配るAPI → `test_material_catalog_routes.py`
 """
 
 from contextlib import nullcontext
