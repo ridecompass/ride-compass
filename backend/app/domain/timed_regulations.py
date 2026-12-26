@@ -50,17 +50,19 @@ class RegulationJudgement:
     #: 通らない禁止の曲がりの（入る区間, 出る区間）の行（切り出した区間の順。形は(曲がり, 2)）。
     turns: np.ndarray
 
+    def _position(self, row: int) -> int | None:
+        """切り出した区間の順の行`row`の、`rows`の中の位置。規制の当たらない区間はNone。"""
+        position = int(np.searchsorted(self.rows, row))
+        return position if position < len(self.rows) and self.rows[position] == row else None
+
     def timed_at(self, row: int) -> bool:
         """切り出した区間の順の行`row`で、時刻で変わる規制の組を効くとみなしたか。"""
-        position = int(np.searchsorted(self.rows, row))
-        return position < len(self.rows) and self.rows[position] == row and bool(self.timed[position])
+        return (position := self._position(row)) is not None and bool(self.timed[position])
 
     def layer_values_at(self, row: int) -> dict[str, str | None] | None:
         """切り出した区間の順の行`row`の地図の線の層の値。規制の当たらない区間はNone（道路網の値のまま）。"""
-        position = int(np.searchsorted(self.rows, row))
-        if position >= len(self.rows) or self.rows[position] != row:
-            return None
-        return {key: column.value_at(position) for key, column in self.layers.items()}
+        position = self._position(row)
+        return None if position is None else {key: column.value_at(position) for key, column in self.layers.items()}
 
 
 class TimedRegulations:
@@ -172,7 +174,7 @@ def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime, *, 
 def _codes(network: RoadNetwork, rows: np.ndarray, active: np.ndarray, *, slotless_active: bool,
            ) -> dict[RegulationKind, np.ndarray]:
     return regulation_codes(
-        np.asarray(rows, dtype=np.int64), network.edge_regulation_start, network.edge_regulation_count,
+        rows, network.edge_regulation_start, network.edge_regulation_count,
         network.regulation_index, network.regulation_kind, network.regulation_slot_count, active,
         slotless_active=slotless_active)
 

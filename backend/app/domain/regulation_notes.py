@@ -3,6 +3,7 @@
 """
 
 from collections.abc import Sequence
+from itertools import groupby
 
 from app.domain.traffic_regulation import (
     HOLIDAY_BIT,
@@ -15,7 +16,6 @@ from app.domain.traffic_regulation import (
 )
 
 _WEEKDAY_NAMES = "月火水木金土日"
-
 
 
 def _clock(minutes: int) -> str:
@@ -31,14 +31,11 @@ def _hours_text(start: int | None, end: int | None) -> str:
 def _days_text(days: int | None) -> str:
     if days is None or days & WEEKDAY_BITS == WEEKDAY_BITS:
         return ""
-    runs: list[list[int]] = []
-    for weekday in (w for w in range(7) if days & (1 << w)):
-        if runs and runs[-1][1] == weekday - 1:
-            runs[-1][1] = weekday
-        else:
-            runs.append([weekday, weekday])
-    names = [_WEEKDAY_NAMES[a] if a == b else f"{_WEEKDAY_NAMES[a]}{'・' if b == a + 1 else '〜'}{_WEEKDAY_NAMES[b]}"
-             for a, b in runs]
+    # 続く曜日（曜日の番号と並びの番号の差が同じもの）を1つの続きにする。
+    runs = [[weekday for _, weekday in run] for _, run in groupby(
+        enumerate(w for w in range(7) if days & (1 << w)), lambda pair: pair[1] - pair[0])]
+    names = [_WEEKDAY_NAMES[run[0]] if len(run) == 1
+             else f"{_WEEKDAY_NAMES[run[0]]}{'・' if len(run) == 2 else '〜'}{_WEEKDAY_NAMES[run[-1]]}" for run in runs]
     return "・".join([*names, *(["休日"] if days & HOLIDAY_BIT else [])])
 
 
