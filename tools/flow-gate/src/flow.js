@@ -17,7 +17,7 @@ export async function handle(gh, { inbox }, config, name, payload) {
   }
   if (name === "recheck") {
     const runs = await recentRuns(gh, config);
-    return dispatch(gh, config, [await settle(gh, config, payload.number, runs)], [], runs);
+    return dispatch(gh, config, [await settle(gh, config, payload.number, runs, { recheck: true })], [], runs);
   }
   if (ignored(config, name, payload)) return;
   const w = payload.workflow_run;
@@ -25,7 +25,7 @@ export async function handle(gh, { inbox }, config, name, payload) {
   const { numbers, moved, around } = run ? { numbers: [run.number] } : await route(gh, config, name, payload);
   if (!numbers.length) return; // 担当でないワークフローの出来事等。実行の一覧も読まない
   const runs = await recentRuns(gh, config);
-  const settled = await Promise.all(numbers.map((n) => settle(gh, config, n, runs, moved)));
+  const settled = await Promise.all(numbers.map((n) => settle(gh, config, n, runs, { moved })));
   // 閉じた・開き直した issue（出来事が指すものと、ゲートがいま閉じたもの）と、ゲートがいま前提を外した issue の矢印1本の先も、閉じるものが無くなるまで、振り出す前に決め直す
   // （古いステータスで親を振り出さない）。先の番号は、決め直しで読んだ事実にある。
   const seen = new Set(numbers);

@@ -4,7 +4,7 @@ import { originOf } from "./family.js";
 import { FIELDS, startTime, valuesOf } from "./fields.js";
 import { pages } from "./github.js";
 import { bodyFacts, conditions, norm, prose, remaining } from "./body.js";
-import { FIXED, answerText, approvedSplitTitles, askerOf, droppedQuestion, fixWords, isAnswer, isQuestion, latestQuestion, questionHead, readProblems } from "./questions.js";
+import { FIXED, answerText, approvedSplitTitles, askerOf, droppedQuestion, fixWords, isAnswer, isQuestion, latestQuestion, questionHead, questionLabel, readProblems } from "./questions.js";
 
 // 対話作業か。種類は作るとき（最初に付いた種類）で決まり、あとから境目をまたいで変えても変わらない（types は今より前の種類の古い順）。
 const dialogOf = (config, types, type) => [...types, type].find(Boolean) === config.dialogType;
@@ -63,7 +63,7 @@ const checkRuns = (config, commit) => (commit?.checkSuites.nodes ?? []).filter((
 const query = () => `query($to:String!,$tn:String!,$n:Int!,$co:String!,$cn:String!,$head:String!){
  t:repository(owner:$to,name:$tn){issueTypes(first:20){nodes{id name}} labels(first:100){nodes{id name}}
   issue(number:$n){id title state stateReason closedAt body author{login} editor{login} issueType{name} assignees(first:10){nodes{login}} labels(first:20){nodes{name}}
-  comments(last:40){totalCount nodes{body url createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state}}
+  comments(last:40){totalCount nodes{body url createdAt author{login}}} ${FIELDS} ${relationsOf(true)} blocking(first:20){nodes{id number state labels(first:20){nodes{name}}}}
   timelineItems(first:50,itemTypes:[ISSUE_TYPE_CHANGED_EVENT]){nodes{...on IssueTypeChangedEvent{prevIssueType{name} issueType{name}}}}
   closer:timelineItems(last:1,itemTypes:[CLOSED_EVENT]){nodes{...on ClosedEvent{actor{login}}}}
 }}
@@ -246,7 +246,8 @@ export async function readFacts(gh, config, number, runs) {
   return { ...task, later, author: i.author?.login, editedByClaude: i.editor?.login === config.claude, closedByClaude, parent: p && { number: p.number }, origin: originOf(norm(i.body)), merged: Boolean(merged),
     lastMerged: merged ? { number: merged.number, url: merged.url, images: merged.comments.nodes.flatMap((n) => [...prose(n.body).matchAll(IMAGE)].map((m) => m[1])) } : null,
     fix,
-    blocking: i.blocking.nodes.filter((x) => x.state === "OPEN"), unread, answerRead, number,
+    // 開いた後の issue（adopting は、答えの無い採否の問いを待っているか。src/decide.js: adoptable）。
+    blocking: i.blocking.nodes.filter((x) => x.state === "OPEN").map((x) => ({ id: x.id, number: x.number, adopting: x.labels.nodes.some((l) => l.name === questionLabel("採否")) })), unread, answerRead, number,
     id: i.id, closedAs: i.stateReason, ...bodyFacts(i.body, number), question, dead, types, dialog,
     ids: { types: byName(t.issueTypes), labels: byName(t.labels) }, handed, ended: ended && { kind: ended.kind }, runs: held,
     // 閉じた・開き直したときに決め直す、矢印1本でつながる開いた issue（後・親・子）。
