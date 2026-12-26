@@ -243,7 +243,7 @@
 | `tile_property` | MVTタイルへ既に焼き込み済みのプロパティ名。`None`はタイルに載らない材料。列は`value_sql`から組む（上の「タイルへ焼く列」） |
 | `primary_attribute` | 対応する一次属性（`PRIMARY_ATTRIBUTES`の宣言そのもの。idの文字列では指さない）。材料idと一次属性id（frontendの`primaryAttributes.ts`が使う名前空間）は名前が異なるため明示的に対応させる |
 | `source` | 値の出どころ（`"db"`・`"road_class"`）。DB（`value_sql`で求める）か、道の区分から都度作る区分の列（`domain/road_classes.py: class_columns`） |
-| `value_sql` | その材料の値をDBから求めるSQL式。出どころが`"db"`の材料だけが持つ。揃わない宣言は登録時に断る。タイルへ焼く材料は必ず持つ |
+| `value_sql` | その材料の値をDBから求めるSQL式。出どころが`"db"`の材料だけが持つ。タイルへ焼く材料は必ず持つ |
 | `coverage` | 欠損率の測り方。way単位・区間単位・対象外の3択で、**どれかを必ず持つ**（どちらの一覧にも載っていない材料を型として作れなくする） |
 | `value_labels` | categorical材料の値ごとの日本語ラベル対訳表（生成物`material-catalog.json`が届ける） |
 | `not_applicable_values` | OSMで「これではない」と明記する値（`bridge=no`等）。押した道の窓は当てはまらない事実として出さない |

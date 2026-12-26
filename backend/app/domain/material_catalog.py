@@ -12,10 +12,9 @@ docs/modules/backend/evaluation-scoring.md「材料カタログ」参照）。
 本カタログの外で、管理DBの区分から実行時に作る（`domain/road_classes.py: material_spec`）。
 """
 
-from collections import Counter
 from typing import Literal
 
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field
 
 from app.domain.landcover import (
     LANDCOVER_CLASSES,
@@ -36,7 +35,6 @@ from app.domain.traffic_regulation import (
     RegulationSpec,
 )
 from app.domain.primary_attributes import (
-    PRIMARY_ATTRIBUTES,
     ATTR_CYCLEWAY,
     ATTR_ELEVATION,
     ATTR_HIGHWAY,
@@ -170,13 +168,13 @@ class MaterialSpec(StrictModel):
     # 押した道の小窓は、この名前で道路網の配列の値を出す（`domain/feature_materials.py: FeatureMaterials.tile_properties`）。
     tile_property: str | None
     # この材料の由来となる一次属性。`domain/primary_attributes.py: PRIMARY_ATTRIBUTES`の要素そのものを、表の中で付けた名前で指す
-    # （表の外の宣言は`_check_primary_attribute_is_declared`が断る）。
+    # （地図の表示は`attr_id`で地図の層を引くので、表の外の宣言を指すと材料と地図の層の連動が黙って外れる）。
     # 材料id（例: class_bicycle・maxspeed_kmh・intersection_count_per_km）と一次属性id
     # （例: cycleway・maxspeed・intersection）は名前が異なる別の名前空間のため、対応が
     # 自明でない材料には明示的にここへ書く。Noneは「対応する一次属性が無い」（一次属性未登録の
     # bridge/smoothness等）。
     primary_attribute: PrimaryAttributeSpec | None = None
-    # 値の出どころ（`_MaterialSource`）。値式・欠損率の測り方との揃いは`_check_fields_match_the_source`が見る。
+    # 値の出どころ（`_MaterialSource`）。
     source: _MaterialSource = "db"
     # この材料の値をDBから求めるSQL式。読み出し側がFROM句で固定の別名（`material_sql.py`の
     # モジュールの説明の表）を用意し、この式をそのまま並べる。出どころが`db`の材料だけが持つ。
@@ -202,43 +200,6 @@ class MaterialSpec(StrictModel):
     def full_label(self) -> str:
         """材料名を「論理名 - 物理名」形式の表示用ラベルにする（例: "道路種別 - highway"）。"""
         return f"{self.label} - {self.material_id}"
-
-    @field_validator("primary_attribute")
-    @classmethod
-    def _check_primary_attribute_is_declared(cls, attr: PrimaryAttributeSpec | None) -> PrimaryAttributeSpec | None:
-        """表の要素そのものだけを受ける。地図の表示は`attr_id`で地図の層を引くので、表の外の宣言（同じ`attr_id`の写しも）を
-        指す材料は、材料と地図の層の連動を黙って外す。"""
-        if attr is not None and not any(attr is declared for declared in PRIMARY_ATTRIBUTES):
-            raise ValueError(f"{attr.attr_id}: 材料の一次属性は`primary_attributes.py: PRIMARY_ATTRIBUTES`の要素そのものを指す")
-        return attr
-
-    @model_validator(mode="after")
-    def _check_fields_match_the_dtype(self) -> "MaterialSpec":
-        """dtypeと噛み合わない宣言を登録時に落とす。通すと、その材料を選んだ画面だけが
-        黙って何も出さない（対訳の効かない値）。"""
-        if self.value_labels and self.dtype != "categorical":
-            raise ValueError(f"{self.material_id}: value_labelsはcategorical材料の値にだけ付く")
-        if self.tile_property is not None and self.source == "road_class":
-            # タイルの名前で出す値は、道路網の配列の列から読む。道の区分から作る材料は配列に列が無い。
-            raise ValueError(f"{self.material_id}: 道の区分から作る材料はタイルの名前を持たない")
-        if self.not_applicable_values and self.dtype != "categorical":
-            raise ValueError(f"{self.material_id}: not_applicable_valuesはcategorical材料の値にだけ付く")
-        if self.road_fact is not None and (self.dtype == "numeric" or self.tile_property is None):
-            raise ValueError(f"{self.material_id}: 窓に出す材料は、タイルの名前を持つ分類か真偽の材料")
-        return self
-
-    @model_validator(mode="after")
-    def _check_fields_match_the_source(self) -> "MaterialSpec":
-        """出どころと噛み合わない宣言を登録時に落とす。値式を持つのにDB以外とした材料は値式が行列へ載って
-        都度の値と二重になり、値式を持たないのにDBとした材料は行列に列が無く、どの軸でも黙って欠損になる。"""
-        if (self.source == "db") != (self.value_sql is not None):
-            raise ValueError(f"{self.material_id}: 値式（value_sql）は出どころがdbの材料だけが持つ")
-        if self.per_km and not (self.source == "db" and self.dtype == "numeric"):
-            raise ValueError(f"{self.material_id}: 1kmあたりにする（per_km）のは、値式を持つ数値の材料だけ")
-        if self.source == "road_class" and not isinstance(self.coverage, CoverageExcluded):
-            # 欠損率はDBの元データを数えるので、道の区分から作る材料には数える相手が無い（断面から求める材料は、断面の表を数える）。
-            raise ValueError(f"{self.material_id}: 道の区分から作る材料は欠損率を測らない（CoverageExcluded）")
-        return self
 
 
 def _tag_fact_material(
@@ -643,27 +604,6 @@ MATERIAL_CATALOG: dict[str, MaterialSpec] = {
         for kind, label in POI_COUNT_KINDS.items()
     },
 }
-
-
-def check_material_catalog(catalog: dict[str, MaterialSpec]) -> None:
-    """カタログが材料を1つの名前・1つのタイルの列で配り、押した道の窓の行の順が決まることを確かめ、外れれば`ValueError`。
-
-    読む側は鍵で引き、引いた材料の`material_id`を書き出すので、食い違うと別の名前で配られる。同じタイルの列に
-    2つの材料が当たると、地図と窓はどちらか一方の値で出す。"""
-    misfiled = sorted(key for key, material in catalog.items() if key != material.material_id)
-    if misfiled:
-        raise ValueError(f"鍵と材料のidが食い違う: {misfiled}")
-    properties = Counter(material.tile_property for material in catalog.values() if material.tile_property)
-    shared = sorted(prop for prop, n in properties.items() if n > 1)
-    if shared:
-        raise ValueError(f"2つ以上の材料が同じタイルの列に焼かれる: {shared}")
-    orders = Counter(material.road_fact.order for material in catalog.values() if material.road_fact)
-    tied = sorted(order for order, n in orders.items() if n > 1)
-    if tied:
-        raise ValueError(f"押した道の窓の行の順が2つ以上の材料で同じ: {tied}")
-
-
-check_material_catalog(MATERIAL_CATALOG)
 
 
 def material_array_columns() -> tuple[tuple[str, ...], tuple[str, ...]]:

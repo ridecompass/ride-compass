@@ -7,8 +7,7 @@
  * 点のソースは、配信される点のタイルの一覧（生成物`region-tile-config.json`の`point_layers`）から1つずつ作り、
  * レイヤーは自分の`tile_kind`のソースを読む。**同じタイルを2つ以上のレイヤーが分け合うときは、種別の集合で分ける**
  * ——分ける条件を持たないと互いの点が混ざる。その集合は源泉の表示の行（`display_axes`の値）から
- * 取る。行が種別を取りこぼすと、その種別の点は地図から消える——行と種別の一覧が一致することは
- * backendのテスト（`test_primary_attributes.py`）が全種別で確かめる。
+ * 取る。行が種別を取りこぼすと、その種別の点は地図から消える。
  *
  * 点の形も源泉が決める。点は先頭の軸の行が持つ絵記号（`glyph`。形は`components/PointIconSwatch/PointIconSwatch.tsx: POINT_GLYPHS`）
  * で描く。描き始める縮尺（`point_min_zoom`）と、重なったときどの層の印を残すか（`point_priority`）・同じ層の中でどの印を残すか
