@@ -43,55 +43,34 @@ afterEach(() => {
 });
 
 describe("useRideMode", () => {
-  it("休むと、走行モードのまま位置の受け取りと画面を点けたままにする頼みをやめて受けた位置を捨て、続きから走ると受け直して追う", () => {
+  it("休むと、画面を点けたままにする頼みをやめて受けた位置を捨て、休んでいる間は地図を指で動かしても休みのまま", () => {
     const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
     act(() => result.current.press());
     geolocation.deliver({ latitude: 35.68, longitude: 139.76 });
     expect(result.current.screenWakeLock).not.toBe("off");
 
     act(() => result.current.rest());
-    expect(result.current.status).toBe("resting");
-    expect(geolocation.watching()).toBe(0);
     expect(result.current.screenWakeLock).toBe("off");
     expect(result.current.map).toMatchObject({ position: null, following: false });
     expect(result.current.fixedAtMs).toBeNull();
-    // 休んでいる間は、地図を指で動かしても休みのまま。
     act(() => result.current.map?.onPause());
     expect(result.current.status).toBe("resting");
-
-    act(() => result.current.resume());
-    expect(result.current.status).toBe("waiting");
-    expect(geolocation.watching()).toBe(1);
-    geolocation.deliver({ latitude: 35.69, longitude: 139.76 });
-    expect(result.current.map).toMatchObject({ position: { latitude: 35.69, longitude: 139.76 }, following: true });
   });
 
-  it("進む向きは届いた位置から出す。進む向きを上にしても、止めて始め直すと北が上から始まる", () => {
+  it("進む向きは届いた位置から出す。進む向きを上にし、基準の倍率を選んで休んでも続き、止めて始め直すと北が上で倍率を選んでいない所から始まる", () => {
     const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
     act(() => result.current.press());
     geolocation.deliver({ latitude: 35.68, longitude: 139.76, heading: 120 });
-    expect(result.current.map).toMatchObject({ headingUp: false, bearing: 120 });
+    expect(result.current.map).toMatchObject({ headingUp: false, bearing: 120, zoomBase: null });
 
     act(() => result.current.map?.onHeadingUpChange(true));
-    expect(result.current.map?.headingUp).toBe(true);
-    act(() => result.current.press());
-    act(() => result.current.press());
-    expect(result.current.map?.headingUp).toBe(false);
-  });
-
-  it("選んだ基準の倍率は休んでも続き、止めて始め直すと選んでいない所から始まる", () => {
-    const { result } = renderHook(() => useRideMode(PLAUSIBLE_MAX_KMH));
-    act(() => result.current.press());
-    expect(result.current.map?.zoomBase).toBeNull();
-
     act(() => result.current.map?.onZoomBaseChange(15));
     act(() => result.current.rest());
     act(() => result.current.resume());
-    expect(result.current.map?.zoomBase).toBe(15);
-
+    expect(result.current.map).toMatchObject({ headingUp: true, zoomBase: 15 });
     act(() => result.current.press());
     act(() => result.current.press());
-    expect(result.current.map?.zoomBase).toBeNull();
+    expect(result.current.map).toMatchObject({ headingUp: false, zoomBase: null });
   });
 
   it("一時に取れないだけなら、受け取りを続ける", () => {

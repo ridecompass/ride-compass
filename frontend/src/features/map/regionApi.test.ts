@@ -1,20 +1,18 @@
 // @vitest-environment node
 /**
- * `features/map/regionApi.ts`——地域のデータの口。地図ライブラリへ渡すタイルのURLと、backendを呼ぶ口
- * （道の窓・地図が塗るレンズの道ごとの材料）。入口は公開の関数。差し替えるのは網（msw）とタイルのオリジンの
- * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）で、確かめるのは戻り値と送った要求。
+ * `features/map/regionApi.ts`——地図ライブラリへ渡すタイルのURL。入口は公開の関数。差し替えるのはタイルのオリジンの
+ * 読み取り口（`lib/tileBaseUrl.ts: tileBaseUrl`）で、確かめるのは戻り値。
  *
  * ここで見ないもの:
  * - タイルのオリジンの決め方 → `lib/tileBaseUrl.test.ts`
  * - 道の区間の線のタイルのURL → `features/map/scene/groups/roadTiles.test.ts`（宣言から作る配信先として見る）
- * - パスの`{名前}`の埋め方 → `lib/apiPath.ts`を通る全URLが同じで、ここでは結果のURLだけを見る
- * - 失敗の文言の組み立て・通信の失敗の包み直し → `lib/apiClient.test.ts`
+ * - パスの綴りと`{名前}`の埋め方 → `lib/apiPath.ts: apiPath`の型と、それを通る全URL
+ * - 押した道の要求のパスと項目名 → `lib/apiClient.ts: backendApi`の型
  * - 道の窓の値を画面へ出すこと → `features/map/MapView/RoadInspectorPopup.test.tsx`
  * - レンズのタイルのURLへ条件を載せること → `features/map/lensTiles.test.ts`
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { onBackend } from "@/testing/backendServer";
 import type { PointTileLayer } from "@/lib/mapDisplay/pointLayers";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
@@ -33,16 +31,5 @@ describe("タイルのURL", () => {
     expect(api.landcoverTileUrl()).toBe(
       `https://tiles.example/api/region/landcover-tiles/{z}/{x}/{y}.png?v=${regionTileConfig.landcover.tile_version}`,
     );
-  });
-});
-
-describe("押した道の事実（fetchRoadInspection）", () => {
-  it("押した地物の鍵を backend の項目名で送り、答えを返す", async () => {
-    const result = { highway: "residential", tags: {}, section: null };
-    const sent = onBackend("POST", "/api/region/road-inspector", () => Response.json(result));
-
-    await expect(api.fetchRoadInspection("123-4")).resolves.toEqual(result);
-
-    expect(sent.map(({ body }) => body)).toEqual([{ feature_key: "123-4" }]);
   });
 });

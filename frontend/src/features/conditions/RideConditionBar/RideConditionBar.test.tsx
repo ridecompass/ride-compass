@@ -99,23 +99,18 @@ describe("走行条件の札 出発時刻", () => {
     expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-24T11:00"));
   });
 
-  it("刻みを切り替えると「今」へ戻し、選んだ刻みは画面を開き直しても残る", async () => {
-    const props = renderBar({ departureTime: jst("2026-09-24T11:00") });
+  it("刻みを切り替えると「今」へ戻し、開いたままの目盛りをその刻みに作り直し、選んだ刻みは画面を開き直しても残る", async () => {
+    const props = renderBar({ departureTime: jst("2026-09-24T09:05") });
     await openRuler("5min");
     expect(props.onDepartureNow).toHaveBeenCalled();
     expect(props.onDepartureTimeChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: timeSlider("nextLabel") }));
+    expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-24T09:10"));
     cleanup();
 
     renderBar();
     await openRuler();
     expect(screen.getByRole("radio", { name: stepName("5min") })).toBeChecked();
-  });
-
-  it("開いたまま刻みを5分へ切り替えると、目盛りを5分刻みに作り直す", async () => {
-    const props = renderBar({ departureTime: jst("2026-09-24T09:05") });
-    await openRuler("5min");
-    await userEvent.click(screen.getByRole("button", { name: timeSlider("nextLabel") }));
-    expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-24T09:10"));
   });
 
   it("閉じて開き直すと、開き直した時刻から目盛りを作り直す", async () => {

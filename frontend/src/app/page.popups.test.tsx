@@ -182,7 +182,7 @@ describe("地図の小窓", () => {
   });
 
   it("道は長押しで、点の上でも押した所に近い道（backend の答え）を開いて区間の選びを外し、その道の線を強調し、タップでは開かず、近くに道の無い所では開かない", async () => {
-    const asked = serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    const asked = serveRoadsAt([ELSEWHERE]);
     // 道の小窓は開いたら道の事実を取りに行く。
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     const user = await openSegmentPopup();
@@ -235,7 +235,7 @@ describe("地図の小窓", () => {
   });
 
   it("道の小窓を開いてから区間を選ぶと道の小窓は閉じ、別の候補を選んで区間の選びが外れても戻らない", async () => {
-    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    serveRoadsAt([ELSEWHERE]);
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
@@ -253,7 +253,7 @@ describe("地図の小窓", () => {
   });
 
   it("「ルート設定」の条件を出して地点を置く間も、点を押すと置かずに小窓を開き、長押しで近い道を開き、近くに道が無ければ開いていた小窓を残す", async () => {
-    serveRoadsAt([{ at: ELSEWHERE, properties: { feature_key: "1-0" } }]);
+    serveRoadsAt([ELSEWHERE]);
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     const { user } = renderHome();
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));

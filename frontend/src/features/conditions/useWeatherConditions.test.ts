@@ -208,4 +208,16 @@ describe("useWeatherConditions 失敗の扱い", () => {
     act(() => vi.advanceTimersByTime(10 * 60 * 1000));
     await vi.waitFor(() => expect(result.current.amedasError).toBeNull());
   });
+
+  it("一度も取れずに失敗したら、間隔ごとに取り直している間も失敗の文言を添えたままにする（回復したように見せない）", async () => {
+    onBackend("GET", AMEDAS, () => Response.json({ detail: "アメダス観測値の取得に失敗しました" }, { status: 502 }));
+    const { result } = render();
+    await vi.waitFor(() => expect(result.current.amedasError).toBe("アメダス観測値の取得に失敗しました"));
+
+    const held = heldReplies();
+    onBackend("GET", AMEDAS, held.reply);
+    act(() => vi.advanceTimersByTime(10 * 60 * 1000));
+    await vi.waitFor(() => expect(held.arrived()).toBe(1));
+    expect(result.current.amedasError).toBe("アメダス観測値の取得に失敗しました");
+  });
 });
