@@ -107,33 +107,24 @@ async def test_each_place_goes_to_the_group_of_its_category(derive_conn, overtur
         name: group for name, (_, group) in samples.items()}
 
 
-async def test_places_outside_the_groups_are_taken_without_a_group(derive_conn, overture_dir):
+async def test_places_are_taken_when_confident_attributed_and_inside_the_area_with_or_without_a_group(
+        derive_conn, overture_dir):
     """群の語の上の段だけの分類（マンションの多い`historic_site`だけ等）と、どの群にも当たらない分類（駅）は、群を持たない
-    地点として入る——地図の立ち寄り先の点には出ず、地点の検索にだけ出る。"""
+    地点として入る——地図の立ち寄り先の点には出ず、地点の検索にだけ出る。確からしさは宣言の下限ちょうどまで入れる。
+    Overture 自身の出どころ（確からしさ等を補う`Overture-signals`も）で止めると、週1回の取り直しが本番の版を入れられない。"""
+    min_lat = PROFILE.target.bbox[0]
     places = [
         _place("outside", LON, ["cultural_and_historic", "historic_site"]),
         _place("駅", LON + APART, ["travel_and_transportation", "train_station"]),
-        _place("kept", LON - APART, FOOD),
+        _place("at_bound", LON + 2 * APART, FOOD, confidence=ROWS.min_confidence),
+        _place("below", LON + 3 * APART, FOOD, confidence=ROWS.min_confidence - 0.01),
+        _place("listed", LON + 4 * APART, FOOD, datasets=("Foursquare",)),
+        _place("own", LON + 5 * APART, FOOD, datasets=("meta", "Overture", "Overture-signals")),
+        _place("south_of_area", LON + 6 * APART, FOOD, lat=min_lat - 0.01),
     ]
 
-    assert await _places(derive_conn, places) == {"outside": None, "駅": None, "kept": "eat_drink"}
-
-
-async def test_places_less_confident_than_the_declared_bound_are_not_taken(derive_conn, overture_dir):
-    places = [
-        _place("at_bound", LON, FOOD, confidence=ROWS.min_confidence),
-        _place("below", LON + APART, FOOD, confidence=ROWS.min_confidence - 0.01),
-    ]
-
-    assert await _places(derive_conn, places) == {"at_bound": "eat_drink"}
-
-
-async def test_places_from_attributed_sources_and_from_overture_itself_are_taken(derive_conn, overture_dir):
-    """Overture 自身の出どころ（確からしさ等を補う`Overture-signals`も）で止めると、週1回の取り直しが本番の版を入れられない。"""
-    places = [_place("listed", LON, FOOD, datasets=("Foursquare",)),
-              _place("own", LON + APART, FOOD, datasets=("meta", "Overture", "Overture-signals"))]
-
-    assert await _places(derive_conn, places) == {"listed": "eat_drink", "own": "eat_drink"}
+    assert await _places(derive_conn, places) == {
+        "outside": None, "駅": None, "at_bound": "eat_drink", "listed": "eat_drink", "own": "eat_drink"}
 
 
 async def test_a_place_from_a_source_without_an_attribution_stops_the_import(derive_conn, overture_dir):
@@ -142,13 +133,6 @@ async def test_a_place_from_a_source_without_an_attribution_stops_the_import(der
 
     with pytest.raises(ValueError, match="NewProvider"):
         await _places(derive_conn, places)
-
-
-async def test_places_outside_the_import_area_are_not_taken(derive_conn, overture_dir):
-    min_lat = PROFILE.target.bbox[0]
-    places = [_place("inside", LON, FOOD), _place("south_of_area", LON, FOOD, lat=min_lat - 0.01)]
-
-    assert await _places(derive_conn, places) == {"inside": "eat_drink"}
 
 
 async def test_the_same_chain_close_together_in_a_group_becomes_its_most_confident_place(derive_conn, overture_dir):

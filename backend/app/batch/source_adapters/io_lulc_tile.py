@@ -107,7 +107,7 @@ async def read_lulc_tiles(spec: SourceSpec, profile: SourceProfile, inputs: Adap
 
     zoom = int(spec.grid.zoom)
     origin["zoom"] = zoom
-    tiles = tiles_covering_bbox(profile.target.bounding_box(), zoom)
+    tiles = tiles_covering_bbox(profile.target.bounding_box, zoom)
     logger.info("土地被覆タイル: zoom=%d 対象%d枚", zoom, len(tiles))
 
     rasters = open_rasters()

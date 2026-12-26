@@ -4,7 +4,6 @@
 （反対向きはそのまま）。帯の始まりと終わりを通る点にせず、帯どうしの順も持たない。
 """
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
@@ -15,7 +14,7 @@ import shapely
 from pydantic import Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.domain.geo import EARTH_RADIUS_KM
+from app.domain.geo import plane_m
 from app.domain.route import Coordinates
 from app.domain.strict_model import StrictModel
 from app.domain.tuning import Tuning
@@ -102,18 +101,13 @@ def _band_hits(band: RideBandMark, from_lat: np.ndarray, from_lon: np.ndarray, t
     """両端が帯の線から幅の半分以内にあり、向きが描いた向きに沿う区間。距離は帯の始まりの緯度で経度を縮めた平面の地面の m で
     測る（帯は数 km で、地球の丸みは近さを変えない）。"""
     origin = band.path[0]
-    scale_y = math.radians(1.0) * EARTH_RADIUS_KM * 1000.0
-    scale_x = scale_y * math.cos(math.radians(origin.latitude))
 
-    def plane(lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        return (np.asarray(lon) - origin.longitude) * scale_x, (np.asarray(lat) - origin.latitude) * scale_y
-
-    line_x, line_y = plane(np.array([p.latitude for p in band.path]), np.array([p.longitude for p in band.path]))
+    line_x, line_y = plane_m(np.array([p.latitude for p in band.path]), np.array([p.longitude for p in band.path]), origin)
     line = shapely.linestrings(line_x, line_y)
     half = band.width_m / 2.0
     hits = np.zeros(len(from_lat), dtype=bool)
-    fx, fy = plane(from_lat, from_lon)
-    tx, ty = plane(to_lat, to_lon)
+    fx, fy = plane_m(from_lat, from_lon, origin)
+    tx, ty = plane_m(to_lat, to_lon, origin)
     # 帯の外接矩形を幅の半分だけ広げた中に両端がある区間だけを、線との距離で測る。
     near = ((np.minimum(fx, tx) >= line_x.min() - half) & (np.maximum(fx, tx) <= line_x.max() + half)
             & (np.minimum(fy, ty) >= line_y.min() - half) & (np.maximum(fy, ty) <= line_y.max() + half))

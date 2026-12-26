@@ -24,6 +24,7 @@ from app.domain.axis_templates import evaluate_breakpoint_linear
 from app.domain.cycling_speed import SegmentRide
 from app.domain.display_palette import ROUTE_BURDEN_COLORS, cost_series_colors
 from app.domain.lens_total import TOTAL_LENS_ID
+from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import CLASS_MATERIAL_PREFIX, RoadClassDefinitions
 from app.domain.strict_model import StrictModel
@@ -240,21 +241,10 @@ def surplus_class_weights(definitions: CostAxisDefinitions, road_classes: RoadCl
 
 
 #: プロセス内の費用の軸の定義。起動で読み込む（`services/cost_axis_service.py: refresh_cost_axes`。表に行が無ければ起動を
-#: 止める）までは None。
-_current: CostAxisDefinitions | None = None
-
-
-def current_cost_axes() -> CostAxisDefinitions:
-    """プロセス内の費用の軸の定義。読み込む前に読むのは起動の順の誤りなので、止める。"""
-    if _current is None:
-        raise RuntimeError("費用の軸の定義を読み込む前に読んだ（services/definitions_loading.py: refresh_definitions を先に通す）")
-    return _current
-
-
-def replace_cost_axes(definitions: CostAxisDefinitions) -> None:
-    """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
-    global _current
-    _current = definitions
+#: 止める）。
+_loaded = LoadedAtStartup[CostAxisDefinitions]("費用の軸の定義")
+current_cost_axes = _loaded.current
+replace_cost_axes = _loaded.replace
 
 
 def cost_axis_ids(definitions: CostAxisDefinitions) -> tuple[str, ...]:
