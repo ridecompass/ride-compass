@@ -1,9 +1,10 @@
 /**
- * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方・
- * 表示中の候補を作った条件といまの条件のずれを返し、案内と生成の結果を消せる。
+ * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方と、作り直している
+ * 間の条件のずれ（候補がある間だけ）を返し、案内と生成の結果を消せる。
  *
  * ここで見ないもの:
- * - 結果の並べ方と知らせ方・候補0件の理由・失敗の文言・目的地の補正 → `useRouteGeneration.result.test.ts`
+ * - 結果の並べ方と知らせ方・目的地の補正 → `useRouteGeneration.result.test.ts`
+ * - 条件を変えたことを「ルート生成」に添えること・「クリア」を押すこと → `app/page.test.tsx`・`app/page.mobile.test.tsx`
  * - 目的地が無い間は「ルート生成」を押せないこと → `app/page.mobile.test.tsx`
  * - 条件の値の持ち方（保存・地点の置き方・倍率の送り方） → `useGenerationConditions.test.ts`
  * - 入力から要求の形を組む細部（どの項目を比べないか・選んでいない出発時刻・キーの並びに依らない比較） →
@@ -22,6 +23,7 @@ import {
   A,
   B,
   ORIGIN,
+  PROPS,
   T1,
   placeDestination,
   renderGeneration,
@@ -153,6 +155,25 @@ describe("進み方", () => {
 });
 
 describe("条件のずれ", () => {
+  it("作った後に条件を変えると、候補がある間だけずれていると返し、作り直すと消える", async () => {
+    const rendered = renderGeneration();
+    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
+    backend.respond([route("r1")]);
+    await submit(rendered);
+    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
+
+    act(() => rendered.result.current.conditions.setDistanceInput("50"));
+    expect(rendered.result.current.generation.conditionsDirty).toBe(true);
+
+    rendered.rerender({ ...PROPS, hasRoutes: false });
+    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
+
+    rendered.rerender(PROPS);
+    backend.respond([route("r1")]);
+    await submit(rendered);
+    expect(rendered.result.current.generation.conditionsDirty).toBe(false);
+  });
+
   it("変えた条件で作り直している間は、変えた欄を返さない", async () => {
     const rendered = renderGeneration();
     backend.respond([route("r1")]);
@@ -184,5 +205,24 @@ describe("消す", () => {
     });
     act(() => rendered.result.current.generation.clearNotice());
     expect(rendered.result.current.generation.running).toBe(true);
+  });
+
+  it("生成の結果（作った条件・補正・案内）を消す", async () => {
+    const rendered = renderGeneration();
+    act(() =>
+      rendered.result.current.conditions.setCostPreference({ ...STANDARD_COST_PREFERENCE, multipliers: { ascent: 2 } }),
+    );
+    act(() => rendered.result.current.conditions.setDestination(A));
+    backend.respond([route("r1")], used({ corrected_destination: B }));
+    await submit(rendered);
+    backend.jobs.fail("リクエストに失敗しました");
+    await submit(rendered);
+
+    act(() => rendered.result.current.generation.clear());
+
+    const { generation } = rendered.result.current;
+    expect(generation.generatedInput).toBeNull();
+    expect(generation.destinationCorrected).toBe(false);
+    expect(generation.outcome).toBeNull();
   });
 });

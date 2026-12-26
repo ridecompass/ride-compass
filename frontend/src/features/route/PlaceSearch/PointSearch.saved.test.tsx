@@ -1,7 +1,7 @@
 /**
  * `PlaceSearch/PointSearch.tsx`——地点を探す小窓の、打つ前に出す保存した地点と検索の履歴と、候補の☆での保存。開くと保存した地点を出し、
  * 打った文字を名前に含むものに絞り、選んだ地点を置く。住所・施設の候補か履歴を選ぶと履歴に残し、次に開くと保存した地点の下に
- * 新しい順に出し、打った文字で絞り、1件ずつ消せる。保存した地点も行の ✕ でその場で保存をやめられる。候補の☆はその候補を名前のまま保存し、もう一度押すと保存をやめる。置いている地点の
+ * 新しい順に出し、打った文字で絞り、1件ずつ消せる。候補の☆でその候補を名前のまま保存し、もう一度押すと保存をやめる。保存した地点も行の ✕ でその場で保存をやめられる。置いている地点の
  * 保存のチップは、探して置いた地点をその候補のまま、地図で置いた地点を辺りを名前にして保存する。地点の行の☆は、欄を出さずに保存した地点と
  * いまの地点の保存のチップだけの小窓を開き、保存が無く地点も置いていなければ押せない。スマホの画面いっぱいの検索は、打った後は保存した地点・
  * 履歴を出さず住所・施設の候補だけを並べる。
@@ -137,6 +137,27 @@ describe("PointSearch 保存した地点", () => {
     await userEvent.click(save);
     expect(save).toHaveAttribute("aria-pressed", "false");
     expect(JSON.parse(window.localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]")).toEqual([]);
+  });
+
+  it("候補の☆でその候補を名前のまま保存し、もう一度押すと保存をやめる", async () => {
+    onBackend("GET", "/api/place-search", () => Response.json({ candidates: [FACILITY] }));
+    await renderSearch();
+    await searchFor("浅草寺");
+    const list = await screen.findByRole("list", CANDIDATES);
+
+    await userEvent.click(within(list).getByRole("button", saveButton(FACILITY.name)));
+    const unsave = within(list).getByRole("button", unsaveButton(FACILITY.name));
+    expect(unsave).toHaveAttribute("aria-pressed", "true");
+    await userEvent.clear(searchBox());
+    expect(placeRows(screen.getByRole("list", SAVED)).map((row) => row.textContent)).toEqual([
+      `${FACILITY.name}${FACILITY.area}`,
+    ]);
+
+    await searchFor("浅草寺");
+    const again = await screen.findByRole("list", CANDIDATES);
+    await userEvent.click(within(again).getByRole("button", unsaveButton(FACILITY.name)));
+    await userEvent.clear(searchBox());
+    expect(screen.queryByRole("list", SAVED)).toBeNull();
   });
 
   it.each([

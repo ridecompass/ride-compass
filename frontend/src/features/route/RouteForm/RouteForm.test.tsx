@@ -1,6 +1,9 @@
 /**
  * `RouteForm/RouteForm.tsx`——「ルート設定」の条件（ルートの形・距離の目標・地点の一覧）。
  *
+ * 見るもの: 距離の目標の「指定なし」の押した状態と押して外すこと、周回の間は出さないこと、(i)の奥の許容差、ルーラーで値を上げ外していた
+ * 距離を決めること。
+ *
  * ここで見ないもの: 条件と「ルート生成」・候補の並び、詳細設定の板の開き方と、閉じても中身を外さないこと → `app/page.layout.test.tsx`。距離の札の名前と、
  * スマホの板での開き方 → `app/page.mobile.test.tsx`。
  * 書いた定数や受け取った値をそのまま渡すもの（今の値と km の表記・候補の距離の幅、(i)の奥の文）。
@@ -18,7 +21,7 @@ import { translate } from "@/i18n/config";
 import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
 import { clientConfigResponse } from "@/testing/clientConfig";
-import { renderForm } from "@/testing/routeForm";
+import { button, renderForm } from "@/testing/routeForm";
 
 // 地点の一覧は置いた地点の辺りを引く。辺りを見ないテストには、辺り無しと答える（見るテストは後から応答を渡す）。
 beforeEach(() => {
@@ -40,6 +43,22 @@ function distanceRuler() {
 }
 
 describe("RouteForm 距離の目標", () => {
+  it.each([
+    [true, false],
+    [false, true],
+  ] as const)(
+    "決めているか（%s）の反対を「指定なし」の押した状態で出し、押すと反対を上げる",
+    async (distanceTargeted, raised) => {
+      const { setDistanceTargeted } = await renderDistance({ distanceTargeted });
+      const toggle = button(translate("route.routeForm.noDistance"));
+
+      expect(toggle).toHaveAttribute("aria-pressed", String(!distanceTargeted));
+      await userEvent.click(toggle);
+
+      expect(setDistanceTargeted).toHaveBeenCalledExactlyOnceWith(raised);
+    },
+  );
+
   it("周回の間は「指定なし」を出さない（周回はいつも長さを決める）", async () => {
     await renderDistance({ loop: true });
 

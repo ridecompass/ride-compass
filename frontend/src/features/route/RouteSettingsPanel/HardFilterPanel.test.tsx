@@ -2,9 +2,8 @@
  * `RouteSettingsPanel/HardFilterPanel.tsx`——詳細設定の「道路」。道の区分の行ごとの避け方の選びと、自転車が通れない道の固定の行。
  *
  * 見るもの: 選べない行を配られた見出しの節に名前だけで並べ、選ぶ操作を持たないこと。行の避け方を
- * 節ごとに畳んで並べ（行の無い節は出さない）、節の中は行の小見出しの下にまとめ、目盛りに段を置き、選ぶとその行だけを変えた値を上げ、既定から変えた行の数を
- * 畳んだ見出しに出すこと。
- * 見出しの行の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
+ * 節ごとに畳んで並べ（行の無い節は出さない）、節の中は行の小見出しの下にまとめ、目盛りに段を置き、選ぶとその行だけを変えた値を上げること。
+ * 選んだプリセットから変えた行の数を畳んだ見出しに出すこと。見出しの行の「標準に戻す」が標準の間は押せず、押すと標準の値を上げること。
  *
  * ここで見ないもの: 保存値を読むこと → `features/route/useGenerationConditions.test.ts`。生成の要求へ載せること →
  * `features/route/useRouteGeneration.test.ts`。見出しの行の「避け方の色で表示」で避け方の色を地図に表示すること → `app/page.test.tsx`。
@@ -135,6 +134,13 @@ describe("HardFilterPanel", () => {
       ["アスファルト", "コンクリート"].map((label) => translate("route.hardFilter.scale", { label })),
     );
     expect(under("未舗装")).toEqual([translate("route.hardFilter.scale", { label: "砂利" })]);
+  });
+
+  it("選んだプリセットから変えた行がある節は、畳んだ見出しに変えた行の数を出す（既定の段へ変えた行も数える）", () => {
+    renderPanel({ gravel: "avoid", private: "exclude" }, AVOIDANCE, { unpaved: "exclude" });
+
+    expect(sectionTrigger("路面")).toHaveTextContent(translate("route.hardFilter.changed", { count: "2" }));
+    expect(sectionTrigger("通行")).not.toHaveTextContent(translate("route.hardFilter.changed", { count: "1" }));
   });
 
   it("「標準に戻す」は、どの行も既定の段の間は押せず、既定から変えた行があれば押すと標準の値を上げる", async () => {

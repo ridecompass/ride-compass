@@ -1,8 +1,8 @@
 /**
  * `features/route/RouteCandidateActions/RouteCandidateActions.tsx`——選んでいる候補1本へのほかの操作（合成・GPX出力）。
  *
- * 見るもの: 「その他」の奥の合成は始められるときだけ出し、押すとその候補で編集を始めて
- * 押していた区間を外すこと、GPX出力はその候補を書き出すこと。
+ * 見るもの: 「その他」の奥の合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外すこと、GPX出力はその候補を
+ * 書き出すこと。
  *
  * ここで見ないもの: 走る（選んだカードだけに出すこと） → `RouteOutcome/RouteOutcome.test.tsx`。どの候補が相手か・走るを押すとその候補で
  * 走り始めること・編集中に出さないこと・走ったあと板を下げること → `app/page.tsx`（見出しの行に置く`RouteOutcomeHeaderActions.tsx`ごと見る）。使い方の文——受け取った値を文へそのまま入れるだけ。
@@ -54,6 +54,14 @@ async function openMore() {
 }
 
 describe("RouteCandidateActions", () => {
+  it("合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外す", async () => {
+    const { splice, onClearSegment } = renderActions({ splice: { canStart: true, start: vi.fn() } });
+    await openMore();
+    await userEvent.click(screen.getByRole("button", { name: SPLICE }));
+    expect(splice.start).toHaveBeenCalledWith("slow");
+    expect(onClearSegment).toHaveBeenCalled();
+  });
+
   it("編集を始められなければ合成を出さない", async () => {
     renderActions();
     await openMore();

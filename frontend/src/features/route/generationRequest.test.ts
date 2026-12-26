@@ -1,12 +1,13 @@
 // @vitest-environment node
 /**
  * `features/route/generationRequest.ts`——生成の入力から、backendへ送る値と、前に作ったときから条件を変えたかを決める。
- * - `buildGenerateRequest`: 決まった項目（つまみと倍率を含む）は常に送り、目標距離・経由地・目的地・描いた帯は値があるときだけ送る
+ * - `buildGenerateRequest`: 決まった項目（つまみと倍率を含む）は常に送り、目標距離・経由地・目的地は値があるときだけ送る
  * - `changedConditions`: 送る値のうち、利用者が選んでいない出発時刻を除いて変わった欄。倍率・除外の項目の並びは比べない
  *
  * ここで見ないもの:
  * - 画面の状態から入力を組み立てること・変えたことを作るボタンの印で出すこと → `useRouteGeneration.test.ts`・`page.mobile.test.tsx`
  * - 乗り換えの評価に生成の入力を使い回すこと → `useSpliceSession.preview.test.ts`
+ * - 描いた帯を地図の印として送ること → `app/page.bands.test.tsx`
  */
 import { describe, expect, it } from "vitest";
 

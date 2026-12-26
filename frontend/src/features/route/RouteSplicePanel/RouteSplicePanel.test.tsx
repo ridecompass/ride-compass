@@ -1,11 +1,12 @@
 /**
  * `RouteSplicePanel/RouteSplicePanel.tsx`——区間の入れ替えの PC の面と、スマホの画面が使う上の帯・決める段・詳しい比べ。
  *
- * 見るもの: 上の帯（やめる・1つ前に戻す・すべて元に戻す・回数）と決める段（入れ替えの段・評価する・この形で決める）の出し方・押せる条件・上がる操作、区間を
+ * 見るもの: 上の帯（やめる・1つ前に戻す・すべて元に戻す・回数）と決める段（入れ替えの段・評価する・この形で決める）の押せる条件・入れ替えの段の操作、区間を
  * 持たない候補の書き方、結果の1行（評価のあとだけ）、指標（距離・所要・負荷）の元・編集後・差の書き方と、編集後と差に付ける良し悪しの印、負荷が動いた軸の棒（出す境界・読み上げの並び・左右・長さ）と下に書く大きい軸、状態ごとの案内、
  * 既にある候補と同じ道であることの知らせとその候補への切り替え、合成の失敗。
  *
- * ここで見ないもの: どの区間を入れ替えるか → `features/route/useSpliceSession.test.ts`、評価と決定の評価 →
+ * ここで見ないもの: 面の出し方と、押した操作で編集がどう変わるか → `app/page.splice.test.tsx`。
+ * どの区間を入れ替えるか → `features/route/useSpliceSession.test.ts`、評価と決定の評価 →
  * `features/route/useSpliceSession.preview.test.ts`・`features/route/useSpliceSession.apply.test.ts`。
  * 差の表記（符号・桁）と、どの差にどの印を付けるか → `features/route/routeEditDiff.test.ts`。所要の表記 → `lib/duration.test.ts`。
  * 良し悪しの印から付く色（クラスで付ける見た目）。受け取った値や書いた文をそのまま出すもの（棒の軸の色・読み上げにだけ置く使い方）。
@@ -124,6 +125,15 @@ describe("RouteSplicePanel 見出しと操作", () => {
 
     expect(screen.queryByText(translate("route.splice.applied", { count: "0" }))).not.toBeInTheDocument();
     for (const name of ACTIONS) expect(screen.getByRole("button", { name })).toBeDisabled();
+  });
+
+  it("入れ替えた回数を出し、1つ戻す・すべて元に戻す・評価・決定を押すとそれぞれ上げる", async () => {
+    const { onUndo, onReset, onPreview, onApply } = renderPanel({ appliedCount: 2 });
+
+    expect(screen.getByText(translate("route.splice.applied", { count: "2" }))).toBeInTheDocument();
+    for (const name of ACTIONS) await userEvent.click(screen.getByRole("button", { name }));
+
+    for (const handler of [onUndo, onReset, onPreview, onApply]) expect(handler).toHaveBeenCalledOnce();
   });
 
   it("区間を持たない候補では、評価と決定と指標を出さずに区間を出せないことを書き、やめる操作は残す", () => {
