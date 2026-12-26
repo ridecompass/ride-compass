@@ -536,7 +536,7 @@ MSM（`.om`形式、CC-BY-4.0）をローカルへ同期して読む。予報を
 時刻は応答の`times`の1本だけで、格子点ごとの配列の並びはこれと揃う。読む量は間引く前の格子点の数に比例するので、
 広すぎる範囲（`MSM_GRID_MAX_AREA_SQ_DEG`を超える面積）は読まずに400で断る。画面がこの口を呼び始めるズームは
 `MSM_GRID_MIN_ZOOM`で、生成物`mapDisplay.ts`の`layerDataSources`の`msmGrid`に載る。どの要素がこの口の値で描くかは
-`domain/weather_elements.py: WeatherElement.grid_value`が宣言する（配信元から取る段を持つ要素は持たない）。
+`domain/weather_elements.py: WeatherElement.origin`が宣言する（配信元から取る段の並びと、格子の値のどちらか一方だけを持つ）。
 
 **読めないときの振る舞い**: 同期が済んでいない・現在時刻にどのrunの値も無い・置き場のファイルが
 読めない場合は`MsmUnavailableError`を投げる。サービスもルートの生成も地図のレンズも受けずに通し（無風で計算しない）、

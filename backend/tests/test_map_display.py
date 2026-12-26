@@ -50,12 +50,12 @@ def test_the_size_sentence_is_refused_when_the_rows_are_not_told_apart_by_size(r
 def test_a_layer_drawing_a_primary_attribute_takes_the_name_of_the_attribute():
     attribute = next(attr for attr in map_display.PRIMARY_ATTRIBUTES if attr.display_axes)
 
-    assert map_layer_label(attribute.attr_id, MapLayerSpec("road_surface", None)) == attribute.label
+    assert map_layer_label(attribute.attr_id, MapLayerSpec("road_surface", None, (), None)) == attribute.label
 
 
 def test_a_layer_without_any_name_is_refused():
     with pytest.raises(ValueError, match="名前が無い"):
-        map_layer_label("not_an_attribute", MapLayerSpec("ownFetch", None))
+        map_layer_label("not_an_attribute", MapLayerSpec("ownFetch", None, (), None))
 
 
 @pytest.mark.parametrize("stops", [(), ((10, 1), (10, 2)), ((13, 1), (10, 2))], ids=["空", "同じズーム", "降順"])
