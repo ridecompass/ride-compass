@@ -21,7 +21,6 @@ export function DepartureChip({ ride }: { ride: RideConditionBarProps }) {
       name={parts ? t("bar.withValue", { name: t("departure.name"), value: parts.join(" ") }) : t("departure.name")}
       usage={t("departure.usage")}
       caption={t("departure.name")}
-      linked={ride.linkedDeparture}
       label={
         // 別の日は日付も付くので、日付を時刻の上に小さく2段で入れ、札の幅を時刻だけのときと揃える。
         <span className="flex flex-col items-center leading-none">
@@ -57,7 +56,6 @@ export function SpeedChip({ ride }: { ride: RideConditionBarProps }) {
       name={t("bar.withValue", { name: t("speed.name"), value })}
       usage={t("speed.usage", { cruise: CRUISE_SPEED_LABEL })}
       caption={t("speed.name")}
-      linked={ride.linkedSpeed}
       label={value}
     >
       <SpeedSetting speedKmh={ride.speedKmh} onSpeedKmhChange={ride.onSpeedKmhChange} />

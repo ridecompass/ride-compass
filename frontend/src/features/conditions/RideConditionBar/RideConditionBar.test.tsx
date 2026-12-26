@@ -7,8 +7,6 @@ import { jst } from "@/testing/jst";
 import { rideConditionsOf } from "@/testing/rideConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
-import { LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
-
 import { DEPARTURE_STEPS, type DepartureStep } from "./departureTimeline";
 import type { RideConditionBarProps } from "./RideConditionBar";
 import { DepartureChip, SpeedChip } from "./RideConditionChips";
@@ -181,16 +179,5 @@ describe("走行条件の札 巡航速度", () => {
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(MAX);
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(screen.getByRole("button", badge)).toBeInTheDocument();
-  });
-});
-
-describe("走行条件の札 地図の塗りとの結び", () => {
-  it.each([
-    [{ linkedDeparture: true, linkedSpeed: false }, [LENS_LINK_DESCRIPTION, null]],
-    [{ linkedDeparture: false, linkedSpeed: true }, [null, LENS_LINK_DESCRIPTION]],
-  ])("いまの地図の塗りが決まっている条件（%j）のボタンにだけ、そう添える", (linked, descriptions) => {
-    renderBar(linked);
-    const buttons = [conditionButton(DEPARTURE), conditionButton(SPEED)];
-    expect(buttons.map((button) => button.getAttribute("aria-description"))).toEqual(descriptions);
   });
 });
