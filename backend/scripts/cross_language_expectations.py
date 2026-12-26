@@ -368,10 +368,6 @@ def time_expectations() -> dict[str, list[dict]]:
     }
 
 
-def _values_only(value: object) -> WayValueFormula:
-    return WayValueFormula(value=value)
-
-
 _X = feature("x")
 _Y = feature("y")
 
@@ -382,7 +378,7 @@ _PERPENDICULAR_BAND_DEG = 15.0
 _WAY_VALUE_FORMULAS: list[tuple[str, WayValueFormula, list[tuple[dict[str, float], dict[str, float]]]]] = [
     (
         "剰余・比べ・論理・否定・欠け",
-        _values_only(Case(
+        WayValueFormula(value=Case(
             when=Binary(op="and", left=Unary(op="not", arg=Unary(op="is_missing", arg=_X)),
                         right=Binary(op="ge", left=_Y, right=const(10.0))),
             then=Binary(op="mod", left=_X, right=const(3.0)),

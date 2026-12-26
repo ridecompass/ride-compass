@@ -19,8 +19,8 @@
 `material_coverage.py`が同じ式を参照する——infrastructureの各所がそれぞれSQLを書くと、
 一方だけ変わったときに気付けない。
 
-**材料の導出は、出どころ（`MaterialSpec.source`）ごとに1本**。DBの材料は値式（`MaterialSpec.value_sql`）、断面から決まる
-勾配と登りの量（`profile`）は道路網の配列を作るときの計算（`domain/road_network_build.py`）、道の区分から作る材料（`road_class`）は
+**材料の導出は、出どころ（材料の宣言の型。例: `domain/material_catalog.py: ProfileMaterial`）ごとに1本**。DBの材料は値式（`MaterialSpec.value_sql`）、断面から決まる
+勾配と登りの量は道路網の配列を作るときの計算（`domain/road_network_build.py`）、道の区分から作る材料は
 区分の定義。探索・地図・派生データベースの書き出しは道路網の配列の同じ値を読み、欠損率の集計はDBの元データを数える。値式の
 入力に対するあるべき値は`tests/test_material_values.py`が期待値の表で固定する。式が実在の列と、読み出しのFROM句に
 ある別名だけを読むことも同じファイルが見る——値の表は別名を値で与えるため、綴りの合わない列や、
@@ -234,19 +234,19 @@
 
 費用の式・地図・走行モデルが参照する材料（material）の正式カタログ。`MATERIAL_CATALOG: dict[str, MaterialSpec]`が単一ソース。
 
-`MaterialSpec`の主なフィールド:
+`domain/material_catalog.py: MaterialSpec`は、出どころと値の型ごとの型（`domain/material_catalog.py: DbCategoricalMaterial`等）の和で、
+その種類で持てない欄は型の既定に固定され、宣言に書くと mypy が落とす。主なフィールド:
 
 | フィールド | 意味 |
 |---|---|
 | `dtype` | `"numeric"`/`"boolean"`/`"categorical"` |
 | `unit` | 値の単位（凡例・数値表示用、無次元・真偽値・カテゴリ値は空文字）。生成物`material-catalog.json`がfrontendへ届け、frontendは単位を持たない（唯一の正）。**`material-catalog.json: label`へ単位を書かない**——ラベルと単位を別々に組み立てる画面で「制限速度(km/h) 35km/h」のように二重になる |
-| `tile_property` | MVTタイルへ既に焼き込み済みのプロパティ名。`None`はタイルに載らない材料。列は`value_sql`から組む（上の「タイルへ焼く列」） |
+| `tile_property` | MVTタイルへ既に焼き込み済みのプロパティ名。`None`はタイルに載らない材料。列は`value_sql`から組む（上の「タイルへ焼く列」）ので、持つ材料は DB の材料だけ |
 | `primary_attribute` | 対応する一次属性（`PRIMARY_ATTRIBUTES`の宣言そのもの。idの文字列では指さない）。材料idと一次属性id（frontendの`primaryAttributes.ts`が使う名前空間）は名前が異なるため明示的に対応させる |
-| `source` | 値の出どころ（`"db"`・`"road_class"`）。DB（`value_sql`で求める）か、道の区分から都度作る区分の列（`domain/road_classes.py: class_columns`） |
-| `value_sql` | その材料の値をDBから求めるSQL式。出どころが`"db"`の材料だけが持つ。タイルへ焼く材料は必ず持つ |
+| `value_sql` | その材料の値をDBから求めるSQL式。DB の材料だけが持つ。タイルへ焼く材料は必ず持つ |
 | `coverage` | 欠損率の測り方。way単位・区間単位・対象外の3択で、**どれかを必ず持つ**（どちらの一覧にも載っていない材料を型として作れなくする） |
-| `value_labels` | categorical材料の値ごとの日本語ラベル対訳表（生成物`material-catalog.json`が届ける） |
-| `not_applicable_values` | OSMで「これではない」と明記する値（`bridge=no`等）。押した道の窓は当てはまらない事実として出さない |
+| `value_labels` | categorical材料の値ごとの日本語ラベル対訳表（生成物`material-catalog.json`が届ける）。持つ材料は分類の材料だけ |
+| `not_applicable_values` | OSMで「これではない」と明記する値（`bridge=no`等）。押した道の窓は当てはまらない事実として出さない。持つ材料は DB の分類の材料だけ |
 | `road_fact` | 押した道の窓に「この道の事実」として出すか、出す順（`domain/material_catalog.py: RoadFact.order`）と、値が無くても「不明」として出すか。出せるのはタイルの名前を持つ分類か真偽の材料 |
 
 - **費用の式が参照する材料は、正規化された生データ（数値・boolean・単純categorical）に統一する。** 地図表示・API応答向けの
