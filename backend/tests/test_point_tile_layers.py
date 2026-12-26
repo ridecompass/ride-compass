@@ -1,19 +1,20 @@
 """`infrastructure/point_tile_layers.py`——点のレイヤーの宣言と、そこから組み立てるもの。
 
 確かめるのは、点の一次属性を配らない・source-layer名が重なる宣言を断ること（`check_point_tile_layers`へ架空の宣言を渡す。
-本番の宣言は読み込みの時点でこれを通る）。
+本番の宣言は読み込みの時点でこれを通る）と、レイヤーの世代が自分のSQLとsource-layer名だけに従うこと。
 
 ここで見ないもの:
 - 焼き込むSQLが出す点 → `test_point_tiles.py`
 - 配信（キャッシュ・空タイル・未知のレイヤーの404） → `test_region_service.py`・`test_region_routes.py`
 """
 
+import dataclasses
 
 import pytest
 from sqlalchemy import text
 
 from app.domain.registry import PrimaryAttributeSpec
-from app.infrastructure.point_tile_layers import PointTileLayer, check_point_tile_layers
+from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS, PointTileLayer, check_point_tile_layers
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 
 
@@ -37,3 +38,12 @@ _ROAD_SOURCE_LAYERS = [layer.source_layer for layer in ROAD_TILE_LAYERS.values()
 def test_layers_that_do_not_serve_points_one_way_are_refused(layers, attributes):
     with pytest.raises(ValueError):
         check_point_tile_layers(layers, attributes, _ROAD_SOURCE_LAYERS)
+
+
+def test_a_layers_generation_follows_only_its_own_sql_and_source_layer():
+    """世代はレイヤーごとに独立している。1つのSQLを変えて作り直すとき、他のレイヤーのキャッシュを捨てない。
+    source-layer名を変えたタイルを古い鍵で配ると、画面が新しい名前のレイヤーを見つけられない。"""
+    layer = next(iter(POINT_TILE_LAYERS.values()))
+
+    assert dataclasses.replace(layer, sql=text(f"{layer.sql.text} -- changed")).shape != layer.shape
+    assert dataclasses.replace(layer, source_layer=f"{layer.source_layer}_renamed").shape != layer.shape
