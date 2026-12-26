@@ -14,7 +14,7 @@ import numpy as np
 from numba import njit
 from numpy.typing import NDArray
 
-from app.domain.geo import EARTH_RADIUS_KM
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude
 from app.domain.gsi_tiles import ROAD_CENTERLINE_PRODUCT, ROAD_CENTERLINE_STATES, ROAD_CENTERLINE_ZOOM
 from app.domain.region import WEB_MERCATOR_HALF_M, tile_position
 from app.infrastructure import data_paths
@@ -28,7 +28,6 @@ TILE_ROOT = data_paths.DATA_DIR / "gsi_road"
 #: 奥多摩で9割が8m以内。
 _SAME_ROAD_M = 10.0
 _SAME_ROAD_COS = np.cos(np.radians(45))
-_DEGREE_M = np.radians(1) * EARTH_RADIUS_KM * 1000
 
 
 def tile_url_path(x: int, y: int) -> str:
@@ -113,7 +112,7 @@ def road_states(lon: NDArray[np.float64], lat: NDArray[np.float64], heading: NDA
         near = _SAME_ROAD_M / np.cos(np.radians(lat[at[0]])) * 2**ROAD_CENTERLINE_ZOOM / (2 * WEB_MERCATOR_HALF_M)
         around = itertools.product(*(range(int(f[at].min() - near), int(f[at].max() + near) + 1) for f in (fx, fy)))
         segments = np.concatenate([_segments(*tile) for tile in around])
-        scale = np.array([np.cos(np.radians(lat[at[0]])), 1.0]) * _DEGREE_M
+        scale = np.array([km_per_degree_longitude(lat[at[0]]), KM_PER_DEGREE_LATITUDE]) * 1000
         segments[:, :4] *= np.r_[scale, scale]
         unit = heading[at] / np.maximum(np.hypot(*heading[at].T), 1e-9)[:, None]
         found[at] = _nearest_state(np.c_[np.c_[lon[at], lat[at]] * scale, unit], segments, _SAME_ROAD_M, _SAME_ROAD_COS)

@@ -2,7 +2,8 @@
  * 描き方が同じで絞り込みだけが違う層が分かれているほど地図を1回描くのが重くなる。 */
 import type { ExpressionSpecification, FilterSpecification, LayerSpecification } from "maplibre-gl";
 
-import { ROAD_NETWORK_SOURCE_LAYER, valueAt } from "@/features/map/layers/basemapRoadWidth";
+import { ROAD_NETWORK_SOURCE_LAYER } from "@/features/map/layers/basemapRoadWidth";
+import { valueAt } from "@/lib/mapDisplay/interpolation";
 
 /** 層ごとに値が違っても、地物ごとに値を引く式にして1つの層へまとめられる属性と、書かれていないときの値（MapLibreのスタイルの
  * 決まりの既定値）。ほかの属性は、まとめる層どうしで同じ値のときだけまとめる。 */

@@ -3,7 +3,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { Card } from "@/components/ui/Card/Card";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -13,6 +12,7 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import { errorMessage } from "@/lib/apiError";
 import { getQueryClient } from "@/lib/queryClient";
+import { PanelErrorCallout } from "./PanelErrorCallout";
 
 const TUNING_QUERY_KEY = ["tuning-parameters"];
 
@@ -149,16 +149,7 @@ export default function TuningPanel() {
         {query.isFetching && <span className={textVariants({ variant: "note" })}>{t("loading")}</span>}
       </div>
 
-      {error && (
-        <Callout tone="danger" className="flex flex-wrap items-center gap-2">
-          {error}
-          {parameters === null && (
-            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
-              {t("reload")}
-            </Button>
-          )}
-        </Callout>
-      )}
+      <PanelErrorCallout error={error} onReload={parameters === null ? () => void query.refetch() : null} />
 
       {groups.map((group) => (
         <div key={group.effect}>

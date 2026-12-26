@@ -116,19 +116,6 @@ async def test_a_poi_tile_outside_the_imported_roads_is_not_baked(road_graph_rep
     assert await _tile(road_graph_repository, "poi") is None
 
 
-async def test_each_poi_is_a_point_named_by_its_kind(road_graph_repository):
-    await _ingest_pois([
-        (LON, LAT, SIGNAL),
-        (LON + FAR, LAT, CROSSING),
-        (LON - FAR, LAT, STOP),
-        (LON, LAT + FAR, TOILETS),
-        (LON, LAT - FAR, {"name": "種別の付かないノード"}),
-    ])
-
-    assert _kinds(await _tile(road_graph_repository, "poi")) == Counter(
-        {"traffic_signals": 1, "crossing": 1, "stop": 1, "toilets": 1})
-
-
 async def test_a_crossing_beside_a_signal_is_drawn_as_the_signal(road_graph_repository):
     """信号の付いた交差点の横断歩道は信号として数えるので、地図でも信号の点に入る。点はまとめた元データの鍵を全部持ち、
     点の情報が違うとき、OpenStreetMap の側で同じ点を引ける。"""
@@ -141,12 +128,14 @@ async def test_a_crossing_beside_a_signal_is_drawn_as_the_signal(road_graph_repo
 
 
 async def test_nearby_stop_pois_merge_only_within_the_same_legend_row(road_graph_repository):
-    """凡例の同じ行（車道の踏切と歩道の踏切）は見分けられないので1点、別の行（一時停止と徐行）は近くても別の点。"""
+    """凡例の同じ行（車道の踏切と歩道の踏切）は見分けられないので1点、別の行（一時停止と徐行）は近くても別の点。点は種別の
+    名前を持ち、種別の付かないノードは点にしない。"""
     await _ingest_pois([
         (LON, LAT, LEVEL_CROSSING),
         (LON + NEAR, LAT, RAIL_FOOT_CROSSING),
         (LON + FAR, LAT, STOP),
         (LON + FAR + NEAR, LAT, GIVE_WAY),
+        (LON, LAT - FAR, {"name": "種別の付かないノード"}),
     ])
 
     assert _kinds(await _tile(road_graph_repository, "poi")) == Counter(

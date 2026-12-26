@@ -40,7 +40,7 @@
 | `features/route/RouteOutcome/CandidateFigureNotes.tsx` | 選んだ候補のデータが欠けた道のりの注意（下記「CandidateFigureNotes.tsx」）。置き場は`RouteOutcome.tsx`が決める |
 | `lib/routePenalty.ts` | 応答の代償の内訳を画面が読む形にする純関数（軸の名前と色・「+N分」の書き方）。候補・区間・編集の差・ルートの線の塗りが同じ関数を読む |
 | `features/route/routeTabLabel.ts` | 一覧の並び・群・名前（`features/route/routeTabLabel.ts: routeListEntries`。生成した候補・組み合わせたルートの分け方は[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。並びはbackendが返した順を読むだけで、idの文字列や要求の形から決め直さない。タブ列自体は`RouteOutcome.tsx`が組み立てる |
-| `features/route/routeFigures.ts` | 候補を見比べる値（距離・所要時間・負荷。どれも小さいほど良い）を候補から取り出す表（`features/route/routeFigures.ts: ROUTE_FIGURES`）と、距離の表記の桁・単位。候補のカードと編集の前後の見比べ（`routeEditDiff.ts`）が同じ表を読む——別々に持つと、片方だけ取り出し方が変わる。書式は使う側が選ぶ |
+| `features/route/routeFigures.ts` | 候補を見比べる値（距離・所要時間・負荷。どれも小さいほど良い）を候補から取り出す表（`features/route/routeFigures.ts: ROUTE_FIGURES`）。候補のカードと編集の前後の見比べ（`routeEditDiff.ts`）が同じ表を読む——別々に持つと、片方だけ取り出し方が変わる。書式は使う側が選ぶ |
 | `features/route/routeEditDiff.ts` | 編集で作ったルートの元との差（距離・所要・負荷［代償の内訳の和の分］と、変えた区間の元の位置・長さの差）と、差の表記（`features/route/routeEditDiff.ts: formatDelta`）。指標は1つの表から作り（`features/route/routeEditDiff.ts: metricDifferences`。値は`routeFigures.ts`の表から取り、名前・桁・単位と元・編集後・差）、編集面（`RouteSplicePanel`）と「元のルートとの違い」（`features/route/routeEditDiff.ts: EditDifference`）が同じ表を読む——別々に持つと、片方だけ指標や桁が変わる。変えた区間は適用した乗り換えの手順からではなく、できた2本のEdge id列の差（`routeSplice.ts: pairedStretches`）から求める——乗り換えの範囲は適用した時点の経路に対する位置で、元の位置へ戻すには手順の全部が要る。区間の位置と長さは、道のりのグラフと同じ物差し（`lib/routeDistance.ts: routeEdgeKms`）で読む |
 | `features/route/EditDifference/EditDifference.tsx` | 編集で作ったルートの中身の先頭に出す「元のルートとの違い」。元の名前と距離・変えた区間の数（元と編集後で区間を対応づけられなければ、数と区間の並びを出さずに「変えた区間を対応づけられない」と言う——「0区間」と出すと変えていないように読める）、指標の差、変えた区間ごとの長さの差を並べ、アイコンの「元のルートを表示」で元のルートへ切り替える |
 | `features/route/gpxExport.ts` | 候補1本をGPXとして書き出す（`features/route/gpxExport.ts: downloadGpx`。押す口は`RouteCandidateActions`の「GPX出力」）。点数を上限（`features/route/gpxExport.ts: MAX_GPX_TRACK_POINTS`）へ収めるとき、残す点を折れ線の形から選ぶ（下記「GPX書き出しの間引き」） |
@@ -177,13 +177,14 @@
 
 縁取りは、地図で押してもグラフで選んでも、結果でも走行中でも同じに出し、選択を外すと消す。
 
-- **選んだ区間の範囲の縁取り**（`scene/groups/routes.ts`の役割`selectedSection`）: 区間の形を、どのルートの線より
-  後ろに太い不透明の紫の線で敷き、外を白い縁（役割`selectedSectionEdge`）で囲んで、線の外側へはみ出た所で範囲を示す（線の上に重ねると区間の色分けを隠す）。選んでいる区間が選んでいる候補の
+- **選んだ区間の範囲の縁取り**（`scene/groups/routes.ts`の役割`selectedSection`）: 区間の形を、ほかのルートの線より
+  手前に太い不透明の紫の線で敷き、外を白い縁（役割`selectedSectionEdge`）で囲んで、その上に選んだ区間の線を描き直す。線の外側へはみ出た所で範囲を示し、
+  区間の色分けは帯の上に見える（帯を線の後ろに敷くと、同じ道を折り返す所で帰りの線が帯を覆う）。選んでいる区間が選んでいる候補の
   区間のときだけ敷く。
 - **好む・避けるの区間の両脇の線**（役割`preferredRail*`・`avoidedRail*`）: 詳細設定の道路で好む・避けるにした道を通った区間（区間の内訳の
   好む道で下げた秒・避ける道で上乗せした秒が0でない区間）に、縁取りの外へ細い線を左右に添える。好むは実線、避けるは破線で、色・太さ・
   間隔・刻みは源泉の宣言（`palette.semantic.avoidance_preferred`・`avoidance_avoided`、`mapDisplay.avoidanceRail`）。選んだ区間の縁取り
-  （線の後ろの太い帯）とは形で見分け、好む区間を選ぶと帯の上に両脇の線が残る。地図の道そのものの避け方は、地図の道路の色を避け方ごとにしたときに
+  （区間の線の下の太い帯）とは形で見分け、好む区間を選ぶと帯の上に両脇の線が残る。地図の道そのものの避け方は、地図の道路の色を避け方ごとにしたときに
   出している層の道に塗る（[地図: 静的レイヤー](static-map-layers.md)の「詳細設定の道路の避け方」の段落）。
 
 中身は到達予想時刻と「標高・負荷・道路・規制」のタブ（作りは`features/route/SegmentDetail/SegmentDetail.tsx`の行）。負荷のタブは、地図のルートの線と同じ1kmあたりの値と段の色（区間の合計の分で出すと、短い区間に集まった負荷が、地図では赤いのに小窓では小さく見える）。好む・避ける道の分は1kmあたりの値も段も持たないので出さず、地図の線の両脇の線が示す。道路のタブの区分の割合は、区間の層の値の付いた長さに占める割合（`profileLayers.ts: segmentBandShares`。どの分類にも入らない行〔`lib/mapDisplay/roadTracks.ts: isUnclassifiedRow`〕は行に出さず、分母には数える）。

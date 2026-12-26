@@ -6,8 +6,7 @@
 
 import io
 import urllib.request
-
-from tests.bound_fake import bound
+from unittest.mock import create_autospec
 
 
 def urlopen_answering(body: bytes | Exception):
@@ -16,4 +15,4 @@ def urlopen_answering(body: bytes | Exception):
             raise body
         return io.BytesIO(body)
 
-    return bound(urllib.request.urlopen, urlopen)
+    return create_autospec(urllib.request.urlopen, side_effect=urlopen)

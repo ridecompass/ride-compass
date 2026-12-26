@@ -185,20 +185,16 @@ async def test_addresses_are_the_areas_the_input_reaches(query, candidates):
     assert response.json() == {"candidates": candidates}
 
 
-@pytest.mark.parametrize(("near", "first", "second"), [
-    pytest.param((LON, LAT), (SHIBUYA_HONMACHI_TOWN, "東京都渋谷区本町"),
-                 (IWATSUKI_HONMACHI, "埼玉県さいたま市岩槻区本町"), id="新宿で見ている"),
-    pytest.param((139.69, 35.95), (IWATSUKI_HONMACHI, "埼玉県さいたま市岩槻区本町"),
-                 (SHIBUYA_HONMACHI_TOWN, "東京都渋谷区本町"), id="岩槻で見ている"),
-])
 @pytest.mark.usefixtures("area")
-async def test_areas_of_the_same_name_come_nearest_to_the_center_first(near, first, second):
+async def test_areas_of_the_same_name_come_nearest_to_the_center_first():
+    """同じ名前の大字は、見ている所に近い順。新宿で見ると渋谷区が先（上の表の「本町13-5」）で、岩槻で見ると岩槻区が先。"""
     await _ingest_addresses(ADDRESSES)
 
-    response = await _search("本町", *near)
+    response = await _search("本町", 139.69, 35.95)
 
     assert response.status_code == 200
-    assert response.json() == {"candidates": [_address(*first, "oaza"), _address(*second, "oaza")]}
+    assert response.json() == {"candidates": [_address(IWATSUKI_HONMACHI, "埼玉県さいたま市岩槻区本町", "oaza"),
+                                              _address(SHIBUYA_HONMACHI_TOWN, "東京都渋谷区本町", "oaza")]}
 
 
 @pytest.mark.usefixtures("area")
@@ -317,22 +313,6 @@ async def test_facilities_are_ordered_by_how_the_name_matches_then_by_the_distan
 
 
 @pytest.mark.usefixtures("area")
-async def test_a_short_input_finds_only_the_names_beginning_with_it():
-    """打ちかけの1〜2文字の入力は、名前がその入力で始まる施設だけを引く（名前の途中に含む施設は3文字目から）。名前の部分一致の
-    索引は3文字の組で引くので、短い語で途中まで引くと全行を読んで遅い。"""
-    await _ingest_facilities([
-        overture_place_record(1, LON, LAT, "珈琲小杉"),
-        overture_place_record(2, LON + 0.01, LAT, "小杉亭"),
-        overture_place_record(3, LON + 0.02, LAT, "小杉"),
-    ])
-
-    response = await _search("小杉")
-
-    assert response.status_code == 200
-    assert response.json() == {"candidates": [_facility("小杉", LON + 0.02), _facility("小杉亭", LON + 0.01)]}
-
-
-@pytest.mark.usefixtures("area")
 async def test_a_facility_nearer_on_the_ground_comes_first_even_when_degrees_scaled_by_latitude_say_otherwise():
     """経度の差に中心の緯度の余弦を掛けて度で比べると遠い店でも、測地の距離で近ければ先に出る。東西の1度は南北の1度に
     余弦を掛けたものより地球の扁平の分だけ長いので、北の店は、東の上限の件数の店より度では遠く、地面では近い。"""
@@ -393,93 +373,55 @@ async def test_a_name_of_a_group_finds_the_nearest_stores_of_the_group_before_th
     assert response.json() == {"candidates": expected}
 
 
-@pytest.mark.usefixtures("area")
-async def test_a_place_outside_the_groups_is_found_by_its_name():
-    """どの群にも入らない分類の地点（駅・公園の外の店・役所）も、名前で引ける。"""
-    await _ingest_facilities([
+#: 群「自転車店」の店と取り違えやすい、シェアサイクルの貸し場の分類（貸し自転車）。
+BIKE_RENTAL = ("sports_and_recreation", "recreational_equipment_rental", "bike_rental")
+
+
+@pytest.mark.parametrize(("query", "records", "expected"), [
+    # 打ちかけの1〜2文字の入力は、名前がその入力で始まる施設だけを引く（名前の途中に含む施設は3文字目から）。名前の部分一致の
+    # 索引は3文字の組で引くので、短い語で途中まで引くと全行を読んで遅い。
+    pytest.param("小杉", [
+        overture_place_record(1, LON, LAT, "珈琲小杉"),
+        overture_place_record(2, LON + 0.01, LAT, "小杉亭"),
+        overture_place_record(3, LON + 0.02, LAT, "小杉"),
+    ], [_facility("小杉", LON + 0.02), _facility("小杉亭", LON + 0.01)], id="短い入力"),
+    # どの群にも入らない分類の地点（駅・公園の外の店・役所）も、名前で引ける。
+    pytest.param("新宿", [
         overture_place_record(1, LON, LAT, "新宿駅", ("travel_and_transportation", "train_station")),
         overture_place_record(2, LON + 0.01, LAT, "新宿区役所", ("community_and_government", "government_office")),
-    ])
-
-    response = await _search("新宿")
-
-    assert response.status_code == 200
-    assert response.json() == {"candidates": [_facility("新宿駅", LON), _facility("新宿区役所", LON + 0.01)]}
-
-
-@pytest.mark.usefixtures("area")
-async def test_a_name_of_a_chain_finds_its_stores_written_in_either_letters():
-    """チェーンの名前（「ワイズロード」）で、名前がカタカナの店と英字の店（「Y's Road」）の両方が近い順に出る。"""
-    await _ingest_facilities([
+    ], [_facility("新宿駅", LON), _facility("新宿区役所", LON + 0.01)], id="群の外の分類"),
+    # チェーンの名前（「ワイズロード」）で、名前がカタカナの店と英字の店（「Y's Road」）の両方が近い順に出る。
+    pytest.param("ワイズロード", [
         overture_place_record(1, LON + 0.02, LAT, "ワイズロード上野アサゾー", BIKE_STORE),
         overture_place_record(2, LON + 0.01, LAT, "Y's Road 新宿クロスバイク館", BIKE_STORE),
         overture_place_record(3, LON + 0.005, LAT, "サイクルベースあさひ 新宿店", BIKE_STORE),
-    ])
-
-    response = await _search("ワイズロード")
-
-    assert response.status_code == 200
-    assert response.json() == {"candidates": [
-        _facility("Y's Road 新宿クロスバイク館", LON + 0.01), _facility("ワイズロード上野アサゾー", LON + 0.02)]}
-
-
-@pytest.mark.usefixtures("area")
-async def test_a_name_of_the_bicycle_group_finds_bicycle_stores_and_not_bike_share_ports():
-    """「自転車屋」と打つと、見ている所により近いシェアサイクルの貸し場（貸し自転車の分類に入っている）ではなく、自転車屋が出る。
-    貸し場は自分の自転車で走る人の行き先にならない。"""
-    rental = ("sports_and_recreation", "recreational_equipment_rental", "bike_rental")
-    await _ingest_facilities([
-        overture_place_record(1, LON + 0.001, LAT, "HELLO CYCLING 新宿三丁目", rental),
-        overture_place_record(2, LON + 0.002, LAT, "千代田区コミュニティサイクル ちよくる A4-04", rental),
+    ], [_facility("Y's Road 新宿クロスバイク館", LON + 0.01), _facility("ワイズロード上野アサゾー", LON + 0.02)],
+        id="チェーンの名前"),
+    # 「自転車屋」と打つと、見ている所により近いシェアサイクルの貸し場ではなく、自転車屋が出る。貸し場は自分の自転車で走る人の
+    # 行き先にならない。
+    pytest.param("自転車屋", [
+        overture_place_record(1, LON + 0.001, LAT, "HELLO CYCLING 新宿三丁目", BIKE_RENTAL),
+        overture_place_record(2, LON + 0.002, LAT, "千代田区コミュニティサイクル ちよくる A4-04", BIKE_RENTAL),
         overture_place_record(3, LON + 0.01, LAT, "ワイズロード新宿カスタム", BIKE_STORE),
-    ])
-
-    response = await _search("自転車屋")
-
-    assert response.status_code == 200
-    assert response.json() == {"candidates": [_facility("ワイズロード新宿カスタム", LON + 0.01)]}
-
-
-@pytest.mark.usefixtures("area")
-async def test_places_of_the_categories_not_searched_are_not_found():
-    """店の中の機械・付属物（貸し出しの機械・ATM・駐車場・受け取りロッカー）は、店の名前で入っていても検索に出ない。"""
-    await _ingest_facilities([
+    ], [_facility("ワイズロード新宿カスタム", LON + 0.01)], id="自転車店の群"),
+    # 店の中の機械・付属物（貸し出しの機械・ATM・駐車場・受け取りロッカー）は、店の名前で入っていても検索に出ない。
+    pytest.param("ライフ石神井", [
         overture_place_record(1, LON, LAT, "ライフ石神井公園店", ("shopping", "grocery_store")),
         overture_place_record(2, LON + 0.001, LAT, "ライフ石神井公園店",
                               ("services_and_business", "rental_service", "rental_kiosk")),
         overture_place_record(3, LON + 0.002, LAT, "ライフ石神井公園店 駐車場", ("travel_and_transportation", "parking")),
-    ])
-
-    response = await _search("ライフ石神井")
-
-    assert response.status_code == 200
-    assert response.json() == {"candidates": [_facility("ライフ石神井公園店", LON)]}
-
-
+    ], [_facility("ライフ石神井公園店", LON)], id="検索しない分類"),
+    # 表記の揺れを除くと空になる入力（中点・ハイフンだけ）は、どの名前にも含まれるとみなさない。
+    pytest.param("・-", [overture_place_record(1, LON, LAT, "小杉湯")], [], id="文字の無い入力"),
+])
 @pytest.mark.usefixtures("area")
-async def test_an_input_without_letters_finds_no_facility():
-    """表記の揺れを除くと空になる入力（中点・ハイフンだけ）は、どの名前にも含まれるとみなさない。"""
-    await _ingest_facilities([overture_place_record(1, LON, LAT, "小杉湯")])
+async def test_the_input_finds_the_facilities_it_names(query, records, expected):
+    await _ingest_facilities(records)
 
-    response = await _search("・-")
-
-    assert response.status_code == 200
-    assert response.json() == {"candidates": []}
-
-
-@pytest.mark.usefixtures("area")
-async def test_addresses_come_before_facilities():
-    """施設は、検索の中心に住所より近くても住所の後に並ぶ。"""
-    await _ingest_addresses(ADDRESSES)
-    await _ingest_facilities([overture_place_record(1, LON, LAT, "小杉湯")])
-
-    response = await _search("小杉")
+    response = await _search(query)
 
     assert response.status_code == 200
-    assert response.json() == {"candidates": [
-        _address(KOSUGI, "神奈川県川崎市中原区小杉", "oaza"),
-        _facility("小杉湯", LON),
-    ]}
+    assert response.json() == {"candidates": expected}
 
 
 @pytest.mark.parametrize(("addresses", "facilities", "shown"), [
@@ -490,7 +432,8 @@ async def test_addresses_come_before_facilities():
 ])
 @pytest.mark.usefixtures("area")
 async def test_addresses_and_facilities_share_the_limit(addresses, facilities, shown):
-    """候補（地図の印）は住所と施設を合わせて上限まで。両方が多ければ半分ずつ、片方が少なければもう片方が空いた分を埋める。"""
+    """候補（地図の印）は住所と施設を合わせて上限まで。両方が多ければ半分ずつ、片方が少なければもう片方が空いた分を埋める。
+    施設は、検索の中心に住所より近くても住所の後に並ぶ。"""
     chiba = abr_prefecture_record("120006", "千葉県", 140.1233, 35.6047)
     towns = [abr_city_record(f"1240{i:02d}", "千葉県", f"町{i}", 140.0 + i / 100, 35.8) for i in range(addresses)]
     await _ingest_addresses([chiba, *towns, *(_town(town, "0001000", "1", 140.0 + i / 100, 35.8, oaza="梅")
@@ -501,7 +444,7 @@ async def test_addresses_and_facilities_share_the_limit(addresses, facilities, s
 
     assert response.status_code == 200
     kinds = [candidate["kind"] for candidate in response.json()["candidates"]]
-    assert (kinds.count("address"), kinds.count("facility")) == shown
+    assert kinds == ["address"] * shown[0] + ["facility"] * shown[1]
 
 
 # --- 施設の辺り ------------------------------------------------------------------
