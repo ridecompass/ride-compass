@@ -21,6 +21,8 @@ TileKind = Literal["road_surface", "regulation_reference", "footpath", "poi", "a
 #: 一次属性の軸・地図の線の層の色の作り方（`DisplayAxisSpec.palette`）。
 DisplayPalette = Literal["ordered", "nominal"]
 DISPLAY_PALETTES: tuple[DisplayPalette, ...] = get_args(DisplayPalette)
+#: 順序を持たない列挙の色相の起点の枠の数（色相環を等分する）。
+NOMINAL_HUE_SLOTS = 12
 
 
 class DisplayCategorySpec(StrictModel):
@@ -69,7 +71,7 @@ class DisplayAxisSpec(StrictModel):
     #: 順序を持たない列挙の、色相の起点（色相環を12に分けた枠の番号）。軸の行はここから
     #: 色相環を等分して配る。**軸をまたいで重複させない**——同じ起点だと、1行しか持たない
     #: 軸どうし（トンネルと一方通行）が必ず同じ色になる。
-    hue_slot: int | None = None
+    hue_slot: int | None = Field(default=None, ge=0, lt=NOMINAL_HUE_SLOTS)
     #: 順序を持たない列挙の明度と彩度の段（`None`は標準）。**同時に出る点のレイヤーどうしは段を変える**
     #: ——色相の起点を変えても、行を色相環へ等分して配る以上、レイヤーをまたいで近い色相が残る。
     tone: Literal["dark", "light", "vivid"] | None = None

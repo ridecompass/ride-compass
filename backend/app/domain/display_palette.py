@@ -10,7 +10,7 @@
 import math
 from typing import Literal, NamedTuple
 
-from app.domain.registry import PrimaryAttributeSpec
+from app.domain.registry import NOMINAL_HUE_SLOTS, PrimaryAttributeSpec
 
 #: 明度の上限。**基礎地図の背景（`SEMANTIC_COLORS["basemap_ground"]`）に対してコントラスト比3:1を割らない明るさ**
 #: ——これより明るい分類色は「薄い＝対象外」の表現と見分けられない。
@@ -29,8 +29,7 @@ _ORDERED_CHROMA = 45.0
 
 #: 順序を持たない列挙。明度と彩度は軸の中で1つに固定し（軸の`tone`の段）、**軸の行へ色相環を等分して配る**——連番の
 #: 色相を当てると、同じ軸の行どうしが最も見分けにくい隣の色相になる。起点は軸が
-#: `hue_slot`（12分割の枠）で宣言する。
-NOMINAL_HUE_SLOTS = 12
+#: `hue_slot`で宣言する。
 _NOMINAL_START_HUE_DEG = 255.0
 _NOMINAL_CHROMA = 28.0
 #: 明度と彩度の段（軸の`tone`）。同時に出る点のレイヤーどうしは色相の起点を変えても色相環の上で
