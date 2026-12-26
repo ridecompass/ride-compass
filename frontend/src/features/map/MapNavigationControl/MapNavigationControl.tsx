@@ -7,7 +7,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { RideZoomIcon } from "@/components/ui/icons/icons";
 import { ZoomInIcon, ZoomOutIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { LENS_LINK_CLASS, LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 
 import { headingOf } from "../mapHeading";
@@ -23,8 +22,6 @@ interface MapNavigationControlProps {
   onBearingChange: (bearing: number) => void;
   /** 北を上に戻す。 */
   onResetNorth: () => void;
-  /** いまの「負荷の色分け」の周りの道の塗りが、走行中の進む向きで決まっている。 */
-  linked: boolean;
   /** 走行モードの間だけ渡る。拡大・縮小の代わりに倍率のボタンを出し、方位磁針はダイヤルを開かず、現在地を追っている間は北が上と
    * 進む向きが上を切り替え、追っていない間は北が上に戻す。 */
   ride: {
@@ -45,7 +42,6 @@ export default function MapNavigationControl({
   onZoomOut,
   onBearingChange,
   onResetNorth,
-  linked,
   ride,
 }: MapNavigationControlProps) {
   const t = useTranslations("map.navigation");
@@ -56,12 +52,7 @@ export default function MapNavigationControl({
   const compassProps = {
     variant: "mapCtrl",
     size: "mapCtrl",
-    className: cn(
-      "rounded-t-none border-t border-border shadow-none",
-      turned && "inset-ring-2 inset-ring-accent",
-      linked && LENS_LINK_CLASS,
-    ),
-    "aria-description": linked ? LENS_LINK_DESCRIPTION : undefined,
+    className: cn("rounded-t-none border-t border-border shadow-none", turned && "inset-ring-2 inset-ring-accent"),
     children: (
       <>
         <Needle bearing={bearing} />

@@ -116,8 +116,6 @@ interface MapViewProps {
   travelledKm: number | null;
   /** 走行中に次に曲がる所の地点と向き。印を出す。無ければnull。 */
   turnPoint: TurnMarkPoint | null;
-  /** いまの「負荷の色分け」の周りの道の塗りが走行中の進む向きで決まる（方位磁針のボタンに印を付ける）。 */
-  compassLinked: boolean;
   /** Street View を開く地点と向きの矢印。出さなければnull。 */
   streetViewAim: PlacedAim | null;
   /** 矢印の点をつまんで動かした・つまみを回した・離して道へ寄せたとき。 */
@@ -169,7 +167,6 @@ export default function MapView({
   ride,
   travelledKm,
   turnPoint,
-  compassLinked,
   streetViewAim,
   onStreetViewAimChange,
 }: MapViewProps) {
@@ -420,7 +417,6 @@ export default function MapView({
         onZoomOut={() => mapRef.current?.zoomOut()}
         onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
         onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
-        linked={compassLinked}
         ride={
           ride && {
             headingUp: ride.headingUp,

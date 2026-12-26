@@ -12,19 +12,16 @@ import {
 import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { LensOption } from "@/features/map/LensControl/LensRow";
-import { formulaConditions } from "@/features/map/scene/wayValueFormula";
 
 type LensPresentation = CostLensCatalog["totalLens"];
 
 function mapLens(presentation: LensPresentation, ground: MapTheme): MapLens {
-  const conditions = presentation.mapLens.material_conditions;
   return {
     lensId: presentation.axisId,
     label: presentation.label,
     description: presentation.description,
     iconId: presentation.iconId,
-    conditions: [...new Set([...conditions, ...formulaConditions(presentation.mapLens.formula)])],
-    materialConditions: conditions,
+    materialConditions: presentation.mapLens.material_conditions,
     display: costLensPaint(presentation, ground),
     formula: presentation.mapLens.formula,
   };

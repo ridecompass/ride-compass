@@ -6,19 +6,14 @@ import type { components } from "@/types/generated/api";
 
 type MapLensFormula = components["schemas"]["MapLens"];
 
-/** 地図の式の木が読む走る条件の名前。 */
-export type WayValueCondition = MapLensFormula["material_conditions"][number];
-
 export interface MapLens {
   /** 総合（`TOTAL_LENS_ID`）か費用の軸のid。 */
   lensId: string;
   label: string;
   description: string;
   iconId: string;
-  /** 値が変わる走る条件（材料の要求に載せる条件と、式の木が読む条件）。 */
-  conditions: readonly WayValueCondition[];
-  /** `conditions`のうち、レンズのタイルの要求（`/api/region/lens-tiles/{lens_id}/...`）へ載せるもの。ほかは式の木が読む。 */
-  materialConditions: readonly WayValueCondition[];
+  /** 値が変わる走る条件のうち、レンズのタイルの要求（`/api/region/lens-tiles/{lens_id}/...`）へ載せるもの。ほかは式の木が読む。 */
+  materialConditions: Readonly<MapLensFormula["material_conditions"]>;
   /** 地図に塗る段。 */
   display: MapPaintDeclaration;
   /** 道の値を求める式の木（走行方位で値が変わるレンズは、辿る向きを走行方位で選ぶ）。 */

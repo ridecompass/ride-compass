@@ -71,7 +71,6 @@
       "of": "{from}から先の{what}は、前の予報の値です。",
       "wind": "風"
     },
-    "lensLinkDescription": "現在の地図の色分けに使われています",
     "rangeLegend": {
       "below": "{value}{unit}未満",
       "above": "{value}{unit}以上",
@@ -692,7 +691,7 @@
     },
     "speed": {
       "name": "巡航速度",
-      "usage": "{cruise}を決めます。所要時間と、区間ごとの到着予定の時刻に使います。",
+      "usage": "{cruise}を決めます。所要時間、区間ごとの到着予定の時刻、負荷の計算に使います。",
       "rulerUsage": "{cruise}を、目盛りを横に滑らせて決めます。",
       "input": "巡航速度（km/h）",
       "typeLabel": "巡航速度 {value}（タップで数値を入力）",
