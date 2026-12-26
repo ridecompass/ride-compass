@@ -108,12 +108,8 @@ class Settings(BaseSettings):
 
     @property
     def cors_allowed_origins_list(self) -> list[str]:
-        return _comma_separated(self.cors_allowed_origins)
-
-
-def _comma_separated(value: str) -> list[str]:
-    """カンマ区切りの設定値を、前後の空白と空の要素を落として分ける（手で書いた`.env`の「a, b」や末尾のカンマ）。"""
-    return [item for item in (part.strip() for part in value.split(",")) if item]
+        """カンマ区切りを、前後の空白と空の要素を落として分ける（手で書いた`.env`の「a, b」や末尾のカンマ）。"""
+        return [item for item in (part.strip() for part in self.cors_allowed_origins.split(",")) if item]
 
 
 settings = Settings()

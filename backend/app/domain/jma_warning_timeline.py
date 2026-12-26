@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from itertools import groupby
+from operator import itemgetter
 from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple
@@ -101,12 +103,7 @@ def route_passes(codes: Sequence[str | None]) -> list[RoutePass]:
     """ルートの点ごとの区域（区域に入らない点はNone）を、通る順の通過にまとめる。続く同じ区域は1つの通過にし、
     区域に入らない点は飛ばす。同じ区域を離れてまた通れば、別の通過にする。境目はルートの点の間のどこかにあり、
     点の番号で区切るので、通過の端は辺1本分までずれる。"""
-    passes: list[RoutePass] = []
-    for index, code in enumerate(codes):
-        if code is None:
-            continue
-        if passes:
-            passes[-1] = replace(passes[-1], end_index=index)
-        if not passes or passes[-1].class20_code != code:
-            passes.append(RoutePass(code, index, index))
-    return passes
+    present = [(index, code) for index, code in enumerate(codes) if code is not None]
+    starts = [(code, next(run)[0]) for code, run in groupby(present, key=itemgetter(1))]
+    ends = [start for _code, start in starts[1:]] + [present[-1][0]] if present else []
+    return [RoutePass(code, start, end) for (code, start), end in zip(starts, ends, strict=True)]

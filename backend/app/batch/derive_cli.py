@@ -110,8 +110,8 @@ class DeriveStage:
     module: ModuleType
     #: 読むソース。流したとき、作り直しの記録のこのソースの取込を今の取込にする。
     sources: frozenset[Source]
-    #: 前の段（名前。この段より前にあるもの）。挙げる基準は冒頭。
-    after: tuple[str, ...]
+    #: 前の段。定義そのものを指すので、後ろの段は指せない。挙げる基準は冒頭。
+    after: tuple["DeriveStage", ...]
     #: 書く派生の表。
     tables: tuple[str, ...]
     #: `derive`の引数の名前 → 渡す較正値のid。
@@ -130,30 +130,31 @@ class DeriveStage:
 STAGES: tuple[DeriveStage, ...] = (
     # 区間を作る段は、道の区分の車道に付く区分に当たる道を外す。区分の定義は取り込まないので作り直しの記録に無く、書き換えは
     # この段からの作り直しで効く。
-    DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (),
-                ("road_edges", "road_ways", "road_nodes"), reads_road_classes=True),
-    DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), ("topology",),
-                ("node_kinds", "signal_places", "signal_place_nodes"),
-                {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
+    (_topology := DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (),
+                              ("road_edges", "road_ways", "road_nodes"), reads_road_classes=True)),
+    (_nodes := DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), (_topology,),
+                           ("node_kinds", "signal_places", "signal_place_nodes"),
+                           {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID})),
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
-                ("topology", "nodes"), ("edge_counts", "stop_place_nodes"),
+                (_topology, _nodes), ("edge_counts", "stop_place_nodes"),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
     # 標高の段は、道から区間が橋かトンネルかと階段かだけを読み、標高は置き場の標高タイルと道路中心線（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。
-    DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), ("topology",), ("edge_elevation",),
+    DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), (_topology,), ("edge_elevation",),
                 {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID}),
-    DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), ("topology",), ("edge_landcover",),
+    DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), (_topology,), ("edge_landcover",),
                 {"ring_outer_m": LANDCOVER_RING_OUTER_ID, "ring_inner_m": LANDCOVER_RING_INNER_ID,
                  "min_valid_pixels": LANDCOVER_MIN_VALID_PIXELS_ID}),
-    DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), ("topology",), ("way_directions",),
-                {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
-                 "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
-    DeriveStage("bicycle_routes", derive_bicycle_routes, frozenset({Source.OSM_BICYCLE_ROUTE}), ("topology",),
+    (_directions := DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), (_topology,),
+                                ("way_directions",),
+                                {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
+                                 "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID})),
+    DeriveStage("bicycle_routes", derive_bicycle_routes, frozenset({Source.OSM_BICYCLE_ROUTE}), (_topology,),
                 ("way_bicycle_routes",)),
     # 交通規制の段は、道の物理の通行方向を向きの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_RESTRICTION}),
-                ("topology", "directions"),
+                (_topology, _directions),
                 ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
                  "bearing_tolerance_deg": REGULATION_BEARING_TOLERANCE_ID}),
@@ -179,12 +180,9 @@ def stages_to_run(names: Sequence[str] | None) -> list[DeriveStage]:
     `NETWORK`だけを選べば段は流さない（配列はどのときも作る）。"""
     if not names:
         return list(STAGES)
-    unknown = sorted(set(names) - {*STAGE_NAMES, NETWORK})
-    if unknown:
-        raise ValueError(f"知らない段: {unknown}（段は {', '.join((*STAGE_NAMES, NETWORK))}）")
     chosen = set(names) - {NETWORK}
     for stage in STAGES:
-        if chosen & set(stage.after):
+        if chosen & {before.name for before in stage.after}:
             chosen.add(stage.name)
     return [stage for stage in STAGES if stage.name in chosen]
 
@@ -374,7 +372,7 @@ async def _derive_and_export(database_url: str, stages: Sequence[str] | None) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="生データから派生を作り直す（選んだ段と、それを読む後ろの段。選ばなければ全部の段）")
-    parser.add_argument("--stages", nargs="+", metavar="段",
+    parser.add_argument("--stages", nargs="+", choices=(*STAGE_NAMES, NETWORK), metavar="段",
                         help=f"作り直す段（{', '.join(STAGE_NAMES)}）。その出力を読む後ろの段も流す。"
                              f"{NETWORK}は段を流さず道路網の配列だけを作る")
     return run_batch_cli(parser, lambda args, database_url: _derive_and_export(database_url, args.stages))

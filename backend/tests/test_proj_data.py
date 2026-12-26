@@ -1,17 +1,17 @@
 """`infrastructure/proj_data.py`——rasterioが読むPROJのデータを、rasterio同梱のものへ向ける。
 
-入口は`pin_bundled_proj_data`。入力はインストールされたパッケージの置き場（ディスク）なので、
-一時ディレクトリに`rasterio`パッケージの形を作り、importの探し先をそこへ向けて与える。
-環境変数は`monkeypatch.setenv`で先に置き、テストの後に元へ戻す。
+入口は`pin_bundled_proj_data`。入力はインストールされたパッケージの置き場（ディスク）。
+同梱のデータが見つかる場合は、インストールされた本物のrasterioへ当て、wheelの置き場（`proj_data/proj.db`）が
+今の版でもあることも見る。見つからない場合は、一時ディレクトリに`rasterio`パッケージの形を作り、importの探し先を
+そこへ向けて与える。環境変数は`monkeypatch.setenv`で先に置き、テストの後に元へ戻す。
 
 ここで見ないもの:
 - rasterioのimportより先に呼ばれること → import順の約束で、`tests/conftest.py`と
   `infrastructure/landcover_raster.py`の先頭が守る。効いていることは、座標系を使う
   `test_landcover_raster.py`が本物のrasterioで通ることが示す
 
-同梱の置き場の形を作る代わりに、インストールされた本物のrasterioへ当てる1件だけは、wheelの置き場
-（`proj_data/proj.db`）が今の版でもあることを見る。rasterioは`PROJ_LIB`が無ければ自分の隣の`proj_data`を
-自分で探すので、`PROJ_LIB`を置かないCIでは土地被覆のテストがこの代わりにならない。
+rasterioは`PROJ_LIB`が無ければ自分の隣の`proj_data`を自分で探すので、`PROJ_LIB`を置かないCIでは
+土地被覆のテストが同梱のデータの固定の確かめの代わりにならない。
 """
 
 import os
@@ -35,17 +35,6 @@ def installed(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_the_data_bundled_with_rasterio_is_pinned_for_both_variable_names(installed):
-    package = installed / "rasterio"
-    (package / "proj_data").mkdir(parents=True)
-    (package / "__init__.py").write_text("")
-
-    pinned = pin_bundled_proj_data()
-
-    assert pinned == package / "proj_data"
-    assert os.environ["PROJ_DATA"] == os.environ["PROJ_LIB"] == str(package / "proj_data")
-
-
 @pytest.mark.parametrize("layout", ["without-bundled-data", "not-installed"])
 def test_without_bundled_data_the_variables_are_left_as_they_were(installed, layout):
     if layout == "without-bundled-data":
@@ -66,3 +55,4 @@ def test_the_installed_rasterio_ships_a_coordinate_system_database(monkeypatch):
 
     assert pinned is not None
     assert (pinned / "proj.db").is_file()
+    assert os.environ["PROJ_DATA"] == os.environ["PROJ_LIB"] == str(pinned)

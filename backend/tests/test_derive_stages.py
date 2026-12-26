@@ -32,6 +32,7 @@ from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
 from app.infrastructure.source_models import LULC_CLASS_PIXELS, Source
 from tests.conftest import (
     empty_ingested_tables,
+    override_tuning,
     postgis_database_url,
     raw_connection,
     derived_revision,
@@ -68,6 +69,8 @@ SIDEWALK = (300, [4, 2])
 #: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
 DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
+#: テストが上書きする較正値。`world`の片付けで上書きを消す。
+SIGNAL_RADIUS = "signal.match_radius_m"
 STAGE_NAMES = list(derive_cli.STAGE_NAMES)
 
 
@@ -170,6 +173,7 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             assert await derive_cli.run(postgis_database_url()) == 0
             yield conn
         finally:
+            await override_tuning(SIGNAL_RADIUS, TUNING[SIGNAL_RADIUS])
             await _store_road_classes(road_graph_engine, EMPTY_ROAD_CLASSES)
             await empty_ingested_tables(conn)
             await reset_derived_revision(conn)
@@ -221,21 +225,22 @@ async def test_the_rebuild_leaves_out_the_ways_of_the_attached_classes_stored_in
     assert await world.fetchval("SELECT count(*) FROM road_ways WHERE osm_way_id = $1", SIDEWALK[0]) == 0
 
 
-async def test_an_unknown_stage_is_refused():
-    """知らない段の名前は、何も流す前に断る。"""
-    with pytest.raises(ValueError, match="知らない段"):
-        derive_cli.stages_to_run(["elevations"])
+async def _nodes_with_signal(conn: asyncpg.Connection) -> set[int]:
+    """信号の交差点に入る点。"""
+    return {r["osm_node_id"] for r in await conn.fetch("SELECT osm_node_id FROM signal_place_nodes")}
 
 
 async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_what_they_read(world):
     """交差点の段を選ぶと、それを読む数の段と一緒に流し、作業用のスキーマにはその表と記録の表だけを作る。流さなかった段の表は
     前の値のまま残り、道路網の配列は世代を進めて作る。記録は、使う段が全部流れた取込だけを今の値にする——取り直した
     ノード（交差点と数の段が読む）は入り、取り直した土地被覆（土地被覆の段）は前回のまま（流さなかった段の表は前回の取込で
-    作ったままで、記録が表と食い違わない）。"""
+    作ったままで、記録が表と食い違わない）。管理画面で広げた信号の半径で、信号（ノード3）の隣のノードも信号の交差点に入る。"""
     values, revision, oids = await _values(world), await derived_revision(world), await _table_oids(world)
+    assert await _nodes_with_signal(world) == {3}
     before = await derived_data_meta.read_source_runs(world)
     nodes = await _ingest_nodes(world)
     await _ingest_landcover(world)
+    await override_tuning(SIGNAL_RADIUS, 150.0)
     written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts", "stop_place_nodes"}
 
     assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
@@ -247,6 +252,7 @@ async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_wh
     assert {table: after[table] for table in after if table not in written} == {
         table: values[table] for table in values if table not in written}
     assert road_network_store.current().revision == revision + 1
+    assert await _nodes_with_signal(world) == {1, 2, 3, 4}
     runs = await derived_data_meta.read_source_runs(world)
     assert (runs[Source.OSM_NODE], runs[Source.LULC]) == (nodes, before[Source.LULC])
 
@@ -286,9 +292,9 @@ def _ancestors(name: str) -> set[str]:
     pending = list(stages[name].after)
     while pending:
         current = pending.pop()
-        if current not in found:
-            found.add(current)
-            pending.extend(stages[current].after)
+        if current.name not in found:
+            found.add(current.name)
+            pending.extend(current.after)
     return found
 
 

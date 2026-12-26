@@ -150,21 +150,6 @@ def override_dependency(monkeypatch):
 UNREACHABLE_DATABASE_URL = "postgresql+asyncpg://user:password@127.0.0.1:1/unreachable"
 
 
-@asynccontextmanager
-async def app_database_at(monkeypatch: pytest.MonkeyPatch, url: str):
-    """ブロックの間だけ、アプリのセッション工場（`infrastructure/database.py`）を`url`へ向ける。
-
-    工場はプロセスに1つなので、本番の寿命の口（`dispose_engines`）で作り直してから始め、同じ口で閉じて終える。
-    テストDBへ向けるなら`app_on_test_database`を取る。ほかの宛先は、使う側のイベントループの範囲のfixtureの中で開く。
-    """
-    monkeypatch.setattr(settings, "database_url", url)
-    await database.dispose_engines()
-    try:
-        yield
-    finally:
-        await database.dispose_engines()
-
-
 @pytest.fixture
 def clock():
     """時計を止める（freezegun）。`tick(秒)`で進めたぶんだけ進み、`move_to`でその時刻へ飛ぶ。
@@ -256,24 +241,19 @@ def _restore_tuning():
     TUNING_VALUES.update(before)
 
 
-_DISK_CACHES = {"tile_cache": tile_cache}
-
-
 @contextmanager
-def _disk_caches_in(patch: pytest.MonkeyPatch, directory_of):
+def _tile_cache_in(patch: pytest.MonkeyPatch, directory: Path):
     """ディスクのキャッシュの置き場を差し替え、差し替える前と抜けるときに開いたキャッシュを閉じる。
 
     キャッシュは最初に使われたときに開かれ、置き場を差し替えても開き直さない。閉じずに置き場を変えると、
     開いたままのSQLiteが次の置き場を使うはずの呼び出しへそのまま渡る。
     """
-    for name, module in _DISK_CACHES.items():
-        module.close()
-        patch.setattr(module, "CACHE_DIR", directory_of(name))
+    tile_cache.close()
+    patch.setattr(tile_cache, "CACHE_DIR", directory)
     try:
         yield
     finally:
-        for module in _DISK_CACHES.values():
-            module.close()
+        tile_cache.close()
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -287,7 +267,7 @@ def _keep_disk_caches_out_of_the_checkout(tmp_path_factory):
     落ちる。セッションスコープは関数スコープより必ず先にセットアップされ後に片付くため、
     ここで差し替えれば順序に関わらず共有の置き場へは届かない。
     """
-    with pytest.MonkeyPatch.context() as patch, _disk_caches_in(patch, tmp_path_factory.mktemp):
+    with pytest.MonkeyPatch.context() as patch, _tile_cache_in(patch, tmp_path_factory.mktemp("tile_cache")):
         yield
 
 
@@ -297,7 +277,7 @@ def _use_temp_disk_cache_dirs(tmp_path, monkeypatch, _keep_disk_caches_out_of_th
     これを引数に取ってから動く（同じスコープのautouseは宣言順ではなく名前順に
     セットアップされるため、順序は依存で書く）。
     """
-    with _disk_caches_in(monkeypatch, lambda name: tmp_path / name):
+    with _tile_cache_in(monkeypatch, tmp_path / "tile_cache"):
         yield
 
 
@@ -664,9 +644,16 @@ def on_test_db(test):
 
 @pytest_asyncio.fixture(loop_scope="module")
 async def app_on_test_database(road_graph_engine, monkeypatch):
-    """アプリのセッション工場を、表を作ったテストDBへ向ける（`app_database_at`）。"""
-    async with app_database_at(monkeypatch, postgis_database_url()):
+    """アプリのセッション工場（`infrastructure/database.py`）を、表を作ったテストDBへ向ける。
+
+    工場はプロセスに1つなので、本番の寿命の口（`dispose_engines`）で作り直してから始め、同じ口で閉じて終える。
+    """
+    monkeypatch.setattr(settings, "database_url", postgis_database_url())
+    await database.dispose_engines()
+    try:
         yield
+    finally:
+        await database.dispose_engines()
 
 
 @pytest_asyncio.fixture(loop_scope="module")

@@ -20,7 +20,7 @@ import shapely
 
 from app.domain.region import ROAD_SURFACE_TILE_MIN_ZOOM, ROAD_TILE_MAX_ZOOM, tile_bounds_lonlat, tile_position
 from app.domain.drawn_roads import ONE_WAY_ALONG, ONE_WAY_PROPERTY
-from app.infrastructure.vector_tile import LENS_LAYER_NAME, ROAD_SURFACE_LAYER_NAME
+from app.infrastructure.vector_tile import ROAD_SURFACE_LAYER_NAME
 from tests.source_ingest import WAY_ORIGIN, WAY_STEP, ingest_records, parallel_way_record
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -43,35 +43,25 @@ async def _ingest_two_ways() -> None:
 
 
 async def _tile(road_graph_repository, z: int, shapes: list[shapely.Geometry],
-                layer_values: dict[str, dict[str, str | float]],
-                layer_name: str = ROAD_SURFACE_LAYER_NAME) -> list[tuple[str, dict]]:
+                layer_values: dict[str, dict[str, str | float]]) -> list[tuple[str, dict]]:
     """`shapes`を鍵`"1"`・`"2"`…で焼いたタイルの、地物ごとの形の種類とプロパティ。"""
     x, y = (int(v) for v in tile_position(LON, LAT, z))
     keys = [str(i) for i in range(1, len(shapes) + 1)]
     tile = await road_graph_repository.get_road_feature_tile_mvt(
-        layer_name, z, x, y, tile_bounds_lonlat(z, x, y), keys, [shapely.to_wkb(shape) for shape in shapes], layer_values)
+        ROAD_SURFACE_LAYER_NAME, z, x, y, tile_bounds_lonlat(z, x, y), keys, [shapely.to_wkb(shape) for shape in shapes], layer_values)
     return [(feature["geometry"]["type"], feature["properties"])
-            for feature in mapbox_vector_tile.decode(tile)[layer_name]["features"]]
+            for feature in mapbox_vector_tile.decode(tile)[ROAD_SURFACE_LAYER_NAME]["features"]]
 
 
-async def test_the_tile_has_each_roads_layer_values_without_its_key(road_graph_repository):
-    """地図は道の線の層と道路タブの段をタイルの値で塗る。値の無い道は層の値を持たない。鍵は値を結ぶのに使うだけで焼かない（地図に
-    読み手が無く、タイルを重くする）。"""
+async def test_the_tile_has_each_roads_values_without_its_key(road_graph_repository):
+    """地図は道の線の層と道路タブの段をタイルの値で塗り、レンズはタイルの材料を地図の式で数として読む（文字で載ると、どの道も
+    値の無い道になる）。値の無い道は何も持たない。鍵は値を結ぶのに使うだけで焼かない（地図に読み手が無く、タイルを重くする）。"""
     await _ingest_two_ways()
 
-    tile = await _tile(road_graph_repository, Z, [_line(1), _line(2)], {"1": {"layer_a": "class_a", "layer_b": "-"}})
+    tile = await _tile(road_graph_repository, Z, [_line(1), _line(2)], {"1": {"layer_a": "class_a", "lens_along": 12.3}})
 
-    assert sorted((properties for _, properties in tile), key=len) == [{}, {"layer_a": "class_a", "layer_b": "-"}]
-
-
-async def test_the_lens_tile_carries_each_roads_materials_as_numbers(road_graph_repository):
-    """地図のレンズは、タイルの材料を地図の式で数として読む（文字で載ると、どの道も値の無い道になる）。材料の無い道は何も持たない。"""
-    await _ingest_two_ways()
-
-    tile = await _tile(road_graph_repository, Z, [_line(1), _line(2)],
-                       {"1": {"lens_along": 12.3, "road_bearing_deg": 90.0}}, LENS_LAYER_NAME)
-
-    assert sorted((properties for _, properties in tile), key=len) == [{}, {"lens_along": pytest.approx(12.3), "road_bearing_deg": pytest.approx(90.0)}]
+    assert sorted((properties for _, properties in tile), key=len) == [
+        {}, {"layer_a": "class_a", "lens_along": pytest.approx(12.3)}]
 
 
 #: 道1の高さの東西の線の点（西の端・真ん中・東の端）と、道1と交わらない道2の高さの線。
