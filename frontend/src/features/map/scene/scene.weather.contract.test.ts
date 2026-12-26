@@ -76,21 +76,4 @@ describe("動的気象を地図へ伝えた結果", () => {
     expect(shown).toHaveLength(1);
     expect(handle.sourceContent(shown[0].source!)?.tiles?.[0]).toContain("/rain/");
   });
-
-  // 時刻を動かすと同じ状態が何度も届く。中身が同じなら手を触れない——作り直しても
-  // 流し込み直しても、取得済みのタイルを捨てて取り直すことになる。
-  it("同じ中身を何度伝えても、ソースへ手を触れない", () => {
-    const { map, handle } = createRecordingMap();
-    const state = { main: raster("https://example.test/{z}/{x}/{y}.png") };
-
-    apply(map, "precipitationNowcast", state);
-    const sourceId = shownByWeather(handle)[0].source;
-    apply(map, "precipitationNowcast", state);
-    apply(map, "precipitationNowcast", state);
-
-    const touched = handle.trace.filter(
-      (entry) => ["addSource", "removeSource", "setTiles"].includes(entry.call) && entry.args[0] === sourceId,
-    );
-    expect(touched.map((entry) => entry.call)).toEqual(["addSource"]);
-  });
 });

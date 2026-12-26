@@ -1,35 +1,21 @@
 """`infrastructure/jma_area_boundaries.py`——置き場の区域の境界から、地点が属する区域（area.jsonのclass20）のコードを引く。
 
-入口は`find_class20_code`と、引いた区域を地域マスタで警報のエリアまで辿る`resolve_point_area`で、境界は`write_boundaries`で置き場（`backend/tests/conftest.py: boundary_path`）に書いたものを
-本物の読み込みで読む。区域は架空のコードと矩形で作る。地点から区域を引く規則（含む区域・寄せる距離の内側の最寄りの区域・
-どこにも入らない地点のNone）は、境界を直接与えた`AreaBoundaries.find_many`（1地点の`find`はこれへ委ねる）の性質で見る。`resolve_point_area`は、警報のエリアまで
-辿れることと、区域の外を区域が分からないと分けて返すことを見る。
+区域は架空のコードと矩形で作る。地点から区域を引く規則（含む区域・寄せる距離の内側の最寄りの区域・
+どこにも入らない地点のNone）を、境界を直接与えた`AreaBoundaries.find_many`（1地点の`find`はこれへ委ねる）の性質で見る。
 
 ここで見ないもの:
 - 配布元のシェープファイルから境界を作る・置き場の版の入れ替え → `test_fetch_jma_area_boundaries.py`
 - 区域のコードから警報エリアを辿る → `test_jma_area.py`
-- 区域の外・区域が分からないが警報・洪水予報の応答のどこへ出るか → `test_warning_service.py`・`test_flood_service.py`
+- 置き場の境界を読んで警報のエリアまで辿ること（`resolve_point_area`）・区域の外が警報・洪水予報の応答のどこへ出るか → `test_warning_service.py`・`test_flood_service.py`
 """
 
-import pytest
 import shapely
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from shapely.geometry import box
 
-from app.domain.jma_area import NEAREST_LIMIT_DEG, ResolvedArea
+from app.domain.jma_area import NEAREST_LIMIT_DEG
 from app.infrastructure import jma_area_boundaries
-from app.infrastructure.jma_area_boundaries import OUTSIDE_AREAS
-from app.infrastructure.jma_warning_client import new_area_data_cache
-from tests.fake_http import client_for
-from tests.jma_area_fixtures import (
-    CHIYODA_POINT,
-    CLASS10_CODE,
-    CLASS20_CODE,
-    OFFICE_CODE,
-    OFFSHORE_POINT,
-    area_lookup_upstream,
-)
 
 LIMIT = NEAREST_LIMIT_DEG
 
@@ -65,25 +51,3 @@ def test_each_point_gets_the_nearest_area_within_the_limit(points):
         else:
             assert code is not None
             assert distances[code] <= nearest + 1e-12
-
-
-@pytest.mark.parametrize(
-    ("point", "expected"),
-    [
-        (CHIYODA_POINT, ResolvedArea(CLASS20_CODE, CLASS10_CODE, OFFICE_CODE)),
-        (OFFSHORE_POINT, OUTSIDE_AREAS),
-    ],
-    ids=["resolved", "outside"],
-)
-async def test_a_point_resolves_to_its_warning_area_or_says_it_is_unknown(
-    boundary_path, point, expected
-):
-    """区域が分からない（None）を区域の外（`OUTSIDE_AREAS`）と同じに扱うと、警報・洪水予報が出ていないと見せる。"""
-    client = client_for(area_lookup_upstream(boundary_path))
-
-    resolved = await jma_area_boundaries.resolve_point_area(
-        client, new_area_data_cache(), point.latitude, point.longitude
-    )
-
-    assert resolved == expected
-

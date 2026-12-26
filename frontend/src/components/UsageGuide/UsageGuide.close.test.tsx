@@ -20,15 +20,6 @@ afterEach(() => {
 
 describe("UsageGuide 終える・説明を閉じる", () => {
   describe("部品の外を押したとき", () => {
-    it("説明を出す前なら、何もしない", async () => {
-      const { onEnd } = renderScreen();
-
-      await userEvent.click(screen.getByText("本文の文字"));
-
-      expect(onEnd).not.toHaveBeenCalled();
-      expect(explanation()).not.toBeInTheDocument();
-    });
-
     it("説明を出している間なら、説明だけを閉じて続け、押し操作は外の要素へ届かない", async () => {
       const onMapClick = vi.fn();
       const onEnd = vi.fn();

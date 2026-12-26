@@ -97,13 +97,6 @@ class LensBands(StrictModel):
 
     thresholds: list[Annotated[float, Field(allow_inf_nan=False)]]
 
-    @field_validator("thresholds")
-    @classmethod
-    def _thresholds_ascend(cls, thresholds: list[float]) -> list[float]:
-        if any(b <= a for a, b in zip(thresholds, thresholds[1:])):
-            raise ValueError(f"レンズの段の境目は昇順に並べる: {thresholds}")
-        return thresholds
-
 
 class LensScale(StrictModel):
     """地図のレンズの色の物差し: 緑の端と一番濃い赤の端を、軸の事実の値で持つ（登坂は斜度%・向かい風は乗り手の高さの風速m/s・

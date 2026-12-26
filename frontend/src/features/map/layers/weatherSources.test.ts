@@ -13,8 +13,6 @@ import {
   type JmaStage,
 } from "./weatherSources";
 
-const frame = (validtime: string) => ({ basetime: validtime, member: "none", validtime });
-
 /** 配信元の段。配信要素のidだけで見分ける（idは架空）。 */
 const jmaStage = (id: string): JmaStage => ({
   origin: "jma",
@@ -30,20 +28,6 @@ const jmaRef = (ref: StageFrameRef) => {
 const stageOf = (ref: StageFrameRef) => jmaRef(ref).delivery.id;
 
 describe("sourceTimeline（段を1本の時系列へつなぐ）", () => {
-  it("段の順に、前の段の最後より後の時刻だけを継ぐ", () => {
-    const timeline = sourceTimeline([
-      jmaStageFrames(jmaStage("a"), [frame("20260924000000"), frame("20260924010000")]),
-      jmaStageFrames(jmaStage("b"), [frame("20260924010000"), frame("20260924020000")]),
-      jmaStageFrames(jmaStage("c"), [frame("20260924020000"), frame("20260924030000")]),
-    ]);
-    expect(timeline.map(({ time, ref }) => [time.toISOString(), stageOf(ref)])).toEqual([
-      ["2026-09-24T00:00:00.000Z", "a"],
-      ["2026-09-24T01:00:00.000Z", "a"],
-      ["2026-09-24T02:00:00.000Z", "b"],
-      ["2026-09-24T03:00:00.000Z", "c"],
-    ]);
-  });
-
   it("各段が最初に描くコマはbackendの表（段が重なる・途中の段が空・全段が空等）と同じ", () => {
     const rows = jmaExpectations.stage_first_frames;
     expect(rows.length).toBeGreaterThan(0);

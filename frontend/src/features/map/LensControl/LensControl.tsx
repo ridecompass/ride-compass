@@ -4,20 +4,19 @@ import { Callout } from "@/components/ui/Callout/Callout";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
+import { legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import {
   LAYER_DATA_STATUS_LABELS,
   layerDataStatusNotice,
   type LayerDataStatus,
   type StatusNotice,
 } from "@/features/map/layers/mapLayers";
-import { UNSELECTED_LENS_ID, LENS_NEUTRAL_COLOR, type LensId } from "@/lib/mapDisplay/routeStyleModes";
+import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { Button } from "@/components/ui/Button/Button";
 import { ToggleGroup } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
-import { cn } from "@/lib/cn";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LensRow, type LensOption } from "./LensRow";
@@ -72,7 +71,6 @@ export default function LensControl({
   const totalPill = unselected && hasDetail ? totalLabel : null;
   const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
-  const pillColor = selected?.color ?? LENS_NEUTRAL_COLOR;
   // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと
   // 重みを変えたときに色と食い違う。道ごとの値は、道を押した小窓が出す。
   const bands = legend.filter((entry) => !entry.isFallback);
@@ -95,11 +93,6 @@ export default function LensControl({
           >
             {/* 道のりのグラフの「負荷の色分け」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
-            <span
-              aria-hidden="true"
-              className={cn("size-2.5 flex-shrink-0 rounded-full", LEGEND_SWATCH_RING_CLASS)}
-              style={{ background: pillColor }}
-            />
             <span className="flex-shrink-0 font-bold">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}

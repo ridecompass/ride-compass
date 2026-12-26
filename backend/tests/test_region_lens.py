@@ -6,7 +6,6 @@
 ここで見ないもの:
 - 走行の模型の体力の内訳そのもの → `test_cycling_speed.py`
 - 代償の秒の式（つまみ・倍率・α・β） → `test_ledger_costs.py`
-- 地図の向きでどちらの値を塗るか（式の木） → `test_way_value_formula.py`
 - タイルの道の形と焼き方（路面タイルと同じSQL） → `test_road_tile_sql.py`。ここではタイルを組む部品を、道の形を焼かない代役にする
 - 持ちの鍵の組み立て（`infrastructure/cache_identity.py: dynamic_tile_key`）は、ここで入口から当たり外れを見る
 """

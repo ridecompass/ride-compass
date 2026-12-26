@@ -1,11 +1,11 @@
 /**
  * `components/FloatingPanel/FloatingPanel.tsx`——開発者向けパネルと使い方の説明の案内の、画面に浮かぶ殻。
  *
- * 見るもの: 閉じている間は何も出さないこと、閉じるボタン（✕。名前は見出しから作る）と Esc で閉じる操作が上がること
+ * 見るもの: 閉じている間は何も出さないこと、Esc で閉じる操作が上がること
  * （上に吹き出しを開いている間の Esc は、吹き出しだけを閉じること）、
  * 開いたときに横は画面の中央・縦は指定の高さへ置くこと、画面の大きさが変わったら画面の中へ寄せ直すこと。
  *
- * ここで見ないもの: 見出し・見出しの操作・中身・本文の高さの上限・重なり順——受け取ったものをそのまま置くだけ。
+ * ここで見ないもの: 閉じるボタンで閉じること → `components/UsageGuide/UsageGuide.close.test.tsx`。見出し・見出しの操作・中身・本文の高さの上限・重なり順——受け取ったものをそのまま置くだけ。
  * つまみでのドラッグと、画面の外へ出ないこと——react-rndの振る舞い。幅（`widthRem`と画面幅の小さいほう）
  * ——幅の式は`min()`の中にCSS変数を持ち、テスト環境（happy-dom）はその宣言を捨てて残さない。
  *
@@ -66,16 +66,6 @@ describe("FloatingPanel", () => {
     const { view } = renderPanel({ open: false });
 
     expect(view.container).toBeEmptyDOMElement();
-  });
-
-  it("閉じるボタン（✕。名前は見出しから作る）を押すと、閉じる操作が上がる", async () => {
-    const { onClose } = renderPanel();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: translate("common.floatingPanel.closeOf", { title: "デバッグログ" }) }),
-    );
-
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("Esc で閉じる操作が上がる。上に吹き出しを開いている間の Esc は、吹き出しだけを閉じる", async () => {

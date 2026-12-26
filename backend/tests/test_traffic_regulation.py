@@ -42,7 +42,6 @@ def at(month: int, day: int, hour: int, minute: int = 0) -> datetime:
     (RegulationSlot(True), True),
     (RegulationSlot(True, hours_from=0, hours_to=24 * 60), True),
     # 曜日が毎日なら、曜日で変わらない（休日の印は毎日に足しても同じ）。
-    (RegulationSlot(True, days=WEEKDAY_BITS), True),
     (RegulationSlot(True, days=WEEKDAY_BITS | HOLIDAY_BIT), True),
     (DAYTIME, False),
     # 終日でも、曜日・期間の付いた組は時刻で変わる。

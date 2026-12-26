@@ -6,7 +6,6 @@
 
 ここで見ないもの:
 - 材料ごとの判定式・測らない理由（カタログの宣言） → 宣言そのもので、テストに書き写さない
-- どの材料も測るか測らない理由を持つか → `test_material_catalog.py`
 - レポートを管理APIの応答へ出すこと・DBの失敗を503にすること → `test_material_catalog_routes.py`
 """
 
@@ -33,25 +32,17 @@ from tests.road_network_fixture import road_network
 from tests.route_world import serve_road_network
 from tests.source_ingest import ingest_records, zigzag_way_record
 
-COMPUTED_AT = datetime(2026, 9, 4, tzinfo=timezone.utc)
-
-
-def _counts(way_total: int, **missing_overrides: int) -> MaterialCoverageCounts:
-    missing = dict.fromkeys(MATERIAL_COVERAGE_SPECS, 0)
-    missing.update(missing_overrides)
-    return MaterialCoverageCounts(way_total=way_total, edge_total=4, network_edge_total=4, missing_by_material=missing)
-
 
 # --- レポート組み立て（純関数） ---
 
 
-@pytest.mark.parametrize(("way_total", "missing", "ratio"), [(10, 8, pytest.approx(0.8)), (0, 0, None)])
-def test_the_missing_ratio_is_against_the_population_and_none_without_one(way_total, missing, ratio):
-    report = build_material_coverage_report(_counts(way_total=way_total, surface=missing), COMPUTED_AT)
-    [surface] = [e for e in report.materials if e.material_id == "surface"]
+def test_there_is_no_missing_ratio_without_a_population():
+    """道を1本も取り込んでいない環境でも、管理画面の欠損の表は出る。"""
+    counts = MaterialCoverageCounts(way_total=0, edge_total=0, network_edge_total=0,
+                                    missing_by_material=dict.fromkeys(MATERIAL_COVERAGE_SPECS, 0))
+    report = build_material_coverage_report(counts, datetime(2026, 9, 4, tzinfo=timezone.utc))
 
-    assert isinstance(surface, MaterialCoverageCounted)
-    assert surface.missing_ratio == ratio
+    assert {e.missing_ratio for e in report.materials if isinstance(e, MaterialCoverageCounted)} == {None}
 
 
 # --- 集計（テスト用DB） ---

@@ -5,7 +5,6 @@ import type { MapLens } from "@/lib/mapDisplay/mapLens";
 import {
   buildRangeSteppedMode,
   UNSELECTED_LENS_ID,
-  LENS_NEUTRAL_COLOR,
   ROUTE_LENS_SECONDS_PROPERTY,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
@@ -58,7 +57,6 @@ export function costLensOptions(lenses: readonly MapLens[]): LensOption[] {
   return lenses.map((lens) => ({
     id: lens.lensId,
     label: lens.label,
-    color: LENS_NEUTRAL_COLOR,
     description: lens.description,
     iconId: lens.iconId,
   }));
