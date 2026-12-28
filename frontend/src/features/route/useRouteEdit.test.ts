@@ -18,6 +18,7 @@ import { makeGenerationConditions, makeRouteCandidate, routeThrough, type Places
 import type { RoadSpan, RouteCandidate, RouteGenerateRequest } from "@/types/route";
 
 import { useRouteEdit } from "./useRouteEdit";
+import { useRouteEditLook } from "./useRouteEditLook";
 
 // 東西に並ぶ道（A〜E）で出て、南の道（F・G）で戻る周回。C〜D の北に、別の道の地点（P〜S）がある。
 const PLACES: Places = {
@@ -109,9 +110,15 @@ const PROPS: Props = { routes: [LOOP], generatedInput: BASIS, hasSelectedRoute: 
 function startEdit(props: Partial<Props> = {}) {
   const onApplied = vi.fn();
   const onShowWhole = vi.fn();
-  const rendered = renderHook((p: Props) => useRouteEdit({ ...p, onApplied, onShowWhole }), {
-    initialProps: { ...PROPS, ...props },
-  });
+  const rendered = renderHook(
+    (p: Props) => {
+      const edit = useRouteEdit({ ...p, onApplied, onShowWhole });
+      return { ...edit, look: useRouteEditLook(edit.panel) };
+    },
+    {
+      initialProps: { ...PROPS, ...props },
+    },
+  );
   act(() => rendered.result.current.start("loop"));
   const view = () => rendered.result.current;
   const panel = () => view().panel!;
@@ -126,7 +133,7 @@ function startEdit(props: Partial<Props> = {}) {
     /** 線を描いて、候補が並ぶか、無いと分かるまで待つ。 */
     async draw() {
       act(() => panel().onDraw());
-      act(() => view().draw.drawn(BAND));
+      act(() => view().draw.onDrawn(BAND));
       await settled();
     },
     async reverse() {
@@ -142,7 +149,7 @@ describe("道指定", () => {
     const edit = startEdit();
     act(() => edit.panel().onDraw());
     expect(edit.view().draw.drawing).toBe(true);
-    act(() => edit.view().draw.drawn(BAND));
+    act(() => edit.view().draw.onDrawn(BAND));
     expect(edit.view().draw.drawing).toBe(false);
     await edit.settled();
 
@@ -170,14 +177,14 @@ describe("道指定", () => {
     expect(pathOf(edit.view().shownRoute)).toBe("ABCRSDEFGA");
     edit.take();
     expect(edit.panel()).toMatchObject({ options: null, changed: true, changeCount: 1 });
-    expect(edit.panel().edits).toEqual([{ startKm: 2, endKm: 5 }]);
+    expect(edit.panel().edits).toMatchObject(NORTH);
 
     act(() => edit.panel().onApply());
     expect(edit.view().editingRoute).toBeNull();
     expect(edit.onApplied).toHaveBeenCalledTimes(1);
-    const [applied] = edit.onApplied.mock.calls[0];
-    expect(applied.originId).toBe("loop");
-    expect(pathOf(applied.created)).toBe("ABCRSDEFGA");
+    const [applied, originId] = edit.onApplied.mock.calls[0];
+    expect(originId).toBe("loop");
+    expect(pathOf(applied)).toBe("ABCRSDEFGA");
   });
 
   it("候補が無ければ、並べずに理由を出し、描き直せる", async () => {
@@ -206,7 +213,7 @@ describe("道指定", () => {
     await edit.draw();
     edit.take();
     act(() => edit.panel().onApply());
-    expect(edit.onApplied).toHaveBeenCalledWith({ existingRoute: same });
+    expect(edit.onApplied).toHaveBeenCalledWith(same, null);
   });
 });
 

@@ -38,7 +38,7 @@ import { useRoadInspection } from "@/features/map/MapView/RoadInspectorPopup";
 import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { regulationRows } from "@/lib/regulationRows";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
-import { useRouteEditTags } from "@/features/map/MapView/useRouteEditTags";
+import { RouteEditTag } from "@/features/map/MapView/RouteEditTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
 import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
@@ -117,7 +117,6 @@ interface MapViewProps {
  * ルートの線を入れ直す（電池を食う）ので、この刻みをまたいだときだけ動かす。刻みは寄せた倍率で現在地の印に隠れる程度の長さ。 */
 const TRAVELLED_SHADE_STEP_M = 25;
 const NO_MARKS: readonly PopupMapMark[] = [];
-const NO_TAGS: RouteEditLook["tags"] = [];
 
 /** 走った距離（km）を、薄める境目の刻みへ切り下げる（まだ走っていない所を薄めない）。 */
 function shadedTravelledKm(km: number): number {
@@ -307,7 +306,6 @@ export default function MapView({
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
   const popupMarkContents = usePopupMapMarks(mapRef, popupMarks ?? NO_MARKS);
   const routeNameTag = useRouteNameTag(mapRef, ride === null ? (side?.middle ?? null) : null, selectedRouteName);
-  const editTagContents = useRouteEditTags(mapRef, edit?.tags ?? NO_TAGS);
   useStreetViewAim(mapRef, streetViewAim, onStreetViewAimChange);
   const focus = useSectionFocus(mapRef, {
     sectionPath: selectedSectionPath,
@@ -400,7 +398,9 @@ export default function MapView({
       {turnMarkContent}
       {popupMarkContents}
       {routeNameTag}
-      {editTagContents}
+      {edit?.tags.map((tag) => (
+        <RouteEditTag key={tag.key} mapRef={mapRef} tag={tag} />
+      ))}
       {bandEditor.controls}
     </div>
   );

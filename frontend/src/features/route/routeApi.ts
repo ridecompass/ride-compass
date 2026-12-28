@@ -64,50 +64,6 @@ function cancelGenerationJob(jobId: string): void {
   ).catch(() => undefined);
 }
 
-/** ジョブが終わるまで問い合わせ、結果を返す。失敗とやめたことは投げる。 */
-async function waitForJob(
-  jobId: string,
-  onProgress?: (progress: GenerationProgress) => void,
-  signal?: AbortSignal,
-): Promise<GenerateRoutesResult> {
-  let pollStartedAt = performance.now();
-
-  for (let pollCount = 0; ; pollCount += 1) {
-    // 初回と、backendが待ってから返した後は、待たずに問い合わせる。
-    if (pollCount > 0) await sleep(Math.max(0, POLL_INTERVAL_MS - (performance.now() - pollStartedAt)), signal);
-    signal?.throwIfAborted();
-
-    let status: RouteGenerateJobStatusResponse;
-    pollStartedAt = performance.now();
-    try {
-      status = await pollGenerationJob(jobId, signal);
-    } catch (error) {
-      signal?.throwIfAborted();
-      // 失敗は次の問い合わせで取り直す（まだ失敗が決まっていないのでwarn）。
-      debugLog("api:route", "ポーリング失敗、リトライします", { jobId, error: errorMessage(error) }, "warn");
-      continue;
-    }
-
-    if (status.status === "done") {
-      const result = status.result;
-      debugLog("api:route", `候補 ${result.routes.length}件`, { jobId });
-      // 候補0件の原因を残す（サーバーのログを見に行かずに分かるように）。
-      if (result.routes.length === 0 && result.no_candidates_reason) {
-        debugLog("api:route", result.no_candidates_reason, { jobId }, "warn");
-      }
-      return {
-        routes: result.routes,
-        conditions: result.conditions,
-        noCandidatesReason: result.no_candidates_reason ?? undefined,
-      };
-    }
-    if (status.status === "failed") {
-      throw new Error(status.error);
-    }
-    onProgress?.({ status: status.status });
-  }
-}
-
 /** ルート生成はバックグラウンドジョブ化されている。`POST /api/routes/generate`は
  * 即座（数百ms）にjob_idを返すため、`GET /api/routes/generate/{job_id}`で
  * 完了を待つ（backendが終わるまで待って返すので、返ったらすぐ次を問い合わせる）。`onProgress`は
@@ -131,13 +87,45 @@ export async function generateRoutes(
     },
   );
   // 投稿は待ち切る（途中でやめると、作られたジョブのidが分からず、backend へやめたことを伝えられない）。
-  const cancel = () => cancelGenerationJob(jobId);
-  if (signal?.aborted) cancel();
-  else signal?.addEventListener("abort", cancel, { once: true });
-  try {
-    return await waitForJob(jobId, onProgress, signal);
-  } finally {
-    // 終わったジョブは、あとで`signal`がやめても取り消さない。
-    signal?.removeEventListener("abort", cancel);
+  if (signal?.aborted) cancelGenerationJob(jobId);
+  // 終わったジョブは、あとで`signal`がやめても取り消さない。
+  const finished = new AbortController();
+  signal?.addEventListener("abort", () => cancelGenerationJob(jobId), { once: true, signal: finished.signal });
+  let pollStartedAt = performance.now();
+
+  for (let pollCount = 0; ; pollCount += 1) {
+    // 初回と、backendが待ってから返した後は、待たずに問い合わせる。
+    if (pollCount > 0) await sleep(Math.max(0, POLL_INTERVAL_MS - (performance.now() - pollStartedAt)), signal);
+    signal?.throwIfAborted();
+
+    let status: RouteGenerateJobStatusResponse;
+    pollStartedAt = performance.now();
+    try {
+      status = await pollGenerationJob(jobId, signal);
+    } catch (error) {
+      signal?.throwIfAborted();
+      // 失敗は次の問い合わせで取り直す（まだ失敗が決まっていないのでwarn）。
+      debugLog("api:route", "ポーリング失敗、リトライします", { jobId, error: errorMessage(error) }, "warn");
+      continue;
+    }
+
+    if (status.status === "done" || status.status === "failed") finished.abort();
+    if (status.status === "done") {
+      const result = status.result;
+      debugLog("api:route", `候補 ${result.routes.length}件`, { jobId });
+      // 候補0件の原因を残す（サーバーのログを見に行かずに分かるように）。
+      if (result.routes.length === 0 && result.no_candidates_reason) {
+        debugLog("api:route", result.no_candidates_reason, { jobId }, "warn");
+      }
+      return {
+        routes: result.routes,
+        conditions: result.conditions,
+        noCandidatesReason: result.no_candidates_reason ?? undefined,
+      };
+    }
+    if (status.status === "failed") {
+      throw new Error(status.error);
+    }
+    onProgress?.({ status: status.status });
   }
 }

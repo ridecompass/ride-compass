@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/Button/Button";
 import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
 import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, useProfileScale } from "@/features/route/ProfileChart/profileScale";
 import { burdenColor } from "@/features/route/RouteOutcome/CandidateCardFigures";
+import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { cn } from "@/lib/cn";
 import palette from "@/types/generated/palette.json";
-import type { HardSpot, RoadSpan, RouteCandidate, RouteSegmentDetail } from "@/types/route";
+import type { RouteCandidate } from "@/types/route";
 import {
   overlayLines,
   overlayLoads,
@@ -44,16 +45,10 @@ function spread(at: readonly number[], gap: number): number[] {
   return placed;
 }
 
-interface OverlayProfileProps {
-  name: string;
-  /** 今のルートと選んでいる候補と、見比べる範囲の道の対応。 */
+interface OverlayProfileProps extends Pick<RouteEditPanelProps, "spots" | "focus" | "onFocus"> {
+  /** 今のルートと、選んでいる候補。 */
   now: RouteCandidate;
-  next: RouteCandidate;
-  roads: readonly RoadSpan[];
-  /** 選んでいる候補の難所。 */
-  spots: readonly HardSpot[];
-  focus: number | null;
-  onFocus: (index: number) => void;
+  chosen: EditOption;
   segment: Pick<RouteResults, "selectedRouteSegment" | "selectSegment">;
 }
 
@@ -61,32 +56,31 @@ interface OverlayProfileProps {
  * 選んでいる候補と今の道を1枚に重ねるグラフ。同じ道を通る所は2本の標高の線を重ね、道の違う所だけ分かれる。その下に、負荷の色の帯を
  * 同じ横の位置で1本ずつ置く。難所の番号を押すと、何の難所かを出す。
  */
-export function OverlayProfile({ name, now, next, roads, spots, focus, onFocus, segment }: OverlayProfileProps) {
+export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: OverlayProfileProps) {
   const t = useTranslations("route.edit");
   const wordsOf = useHardSpotWords();
-  const alone = now === next;
-  const { spans, width, parts, originals, lines, ghosts, loads, low, high } = useMemo(() => {
-    const spans = overlaySpans(roads);
-    const [loKm, hiKm] = [roads[0].after[0], roads[roads.length - 1].after[1]];
-    // 図の土台（なぞって地点を選ぶ）は区間の点ごとの道のりで横の位置を決めるので、道のりを重ねた横軸の位置へ置き換える。
-    const originals = new Map<RouteSegmentDetail, RouteSegmentDetail>();
-    for (const whole of next.segments) {
-      const along = whole.point_distances_m;
-      if (along === null || along[along.length - 1] / 1000 <= loKm || along[0] / 1000 >= hiKm) continue;
-      const part = {
-        ...whole,
-        point_distances_m: along.map((m) => overlayX(spans, Math.min(hiKm, Math.max(loKm, m / 1000))) * 1000),
-      };
-      originals.set(part, whole);
-    }
+  const { name, now: alone } = chosen;
+  const { spans, width, wholes, parts, lines, ghosts, loads, low, high } = useMemo(() => {
+    const { route: next, loKm, hiKm } = chosen.range;
+    const spans = overlaySpans(chosen.spans);
+    const wholes = next.segments.filter(
+      ({ point_distances_m: along }) =>
+        along !== null && along[along.length - 1] / 1000 > loKm && along[0] / 1000 < hiKm,
+    );
     const lines = overlayLines(spans, "after", next);
     const ghosts = alone ? [] : overlayLines(spans, "before", now);
     const heights = [...lines, ...ghosts].flatMap(({ points }) => points.map(([, height]) => height));
     return {
       spans,
       width: overlayWidth(spans),
-      parts: [...originals.keys()],
-      originals,
+      wholes,
+      // 図の土台（なぞって地点を選ぶ）は区間の点ごとの道のりで横の位置を決めるので、道のりを重ねた横軸の位置へ置き換える。
+      parts: wholes.map((whole) => ({
+        ...whole,
+        point_distances_m: whole.point_distances_m!.map(
+          (m) => overlayX(spans, Math.min(hiKm, Math.max(loKm, m / 1000))) * 1000,
+        ),
+      })),
       lines,
       ghosts,
       loads: overlayLoads(spans, alone ? null : now, next, ({ penalty }, secondsPerKm) =>
@@ -95,10 +89,10 @@ export function OverlayProfile({ name, now, next, roads, spots, focus, onFocus, 
       low: Math.min(...heights),
       high: Math.max(...heights),
     };
-  }, [now, next, roads, alone]);
+  }, [now, chosen, alone]);
   const scale = useProfileScale(parts, 0, null);
   const picked = segment.selectedRouteSegment;
-  const part = picked === null ? undefined : [...originals].find(([, whole]) => whole === picked.segment)?.[0];
+  const part = picked === null ? undefined : parts[wholes.indexOf(picked.segment)];
 
   const xOf = (km: number) => (width > 0 ? (km / width) * PROFILE_VIEW_WIDTH : 0);
   const yOf = (height: number) =>
@@ -163,7 +157,9 @@ export function OverlayProfile({ name, now, next, roads, spots, focus, onFocus, 
           usage={t("chartUsage")}
           height={HEIGHT}
           selected={picked === null || part === undefined ? null : { ...picked, segment: part }}
-          onSelect={(hit) => segment.selectSegment({ ...hit, segment: originals.get(hit.segment) ?? hit.segment })}
+          onSelect={(hit) =>
+            segment.selectSegment({ ...hit, segment: wholes[parts.findIndex((part) => part === hit.segment)] })
+          }
           valueTicks={(Math.round(high) > Math.round(low) ? [high, low] : [high]).map((height) => ({
             y: yOf(height),
             label: `${Math.round(height)}m`,

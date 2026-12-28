@@ -23,8 +23,8 @@ import { useRouteResults } from "./useRouteResults";
 
 const FIRST = makeRouteCandidate({ id: "r1", distance_km: 30 });
 const SECOND = makeRouteCandidate({ id: "r2", distance_km: 32 });
-// backendは編集したルートへ毎回同じidを付ける
-const EDITED = makeRouteCandidate({ id: "edited-00", kind: "edited", distance_km: 31 });
+const EDITED = makeRouteCandidate({ id: "edited-1", kind: "edited", distance_km: 31 });
+const EDITED_NEXT = { ...EDITED, id: "edited-2" };
 
 const SEGMENT: SelectedRouteSegment = {
   latitude: 35.6,
@@ -96,21 +96,20 @@ describe("選ぶ", () => {
     act(() => rendered.result.current.addEdit(EDITED, "r2"));
 
     const { result } = rendered;
-    const first = { ...EDITED, id: "edited-1" };
-    expect(result.current.routes).toEqual([FIRST, SECOND, first]);
+    expect(result.current.routes).toEqual([FIRST, SECOND, EDITED]);
     expect(result.current.generated).toEqual([FIRST, SECOND]);
-    expect(result.current.edits).toEqual([{ route: first, originId: "r2" }]);
-    expect(result.current.selectedCandidate).toEqual(first);
-    expect(result.current.selectedEdit).toEqual({ route: first, originId: "r2", origin: SECOND });
+    expect(result.current.edits).toEqual([{ route: EDITED, originId: "r2" }]);
+    expect(result.current.selectedCandidate).toEqual(EDITED);
+    expect(result.current.selectedEdit).toEqual({ route: EDITED, originId: "r2", origin: SECOND });
     expect(result.current.selectedRouteSegment).toBeNull();
   });
 
-  it("編集で作ったルートをさらに編集したものは、次の番号で足し、元はその編集。生成した候補を選び直すと編集として返さない", () => {
+  it("編集で作ったルートをさらに編集したものの元はその編集。生成した候補を選び直すと編集として返さない", () => {
     const rendered = renderResults();
     generated(rendered);
     act(() => rendered.result.current.addEdit(EDITED, "r1"));
 
-    act(() => rendered.result.current.addEdit(EDITED, "edited-1"));
+    act(() => rendered.result.current.addEdit(EDITED_NEXT, "edited-1"));
 
     const { result } = rendered;
     expect(result.current.routes.map((route) => route.id)).toEqual(["r1", "r2", "edited-1", "edited-2"]);
@@ -120,13 +119,13 @@ describe("選ぶ", () => {
     expect(result.current.selectedEdit).toBeNull();
   });
 
-  it("前の描画で受け取った口で足しても、その後に足した編集・入れ替えた一覧を前へ戻さず、番号は入れ替えると1から振り直す", () => {
+  it("前の描画で受け取った口で足しても、その後に足した編集・入れ替えた一覧を前へ戻さない", () => {
     const rendered = renderResults();
     generated(rendered);
     const { addEdit } = rendered.result.current;
 
     act(() => addEdit(EDITED, "r1"));
-    act(() => addEdit(EDITED, "r2"));
+    act(() => addEdit(EDITED_NEXT, "r2"));
     expect(rendered.result.current.edits.map((edit) => [edit.route.id, edit.originId])).toEqual([
       ["edited-1", "r1"],
       ["edited-2", "r2"],

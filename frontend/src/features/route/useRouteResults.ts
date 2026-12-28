@@ -7,9 +7,6 @@ import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features
 
 const NO_SELECTION = { routeId: null, reused: false };
 
-/** 編集で作ったルートのidの頭。作った順の番号を足して、同じ生成の中で重ならないようにする。 */
-const EDIT_ID_PREFIX = "edited";
-
 /** ルート編集で作ったルート。元にしたルートとは別の1本で、元を上書きしない。 */
 export interface EditedRoute {
   route: RouteCandidate;
@@ -35,8 +32,6 @@ export function useRouteResults(told: RouteResultsEvents) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
-  // 次に作るルートのidの番号。足すときに選ぶidを同じ操作の中で決めるため、一覧の長さでなくここから振る（一覧と一緒に1へ戻す）。
-  const nextEditNumber = useRef(1);
   // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのか。どの操作で選び直しても外れる。
   const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean }>(NO_SELECTION);
   const selectedRouteId = selection.routeId;
@@ -83,7 +78,6 @@ export function useRouteResults(told: RouteResultsEvents) {
       setSort("recommended");
       setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
       setEdits([]);
-      nextEditNumber.current = 1;
       setSelection({ routeId: generated[0]?.id ?? null, reused: false });
       if (generated[0]) showOnMap(generated[0], true);
       // 候補が入れ替わると、押していた区間も意味を失う。
@@ -112,13 +106,11 @@ export function useRouteResults(told: RouteResultsEvents) {
     [select, showOnMap],
   );
 
-  /** ルート編集で作ったルートを足して選ぶ。idは画面が振る（backendは同じ値を毎回返す）。 */
+  /** ルート編集で作ったルートを足して選ぶ。idは、ほかのルートと重ならないものを編集の側が振る。 */
   const addEdit = useCallback(
     (route: RouteCandidate, originId: string) => {
-      const id = `${EDIT_ID_PREFIX}-${nextEditNumber.current++}`;
-      const added = { ...route, id };
-      setEdits((current) => [...current, { route: added, originId }]);
-      selectAndFocus(added, false);
+      setEdits((current) => [...current, { route, originId }]);
+      selectAndFocus(route, false);
     },
     [selectAndFocus],
   );

@@ -70,7 +70,7 @@ it("標高の線は、違う所の空きをまたがずに切る", () => {
 });
 
 describe("overlayLoads", () => {
-  it("負荷の違う所だけを違うと数え、同じ見た目の続きは1つにつなぐ", () => {
+  it("負荷の違う所だけを違うと数える", () => {
     const before = route("ABCD", [1, 1, 2], [10, 20, 30]);
     const after = route("ABPCD", [1, 1, 1, 2], [10, 50, 50, 30]);
     const loads = overlayLoads(overlaySpans(ROADS), before, after, colorOf);
@@ -83,7 +83,8 @@ describe("overlayLoads", () => {
     ]);
     expect(lane("after")).toEqual([
       [0, 1, "10", false],
-      [1, 2, "50", true],
+      [1, 1, "50", true],
+      [2, 1, "50", true],
       [3, 2, "30", false],
     ]);
   });

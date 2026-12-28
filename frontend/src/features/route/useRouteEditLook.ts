@@ -2,12 +2,11 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import type { RouteRange } from "@/features/route/routeOverlay";
-import type { EditOption, RouteEdit } from "@/features/route/useRouteEdit";
+import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { haversineKm } from "@/lib/geoDistance";
-import type { RouteEditLook, RouteEditTag } from "@/lib/mapDisplay/routeEditLook";
+import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
 import { routeStretches, routeTrack, trackBetween } from "@/lib/routeDistance";
-import type { HardSpot } from "@/types/route";
 
 type LngLat = readonly [number, number];
 
@@ -29,10 +28,8 @@ const kmBetween = (a: LngLat, b: LngLat) =>
 function tagSpots(options: readonly EditOption[]): LngLat[] {
   const samples = options.map(({ range: { route, loKm, hiKm } }) => {
     const track = routeTrack(route.segments);
-    return Array.from({ length: TAG_SAMPLES }, (_, i) => {
-      const km = loKm + ((hiKm - loKm) * (i + 1)) / (TAG_SAMPLES + 1);
-      return pointOn(track, km);
-    });
+    const stepKm = (hiKm - loKm) / (TAG_SAMPLES + 1);
+    return Array.from({ length: TAG_SAMPLES }, (_, i) => pointOn(track, loKm + stepKm * (i + 1)));
   });
   return samples.map((own, index) => {
     const others = samples.filter((_, i) => i !== index).flat();
@@ -61,90 +58,49 @@ function segmentsOf(range: RouteRange, options: readonly EditOption[] | null, ch
   ];
 }
 
-/** ルート編集の間の地図の見え方。編集していなければ（`range`がnull）null。 */
-export function useRouteEditLook({
-  range,
-  options,
-  chosen,
-  spots,
-  edits,
-  drawing,
-  open,
-  focus,
-  onChoose,
-  onFocus,
-}: {
-  /** 見せているルートの、見比べる範囲。 */
-  range: RouteRange | null;
-  options: readonly EditOption[] | null;
-  chosen: EditOption | null;
-  spots: readonly HardSpot[];
-  edits: readonly RouteEdit[];
-  drawing: boolean;
-  open: boolean;
-  focus: number | null;
-  onChoose: (routeId: string) => void;
-  onFocus: (index: number) => void;
-}): RouteEditLook | null {
+/** ルート編集の間の地図の見え方。編集していなければ（`panel`がnull）null。 */
+export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLook | null {
   const t = useTranslations("route.edit");
-  const segments = useMemo(
-    () => (range === null ? null : segmentsOf(range, options, chosen)),
-    [range, options, chosen],
-  );
-  const lines = useMemo(
-    () => (options ?? []).map((option) => ({ id: option.shape.current.id, path: pathOf(option.range) })),
-    [options],
-  );
+  const { range, options, chosen, spots, edits, drawing, open, focus, onChoose, onFocus } =
+    panel ?? ({} as Partial<RouteEditPanelProps>);
   // ルート全体が変わる候補は線がほとんど重なり、札の置き所が無い。
-  const nameTags = useMemo(
-    () =>
-      options === null || options[0].whole
-        ? []
-        : tagSpots(options).map((at, i) => ({ at, id: options[i].shape.current.id, name: options[i].name })),
-    [options],
-  );
+  const nameSpots = useMemo(() => (!options || options[0].whole ? [] : tagSpots(options)), [options]);
   // 難所の番号は板の中身と合わせて読むので、スマホの板をたたんでいる間は出さない（PC の面はいつも開いている）。
   const isMobile = useIsMobile();
-  const marked = useMemo(() => {
-    if (range === null || (isMobile && !open)) return [];
-    const track = routeTrack(range.route.segments);
-    return [
-      ...spots.map(({ start_km: startKm, end_km: endKm }, i) => ({ startKm, endKm, text: i + 1 })),
-      ...edits.map((edit, i) => ({ ...edit, text: t("edited", { number: String(i + 1) }) })),
-    ].map(({ startKm, endKm, text }) => {
-      const edge = endKm - startKm < RING_EDGE_KM ? RING_EDGE_KM : 0;
-      const path = trackBetween(track, startKm - edge, endKm + edge);
-      // 長さの無い所でも、その地点に置く。
-      return { path, text, at: pointOn(track, (startKm + endKm) / 2) };
-    });
-  }, [range, open, isMobile, spots, edits, t]);
-  const chosenId = chosen?.shape.current.id ?? null;
+  const numbered = open || !isMobile;
   return useMemo(() => {
-    if (segments === null) return null;
-    const tags: RouteEditTag[] = drawing
-      ? []
-      : [
-          ...nameTags.map(({ at, id, name }) => ({
-            key: id,
-            at,
-            text: name,
-            pressed: id === chosenId,
-            onPress: () => onChoose(id),
-          })),
-          ...marked.map(({ at, text }, index) => ({
-            key: String(index),
-            at,
-            text,
-            pressed: focus === index,
-            onPress: () => onFocus(index),
-          })),
-        ];
+    if (!range || !spots || !edits || !onChoose || !onFocus) return null;
+    const track = routeTrack(range.route.segments);
+    const marked = [
+      ...spots.map(({ start_km, end_km }, i) => ({ text: i + 1, km: [start_km, end_km] })),
+      // 候補が並ぶ間は、難所だけにする。
+      ...(options ? [] : edits.map(({ after }, i) => ({ text: t("edited", { number: String(i + 1) }), km: after }))),
+    ].map(({ text, km: [from, to] }) => {
+      const edge = to - from < RING_EDGE_KM ? RING_EDGE_KM : 0;
+      // 長さの無い所でも、その地点に置く。
+      return { text, at: pointOn(track, (from + to) / 2), path: trackBetween(track, from - edge, to + edge) };
+    });
+    const shown = drawing || !numbered ? [] : marked;
     return {
-      segments,
-      options: lines,
+      segments: segmentsOf(range, options ?? null, chosen ?? null),
+      options: (options ?? []).map((option) => ({ id: option.shape.current.id, path: pathOf(option.range) })),
       onOptionSelect: onChoose,
-      ringed: drawing || focus === null ? null : (marked[focus]?.path ?? null),
-      tags,
+      ringed: shown[focus ?? -1]?.path ?? null,
+      tags: [
+        ...(drawing ? [] : nameSpots).map((at, i) => {
+          const { name, shape } = options![i];
+          const { id } = shape.current;
+          return { key: id, at, text: name, pressed: options![i] === chosen, onPress: () => onChoose(id) };
+        }),
+        // 番号は、ルートが替わるたびに置き直して、いつも名前の札の上に重ねる。
+        ...shown.map(({ at, text }, i) => ({
+          key: `${range.route.id} ${i}`,
+          at,
+          text,
+          pressed: focus === i,
+          onPress: () => onFocus(i),
+        })),
+      ],
     };
-  }, [segments, lines, nameTags, marked, chosenId, drawing, focus, onChoose, onFocus]);
+  }, [range, options, chosen, spots, edits, drawing, numbered, focus, nameSpots, onChoose, onFocus, t]);
 }

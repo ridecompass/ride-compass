@@ -107,18 +107,6 @@ export function overlayLoads(
     before: before === null ? [] : overlayPieces(spans, "before", before),
     after: overlayPieces(spans, "after", after),
   };
-  // 逆に回る候補は同じ道でも登りと下りで負荷が変わり、違う所も細かく散るので、道の違いでは区切らない。
-  const turned = spans.some(({ before: [from, to] }) => from > to);
-  const groups = turned ? [{ same: false, x: 0, width: total }] : spans;
-  const cells = groups.flatMap(({ same, x, width }) => {
-    const end = x + width;
-    const cuts = [x];
-    for (const cut of [...pieces.before, ...pieces.after]
-      .flatMap((piece) => [piece.x, piece.end])
-      .sort((a, b) => a - b))
-      if (cut - cuts[cuts.length - 1] >= least && end - cut >= least) cuts.push(cut);
-    return cuts.map((from, i) => ({ same, from, to: cuts[i + 1] ?? end }));
-  });
   const blockOf = (side: Side, from: number, to: number): LoadBlock | null => {
     const inside = pieces[side].filter((piece) => piece.end > from && piece.x < to);
     if (inside.length === 0) return null;
@@ -137,26 +125,20 @@ export function overlayLoads(
       color: colorOf(inside[0].segment, seconds / km),
     };
   };
-  const blocks = cells.flatMap(({ same, from, to }): LoadBlock[] => {
-    const [a, b] = [blockOf("before", from, to), blockOf("after", from, to)];
-    if (a !== null && b !== null && (same || (a.color === b.color && a.width === b.width)))
-      // 同じ道の負荷は同じだが、区間の切れ目がルートごとに違って平均がずれるので、候補の色にそろえる。
-      return [a, b].map((block) => ({ ...block, color: b.color, differs: false }));
-    return [a, b].filter((block) => block !== null);
+  const ends = [...pieces.before, ...pieces.after].flatMap((piece) => [piece.x, piece.end]).sort((a, b) => a - b);
+  // 逆に回る候補は同じ道でも登りと下りで負荷が変わり、違う所も細かく散るので、道の違いでは区切らない。
+  const turned = spans.some(({ before: [from, to] }) => from > to);
+  const groups = turned ? [{ same: false, x: 0, width: total }] : spans;
+  return groups.flatMap(({ same, x, width }) => {
+    const cuts = [x];
+    for (const cut of ends) if (cut - cuts[cuts.length - 1] >= least && x + width - cut >= least) cuts.push(cut);
+    return cuts.flatMap((from, i): LoadBlock[] => {
+      const to = cuts[i + 1] ?? x + width;
+      const [a, b] = [blockOf("before", from, to), blockOf("after", from, to)];
+      if (a !== null && b !== null && (same || (a.color === b.color && a.width === b.width)))
+        // 同じ道の負荷は同じだが、区間の切れ目がルートごとに違って平均がずれるので、候補の色にそろえる。
+        return [a, b].map((block) => ({ ...block, color: b.color, differs: false }));
+      return [a, b].filter((block) => block !== null);
+    });
   });
-  // 隣どうしで同じ見た目の帯は1つにつなぐ。
-  const joined: LoadBlock[] = [];
-  for (const block of blocks) {
-    const i = joined.findLastIndex(({ side }) => side === block.side);
-    const last = joined[i];
-    if (
-      last !== undefined &&
-      last.color === block.color &&
-      last.differs === block.differs &&
-      Math.abs(last.x + last.width - block.x) < 1e-6
-    )
-      joined[i] = { ...last, width: last.width + block.width };
-    else joined.push(block);
-  }
-  return joined;
 }

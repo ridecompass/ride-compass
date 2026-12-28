@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
 import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
@@ -39,28 +39,12 @@ const HINT = textVariants({ variant: "hint" });
 function BarButton({
   icon,
   label,
-  usage,
-  enabled,
-  onClick,
   count = 0,
-}: {
-  icon: ReactNode;
-  label: string;
-  usage: string;
-  enabled: boolean;
-  onClick: () => void;
-  count?: number;
-}) {
+  ...props
+}: { icon: ReactNode; label: string; count?: number } & ComponentProps<typeof Button>) {
   return (
-    <Button
-      // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
-      variant={enabled ? "text" : "ghost"}
-      size="stacked"
-      className="relative"
-      onClick={onClick}
-      disabled={!enabled}
-      usage={usage}
-    >
+    // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
+    <Button variant={props.disabled ? "ghost" : "text"} size="stacked" className="relative" {...props}>
       {icon}
       {count > 0 && (
         <Badge variant="count" className="absolute -top-0.5 right-3" aria-hidden="true">
@@ -98,21 +82,21 @@ function Bar(props: RouteEditPanelProps) {
           icon={<Pencil />}
           label={t("draw")}
           usage={t("drawUsage")}
-          enabled={props.busy === null}
+          disabled={props.busy !== null}
           onClick={props.onDraw}
         />
         <BarButton
           icon={<ArrowLeftRight />}
           label={props.reversed ? t("forward") : t("reverse")}
           usage={t("reverseUsage")}
-          enabled={props.busy === null && props.canReverse}
+          disabled={props.busy !== null || !props.canReverse}
           onClick={props.onReverse}
         />
         <BarButton
           icon={<UndoIcon />}
           label={t("undo")}
           usage={t("undoUsage")}
-          enabled={props.canUndo}
+          disabled={!props.canUndo}
           onClick={props.onUndo}
           count={props.changeCount}
         />
@@ -120,7 +104,7 @@ function Bar(props: RouteEditPanelProps) {
           icon={<UndoAllIcon />}
           label={t("reset")}
           usage={t("resetUsage")}
-          enabled={props.busy === null && props.changeCount > 0}
+          disabled={props.busy !== null || props.changeCount === 0}
           onClick={props.onReset}
         />
       </div>
@@ -226,7 +210,7 @@ function Head(props: PanelProps) {
 
 /** 開いた板の中身。候補が並ぶ間は今の道を重ねたグラフ、ほかは難所の札と変更した所の一覧。 */
 function Detail(props: PanelProps) {
-  const { busy, options, chosen, spots, focus, onFocus, segment } = props;
+  const { busy, options, chosen } = props;
   if (busy !== null) return null;
   if (options === null || chosen === null)
     return (
@@ -235,19 +219,7 @@ function Detail(props: PanelProps) {
         <Edits {...props} />
       </div>
     );
-  return (
-    <OverlayProfile
-      key={chosen.shape.current.id}
-      name={chosen.name}
-      now={options[0].shape.current}
-      next={chosen.shape.current}
-      roads={chosen.spans}
-      spots={spots}
-      focus={focus}
-      onFocus={onFocus}
-      segment={segment}
-    />
-  );
+  return <OverlayProfile key={chosen.shape.current.id} {...props} now={options[0].shape.current} chosen={chosen} />;
 }
 
 /** 難所の札。通る順に横1列に並べ、入りきらない分は横に流す。 */
@@ -293,7 +265,7 @@ function Edits({ spots, edits, reversed, focus, onFocus, onRestore, onRestoreDir
   const t = useTranslations("route.edit");
   if (edits.length === 0 && !reversed) return null;
   const rows = [
-    ...edits.map(({ startKm, endKm }, i) => ({
+    ...edits.map(({ after: [startKm, endKm] }, i) => ({
       name: t("edited", { number: String(i + 1) }),
       range: t("editedRange", { start: formatKm(startKm), end: formatKm(endKm) }),
       restore: () => onRestore(i),
