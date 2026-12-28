@@ -218,7 +218,6 @@
     },
     "figures": {
       "distance": "距離",
-      "duration": "所要時間",
       "burden": "負荷",
       "arrival": "{time}着"
     },
