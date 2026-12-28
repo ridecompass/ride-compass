@@ -12,7 +12,14 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { SIDEWAYS_ROW } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { phrased } from "@/components/ui/GuideText/GuideText";
-import { NewRouteIcon, RouteEditIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
+import {
+  GoalFlagIcon,
+  NewRouteIcon,
+  RouteEditIcon,
+  StartFlagIcon,
+  UndoAllIcon,
+  UndoIcon,
+} from "@/components/ui/icons/icons";
 import { List } from "@/components/ui/List/List";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -37,13 +44,18 @@ type PanelProps = RouteEditPanelProps & {
 
 const HINT = textVariants({ variant: "hint" });
 
+const STEP_ICONS = { origin: <StartFlagIcon />, destination: <GoalFlagIcon />, draw: <Pencil /> };
+
 /** 「候補へ戻る」と、変え方を選ぶ・戻す操作の帯。 */
 function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
   const [discarding, setDiscarding] = useState(false);
   const waiting = props.busy !== null;
+  // 道指定は、始点・終点・描くの順に進む。次にする操作だけを選んだ見た目にして、順を見せる。
   const actions = [
-    { key: "draw", icon: <Pencil />, disabled: waiting, onClick: props.onDraw },
+    ...props.steps.map(({ key, disabled, pressed }) => {
+      return { key, icon: STEP_ICONS[key], disabled, "aria-pressed": pressed, onClick: () => props.onStep(key) };
+    }),
     { key: "reverse", icon: <ArrowLeftRight />, disabled: waiting || !props.canReverse, onClick: props.onReverse },
     { key: "undo", icon: <UndoIcon />, disabled: !props.canUndo, onClick: props.onUndo },
     { key: "reset", icon: <UndoAllIcon />, disabled: waiting || props.changeCount === 0, onClick: props.onReset },
@@ -64,22 +76,23 @@ function Bar(props: RouteEditPanelProps) {
           {t("discardWarning")}
         </ConfirmDialog>
       </div>
-      <div className="grid w-60 min-w-0 grid-cols-4">
-        {actions.map(({ key, icon, disabled, onClick }) => (
+      <div className="flex max-w-72 min-w-0 flex-1">
+        {actions.map(({ key, icon, ...button }) => (
           // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
           <Button
             key={key}
-            variant={disabled ? "ghost" : "text"}
-            aria-pressed={key === "draw" ? props.drawing : undefined}
+            variant={button.disabled ? "ghost" : "text"}
             size="stacked"
-            className={cn("relative", key === "draw" && props.drawing && "bg-accent-bg")}
+            className={cn(
+              "relative min-w-min grow px-0 aria-pressed:bg-accent-soft",
+              key === "reverse" && "border-l-border",
+            )}
             usage={t(`${key}Usage`)}
-            disabled={disabled}
-            onClick={onClick}
+            {...button}
           >
             {icon}
             {key === "undo" && props.changeCount > 0 && (
-              <Badge variant="count" className="absolute -top-0.5 right-3" aria-hidden="true">
+              <Badge variant="count" className="absolute -top-0.5 right-0" aria-hidden="true">
                 {props.changeCount}
               </Badge>
             )}

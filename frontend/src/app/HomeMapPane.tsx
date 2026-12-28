@@ -139,6 +139,8 @@ export default function HomeMapPane({
       <MapView
         routes={route.mapRoutes}
         edit={editLook}
+        editPins={edit.pins}
+        onEditRoutePress={edit.onRoutePress}
         selectedRouteId={results.selectedRouteId}
         selectedRouteName={results.selectedRouteId === null || editing ? null : results.nameOf(results.selectedRouteId)}
         location={place.location}
@@ -176,14 +178,8 @@ export default function HomeMapPane({
                 bands: conditions.bands,
                 drawing: conditions.drawing,
                 refused: false,
-                onDrawn: conditions.addBand,
-                onReverse: conditions.reverseBand,
-                onRemove: conditions.removeBand,
-                several: {
-                  onUndo: conditions.undoBand,
-                  onClear: conditions.clearBands,
-                  onFinish: () => conditions.setDrawing(false),
-                },
+                ...conditions.bandEdits,
+                onFinish: () => conditions.setDrawing(false),
               }
         }
         destination={conditions.destination}

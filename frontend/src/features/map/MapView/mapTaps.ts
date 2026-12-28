@@ -1,7 +1,7 @@
 import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
-import type { RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 import { segmentPath } from "@/lib/routeDistance";
 import { fetchRoadsAt, ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
 import type { MapScene } from "@/features/map/scene/mapScene";
@@ -55,8 +55,8 @@ export interface MapTapState {
   selectedRoute: { readonly segments: readonly RouteSegmentDetail[] } | null;
   /** 点の位置を、選んでいるルートに当てたルートの上の位置。ルートを選んでいない・ルートの形が無ければnull。 */
   sidePointAlong: (lngLat: readonly [number, number]) => { km: number; offsetM: number } | null;
-  /** ルート編集の候補の線を押したとき（編集していなければ無い）。 */
-  onEditOptionSelect: ((id: string) => void) | undefined;
+  /** ルート編集の間に、ルートの線を押したとき（押した所）。 */
+  onEditRoutePress: (id: string, at: Coordinates) => void;
   onRouteSelect: (routeId: string) => void;
   /** 地図に描いた帯を押したとき（0から数えた帯の番号）。描く間に帯の無い所を押したときはnull。 */
   onBandSelect: (index: number | null) => void;
@@ -220,9 +220,12 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     });
   }
 
-  function openEditOption(feature: MapGeoJSONFeature) {
+  function openEditOption(feature: MapGeoJSONFeature, { lngLat }: PointedAt) {
     popups.close();
-    latest.current.onEditOptionSelect?.(String(feature.properties.routeId));
+    latest.current.onEditRoutePress(String(feature.properties.routeId), {
+      latitude: lngLat.lat,
+      longitude: lngLat.lng,
+    });
   }
 
   // 押した区間は、選んでいる候補の同じ番号の区間（地図の区間の線は番号と塗る値だけを持つ）。

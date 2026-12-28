@@ -54,13 +54,14 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
     chosen,
     spots,
     edits,
-    drawing,
+    step,
     open,
     focus,
     onChoose,
     onFocus,
   } = panel ?? ({} as Partial<RouteEditPanelProps>);
   const options = listed ?? NO_OPTIONS;
+  const drawing = step === "draw";
   // ルート全体が変わる候補は線がほとんど重なり、札の置き所が無い。
   const nameSpots = useMemo(() => (options.at(0)?.whole ? [] : tagSpots(options)), [options]);
   // 難所の番号は板の中身と合わせて読むので、スマホの板をたたんでいる間は出さない（PC の面はいつも開いている）。
@@ -87,8 +88,9 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
         ...drawn({ ...range, loKm: range.hiKm, hiKm: Infinity }, true),
         ...drawn(range, false),
       ],
-      options: options.map(({ shape, range }) => ({ id: shape.current.id, path: pathOf(range) })),
-      onOptionSelect: onChoose,
+      options: listed
+        ? options.map(({ shape, range }) => ({ id: shape.current.id, path: pathOf(range) }))
+        : [{ id: range.route.id, path: trackBetween(track, 0, Infinity) }],
       ringed: shown[focus ?? -1]?.path ?? null,
       tags: [
         ...(drawing ? [] : nameSpots).map((at, i) => {

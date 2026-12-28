@@ -116,8 +116,6 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
     setChosenProfile: vi.fn(),
     switchShape: vi.fn(),
     removeWaypoint: vi.fn(),
-    removeBand: vi.fn(),
-    reverseBand: vi.fn(),
     reorderPoints: vi.fn(),
     clearDestination: vi.fn(),
     onOriginReset: vi.fn(),

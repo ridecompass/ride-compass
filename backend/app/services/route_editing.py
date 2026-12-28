@@ -5,23 +5,20 @@ import logging
 from datetime import datetime
 
 import numpy as np
+import shapely
 
 from app.domain.errors import RoutingError
-from app.domain.geo import haversine_distance_km_array, haversine_distance_km_pairs
+from app.domain.geo import haversine_distance_km_pairs, plane_m
 from app.domain.loop_routing import TracedLoop
-from app.domain.map_marks import RideBandMark
-from app.domain.no_route_reasons import DRAWN_ACROSS_ORIGIN_REASON, NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
+from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteEditResult, SectionFigures
-from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, figures_between, match_roads, place_drawn
+from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, SectionChange, figures_between, match_roads
 from app.domain.route_rules import RouteRules
 from app.domain.route_search import LengthBand
 from app.services.road_graph_context import ResolvedEnd, RoadGraphContext, node_coordinates
 from app.services.road_graph_engine import RoadGraphEngine
 
 logger = logging.getLogger("ridecompass.generate")
-
-#: 描いた所の前と後ろに足して選び直す長さ（描いた線の長さに対する割合）。替わり始める所を、道の選びが決められるようにする。
-_MARGIN_RATIO = 0.5
 
 
 class _Editor:
@@ -53,59 +50,46 @@ class _Editor:
                 return UNEDITABLE_REASON
             (a, b), (c, d) = changed[change.index].before, changed[change.index].after
             return [self.now[:c] + self.base[a:b] + self.now[d:]]
-        if change.kind == "draw":
-            return await self._drawn(change.band, waypoint_places)
-        return await self._through([], self.waypoints, self.end, 1, float(self.now_m[-1]))
+        if isinstance(change, SectionChange):
+            return await self._section(change, waypoint_places)
+        return await self._through([], self.waypoints, self.end, LengthBand.around(float(self.now_m[-1]) / 1000, self.context.tuning), 1)
 
-    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, count: int, length_m: float | None = None) -> list[list[int]]:
-        """`ridden`の先から`points`を順に通って`end`へ着く、全長が`length_m`（無ければ、そこを通る一番軽い道の長さ）前後の道を選んだ、
-        出発地からの区間の列。"""
+    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, band: LengthBand | None, count: int) -> list[list[int]]:
+        """`ridden`の先から`points`を順に通って`end`へ着く道を、生成と同じ道の選びで選んだ、出発地からの区間の列。"""
         try:
             fixed = await self.engine.trace_fixed_points(self.context, points, end, ridden=ridden)
         except RoutingError as exc:
             logger.info("edit points could not be connected: %s", exc)
             return []
-        if length_m is None:
-            lightest = (await self.engine.select_routes(self.context, fixed, None, 1)).traced
-            if not lightest:
-                return []
-            length_m = float(self.at_m(lightest[0].data)[-1])
-        selected = await self.engine.select_routes(self.context, fixed, LengthBand.around(length_m / 1000, self.context.tuning), count)
-        return [route.data for route in selected.traced]
+        return [route.data for route in (await self.engine.select_routes(self.context, fixed, band, count)).traced]
 
-    async def _drawn(self, band: RideBandMark, waypoint_places: list[int]) -> list[list[int]] | str:
-        """描いた線の所を通る、今と違う道に替えたルート。"""
-        context, now, at_m = self.context, self.now, self.now_m
-        nodes = [context.origin_node, *context.lazy_graph.edge_to[now].tolist()]
-        line = np.array([[point.latitude for point in band.path], [point.longitude for point in band.path]])
-        drawn_m = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(*line[:, 1:], *line[:, :-1]) * 1000)])
-        length_m = float(drawn_m[-1])
-        ends_m = [haversine_distance_km_array(context.node_lat[nodes], context.node_lon[nodes], point) * 1000
-                  for point in (band.path[0], band.path[-1])]
-        rules = RouteRules.of(length_m, context.tuning)
-        place = place_drawn(ends_m, length_m, at_m, nodes[0] == nodes[-1], rules.same_place_m)
-        if place is None:
-            return DRAWN_ACROSS_ORIGIN_REASON
-        self._widen(*place, length_m * _MARGIN_RATIO, waypoint_places)
-        node = nodes[self.stop]
-        # 帯は目安で、今の道の方が軽ければ通らないので、描いた線の真ん中を通らせる。線の長さでは道を選ばない（描いた所に橋や道が
-        # 無ければ、通れる所まで回るぶん長くなる）。
-        latitude, longitude = (float(np.interp(length_m / 2, drawn_m, values)) for values in line)
+    async def _section(self, change: SectionChange, waypoint_places: list[int]) -> list[list[int]] | str:
+        """始点から終点までを、間の経由地と、描いた帯それぞれの真ん中を通る、今と違う道に替えたルート。"""
+        context, now = self.context, self.now
+        self.start, self.stop = (int(np.abs(self.now_m - km * 1000).argmin()) for km in (change.start_km, change.stop_km))
+        if self.start >= self.stop:
+            return NO_OTHER_ROAD_REASON
+        nodes = np.array([context.origin_node, *context.lazy_graph.edge_to[now].tolist()])
+        inside = nodes[self.start:self.stop + 1]
+        origin = node_coordinates(context, int(inside[0]))
+        corners = np.column_stack(plane_m(context.node_lat[inside], context.node_lon[inside], origin))
+        road, corner_m = shapely.LineString(corners), np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(corners, axis=0).T))])
+        # 通る順は、今のルートの上の順（描いた順ではない）。
+        points = [(float(corner_m[place - self.start]), point)
+                  for place, point in zip(waypoint_places, self.waypoints, strict=True) if self.start < place < self.stop]
+        for band in change.bands:
+            # 帯は目安で、今の道の方が軽ければ通らないので、真ん中を通らせる。
+            line = np.array([[point.latitude for point in band.path], [point.longitude for point in band.path]])
+            drawn_km = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(*line[:, 1:], *line[:, :-1]))])
+            latitude, longitude = (np.array([np.interp(drawn_km[-1] / 2, drawn_km, values)]) for values in line)
+            along_m = road.project(shapely.Point(*np.column_stack(plane_m(latitude, longitude, origin))))
+            points.append((float(along_m), Coordinates(latitude=float(latitude[0]), longitude=float(longitude[0]))))
+        node = int(nodes[self.stop])
         found = await self._through(
-            now[:self.start], [Coordinates(latitude=latitude, longitude=longitude)],
-            ResolvedEnd(node, node_coordinates(context, node)), self.max_routes + 1)
+            now[:self.start], [point for _, point in sorted(points, key=lambda placed: placed[0])],
+            ResolvedEnd(node, node_coordinates(context, node)), None, self.max_routes + 1)
         roads = [road + now[self.stop:] for road in found]
         return [road for road in roads if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
-
-    def _widen(self, start: int, stop: int, margin_m: float, waypoint_places: list[int]) -> None:
-        """描いた所の前後へ範囲を広げる。描いた所の外にある、もう変えた所と置いた経由地には踏み込まない（そこまで選び直してしまう）。"""
-        at_m = self.now_m
-        kept = [span.after for span in self.changes if not span.same] + [(at, at) for at in waypoint_places]
-        middle = {(a, b): (at_m[a] + at_m[b]) / 2 for a, b in kept}
-        self.start = max([0, int(np.searchsorted(at_m, at_m[start] - margin_m, side="right")) - 1,
-                          *(b for (a, b), at in middle.items() if at <= at_m[start])])
-        self.stop = min([len(at_m) - 1, int(np.searchsorted(at_m, at_m[stop] + margin_m)),
-                         *(a for (a, b), at in middle.items() if at >= at_m[stop])])
 
     def result(self, before: EvaluatedRoute, after: EvaluatedRoute, path: list[int]) -> RouteEditResult:
         """変えたルートの、元のルート・今のルートとの対応と、見比べる範囲の値。"""

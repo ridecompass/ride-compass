@@ -4411,28 +4411,6 @@
         ],
         "title": "MapLens"
       },
-      "MarkedChange": {
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "draw",
-              "reverse"
-            ],
-            "title": "Kind"
-          },
-          "band": {
-            "$ref": "#/components/schemas/RideBandMark"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "kind",
-          "band"
-        ],
-        "title": "MarkedChange"
-      },
       "MaterialCoverageCounted": {
         "properties": {
           "kind": {
@@ -5206,6 +5184,25 @@
           "index"
         ],
         "title": "RestoreChange"
+      },
+      "ReverseChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "reverse",
+            "title": "Kind"
+          },
+          "band": {
+            "$ref": "#/components/schemas/RideBandMark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "band"
+        ],
+        "title": "ReverseChange"
       },
       "RideBandMark": {
         "properties": {
@@ -6452,7 +6449,10 @@
           "change": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/MarkedChange"
+                "$ref": "#/components/schemas/SectionChange"
+              },
+              {
+                "$ref": "#/components/schemas/ReverseChange"
               },
               {
                 "$ref": "#/components/schemas/RestoreChange"
@@ -6462,9 +6462,9 @@
             "discriminator": {
               "propertyName": "kind",
               "mapping": {
-                "draw": "#/components/schemas/MarkedChange",
                 "restore": "#/components/schemas/RestoreChange",
-                "reverse": "#/components/schemas/MarkedChange"
+                "reverse": "#/components/schemas/ReverseChange",
+                "section": "#/components/schemas/SectionChange"
               }
             }
           }
@@ -7163,6 +7163,42 @@
           "areas"
         ],
         "title": "RouteWarningTimeline"
+      },
+      "SectionChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "section",
+            "title": "Kind"
+          },
+          "start_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start Km"
+          },
+          "stop_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Stop Km"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/RideBandMark"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Bands"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "start_km",
+          "stop_km",
+          "bands"
+        ],
+        "title": "SectionChange"
       },
       "SectionFacts": {
         "properties": {

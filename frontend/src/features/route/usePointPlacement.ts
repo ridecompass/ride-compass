@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { samePosition } from "@/lib/geoDistance";
-import { reversedBand } from "@/lib/rideBand";
+import { bandListEdits } from "@/lib/rideBand";
 import type { Coordinates, PinRole, PlaceCandidate, PointTarget, RideBand } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
@@ -63,20 +63,9 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
   }, []);
 
   // 走りたい所として描いた帯（描いた順）と、地図に描いている間か。
-  const [bands, setBands] = useState<RideBand[]>([]);
+  const [bands, setBands] = useState<readonly RideBand[]>([]);
   const [drawing, setDrawing] = useState(false);
-  // 描ける本数（backend が受ける印の数）を超えて描いた帯は足さない。
-  const addBand = useCallback(
-    (band: RideBand) => setBands((prev) => (prev.length >= routeGenerateConfig.max_map_marks ? prev : [...prev, band])),
-    [],
-  );
-  const removeBand = useCallback((index: number) => setBands((prev) => prev.filter((_, i) => i !== index)), []);
-  const undoBand = useCallback(() => setBands((prev) => prev.slice(0, -1)), []);
-  const clearBands = useCallback(() => setBands([]), []);
-  const reverseBand = useCallback(
-    (index: number) => setBands((prev) => prev.map((band, i) => (i === index ? reversedBand(band) : band))),
-    [],
-  );
+  const bandEdits = useMemo(() => bandListEdits(setBands), []);
 
   // 置いた目的地（周回の間は覚えておくだけ）。生成と画面が読むのは、周回の間を外した`destination`（下の返り値）。
   const [placedDestination, setDestination] = useState<Coordinates | null>(null);
@@ -165,11 +154,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
 
   return {
     bands,
-    addBand,
-    removeBand,
-    undoBand,
-    clearBands,
-    reverseBand,
+    bandEdits,
     drawing,
     setDrawing,
     waypoints,

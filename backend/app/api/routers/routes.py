@@ -31,7 +31,7 @@ from app.domain.route_request import (
     check_waypoint_count,
     nothing_to_generate_error,
 )
-from app.domain.map_marks import MAX_MAP_MARKS, RideBandMark, check_map_mark_count
+from app.domain.map_marks import MapMarks
 from app.domain.geo import Latitude, Longitude, haversine_distance_km
 from app.domain.errors import GENERATION_BUSY_MESSAGE
 from app.domain.route import Coordinates
@@ -77,7 +77,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
     edit: RouteEdit | None = None
     # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、帯の近くを描いた向きに沿って走る道を安く見積もるだけ
     # （`domain/map_marks.py`）。
-    map_marks: list[RideBandMark] | None = Field(default=None, max_length=MAX_MAP_MARKS)
+    map_marks: MapMarks | None = None
 
     # 画面の操作で届く上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
     @field_validator("waypoints", mode="before")
@@ -85,13 +85,6 @@ class RouteGenerateRequest(CostPreferenceRequest):
     def _check_waypoint_count(cls, value: object) -> object:
         if isinstance(value, list):
             check_waypoint_count(len(value))
-        return value
-
-    @field_validator("map_marks", mode="before")
-    @classmethod
-    def _check_map_mark_count(cls, value: object) -> object:
-        if isinstance(value, list):
-            check_map_mark_count(len(value))
         return value
 
     @field_validator("start_time")

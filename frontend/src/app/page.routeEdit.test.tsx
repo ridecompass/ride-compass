@@ -1,8 +1,8 @@
 /**
  * `app/page.tsx`——トップページのうち、選んだ候補を直す「ルート編集」と地図の受け渡し。
  *
- * 見ること: 「編集」で始めると候補への操作の代わりに編集の面を出し、地図はルートだけにすること。「道指定」を押すとすぐ描け、描くと候補が
- * 並び、カードと地図の線・名前の札のどれを押しても選べること。変更すると変更した所が一覧と地図に並び、難所と合わせて押した所を地図で囲み、
+ * 見ること: 「編集」で始めると候補への操作の代わりに編集の面を出し、地図はルートだけにすること。ルートを2か所押して
+ * 始点・終点を置き、間を描くと候補が並び、カードと地図の線・名前の札のどれを押しても選べること。変更すると変更した所が一覧と地図に並び、難所と合わせて押した所を地図で囲み、
  * 1つずつ取り消せ、確定すると編集で作ったルートを元のルートと重ねて出すこと。スマホでは上の帯と下の板の専用の画面を出し、変更を残して
  * 戻るときだけ確かめること。
  *
@@ -126,7 +126,7 @@ async function generateAndServeEdits(user: User) {
     const id = `edit-${answers.size}`;
     answers.set(
       id,
-      edit!.change.kind === "draw"
+      edit!.change.kind === "section"
         ? [edited("ABPQCDEFA", [1, 2], [1, 4], [2, 3]), edited("ABRSCDEFA", [1, 2], [1, 4])]
         : [edited("ABCDEFA", [0, 0], [0, 0])],
     );
@@ -164,11 +164,24 @@ const plainLines = () =>
     .filter(({ properties }) => !properties?.faded)
     .map(({ geometry }) => (geometry as GeoJSON.LineString).coordinates.map(([lon, lat]) => [lon, lat]));
 
-/** 「道指定」を押して、P から Q へなぞり、候補が並ぶまで待つ。 */
+const pointOf = (name: string) => ({ longitude: PLACES[name][0], latitude: PLACES[name][1] });
+
+/** 地図のルートの線を`name`の地点で押す。 */
+function pressRoute(name: string) {
+  const [line] = mapOnScreen().sourceFeatures("route-edit-options");
+  clickMap(pointOf(name), [
+    { layer: "route-edit-options-editOptionHit", properties: line.properties ?? {}, geometry: line.geometry },
+  ]);
+}
+
+/** B から C までを選び、P から Q へなぞり、候補が並ぶまで待つ。 */
 async function draw(user: User) {
-  await press(user, translate("route.edit.draw"));
+  pressRoute("B");
+  pressRoute("C");
+  expect(plainLines()).toEqual([path("BC")]);
   drawing.line = { geometry: { type: "LineString", coordinates: path("PQ") } };
   act(() => drawing.finish!("line"));
+  await press(user, translate("map.band.finish"));
   await screen.findByRole("list", { name: translate("route.edit.optionList") });
 }
 
@@ -212,6 +225,19 @@ describe("ルート編集", () => {
     await press(user, translate("route.edit.back"));
     expect(candidateCards()).toHaveLength(2);
     expect(surfaceShown()).toBe(true);
+  });
+
+  it("始点・終点の旗は、ペンを入れている間は下の地図に描けるようつかめず、ペンを切るとつかめる", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    const flags = () => ["B", "C"].flatMap((name) => marksAt(pointOf(name))).map(({ draggable }) => draggable);
+    pressRoute("B");
+    expect(flags()).toEqual([true]);
+    pressRoute("C");
+    expect(flags()).toEqual([false, false]);
+    await press(user, translate("map.band.pen"));
+    expect(flags()).toEqual([true, true]);
   });
 
   it("描いた所を通る候補が並び、カード・地図の線・名前の札のどれを押しても選べ、選んだ道だけをそのまま描く", async () => {

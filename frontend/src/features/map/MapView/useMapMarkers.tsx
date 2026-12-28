@@ -5,17 +5,17 @@ import { createPortal } from "react-dom";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 
-import type { Coordinates, LocationSource, PinRole } from "@/types/route";
+import type { Coordinates, LocationSource } from "@/types/route";
 import { originMarkColor, PIN_MARK_BACKGROUND, PinMark, pinMarkName } from "@/components/PinMark/PinMark";
 import { runWhenStyleReady } from "@/features/map/layers/mapStyleOps";
 
 // 地点のピンの器: 白い丸（`PIN_MARK_BACKGROUND`）。出発地・経由地・目的地で同じ形にし、中の記号（PinMark）をReactでportalして
 // 描く。左右対称なので、アンカーは地点＝中心（"center"）。影はどの配色の上でも輪郭が消えないため、touch-action:noneは指の起点が
 // ピンに乗ってもパンとして確定させるため。
-function createPinElement(role: PinRole, label?: string): HTMLDivElement {
+export function createPinElement(name: string): HTMLDivElement {
   const el = document.createElement("div");
   el.setAttribute("role", "img");
-  el.setAttribute("aria-label", pinMarkName(role, label));
+  el.setAttribute("aria-label", name);
   el.style.cssText =
     `width:32px; height:32px; border-radius:50%; background:${PIN_MARK_BACKGROUND}; display:flex; ` +
     "align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,0.4); " +
@@ -135,7 +135,7 @@ export function useMapMarkers(
       } else {
         markerRef.current?.remove();
         const color = originMarkColor(locationSource !== "default");
-        const element = createPinElement("origin");
+        const element = createPinElement(pinMarkName("origin"));
         setOriginMark({ element, color });
         markerRef.current = addPointMarker(map, location, element, latest.current.pinState, {
           onMove: (coordinates) => latest.current.onOriginMove(coordinates),
@@ -155,7 +155,7 @@ export function useMapMarkers(
 
     const applyWaypointMarkers = () => {
       waypointMarkersRef.current.forEach((marker) => marker.remove());
-      const elements = waypoints.map((_, index) => createPinElement("waypoint", String(index + 1)));
+      const elements = waypoints.map((_, index) => createPinElement(pinMarkName("waypoint", String(index + 1))));
       waypointMarkersRef.current = waypoints.map((point, index) =>
         addPointMarker(map, point, elements[index], latest.current.pinState, {
           onMove: (coordinates) => latest.current.onWaypointMove(index, coordinates),
@@ -185,7 +185,7 @@ export function useMapMarkers(
       destinationMarkerRef.current = null;
       setDestinationMark(null);
       if (!destination) return;
-      const element = createPinElement("destination");
+      const element = createPinElement(pinMarkName("destination"));
       setDestinationMark(element);
 
       destinationMarkerRef.current = addPointMarker(map, destination, element, latest.current.pinState, {

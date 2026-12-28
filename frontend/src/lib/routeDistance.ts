@@ -184,6 +184,17 @@ function nearestOnTrack(track: readonly RouteTrackEdge[], position: Coordinates)
   return nearest ?? { km: 0, offsetM: 0 };
 }
 
+/** 同じ所とみなす、地点からの隔たりの差（m）。 */
+const SAME_PLACE_M = 1;
+
+/** 地点`position`に一番近い、道なりの形`track`の上の距離（km）。同じ道を2度通る所では、通る順に全部。 */
+export function kmsAtPoint(track: readonly RouteTrackEdge[], position: Coordinates): number[] {
+  const { offsetM } = nearestOnTrack(track, position);
+  return projectOnTrack(track, position)
+    .filter((projection) => projection.offsetM <= offsetM + SAME_PLACE_M)
+    .map(({ km }) => km);
+}
+
 /** 地点`position`を区間`segment`の道なりの形に当てた点の、区間の始まりからの距離（km）と、地点からの隔たり（m）。 */
 function alongSegment(segment: RouteSegmentShape, position: Coordinates): TrackProjection {
   const track = routeTrack([segment]);

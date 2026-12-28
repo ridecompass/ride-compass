@@ -38,6 +38,7 @@ import { useRoadInspection } from "@/features/map/MapView/RoadInspectorPopup";
 import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { regulationRows } from "@/lib/regulationRows";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
+import { RouteEditPin, type EditPin } from "@/features/map/MapView/RouteEditPin";
 import { RouteEditTag } from "@/features/map/MapView/RouteEditTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
@@ -54,6 +55,9 @@ interface MapViewProps {
   selectedRouteName: string | null;
   /** ルート編集の間に、選んでいるルートの線に替えて描くもの（編集していなければnull）。 */
   edit: RouteEditLook | null;
+  /** ルート編集で置いた始点・終点の旗と、編集の間にルートの線を押したとき。 */
+  editPins: readonly EditPin[];
+  onEditRoutePress: (routeId: string, at: Coordinates) => void;
   location: Coordinates;
   /** 出発地点の色。位置が取れず既定の地点（"default"）のときだけ灰色にする。 */
   locationSource: LocationSource;
@@ -128,6 +132,8 @@ export default function MapView({
   selectedRouteId,
   selectedRouteName,
   edit,
+  editPins,
+  onEditRoutePress,
   location,
   locationSource,
   look,
@@ -247,7 +253,7 @@ export default function MapView({
       onRouteSegmentSelect(selection);
     },
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
-    onEditOptionSelect: edit?.onOptionSelect,
+    onEditRoutePress,
     onRouteSelect,
     onBandSelect: bandEditor.onBandSelect,
     ride,
@@ -399,6 +405,10 @@ export default function MapView({
       {turnMarkContent}
       {popupMarkContents}
       {routeNameTag}
+      {/* ペンを入れている間は、旗の上からも描けるようにする。 */}
+      {editPins.map((pin) => (
+        <RouteEditPin key={`${pin.role}-${bandEditor.pen}`} mapRef={mapRef} pin={pin} movable={!bandEditor.pen} />
+      ))}
       {edit?.tags.map((tag) => (
         <RouteEditTag key={tag.key} mapRef={mapRef} tag={tag} />
       ))}

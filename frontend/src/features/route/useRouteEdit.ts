@@ -9,8 +9,9 @@ import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { errorMessage } from "@/lib/apiError";
-import { reversedBand, thinnedBandPath } from "@/lib/rideBand";
-import type { RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
+import { bandListEdits, thinnedBandPath } from "@/lib/rideBand";
+import { kmsAtPoint, pointAtKm, routeTrack } from "@/lib/routeDistance";
+import type { Coordinates, RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
 
 /** 1回に並べる候補の数。 */
 const MAX_OPTIONS = 3;
@@ -40,14 +41,22 @@ export interface EditOption {
   readonly whole: boolean;
 }
 
+/** 道指定で地図にする操作（進む順）: 範囲の端を置く・通りたい道を描く。 */
+const STEPS = ["origin", "destination", "draw"] as const;
+type Step = (typeof STEPS)[number];
+
 interface Session {
   readonly basis: GenerationInput;
   /** 編集を始めたルートのid。 */
   readonly routeId: string;
   /** 編集を始めた形から今の形までを、変えた順に。 */
   readonly shapes: readonly Shape[];
-  readonly drawing: boolean;
-  readonly band: RideBand | null;
+  /** 選んでいる操作。どれも選んでいなければnull。 */
+  readonly step: Step | null;
+  /** 置いた始点・終点の、今のルートの始まりからの道のり（km）。走る順で、置いていない端は並ばない。 */
+  readonly ends: readonly number[];
+  /** 範囲の中に描いた、走りたい所。 */
+  readonly bands: readonly RideBand[];
   readonly options: readonly EditOption[] | null;
   /** 選んでいる候補のルートのid。 */
   readonly chosenId: string | null;
@@ -62,18 +71,35 @@ interface Session {
   readonly abort: AbortController;
 }
 
+/** `origins`のどれかから`destinations`のどれかへ走る、一番短い範囲。走る順に並ぶ組が無ければ無い。同じ道を2度通る所では、どちらを始点に
+ * 置いたかで行きと帰りが分かれる。 */
+const sectionBetween = (origins: readonly number[], destinations: readonly number[]) =>
+  origins
+    .flatMap((origin) => destinations.map((destination) => [origin, destination]))
+    .filter(([origin, destination]) => origin < destination)
+    .sort((a, b) => a[1] - a[0] - (b[1] - b[0]))
+    .at(0);
+
 /** 候補を並べる前の、変え方を選ぶ状態。 */
 const CHOOSING_HOW = {
-  drawing: false,
-  band: null,
+  step: "origin",
+  ends: [],
+  bands: [],
   options: null,
   chosenId: null,
   focus: null,
   error: null,
 } as const;
 
-/** 探している途中もやめて、変え方を選ぶ状態へ戻す（`abort`を替えると、前の頼みが止まる）。 */
-const stopped = () => ({ ...CHOOSING_HOW, busy: null, abort: new AbortController() });
+/** 探している途中も候補選びもやめて、端`ends`と線`bands`を直す所へ戻す（`abort`を替えると、前の頼みが止まる）。次の操作は、まだ置いていない端か、描くこと。 */
+const picking = (ends: Session["ends"], bands: Session["bands"]) => ({
+  ...CHOOSING_HOW,
+  ends,
+  bands,
+  step: STEPS[ends.length],
+  busy: null,
+  abort: new AbortController(),
+});
 
 const NO_EDITS: readonly RoadSpan[] = [];
 
@@ -137,11 +163,11 @@ export function useRouteEdit({
     if (found.length === 0) throw new Error(noCandidatesReason ?? t("failed"));
     return found.map(numbered);
   };
-  /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。`from`は始めるときの状態（省けば、描きかけと描いた線を消した今）。 */
+  /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。`from`は始めるときの状態（省けば、置いた範囲と描いた線を消した今）。 */
   const run = async (
     busy: string,
     work: (session: Session, now: Shape) => Promise<Partial<Session>>,
-    from: Session | null = session && { ...session, drawing: false, band: null },
+    from: Session | null = session && { ...session, ...CHOOSING_HOW },
   ) => {
     if (from === null || now === null || from.busy !== null) return;
     patch({ ...from, busy, error: null });
@@ -163,13 +189,20 @@ export function useRouteEdit({
       const whole = first.reversed !== now.reversed;
       return { name, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
     });
-    return { ...CHOOSING_HOW, options, chosenId: options[1].shape.current.id, sort: "recommended" };
+    return { options, chosenId: options[1].shape.current.id, sort: "recommended" };
   };
 
-  /** 線を`band`に替えて探す。前の線で探している途中なら、それをやめる。 */
-  const search = (band: RideBand) => {
+  /** 始点から終点までを、描いた線の所を通る道に替える候補を探す。線を描いていなければ、描くのをやめるだけ。 */
+  const search = () => {
+    const { ends, bands } = session!;
+    if (bands.length === 0) return patch({ step: null });
     const work = async (session: Session, now: Shape) => {
-      const made = await ask(session, now, { kind: "draw", band: mapMark(band) });
+      const made = await ask(session, now, {
+        kind: "section",
+        start_km: ends[0],
+        stop_km: ends[1],
+        bands: bands.map(mapMark),
+      });
       // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
       const named = made.map((route, i) => ({
         name: t("option", { number: String(i + 1) }),
@@ -177,7 +210,7 @@ export function useRouteEdit({
       }));
       return offer(now, named);
     };
-    void run(t("busy.search"), work, session && { ...session, ...stopped(), band });
+    void run(t("busy.search"), work, { ...session!, step: null });
   };
 
   /** 今と逆の向きに回る形。直前の変更が向きなら、変える前の形そのもの。 */
@@ -212,12 +245,16 @@ export function useRouteEdit({
   const edits = now?.base === current ? NO_EDITS : (current?.edit?.changes ?? NO_EDITS);
 
   const options = session?.options ?? null;
+  const looking = session !== null && (session.busy !== null || options !== null);
+  const { ends, bands } = session ?? CHOOSING_HOW;
+  const step = looking || session === null ? null : session.step;
   const chosen = options?.find(({ shape }) => shape.current.id === session?.chosenId) ?? null;
   const shownRoute = chosen?.shape.current ?? current;
-  const range = useMemo(
-    () => chosen?.range ?? (current === null ? null : { route: current, loKm: 0, hiKm: wholeKm(current) }),
-    [chosen, current],
-  );
+  const range = useMemo(() => {
+    if (chosen !== null || current === null) return chosen?.range ?? null;
+    const [loKm, hiKm] = ends.length === 2 ? ends : [0, wholeKm(current)];
+    return { route: current, loKm, hiKm };
+  }, [chosen, current, ends]);
   const spots = useMemo(
     () => range?.route.hard_spots.filter((spot) => spot.start_km < range.hiKm && spot.end_km > range.loKm) ?? [],
     [range],
@@ -227,8 +264,17 @@ export function useRouteEdit({
     (index: number) => patch(({ focus }) => ({ focus: focus === index ? null : index })),
     [patch],
   );
-  // 候補が並ぶ間・描いている間・線が残る間の「1つ戻す」は、変え方を選ぶ所へ戻る。
-  const midway = session !== null && (options !== null || session.drawing || session.band !== null);
+  const track = useMemo(() => (current === null ? [] : routeTrack(current.segments)), [current]);
+  /** `index`番目の端（始点・終点）を地点`at`に置き、次の操作へ進む。 */
+  const placeEnd = (index: number, at: Coordinates) => {
+    const here = kmsAtPoint(track, at);
+    if (ends.length === 0 || (ends.length === 1 && index === 0)) return picking([here[0]], bands);
+    const [longitude, latitude] = pointAtKm(track, ends[1 - index]);
+    const there = kmsAtPoint(track, { longitude, latitude });
+    const [origins, destinations] = index === 0 ? [here, there] : [there, here];
+    const section = sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins);
+    return picking(section ?? [ends[1 - index]], bands);
+  };
   const panel =
     session === null || now === null || editingRoute === null || shownRoute === null
       ? null
@@ -252,16 +298,23 @@ export function useRouteEdit({
           onTake: () => {
             if (chosen !== null) patch(changedTo(session, chosen.shape));
           },
-          /** 線を消して描き始める。描いている間は、描くのをやめる。 */
-          onDraw: () => patch({ ...stopped(), drawing: !session.drawing }),
+          /** 地図にする操作（進む順）。前の端を置くと選べる。 */
+          steps: STEPS.map((key, i) => ({ key, disabled: looking || i > ends.length, pressed: key === step })),
+          /** 操作を選ぶ。描いている間に描くのをもう一度選ぶと、描くのをやめる。 */
+          onStep: (next: Step) => patch({ step: next === "draw" && step === "draw" ? null : next }),
           onReverse: () => void turn(true),
           /** 変更した所を1つだけ取り消す（`edits`の並びの番号）。 */
           onRestore: (index: number) => void restore(index),
           onRestoreDirection: () => void turn(false),
-          onUndo: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, midway ? undefined : -1) }),
+          /** 直前の操作を1つ戻す: 候補（探している途中も）・描いた線・置いた端・ルートの変更の順。 */
+          onUndo: () => {
+            if (looking) patch(picking(ends, bands));
+            else if (bands.length > 0) patch(picking(ends, bands.slice(0, -1)));
+            else if (ends.length > 0) patch(picking(ends.slice(0, -1), bands));
+            else patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, -1) });
+          },
           onReset: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, 1) }),
-          /** 「1つ戻す」が押せるか。ルートを変えていなくても、描いている間・線が残る間・候補が並ぶ間は、変え方を選ぶ所へ戻れる。 */
-          canUndo: session.busy === null && (midway || session.shapes.length > 1),
+          canUndo: looking || ends.length > 0 || session.shapes.length > 1,
           /** ルートを変えた回数（戻した分は引く）。 */
           changeCount: session.shapes.length - 1,
           changed,
@@ -292,16 +345,35 @@ export function useRouteEdit({
         abort: new AbortController(),
       });
     },
-    /** 道指定で描く操作（`MapView`の`bandEditing`）。1本描くと描く間を終え、線は候補が並ぶか消すまで残る。 */
+    /** 道指定で描く操作（`MapView`の`bandEditing`）。候補が並ぶ間は、描いた線を見せない。 */
     draw: {
-      bands: session?.band ? [session.band] : [],
-      drawing: session?.drawing ?? false,
+      bands: options === null ? bands : CHOOSING_HOW.bands,
+      drawing: step === "draw",
       refused: session !== null && session.error !== null,
-      onDrawn: search,
-      onReverse: () => search(reversedBand(session!.band!)),
-      onRemove: () => patch(stopped()),
-      several: null,
+      ...bandListEdits((next) => patch(({ ends, bands }) => picking(ends, next(bands)))),
+      onFinish: search,
     },
+    /** 地図のルートの線を押したとき。候補が並ぶ間はその候補を選び、始点・終点を選んでいる間は押した所に置く。 */
+    onRoutePress: (routeId: string, at: Coordinates) => {
+      if (options !== null) choose(routeId);
+      else if (step === "origin" || step === "destination") patch(placeEnd(STEPS.indexOf(step), at));
+    },
+    /** 地図に置いた始点・終点の旗。 */
+    pins: (options === null ? ends : []).map((km, i) => {
+      const role = i === 0 ? "origin" : "destination";
+      return {
+        role,
+        name: t(role),
+        at: pointAtKm(track, km),
+        /** 引いている旗を、ルートの上に載せる。 */
+        snapped: (at: Coordinates) => pointAtKm(track, kmsAtPoint(track, at)[0]),
+        /** 両方置いてあれば、選んでいる操作は変えない（続けてもう片方も動かせる）。 */
+        onMove: (at: Coordinates) => {
+          const placed = placeEnd(i, at);
+          patch(placed.step === "draw" ? { ...placed, step } : placed);
+        },
+      } as const;
+    }),
     panel,
   };
 }
