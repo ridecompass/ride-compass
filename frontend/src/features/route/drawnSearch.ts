@@ -3,6 +3,7 @@
  * 道を決めるのは生成で、ここは探す範囲と、見せる候補の選び方だけを持つ。
  */
 import { buildGenerateRequest, type GenerationInput } from "@/features/route/generationRequest";
+import type { RouteStretch } from "@/features/route/pairedStretches";
 import { haversineKm } from "@/lib/geoDistance";
 import { routeClock } from "@/lib/routeClock";
 import { routeEdgeKms } from "@/lib/routeDistance";
@@ -49,8 +50,9 @@ const pointAt = (route: RouteCandidate, boundary: number): Coordinates => {
 const lengthKm = (line: readonly Coordinates[]) =>
   line.reduce((sum, point, i) => (i === 0 ? 0 : sum + haversineKm(line[i - 1], point)), 0);
 
-/** 描いた線を今のルートに当て、探す範囲を決める。描いた向きは問わない。 */
-export function drawnSearchOn(route: RouteCandidate, drawn: RideBand): DrawnSearch {
+/** 描いた線を今のルートに当て、探す範囲を決める。描いた向きは問わない。描いた所の外にある、もう変更した所`changed`には踏み込まない
+ * （余白に入ると、そこまで引き直して、前の変更を消してしまう）。 */
+export function drawnSearchOn(route: RouteCandidate, drawn: RideBand, changed: readonly RouteStretch[]): DrawnSearch {
   const boundaries = route.edge_point_offsets.map((_, i) => pointAt(route, i));
   const kms = routeEdgeKms(route);
   const drawnKm = lengthKm(drawn.path);
@@ -67,12 +69,17 @@ export function drawnSearchOn(route: RouteCandidate, drawn: RideBand): DrawnSear
     }
   }
   const after = kms.findIndex((km) => km >= kms[best.b] + MARGIN_KM);
+  // 描いた線の端は変更した所の中へ少し食い込んで当たりうるので、前か後ろかは変更した所の真ん中で決める。
+  const middle = ({ start, end }: RouteStretch) => (kms[start] + kms[end]) / 2;
+  const before = changed.filter((stretch) => middle(stretch) <= kms[best.a] && stretch.end < best.b);
+  const behind = changed.filter((stretch) => middle(stretch) >= kms[best.b] && stretch.start > best.a);
   return {
     start: Math.max(
       0,
       kms.findLastIndex((km) => km <= kms[best.a] - MARGIN_KM),
+      ...before.map(({ end }) => end),
     ),
-    end: after < 0 ? kms.length - 1 : after,
+    end: Math.min(after < 0 ? kms.length - 1 : after, ...behind.map(({ start }) => start)),
     band: { ...drawn, path: best.path },
   };
 }

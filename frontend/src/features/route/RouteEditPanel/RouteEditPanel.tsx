@@ -77,7 +77,6 @@ function BarButton({
 function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
   const [discarding, setDiscarding] = useState(false);
-  const undoable = props.undoCount > 0;
   return (
     <div className="flex items-center justify-between">
       <div className="flex flex-none">
@@ -113,15 +112,15 @@ function Bar(props: RouteEditPanelProps) {
           icon={<UndoIcon />}
           label={t("undo")}
           usage={t("undoUsage")}
-          enabled={undoable}
+          enabled={props.canUndo}
           onClick={props.onUndo}
-          count={props.undoCount}
+          count={props.changeCount}
         />
         <BarButton
           icon={<UndoAllIcon />}
           label={t("reset")}
           usage={t("resetUsage")}
-          enabled={undoable}
+          enabled={props.busy === null && props.changeCount > 0}
           onClick={props.onReset}
         />
       </div>

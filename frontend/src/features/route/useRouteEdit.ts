@@ -125,8 +125,10 @@ export interface RouteEditPanelProps {
   readonly onRestoreDirection: () => void;
   readonly onUndo: () => void;
   readonly onReset: () => void;
-  /** 「1つ戻す」で戻れる回数。 */
-  readonly undoCount: number;
+  /** 「1つ戻す」が押せるか。ルートを変えていなくても、描いている間と候補が並ぶ間は、変え方を選ぶ所へ戻れる。 */
+  readonly canUndo: boolean;
+  /** ルートを変えた回数（戻した分は引く）。 */
+  readonly changeCount: number;
   readonly changed: boolean;
   /** 編集したルートを、ルートの候補に加える。 */
   readonly onApply: () => void;
@@ -285,7 +287,8 @@ export function useRouteEdit({
   const search = (band: RideBand) =>
     run(t("busy.search"), async (current) => {
       const route = current.current;
-      const detours = await findDetours(current, drawnSearchOn(route, band));
+      const changed = changedStretches(current.base, route).map(({ target }) => target);
+      const detours = await findDetours(current, drawnSearchOn(route, band, changed));
       if (typeof detours === "string") return { error: detours };
       const kms = routeEdgeKms(route);
       // 見比べる範囲は、どの候補の替わる所も入る広さ。寄り道を足すだけの候補では今の側に替わる道が無いので、少なくとも道1本を入れる。
@@ -430,7 +433,8 @@ export function useRouteEdit({
               ...(midway ? {} : { ...session.history.at(-1), history: session.history.slice(0, -1) }),
             }),
           onReset: () => patch({ ...CHOOSING_HOW, ...session.history[0], history: [] }),
-          undoCount: session.busy === null ? session.history.length + (midway ? 1 : 0) : 0,
+          canUndo: session.busy === null && (midway || session.history.length > 0),
+          changeCount: session.history.length,
           changed,
           onApply: () => {
             const existing = routes.find((route) => sameRoute(route, session.current));

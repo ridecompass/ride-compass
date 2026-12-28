@@ -170,7 +170,7 @@ describe("道指定", () => {
     act(() => edit.panel().onChoose(options[2].shape.current.id));
     expect(pathOf(edit.view().shownRoute)).toBe("ABCRSDEFGA");
     edit.take();
-    expect(edit.panel()).toMatchObject({ options: null, changed: true, undoCount: 1 });
+    expect(edit.panel()).toMatchObject({ options: null, changed: true, changeCount: 1 });
     expect(edit.panel().edits).toHaveLength(1);
 
     act(() => edit.panel().onApply());
@@ -271,26 +271,29 @@ describe("逆回り", () => {
 });
 
 describe("戻す", () => {
-  it("候補が並ぶ間の「1つ戻す」は変え方を選ぶ所へ、変更したあとの「1つ戻す」は変える前の形へ戻し、「全部戻す」は始めの形へ戻す", async () => {
+  it("候補が並ぶ間の「1つ戻す」は変え方を選ぶ所へ、変更したあとの「1つ戻す」は変える前の形へ戻し、「全部戻す」は始めの形へ戻す。数えるのはルートを変えた回数だけ", async () => {
     const edit = startEdit();
+    expect(edit.panel()).toMatchObject({ canUndo: false, changeCount: 0 });
+    act(() => edit.panel().onDraw());
+    expect(edit.panel()).toMatchObject({ canUndo: true, changeCount: 0 });
     await edit.draw();
-    expect(edit.panel().undoCount).toBe(1);
+    expect(edit.panel()).toMatchObject({ canUndo: true, changeCount: 0 });
     act(() => edit.panel().onUndo());
-    expect(edit.panel()).toMatchObject({ options: null, undoCount: 0, changed: false });
+    expect(edit.panel()).toMatchObject({ options: null, canUndo: false, changed: false });
 
     await edit.draw();
     edit.take();
     await edit.reverse();
     edit.take();
-    expect(edit.panel().undoCount).toBe(2);
+    expect(edit.panel().changeCount).toBe(2);
     act(() => edit.panel().onUndo());
-    expect(edit.panel()).toMatchObject({ reversed: false, undoCount: 1 });
+    expect(edit.panel()).toMatchObject({ reversed: false, changeCount: 1 });
     expect(pathOf(edit.view().shownRoute)).toBe("ABCPQDEFGA");
 
     await edit.reverse();
     edit.take();
     act(() => edit.panel().onReset());
-    expect(edit.panel()).toMatchObject({ reversed: false, undoCount: 0, changed: false });
+    expect(edit.panel()).toMatchObject({ reversed: false, changeCount: 0, changed: false });
     expect(pathOf(edit.view().shownRoute)).toBe("ABCDEFGA");
   });
 
@@ -301,7 +304,7 @@ describe("戻す", () => {
     act(() => edit.panel().onRestore(0));
     await edit.settled();
     expect(requests().at(-1)!.spliced_edge_ids).toEqual(LOOP.edge_ids);
-    expect(edit.panel()).toMatchObject({ changed: false, edits: [], undoCount: 2 });
+    expect(edit.panel()).toMatchObject({ changed: false, edits: [], changeCount: 2 });
   });
 });
 

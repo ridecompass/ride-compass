@@ -38,7 +38,7 @@ const route = (names: string, cost_seconds = 0) =>
 const NOW = route("ABCDEF");
 /** P から Q へ描いた線。 */
 const DRAWN: RideBand = { path: [at("P"), { longitude: 139.025, latitude: 35.004 }, at("Q")], widthM: 100 };
-const SEARCH = drawnSearchOn(NOW, DRAWN);
+const SEARCH = drawnSearchOn(NOW, DRAWN, []);
 
 const BASIS: GenerationInput = {
   origin: at("A"),
@@ -58,7 +58,16 @@ describe("drawnSearchOn", () => {
   it("描いた線に近い所の1つ手前から1つ先までを探す範囲にし、逆に描いても走る向きにそろえる", () => {
     expect(SEARCH).toEqual({ start: 1, end: 4, band: DRAWN });
     const drawnBack: RideBand = { ...DRAWN, path: [...DRAWN.path].reverse() };
-    expect(drawnSearchOn(NOW, drawnBack)).toEqual(SEARCH);
+    expect(drawnSearchOn(NOW, drawnBack, [])).toEqual(SEARCH);
+  });
+
+  // 描いた線は C〜D（2〜3）に当たり、余白は B と E（1 と 4）まで。
+  it.each([
+    ["手前の変更した所の終わりから", { start: 0, end: 2 }, { start: 2, end: 4 }],
+    ["先の変更した所の始まりまで", { start: 3, end: 5 }, { start: 1, end: 3 }],
+    ["描いた所がその変更の上なら、余白のとおりに", { start: 2, end: 3 }, { start: 1, end: 4 }],
+  ])("探す範囲は、%s", (_, changed, expected) => {
+    expect(drawnSearchOn(NOW, DRAWN, [changed])).toMatchObject(expected);
   });
 });
 
