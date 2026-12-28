@@ -102,13 +102,8 @@ function ClearCell({ disabled, onClear }: { disabled: boolean; onClear: () => vo
   );
 }
 
-type BandListEdits = ReturnType<typeof bandListEdits>;
-
-/** 走りたい所の帯と、地図で描く・直す操作の知らせ先。戻す・すべて削除は、画面のほかの所に同じ操作があれば渡さない。 */
-export interface BandEditing
-  extends
-    Pick<BandListEdits, "onDrawn" | "onReverse" | "onRemove">,
-    Partial<Pick<BandListEdits, "onUndo" | "onClear">> {
+/** 走りたい所の帯と、地図で描く・直す操作の知らせ先。 */
+export interface BandEditing extends ReturnType<typeof bandListEdits> {
   /** 描いた帯（描いた順）。 */
   bands: readonly RideBand[];
   /** 地図に帯を描いている間か。 */
@@ -117,13 +112,15 @@ export interface BandEditing
   onStart?: () => void;
   /** 描いた帯を通る道が無かったか。 */
   refused: boolean;
-  /** 描く間に置ける、必ず通る地点（通る順）と、直す操作の知らせ先。無ければ、経由地のマスを出さない。 */
+  /** 描く間に置ける、必ず通る地点（通る順）と、足す・消す操作の知らせ先。無ければ、経由地のマスを出さない。 */
   waypoints?: {
     places: readonly Coordinates[];
     onAdd: (at: Coordinates) => void;
-    onMove: (index: number, at: Coordinates) => void;
     onRemove: (index: number) => void;
   };
+  /** 最後の帯を消す・すべて消す。画面のほかの所に同じ操作があれば渡さず、マスを出さない。 */
+  onUndo?: () => void;
+  onClear?: () => void;
   onFinish: () => void;
 }
 
@@ -142,37 +139,35 @@ export function useBandEditing(
   { bands, waypoints, drawing, onStart, onDrawn, onReverse, onRemove, onUndo, onClear, onFinish }: BandEditing,
 ) {
   const t = useTranslations("map.band");
-  const [chosen, setChosen] = useState<{ mark: Mark; index: number } | null>(null);
-  const [held, setHeld] = useState<Mark | null>(null);
+  // 入れている足す操作（`index`がnull）か、選んでいるもの。足す間に直せるものを残さないよう、どちらか1つだけを持つ。
+  const [active, setActive] = useState<{ mark: Mark; index: number | null } | null>(null);
   const count = { band: bands.length, waypoint: waypoints?.places.length ?? 0 };
   const full = {
     band: count.band >= routeGenerateConfig.max_map_marks,
     waypoint: count.waypoint >= routeGenerateConfig.max_waypoints,
   };
-  /** 地図に足す操作のうち、入れているもの。 */
-  const tool = held !== null && !full[held] ? held : null;
-  // 描き始めはペンを入れておき（入口を押せばすぐ描ける。帯を押して入ったときは直せるよう切っておく）、どの操作で描く間を終えてもペンを
-  // 切って帯の選びを外す。
+  // 描き始めはペンを入れておき（入口を押せばすぐ描ける。帯を押して入ったときは、その帯を選んでおく）、どの操作で描く間を終えても空にする。
   const [wasDrawing, setWasDrawing] = useState(false);
   if (wasDrawing !== drawing) {
     setWasDrawing(drawing);
-    setHeld(drawing && chosen === null && !full.band ? "band" : null);
-    if (!drawing) setChosen(null);
+    if (!drawing) setActive(null);
+    else if (active === null && !full.band) setActive({ mark: "band", index: null });
   }
-  // 戻す・すべて削除・完了と、足す操作を入れる（足す間に直せるものを残さない）操作は選びを外す。描き終えた帯は並びの最後になる。
-  const selected = chosen !== null && chosen.index < count[chosen.mark] ? chosen : null;
-  const selectedOf = (mark: Mark) => (selected?.mark === mark ? selected.index : null);
+  /** 地図に足す操作のうち、入れているもの。 */
+  const tool = active !== null && active.index === null && !full[active.mark] ? active.mark : null;
+  const selectedOf = (mark: Mark) =>
+    active?.mark === mark && active.index !== null && active.index < count[mark] ? active.index : null;
   const [selectedBand, selectedWaypoint] = [selectedOf("band"), selectedOf("waypoint")];
+  /** 選びを外して`action`をする（入れている足す操作は切らない）。 */
   const release = (action: () => void) => () => {
-    setChosen(null);
+    setActive((active) => (active?.index === null ? active : null));
     action();
   };
   const penWidth = usePenWidth();
   const pen = tool === "band";
   useBandDrawing(mapRef, pen, penWidth.width.px, (band) => {
     onDrawn(band);
-    setHeld(null);
-    setChosen({ mark: "band", index: count.band });
+    setActive({ mark: "band", index: count.band });
   });
   const empty = count.band === 0;
   const toolCell = (mark: Mark, key: "pen" | "waypoint", icon: ReactNode) => (
@@ -182,7 +177,7 @@ export function useBandEditing(
       className={cn(tool === mark && "bg-accent-bg text-accent-text")}
       usage={t(`${key}Usage`)}
       aria-pressed={tool === mark}
-      onClick={release(() => setHeld(tool === mark ? null : mark))}
+      onClick={() => setActive(tool === mark ? null : { mark, index: null })}
       disabled={full[mark]}
     />
   );
@@ -212,13 +207,13 @@ export function useBandEditing(
         onClick={release(() =>
           selectedWaypoint === null ? onRemove(selectedBand!) : waypoints!.onRemove(selectedWaypoint),
         )}
-        disabled={selected === null}
+        disabled={selectedBand === null && selectedWaypoint === null}
       />
       {onUndo && (
         <Cell icon={<Undo2 />} label={t("undo")} usage={t("undoUsage")} onClick={release(onUndo)} disabled={empty} />
       )}
       {onClear && <ClearCell disabled={empty} onClear={release(onClear)} />}
-      <Cell icon={<Check />} label={t("finish")} usage={t("finishUsage")} onClick={release(onFinish)} />
+      <Cell icon={<Check />} label={t("finish")} usage={t("finishUsage")} onClick={onFinish} />
     </div>
   );
   return {
@@ -226,12 +221,9 @@ export function useBandEditing(
     onPress: (index: number | null, at: Coordinates) => {
       if (tool === "waypoint") return waypoints!.onAdd(at);
       if (!drawing) onStart!();
-      setChosen(index === null ? null : { mark: "band", index });
+      setActive(index === null ? null : { mark: "band", index });
     },
-    onWaypointPress: (index: number) => {
-      setHeld(null);
-      setChosen({ mark: "waypoint", index });
-    },
+    onWaypointPress: (index: number) => setActive({ mark: "waypoint", index }),
     selectedBand,
     selectedWaypoint,
     pen,

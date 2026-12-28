@@ -65,7 +65,15 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
   // 走りたい所として描いた帯（描いた順）と、地図に描いている間か。
   const [bands, setBands] = useState<readonly RideBand[]>([]);
   const [drawing, setDrawing] = useState(false);
-  const bandEdits = useMemo(() => bandListEdits(setBands), []);
+  const bandEdits = useMemo(
+    () => ({
+      ...bandListEdits(setBands),
+      /** 最後の帯を消す。 */
+      onUndo: () => setBands((bands) => bands.slice(0, -1)),
+      onClear: () => setBands([]),
+    }),
+    [],
+  );
 
   // 置いた目的地（周回の間は覚えておくだけ）。生成と画面が読むのは、周回の間を外した`destination`（下の返り値）。
   const [placedDestination, setDestination] = useState<Coordinates | null>(null);

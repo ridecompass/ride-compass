@@ -10,7 +10,7 @@ function toLngLat(value: readonly [number, number] | LngLat): LngLat {
 
 export class Marker extends Evented {
   readonly element: HTMLElement;
-  draggable: boolean;
+  readonly draggable: boolean;
   private lngLat: LngLat = { lng: 0, lat: 0 };
   private map: StandInMap | null = null;
   private rotation = 0;
@@ -52,11 +52,6 @@ export class Marker extends Evented {
   /** 画面で印を回している角度（上から時計回りの度）。地図に合わせた（`rotationAlignment: "map"`）印は地図の向きの分だけ戻る。 */
   screenRotationDeg() {
     return this.rotation - (this.alignedToMap ? (this.map?.getBearing() ?? 0) : 0);
-  }
-
-  setDraggable(draggable: boolean) {
-    this.draggable = draggable;
-    return this;
   }
 
   addTo(map: StandInMap) {

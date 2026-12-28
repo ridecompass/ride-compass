@@ -291,7 +291,6 @@ export function useRouteEdit({
     const [origins, destinations] = index === 0 ? [here, there] : [there, here];
     return sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins) ?? [ends[1 - index]];
   };
-  const lineEdits = bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) })));
   const panel =
     session === null || now === null || editingRoute === null || shownRoute === null
       ? null
@@ -367,9 +366,7 @@ export function useRouteEdit({
       bands,
       drawing: step === "draw",
       refused: session !== null && session.error !== null,
-      onDrawn: lineEdits.onDrawn,
-      onReverse: lineEdits.onReverse,
-      onRemove: lineEdits.onRemove,
+      ...bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) }))),
       waypoints: {
         places: waypoints,
         onAdd: (at: Coordinates) => place(({ waypoints }) => ({ waypoints: [...waypoints, at] })),

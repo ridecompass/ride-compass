@@ -11,9 +11,6 @@ export const bandListEdits = (change: (next: (bands: readonly RideBand[]) => rea
     change((bands) => (bands.length >= routeGenerateConfig.max_map_marks ? bands : [...bands, band])),
   onReverse: (index: number) => change((bands) => bands.map((band, i) => (i === index ? reversedBand(band) : band))),
   onRemove: (index: number) => change((bands) => bands.filter((_, i) => i !== index)),
-  /** 最後の帯を消す。 */
-  onUndo: () => change((bands) => bands.slice(0, -1)),
-  onClear: () => change(() => []),
 });
 
 /** 走りたい所の線を、backend が受ける点の数まで等間隔に間引く（始まりと終わりは残す）。 */

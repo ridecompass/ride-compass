@@ -6,12 +6,14 @@ import { useTranslations } from "next-intl";
 
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
+import { originMarkColor } from "@/components/PinMark/PinMark";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import MapOverview from "@/features/map/MapOverview/MapOverview";
 import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overview";
+import { pointPin, type MapPin } from "@/features/map/MapView/MapPin";
 import MapView from "@/features/map/MapView/MapView";
 import type { CameraRequest } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
@@ -124,6 +126,33 @@ export default function HomeMapPane({
   const editing = edit.editingRoute !== null;
   const editLook = useRouteEditLook(edit.panel);
   const look = useMemo(() => (editing ? routeOnlyLook(mapView.look) : mapView.look), [editing, mapView.look]);
+  const movedPoint = (place: (point: Coordinates) => void) => (point: Coordinates) => {
+    place(point);
+    onPointMove();
+  };
+  const conditionPins = (): MapPin[] => [
+    {
+      ...pointPin("origin", place.location, movedPoint(place.setManualLocation)),
+      originColor: originMarkColor(place.locationSource !== "default"),
+    },
+    ...conditions.waypoints.map((at, index) =>
+      pointPin(
+        "waypoint",
+        at,
+        movedPoint((point) => conditions.moveWaypoint(index, point)),
+        index,
+      ),
+    ),
+    ...(conditions.destination === null
+      ? []
+      : [pointPin("destination", conditions.destination, movedPoint(conditions.setDestination))]),
+  ];
+  const { places, onMove } = edit.draw.waypoints;
+  const editPins = (): MapPin[] => [
+    ...edit.pins,
+    ...places.map((at, index) => pointPin("waypoint", at, (point) => onMove(index, point), index)),
+  ];
+  const pins = editing ? editPins() : routeMarksShown ? conditionPins() : [];
   const overview =
     viewport !== null &&
     overviewShown({
@@ -139,12 +168,11 @@ export default function HomeMapPane({
       <MapView
         routes={route.mapRoutes}
         edit={editLook}
-        editPins={edit.pins}
+        pins={pins}
         onEditRoutePress={edit.onRoutePress}
         selectedRouteId={results.selectedRouteId}
         selectedRouteName={results.selectedRouteId === null || editing ? null : results.nameOf(results.selectedRouteId)}
         location={place.location}
-        locationSource={place.locationSource}
         look={look}
         selectedRouteSegment={results.selectedRouteSegment}
         onRouteSegmentSelect={results.selectSegment}
@@ -170,7 +198,6 @@ export default function HomeMapPane({
           </SegmentDetail>
         )}
         onRouteSelect={results.selectRoute}
-        waypoints={conditions.waypoints}
         bandEditing={
           editing
             ? edit.draw
@@ -183,25 +210,12 @@ export default function HomeMapPane({
                 onFinish: () => conditions.setDrawing(false),
               }
         }
-        destination={conditions.destination}
         tapMode={tapMode}
         routeMarksShown={routeMarksShown}
         popup={panels.screen.popup}
         onPopupChange={panels.openPopup}
         onSpotPlace={onSpotPlace}
         spotState={spotState}
-        onOriginMove={(point) => {
-          place.setManualLocation(point);
-          onPointMove();
-        }}
-        onWaypointMove={(index, point) => {
-          conditions.moveWaypoint(index, point);
-          onPointMove();
-        }}
-        onDestinationMove={(point) => {
-          conditions.setDestination(point);
-          onPointMove();
-        }}
         cameraRequest={camera.request}
         // 出発地のピンが現在地にあって出ているときは、ピンが現在地を示すので点を重ねない。
         here={place.originAtHere && routeMarksShown ? null : place.here}
