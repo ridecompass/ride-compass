@@ -75,6 +75,7 @@ describe.each<[string, RouteCandidate, RouteCandidate, RoadSpan[]]>([
     const loads = overlayLoads(spans, before, after, (_, secondsPerKm) => secondsPerKm.toFixed(6));
     for (const [side, candidate] of sides) {
       const lane = loads.filter((block) => block.side === side);
+      expect(lane.length).toBeGreaterThan(0);
       expect(sum(lane.map(({ width, color }) => width * Number(color)))).toBeCloseTo(burden(candidate), 3);
       for (const { x, width, color, differs } of lane) {
         expect(width).toBeGreaterThan(overlayWidth(spans) / 25);

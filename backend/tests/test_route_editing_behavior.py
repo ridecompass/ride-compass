@@ -195,7 +195,9 @@ def test_detours_count_as_one_change_only_when_they_barely_touch_the_old_road(sh
     for side, roads in (("before", before), ("after", after)):
         ends = [getattr(span, side) for span in spans]
         assert [end for _, end in ends] == [*(start for start, _ in ends[1:]), len(roads)] and ends[0][0] == 0
-    assert all(before[slice(*span.before)] == after[slice(*span.after)] for span in spans if span.same)
+    same = [span for span in spans if span.same]
+    assert same
+    assert all(before[slice(*span.before)] == after[slice(*span.after)] for span in same)
 
 
 @pytest.mark.parametrize(("cells", "reason"), [
