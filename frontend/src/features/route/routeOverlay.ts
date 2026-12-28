@@ -1,17 +1,12 @@
 // 2本のルートを1枚のグラフに重ねるための横軸。同じ道を通る所は同じ位置に置き、道の違う所は長い方の幅を取る
 // （短い方の右に残る空きが、そこで変わる距離になる）。
+import { sharedRoads, type Track } from "@/features/route/pairedStretches";
 import type { RouteRange } from "@/features/route/routeRange";
 import { routeEdgeKms, routeStretches } from "@/lib/routeDistance";
 import type { RouteCandidate, RouteSegmentDetail } from "@/types/route";
 
 /** 道のりが同じとみなす差（km）。2本のルートで別々に丸めた道のりの差を吸収する。 */
 const NEAR_KM = 0.001;
-
-/** 1本のルートの、重ねる向きに沿った道の並び。`at`は道の境ごとの、始まりからの道のり（km）。 */
-interface Track {
-  readonly keys: readonly string[];
-  readonly at: readonly number[];
-}
 
 /** 横軸の1区切り。値はどれもkmで、`now`・`next`はそれぞれのルートの始まりからの範囲。 */
 interface OverlaySpan {
@@ -36,26 +31,6 @@ function trackOf({ route, loKm, hiKm }: RouteRange, turned: boolean, keyOf: (edg
   return turned
     ? { keys: keys.reverse(), at: edges.map((km) => edges[edges.length - 1] - km).reverse() }
     : { keys, at: edges.map((km) => km - edges[0]) };
-}
-
-/** 2つの並びに同じ順で現れる道の組（長さの和が一番大きいもの）。 */
-function sharedRoads(a: Track, b: Track): [number, number][] {
-  const width = b.keys.length + 1;
-  const best = new Float64Array((a.keys.length + 1) * width);
-  for (let i = a.keys.length - 1; i >= 0; i--)
-    for (let j = b.keys.length - 1; j >= 0; j--) {
-      const skip = Math.max(best[(i + 1) * width + j], best[i * width + j + 1]);
-      best[i * width + j] =
-        a.keys[i] === b.keys[j] ? Math.max(skip, best[(i + 1) * width + j + 1] + a.at[i + 1] - a.at[i]) : skip;
-    }
-  const pairs: [number, number][] = [];
-  for (let i = 0, j = 0; i < a.keys.length && j < b.keys.length;) {
-    const here = best[i * width + j];
-    if (best[(i + 1) * width + j] === here) i++;
-    else if (best[i * width + j + 1] === here) j++;
-    else pairs.push([i++, j++]);
-  }
-  return pairs;
 }
 
 /** 今のルート`now`と候補`next`を重ねる横軸の区切り。`turned`は、候補が今のルートを逆に回るか（今のルートを逆からたどって重ねる）。 */

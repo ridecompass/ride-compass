@@ -89,6 +89,10 @@ export function routeEdgeKms(route: Pick<RouteCandidate, "point_distances_m" | "
   return route.edge_point_offsets.map((offset) => route.point_distances_m[offset] / 1000);
 }
 
+/** 道のりの並び`kms`のうち、`km`に一番近いものの番号。 */
+export const nearestIndex = (kms: readonly number[], km: number): number =>
+  kms.reduce((best, at, i) => (Math.abs(at - km) < Math.abs(kms[best] - km) ? i : best), 0);
+
 /** 道なりの形の辺1本と、その両端のルートの上の距離。 */
 export type RouteTrackEdge = {
   readonly from: LngLat;

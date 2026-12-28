@@ -1,83 +1,65 @@
 /**
- * 2本のルートが別々の道を通る区間を、Edge id列（`RouteCandidate.edge_ids`）の差から対応づける。経路の同一性の判定だけを行い、
- * 軸の計算式は持たない（docs/architecture/design-principles.md 構造仕様1）。
+ * 2本のルートの道を、通る順に対応づける。経路の同一性の判定だけを行い、軸の計算式は持たない
+ * （docs/architecture/design-principles.md 構造仕様1）。
  */
 import { routeEdgeKms } from "@/lib/routeDistance";
 import type { RouteCandidate } from "@/types/route";
 
+/** 道の並び。`at`は道の境ごとの、始まりからの道のり（km）で、`keys`より1つ多い。 */
+export interface Track {
+  readonly keys: readonly string[];
+  readonly at: readonly number[];
+}
+
+/** 2つの並びに同じ順で現れる道の組（長さの和が一番大きいもの）。 */
+export function sharedRoads(a: Track, b: Track): [number, number][] {
+  const width = b.keys.length + 1;
+  const best = new Float64Array((a.keys.length + 1) * width);
+  const paired = (i: number, j: number) =>
+    a.keys[i] === b.keys[j] ? best[(i + 1) * width + j + 1] + a.at[i + 1] - a.at[i] : -1;
+  for (let i = a.keys.length - 1; i >= 0; i--)
+    for (let j = b.keys.length - 1; j >= 0; j--)
+      best[i * width + j] = Math.max(best[(i + 1) * width + j], best[i * width + j + 1], paired(i, j));
+  const pairs: [number, number][] = [];
+  for (let i = 0, j = 0; i < a.keys.length && j < b.keys.length;) {
+    const here = best[i * width + j];
+    // 組にできるなら先に組にする（長さ0の道も、同じ道として数える）。
+    if (paired(i, j) === here) pairs.push([i++, j++]);
+    else if (best[(i + 1) * width + j] === here) i++;
+    else j++;
+  }
+  return pairs;
+}
+
 /** `edge_ids`における区間`[start, end)`。 */
-interface RouteStretch {
-  start: number;
-  end: number;
+export interface RouteStretch {
+  readonly start: number;
+  readonly end: number;
 }
 
-/** 元のルートの区間と、それに対応する相手側の区間の組。 */
+/** 元のルートの区間と、それに対応する相手側の区間の組。寄り道を足した・外しただけの所は、片側が空になる。 */
 export interface PairedStretch {
-  displayed: RouteStretch;
-  target: RouteStretch;
-}
-
-/** `displayed`のうち`target`が通らないEdgeの連続した区間を、起点に近い順に返す。 */
-function differingStretches(displayed: readonly string[], target: readonly string[]): RouteStretch[] {
-  const onTarget = new Set(target);
-  const stretches: RouteStretch[] = [];
-  let start: number | null = null;
-  displayed.forEach((edgeId, index) => {
-    if (!onTarget.has(edgeId)) {
-      if (start === null) start = index;
-    } else if (start !== null) {
-      stretches.push({ start, end: index });
-      start = null;
-    }
-  });
-  if (start !== null) stretches.push({ start, end: displayed.length });
-  return stretches;
-}
-
-/**
- * 2本が別々の道を通る区間を、元の側と相手側で対応づけて返す。
- *
- * 元のルートが共有ノードXで分かれてYで戻るなら、相手もXからYまでを別の道で進む——その間の相手のEdgeは定義上どれも元のルートに
- * 無いため、区間は同じ本数・同じ順で現れる。本数が食い違ったら対応づけを諦めてnullを返す（片側だけの区間を組にすると、
- * 実際に変わる所と食い違う）。
- */
-export function pairedStretches(displayed: readonly string[], target: readonly string[]): PairedStretch[] | null {
-  const displayedStretches = differingStretches(displayed, target);
-  const targetStretches = differingStretches(target, displayed);
-  if (displayedStretches.length !== targetStretches.length) return null;
-  return displayedStretches.map((stretch, index) => ({ displayed: stretch, target: targetStretches[index] }));
-}
-
-/** 変わり始めから変わり終わりまでの1つの区間。 */
-function outerStretch(base: readonly string[], current: readonly string[]): PairedStretch {
-  const shorter = Math.min(base.length, current.length);
-  let head = 0;
-  while (head < shorter && base[head] === current[head]) head += 1;
-  let tail = 0;
-  while (tail < shorter - head && base[base.length - 1 - tail] === current[current.length - 1 - tail]) tail += 1;
-  return {
-    displayed: { start: head, end: base.length - tail },
-    target: { start: head, end: current.length - tail },
-  };
+  readonly displayed: RouteStretch;
+  readonly target: RouteStretch;
 }
 
 /** 変更した区間どうしの間がこれより短ければ、続いた1つの変更と数える（km）。 */
 const JOIN_KM = 0.1;
 
-/** 元の`base`と変更後の`current`が別々の道を通る区間を、利用者が1か所と数える単位にまとめる。区間ごとに対応づけられない変更（寄り道を
- * 足しただけのとき等）は、変わり始めから変わり終わりまでの1か所にする。 */
+/** 元の`base`と変更後の`current`が別々の道を通る区間を、起点に近い順に、利用者が1か所と数える単位にまとめて返す。 */
 export function changedStretches(base: RouteCandidate, current: RouteCandidate): PairedStretch[] {
-  const kms = routeEdgeKms(current);
-  const pairs = pairedStretches(base.edge_ids, current.edge_ids) ?? [outerStretch(base.edge_ids, current.edge_ids)];
-  return pairs.reduce<PairedStretch[]>((joined, next) => {
-    const last = joined.at(-1);
-    if (last === undefined || kms[next.target.start] - kms[last.target.end] >= JOIN_KM) return [...joined, next];
-    return [
-      ...joined.slice(0, -1),
-      {
-        displayed: { start: last.displayed.start, end: next.displayed.end },
-        target: { start: last.target.start, end: next.target.end },
-      },
-    ];
-  }, []);
+  const [a, b] = [base, current].map((route): Track => ({ keys: route.edge_ids, at: routeEdgeKms(route) }));
+  const changed: PairedStretch[] = [];
+  let [i, j] = [0, 0];
+  for (const [p, q] of [...sharedRoads(a, b), [a.keys.length, b.keys.length]]) {
+    if (p > i || q > j) {
+      const last = changed.at(-1);
+      const joins = last !== undefined && b.at[j] - b.at[last.target.end] < JOIN_KM;
+      const from = joins ? { base: last.displayed.start, current: last.target.start } : { base: i, current: j };
+      if (joins) changed.pop();
+      changed.push({ displayed: { start: from.base, end: p }, target: { start: from.current, end: q } });
+    }
+    [i, j] = [p + 1, q + 1];
+  }
+  return changed;
 }
