@@ -99,9 +99,9 @@ describe("選ぶ", () => {
     const first = { ...SPLICED, id: "spliced-1" };
     expect(result.current.routes).toEqual([FIRST, SECOND, first]);
     expect(result.current.generated).toEqual([FIRST, SECOND]);
-    expect(result.current.edits).toEqual([{ route: first, originId: "r2", number: 1 }]);
+    expect(result.current.edits).toEqual([{ route: first, originId: "r2" }]);
     expect(result.current.selectedCandidate).toEqual(first);
-    expect(result.current.selectedEdit).toEqual({ route: first, originId: "r2", number: 1, origin: SECOND });
+    expect(result.current.selectedEdit).toEqual({ route: first, originId: "r2", origin: SECOND });
     expect(result.current.selectedRouteSegment).toBeNull();
   });
 
@@ -114,7 +114,6 @@ describe("選ぶ", () => {
 
     const { result } = rendered;
     expect(result.current.routes.map((route) => route.id)).toEqual(["r1", "r2", "spliced-1", "spliced-2"]);
-    expect(result.current.selectedEdit?.number).toBe(2);
     expect(result.current.selectedEdit?.origin?.id).toBe("spliced-1");
 
     act(() => result.current.selectRoute("r1"));
@@ -128,9 +127,9 @@ describe("選ぶ", () => {
 
     act(() => addEdit(SPLICED, "r1"));
     act(() => addEdit(SPLICED, "r2"));
-    expect(rendered.result.current.edits.map((edit) => [edit.number, edit.originId])).toEqual([
-      [1, "r1"],
-      [2, "r2"],
+    expect(rendered.result.current.edits.map((edit) => [edit.route.id, edit.originId])).toEqual([
+      ["spliced-1", "r1"],
+      ["spliced-2", "r2"],
     ]);
 
     generated(rendered);

@@ -1,9 +1,8 @@
-import { translate } from "@/i18n/config";
 import type { RouteCandidate } from "@/types/route";
 
 // 候補の一覧の並び・群・名前を組み立てる純関数。
 //
-// 生成した候補の名前（番号）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
+// 生成した候補の名前（A・B…）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
 
 /** 一覧の群。並びは生成した候補 → 編集で作ったルートで、群が変わる所に区切りの線を引く。 */
 type RouteListGroup = "generated" | "spliced";
@@ -12,7 +11,7 @@ type RouteListGroup = "generated" | "spliced";
 export type CandidateSort = "recommended" | "duration" | "burden" | "distance";
 type CandidateMeasure = Exclude<CandidateSort, "recommended">;
 
-type MeasuredRoute = Pick<RouteCandidate, "distance_km" | "estimated_duration_seconds" | "penalty">;
+type MeasuredRoute = Pick<RouteCandidate, "id" | "distance_km" | "estimated_duration_seconds" | "penalty">;
 
 /**
  * 並べ方ごとの、小さいほど前に置く値。距離は、周回で頼んだ距離（`distanceGoalKm`）があればそこからの差、
@@ -20,7 +19,7 @@ type MeasuredRoute = Pick<RouteCandidate, "distance_km" | "estimated_duration_se
  */
 export function candidateMeasure(
   measure: CandidateMeasure,
-  route: MeasuredRoute,
+  route: Omit<MeasuredRoute, "id">,
   distanceGoalKm: number | null,
 ): number {
   switch (measure) {
@@ -38,6 +37,11 @@ export function distanceGoalOf(generated: readonly Pick<RouteCandidate, "kind">[
   return generated.length > 0 && generated.every((route) => route.kind === "loop") ? requestedKm : null;
 }
 
+/** おすすめの順で`index`番目（0から）の候補の名前。地図の札とカードに入る短さにし、難所・変更した所の番号の丸と見分けるため、数字でなく字で振る。 */
+export function candidateName(index: number): string {
+  return String.fromCharCode("A".charCodeAt(0) + index);
+}
+
 /** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、編集で作ったルートの元との差にも使う）。 */
 interface RouteListEntry<T> {
   route: T;
@@ -48,28 +52,34 @@ interface RouteListEntry<T> {
 /**
  * 「ルートの候補」の一覧の並びと名前。
  *
- * 生成した候補におすすめの順で1から「候補N」と番号を振って`sort`の順に並べ、編集で作ったルートを作った順に「編集N」で続ける。
+ * 生成した候補におすすめの順で名前（`candidateName`）を振って`sort`の順に並べ、編集で作ったルートを作った順に続ける。編集で作った
+ * ルートの名前は、たどった元の候補の名前に、その候補から作った順の番号を付ける（例: `A-1`）。
  * 値の同じ候補と値の無い候補は、おすすめの順のまま後ろへ置く。
  */
 export function routeListEntries<T extends MeasuredRoute>(
   generated: readonly T[],
-  edits: readonly { route: T; number: number }[],
+  edits: readonly { route: T; originId: string }[],
   sort: CandidateSort = "recommended",
   distanceGoalKm: number | null = null,
 ): RouteListEntry<T>[] {
   const numbered = generated.map((route, index) => ({
     route,
     group: "generated" as const,
-    name: translate("route.tabLabel.generated", { number: String(index + 1) }),
+    name: candidateName(index),
   }));
   if (sort !== "recommended") {
     const valueOf = (route: T) => candidateMeasure(sort, route, distanceGoalKm);
     numbered.sort((a, b) => valueOf(a.route) - valueOf(b.route));
   }
-  const spliced = edits.map(({ route, number }) => ({
-    route,
-    group: "spliced" as const,
-    name: translate("route.tabLabel.spliced", { number: String(number) }),
-  }));
+  // ルートごとの、たどった元の候補の名前。編集は元より後ろに並ぶので、前から順に引ける。
+  const roots = new Map(generated.map((route, index) => [route.id, candidateName(index)]));
+  const counts = new Map<string, number>();
+  const spliced = edits.map(({ route, originId }) => {
+    const origin = roots.get(originId) ?? "";
+    const count = (counts.get(origin) ?? 0) + 1;
+    roots.set(route.id, origin);
+    counts.set(origin, count);
+    return { route, group: "spliced" as const, name: `${origin}-${count}` };
+  });
   return [...numbered, ...spliced];
 }

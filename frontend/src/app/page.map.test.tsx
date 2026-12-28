@@ -46,6 +46,7 @@ import { pointTitle } from "@/features/route/pointNames";
 import { installGeolocation } from "@/testing/geolocation";
 import { StandInMap } from "@/testing/maplibreStandIn/map";
 import { makeGenerationConditions, makeRouteSegment } from "@/testing/routeFixtures";
+import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { answerZoomConfirm, ZOOM_TO_SHOW } from "@/testing/zoomToShow";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
@@ -328,7 +329,7 @@ describe("候補の名前の札", () => {
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    const name = translate("route.tabLabel.generated", { number: "1" });
+    const name = candidateName(0);
     const tags = () =>
       mapOnScreen()
         .markers()

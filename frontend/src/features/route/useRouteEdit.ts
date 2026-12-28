@@ -20,7 +20,6 @@ import { rangeFigures, rangeFiguresAfter, type RouteRange } from "@/features/rou
 import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { useRouteEditLook } from "@/features/route/useRouteEditLook";
 import { weakSpotsOf, type WeakSpot } from "@/features/route/weakSpots";
-import { translate } from "@/i18n/config";
 import { ApiHttpError } from "@/lib/apiClient";
 import { errorMessage } from "@/lib/apiError";
 import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
@@ -246,7 +245,8 @@ export function useRouteEdit({
       .map(({ name, shape, range }, index): EditOption => {
         const route = { ...range.route, is_fastest: range.route.estimated_duration_seconds === fastest };
         return {
-          name: name ?? translate("route.tabLabel.generated", { number: String(index + 1) }),
+          // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
+          name: name ?? t("option", { number: String(index + 1) }),
           now: false,
           shape: { ...shape, current: route, base: shape.base === range.route ? route : shape.base },
           range: { ...range, route },

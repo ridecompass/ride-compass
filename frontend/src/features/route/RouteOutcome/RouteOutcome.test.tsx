@@ -14,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EditedRoute } from "@/features/route/useRouteResults";
+import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { FAST, SLOW, generationOf, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
@@ -31,7 +32,7 @@ const LIST = translate("route.outcome.list");
 const burden = (amount: string) => translate.markup("route.outcome.burden", { amount: () => amount });
 const meaning = (mark: "recommended" | "fastest" | "lightest" | "nearest" | "shortest") =>
   translate(`route.outcome.mark.meaning.${mark}`);
-const nameOf = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
+const nameOf = (number: number) => candidateName(number - 1);
 
 function listTexts(): string[] {
   const list = screen.getByRole("list", { name: LIST });
@@ -151,20 +152,20 @@ describe("候補の一覧", () => {
   });
 
   it.each([
-    ["duration", [["30分"], ["42分"]], `${nameOf(1)} 30分 ${burden("+5分")}`],
-    ["burden", [["+0分"], ["+5分"]], `${nameOf(2)} 42分 ${burden("+0分")}`],
-    ["distance", [["10.0km"], ["20.0km"]], `${nameOf(1)} 30分 10.0km`],
-  ] as const)("並べ方が%sなら、その値を強め、距離で並べる間は2行目に距離を出す", (sort, sorted, first) => {
+    ["duration", [["30分"], ["42分"]], `${nameOf(1)} 30分 10.0km ${burden("+5分")}`],
+    ["burden", [["+0分"], ["+5分"]], `${nameOf(2)} 42分 20.0km ${burden("+0分")}`],
+    ["distance", [["10.0km"], ["20.0km"]], `${nameOf(1)} 30分 10.0km ${burden("+5分")}`],
+  ] as const)("並べ方が%sなら、所要時間・距離・負荷のうちその値を強める", (sort, sorted, first) => {
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], sort }) });
     expect(sortedValues()).toEqual(sorted);
     expect(listTexts()[0]).toBe(first);
   });
 
   it.each([
-    [true, [["4.0分/km"], ["3.5分/km"]]],
-    [false, [["計 40分"], ["計 70分"]]],
+    [true, [["4.0分/km"], ["3.5分/km"], ["4.2分/km"]]],
+    [false, [["計 40分"], ["計 70分"], ["計 50分"]]],
   ] as const)(
-    "おすすめ順の間は、おすすめの順を決めた費用を強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
+    "おすすめ順の間は、おすすめの順を決めた費用を、編集で作ったルートも同じ単位で強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
     (perKm, sorted) => {
       // 応答の並びの値（費用 2400秒・10km と 4200秒・20km の1kmあたりか合計）
       const orderOf = (cost: number, km: number) => ({ per_km: perKm, seconds: perKm ? cost / km : cost });
@@ -172,7 +173,10 @@ describe("候補の一覧", () => {
         route("a", { distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400, order: orderOf(2400, 10) }),
         route("b", { distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200, order: orderOf(4200, 20) }),
       ];
-      renderOutcome({ results: resultsOf({ generated }) });
+      // 編集で作ったルートの並びの値はいつも合計（費用 3000秒・12km）で届く。
+      const edited = route("e", { distance_km: 12, cost_seconds: 3000, order: { per_km: false, seconds: 3000 } });
+      const edits = [{ route: edited, originId: "a" }];
+      renderOutcome({ results: resultsOf({ generated, edits }) });
       expect(sortedValues()).toEqual(sorted);
       const button = screen.getByRole("button", { name: translate("route.outcome.sort.label") });
       expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(perKm);
@@ -193,22 +197,19 @@ describe("候補の一覧", () => {
     expect(results.setSort).toHaveBeenCalledWith("distance");
   });
 
-  it("編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前の前の印に意味を持ち、並べ替えの値を強めない", () => {
+  it("編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前で見分け、今の並べ方の値を同じように強める", () => {
     const edit: EditedRoute = {
       route: route("spliced-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",
-      number: 1,
     };
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits: [edit], sort: "duration" }) });
     expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
       `${nameOf(1)} 30分`,
       `${nameOf(2)} 42分`,
       "―",
-      `${translate("route.tabLabel.spliced", { number: "1" })} 27分`,
+      `${nameOf(1)}-1 27分`,
     ]);
-    const spliced = translate("route.outcome.group.spliced");
-    expect(within(cards()[2]).getByRole("img", { name: spliced })).toHaveAttribute("title", spliced);
-    expect(sortedValues()).toEqual([["30分"], ["42分"], []]);
+    expect(sortedValues()).toEqual([["30分"], ["42分"], ["27分"]]);
   });
 
   it.each([

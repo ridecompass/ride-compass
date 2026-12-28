@@ -14,6 +14,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { onBackend } from "@/testing/backendServer";
 import {
@@ -136,7 +137,7 @@ const EDIT = translate("route.candidate.editLabel");
 const TAKE = translate("route.edit.take");
 const UNDO = translate("route.edit.undo");
 const EDITED = translate("route.edit.edited", { number: "1" });
-const optionName = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
+const optionName = (number: number) => translate("route.edit.option", { number: String(number) });
 /** 並んだ候補のカード（先頭は「現在」）。 */
 const optionCards = () =>
   within(screen.getByRole("list", { name: translate("route.edit.optionList") }))
@@ -213,7 +214,7 @@ describe("ルート編集", () => {
     expect(plainLines()).toContainEqual(path("RS"));
     expect(plainLines()).not.toContainEqual(path("PQ"));
 
-    // 地図の線は並びの順（現在・候補1・候補2）。
+    // 地図の線は並びの順（現在・1番目・2番目の候補）。
     const [now] = mapOnScreen().sourceFeatures("route-edit-options");
     clickMap(ELSEWHERE, [
       { layer: "route-edit-options-editOptionHit", properties: now.properties ?? {}, geometry: now.geometry },
@@ -254,7 +255,7 @@ describe("ルート編集", () => {
     await press(user, translate("route.edit.apply"));
     expect(candidateCards()).toHaveLength(3);
     expect(
-      screen.getByRole("region", { name: translate("route.editDiff.title", { name: optionName(1) }) }),
+      screen.getByRole("region", { name: translate("route.editDiff.title", { name: candidateName(0) }) }),
     ).toBeInTheDocument();
     expect(routeLinesOnMap()).toHaveLength(2);
     expect(routeLinesOnMap()).toEqual(expect.arrayContaining([path("ABCDEFA"), path("ABPQCDEFA")]));
