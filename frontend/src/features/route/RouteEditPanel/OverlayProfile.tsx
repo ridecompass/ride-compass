@@ -5,12 +5,20 @@ import { Fragment, useMemo } from "react";
 
 import { PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
 import { Button } from "@/components/ui/Button/Button";
-import ProfileChart from "@/features/route/ProfileChart/ProfileChart";
-import { PROFILE_VIEW_HEIGHT, PROFILE_VIEW_WIDTH, useProfileScale } from "@/features/route/ProfileChart/profileScale";
+import ProfileChart, { ProfileBand } from "@/features/route/ProfileChart/ProfileChart";
+import {
+  areaUnder,
+  ELEVATION_HEIGHT,
+  heightScale,
+  PROFILE_VIEW_HEIGHT,
+  PROFILE_VIEW_WIDTH,
+  useProfileScale,
+} from "@/features/route/ProfileChart/profileScale";
 import { burdenColor } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { cn } from "@/lib/cn";
+import { stretchesBetween } from "@/lib/routeDistance";
 import palette from "@/types/generated/palette.json";
 import type { RouteCandidate } from "@/types/route";
 import {
@@ -23,7 +31,6 @@ import {
 } from "@/features/route/routeOverlay";
 import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWords";
 
-const HEIGHT = "4.5rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。 */
 const TOP = 10;
 const BOTTOM = PROFILE_VIEW_HEIGHT - 10;
@@ -59,14 +66,14 @@ interface OverlayProfileProps extends Pick<RouteEditPanelProps, "spots" | "focus
 export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: OverlayProfileProps) {
   const t = useTranslations("route.edit");
   const wordsOf = useHardSpotWords();
-  const { name, now: alone } = chosen;
+  const { name } = chosen;
+  const alone = chosen.shape.current === now;
   const { spans, width, wholes, parts, lines, ghosts, loads, low, high } = useMemo(() => {
     const { route: next, loKm, hiKm } = chosen.range;
     const spans = overlaySpans(chosen.spans);
-    const wholes = next.segments.filter(
-      ({ point_distances_m: along }) =>
-        along !== null && along[along.length - 1] / 1000 > loKm && along[0] / 1000 < hiKm,
-    );
+    const wholes = stretchesBetween(next.segments, loKm, hiKm)
+      .map(({ segment }) => segment)
+      .filter(({ point_distances_m: along }) => along !== null);
     const lines = overlayLines(spans, "after", next);
     const ghosts = alone ? [] : overlayLines(spans, "before", now);
     const heights = [...lines, ...ghosts].flatMap(({ points }) => points.map(([, height]) => height));
@@ -95,9 +102,8 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
   const part = picked === null ? undefined : parts[wholes.indexOf(picked.segment)];
 
   const xOf = (km: number) => (width > 0 ? (km / width) * PROFILE_VIEW_WIDTH : 0);
-  const yOf = (height: number) =>
-    high > low ? BOTTOM - ((height - low) / (high - low)) * (BOTTOM - TOP) : (TOP + BOTTOM) / 2;
-  const pointsOf = (points: readonly OverlayPoint[]) => points.map(([x, h]) => `${xOf(x)},${yOf(h)}`).join(" ");
+  const yOf = heightScale({ min: low, max: high }, TOP, BOTTOM);
+  const pointsOf = (points: readonly OverlayPoint[]) => points.map(([x, h]) => `${xOf(x)},${yOf(h)}`);
   const at = (km: number) => overlayX(spans, km);
   const marks = spread(
     spots.map(({ start_km, end_km }) => at((start_km + end_km) / 2) / width),
@@ -155,7 +161,7 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
           scale={scale}
           label={t("chart")}
           usage={t("chartUsage")}
-          height={HEIGHT}
+          height={ELEVATION_HEIGHT}
           selected={picked === null || part === undefined ? null : { ...picked, segment: part }}
           onSelect={(hit) =>
             segment.selectSegment({ ...hit, segment: wholes[parts.findIndex((part) => part === hit.segment)] })
@@ -166,27 +172,21 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
           }))}
         >
           {focused !== undefined && (
-            <rect
-              x={xOf(at(focused.start_km))}
-              width={Math.max(4, xOf(at(focused.end_km)) - xOf(at(focused.start_km)))}
-              height={PROFILE_VIEW_HEIGHT}
+            <ProfileBand
+              from={xOf(at(focused.start_km))}
+              to={xOf(at(focused.end_km))}
+              min={4}
               fill={palette.semantic.inspected}
               opacity={0.25}
             />
           )}
-          {apart.map((span) => (
-            <rect
-              key={span.x}
-              x={xOf(span.x)}
-              width={Math.max(3, xOf(span.width))}
-              height={PROFILE_VIEW_HEIGHT}
-              className="fill-current text-accent-bg"
-            />
+          {apart.map(({ x, width }) => (
+            <ProfileBand key={x} from={xOf(x)} to={xOf(x + width)} min={3} className="fill-current text-accent-bg" />
           ))}
           {lines.map(({ same, points }, index) => (
             <polygon
               key={index}
-              points={`${xOf(points[0][0])},${PROFILE_VIEW_HEIGHT} ${pointsOf(points)} ${xOf(points[points.length - 1][0])},${PROFILE_VIEW_HEIGHT}`}
+              points={areaUnder(pointsOf(points), PROFILE_VIEW_HEIGHT)}
               className={cn("fill-current", same && !alone ? "text-muted" : "text-accent")}
               opacity={0.2}
             />
@@ -198,7 +198,7 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
           ].map(({ points, tone, thick }, index) => (
             <polyline
               key={index}
-              points={pointsOf(points)}
+              points={pointsOf(points).join(" ")}
               fill="none"
               className={cn("stroke-current", tone)}
               strokeWidth={thick}

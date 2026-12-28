@@ -25,10 +25,9 @@ interface Shape {
   readonly reversed: boolean;
 }
 
-/** 変更の候補1つ。`now`は変更しない今の形。 */
+/** 変更の候補1つ。並びの1番目は、変更しない今の形。 */
 export interface EditOption {
   readonly name: string;
-  readonly now: boolean;
   /** 選んで変更したあとの形。 */
   readonly shape: Shape;
   /** 見比べる範囲。どの候補も、同じ地点から同じ地点まで。 */
@@ -168,7 +167,7 @@ export function useRouteEdit({
         const { spans, after } = i === 0 ? unchanged : shape.current.edit!;
         const { burden_seconds, ...figures } = after;
         const range = { route: shape.current, loKm: spans[0].after[0], hiKm: spans[spans.length - 1].after[1] };
-        return { name, now: i === 0, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
+        return { name, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
       },
     );
     return { ...CHOOSING_HOW, options, chosenId: options[1].shape.current.id, sort: "recommended" };

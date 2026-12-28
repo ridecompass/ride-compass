@@ -6,7 +6,7 @@ import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteE
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { haversineKm } from "@/lib/geoDistance";
 import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
-import { routeStretches, routeTrack, trackBetween } from "@/lib/routeDistance";
+import { pointAtKm, routeTrack, stretchesBetween, trackBetween } from "@/lib/routeDistance";
 
 type LngLat = readonly [number, number];
 
@@ -17,10 +17,6 @@ const TAG_SAMPLES = 100;
 
 const pathOf = ({ route, loKm, hiKm }: RouteRange) => trackBetween(routeTrack(route.segments), loKm, hiKm);
 
-/** ルートの始まりから`km`の地点。 */
-const pointOn = (track: ReturnType<typeof routeTrack>, km: number): LngLat =>
-  trackBetween(track, 0, km).at(-1) ?? track[0].from;
-
 const kmBetween = (a: LngLat, b: LngLat) =>
   haversineKm({ longitude: a[0], latitude: a[1] }, { longitude: b[0], latitude: b[1] });
 
@@ -29,7 +25,7 @@ function tagSpots(options: readonly EditOption[]): LngLat[] {
   const samples = options.map(({ range: { route, loKm, hiKm } }) => {
     const track = routeTrack(route.segments);
     const stepKm = (hiKm - loKm) / (TAG_SAMPLES + 1);
-    return Array.from({ length: TAG_SAMPLES }, (_, i) => pointOn(track, loKm + stepKm * (i + 1)));
+    return Array.from({ length: TAG_SAMPLES }, (_, i) => pointAtKm(track, loKm + stepKm * (i + 1)));
   });
   return samples.map((own, index) => {
     const others = samples.filter((_, i) => i !== index).flat();
@@ -41,10 +37,11 @@ function tagSpots(options: readonly EditOption[]): LngLat[] {
 /** ルートの範囲を、負荷の色で描く区間の並びにする。 */
 function drawn({ route, loKm, hiKm }: RouteRange, faded: boolean): RouteEditLook["segments"][number][] {
   const track = routeTrack(route.segments);
-  return routeStretches(route.segments).flatMap(({ segment, startKm, endKm }) => {
-    const [fromKm, toKm] = [Math.max(loKm, startKm), Math.min(hiKm, endKm)];
-    return fromKm < toKm ? [{ segment, path: trackBetween(track, fromKm, toKm), faded }] : [];
-  });
+  return stretchesBetween(route.segments, loKm, hiKm).map(({ segment, startKm, endKm }) => ({
+    segment,
+    path: trackBetween(track, startKm, endKm),
+    faded,
+  }));
 }
 
 /** 見せているルートの、見比べる範囲だけをそのまま、残りと選んでいない候補を薄めて描く。 */
@@ -78,7 +75,7 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
     ].map(({ text, km: [from, to] }) => {
       const edge = to - from < RING_EDGE_KM ? RING_EDGE_KM : 0;
       // 長さの無い所でも、その地点に置く。
-      return { text, at: pointOn(track, (from + to) / 2), path: trackBetween(track, from - edge, to + edge) };
+      return { text, at: pointAtKm(track, (from + to) / 2), path: trackBetween(track, from - edge, to + edge) };
     });
     const shown = drawing || !numbered ? [] : marked;
     return {

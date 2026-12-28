@@ -38,6 +38,13 @@ export function routeStretches<S extends RouteSegmentShape>(segments: readonly S
   });
 }
 
+/** 区間の並び`segments`のうち、ルートの上の距離`fromKm`から`toKm`までに掛かる区間を、その範囲で切ったもの。 */
+export function stretchesBetween<S extends RouteSegmentShape>(segments: readonly S[], fromKm: number, toKm: number) {
+  return routeStretches(segments)
+    .map((s) => ({ ...s, startKm: Math.max(fromKm, s.startKm), endKm: Math.min(toKm, s.endKm) }))
+    .filter(({ startKm, endKm }) => startKm < endKm);
+}
+
 /**
  * 区間の形（`segmentPath`）の点ごとのルートの上の距離（km）。点ごとの道のりを読み、形の無い区間は`startKm`から区間の長さを置く。
  */
@@ -123,6 +130,10 @@ export function trackBetween(track: readonly RouteTrackEdge[], fromKm: number, t
     lngLatOnEdge(last, Math.min(toKm, last.toKm)),
   ];
 }
+
+/** ルートの道なりの形`track`の上の、始まりから`km`の地点。 */
+export const pointAtKm = (track: readonly RouteTrackEdge[], km: number): LngLat =>
+  trackBetween(track, 0, km).at(-1) ?? track[0].from;
 
 /**
  * ルートの道なりの形の上に、始まりから`stepKm`おきに置いた点と、そのルートの上の距離。終わりの点も必ず含む。

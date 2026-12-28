@@ -705,7 +705,7 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 群・名前はbackendの並びと、編集で作ったルートかだけで決め、idの文字列や生成の要求の形から決め直さない。
 生成した候補が2本以上なら、カードの上の行の左に「並び: ○○ ▾」のボタン（`RouteOutcome/CandidateSortControl.tsx: CandidateSortMenu`）を置き、
 押すと並べ方（おすすめ順・速い順・負荷の少ない順・距離）を選ぶ小窓が開く。並べ方は`useRouteResults.ts: sort`が持ち、
-値の小さい順に並べる（`routeTabLabel.ts: candidateMeasure`）。生成し直すとおすすめ順へ戻る。距離は、生成した候補が
+値の小さい順に並べる（`routeTabLabel.ts: sortedCandidates`。ルート編集の候補も同じ並べ方）。生成し直すとおすすめ順へ戻る。距離は、生成した候補が
 全部周回なら頼んだ距離に近い順、ほかは短い順（`routeTabLabel.ts: distanceGoalOf`）——周回で欲しいのは頼んだ長さに合う候補だから。
 同じ行の右に、印の凡例（`RouteOutcome/CandidateCardFigures.tsx: CandidateMarkLegend`）を小さく、2つずつ2段で置く——スマホの幅でも、ボタン（周回のおすすめ順では単位を添えて長くなる）と同じ行に収めるため（それでも収まらない狭い幅では、凡例を次の段へ回す）。
 **印**は、おすすめの1番・最速（backendの`is_fastest`）・負荷が最も少ない・距離で選んだ候補を、カードの上の縁の名前の右に載せる同じ大きさの丸で示し

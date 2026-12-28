@@ -9,6 +9,7 @@ import { PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { BackButton, Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
+import { SIDEWAYS_ROW } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { phrased } from "@/components/ui/GuideText/GuideText";
 import { NewRouteIcon, RouteEditIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
@@ -20,7 +21,7 @@ import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWor
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences } from "@/features/route/routeEditDiff";
-import { candidateMeasure } from "@/features/route/routeTabLabel";
+import { sortedCandidates } from "@/features/route/routeTabLabel";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { cn } from "@/lib/cn";
@@ -143,24 +144,18 @@ function Figures({ shown: route, from, options, changed }: PanelProps) {
 /** 候補のカード。「現在」は変わる区間だけの値、候補はルート全体どうしの差を書く（変更したあとに上へ出す差と同じ数字になる）。 */
 function OptionCards({ options, sort, ...props }: PanelProps & { options: readonly EditOption[] }) {
   const t = useTranslations("route.edit");
-  const [now, ...found] = options;
-  const ordered =
-    sort === "recommended"
-      ? found
-      : [...found].sort(
-          (a, b) => candidateMeasure(sort, a.shape.current, null) - candidateMeasure(sort, b.shape.current, null),
-        );
+  const [now, ...found] = options.map(({ name, section, shape }, i) => ({
+    route: shape.current,
+    name,
+    compared: i > 0,
+    change: { section, from: i === 0 ? null : options[0].shape.current },
+  }));
   return (
     <CandidateCards
       label={t("optionList")}
       usage={t("optionUsage")}
-      entries={[now, ...ordered].map(({ name, now: kept, section, shape }) => ({
-        route: shape.current,
-        name,
-        compared: !kept,
-        change: { section, from: kept ? null : now.shape.current },
-      }))}
-      compared={found.map(({ shape }) => shape.current)}
+      entries={[now, ...sortedCandidates(found, sort, null)]}
+      compared={found.map(({ route }) => route)}
       selectedId={props.shown.id}
       onPress={(route) => props.onChoose(route.id)}
       sort={sort}
@@ -194,7 +189,7 @@ function Head(props: PanelProps) {
             variant="primary"
             size="lg"
             onClick={props.onTake}
-            disabled={chosen === null || chosen.now}
+            disabled={chosen === null || chosen === options[0]}
             usage={t("takeUsage")}
           >
             <RouteEditIcon />
@@ -228,10 +223,7 @@ function Spots({ spots, focus, onFocus }: PanelProps) {
   const wordsOf = useHardSpotWords();
   if (spots.length === 0) return <p className={cn(HINT, "m-0")}>{t("spotNone")}</p>;
   return (
-    <ol
-      aria-label={t("spotList")}
-      className="m-0 flex list-none gap-1.5 overflow-x-auto py-0.5 pr-6 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]"
-    >
+    <ol aria-label={t("spotList")} className={cn(SIDEWAYS_ROW, "py-0.5")}>
       {spots.map((spot, index) => {
         const { name, amount } = wordsOf(spot);
         return (

@@ -32,6 +32,17 @@ export function candidateMeasure(
   }
 }
 
+/** `entries`を`sort`の順に並べる。おすすめの順と値の同じ候補は、渡した順のまま。 */
+export function sortedCandidates<T extends { readonly route: Omit<MeasuredRoute, "id"> }>(
+  entries: readonly T[],
+  sort: CandidateSort,
+  distanceGoalKm: number | null,
+): readonly T[] {
+  if (sort === "recommended") return entries;
+  const valueOf = ({ route }: T) => candidateMeasure(sort, route, distanceGoalKm);
+  return [...entries].sort((a, b) => valueOf(a) - valueOf(b));
+}
+
 /** 距離で並べるときの基準: 生成した候補が周回なら頼んだ距離（近い順）、それ以外は null（短い順）。 */
 export function distanceGoalOf(generated: readonly Pick<RouteCandidate, "kind">[], requestedKm: number | null) {
   return generated.length > 0 && generated.every((route) => route.kind === "loop") ? requestedKm : null;
@@ -67,10 +78,6 @@ export function routeListEntries<T extends MeasuredRoute>(
     group: "generated" as const,
     name: candidateName(index),
   }));
-  if (sort !== "recommended") {
-    const valueOf = (route: T) => candidateMeasure(sort, route, distanceGoalKm);
-    numbered.sort((a, b) => valueOf(a.route) - valueOf(b.route));
-  }
   // ルートごとの、たどった元の候補の名前。編集は元より後ろに並ぶので、前から順に引ける。
   const roots = new Map(generated.map((route, index) => [route.id, candidateName(index)]));
   const counts = new Map<string, number>();
@@ -81,5 +88,5 @@ export function routeListEntries<T extends MeasuredRoute>(
     counts.set(origin, count);
     return { route, group: "edited" as const, name: `${origin}-${count}` };
   });
-  return [...numbered, ...edited];
+  return [...sortedCandidates(numbered, sort, distanceGoalKm), ...edited];
 }

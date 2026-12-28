@@ -161,7 +161,6 @@ describe("道指定", () => {
     });
     const options = edit.panel().options!;
     expect(options.map(({ shape }) => pathOf(shape.current))).toEqual(["ABCDEFGA", "ABCPQDEFGA", "ABCRSDEFGA"]);
-    expect(options.map(({ now }) => now)).toEqual([true, false, false]);
     expect(options.map(({ range }) => [range.loKm, range.hiKm])).toEqual([
       [2, 3],
       [2, 5],

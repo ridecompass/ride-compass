@@ -3,9 +3,12 @@
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 
-import ProfileChart, { useSvgId } from "@/features/route/ProfileChart/ProfileChart";
+import ProfileChart, { ProfileBand, useSvgId } from "@/features/route/ProfileChart/ProfileChart";
 import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
 import {
+  areaUnder,
+  ELEVATION_HEIGHT,
+  heightScale,
   PROFILE_VIEW_HEIGHT,
   PROFILE_VIEW_WIDTH,
   profileTextClass,
@@ -26,8 +29,6 @@ import { burdenChips, climbSlopes, lensLevel, levelShade } from "./burdenProfile
 import { distanceTicks } from "./distanceTicks";
 import { ELEVATION_LAYER, layerLine, layerValueAtKm } from "./profileLayers";
 
-/** 標高の図の高さ。結果の詳細と走行中の地図の下のどちらでも、地図と候補を広く残すよう低くする。 */
-const ELEVATION_HEIGHT = "4.5rem";
 const BAND_HEIGHT = "0.6rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
 const LINE_TOP = 12;
@@ -106,10 +107,7 @@ export default function RouteProfile({
   const clipId = useSvgId();
 
   const range = elevation.range;
-  const yOf = (value: number) =>
-    range === null || range.max <= range.min
-      ? (LINE_TOP + LINE_BOTTOM) / 2
-      : LINE_BOTTOM - ((value - range.min) / (range.max - range.min)) * (LINE_BOTTOM - LINE_TOP);
+  const yOf = heightScale(range, LINE_TOP, LINE_BOTTOM);
   const unit = ELEVATION_LAYER.draw.unit;
   const valueTicks =
     range === null
@@ -123,8 +121,8 @@ export default function RouteProfile({
   /** 標高の線と面と、面のうち坂の範囲を登坂の色で塗ったもの（`xOf`の横座標で描く。`key`は切り抜きの名前を図ごとに分ける）。 */
   const elevationShape = (xOf: (km: number) => number, key: string) =>
     elevation.runs.map((run, index) => {
-      const points = run.map((point) => `${xOf(point.km)},${yOf(point.value)}`).join(" ");
-      const area = `${xOf(run[0].km)},${PROFILE_VIEW_HEIGHT} ${points} ${xOf(run[run.length - 1].km)},${PROFILE_VIEW_HEIGHT}`;
+      const points = run.map((point) => `${xOf(point.km)},${yOf(point.value)}`);
+      const area = areaUnder(points, PROFILE_VIEW_HEIGHT);
       const clip = `${clipId}-${key}-${index}`;
       return (
         <g key={index}>
@@ -135,22 +133,14 @@ export default function RouteProfile({
                 <polygon points={area} />
               </clipPath>
               <g clipPath={`url(#${clip})`} data-climb-slopes>
-                {slopes.map((slope) => (
-                  <rect
-                    key={slope.startKm}
-                    x={xOf(slope.startKm)}
-                    y={0}
-                    width={xOf(slope.endKm) - xOf(slope.startKm)}
-                    height={PROFILE_VIEW_HEIGHT}
-                    fill={climbColor}
-                    opacity={0.75}
-                  />
+                {slopes.map(({ startKm, endKm }) => (
+                  <ProfileBand key={startKm} from={xOf(startKm)} to={xOf(endKm)} fill={climbColor} opacity={0.75} />
                 ))}
               </g>
             </>
           )}
           <polyline
-            points={points}
+            points={points.join(" ")}
             fill="none"
             className="stroke-current text-foreground"
             strokeWidth={1.75}
@@ -269,12 +259,10 @@ export default function RouteProfile({
                 );
                 return (
                   shade !== null && (
-                    <rect
+                    <ProfileBand
                       key={column.startKm}
-                      x={scale.xOf(column.startKm)}
-                      y={0}
-                      width={scale.xOf(column.endKm) - scale.xOf(column.startKm)}
-                      height={PROFILE_VIEW_HEIGHT}
+                      from={scale.xOf(column.startKm)}
+                      to={scale.xOf(column.endKm)}
                       fill={color}
                       opacity={shade}
                     />

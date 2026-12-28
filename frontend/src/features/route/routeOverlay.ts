@@ -1,6 +1,6 @@
 // 2本のルートを1枚のグラフに重ねるための横軸。同じ道を通る所は同じ位置に置き、道の違う所は長い方の幅を取る
 // （短い方の右に残る空きが、そこで変わる距離になる）。
-import { routeStretches } from "@/lib/routeDistance";
+import { stretchesBetween } from "@/lib/routeDistance";
 import type { RoadSpan, RouteCandidate, RouteSegmentDetail } from "@/types/route";
 
 /** ルートの上の範囲。 */
@@ -70,15 +70,12 @@ function overlayPieces(
   side: Side,
   route: RouteCandidate,
 ): { segment: RouteSegmentDetail; x: number; end: number }[] {
-  const stretches = routeStretches(route.segments);
   return spans.flatMap(({ x, [side]: [from, to] }) => {
-    const pieces = stretches.flatMap(({ segment, startKm, endKm }) => {
-      const a = Math.max(startKm, Math.min(from, to));
-      const b = Math.min(endKm, Math.max(from, to));
-      const [at, end] = [x + Math.abs(a - from), x + Math.abs(b - from)];
-      return b <= a ? [] : [{ segment, x: Math.min(at, end), end: Math.max(at, end) }];
-    });
-    return from > to ? pieces.reverse() : pieces;
+    const xOf = (km: number) => x + Math.abs(km - from);
+    const pieces = stretchesBetween(route.segments, Math.min(from, to), Math.max(from, to));
+    return from > to
+      ? pieces.reverse().map(({ segment, startKm, endKm }) => ({ segment, x: xOf(endKm), end: xOf(startKm) }))
+      : pieces.map(({ segment, startKm, endKm }) => ({ segment, x: xOf(startKm), end: xOf(endKm) }));
   });
 }
 
