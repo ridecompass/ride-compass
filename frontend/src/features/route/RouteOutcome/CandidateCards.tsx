@@ -12,15 +12,12 @@ import {
   candidateMarks,
 } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { CandidateSortMenu } from "@/features/route/RouteOutcome/CandidateSortControl";
-import type { RouteFigures } from "@/features/route/routeFigures";
-import type { CandidateSort } from "@/features/route/routeTabLabel";
+import type { RouteFigures } from "@/features/route/routeEditDiff";
+import type { CandidateSort, RouteListEntry } from "@/features/route/routeTabLabel";
 import type { RouteCandidate } from "@/types/route";
 
-/** カード1枚。`compared`は、並べ替えと印の対象か（比べる相手のいる候補）。対象が変わる所に区切りの線を引く。 */
-interface CandidateCardEntry {
-  readonly route: RouteCandidate;
-  readonly name: string;
-  readonly compared: boolean;
+/** カード1枚。`compared`が変わる所に区切りの線を引く。 */
+interface CandidateCardEntry extends RouteListEntry<RouteCandidate> {
   /** 今のルートを変える候補か、今のルート。`section`は変わる区間だけの値で、帯の色を決める。`from`は差を書く元の今のルート
    * （今のルート自身のカードはnullで、`section`の値を書く）。 */
   readonly change?: { readonly section: RouteFigures; readonly from: RouteFigures | null };

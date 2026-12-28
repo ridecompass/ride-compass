@@ -14,6 +14,7 @@ import {
   runGeneration,
   waitForMapLoaded,
 } from "./fixtures";
+import type { RoadSpan } from "@/types/route";
 import type { Opener, Spot } from "./pageHelpers";
 
 // 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・ルート編集で候補が並ぶ間）と、
@@ -150,12 +151,19 @@ function editRouteFixture(names: readonly string[]) {
 /** 周回を1本生成し、その候補のルート編集で「逆回り」を押して、候補が並んで落ち着くまで待つ。 */
 export async function editRoute(page: Page, width: WidthName): Promise<void> {
   const turned = ["S", "N3", "N2", "N1", "S"];
-  const answers = [editRouteFixture([...turned].reverse()), editRouteFixture(turned)];
+  const [now, made] = [editRouteFixture([...turned].reverse()), editRouteFixture(turned)];
+  const spans: RoadSpan[] = [{ same: true, before: [now.distance_km, 0], after: [0, made.distance_km] }];
+  const [before, after] = [now, made].map(({ distance_km, estimated_duration_seconds, penalty }) => ({
+    distance_km,
+    estimated_duration_seconds,
+    burden_seconds: penalty.burden_seconds,
+  }));
+  const answers = [now, { ...made, edit: { changes: [], spans, before, after } }];
   await page.route(`${API_BASE}/api/routes/generate/*`, (route) =>
     route.fulfill({ json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [answers.shift()!] }) }),
   );
   await generate(page, width);
-  await page.getByRole("button", { name: translate("route.candidate.editLabel") }).click();
+  await page.getByRole("button", { name: translate("route.edit.heading") }).click();
   await page.getByRole("button", { name: translate("route.edit.reverse") }).click();
   await expect(page.getByRole("list", { name: translate("route.edit.optionList") })).toBeVisible();
   await settle(page);

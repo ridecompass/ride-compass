@@ -7,17 +7,15 @@ import { cn } from "@/lib/cn";
 // 1つを選ぶカードの横の並び（候補の一覧）。一覧の項目ごとに「選ぶ」ボタン（`aria-pressed`）を置き、群の区切りの線と、カードの上の縁の名前と印・
 // 下の帯を項目と並べて持つ。選んだものへの操作は、並びの外に置く。
 
-/** カードの並び。幅に収まらない分は横へ送り、右端を薄くして続きがあることを示す。右の余白は薄めた幅と同じで、送り切ると最後の
- * カードが薄まらずに見える。上の余白は、カードの上の縁からはみ出す名前と印の分（横へ送る並びは縦にはみ出した所も切る）。 */
+/** 横1列の並び。幅に収まらない分は横へ送り、右端を薄くして続きがあることを示す。右の余白は薄めた幅と同じで、送り切ると最後の
+ * 1つが薄まらずに見える。 */
+export const SIDEWAYS_ROW =
+  "m-0 flex list-none gap-1.5 overflow-x-auto pr-6 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]";
+
+/** カードの並び。上の余白は、カードの上の縁からはみ出す名前と印の分（横へ送る並びは縦にはみ出した所も切る）。 */
 export const ChoiceCards = forwardRef<HTMLUListElement, Omit<ComponentPropsWithoutRef<"ul">, "className">>(
   function ChoiceCards(props, ref) {
-    return (
-      <ul
-        ref={ref}
-        className="m-0 flex list-none gap-1.5 overflow-x-auto pt-2.5 pr-6 pb-0 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]"
-        {...props}
-      />
-    );
+    return <ul ref={ref} className={cn(SIDEWAYS_ROW, "pt-2.5 pb-0")} {...props} />;
   },
 );
 

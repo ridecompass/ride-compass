@@ -1219,6 +1219,21 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HardSpot */
+        HardSpot: {
+            /** Axis Id */
+            axis_id: string;
+            /** Start Km */
+            start_km: number;
+            /** End Km */
+            end_km: number;
+            /** Elevation Gain M */
+            elevation_gain_m: number;
+            /** Steepest Percent */
+            steepest_percent: number;
+            /** Stop Count */
+            stop_count: number;
+        };
         /** ImportRunEntry */
         ImportRunEntry: {
             /** Label */
@@ -1355,6 +1370,15 @@ export interface components {
             formula: components["schemas"]["WayValueFormula"];
             /** Material Conditions */
             material_conditions: ("at" | "bearing_deg" | "speed_kmh")[];
+        };
+        /** MarkedChange */
+        MarkedChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "draw" | "reverse";
+            band: components["schemas"]["RideBandMark"];
         };
         /** MaterialCoverageCounted */
         MaterialCoverageCounted: {
@@ -1600,6 +1624,16 @@ export interface components {
          * @enum {string}
          */
         RegulationPlace: "edge" | "edge_end" | "turn";
+        /** RestoreChange */
+        RestoreChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "restore";
+            /** Index */
+            index: number;
+        };
         /** RideBandMark */
         RideBandMark: {
             /**
@@ -1883,6 +1917,21 @@ export interface components {
             /** Classes */
             classes: components["schemas"]["RoadClassView"][];
         };
+        /** RoadSpan */
+        RoadSpan: {
+            /** Same */
+            same: boolean;
+            /** Before */
+            before: [
+                number,
+                number
+            ];
+            /** After */
+            after: [
+                number,
+                number
+            ];
+        };
         /** RoadsAtRequest */
         RoadsAtRequest: {
             /** Longitude */
@@ -1929,6 +1978,8 @@ export interface components {
             elevation_gain_m: number | null;
             /** Segments */
             segments: components["schemas"]["RouteSegmentDetail"][];
+            /** Hard Spots */
+            hard_spots: components["schemas"]["HardSpot"][];
             /** Estimated Duration Seconds */
             estimated_duration_seconds: number;
             /** Wind Previous Run From */
@@ -1942,8 +1993,6 @@ export interface components {
             missing_travel_data_share: number;
             /** Edge Ids */
             edge_ids: string[];
-            /** Edge Point Offsets */
-            edge_point_offsets: number[];
             /** Node Ids */
             node_ids: string[];
             /** Turns */
@@ -1958,12 +2007,31 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "loop" | "destination" | "spliced";
+            kind: "loop" | "destination" | "edited";
             /** Is Fastest */
             is_fastest: boolean;
             order: components["schemas"]["CandidateOrder"];
             /** Network Revision */
             network_revision: number | null;
+            edit: components["schemas"]["RouteEditResult"] | null;
+        };
+        /** RouteEdit */
+        RouteEdit: {
+            /** Edge Ids */
+            edge_ids: string[];
+            /** Base Edge Ids */
+            base_edge_ids: string[];
+            /** Change */
+            change: components["schemas"]["MarkedChange"] | components["schemas"]["RestoreChange"];
+        };
+        /** RouteEditResult */
+        RouteEditResult: {
+            /** Changes */
+            changes: components["schemas"]["RoadSpan"][];
+            /** Spans */
+            spans: components["schemas"]["RoadSpan"][];
+            before: components["schemas"]["SectionFigures"];
+            after: components["schemas"]["SectionFigures"];
         };
         /** RouteGenerateJobCreatedResponse */
         RouteGenerateJobCreatedResponse: {
@@ -2019,8 +2087,7 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
-            /** Spliced Edge Ids */
-            spliced_edge_ids?: string[] | null;
+            edit?: components["schemas"]["RouteEdit"] | null;
             /** Map Marks */
             map_marks?: components["schemas"]["RideBandMark"][] | null;
         };
@@ -2182,6 +2249,15 @@ export interface components {
             };
             /** Regulations */
             regulations: components["schemas"]["RegulationNote"][];
+        };
+        /** SectionFigures */
+        SectionFigures: {
+            /** Distance Km */
+            distance_km: number;
+            /** Estimated Duration Seconds */
+            estimated_duration_seconds: number;
+            /** Burden Seconds */
+            burden_seconds: number;
         };
         /** StopCount */
         StopCount: {

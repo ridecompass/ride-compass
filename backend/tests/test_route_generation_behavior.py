@@ -10,7 +10,7 @@
   ときに候補が空になることまでを見る
 - 材料の値の求め方 → `test_material_values.py`
 - 候補の区間の表示（到達予想・曲がる所・道のり・標高・区分）と費用の内訳 → `test_route_generation_segments.py`
-- つないだ経路を評価する入口 → `test_route_splice_behavior.py`
+- ルート編集の入口 → `test_route_editing_behavior.py`
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """

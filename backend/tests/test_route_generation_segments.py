@@ -248,6 +248,22 @@ async def test_each_segment_carries_the_height_climbed_in_the_direction_ridden_a
     assert candidate.elevation_gain_m == climbed
 
 
+async def test_the_heavy_part_of_a_route_is_its_hard_spot_named_by_the_axis_that_weighs_most(engine_over):
+    """画面のルート編集は、難所をこの答えのまま並べる。道100は急に登り、道101は平ら。"""
+    generator = await engine_over(grid_network(elevation_of={100: (10.0, 50.0), 101: (50.0, 50.0)}))
+
+    straight = next(candidate for candidate in (await generator.generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
+        if not candidate.turns)
+
+    climb_km = straight.segments[0].distance_km
+    climb_axis = next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity")
+    (spot,) = straight.hard_spots
+    assert (spot.axis_id, spot.elevation_gain_m) == (climb_axis, 40.0)
+    assert (spot.start_km, spot.end_km) == pytest.approx((0.0, climb_km), abs=0.01)
+    assert spot.steepest_percent > 0
+
+
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
 DEAD_END_WAY, DEAD_END_NODE = 400, 95
 

@@ -90,11 +90,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
         <CandidateCards
           label={t("outcome.list")}
           usage={tabUsage}
-          entries={entries.map(({ route, group, name }) => ({
-            route,
-            name,
-            compared: group === "generated",
-          }))}
+          entries={entries}
           compared={results.generated}
           selectedId={selectedRoute?.id ?? null}
           // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。

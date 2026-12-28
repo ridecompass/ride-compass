@@ -273,7 +273,7 @@ describe("スマホの板", () => {
 
     expectOrder(
       changeConditions(),
-      board.getByRole("button", { name: translate("route.candidate.editLabel") }),
+      board.getByRole("button", { name: translate("route.edit.heading") }),
       board.getByRole("button", { name: translate("route.candidate.ride") }),
       board.getByRole("button", { name: translate("common.moreMenu") }),
       board.getByRole("list", { name: translate("route.outcome.list") }),

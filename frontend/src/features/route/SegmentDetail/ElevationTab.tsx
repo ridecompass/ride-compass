@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { textVariants } from "@/components/ui/Text/Text";
+import { areaUnder } from "@/features/route/ProfileChart/profileScale";
 import { lensLevel, levelShade } from "@/features/route/RouteProfile/burdenProfile";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
@@ -55,12 +56,6 @@ function elevationShape(segment: SectionFacts): { points: string[]; slopes: read
   return { points, slopes };
 }
 
-/** 線の点`points`の下から絵の下端までの面の点。 */
-function areaUnder(points: readonly string[]): string {
-  const xOf = (point: string) => point.split(",")[0];
-  return `${xOf(points[0])},${SPARK_HEIGHT} ${points.join(" ")} ${xOf(points[points.length - 1])},${SPARK_HEIGHT}`;
-}
-
 export function ElevationTab({ segment, signed }: { segment: SectionFacts; signed: boolean }) {
   const t = useTranslations("route.segment");
   const mean = segment.average_gradient_percent;
@@ -71,13 +66,13 @@ export function ElevationTab({ segment, signed }: { segment: SectionFacts; signe
     <div className="flex flex-col gap-1">
       {shape !== null && (
         <svg aria-hidden="true" width={SPARK_WIDTH} height={SPARK_HEIGHT} className="text-muted-strong">
-          <polygon points={areaUnder(shape.points)} className="fill-surface-hover" />
+          <polygon points={areaUnder(shape.points, SPARK_HEIGHT)} className="fill-surface-hover" />
           {shape.slopes.map(({ level, points }, index) => (
             // 短い坂も見えるよう、面の縁も同じ色で描く。
             <polygon
               key={index}
               data-slope-level={level}
-              points={areaUnder(points)}
+              points={areaUnder(points, SPARK_HEIGHT)}
               fill={slopeColor}
               stroke={slopeColor}
               strokeWidth={1}

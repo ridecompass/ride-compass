@@ -1,9 +1,9 @@
 /** ルートの近くの点。ルートを選んでいて周りを出さない間、点の層はルートの線から近い点だけを描き、点の小窓は施設の位置を
  * ルートの線に当てて出す。 */
 import {
+  pointAtKm,
   projectOnTrack,
   routeTrack,
-  trackBetween,
   type RouteSegmentShape,
   type TrackProjection,
 } from "@/lib/routeDistance";
@@ -28,7 +28,7 @@ export function routeSide(segments: readonly RouteSegmentShape[]): RouteSide | n
   if (track.length === 0) return null;
   return {
     path: [track[0].from, ...track.map((edge) => edge.to)],
-    middle: trackBetween(track, 0, track[track.length - 1].toKm / 2).at(-1) ?? track[0].from,
+    middle: pointAtKm(track, track[track.length - 1].toKm / 2),
     locate: (lngLat, fromKm) => {
       const projected = projectOnTrack(track, { longitude: lngLat[0], latitude: lngLat[1] });
       return {

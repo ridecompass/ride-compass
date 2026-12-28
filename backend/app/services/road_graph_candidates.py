@@ -54,6 +54,7 @@ from app.domain.turn_structure import (
     turn_penalties_along,
     turns_along,
 )
+from app.domain.hard_spots import hard_spots_of
 from app.domain.loop_routing import TracedLoop
 from app.services.road_graph_context import (
     RoadGraphContext,
@@ -208,7 +209,6 @@ def _build_candidate(
         geometry=geometry,
         point_distances_m=point_distances_m,
         edge_ids=[edge.edge_id for edge in edges_in_path],
-        edge_point_offsets=edge_point_offsets,
         node_ids=(
             [edges_in_path[0].from_node_id, *(edge.to_node_id for edge in edges_in_path)]
             if edges_in_path else []
@@ -216,6 +216,7 @@ def _build_candidate(
         turns=turns,
         waypoint_distances_km=[along_km[offset] for offset in ridden.waypoint_offsets],
         segments=bins,
+        hard_spots=hard_spots_of(bins, [along_km[0], *(along_km[chunk.stop] for chunk in ridden.bin_slices)]),
         cost_seconds=round(ridden.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
         penalty_seconds_per_km=penalty_seconds_per_km(

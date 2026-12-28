@@ -19,7 +19,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 GENERATED = BACKEND.parent / "frontend/src/types/generated"
 NOW = datetime(2026, 10, 10, 7, 0, tzinfo=check.JST)
 
-@pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.splice_request(now, ["way-1-seg0-fwd"])])
+@pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.edit_request(now, ["way-1-seg0-fwd"], [[139.7, 35.7, 3.0]] * 1001)])
 def test_requests_are_accepted_by_the_api(request_of):
     """要求の形がAPIの型に合わないと、本番の確かめが毎回422で落ち、壊れを見張れなくなる。"""
     RouteGenerateRequest.model_validate(request_of(NOW))
@@ -32,20 +32,6 @@ def _loop(*nodes: str) -> dict:
 
 
 @pytest.mark.parametrize(
-    ("routes", "expected"),
-    [
-        # 共に通る「x」で、北の候補の前半から東の候補の後半へ乗り換える。
-        ([_loop("n", "x", "w"), _loop("e", "x", "s")], ["o-n", "n-x", "x-s", "s-o"]),
-        # 共に通る地点で乗り換えても、前半か後半が同じ道なら、どちらかの候補そのものになる。
-        ([_loop("a", "n", "b"), _loop("a", "s", "b")], None),
-        ([_loop("n"), _loop("s")], None),
-    ],
-)
-def test_spliced_edge_ids(routes, expected):
-    assert check.spliced_edge_ids(routes) == expected
-
-
-@pytest.mark.parametrize(
     ("result", "fails"),
     [
         ({"routes": [_loop("n")], "no_candidates_reason": None}, False),
@@ -53,7 +39,7 @@ def test_spliced_edge_ids(routes, expected):
     ],
 )
 def test_problems(result, fails):
-    """評価が返らないのに通すと、本番の実データで生成・乗り換えが壊れても気付けない。"""
+    """評価が返らないのに通すと、本番の実データで生成・ルート編集が壊れても気付けない。"""
     assert bool(check.problems(result, "候補")) == fails
 
 

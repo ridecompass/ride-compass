@@ -238,8 +238,8 @@ class RoadGraphEngine:
 
     async def _build_search_structures(
         self, search: _SearchGraph
-    ) -> tuple[NodeSpatialIndex, np.ndarray, np.ndarray, SearchGraphStatics, TurnExpandedStructure]:
-        """最寄りNodeの索引・置いた点を寄せてよいNode・通れる区間（区間の番号順）・CSR・ターン構造を組む。
+    ) -> tuple[NodeSpatialIndex, np.ndarray, SearchGraphStatics, TurnExpandedStructure]:
+        """最寄りNodeの索引・置いた点を寄せてよいNode・CSR・ターン構造を組む。
 
         索引の候補は実際に経路探索可能な（Hard Constraint通過後も区間が1本以上残る）Nodeに
         絞る。絞らないと、幹線道路（highway=trunk等）にしか接続していない地理的最近傍Node
@@ -255,8 +255,7 @@ class RoadGraphEngine:
         )
         node_index = await run_step(build_node_spatial_index, search.node_lat, search.node_lon, routable)
         statics = await run_step(build_search_graph_statics, search.lazy_graph, search.composer.distance_m)
-        passable = ~search.excluded[search.lazy_graph.edge_rows]
-        accessible = await run_step(largest_strongly_connected_nodes, statics.csr, passable)
+        accessible = await run_step(largest_strongly_connected_nodes, statics.csr, ~search.excluded[search.lazy_graph.edge_rows])
         index_ms = elapsed_ms(started)
         turn_started = start_timer()
         turn_structure = await run_step(self._build_turn_structure, search, statics)
@@ -265,7 +264,7 @@ class RoadGraphEngine:
             road.edge_count, turn_structure.state_count, len(turn_structure.target_state),
             index_ms, elapsed_ms(turn_started),
         )
-        return node_index, accessible, passable, statics, turn_structure
+        return node_index, accessible, statics, turn_structure
 
     def _build_turn_structure(self, search: _SearchGraph, statics: SearchGraphStatics) -> TurnExpandedStructure:
         """状態＝有向区間の遷移構造。区間と頂点の階級・端のそばの向き・信号の交差点は道路網の配列の欄を読む。"""
@@ -306,7 +305,7 @@ class RoadGraphEngine:
         search = await self._build_search_graph(bbox, disc, origin, now, points[0] if points else None, radius_km)
         if search is None:
             return None
-        node_index, accessible, passable, statics, turn_structure = await self._build_search_structures(search)
+        node_index, accessible, statics, turn_structure = await self._build_search_structures(search)
         snapped = snap_to_accessible_node(node_index, accessible, origin, self._settings.tuning.value(SNAP_CORRECTION_ID))
         if snapped is None:
             raise RoutingError("no accessible node near origin")
@@ -322,7 +321,6 @@ class RoadGraphEngine:
             origin_node=origin_node,
             node_index=node_index,
             accessible=accessible,
-            passable=passable,
             lazy_graph=search.lazy_graph,
             composer=search.composer,
             legs=[],
@@ -348,14 +346,14 @@ class RoadGraphEngine:
         return shortest_edges(context, leg_index, from_node, to_node, previous)
 
     def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
-        """道の選びの終点（`road_graph_context.py: resolve_end`）。前段とつないだ経路の確かめへ渡す。"""
+        """道の選びの終点（`road_graph_context.py: resolve_end`）。前段とルート編集の確かめへ渡す。"""
         return resolve_end(context, destination)
 
     async def trace_fixed_points(
-        self, context: RoadGraphContext, waypoints: list[Coordinates], end: ResolvedEnd | None,
+        self, context: RoadGraphContext, waypoints: list[Coordinates], end: ResolvedEnd | None, *, ridden: Sequence[int] = (),
     ) -> FixedLegs:
         """前段: 出発地から、置いた経由地を置いた順に区間ごとのA*で結び、終点（`resolve_end`の結果）を道の選びへ渡す。
-        経由地が無ければ出発地で止まる（区間は無い）。
+        経由地が無ければ出発地で止まる（区間は無い）。`ridden`は出発地からもう決まっている道（区間の番号列）で、あればその先から結ぶ。
 
         起点は`prepare`がスナップ済みのNodeをそのまま使い、経由地はここで起点と同じく出て戻れるNodeへスナップする。
         経由地か終点を寄せられなければ`RoutingError`。
@@ -363,7 +361,7 @@ class RoadGraphEngine:
         if end is None:
             raise RoutingError("could not snap destination to road graph")
         end_node, end_point = end.node, end.point
-        if not waypoints:
+        if not waypoints and not ridden:
             return FixedLegs(segments=[], nodes=[context.origin_node], length_m=0.0, end_node=end_node, end_point=end_point)
         node_sequence = [context.origin_node]
         for point in waypoints:
@@ -376,7 +374,12 @@ class RoadGraphEngine:
         context.legs = []
         segments: list[list[int]] = []
         cumulative_m = 0.0
-        for leg_index, (from_node, to_node) in enumerate(zip(node_sequence, node_sequence[1:])):
+        if ridden:
+            node_sequence.insert(1, int(context.lazy_graph.edge_to[ridden[-1]]))
+            context.legs.append(leg_between(context, 0, context.origin_node, node_sequence[1], 0.0))
+            segments.append([*ridden])
+            cumulative_m = float(context.statics.edge_length_m[segments[0]].sum())
+        for leg_index, (from_node, to_node) in enumerate(pairwise(node_sequence[len(segments):]), len(segments)):
             segment = await run_step(
                 self._trace_leg, context, leg_index, from_node, to_node, cumulative_m, last_step(segments))
             if segment is None:
@@ -394,34 +397,31 @@ class RoadGraphEngine:
         """前段の先の道を選んだ経路（`route_selection.py: select_routes`）。`band`は全長の帯（長さの指定が無ければNone）。"""
         return await run_step(select_routes, context, fixed, band, max_routes)
 
-    def build_traced_from_edge_ids(
-        self, context: RoadGraphContext, edge_ids: tuple[str, *tuple[str, ...]], waypoints: list[Coordinates],
-        end: ResolvedEnd | None,
-    ) -> TracedLoop:
-        """クライアントが組み立てたEdge id列を、評価できる経路として検証して`TracedLoop`にする。
-
-        ルート編集で使う。フロントは候補の`edge_ids`の一部を別の道の区間に差し替えて送り返すため、**このグラフに実在し・探索から除く区間を通らず・順につながり・
-        起点から始まり・終点（目的地、無ければ出発地）へ着く**ことをここで確かめる（送られた列をそのまま信じると、
-        評価は成功するのに経路として成立しないルートが候補一覧へ並ぶ。周回からつないだ経路が出発地へ戻ることもここで決まる）。
-
-        置いた経由地は生成と同じNodeへ寄せ、組んだ経路の中で置いた順に通る所を探す（`domain/loop_routing.py: waypoint_offsets_along`）。
-
-        終点（`resolve_end`の結果）は生成と同じ所で決めるため、比べる相手は元の候補が実際に終わったNodeになる。
-
-        時刻で変わる交通規制は、区間を通るレグの時間帯で照らす。レグは生成と同じ形で、この経路自身の距離から作る
-        （`_spliced_legs`）。
-        """
+    def path_of(self, context: RoadGraphContext, edge_ids: Sequence[str]) -> list[int]:
+        """送られたルートの道のidの列を、区間の番号の列にする。今の道路網に無い区間があれば`RoutingError`。"""
         resolved = [lazy_index_of(context, edge_id) for edge_id in edge_ids]
         unknown = [edge_id for edge_id, index in zip(edge_ids, resolved, strict=True) if index is None]
         if unknown:
             # 区間の鍵はOSMの道のidを含むため、常時のログへ載る例外の文には件数だけを書く（logging.md 基本原則4）。
             logger.debug("経路に未知のEdgeが含まれています first=%s", unknown[0])
             raise RoutingError(f"経路に未知のEdgeが含まれています count={len(unknown)}")
-        path = [index for index in resolved if index is not None]
-        # 除く区間は秒も費用も無限で、評価できる値が無い（生成したときから区分やハードフィルタが変わると送られうる）。
-        impassable = int(np.count_nonzero(~context.passable[path]))
-        if impassable:
-            raise RoutingError(f"経路が探索から除く区間を通ります count={impassable}")
+        return [index for index in resolved if index is not None]
+
+    def traced_along(
+        self, context: RoadGraphContext, path: list[int], waypoints: list[Coordinates], end: ResolvedEnd | None,
+    ) -> TracedLoop:
+        """区間の番号の列`path`を、評価できる経路として確かめて`TracedLoop`にする。
+
+        もとの列は画面から送られるので、**順につながり・起点から始まり・終点（目的地、無ければ出発地）へ着く**ことを
+        ここで確かめる（送られた列をそのまま信じると、評価は成功するのに経路として成立しないルートが候補一覧へ並ぶ）。
+
+        置いた経由地は生成と同じNodeへ寄せ、組んだ経路の中で置いた順に通る所を探す（`domain/loop_routing.py: waypoint_offsets_along`）。
+
+        終点（`resolve_end`の結果）は生成と同じ所で決めるため、比べる相手は元の候補が実際に終わったNodeになる。
+
+        時刻で変わる交通規制は、区間を通るレグの時間帯で照らす。レグは生成と同じ形で、この経路自身の距離から作る
+        （`_legs_along`）。
+        """
         lazy_graph = context.lazy_graph
         tails = [int(lazy_graph.edge_from[index]) for index in path]
         heads = [int(lazy_graph.edge_to[index]) for index in path]
@@ -442,8 +442,9 @@ class RoadGraphEngine:
         nodes = [tails[0], *heads]
         snapped = [snap_point(context, point) for point in waypoints]
         waypoint_offsets = waypoint_offsets_along(nodes, [None if snap is None else snap[0] for snap in snapped])
-        leg_of_edge = _spliced_legs(context, nodes, lengths, waypoint_offsets, end)
-        # 時刻で変わる交通規制は、区間を通るレグの時間帯で除くことがある（上の確かめは時刻で変わらない除外だけを見る）。
+        leg_of_edge = _legs_along(context, nodes, lengths, waypoint_offsets, end)
+        # 除く区間は秒も費用も無限で、評価できる値が無い（生成したときから区分やハードフィルタが変わると送られうる）。時刻で変わる
+        # 交通規制があるので、区間を通るレグの時間帯で見る（出発のときに閉まっていても、通るころに開いていれば走れる）。
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[index]) for index, leg in zip(path, leg_of_edge, strict=True))
         if blocked:
             raise RoutingError(f"経路が、通る時間帯に探索から除く区間を通ります count={blocked}")
@@ -472,10 +473,10 @@ class RoadGraphEngine:
         return await evaluate_routes(context, traced, start_time)
 
 
-def _spliced_legs(
+def _legs_along(
     context: RoadGraphContext, nodes: list[int], lengths: list[float], waypoint_offsets: list[int], end: ResolvedEnd,
 ) -> list[int]:
-    """つないだ経路（通るノードの列`nodes`・区間の長さ`lengths`）の区間ごとのレグの添字を、長さの指定のある生成と同じ形で振り、
+    """経路（通るノードの列`nodes`・区間の長さ`lengths`）の区間ごとのレグの添字を、長さの指定のある生成と同じ形で振り、
     その添字のレグを`context.legs`へ作る。置いた経由地を通る所（`waypoint_offsets`）までは置いた点どうしの区間ごとのレグ、最後の経由地から
     先は長さの半分で、離れるレグと終点へ着くレグに割る（経由地を通らなければ、経路の全体を割る）。"""
     at_m = np.concatenate([[0.0], np.cumsum(lengths)])

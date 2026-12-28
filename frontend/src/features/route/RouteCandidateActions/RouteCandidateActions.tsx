@@ -13,7 +13,7 @@ import type { RouteCandidate } from "@/types/route";
 interface EditRouteButtonProps {
   /** 操作の相手（「ルートの候補」で選んでいる候補）。 */
   route: RouteCandidate;
-  edit: Pick<RouteEditView, "canStart" | "start">;
+  edit: Pick<RouteEditView, "start">;
   /** 地図で押した区間の選択を外す。 */
   onClearSegment: () => void;
 }
@@ -31,22 +31,21 @@ export function RideRouteButton({ route, onRide }: { route: RouteCandidate; onRi
 
 /** 選んでいる候補を「ルート編集」で開く。候補を見て直したくなる所なので、「走行開始」の隣に出す。 */
 export function EditRouteButton({ route, edit, onClearSegment }: EditRouteButtonProps) {
-  const t = useTranslations("route.candidate");
-  if (!edit.canStart) return null;
+  const t = useTranslations("route");
   return (
     <Button
       size="lg"
       className="px-3"
-      aria-label={t("editLabel")}
+      aria-label={t("edit.heading")}
       onClick={() => {
         edit.start(route.id);
         // 区間の詳細の置き場は編集面に置き換わるため、選択を外す（地図に印だけが残らない）。
         onClearSegment();
       }}
-      usage={t("editUsage")}
+      usage={t("candidate.editUsage")}
     >
       <RouteEditIcon />
-      {t("edit")}
+      {t("candidate.edit")}
     </Button>
   );
 }

@@ -14,10 +14,10 @@ from app.domain.road_network import RoadNetwork
 from app.domain.route import Coordinates, RouteCandidate
 from app.domain.route_request import (
     DistanceTarget,
+    EditTarget,
     NoDistanceTarget,
     RequestedConditions,
     RouteTarget,
-    SplicedTarget,
 )
 from app.domain.route_search import LengthBand
 from app.infrastructure import road_network_store
@@ -100,7 +100,7 @@ async def generate_route_candidates(
     start_time: datetime,
     max_routes: int,
 ) -> _GeneratedRoutes:
-    """`open_setup`で組んだエンジンで、対象（距離あり・距離なし・差し替えた経路）の候補を作る。
+    """`open_setup`で組んだエンジンで、対象（距離あり・距離なし・今のルートの変更）の候補を作る。
 
     道路網はここで1度だけ読んで`open_setup`へ渡し、生成の間は区間をそれだけから切り出す（`GraphService`）。生成の途中で作り直しが
     入れ替わっても切り出す区間の世代は混ざらず、候補にはその世代を付ける。
@@ -112,13 +112,8 @@ async def generate_route_candidates(
     async with open_setup(network) as setup:
         generator = setup.generator
         match target:
-            case SplicedTarget():
-                generated = await generator.generate_spliced_route(
-                    origin=origin,
-                    points=target.points,
-                    edge_ids=target.edge_ids,
-                    start_time=start_time,
-                )
+            case EditTarget():
+                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time)
             case NoDistanceTarget() | DistanceTarget():
                 band = None if isinstance(target, NoDistanceTarget) else LengthBand.around(
                     target.distance_km, setup.settings.tuning)

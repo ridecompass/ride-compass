@@ -47,8 +47,6 @@ class RoadGraphContext:
     # 置いた点を寄せてよいNode（ノード番号順の真偽。`domain/connectivity.py: largest_strongly_connected_nodes`）。
     # 起点・経由地・目的地をどれもこの中へ寄せるので、置いた点どうしは互いに行き来できる。
     accessible: np.ndarray
-    # 探索で通れる区間（区間の番号順の真偽。探索から除く区間でないもの）。
-    passable: np.ndarray
     # 探索用グラフ（区間は番号、domain/search_graph.py: LazyRoadGraph参照）。
     lazy_graph: LazyRoadGraph
     # レグごとのコスト配列を合成する部品と、合成済みのレグ配列（前段の区間ごとのレグのあとに、道を選ぶ部分のレグ）。
@@ -173,7 +171,7 @@ def snap_point(context: RoadGraphContext, point: Coordinates) -> tuple[int, bool
 
 @dataclass(frozen=True)
 class ResolvedEnd:
-    """道の選びの終点（`resolve_end`）。生成とつないだ経路の評価のどちらも、終点をここで決める。"""
+    """道の選びの終点（`resolve_end`）。生成とルート編集のどちらも、終点をここで決める。"""
 
     # 終点のノード番号と、終点へ向かう帰りのレグの基準点。
     node: int

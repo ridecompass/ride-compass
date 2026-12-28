@@ -22,7 +22,7 @@ const FLOAT_CARD = "pointer-events-auto rounded-full border border-muted bg-surf
  * 走りたい所を描いている間の、地図の上の案内（上の中央）とボタン（下の中央。ペン・太さ・元に戻す・すべて削除・完了）。ペンを入れている
  * 間だけなぞって描け、切っている間は地図を動かし、描いた線を押して選べる。案内は描いた本数（`count`）と今できることを言う。描ける数
  * （`limit`）まで描いた間はペンを押せず、案内でそれを言う。すべて削除は、確かめの窓で削除を押したときだけ`onClear`を呼ぶ（描き直す
- * しかない）。`onUndo`・`onClear`が無い間は、その2つのボタンを出さない。太さのボタンは、押すたびにペンの太さの段を次へ回し、絵の線の太さで今の段（`penWidth`）を見せる。
+ * しかない）。`revise`が無い間は、戻す・消すボタンを出さない。太さのボタンは、押すたびにペンの太さの段を次へ回し、絵の線の太さで今の段（`penWidth`）を見せる。
  */
 function BandDrawingControls({
   pen,
@@ -31,8 +31,7 @@ function BandDrawingControls({
   onPenWidthNext,
   limit,
   count,
-  onUndo,
-  onClear,
+  revise,
   onFinish,
 }: {
   pen: boolean;
@@ -41,8 +40,7 @@ function BandDrawingControls({
   onPenWidthNext: () => void;
   limit: number;
   count: number;
-  onUndo: (() => void) | undefined;
-  onClear: (() => void) | undefined;
+  revise: Pick<BandRevising, "onUndo" | "onClear"> | null;
   onFinish: () => void;
 }) {
   const t = useTranslations("map.band");
@@ -97,32 +95,32 @@ function BandDrawingControls({
             />
           </svg>
         </Button>
-        {onUndo && (
-          <Button
-            variant="float"
-            size="icon"
-            className={`${ROUND} pointer-events-auto`}
-            usage={t("undoUsage")}
-            aria-label={t("undo")}
-            onClick={onUndo}
-            disabled={count === 0}
-          >
-            <Undo2 />
-          </Button>
-        )}
-        {onClear && (
-          <Button
-            variant="float"
-            size="md"
-            className="pointer-events-auto h-12 rounded-full"
-            usage={t("clearUsage")}
-            aria-haspopup="dialog"
-            aria-expanded={confirming}
-            onClick={() => setConfirming(true)}
-            disabled={count === 0}
-          >
-            {t("clear")}
-          </Button>
+        {revise && (
+          <>
+            <Button
+              variant="float"
+              size="icon"
+              className={`${ROUND} pointer-events-auto`}
+              usage={t("undoUsage")}
+              aria-label={t("undo")}
+              onClick={revise.onUndo}
+              disabled={count === 0}
+            >
+              <Undo2 />
+            </Button>
+            <Button
+              variant="float"
+              size="md"
+              className="pointer-events-auto h-12 rounded-full"
+              usage={t("clearUsage")}
+              aria-haspopup="dialog"
+              aria-expanded={confirming}
+              onClick={() => setConfirming(true)}
+              disabled={count === 0}
+            >
+              {t("clear")}
+            </Button>
+          </>
         )}
         <ConfirmDialog
           open={confirming}
@@ -131,7 +129,7 @@ function BandDrawingControls({
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
-            onClear?.();
+            revise?.onClear();
           }}
         >
           {t("clearWarning")}
@@ -270,8 +268,7 @@ export function useBandEditing(
         onPenWidthNext={penWidth.next}
         limit={routeGenerateConfig.max_map_marks}
         count={bands.length}
-        onUndo={revise ? release(revise.onUndo) : undefined}
-        onClear={revise ? release(revise.onClear) : undefined}
+        revise={revise && { onUndo: release(revise.onUndo), onClear: release(revise.onClear) }}
         onFinish={release(onFinish)}
       />
     </>

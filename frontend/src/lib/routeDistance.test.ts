@@ -2,7 +2,6 @@
 /**
  * `lib/routeDistance.ts`——ルートの上の距離と、地図の地点の行き来。
  * - `routeStretches`: 区間ごとの始まりと終わりの距離。線の点ごとの道のりがあればそれを読み、無い区間は区間の長さを積み上げる
- * - `routeEdgeKms`: Edgeの境界ごとの距離（線の点ごとの道のりを境界の位置で引く）
  * - `pointAlongSegment`: 区間の道なりの形の上で割合だけ進んだ地点。形が無ければ両端を結ぶ直線の上
  * - `splitSegmentAt`: 区間の形を割合の地点で前と後ろに分ける（分けた点は両方に入る）
  * - `routeTrack`・`projectOnTrack`: ルートの形を辺へ分け、地点に最も近い辺の上の点のルートの上の距離と隔たり
@@ -20,7 +19,6 @@ import {
   kmOfPickedPoint,
   pointAlongSegment,
   projectOnTrack,
-  routeEdgeKms,
   routePointsEvery,
   routeStretches,
   routeTrack,
@@ -88,12 +86,6 @@ describe("点ごとの道のり", () => {
     });
     const [column] = routeStretches([later]);
     expect(kmOfPickedPoint(column, { longitude: 1.5, latitude: 0 })).toBeCloseTo(5.5, 9);
-  });
-
-  it("Edgeの境界の距離は、候補の線の点ごとの道のりを境界の位置で引く", () => {
-    expect(routeEdgeKms({ point_distances_m: [0, 500, 1500, 2000], edge_point_offsets: [0, 2, 3] })).toEqual([
-      0, 1.5, 2,
-    ]);
   });
 });
 

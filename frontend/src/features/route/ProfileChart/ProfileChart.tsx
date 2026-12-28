@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useRef, type ComponentProps, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { DISTANCE_SHOWN, formatKm, roundToDigits } from "@/lib/numberFormat";
@@ -46,14 +46,21 @@ interface ProfileChartProps {
   endRole?: PinRole | null;
 }
 
-/** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引く。1本の指（マウス）で横に
- * なぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は`features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が
- * 決める）。 */
 /** 図の中で`url(#…)`から引く id。`useId`の綴りは記号を含みうるので、英数字だけにする。 */
 export function useSvgId(): string {
   return `profile${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 }
 
+type ProfileBandProps = ComponentProps<"rect"> & { from: number; to: number; min?: number };
+
+/** 図の縦いっぱいに塗る、横座標`from`から`to`まで。短くても`min`の幅は塗る。 */
+export function ProfileBand({ from, to, min = 0, ...props }: ProfileBandProps) {
+  return <rect x={from} y={0} width={Math.max(to - from, min)} height={PROFILE_VIEW_HEIGHT} {...props} />;
+}
+
+/** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引く。1本の指（マウス）で横に
+ * なぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は`features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が
+ * 決める）。 */
 export default function ProfileChart({
   scale,
   label,
@@ -150,21 +157,12 @@ export default function ProfileChart({
         {...naming}
         {...picking}
       >
-        {endsEarly && (
-          <rect
-            x={groundStartX}
-            y={0}
-            width={groundEndX - groundStartX}
-            height={PROFILE_VIEW_HEIGHT}
-            className="fill-current text-surface-2"
-          />
-        )}
+        {endsEarly && <ProfileBand from={groundStartX} to={groundEndX} className="fill-current text-surface-2" />}
         {selectedColumn !== undefined && (
-          <rect
-            x={xOf(selectedColumn.startKm)}
-            y={0}
-            width={Math.max(xOf(selectedColumn.endKm) - xOf(selectedColumn.startKm), 2)}
-            height={PROFILE_VIEW_HEIGHT}
+          <ProfileBand
+            from={xOf(selectedColumn.startKm)}
+            to={xOf(selectedColumn.endKm)}
+            min={2}
             fill={palette.semantic.inspected}
             opacity={0.25}
           />

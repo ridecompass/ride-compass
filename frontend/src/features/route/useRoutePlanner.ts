@@ -41,10 +41,9 @@ export function useRoutePlanner({ onOutcome, told, ...generationInputs }: RouteP
   const edit = useRouteEdit({
     routes: results.routes,
     generatedInput: generation.generatedInput,
-    hasSelectedRoute: results.selectedCandidate !== null,
-    onApplied: (applied) => {
-      if ("created" in applied) addEdit(applied.created, applied.originId);
-      else selectReused(applied.existingRoute);
+    onApplied: (route, originId) => {
+      if (originId === null) selectReused(route);
+      else addEdit(route, originId);
       onOutcome("fresh");
     },
     onShowWhole: (path) => told.onShowRoute(path, false),

@@ -1,7 +1,7 @@
 """`api/routers/routes.py`——ルート生成のHTTPの入口。
 
 確かめるのは、HTTPから見える振る舞いだけ: 要求の検証（422）、ジョブの投稿と取得（202・404。終わるまで待つ取得を含む）、生成の種類
-（周回・目的地・経由地・つないだ経路。距離と置いた点の組み合わせ）の振り分け、実際に使った条件のエコー、候補0件の理由、失敗の伝え方、
+（周回・目的地・経由地・ルート編集。距離と置いた点の組み合わせ）の振り分け、実際に使った条件のエコー、候補0件の理由、失敗の伝え方、
 同時実行の待ちとレート制限（429）。
 
 裏の生成は本物の`RouteGenerator`とエンジンを、小さな格子の道路網（`tests/route_world.py`）の上で通す。
@@ -38,7 +38,7 @@ from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS
-from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_SPLICED_EDGES, MAX_WAYPOINTS
+from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_WAYPOINTS
 from app.infrastructure import rate_limiter, road_network_store
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
 from app.main import app
@@ -50,14 +50,16 @@ from tests.tuning_fixture import TUNING
 from tests.route_world import (
     BAD_MATERIAL,
     CENTER,
-    COORDINATES,
     HIGHWAY,
+    LATTICE,
+    NODE_OF,
     NORTH_EAST,
+    NORTH_ROAD,
     SOUTH_EAST,
+    SOUTH_ROAD,
     SOUTH_WEST,
     Weather,
     at,
-    LATTICE,
     grid_network,
     lattice_at,
     lattice_node,
@@ -225,44 +227,26 @@ async def test_a_route_with_a_destination_or_waypoints_ends_where_it_should_with
     assert all(_ends(route) == (node_key(SOUTH_WEST), node_key(end)) for route in result["routes"])
 
 
-#: 格子のノードの鍵→その地点（応答の`node_ids`から経由地を置き直す）。
-POINT_OF_NODE = {node_key(osm): _point(osm) for osm in COORDINATES}
+def _restore(edge_ids: list[str], base_edge_ids: list[str]) -> dict:
+    return {"edge_ids": edge_ids, "base_edge_ids": base_edge_ids, "change": {"kind": "restore", "index": 0}}
 
 
-async def test_a_spliced_route_lists_the_placed_waypoints_where_it_passes_them(client):
-    """つないで組んだ経路も、置いた経由地を通る所の道のりを置いた順に返す——空だと道のりのグラフに経由地の印が出ない。"""
+async def test_an_edited_route_lists_no_waypoints_when_it_misses_one_in_order(client):
+    """置いた順に通らない経由地が1つでもあれば、どれも返さない——通った分だけを並べると、道のりのグラフの印が何番目の経由地かがずれる。"""
     body = {**_point(SOUTH_WEST), "destination": _point(NORTH_EAST), "distance_km": None}
-    (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]
-    first, *_, last = route["node_ids"][1:-1]
-    waypoints = [POINT_OF_NODE[first], POINT_OF_NODE[last]]
-    (via, *_) = (await _generate(client, **body, waypoints=waypoints, max_routes=1))["result"]["routes"]
+    waypoints = [_point(NODE_OF[2, 1]), _point(NODE_OF[1, 0])]
 
-    (spliced,) = (await _generate(client, **body, waypoints=waypoints, spliced_edge_ids=via["edge_ids"]))["result"]["routes"]
+    (edited,) = (await _generate(client, **body, waypoints=waypoints, edit=_restore(SOUTH_ROAD, NORTH_ROAD)))["result"]["routes"]
 
-    assert len(spliced["waypoint_distances_km"]) == len(waypoints)
-    assert spliced["waypoint_distances_km"] == via["waypoint_distances_km"]
+    assert edited["edge_ids"] == NORTH_ROAD
+    assert edited["waypoint_distances_km"] == []
 
 
-async def test_a_spliced_route_that_skips_a_placed_waypoint_lists_none_of_them(client):
-    """置いた順に通らない経由地が1つでもあれば、どれも返さない——通った分だけを並べると、何番目の経由地かがずれる。"""
-    body = {**_point(SOUTH_WEST), "destination": _point(NORTH_EAST), "distance_km": None}
-    (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]
-    first, *_, last = route["node_ids"][1:-1]
-
-    # 経路は`last`を`first`より後に通るので、`last`→`first`の順には通らない。
-    (spliced,) = (await _generate(
-        client, **body, waypoints=[POINT_OF_NODE[last], POINT_OF_NODE[first]], spliced_edge_ids=route["edge_ids"],
-    ))["result"]["routes"]
-
-    assert spliced["waypoint_distances_km"] == []
-
-
-async def test_a_spliced_route_with_a_road_the_network_does_not_have_says_why(client):
+async def test_an_edited_route_with_a_road_the_network_does_not_have_says_why(client):
     """道路網に無い区間（古い候補の区間等）は利用者の側の事情なので、ジョブは終わり、0本と理由を返す。"""
     body = {**_point(SOUTH_WEST), "destination": _point(NORTH_EAST), "distance_km": None}
-    (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]
 
-    status = await _generate(client, **body, spliced_edge_ids=[*route["edge_ids"], "way-999-seg0-fwd"])
+    status = await _generate(client, **body, edit=_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]))
 
     assert status["status"] == "done"
     assert status["result"]["routes"] == []
@@ -390,13 +374,13 @@ async def test_a_destination_moved_to_the_nearest_reachable_road_is_echoed(clien
     assert conditions["destination"] == _point(91)
 
 
-async def test_a_spliced_route_to_a_destination_moved_to_the_nearest_reachable_road_echoes_the_move(client, world):
-    """つないだ経路でも寄せ直した終点を返す——返さないと、画面の目的地のピンが経路の終わりから離れたままになる。"""
+async def test_an_edited_route_to_a_destination_moved_to_the_nearest_reachable_road_echoes_the_move(client, world):
+    """編集したルートでも寄せ直した終点を返す——返さないと、画面の目的地のピンが経路の終わりから離れたままになる。"""
     await world.serve(grid_network(island=True))
-    body = {**_point(SOUTH_WEST), "destination": _point(91), "distance_km": None}
-    (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]
 
-    conditions = (await _generate(client, **body, spliced_edge_ids=route["edge_ids"]))["result"]["conditions"]
+    conditions = (await _generate(
+        client, **_point(SOUTH_WEST), destination=_point(91), distance_km=None, edit=_restore(SOUTH_ROAD, NORTH_ROAD),
+    ))["result"]["conditions"]
 
     assert conditions["corrected_destination"] == _point(NORTH_EAST)
 
@@ -420,7 +404,6 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"distance_km": None},                                           # 出発地だけで、距離も経由地・目的地も無い
     {"waypoints": [_point(CENTER)] * (MAX_WAYPOINTS + 1)},
     {"destination": BEYOND_REACH},
-    {"destination": _point(NORTH_EAST), "spliced_edge_ids": ["way-100-seg0-fwd"] * (MAX_SPLICED_EDGES + 1)},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])

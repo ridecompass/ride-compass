@@ -19,6 +19,7 @@ import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
 import type { usePagePanels } from "./usePagePanels";
 import { routeOnlyLook } from "@/features/map/view/mapLook";
+import { useRouteEditLook } from "@/features/route/useRouteEditLook";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
@@ -121,6 +122,7 @@ export default function HomeMapPane({
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const editing = edit.editingRoute !== null;
+  const editLook = useRouteEditLook(edit.panel);
   const look = useMemo(() => (editing ? routeOnlyLook(mapView.look) : mapView.look), [editing, mapView.look]);
   const overview =
     viewport !== null &&
@@ -136,7 +138,7 @@ export default function HomeMapPane({
     <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
       <MapView
         routes={route.mapRoutes}
-        edit={edit.look}
+        edit={editLook}
         selectedRouteId={results.selectedRouteId}
         selectedRouteName={results.selectedRouteId === null || editing ? null : results.nameOf(results.selectedRouteId)}
         location={place.location}
@@ -169,13 +171,7 @@ export default function HomeMapPane({
         waypoints={conditions.waypoints}
         bandEditing={
           editing
-            ? {
-                bands: edit.draw.band === null ? [] : [edit.draw.band],
-                drawing: edit.draw.drawing,
-                onDrawn: edit.draw.drawn,
-                onFinish: edit.draw.end,
-                revise: null,
-              }
+            ? edit.draw
             : {
                 bands: conditions.bands,
                 drawing: conditions.drawing,

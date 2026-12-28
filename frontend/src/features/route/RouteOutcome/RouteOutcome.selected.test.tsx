@@ -43,7 +43,7 @@ async function openProfile() {
 
 describe("選んだ候補の中身", () => {
   it("編集で作ったルートには、元の一覧での名前と差を出し、元を表示するボタンで元のタブを選ぶ", async () => {
-    const edited = route("spliced-1", { distance_km: 12 });
+    const edited = route("edited-1", { distance_km: 12 });
     const { results } = renderOutcome({
       results: resultsOf({
         generated: [FAST, SLOW],
@@ -61,7 +61,7 @@ describe("選んだ候補の中身", () => {
   });
 
   it("生成した候補・元が一覧に無い編集には元との差を出さない", () => {
-    const orphan = route("spliced-1");
+    const orphan = route("edited-1");
     renderOutcome({
       results: resultsOf({
         generated: [FAST],

@@ -2,13 +2,14 @@
 
 import { ArrowLeftRight, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { BackButton, Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
+import { SIDEWAYS_ROW } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { phrased } from "@/components/ui/GuideText/GuideText";
 import { NewRouteIcon, RouteEditIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
@@ -16,11 +17,11 @@ import { List } from "@/components/ui/List/List";
 import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import { OverlayProfile } from "@/features/route/RouteEditPanel/OverlayProfile";
-import { useWeakSpotWords } from "@/features/route/RouteEditPanel/useWeakSpotWords";
+import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWords";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences } from "@/features/route/routeEditDiff";
-import { candidateMeasure } from "@/features/route/routeTabLabel";
+import { sortedCandidates } from "@/features/route/routeTabLabel";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { cn } from "@/lib/cn";
@@ -35,48 +36,17 @@ type PanelProps = RouteEditPanelProps & {
 
 const HINT = textVariants({ variant: "hint" });
 
-/** 上の帯の操作1つ。`count`はアイコンの角に置く数（0なら出さない）。 */
-function BarButton({
-  icon,
-  label,
-  usage,
-  enabled,
-  onClick,
-  count = 0,
-}: {
-  icon: ReactNode;
-  label: string;
-  usage: string;
-  enabled: boolean;
-  onClick: () => void;
-  count?: number;
-}) {
-  return (
-    <Button
-      // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
-      variant={enabled ? "text" : "ghost"}
-      size="stacked"
-      className="relative"
-      onClick={onClick}
-      disabled={!enabled}
-      usage={usage}
-    >
-      {icon}
-      {count > 0 && (
-        <Badge variant="count" className="absolute -top-0.5 right-3" aria-hidden="true">
-          {count}
-        </Badge>
-      )}
-      {/* 帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */}
-      <span className="break-keep whitespace-normal">{phrased(label)}</span>
-    </Button>
-  );
-}
-
 /** 「候補へ戻る」と、変え方を選ぶ・戻す操作の帯。 */
 function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
   const [discarding, setDiscarding] = useState(false);
+  const waiting = props.busy !== null;
+  const actions = [
+    { key: "draw", icon: <Pencil />, disabled: waiting, onClick: props.onDraw },
+    { key: "reverse", icon: <ArrowLeftRight />, disabled: waiting || !props.canReverse, onClick: props.onReverse },
+    { key: "undo", icon: <UndoIcon />, disabled: !props.canUndo, onClick: props.onUndo },
+    { key: "reset", icon: <UndoAllIcon />, disabled: waiting || props.changeCount === 0, onClick: props.onReset },
+  ] as const;
   return (
     <div className="flex items-center justify-between">
       <div className="flex flex-none">
@@ -94,35 +64,29 @@ function Bar(props: RouteEditPanelProps) {
         </ConfirmDialog>
       </div>
       <div className="grid w-60 min-w-0 grid-cols-4">
-        <BarButton
-          icon={<Pencil />}
-          label={t("draw")}
-          usage={t("drawUsage")}
-          enabled={props.busy === null}
-          onClick={props.onDraw}
-        />
-        <BarButton
-          icon={<ArrowLeftRight />}
-          label={props.reversed ? t("forward") : t("reverse")}
-          usage={t("reverseUsage")}
-          enabled={props.busy === null && props.canReverse}
-          onClick={props.onReverse}
-        />
-        <BarButton
-          icon={<UndoIcon />}
-          label={t("undo")}
-          usage={t("undoUsage")}
-          enabled={props.canUndo}
-          onClick={props.onUndo}
-          count={props.changeCount}
-        />
-        <BarButton
-          icon={<UndoAllIcon />}
-          label={t("reset")}
-          usage={t("resetUsage")}
-          enabled={props.busy === null && props.changeCount > 0}
-          onClick={props.onReset}
-        />
+        {actions.map(({ key, icon, disabled, onClick }) => (
+          // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
+          <Button
+            key={key}
+            variant={disabled ? "ghost" : "text"}
+            size="stacked"
+            className="relative"
+            usage={t(`${key}Usage`)}
+            disabled={disabled}
+            onClick={onClick}
+          >
+            {icon}
+            {key === "undo" && props.changeCount > 0 && (
+              <Badge variant="count" className="absolute -top-0.5 right-3" aria-hidden="true">
+                {props.changeCount}
+              </Badge>
+            )}
+            {/* 帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */}
+            <span className="break-keep whitespace-normal">
+              {phrased(t(key === "reverse" && props.reversed ? "forward" : key))}
+            </span>
+          </Button>
+        ))}
       </div>
     </div>
   );
@@ -134,7 +98,6 @@ function Bar(props: RouteEditPanelProps) {
  */
 function Figures({ shown: route, from, options, changed }: PanelProps) {
   const t = useTranslations("route.edit");
-  const duration = metricDifferences(from, route).find(({ figure }) => figure === "duration")!;
   return (
     <div className="min-w-0 whitespace-nowrap tabular-nums">
       <p className="m-0 flex items-baseline gap-x-1.5">
@@ -144,7 +107,7 @@ function Figures({ shown: route, from, options, changed }: PanelProps) {
         </span>
         {options === null && changed && (
           <span className="text-hint">
-            <MetricDelta metric={duration} />
+            <MetricDelta metric={metricDifferences(from, route).duration} />
           </span>
         )}
       </p>
@@ -159,24 +122,18 @@ function Figures({ shown: route, from, options, changed }: PanelProps) {
 /** 候補のカード。「現在」は変わる区間だけの値、候補はルート全体どうしの差を書く（変更したあとに上へ出す差と同じ数字になる）。 */
 function OptionCards({ options, sort, ...props }: PanelProps & { options: readonly EditOption[] }) {
   const t = useTranslations("route.edit");
-  const [now, ...found] = options;
-  const ordered =
-    sort === "recommended"
-      ? found
-      : [...found].sort(
-          (a, b) => candidateMeasure(sort, a.shape.current, null) - candidateMeasure(sort, b.shape.current, null),
-        );
+  const [now, ...found] = options.map(({ name, section, shape }, i) => ({
+    route: shape.current,
+    name,
+    compared: i > 0,
+    change: { section, from: i === 0 ? null : options[0].shape.current },
+  }));
   return (
     <CandidateCards
       label={t("optionList")}
       usage={t("optionUsage")}
-      entries={[now, ...ordered].map(({ name, now: kept, section, shape }) => ({
-        route: shape.current,
-        name,
-        compared: !kept,
-        change: { section, from: kept ? null : now.shape.current },
-      }))}
-      compared={found.map(({ shape }) => shape.current)}
+      entries={[now, ...sortedCandidates(found, sort, null)]}
+      compared={found.map(({ route }) => route)}
       selectedId={props.shown.id}
       onPress={(route) => props.onChoose(route.id)}
       sort={sort}
@@ -196,27 +153,18 @@ function Head(props: PanelProps) {
         {busy}…
       </p>
     );
+  const { key, icon, disabled, onClick } =
+    options === null
+      ? ({ key: "apply", icon: <NewRouteIcon />, disabled: !props.changed, onClick: props.onApply } as const)
+      : ({ key: "take", icon: <RouteEditIcon />, disabled: chosen === options[0], onClick: props.onTake } as const);
   return (
     <div className="flex flex-col gap-2 pb-1">
       <div className="flex items-center justify-between gap-2">
         <Figures {...props} />
-        {options === null ? (
-          <Button variant="primary" size="lg" onClick={props.onApply} disabled={!props.changed} usage={t("applyUsage")}>
-            <NewRouteIcon />
-            {t("apply")}
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={props.onTake}
-            disabled={chosen === null || chosen.now}
-            usage={t("takeUsage")}
-          >
-            <RouteEditIcon />
-            {t("take")}
-          </Button>
-        )}
+        <Button variant="primary" size="lg" onClick={onClick} disabled={disabled} usage={t(`${key}Usage`)}>
+          {icon}
+          {t(key)}
+        </Button>
       </div>
       {error && <ErrorText>{error}</ErrorText>}
       {options !== null && <OptionCards {...props} options={options} />}
@@ -226,7 +174,7 @@ function Head(props: PanelProps) {
 
 /** 開いた板の中身。候補が並ぶ間は今の道を重ねたグラフ、ほかは難所の札と変更した所の一覧。 */
 function Detail(props: PanelProps) {
-  const { busy, options, chosen, spots, focus, onFocus, segment } = props;
+  const { busy, options, chosen } = props;
   if (busy !== null) return null;
   if (options === null || chosen === null)
     return (
@@ -235,31 +183,16 @@ function Detail(props: PanelProps) {
         <Edits {...props} />
       </div>
     );
-  return (
-    <OverlayProfile
-      key={chosen.shape.current.id}
-      name={chosen.name}
-      now={options[0].range}
-      next={chosen.range}
-      turned={chosen.whole && !chosen.now}
-      spots={spots}
-      focus={focus}
-      onFocus={onFocus}
-      segment={segment}
-    />
-  );
+  return <OverlayProfile key={chosen.shape.current.id} {...props} now={options[0].shape.current} chosen={chosen} />;
 }
 
 /** 難所の札。通る順に横1列に並べ、入りきらない分は横に流す。 */
 function Spots({ spots, focus, onFocus }: PanelProps) {
   const t = useTranslations("route.edit");
-  const wordsOf = useWeakSpotWords();
+  const wordsOf = useHardSpotWords();
   if (spots.length === 0) return <p className={cn(HINT, "m-0")}>{t("spotNone")}</p>;
   return (
-    <ol
-      aria-label={t("spotList")}
-      className="m-0 flex list-none gap-1.5 overflow-x-auto py-0.5 pr-6 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]"
-    >
+    <ol aria-label={t("spotList")} className={cn(SIDEWAYS_ROW, "py-0.5")}>
       {spots.map((spot, index) => {
         const { name, amount } = wordsOf(spot);
         return (
@@ -293,7 +226,7 @@ function Edits({ spots, edits, reversed, focus, onFocus, onRestore, onRestoreDir
   const t = useTranslations("route.edit");
   if (edits.length === 0 && !reversed) return null;
   const rows = [
-    ...edits.map(({ startKm, endKm }, i) => ({
+    ...edits.map(({ after: [startKm, endKm] }, i) => ({
       name: t("edited", { number: String(i + 1) }),
       range: t("editedRange", { start: formatKm(startKm), end: formatKm(endKm) }),
       restore: () => onRestore(i),

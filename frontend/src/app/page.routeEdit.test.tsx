@@ -4,10 +4,10 @@
  * 見ること: 「編集」で始めると候補への操作の代わりに編集の面を出し、地図はルートだけにすること。「道指定」を押すとすぐ描け、描くと候補が
  * 並び、カードと地図の線・名前の札のどれを押しても選べること。変更すると変更した所が一覧と地図に並び、難所と合わせて押した所を地図で囲み、
  * 1つずつ取り消せ、確定すると編集で作ったルートを元のルートと重ねて出すこと。スマホでは上の帯と下の板の専用の画面を出し、変更を残して
- * 戻るときだけ確かめること。生成をやり直して失敗したときは、前の候補を残して窓で知らせること。
+ * 戻るときだけ確かめること。
  *
- * ここで見ないもの: 候補の求め方・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
- * 難所の見つけ方 → `features/route/weakSpots.test.ts`、グラフの重ね方 → `features/route/routeOverlay.test.ts`。
+ * ここで見ないもの: 要求の中身・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
+ * グラフの重ね方 → `features/route/routeOverlay.test.ts`。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。子の部品は本物を描く。
  */
@@ -36,7 +36,7 @@ import {
   useMobileLayout,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { makeGenerationConditions, penaltyFields, routeThrough, type Places } from "@/testing/routeFixtures";
+import { makeGenerationConditions, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate, RouteGenerateRequest } from "@/types/route";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
@@ -79,20 +79,32 @@ const PLACES: Places = {
 /** 地点の並びを通る線（地点の間の中点を含む）。 */
 const path = (names: string) => routeThrough(PLACES, [...names]).geometry.coordinates;
 
-/** 地点を順に通るルート。P→Q は揺れの負荷が重い難所。 */
+/** 地点を順に通るルート。 */
 function through(names: string, id = "api", overrides: Partial<RouteCandidate> = {}): RouteCandidate {
   const shape = routeThrough(PLACES, [...names]);
   const distance_km = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
   return route(id, {
     ...shape,
-    segments: shape.segments.map((segment, i) =>
-      shape.edge_ids[i] === "P-Q" ? { ...segment, ...penaltyFields({ vibration: 600 }, segment.distance_km) } : segment,
-    ),
     geometry: { type: "LineString", coordinates: shape.geometry.coordinates.map((at) => [...at, 5]) },
     distance_km,
     estimated_duration_seconds: distance_km * 240,
     ...overrides,
   });
+}
+/** 編集の答えの1本。`before`と`after`は変えた所の両端の地点、`hard`は難所の両端の地点（どれもルートの中の並びの番号）。 */
+function edited(names: string, before: [number, number], after: [number, number], hard?: [number, number]) {
+  const made = through(names);
+  const kmOf = (candidate: RouteCandidate, ends: [number, number]) =>
+    ends.map((i) => candidate.point_distances_m[i * 2] / 1000) as [number, number];
+  const spans = before[0] < before[1] ? [{ same: false, before: kmOf(BASE, before), after: kmOf(made, after) }] : [];
+  const figures = { distance_km: 1, estimated_duration_seconds: 240, burden_seconds: 0 };
+  const [start_km, end_km] = hard ? kmOf(made, hard) : [0, 0];
+  const spot = { axis_id: "vibration", start_km, end_km, elevation_gain_m: 0, steepest_percent: 0, stop_count: 0 };
+  return {
+    ...made,
+    hard_spots: hard ? [spot] : [],
+    edit: { changes: spans, spans, before: figures, after: figures },
+  };
 }
 const BASE = through("ABCDEFA", "base");
 const OTHER = through("AFEDCBA", "other");
@@ -103,20 +115,20 @@ beforeEach(() => {
   jobs = serveHome();
 });
 
-/** 候補を2本作ってから、編集の要求に、描いた所を通る2本と、つないだ道を評価した1本を返すようにする。 */
+/** 候補を2本作ってから、編集の要求に、描いた所を通る2本か、取り消した1本を返すようにする。 */
 async function generateAndServeEdits(user: User) {
   jobs.respond([BASE, OTHER], LOOP_CONDITIONS);
   await generate(user);
   await waitFor(() => expect(candidateCards()).toHaveLength(2));
   const answers = new Map<string, RouteCandidate[]>();
   onBackend("POST", "/api/routes/generate", ({ body }) => {
-    const { spliced_edge_ids: edges } = body as RouteGenerateRequest;
+    const { edit } = body as RouteGenerateRequest;
     const id = `edit-${answers.size}`;
     answers.set(
       id,
-      edges
-        ? [through(edges[0][0] + edges.map((edge) => edge[2]).join(""), "api", { cost_seconds: edges.length })]
-        : [through("ABPQCD"), through("ABRSCD", "api", { cost_seconds: 1 })],
+      edit!.change.kind === "draw"
+        ? [edited("ABPQCDEFA", [1, 2], [1, 4], [2, 3]), edited("ABRSCDEFA", [1, 2], [1, 4])]
+        : [edited("ABCDEFA", [0, 0], [0, 0])],
     );
     return Response.json({ job_id: id });
   });
@@ -133,7 +145,7 @@ async function generateAndServeEdits(user: User) {
 }
 
 const press = (user: User, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
-const EDIT = translate("route.candidate.editLabel");
+const EDIT = translate("route.edit.heading");
 const TAKE = translate("route.edit.take");
 const UNDO = translate("route.edit.undo");
 const EDITED = translate("route.edit.edited", { number: "1" });
@@ -182,7 +194,11 @@ describe("ルート編集", () => {
     expect(surfaceShown()).toBe(true);
     await generateAndServeEdits(user);
 
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], ELSEWHERE);
+    expect(selectedSectionOnMap()).not.toEqual([]);
+
     await press(user, EDIT);
+    expect(selectedSectionOnMap()).toEqual([]);
     expect(screen.getByRole("region", { name: translate("route.edit.heading") })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: translate("common.moreMenu") })).toBeNull();
     expect(screen.queryByRole("button", { name: translate("map.overlay.listName") })).toBeNull();
@@ -259,19 +275,6 @@ describe("ルート編集", () => {
     ).toBeInTheDocument();
     expect(routeLinesOnMap()).toHaveLength(2);
     expect(routeLinesOnMap()).toEqual(expect.arrayContaining([path("ABCDEFA"), path("ABPQCDEFA")]));
-  });
-
-  it("作り直しに失敗したら、前の候補を残して窓で知らせる", async () => {
-    const { user } = renderHome();
-    jobs.respond([BASE, OTHER], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    jobs.fail("混雑しています");
-    await generate(user);
-    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
-    expect(notice).toHaveAccessibleDescription("混雑しています");
-    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
-    expect(routeLinesOnMap()).toHaveLength(2);
   });
 });
 

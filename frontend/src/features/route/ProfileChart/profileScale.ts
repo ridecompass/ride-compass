@@ -8,6 +8,22 @@ import type { RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
 export const PROFILE_VIEW_WIDTH = 1000;
 export const PROFILE_VIEW_HEIGHT = 100;
 
+/** 標高の図の高さ。結果の詳細・走行中の地図の下・ルート編集のどこでも、地図と候補を広く残すよう低くする。 */
+export const ELEVATION_HEIGHT = "4.5rem";
+
+/** 値を描画の縦座標へ置く関数。`range`の最大を`top`、最小を`bottom`に置き、幅が無ければ真ん中に置く。 */
+export const heightScale =
+  (range: { readonly min: number; readonly max: number } | null, top: number, bottom: number) => (value: number) =>
+    range === null || range.max <= range.min
+      ? (top + bottom) / 2
+      : bottom - ((value - range.min) / (range.max - range.min)) * (bottom - top);
+
+/** 線の点`points`（svg の座標の文字）の下から、縦座標`bottom`までの面の点。 */
+export function areaUnder(points: readonly string[], bottom: number): string {
+  const xOf = (point: string) => point.split(",")[0];
+  return `${xOf(points[0])},${bottom} ${points.join(" ")} ${xOf(points[points.length - 1])},${bottom}`;
+}
+
 /** 図の目盛りと図の下の文字の大きさ。走行中は走りながら読めるよう、結果の図より大きくする。 */
 export function profileTextClass(riding: boolean): string {
   return riding ? "text-body" : "text-caption";

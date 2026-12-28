@@ -18,18 +18,16 @@ from app.config import settings
 from app.domain.route_request import (
     MAX_ROUTE_DISTANCE_KM,
     MAX_ROUTES,
-    MAX_SPLICED_EDGES,
     MAX_WAYPOINTS,
     MIN_ROUTES,
     AssumedSpeedKmh,
     DistanceTarget,
+    EditTarget,
     FixedPoints,
     NoDistanceTarget,
     RequestedConditions,
     RouteTarget,
-    SplicedTarget,
     check_points_within_reach,
-    check_spliced_edge_count,
     check_waypoint_count,
     nothing_to_generate_error,
 )
@@ -37,6 +35,7 @@ from app.domain.map_marks import MAX_MAP_MARKS, RideBandMark, check_map_mark_cou
 from app.domain.geo import Latitude, Longitude, haversine_distance_km
 from app.domain.errors import GENERATION_BUSY_MESSAGE
 from app.domain.route import Coordinates
+from app.domain.route_editing import RouteEdit, edited_bands
 from app.infrastructure import job_registry
 from app.services.generation_slots import GenerationSlots
 from app.services.route_generation_job import (
@@ -74,14 +73,10 @@ class RouteGenerateRequest(CostPreferenceRequest):
     destination: Coordinates | None = None
     # 出発時刻。風の時間変化評価（レグごとの通過予測時刻）の起点になる。naive値はJSTとして扱い、JSTの時刻にして持つ。
     start_time: datetime
-    # つないだ経路の評価: クライアントが候補の`edge_ids`から区間を差し替えて組み立てた経路。
-    # 指定時は探索を行わず、この経路だけを既存候補と同じ経路で評価して1件返す
-    # （経路は`destination`、無ければ出発地で終わる。`waypoints`は経路が通る所を求めるためだけに使い、`max_routes`は使わない）。
-    # 生成と同じコスト曲線（`prepare`が支配的）のため、別エンドポイントにせず同じ
-    # ジョブ機構へ載せる。
-    spliced_edge_ids: list[str] | None = Field(default=None, min_length=1, max_length=MAX_SPLICED_EDGES)
+    # ルート編集: 今のルートを1か所変えた候補を、`max_routes`本まで返す。`waypoints`は変えたあとのルートが通る順に並べ、`distance_km`は使わない。
+    edit: RouteEdit | None = None
     # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、帯の近くを描いた向きに沿って走る道を安く見積もるだけ
-    # （`domain/map_marks.py`）。つないだ経路でも、評価し直す費用に効く。
+    # （`domain/map_marks.py`）。
     map_marks: list[RideBandMark] | None = Field(default=None, max_length=MAX_MAP_MARKS)
 
     # 画面の操作で届く上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
@@ -99,13 +94,6 @@ class RouteGenerateRequest(CostPreferenceRequest):
             check_map_mark_count(len(value))
         return value
 
-    @field_validator("spliced_edge_ids", mode="before")
-    @classmethod
-    def _check_spliced_edge_count(cls, value: object) -> object:
-        if isinstance(value, list):
-            check_spliced_edge_count(len(value))
-        return value
-
     @field_validator("start_time")
     @classmethod
     def _start_time_in_jst(cls, value: datetime) -> datetime:
@@ -121,11 +109,9 @@ class RouteGenerateRequest(CostPreferenceRequest):
         if points:
             origin = Coordinates(latitude=self.latitude, longitude=self.longitude)
             check_points_within_reach(max(haversine_distance_km(origin, point) for point in points))
-        if self.spliced_edge_ids:
-            first, *rest = self.spliced_edge_ids
-            self._target = SplicedTarget(points=fixed, edge_ids=(first, *rest))
-            return self
-        if self.distance_km is not None:
+        if self.edit is not None:
+            self._target = EditTarget(points=fixed, edit=self.edit)
+        elif self.distance_km is not None:
             self._target = DistanceTarget(distance_km=self.distance_km, points=fixed)
         elif points:
             self._target = NoDistanceTarget(points=fixed)
@@ -135,7 +121,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
 
     @property
     def target(self) -> RouteTarget:
-        """検証を通った要求が何を生成するか（距離あり・距離なし・差し替えた経路）。"""
+        """検証を通った要求が何を生成するか（距離あり・距離なし・今のルートの変更）。"""
         return self._target
 
 
@@ -186,7 +172,7 @@ async def generate_routes(
             cost_preference=request.cost_preference,
             road_avoidance=dict(request.road_avoidance.root),
             assumed_speed_kmh=request.assumed_speed_kmh,
-            map_marks=tuple(request.map_marks or ()),
+            map_marks=(*(request.map_marks or ()), *edited_bands(request.edit)),
             settings=request.settings,
         ),
         origin=Coordinates(latitude=request.latitude, longitude=request.longitude),

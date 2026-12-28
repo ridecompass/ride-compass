@@ -6,7 +6,7 @@
 // （`distance_km`）を始点と終点を結ぶ直線に置く。
 
 import { bearingDeg, projectOnEdge } from "@/lib/localPlane";
-import type { Coordinates, RouteCandidate, RouteSegmentDetail } from "@/types/route";
+import type { Coordinates, RouteSegmentDetail } from "@/types/route";
 
 export type RouteSegmentShape = Pick<
   RouteSegmentDetail,
@@ -36,6 +36,13 @@ export function routeStretches<S extends RouteSegmentShape>(segments: readonly S
     km = kms[kms.length - 1];
     return { segment, startKm: kms[0], endKm: km };
   });
+}
+
+/** 区間の並び`segments`のうち、ルートの上の距離`fromKm`から`toKm`までに掛かる区間を、その範囲で切ったもの。 */
+export function stretchesBetween<S extends RouteSegmentShape>(segments: readonly S[], fromKm: number, toKm: number) {
+  return routeStretches(segments)
+    .map((s) => ({ ...s, startKm: Math.max(fromKm, s.startKm), endKm: Math.min(toKm, s.endKm) }))
+    .filter(({ startKm, endKm }) => startKm < endKm);
 }
 
 /**
@@ -84,15 +91,6 @@ export function splitSegmentAt(segment: RouteSegmentShape, fraction: number): { 
   return { before: [...path.slice(0, index + 1), point], after: [point, ...path.slice(index + 1)] };
 }
 
-/** Edgeの境界ごとのルートの上の距離（km。`edge_point_offsets`と同じ並び）。候補の線の点ごとの道のりを、Edgeの境界の位置で引く。 */
-export function routeEdgeKms(route: Pick<RouteCandidate, "point_distances_m" | "edge_point_offsets">): number[] {
-  return route.edge_point_offsets.map((offset) => route.point_distances_m[offset] / 1000);
-}
-
-/** 道のりの並び`kms`のうち、`km`に一番近いものの番号。 */
-export const nearestIndex = (kms: readonly number[], km: number): number =>
-  kms.reduce((best, at, i) => (Math.abs(at - km) < Math.abs(kms[best] - km) ? i : best), 0);
-
 /** 道なりの形の辺1本と、その両端のルートの上の距離。 */
 export type RouteTrackEdge = {
   readonly from: LngLat;
@@ -132,6 +130,10 @@ export function trackBetween(track: readonly RouteTrackEdge[], fromKm: number, t
     lngLatOnEdge(last, Math.min(toKm, last.toKm)),
   ];
 }
+
+/** ルートの道なりの形`track`の上の、始まりから`km`の地点。 */
+export const pointAtKm = (track: readonly RouteTrackEdge[], km: number): LngLat =>
+  trackBetween(track, 0, km).at(-1) ?? track[0].from;
 
 /**
  * ルートの道なりの形の上に、始まりから`stepKm`おきに置いた点と、そのルートの上の距離。終わりの点も必ず含む。

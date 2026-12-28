@@ -24,6 +24,7 @@ from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
 from app.domain.wind import ForecastTimes
+from app.domain.map_marks import RideBandMark
 from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
@@ -225,7 +226,7 @@ async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
 async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
-    cost_preference: CostPreference = CostPreference(),
+    cost_preference: CostPreference = CostPreference(), map_marks: tuple[RideBandMark, ...] = (),
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
     await serve_road_network(root, network)
@@ -233,7 +234,7 @@ async def generator_for(
         GraphService(SearchMemory(), road_network_store.current()), Weather(wind),
         RequestedConditions(
             cost_preference=cost_preference, road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
-            map_marks=(), settings=current_model_settings(),
+            map_marks=map_marks, settings=current_model_settings(),
         ),
     ).generator
 
@@ -274,6 +275,10 @@ STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(_MIDDLE_SOUTH, 0, True), edge_id_of(_M
 
 #: 置いた点（経由地・目的地）を通る生成を見る格子（6×6、1辺約1km）。3×3では、置いた点を通っても候補が分かれ、
 #: 距離に合わせる長さが無い。
+#: `grid_network`の南西から北東への道2つ（南と東の端・西と北の端）。
+SOUTH_ROAD = [edge_id_of(way, 0, True) for way in (100, 101, 202, 205)]
+NORTH_ROAD = [edge_id_of(way, 0, True) for way in (200, 203, 104, 105)]
+
 LATTICE = lattice_network(6)
 
 
@@ -347,8 +352,8 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float, co
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
         "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
                                     turn_penalty_seconds=0.0),
-        "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [], "edge_point_offsets": [],
-        "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [],
+        "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [],
+        "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [], "hard_spots": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,
     })

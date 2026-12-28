@@ -295,12 +295,12 @@ class EdgeSegment(EdgeFacts):
 
 
 #: 候補の種類。周回（出発地へ戻る経路。経由地の有無を問わない）・目的地（目的地で終わる経路。経由地の有無を問わない）・
-#: 合成（区間を差し替えて組み立てた経路）。
-RouteKind = Literal["loop", "destination", "spliced"]
+#: 編集（ルート編集で変えた経路）。
+RouteKind = Literal["loop", "destination", "edited"]
 #: 方位で名付けない候補の名前（`RouteCandidate.direction_label`）。
 DESTINATION_ROUTE_NAME = "目的地ルート"
 WAYPOINT_LOOP_NAME = "経由地ルート"
-SPLICED_ROUTE_NAME = "編集したルート"
+EDITED_ROUTE_NAME = "編集したルート"
 
 
 class RouteTurn(StrictModel):
@@ -320,6 +320,19 @@ class RouteTurn(StrictModel):
     on_foot: bool
 
 
+class HardSpot(StrictModel):
+    """難所: 負荷の重い区間（`HARD_SPOT_SECONDS_PER_KM`）が、同じ軸のために続く所。範囲はルートの始まりからのkm。"""
+
+    # 一番重い軸。
+    axis_id: str
+    start_km: float
+    end_km: float
+    # 範囲の中で上る高さ・一番急な上り・止まる所の数。
+    elevation_gain_m: float
+    steepest_percent: float
+    stop_count: int
+
+
 class EvaluatedRoute(StrictModel):
     """エンジンが評価した1本の経路。並べ終えたあと、id・種類・最速の印を付けて`RouteCandidate`になる。"""
 
@@ -332,6 +345,8 @@ class EvaluatedRoute(StrictModel):
     point_distances_m: list[float]
     elevation_gain_m: float | None
     segments: list[RouteSegmentDetail]
+    # 通る順。
+    hard_spots: list[HardSpot]
     # 所要時間の見積もり（秒）。区間の走行時間（`domain/cycling_speed.py`の走行モデルが巡航速度と区間の条件から求めた
     # 速度）＋停止の待ち＋ターンの待ち。経路の選び方には使っておらず、表示のためだけに持つ。
     estimated_duration_seconds: float
@@ -351,20 +366,11 @@ class EvaluatedRoute(StrictModel):
     # 所要時間の見積もりで、値が欠けて埋めた長さの、距離に対する割合（0〜1。数え方は
     # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。
     missing_travel_data_share: float
-    # 経路を構成するEdge idの列（起点から順）。フロントは候補どうしの共通部分を集合演算で
-    # 求め、別の道を通る区間を出すのに使う（ルート編集）。
-    # backendはステートレスのため、差し替えた経路もこのidの列で受け取って評価し直す。
+    # 経路を構成するEdge idの列（起点から順）。backendはステートレスのため、ルート編集は今のルートをこのidの列で受け取る。
     # エンジンが経路をEdgeの列として持たない場合は空のまま。
     edge_ids: list[str]
-    # `geometry.coordinates`におけるEdgeの境界点の位置（`edge_ids`より1件多い）。
-    # 隣接Edgeの境界点は重複させずに連結するため、座標列だけからはEdgeの境目を復元
-    # できない。Edge単位で決めた区間を地図へ帯として描くのに使う
-    # （`coordinates[offsets[i]:offsets[j] + 1]`がEdge i〜j-1の形状）。
-    edge_point_offsets: list[int]
     # 経路が通るNode idの列（起点から順。`edge_ids`より1件多く、`node_ids[i]`が
-    # `edge_ids[i]`の始点、末尾が終点）。フロントは「候補どうしが同じ地点を通るか」を
-    # これで判定する——座標の完全一致でも実質は一致するが、差し替えを重ねるほど
-    # 「同じ地点」の判定が結果を左右するため、グラフが持つ同一性をそのまま渡す。
+    # `edge_ids[i]`の始点、末尾が終点）。
     # `edge_ids`が空の候補では空のまま。
     node_ids: list[str]
     # 経路が分かれ道で曲がる所（左折・右折・Uターン）を経路の順に。分かれ道の無い点の曲がりと、浅い分岐で
@@ -386,6 +392,35 @@ class CandidateOrder(StrictModel):
     seconds: float
 
 
+class RoadSpan(StrictModel):
+    """2本のルートの、対応する区間（それぞれの始まりからのkm）。逆に回るルートでは、`before`は後ろから前へ並ぶ。"""
+
+    # 同じ道を通るか。違えば、道を足した・外しただけの所は片側の長さが0になる。
+    same: bool
+    before: tuple[float, float]
+    after: tuple[float, float]
+
+
+class SectionFigures(StrictModel):
+    """見比べる範囲だけの値。"""
+
+    distance_km: float
+    estimated_duration_seconds: float
+    burden_seconds: float
+
+
+class RouteEditResult(StrictModel):
+    """ルート編集で変えたルートに添える、元のルート・今のルートとの対応。"""
+
+    # 元のルートと違う道を通る所（起点に近い順）。
+    changes: list[RoadSpan]
+    # 今のルートとの対応を、見比べる範囲の端から端まで並べたもの。どの候補も、同じ地点から同じ地点まで。
+    spans: list[RoadSpan]
+    # その範囲の、今のルートと変えたルートの値。
+    before: SectionFigures
+    after: SectionFigures
+
+
 class RouteCandidate(EvaluatedRoute):
     """応答の1本のルート候補。
 
@@ -393,10 +428,9 @@ class RouteCandidate(EvaluatedRoute):
     """
 
     # 応答の中で一意のid・種類・最速の印は、並べ終えた最後に`services/route_generator.py: _label`だけが付ける。
-    # エンジンが組み立てる時点（`EvaluatedRoute`）では並びも種類も決まっていない。どの候補も区間を差し替える元にできる
-    # （合成の要求は終点を目的地、無ければ出発地として確かめる）。
+    # エンジンが組み立てる時点（`EvaluatedRoute`）では並びも種類も決まっていない。
     id: str
-    # 終点が出発地なら`loop`、ほかの所なら`destination`、区間を差し替えて作った経路は`spliced`。
+    # 終点が出発地なら`loop`、ほかの所なら`destination`、ルート編集で変えた経路は`edited`。
     kind: RouteKind
     # 返す候補のうち見積もりの所要時間がいちばん短い1本。候補が2本以上あるときだけ1本に付く
     # （`domain/route_search.py: quickest_route`）。
@@ -406,6 +440,8 @@ class RouteCandidate(EvaluatedRoute):
     # 探索が区間を切り出した道路網の世代（`RoadNetwork.revision`）。`edge_ids`がどの版の道路網の区間かを、後から照らすときに
     # 分ける。候補を組み立てる途中はNoneで、候補を返す生成の入口が付ける。
     network_revision: int | None = None
+    # ルート編集で変えたルートだけが持つ。
+    edit: RouteEditResult | None = None
 
 
 def along_route_km(point_distances_m: list[float], offsets: list[int]) -> list[float]:
