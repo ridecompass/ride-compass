@@ -1,5 +1,8 @@
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import type { Coordinates } from "@/types/route";
+import type { Coordinates, RideBand } from "@/types/route";
+
+/** 走る向きを逆にした、走りたい所。 */
+export const reversedBand = (band: RideBand): RideBand => ({ ...band, path: [...band.path].reverse() });
 
 /** 走りたい所の線を、backend が受ける点の数まで等間隔に間引く（始まりと終わりは残す）。 */
 export function thinnedBandPath(path: Coordinates[]): Coordinates[] {

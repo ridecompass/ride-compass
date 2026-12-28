@@ -55,15 +55,21 @@ class _Editor:
             return [self.now[:c] + self.base[a:b] + self.now[d:]]
         if change.kind == "draw":
             return await self._drawn(change.band, waypoint_places)
-        return await self._through([], self.waypoints, self.end, float(self.now_m[-1]), 1)
+        return await self._through([], self.waypoints, self.end, 1, float(self.now_m[-1]))
 
-    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, length_m: float, count: int) -> list[list[int]]:
-        """`ridden`の先から`points`を順に通って`end`へ着く、全長が`length_m`前後の道を選んだ、出発地からの区間の列。"""
+    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, count: int, length_m: float | None = None) -> list[list[int]]:
+        """`ridden`の先から`points`を順に通って`end`へ着く、全長が`length_m`（無ければ、そこを通る一番軽い道の長さ）前後の道を選んだ、
+        出発地からの区間の列。"""
         try:
             fixed = await self.engine.trace_fixed_points(self.context, points, end, ridden=ridden)
         except RoutingError as exc:
             logger.info("edit points could not be connected: %s", exc)
             return []
+        if length_m is None:
+            lightest = (await self.engine.select_routes(self.context, fixed, None, 1)).traced
+            if not lightest:
+                return []
+            length_m = float(self.at_m(lightest[0].data)[-1])
         selected = await self.engine.select_routes(self.context, fixed, LengthBand.around(length_m / 1000, self.context.tuning), count)
         return [route.data for route in selected.traced]
 
@@ -82,15 +88,12 @@ class _Editor:
             return DRAWN_ACROSS_ORIGIN_REASON
         self._widen(*place, length_m * _MARGIN_RATIO, waypoint_places)
         node = nodes[self.stop]
-        margins_m = float(at_m[self.stop] - at_m[self.start] - at_m[place[1]] + at_m[place[0]])
-        # 描いた線の端と、今のルートの間をつなぐ分。
-        reach_m = sum(float(gap.min()) for gap in ends_m)
-        # 帯は目安で、今の道の方が軽ければ通らないので、描いた線の真ん中を通らせる。
+        # 帯は目安で、今の道の方が軽ければ通らないので、描いた線の真ん中を通らせる。線の長さでは道を選ばない（描いた所に橋や道が
+        # 無ければ、通れる所まで回るぶん長くなる）。
         latitude, longitude = (float(np.interp(length_m / 2, drawn_m, values)) for values in line)
         found = await self._through(
             now[:self.start], [Coordinates(latitude=latitude, longitude=longitude)],
-            ResolvedEnd(node, node_coordinates(context, node)),
-            float(at_m[self.start]) + margins_m + length_m + reach_m, self.max_routes + 1)
+            ResolvedEnd(node, node_coordinates(context, node)), self.max_routes + 1)
         roads = [road + now[self.stop:] for road in found]
         return [road for road in roads if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
 

@@ -175,13 +175,14 @@ export default function HomeMapPane({
             : {
                 bands: conditions.bands,
                 drawing: conditions.drawing,
+                refused: false,
                 onDrawn: conditions.addBand,
-                onFinish: () => conditions.setDrawing(false),
-                revise: {
+                onReverse: conditions.reverseBand,
+                onRemove: conditions.removeBand,
+                several: {
                   onUndo: conditions.undoBand,
                   onClear: conditions.clearBands,
-                  onReverse: conditions.reverseBand,
-                  onRemove: conditions.removeBand,
+                  onFinish: () => conditions.setDrawing(false),
                 },
               }
         }

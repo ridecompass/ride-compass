@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { samePosition } from "@/lib/geoDistance";
+import { reversedBand } from "@/lib/rideBand";
 import type { Coordinates, PinRole, PlaceCandidate, PointTarget, RideBand } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
@@ -73,8 +74,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
   const undoBand = useCallback(() => setBands((prev) => prev.slice(0, -1)), []);
   const clearBands = useCallback(() => setBands([]), []);
   const reverseBand = useCallback(
-    (index: number) =>
-      setBands((prev) => prev.map((band, i) => (i === index ? { ...band, path: [...band.path].reverse() } : band))),
+    (index: number) => setBands((prev) => prev.map((band, i) => (i === index ? reversedBand(band) : band))),
     [],
   );
 

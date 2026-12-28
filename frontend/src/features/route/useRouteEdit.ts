@@ -9,7 +9,7 @@ import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { errorMessage } from "@/lib/apiError";
-import { thinnedBandPath } from "@/lib/rideBand";
+import { reversedBand, thinnedBandPath } from "@/lib/rideBand";
 import type { RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
 
 /** 1回に並べる候補の数。 */
@@ -71,6 +71,9 @@ const CHOOSING_HOW = {
   focus: null,
   error: null,
 } as const;
+
+/** 探している途中もやめて、変え方を選ぶ状態へ戻す（`abort`を替えると、前の頼みが止まる）。 */
+const stopped = () => ({ ...CHOOSING_HOW, busy: null, abort: new AbortController() });
 
 const NO_EDITS: readonly RoadSpan[] = [];
 
@@ -134,12 +137,16 @@ export function useRouteEdit({
     if (found.length === 0) throw new Error(noCandidatesReason ?? t("failed"));
     return found.map(numbered);
   };
-  /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。 */
-  const run = async (busy: string, work: (session: Session, now: Shape) => Promise<Partial<Session>>) => {
-    if (session === null || now === null || session.busy !== null) return;
-    patch({ busy, error: null });
-    const next = await work(session, now).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
-    if (!session.abort.signal.aborted) patch({ ...next, busy: null });
+  /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。`from`は始めるときの状態（省けば、描きかけと描いた線を消した今）。 */
+  const run = async (
+    busy: string,
+    work: (session: Session, now: Shape) => Promise<Partial<Session>>,
+    from: Session | null = session && { ...session, drawing: false, band: null },
+  ) => {
+    if (from === null || now === null || from.busy !== null) return;
+    patch({ ...from, busy, error: null });
+    const next = await work(from, now).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
+    if (!from.abort.signal.aborted) patch({ ...next, busy: null });
   };
 
   /** 変更しない今の形を先頭に置いて、候補の形`found`を返った順に並べ、1番目を選ぶ。 */
@@ -159,8 +166,9 @@ export function useRouteEdit({
     return { ...CHOOSING_HOW, options, chosenId: options[1].shape.current.id, sort: "recommended" };
   };
 
-  const search = (band: RideBand) =>
-    run(t("busy.search"), async (session, now) => {
+  /** 線を`band`に替えて探す。前の線で探している途中なら、それをやめる。 */
+  const search = (band: RideBand) => {
+    const work = async (session: Session, now: Shape) => {
       const made = await ask(session, now, { kind: "draw", band: mapMark(band) });
       // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
       const named = made.map((route, i) => ({
@@ -168,7 +176,9 @@ export function useRouteEdit({
         shape: { ...now, current: route },
       }));
       return offer(now, named);
-    });
+    };
+    void run(t("busy.search"), work, session && { ...session, ...stopped(), band });
+  };
 
   /** 今と逆の向きに回る形。直前の変更が向きなら、変える前の形そのもの。 */
   const turned = async (session: Session, now: Shape): Promise<Shape> => {
@@ -217,8 +227,8 @@ export function useRouteEdit({
     (index: number) => patch(({ focus }) => ({ focus: focus === index ? null : index })),
     [patch],
   );
-  // 候補が並ぶ間と描いている間の「1つ戻す」は、変え方を選ぶ所へ戻る。
-  const midway = options !== null || (session?.drawing ?? false);
+  // 候補が並ぶ間・描いている間・線が残る間の「1つ戻す」は、変え方を選ぶ所へ戻る。
+  const midway = session !== null && (options !== null || session.drawing || session.band !== null);
   const panel =
     session === null || now === null || editingRoute === null || shownRoute === null
       ? null
@@ -242,14 +252,15 @@ export function useRouteEdit({
           onTake: () => {
             if (chosen !== null) patch(changedTo(session, chosen.shape));
           },
-          onDraw: () => patch({ ...CHOOSING_HOW, drawing: true }),
+          /** 線を消して描き始める。描いている間は、描くのをやめる。 */
+          onDraw: () => patch({ ...stopped(), drawing: !session.drawing }),
           onReverse: () => void turn(true),
           /** 変更した所を1つだけ取り消す（`edits`の並びの番号）。 */
           onRestore: (index: number) => void restore(index),
           onRestoreDirection: () => void turn(false),
           onUndo: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, midway ? undefined : -1) }),
           onReset: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, 1) }),
-          /** 「1つ戻す」が押せるか。ルートを変えていなくても、描いている間と候補が並ぶ間は、変え方を選ぶ所へ戻れる。 */
+          /** 「1つ戻す」が押せるか。ルートを変えていなくても、描いている間・線が残る間・候補が並ぶ間は、変え方を選ぶ所へ戻れる。 */
           canUndo: session.busy === null && (midway || session.shapes.length > 1),
           /** ルートを変えた回数（戻した分は引く）。 */
           changeCount: session.shapes.length - 1,
@@ -281,16 +292,15 @@ export function useRouteEdit({
         abort: new AbortController(),
       });
     },
-    /** 道指定で描く操作（`MapView`の`bandEditing`）。1本描くごとに描く間を終えるので、直す帯は残らない。 */
+    /** 道指定で描く操作（`MapView`の`bandEditing`）。1本描くと描く間を終え、線は候補が並ぶか消すまで残る。 */
     draw: {
       bands: session?.band ? [session.band] : [],
       drawing: session?.drawing ?? false,
-      onDrawn: (band: RideBand) => {
-        patch({ band, drawing: false });
-        void search(band);
-      },
-      onFinish: () => patch({ drawing: false }),
-      revise: null,
+      refused: session !== null && session.error !== null,
+      onDrawn: search,
+      onReverse: () => search(reversedBand(session!.band!)),
+      onRemove: () => patch(stopped()),
+      several: null,
     },
     panel,
   };

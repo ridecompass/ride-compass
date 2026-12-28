@@ -104,6 +104,8 @@ type SceneWiringProps = {
   readonly bands: readonly RideBand[];
   /** 地図で選んだ帯（0から数えた番号）。選んでいなければnull。 */
   readonly selectedBand: number | null;
+  /** 描いた帯を通る道が無かったか。 */
+  readonly bandRefused: boolean;
   /** 小窓が警察の台帳の規制を出しているか。 */
   readonly regulationCited: boolean;
 };
@@ -250,7 +252,12 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
     },
     weather: weatherStateFrom(props.look.dynamicWeather, props.look.hazardRanges),
     route: routeStateFrom(props),
-    band: { bands: props.bands, selected: props.selectedBand, semantic: semanticColorsOn(props.look.mapTheme) },
+    band: {
+      bands: props.bands,
+      selected: props.selectedBand,
+      refused: props.bandRefused,
+      semantic: semanticColorsOn(props.look.mapTheme),
+    },
   };
 }
 

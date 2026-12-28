@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { phrased } from "@/components/ui/GuideText/GuideText";
 import { NewRouteIcon, RouteEditIcon, UndoAllIcon, UndoIcon } from "@/components/ui/icons/icons";
 import { List } from "@/components/ui/List/List";
+import { Spinner } from "@/components/ui/Spinner/Spinner";
 import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import { OverlayProfile } from "@/features/route/RouteEditPanel/OverlayProfile";
@@ -69,8 +70,9 @@ function Bar(props: RouteEditPanelProps) {
           <Button
             key={key}
             variant={disabled ? "ghost" : "text"}
+            aria-pressed={key === "draw" ? props.drawing : undefined}
             size="stacked"
-            className="relative"
+            className={cn("relative", key === "draw" && props.drawing && "bg-accent-bg")}
             usage={t(`${key}Usage`)}
             disabled={disabled}
             onClick={onClick}
@@ -150,7 +152,8 @@ function Head(props: PanelProps) {
   if (busy !== null)
     return (
       <p className={cn(HINT, "m-0 py-2")} role="status">
-        {busy}…
+        <Spinner size={24} />
+        <span className="sr-only">{busy}</span>
       </p>
     );
   const { key, icon, disabled, onClick } =

@@ -25,6 +25,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
     basemapRoadWidth: null,
     bands: [],
     selectedBand: null,
+    bandRefused: false,
     regulationCited: false,
     ...rest,
     look: {

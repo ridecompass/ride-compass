@@ -228,6 +228,7 @@ export default function MapView({
     routePath: side?.path ?? null,
     bands: bandsShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,
+    bandRefused: bandEditing.refused,
     regulationCited,
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。

@@ -131,11 +131,10 @@ function startEdit(props: Partial<Props> = {}) {
     view,
     panel,
     settled,
-    /** 線を描いて、候補が並ぶか、無いと分かるまで待つ。待つ間に続けて描けると、頼んでいない線が残る。 */
+    /** 線を描いて、候補が並ぶか、無いと分かるまで待つ。 */
     async draw() {
       act(() => panel().onDraw());
       act(() => view().draw.onDrawn(BAND));
-      expect(view().draw.drawing).toBe(false);
       await settled();
     },
     async reverse() {
@@ -182,13 +181,33 @@ describe("道指定", () => {
     expect(edit.panel().spots).toEqual([INSIDE_SPOT]);
   });
 
-  it("候補が無ければ、並べずに理由を出し、描き直せる", async () => {
+  it("候補が無ければ、理由と描いた線を残し、線を逆向きにして探し直せて、線を消す・戻す・描き直す・逆回りにすると線と理由が消える", async () => {
     answers.draw = [];
     const edit = startEdit();
-    await edit.draw();
-    expect(edit.panel()).toMatchObject({ options: null, error: "別の道がありません" });
+    for (const erase of [edit.view().draw.onRemove, () => edit.panel().onUndo(), () => edit.panel().onDraw()]) {
+      await edit.draw();
+      expect(edit.panel()).toMatchObject({ options: null, error: "別の道がありません", canUndo: true });
+      expect(edit.view().draw).toMatchObject({ drawing: false, bands: [BAND], refused: true });
+      act(erase);
+      expect(edit.view().draw.bands).toEqual([]);
+      expect(edit.panel().error).toBeNull();
+    }
+    expect(edit.view().draw.drawing).toBe(true);
     act(() => edit.panel().onDraw());
-    expect(edit.panel().error).toBeNull();
+    expect(edit.view().draw.drawing).toBe(false);
+
+    await edit.draw();
+    act(() => edit.view().draw.onReverse());
+    await edit.settled();
+    const [drawn, turned] = requests()
+      .slice(-2)
+      .map(({ edit }) => (edit!.change as { band: { path: unknown[] } }).band.path);
+    expect(turned).toEqual([...drawn].reverse());
+    expect(edit.view().draw.bands).toEqual([{ ...BAND, path: turned }]);
+
+    act(() => edit.panel().onReverse());
+    expect(edit.view().draw).toMatchObject({ bands: [], refused: false });
+    await edit.settled();
   });
 
   it("変えた所に長さが無くても、そこに札を置いて囲める", async () => {
@@ -285,18 +304,35 @@ describe("戻す", () => {
   });
 });
 
-it("待つ間に編集をやめて始め直しても、前に頼んだ結果を当てない", async () => {
+it("待つ間に、線を消す・編集を始め直すと、頼みを取り消して結果を当てず、描き直すと新しい線の候補だけを並べる", async () => {
   const held = heldReplies(() => Response.json({ status: "failed", error: "テストが終わった" }));
-  onBackend("GET", "/api/routes/generate/:id", held.reply);
+  let answering = false;
+  const answered = { status: "done", result: { routes: answers.draw, conditions: makeGenerationConditions() } };
+  onBackend("GET", "/api/routes/generate/:id", () => (answering ? Response.json(answered) : held.reply()));
   const cancelled = onBackend("DELETE", "/api/routes/generate/:id", () => new Response(null, { status: 204 }));
   const edit = startEdit();
-  act(() => edit.panel().onReverse());
-  expect(edit.panel().busy).not.toBeNull();
-  await waitFor(() => expect(submitted).toHaveLength(1));
-  act(() => edit.panel().onCancel());
-  act(() => edit.view().start("loop"));
-  await waitFor(() => expect(cancelled).toHaveLength(1));
-  expect(edit.panel()).toMatchObject({ busy: null, options: null, error: null });
+  const restart = () => {
+    edit.panel().onCancel();
+    edit.view().start("loop");
+  };
+  const stops = [edit.view().draw.onRemove, restart];
+  for (const [i, stop] of stops.entries()) {
+    act(() => edit.view().draw.onDrawn(BAND));
+    expect(edit.view().draw.bands).toEqual([BAND]);
+    await waitFor(() => expect(submitted).toHaveLength(i + 1));
+    act(stop);
+    await waitFor(() => expect(cancelled).toHaveLength(i + 1));
+    expect(edit.panel()).toMatchObject({ busy: null, options: null, error: null, band: null });
+  }
+
+  act(() => edit.view().draw.onDrawn(BAND));
+  await waitFor(() => expect(submitted).toHaveLength(stops.length + 1));
+  answering = true;
+  act(() => edit.view().draw.onDrawn({ ...BAND, widthM: BAND.widthM / 2 }));
+  await edit.settled();
+  expect(cancelled).toHaveLength(stops.length + 1);
+  expect(requests().at(-1)!.edit!.change).toMatchObject({ band: { width_m: BAND.widthM / 2 } });
+  expect(edit.panel().options).toHaveLength(answers.draw.length + 1);
 });
 
 it("候補を作り直すと、編集が終わる", () => {

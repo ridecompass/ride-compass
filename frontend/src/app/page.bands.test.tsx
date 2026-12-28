@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
  * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンが入っていてすぐなぞれ、なぞった線を、
- * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描く間にペンを切って線を押すと札が出て、何も無い所を押すと札と描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
+ * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描き終えた線か、ペンを切って押した線の札が出て、何も無い所を押すと札と描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
  * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと札が出て、
  * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  *
@@ -131,8 +131,13 @@ describe("走りたい所を描く", () => {
     expect(sentBands()).toBeUndefined();
   });
 
-  it("描く間にペンを切って線を押すと札が出て、何も無い所を押すかペンを入れると札を閉じ（何も無い所なら前に開いた小窓も）、すべて削除は確かめの窓で削除を押したときだけ線を消す", async () => {
+  it("描き終えた線か、ペンを切って押した線を直すボタンが押せて、何も無い所を押すかペンを入れると押せなくなり（何も無い所なら前に開いた小窓も）、すべて削除は確かめの窓で削除を押したときだけ線を消す", async () => {
     const { user } = renderHome();
+    /** 地図の線を選んでいて、直せるか。 */
+    const removable = () => {
+      const button = screen.queryByRole("button", { name: translate("map.band.remove") });
+      return button !== null && !(button as HTMLButtonElement).disabled;
+    };
     const spotActions = () => screen.queryByRole("group", { name: translate("map.popup.spotActions") });
     clickMap(PATH[1]);
     expect(spotActions()).not.toBeNull();
@@ -141,16 +146,14 @@ describe("走りたい所を描く", () => {
     drawLine(PATH);
     await user.click(pen);
     drawLine(PATH);
-    expect(screen.getByText(translate("map.band.drawnCount", { count: "2" }))).toBeInTheDocument();
-
-    clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 2 } }]);
-    expect(screen.getByText(translate("map.band.selected", { number: "2" }))).toBeInTheDocument();
+    expect(removable()).toBe(true);
     clickMap(PATH[1]);
-    expect(screen.queryByText(translate("map.band.selected", { number: "2" }))).toBeNull();
+    expect(removable()).toBe(false);
     expect(spotActions()).toBeNull();
     clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
+    expect(removable()).toBe(true);
     await user.click(pen);
-    expect(screen.queryByText(translate("map.band.selected", { number: "1" }))).toBeNull();
+    expect(removable()).toBe(false);
     await user.click(pen);
 
     const clear = screen.getByRole("button", { name: translate("map.band.clear") });
@@ -187,17 +190,9 @@ describe("走りたい所を描く", () => {
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
     const pen = screen.getByRole("button", { name: translate("map.band.pen") });
     drawLine(PATH);
-    await user.click(
-      screen.getByRole("button", {
-        name: translate("map.band.width", { level: translate("map.band.widthLevel.thin") }),
-      }),
-    );
-    expect(
-      screen.getByRole("button", {
-        name: translate("map.band.width", { level: translate("map.band.widthLevel.middle") }),
-      }),
-    ).toBeInTheDocument();
     await user.click(pen);
+    await user.click(screen.getByRole("button", { name: translate("map.band.widthShort") }));
+    await user.click(screen.getByRole("radio", { name: translate("map.band.widthLevel.middle") }));
     drawLine(PATH);
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
 

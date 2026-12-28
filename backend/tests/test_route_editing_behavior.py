@@ -41,6 +41,7 @@ from tests.route_world import (
     generator_for,
     grid_network,
     lattice_at,
+    lattice_network,
     lattice_node,
     lattice_ring_edges,
     lattice_ways,
@@ -66,10 +67,10 @@ def _mark(kind: str, cells: list[tuple[int, int]]) -> MarkedChange:
     return MarkedChange(kind=kind, band=RideBandMark(kind="ride_band", path=[lattice_at(*cell) for cell in cells], width_m=200))
 
 
-async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS):
-    """`LATTICE`の`RING`から始めたルートの編集。"""
+async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS, network=LATTICE):
+    """格子の`RING`から始めたルートの編集。"""
     generator = await generator_for(
-        root, LATTICE, map_marks=edited_bands(RouteEdit(edge_ids=now, base_edge_ids=RING, change=change)))
+        root, network, map_marks=edited_bands(RouteEdit(edge_ids=now, base_edge_ids=RING, change=change)))
     return await _edited(generator, lattice_at(0, 0), points, now, RING, change)
 
 
@@ -151,12 +152,22 @@ async def test_an_edited_route_is_refused_when_the_destination_cannot_be_snapped
         generator, at(SOUTH_WEST), FixedPoints(waypoints=[], destination=nowhere), NORTH_ROAD, SOUTH_ROAD)).candidates == []
 
 
-async def test_drawing_replaces_only_the_drawn_part_and_the_change_can_be_taken_back(road_network_root):
+#: 南の辺から(1, 1)・(1, 2)へ、隣の道からも入れず、1本北の道を回ってだけ着ける格子（川を渡る橋が遠い所）。
+FAR_BRIDGE = lattice_network(6, motorway_ways={
+    way for way, ends in lattice_ways(6).items()
+    if {lattice_node(1, 1), lattice_node(1, 2)} & set(ends) and set(ends) & {lattice_node(*cell) for cell in ((0, 1), (0, 2), (1, 0), (1, 3))}})
+
+
+@pytest.mark.parametrize(("network", "cells"), [
+    pytest.param(LATTICE, [(1, 1), (1, 2), (1, 3)], id="すぐ隣の道"),
+    pytest.param(FAR_BRIDGE, [(1, 1), (1, 2)], id="線よりずっと長く回らないと着けない道"),
+])
+async def test_drawing_replaces_only_the_drawn_part_and_the_change_can_be_taken_back(road_network_root, network, cells):
     """描いた線の真ん中を通る道へ替え、離れた所はそのまま残す。見比べる範囲の値の差は、ルート全体の差と同じになる。取り消すと元へ戻る。"""
-    candidates = (await _lattice_edit(road_network_root, _mark("draw", [(1, 1), (1, 2), (1, 3)]))).candidates
+    candidates = (await _lattice_edit(road_network_root, _mark("draw", cells), network=network)).candidates
 
     assert candidates
-    (restored,) = (await _lattice_edit(road_network_root, RESTORE, candidates[0].edge_ids)).candidates
+    (restored,) = (await _lattice_edit(road_network_root, RESTORE, candidates[0].edge_ids, network=network)).candidates
     assert (restored.edge_ids, restored.edit.changes) == (RING, [])
     for made in candidates:
         assert node_key(lattice_node(1, 2)) in made.node_ids

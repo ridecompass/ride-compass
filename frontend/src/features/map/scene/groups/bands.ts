@@ -1,4 +1,4 @@
-/** 走りたい所として描いた帯。描いた幅（地上の長さ）の太い半透明の線と、見分ける番号（描いた順。走る順ではない）と、描いた向きの矢印で出す。 */
+/** 走りたい所として描いた帯。描いた幅（地上の長さ）の太い半透明の線と、見分ける番号（描いた順。走る順ではない。1本だけなら出さない）と、描いた向きの矢印で出す。 */
 import type { ExpressionSpecification } from "maplibre-gl";
 
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -39,10 +39,12 @@ export type BandState = {
   readonly bands: readonly RideBand[];
   /** 地図で選んだ帯（0から数えた番号）。選んでいなければnull。 */
   readonly selected: number | null;
+  /** 帯を通る道が無かったか。 */
+  readonly refused: boolean;
   readonly semantic: SemanticColors;
 };
 
-export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic }) => ({
+export const bandGroup = declareGroup<BandState>(({ bands, selected, refused, semantic }) => ({
   sources: [
     {
       id: SOURCE.lines,
@@ -85,7 +87,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       visible: bands.length > 0,
       layout: ROUND_CAP,
       paint: {
-        "line-color": semantic.ride_band,
+        "line-color": refused ? semantic.ride_band_refused : semantic.ride_band,
         "line-opacity": ["case", IS_SELECTED, BAND.selectedOpacity, BAND.opacity],
         "line-width": BAND_WIDTH,
       },
@@ -100,7 +102,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       layout: ROUND_CAP,
       filter: IS_SELECTED,
       paint: {
-        "line-color": semantic.ride_band_mark,
+        "line-color": refused ? semantic.ride_band_refused : semantic.ride_band_mark,
         "line-width": BAND.selectedEdgeWidthPx,
         "line-gap-width": BAND_WIDTH,
       },
@@ -137,7 +139,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       tier: "route",
       source: SOURCE.starts,
       type: "circle",
-      visible: bands.length > 0,
+      visible: bands.length > 1,
       paint: {
         "circle-color": semantic.ride_band_mark,
         "circle-radius": BAND.numberDiscRadiusPx,
@@ -151,7 +153,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, semantic })
       tier: "route",
       source: SOURCE.starts,
       type: "symbol",
-      visible: bands.length > 0,
+      visible: bands.length > 1,
       layout: {
         "text-field": ["to-string", ["get", NUMBER]],
         "text-font": ["Noto Sans Bold"],

@@ -128,6 +128,8 @@ SEMANTIC_COLORS: dict[str, str] = {
     # 帯の上の番号の丸と向きの矢印は、同じ色相の濃い紫。
     "ride_band": "#7f77dd",
     "ride_band_mark": "#3c3489",
+    # 描いた所を通る道が無かった帯。
+    "ride_band_refused": "#dc2626",
     # 記号の縁取り。天気の印（風の矢印・落雷）は、線の色の外に白い縁（mark_stroke）、その外に暗い細線（mark_halo）を引く。
     "mark_halo": "rgba(31, 41, 55, 0.85)",
     "mark_stroke": "#ffffff",
