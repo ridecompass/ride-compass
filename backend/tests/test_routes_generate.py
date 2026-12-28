@@ -38,7 +38,8 @@ from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_classes import AvoidanceClassification
 from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS
-from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES, MAX_WAYPOINTS
+from app.domain.route import MAX_WAYPOINTS
+from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES
 from app.infrastructure import rate_limiter, road_network_store
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
 from app.main import app

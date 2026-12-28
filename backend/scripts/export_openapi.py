@@ -22,13 +22,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS, MAX_RIDE_BAND_WIDTH_M, MIN_RIDE_BAND_WIDTH_M
+from app.domain.route import MAX_WAYPOINTS
 from app.domain.route_request import (
     ASSUMED_SPEED_KMH,
     DEFAULT_MAX_ROUTES,
     MAX_ASSUMED_SPEED_KMH,
     MAX_ROUTE_DISTANCE_KM,
     MAX_ROUTES,
-    MAX_WAYPOINTS,
     MIN_ASSUMED_SPEED_KMH,
     MIN_ROUTES,
 )

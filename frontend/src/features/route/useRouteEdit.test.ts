@@ -131,7 +131,6 @@ function startEdit(props: Partial<Props> = {}) {
   const mark = () => {
     place("origin", "C");
     place("destination", "D");
-    act(() => view().draw.onClear());
     act(() => view().draw.onDrawn(BAND));
   };
   const settled = () => waitFor(() => expect(panel().busy).toBeNull());
@@ -178,6 +177,7 @@ describe("道指定", () => {
           kind: "section",
           start_km: 2,
           stop_km: 3,
+          waypoints: [],
           bands: [{ kind: "ride_band", path: BAND.path, width_m: BAND.widthM }],
         },
       },
@@ -240,7 +240,7 @@ describe("道指定", () => {
     },
   );
 
-  it("候補が無ければ、理由と置いた範囲と線を残し、線を足す・逆向きにする・消すと理由が消えて探し直せる。「1つ戻す」は、線・終点・始点を1つずつ消す", async () => {
+  it("候補が無ければ、理由と置いた範囲と線を残し、置いたものを直すと理由が消えて探し直せる。「1つ戻す」は、線・経由地・始点・終点のどれを直したあとも、直前の1つだけを戻す", async () => {
     answers.section = [];
     const edit = startEdit();
     await edit.draw();
@@ -255,17 +255,44 @@ describe("道指定", () => {
     const { bands } = requests().at(-1)!.edit!.change as { bands: { path: unknown[] }[] };
     expect(bands.map(({ path }) => path)).toEqual([[...BAND.path].reverse(), BAND.path]);
 
-    const left = () => [edit.view().draw.bands.length, edit.view().pins.length, edit.panel().canUndo];
-    const undone = [1, 2, 3, 4].map(() => {
-      edit.undo();
-      return left();
+    const { onAdd, onMove, onRemove } = edit.view().draw.waypoints;
+    const changes = [
+      () => onAdd(at("P")),
+      () => onAdd(at("S")),
+      () => onMove(0, at("Q")),
+      () => onRemove(1),
+      () => edit.view().draw.onRemove(0),
+      () => edit.view().pins[1].onMove(at("E")),
+    ];
+    const placed = () => {
+      const { draw, pins } = edit.view();
+      return { bands: draw.bands, waypoints: draw.waypoints.places, ends: pins.map(({ at }) => at) };
+    };
+    const history = changes.map((change) => {
+      const before = placed();
+      act(change);
+      expect(placed()).not.toEqual(before);
+      return before;
     });
-    expect(undone).toEqual([
-      [1, 2, true],
-      [0, 2, true],
-      [0, 1, true],
-      [0, 0, false],
-    ]);
+    expect(edit.view().draw.waypoints.places).toEqual([at("Q")]);
+    for (const before of history.reverse()) {
+      edit.undo();
+      expect(placed()).toEqual(before);
+    }
+    while (edit.panel().canUndo) edit.undo();
+    expect(placed()).toEqual({ bands: [], waypoints: [], ends: [] });
+  });
+
+  it("線が無くても、経由地を置けば置いた順に頼む。どちらも無ければ頼まない", async () => {
+    const edit = startEdit();
+    edit.place("origin", "C");
+    edit.place("destination", "D");
+    act(() => edit.view().draw.onFinish());
+    expect(submitted).toEqual([]);
+    for (const name of ["Q", "P"]) act(() => edit.view().draw.waypoints.onAdd(at(name)));
+    act(() => edit.view().draw.onFinish());
+    await edit.settled();
+    expect(requests()[0].edit!.change).toMatchObject({ waypoints: [at("Q"), at("P")], bands: [] });
   });
 
   it("変えた所に長さが無くても、そこに札を置いて囲める", async () => {

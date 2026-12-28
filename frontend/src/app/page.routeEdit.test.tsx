@@ -240,6 +240,33 @@ describe("ルート編集", () => {
     expect(flags()).toEqual([true, true]);
   });
 
+  it("経由地を入れている間は地図を押すたびに番号の順に置き、置いた経由地を押すと「削除」で消せる", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    pressRoute("B");
+    pressRoute("C");
+    const waypoint = (number: number) =>
+      screen.queryByRole("img", { name: translate("common.pin.waypoint", { label: String(number) }) });
+    const remove = () => screen.getByRole("button", { name: translate("map.band.remove") });
+    clickMap(pointOf("P"));
+    expect(waypoint(1)).toBeNull();
+
+    await press(user, translate("map.band.waypoint"));
+    clickMap(pointOf("P"));
+    clickMap(pointOf("Q"));
+    expect(waypoint(2)).not.toBeNull();
+    expect(remove()).toBeDisabled();
+    await user.click(waypoint(1)!);
+    await user.click(remove());
+    expect(waypoint(2)).toBeNull();
+    expect(marksAt(pointOf("Q"))).toHaveLength(1);
+
+    // 押して選ぶと足す操作は切れるので、地図を押しても増えない。
+    clickMap(pointOf("P"));
+    expect(waypoint(2)).toBeNull();
+  });
+
   it("描いた所を通る候補が並び、カード・地図の線・名前の札のどれを押しても選べ、選んだ道だけをそのまま描く", async () => {
     const { user } = renderHome();
     await generateAndServeEdits(user);

@@ -179,6 +179,7 @@ export default function HomeMapPane({
                 drawing: conditions.drawing,
                 refused: false,
                 ...conditions.bandEdits,
+                onStart: () => conditions.setDrawing(true),
                 onFinish: () => conditions.setDrawing(false),
               }
         }

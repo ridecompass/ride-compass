@@ -2228,6 +2228,8 @@ export interface components {
             start_km: number;
             /** Stop Km */
             stop_km: number;
+            /** Waypoints */
+            waypoints: components["schemas"]["Coordinates"][];
             /** Bands */
             bands: components["schemas"]["RideBandMark"][];
         };

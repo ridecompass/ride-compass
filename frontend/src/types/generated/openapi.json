@@ -7181,6 +7181,14 @@
             "minimum": 0.0,
             "title": "Stop Km"
           },
+          "waypoints": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Waypoints"
+          },
           "bands": {
             "items": {
               "$ref": "#/components/schemas/RideBandMark"
@@ -7196,6 +7204,7 @@
           "kind",
           "start_km",
           "stop_km",
+          "waypoints",
           "bands"
         ],
         "title": "SectionChange"

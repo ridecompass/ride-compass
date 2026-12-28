@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode, type RefObject } from "react";
-import { ArrowLeftRight, Check, Pencil, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeftRight, Check, CirclePlus, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
@@ -13,7 +13,7 @@ import { PEN_WIDTHS, useBandDrawing, usePenWidth } from "@/features/map/MapView/
 import { cn } from "@/lib/cn";
 import type { bandListEdits } from "@/lib/rideBand";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import type { RideBand } from "@/types/route";
+import type { Coordinates, RideBand } from "@/types/route";
 
 /** パレットのマス。地図の右の列のボタンと同じ大きさで、アイコンの下に短い名前を書く。 */
 function Cell({
@@ -48,7 +48,7 @@ function PenWidthCell({ width, choose, disabled }: ReturnType<typeof usePenWidth
       <PopoverTrigger asChild>
         <Cell icon={<PenLine px={width.px} />} label={t("widthShort")} usage={t("widthUsage")} disabled={disabled} />
       </PopoverTrigger>
-      <PopoverContent side="top" className="rounded-sm p-1">
+      <PopoverContent side="left" className="rounded-sm p-1">
         <ToggleGroup
           variant="radioList"
           value={width.key}
@@ -102,103 +102,139 @@ function ClearCell({ disabled, onClear }: { disabled: boolean; onClear: () => vo
   );
 }
 
-/** 走りたい所の帯と、地図で描く・直す操作の知らせ先。 */
-export interface BandEditing extends ReturnType<typeof bandListEdits> {
+type BandListEdits = ReturnType<typeof bandListEdits>;
+
+/** 走りたい所の帯と、地図で描く・直す操作の知らせ先。戻す・すべて削除は、画面のほかの所に同じ操作があれば渡さない。 */
+export interface BandEditing
+  extends
+    Pick<BandListEdits, "onDrawn" | "onReverse" | "onRemove">,
+    Partial<Pick<BandListEdits, "onUndo" | "onClear">> {
   /** 描いた帯（描いた順）。 */
   bands: readonly RideBand[];
   /** 地図に帯を描いている間か。 */
   drawing: boolean;
+  /** 描いていない間に、描いた帯を押したとき（描く間に入る）。描いていない間に帯を押せないなら渡さない。 */
+  onStart?: () => void;
   /** 描いた帯を通る道が無かったか。 */
   refused: boolean;
+  /** 描く間に置ける、必ず通る地点（通る順）と、直す操作の知らせ先。無ければ、経由地のマスを出さない。 */
+  waypoints?: {
+    places: readonly Coordinates[];
+    onAdd: (at: Coordinates) => void;
+    onMove: (index: number, at: Coordinates) => void;
+    onRemove: (index: number) => void;
+  };
   onFinish: () => void;
 }
 
+/** 描く間に地図に足すもの。 */
+type Mark = "band" | "waypoint";
+
 /**
- * 地図で帯を描く・選ぶ操作。描く間はペンを持ち（描き始めは入っている）、ペンを入れている間だけなぞって描け、1本描き終えるとペンが
- * 切れて、描いた帯を選ぶ。ペンを切っている間と描いていない間は、地図で押した帯（`onBandSelect`へ0から数えた番号）を`selectedBand`で返し、
- * 逆向き・削除を押せるようにする。`pen`はペンを入れているか。`controls`は地図の上に重ねる操作。
+ * 地図で帯と経由地を足す・選ぶ操作。描く間はペンを持ち（描き始めは入っている）、ペンを入れている間だけなぞって描け、1本描き終えるとペンが
+ * 切れて、描いた帯を選ぶ。経由地を入れている間は、地図を押すたびに置く。どちらも切っている間は、地図で押したもの
+ * （`onPress`・`onWaypointPress`へ0から数えた番号）を`selectedBand`・`selectedWaypoint`で返し、逆向き・削除を押せるようにする。
+ * 描いていない間に帯を押すと、ペンを切ったまま、その帯を選んだ描く間に入る。
+ * `pen`はペンを入れているか。`controls`は地図の上に重ねる操作。
  */
 export function useBandEditing(
   mapRef: RefObject<MapLibreMap | null>,
-  { bands, drawing, onDrawn, onReverse, onRemove, onUndo, onClear, onFinish }: BandEditing,
-): { onBandSelect: (index: number | null) => void; selectedBand: number | null; pen: boolean; controls: ReactNode } {
+  { bands, waypoints, drawing, onStart, onDrawn, onReverse, onRemove, onUndo, onClear, onFinish }: BandEditing,
+) {
   const t = useTranslations("map.band");
-  const [chosenBand, setSelectedBand] = useState<number | null>(null);
-  const [pen, setPen] = useState(false);
-  const full = bands.length >= routeGenerateConfig.max_map_marks;
-  // 描き始めはペンを入れておき（入口を押せばすぐ描ける）、どの操作で描く間を終えてもペンを切って帯の選びを外す。
+  const [chosen, setChosen] = useState<{ mark: Mark; index: number } | null>(null);
+  const [held, setHeld] = useState<Mark | null>(null);
+  const count = { band: bands.length, waypoint: waypoints?.places.length ?? 0 };
+  const full = {
+    band: count.band >= routeGenerateConfig.max_map_marks,
+    waypoint: count.waypoint >= routeGenerateConfig.max_waypoints,
+  };
+  /** 地図に足す操作のうち、入れているもの。 */
+  const tool = held !== null && !full[held] ? held : null;
+  // 描き始めはペンを入れておき（入口を押せばすぐ描ける。帯を押して入ったときは直せるよう切っておく）、どの操作で描く間を終えてもペンを
+  // 切って帯の選びを外す。
   const [wasDrawing, setWasDrawing] = useState(false);
   if (wasDrawing !== drawing) {
     setWasDrawing(drawing);
-    setPen(drawing && !full);
-    setSelectedBand(null);
+    setHeld(drawing && chosen === null && !full.band ? "band" : null);
+    if (!drawing) setChosen(null);
   }
-  // 戻す・すべて削除・完了と、ペンを入れる（なぞる間に直せる帯を残さない）操作は選びを外す。描き終えた帯は並びの最後になる。
-  const selectedBand = chosenBand !== null && bands.length > 0 ? Math.min(chosenBand, bands.length - 1) : null;
+  // 戻す・すべて削除・完了と、足す操作を入れる（足す間に直せるものを残さない）操作は選びを外す。描き終えた帯は並びの最後になる。
+  const selected = chosen !== null && chosen.index < count[chosen.mark] ? chosen : null;
+  const selectedOf = (mark: Mark) => (selected?.mark === mark ? selected.index : null);
+  const [selectedBand, selectedWaypoint] = [selectedOf("band"), selectedOf("waypoint")];
   const release = (action: () => void) => () => {
-    setSelectedBand(null);
+    setChosen(null);
     action();
   };
   const penWidth = usePenWidth();
-  useBandDrawing(mapRef, drawing && pen, penWidth.width.px, (band) => {
+  const pen = tool === "band";
+  useBandDrawing(mapRef, pen, penWidth.width.px, (band) => {
     onDrawn(band);
-    setPen(false);
-    setSelectedBand(bands.length);
+    setHeld(null);
+    setChosen({ mark: "band", index: count.band });
   });
-  const empty = bands.length === 0;
+  const empty = count.band === 0;
+  const toolCell = (mark: Mark, key: "pen" | "waypoint", icon: ReactNode) => (
+    <Cell
+      icon={icon}
+      label={t(key)}
+      className={cn(tool === mark && "bg-accent-bg text-accent-text")}
+      usage={t(`${key}Usage`)}
+      aria-pressed={tool === mark}
+      onClick={release(() => setHeld(tool === mark ? null : mark))}
+      disabled={full[mark]}
+    />
+  );
   // マスの並びは状態で変えず、今は効かないものを押せなくする。
-  const controls = (drawing || selectedBand !== null) && (
+  const controls = drawing && (
     <div
       className={cn(
-        "pointer-events-none absolute inset-x-0 z-(--z-map-detail) flex justify-center",
-        drawing ? "bottom-16" : "bottom-[calc(var(--mobile-sheet-height,0px)_+_1rem)]",
+        // 描く間は隠れている、右の列の所に置く。
+        "absolute top-(--map-ctrl-margin) right-(--map-ctrl-margin) z-(--z-map-detail) flex flex-col gap-px overflow-hidden rounded-sm bg-border",
+        mapCtrlEdge,
       )}
     >
-      <div className={cn("pointer-events-auto flex gap-px overflow-hidden rounded-sm bg-border", mapCtrlEdge)}>
-        {drawing && (
-          <Cell
-            icon={<Pencil />}
-            label={t("pen")}
-            className={cn(pen && "bg-accent-bg text-accent-text")}
-            usage={t("penUsage")}
-            aria-pressed={pen}
-            onClick={() => {
-              setSelectedBand(null);
-              setPen(!pen);
-            }}
-            disabled={full}
-          />
+      {waypoints !== undefined && toolCell("waypoint", "waypoint", <CirclePlus />)}
+      {toolCell("band", "pen", <Pencil />)}
+      <PenWidthCell {...penWidth} disabled={!pen} />
+      <Cell
+        icon={<ArrowLeftRight />}
+        label={t("reverse")}
+        usage={t("reverseUsage")}
+        onClick={() => onReverse(selectedBand!)}
+        disabled={selectedBand === null}
+      />
+      <Cell
+        icon={<Trash2 />}
+        label={t("remove")}
+        usage={t("removeUsage")}
+        onClick={release(() =>
+          selectedWaypoint === null ? onRemove(selectedBand!) : waypoints!.onRemove(selectedWaypoint),
         )}
-        <PenWidthCell {...penWidth} disabled={!drawing} />
-        <Cell
-          icon={<ArrowLeftRight />}
-          label={t("reverse")}
-          usage={t("reverseUsage")}
-          onClick={() => onReverse(selectedBand!)}
-          disabled={selectedBand === null}
-        />
-        <Cell
-          icon={<Trash2 />}
-          label={t("remove")}
-          usage={t("removeUsage")}
-          onClick={release(() => onRemove(selectedBand!))}
-          disabled={selectedBand === null}
-        />
-        {drawing && (
-          <>
-            <Cell
-              icon={<Undo2 />}
-              label={t("undo")}
-              usage={t("undoUsage")}
-              onClick={release(onUndo)}
-              disabled={empty}
-            />
-            <ClearCell disabled={empty} onClear={release(onClear)} />
-            <Cell icon={<Check />} label={t("finish")} usage={t("finishUsage")} onClick={release(onFinish)} />
-          </>
-        )}
-      </div>
+        disabled={selected === null}
+      />
+      {onUndo && (
+        <Cell icon={<Undo2 />} label={t("undo")} usage={t("undoUsage")} onClick={release(onUndo)} disabled={empty} />
+      )}
+      {onClear && <ClearCell disabled={empty} onClear={release(onClear)} />}
+      <Cell icon={<Check />} label={t("finish")} usage={t("finishUsage")} onClick={release(onFinish)} />
     </div>
   );
-  return { onBandSelect: setSelectedBand, selectedBand, pen, controls };
+  return {
+    /** 地図の帯か、何も無い所（番号がnull）を押したとき。 */
+    onPress: (index: number | null, at: Coordinates) => {
+      if (tool === "waypoint") return waypoints!.onAdd(at);
+      if (!drawing) onStart!();
+      setChosen(index === null ? null : { mark: "band", index });
+    },
+    onWaypointPress: (index: number) => {
+      setHeld(null);
+      setChosen({ mark: "waypoint", index });
+    },
+    selectedBand,
+    selectedWaypoint,
+    pen,
+    controls,
+  };
 }

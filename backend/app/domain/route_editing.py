@@ -11,7 +11,7 @@ import numpy as np
 from pydantic import Field
 
 from app.domain.map_marks import MapMarks, RideBandMark
-from app.domain.route import EvaluatedRoute, RoadSpan, SectionFigures
+from app.domain.route import Coordinates, EvaluatedRoute, RoadSpan, SectionFigures, Waypoints
 from app.domain.strict_model import StrictModel
 
 # 要求で受け取るルート1本の道（Edge）の数の上限。1本の候補が数百Edgeで、直しても2本ぶんの長さを超えることはない。
@@ -20,11 +20,12 @@ _EdgeIds = Annotated[list[str], Field(min_length=1, max_length=MAX_EDITED_EDGES)
 
 
 class SectionChange(StrictModel):
-    """今のルートの始まりから`start_km`〜`stop_km`の間を、走りたい帯`bands`の近くを走る道に替える。"""
+    """今のルートの始まりから`start_km`〜`stop_km`の間を、経由地`waypoints`を順に通り、走りたい帯`bands`の近くを走る道に替える。"""
 
     kind: Literal["section"]
     start_km: float = Field(ge=0)
     stop_km: float = Field(ge=0)
+    waypoints: Waypoints
     bands: MapMarks
 
 
@@ -58,6 +59,12 @@ def edited_bands(edit: RouteEdit | None) -> tuple[RideBandMark, ...]:
         case ReverseChange(band=band):
             return (band,)
     return ()
+
+
+def edited_points(edit: RouteEdit) -> list[Coordinates]:
+    """変更が通るか、近くを走る地点。"""
+    waypoints = edit.change.waypoints if isinstance(edit.change, SectionChange) else []
+    return [*waypoints, *(point for band in edited_bands(edit) for point in band.path)]
 
 
 @dataclass(frozen=True)

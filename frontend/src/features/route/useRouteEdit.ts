@@ -45,6 +45,17 @@ export interface EditOption {
 const STEPS = ["origin", "destination", "draw"] as const;
 type Step = (typeof STEPS)[number];
 
+/** 地図に置いたもの。 */
+interface Placed {
+  /** 始点・終点の、今のルートの始まりからの道のり（km）。走る順で、置いていない端は並ばない。 */
+  readonly ends: readonly number[];
+  /** 範囲の中で必ず通る地点（通る順）。 */
+  readonly waypoints: readonly Coordinates[];
+  /** 範囲の中に描いた、走りたい所。 */
+  readonly bands: readonly RideBand[];
+}
+const NOTHING_PLACED: Placed = { ends: [], waypoints: [], bands: [] };
+
 interface Session {
   readonly basis: GenerationInput;
   /** 編集を始めたルートのid。 */
@@ -53,10 +64,8 @@ interface Session {
   readonly shapes: readonly Shape[];
   /** 選んでいる操作。どれも選んでいなければnull。 */
   readonly step: Step | null;
-  /** 置いた始点・終点の、今のルートの始まりからの道のり（km）。走る順で、置いていない端は並ばない。 */
-  readonly ends: readonly number[];
-  /** 範囲の中に描いた、走りたい所。 */
-  readonly bands: readonly RideBand[];
+  /** 地図に置いたものを、何も置いていない始めから今までに直した順に。 */
+  readonly placed: readonly Placed[];
   readonly options: readonly EditOption[] | null;
   /** 選んでいる候補のルートのid。 */
   readonly chosenId: string | null;
@@ -83,20 +92,18 @@ const sectionBetween = (origins: readonly number[], destinations: readonly numbe
 /** 候補を並べる前の、変え方を選ぶ状態。 */
 const CHOOSING_HOW = {
   step: "origin",
-  ends: [],
-  bands: [],
+  placed: [NOTHING_PLACED],
   options: null,
   chosenId: null,
   focus: null,
   error: null,
 } as const;
 
-/** 探している途中も候補選びもやめて、端`ends`と線`bands`を直す所へ戻す（`abort`を替えると、前の頼みが止まる）。次の操作は、まだ置いていない端か、描くこと。 */
-const picking = (ends: Session["ends"], bands: Session["bands"]) => ({
+/** 探している途中も候補選びもやめて、`placed`まで置いた所へ戻す（`abort`を替えると、前の頼みが止まる）。次の操作は、まだ置いていない端か、描くこと。 */
+const picking = (placed: Session["placed"]) => ({
   ...CHOOSING_HOW,
-  ends,
-  bands,
-  step: STEPS[ends.length],
+  placed,
+  step: STEPS[placed.at(-1)!.ends.length],
   busy: null,
   abort: new AbortController(),
 });
@@ -192,15 +199,16 @@ export function useRouteEdit({
     return { options, chosenId: options[1].shape.current.id, sort: "recommended" };
   };
 
-  /** 始点から終点までを、描いた線の近くを走る道に替える候補を探す。線を描いていなければ、描くのをやめるだけ。 */
+  /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも置いていなければ、描くのをやめるだけ。 */
   const search = () => {
-    const { ends, bands } = session!;
-    if (bands.length === 0) return patch({ step: null });
+    const { ends, waypoints, bands } = session!.placed.at(-1)!;
+    if (waypoints.length + bands.length === 0) return patch({ step: null });
     const work = async (session: Session, now: Shape) => {
       const made = await ask(session, now, {
         kind: "section",
         start_km: ends[0],
         stop_km: ends[1],
+        waypoints: [...waypoints],
         bands: bands.map(mapMark),
       });
       // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
@@ -246,7 +254,8 @@ export function useRouteEdit({
 
   const options = session?.options ?? null;
   const looking = session !== null && (session.busy !== null || options !== null);
-  const { ends, bands } = session ?? CHOOSING_HOW;
+  // 候補が並ぶ間は、置いたものを見せない。
+  const { ends, waypoints, bands } = (options === null ? session?.placed.at(-1) : null) ?? NOTHING_PLACED;
   const step = looking || session === null ? null : session.step;
   const chosen = options?.find(({ shape }) => shape.current.id === session?.chosenId) ?? null;
   const shownRoute = chosen?.shape.current ?? current;
@@ -265,16 +274,24 @@ export function useRouteEdit({
     [patch],
   );
   const track = useMemo(() => (current === null ? [] : routeTrack(current.segments)), [current]);
-  /** `index`番目の端（始点・終点）を地点`at`に置き、次の操作へ進む。 */
-  const placeEnd = (index: number, at: Coordinates) => {
+  /** 置いたものを`change`のとおり直し、次の操作へ進む。引いて動かした（`moved`）ときは、両方の端が置いてあれば、選んでいる操作を
+   * 変えない（続けて別のものも動かせる）。 */
+  const place = (change: (now: Placed) => Partial<Placed>, moved = false) =>
+    patch(({ placed, step }) => {
+      const now = placed.at(-1)!;
+      const next = picking([...placed, { ...now, ...change(now) }]);
+      return moved && next.step === "draw" ? { ...next, step } : next;
+    });
+  /** `index`番目の端（始点・終点）を地点`at`に置いた、始点・終点の並び。 */
+  const endsWith = (index: number, at: Coordinates) => {
     const here = kmsAtPoint(track, at);
-    if (ends.length === 0 || (ends.length === 1 && index === 0)) return picking([here[0]], bands);
+    if (ends.length === 0 || (ends.length === 1 && index === 0)) return [here[0]];
     const [longitude, latitude] = pointAtKm(track, ends[1 - index]);
     const there = kmsAtPoint(track, { longitude, latitude });
     const [origins, destinations] = index === 0 ? [here, there] : [there, here];
-    const section = sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins);
-    return picking(section ?? [ends[1 - index]], bands);
+    return sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins) ?? [ends[1 - index]];
   };
+  const lineEdits = bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) })));
   const panel =
     session === null || now === null || editingRoute === null || shownRoute === null
       ? null
@@ -306,15 +323,15 @@ export function useRouteEdit({
           /** 変更した所を1つだけ取り消す（`edits`の並びの番号）。 */
           onRestore: (index: number) => void restore(index),
           onRestoreDirection: () => void turn(false),
-          /** 直前の操作を1つ戻す: 候補（探している途中も）・描いた線・置いた端・ルートの変更の順。 */
+          /** 直前の操作を1つ戻す: 候補（探している途中も）・地図に置いたもの・ルートの変更の順。 */
           onUndo: () => {
-            if (looking) patch(picking(ends, bands));
-            else if (bands.length > 0) patch(picking(ends, bands.slice(0, -1)));
-            else if (ends.length > 0) patch(picking(ends.slice(0, -1), bands));
+            const { placed } = session;
+            if (looking) patch(picking(placed));
+            else if (placed.length > 1) patch(picking(placed.slice(0, -1)));
             else patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, -1) });
           },
           onReset: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, 1) }),
-          canUndo: looking || ends.length > 0 || session.shapes.length > 1,
+          canUndo: looking || session.placed.length > 1 || session.shapes.length > 1,
           /** ルートを変えた回数（戻した分は引く）。 */
           changeCount: session.shapes.length - 1,
           changed,
@@ -345,21 +362,33 @@ export function useRouteEdit({
         abort: new AbortController(),
       });
     },
-    /** 道指定で描く操作（`MapView`の`bandEditing`）。候補が並ぶ間は、描いた線を見せない。 */
+    /** 道指定で描く操作（`MapView`の`bandEditing`）。 */
     draw: {
-      bands: options === null ? bands : CHOOSING_HOW.bands,
+      bands,
       drawing: step === "draw",
       refused: session !== null && session.error !== null,
-      ...bandListEdits((next) => patch(({ ends, bands }) => picking(ends, next(bands)))),
+      onDrawn: lineEdits.onDrawn,
+      onReverse: lineEdits.onReverse,
+      onRemove: lineEdits.onRemove,
+      waypoints: {
+        places: waypoints,
+        onAdd: (at: Coordinates) => place(({ waypoints }) => ({ waypoints: [...waypoints, at] })),
+        onMove: (index: number, at: Coordinates) =>
+          place(({ waypoints }) => ({ waypoints: waypoints.map((was, i) => (i === index ? at : was)) }), true),
+        onRemove: (index: number) => place(({ waypoints }) => ({ waypoints: waypoints.filter((_, i) => i !== index) })),
+      },
       onFinish: search,
     },
     /** 地図のルートの線を押したとき。候補が並ぶ間はその候補を選び、始点・終点を選んでいる間は押した所に置く。 */
     onRoutePress: (routeId: string, at: Coordinates) => {
       if (options !== null) choose(routeId);
-      else if (step === "origin" || step === "destination") patch(placeEnd(STEPS.indexOf(step), at));
+      else if (step === "origin" || step === "destination") {
+        const ends = endsWith(STEPS.indexOf(step), at);
+        place(() => ({ ends }));
+      }
     },
     /** 地図に置いた始点・終点の旗。 */
-    pins: (options === null ? ends : []).map((km, i) => {
+    pins: ends.map((km, i) => {
       const role = i === 0 ? "origin" : "destination";
       return {
         role,
@@ -367,11 +396,7 @@ export function useRouteEdit({
         at: pointAtKm(track, km),
         /** 引いている旗を、ルートの上に載せる。 */
         snapped: (at: Coordinates) => pointAtKm(track, kmsAtPoint(track, at)[0]),
-        /** 両方置いてあれば、選んでいる操作は変えない（続けてもう片方も動かせる）。 */
-        onMove: (at: Coordinates) => {
-          const placed = placeEnd(i, at);
-          patch(placed.step === "draw" ? { ...placed, step } : placed);
-        },
+        onMove: (at: Coordinates) => place(() => ({ ends: endsWith(i, at) }), true),
       } as const;
     }),
     panel,

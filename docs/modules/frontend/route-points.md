@@ -80,7 +80,7 @@
   ドラッグしても動かせるが、それだけだと画面に手掛かりが無い）。「現在地に戻す」は現在地を取り直して出発地もそこへ置く
   （`hooks/useLocation.ts: useLocation`の`resetOriginToCurrent`。地図の「現在地に移動」は出発地を変えない）。
 - **経由地は生成が受け付ける数まで**（生成物`route-generate-config.json`の`max_waypoints`。backendの
-  `domain/route_request.py: MAX_WAYPOINTS`。達したかの判断は`usePointPlacement.ts: waypointsFull`）。達したら地図の小窓の「経由」を押せなくして
+  `domain/route.py: MAX_WAYPOINTS`。達したかの判断は`usePointPlacement.ts: waypointsFull`）。達したら地図の小窓の「経由」を押せなくして
   使い方の文で伝え、「経由地を追加」を上限まで置いてあるという文に替える（置いた経由地を選んで消すことはできる）。超える点を置かせると、生成を押して初めて断られる。
 
 ### 名前のある点から置く

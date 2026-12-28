@@ -11,6 +11,7 @@
 
 import logging
 import re
+from collections.abc import Sequence
 
 import numpy as np
 import pytest
@@ -64,8 +65,9 @@ def _band(cells: list[tuple[int, int]]) -> RideBandMark:
     return RideBandMark(kind="ride_band", path=[lattice_at(*cell) for cell in cells], width_m=200)
 
 
-def _section(start_km: float, stop_km: float, *lines: list[tuple[int, int]]) -> SectionChange:
-    return SectionChange(kind="section", start_km=start_km, stop_km=stop_km, bands=[_band(line) for line in lines])
+def _section(start_km: float, stop_km: float, *lines: list[tuple[int, int]], waypoints: Sequence[tuple[int, int]] = ()) -> SectionChange:
+    return SectionChange(kind="section", start_km=start_km, stop_km=stop_km, bands=[_band(line) for line in lines],
+                         waypoints=[lattice_at(*cell) for cell in waypoints])
 
 
 async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS):
@@ -176,15 +178,30 @@ async def test_only_the_chosen_section_is_replaced_and_the_change_can_be_taken_b
         assert made.ride_band_km == []  # 変更の線は、条件に描いた「走りたい所」に数えない。
 
 
-@pytest.mark.parametrize("waypoint", [pytest.param((0, 2), id="範囲の中"), pytest.param((3, 0), id="範囲の外")])
-async def test_the_replaced_route_still_goes_through_the_waypoints(road_network_root, waypoint):
+@pytest.mark.parametrize(("placed", "added", "order"), [
+    pytest.param([(0, 2)], [], [(0, 2)], id="ルートの経由地が範囲の中"),
+    pytest.param([(3, 0)], [(1, 2)], [(1, 2), (3, 0)], id="ルートの経由地が範囲の外"),
+    pytest.param([], [(1, 3), (1, 1)], [(1, 3), (1, 1)], id="変更の経由地は置いた順"),
+    pytest.param([(0, 2)], [(1, 1), (1, 3)], [(1, 1), (0, 2), (1, 3)], id="ルートの経由地を変更の経由地の間で通る"),
+])
+async def test_the_replaced_route_goes_through_the_waypoints_of_the_route_and_of_the_change(road_network_root, placed, added, order):
     candidates = (await _lattice_edit(
-        road_network_root, _section(0, 4, [(1, 1), (1, 2)]),
-        points=FixedPoints(waypoints=[lattice_at(*waypoint)], destination=None))).candidates
+        road_network_root, _section(0, 4, [(1, 1), (1, 2)], waypoints=added),
+        points=FixedPoints(waypoints=[lattice_at(*cell) for cell in placed], destination=None))).candidates
 
+    start = lattice_node(0, 0)
     assert candidates
     for made in candidates:
-        assert node_key(lattice_node(*waypoint)) in made.node_ids
+        assert passes_in_order(made.node_ids, start, [lattice_node(*cell) for cell in order], start)
+        assert made.edge_ids[-12:] == RING[-12:]
+
+
+async def test_a_waypoint_on_an_end_or_repeated_does_not_make_the_route_leave_and_come_back(road_network_root):
+    once, repeated = [
+        (await _lattice_edit(road_network_root, _section(0, 4, waypoints=waypoints))).candidates
+        for waypoints in ([(1, 2)], [(0, 0), (1, 2), (1, 2), (0, 4)])]
+
+    assert once and [made.edge_ids for made in repeated] == [made.edge_ids for made in once]
 
 
 @pytest.mark.parametrize(("shared_m", "changed"), [pytest.param(20, 1, id="少しだけ戻る"), pytest.param(500, 2, id="しばらく戻る")])

@@ -2,9 +2,9 @@
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
  * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンが入っていてすぐなぞれ、なぞった線を、
- * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描き終えた線か、ペンを切って押した線の札が出て、何も無い所を押すと札と描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
- * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと札が出て、
- * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
+ * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描き終えた線か、ペンを切って押した線を直せて、何も無い所を押すと選びを外して描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
+ * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと、
+ * ペンを切ったまま描くモードに入り、向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  *
  * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
  * 描いた線がどの道を安くするか → backend の `tests/test_map_marks.py`・`tests/test_route_generation_behavior.py`。
@@ -30,6 +30,7 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates, RouteGenerateRequest } from "@/types/route";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
@@ -93,7 +94,7 @@ function sentBands(): RouteGenerateRequest["map_marks"] {
 }
 
 describe("走りたい所を描く", () => {
-  it("描くモードで描いた線を地図に残して生成の要求に描いた向きで載せ、地図の線を押すと向きを逆にでき、消すと載せない", async () => {
+  it("描くモードで描いた線を地図に残して生成の要求に描いた向きで載せ、あとから地図の線を押すと、その線を選んだ描くモードに戻って向きを逆にでき、消すと載せない", async () => {
     const { user } = renderHome();
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
 
@@ -104,7 +105,8 @@ describe("走りたい所を描く", () => {
     drawLine(PATH);
     expect(pen).toHaveAttribute("aria-pressed", "false");
     expect(drawing.finish).toBeNull();
-    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    const finish = () => user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    await finish();
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -115,7 +117,11 @@ describe("走りたい所を描く", () => {
     // 線を直すのは条件を触っている間（候補を見ている間に地図を押すと、区間の小窓が開く）。
     await touchConditions(user);
     clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
+    expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
+    expect(drawing.finish).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("map.band.reverse") }));
+    await finish();
+    expect(screen.queryByRole("button", { name: translate("map.band.remove") })).toBeNull();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(jobs.submitted).toHaveLength(2));
@@ -125,6 +131,7 @@ describe("走りたい所を描く", () => {
     clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
     await user.click(screen.getByRole("button", { name: translate("map.band.remove") }));
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
+    await finish();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(jobs.submitted).toHaveLength(3));
@@ -182,6 +189,23 @@ describe("走りたい所を描く", () => {
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
     expect(rideProfile()).not.toBeNull();
     expect(drawing.finish).toBeNull();
+  });
+
+  it("描ける数まで描いたあとに描き直しに入って線を消しても、押すまでペンは入らない", async () => {
+    const { user } = renderHome();
+    const press = (name: string) => user.click(screen.getByRole("button", { name }));
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    drawLine(PATH);
+    for (let count = 1; count < routeGenerateConfig.max_map_marks; count++) {
+      await press(translate("map.band.pen"));
+      drawLine(PATH);
+    }
+    await press(translate("map.band.finish"));
+    await press(translate("map.band.drawLabel"));
+    await press(translate("map.band.undo"));
+    expect(drawing.finish).toBeNull();
+    await press(translate("map.band.pen"));
+    expect(drawing.finish).not.toBeNull();
   });
 
   it("ペンの太さを1段太くして描くと、同じ倍率でも太さの比だけ広い帯を送る", async () => {

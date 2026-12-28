@@ -38,6 +38,7 @@ import { useRoadInspection } from "@/features/map/MapView/RoadInspectorPopup";
 import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { regulationRows } from "@/lib/regulationRows";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
+import { pinMarkName } from "@/components/PinMark/PinMark";
 import { RouteEditPin, type EditPin } from "@/features/map/MapView/RouteEditPin";
 import { RouteEditTag } from "@/features/map/MapView/RouteEditTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
@@ -255,7 +256,7 @@ export default function MapView({
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
     onEditRoutePress,
     onRouteSelect,
-    onBandSelect: bandEditor.onBandSelect,
+    onBandPress: bandEditor.onPress,
     ride,
     selectedRoute,
     selectedSectionPath,
@@ -409,6 +410,25 @@ export default function MapView({
       {editPins.map((pin) => (
         <RouteEditPin key={`${pin.role}-${bandEditor.pen}`} mapRef={mapRef} pin={pin} movable={!bandEditor.pen} />
       ))}
+      {bandEditing.waypoints?.places.map(({ longitude, latitude }, i) => {
+        const label = String(i + 1);
+        return (
+          <RouteEditPin
+            key={`${label}-${bandEditor.pen}`}
+            mapRef={mapRef}
+            pin={{
+              role: "waypoint",
+              label,
+              name: pinMarkName("waypoint", label),
+              at: [longitude, latitude],
+              onMove: (at) => bandEditing.waypoints!.onMove(i, at),
+              onPress: bandEditing.drawing ? () => bandEditor.onWaypointPress(i) : undefined,
+            }}
+            movable={!bandEditor.pen}
+            selected={bandEditor.selectedWaypoint === i}
+          />
+        );
+      })}
       {edit?.tags.map((tag) => (
         <RouteEditTag key={tag.key} mapRef={mapRef} tag={tag} />
       ))}

@@ -18,7 +18,6 @@ from app.config import settings
 from app.domain.route_request import (
     MAX_ROUTE_DISTANCE_KM,
     MAX_ROUTES,
-    MAX_WAYPOINTS,
     MIN_ROUTES,
     AssumedSpeedKmh,
     DistanceTarget,
@@ -28,13 +27,12 @@ from app.domain.route_request import (
     RequestedConditions,
     RouteTarget,
     check_points_within_reach,
-    check_waypoint_count,
     nothing_to_generate_error,
 )
 from app.domain.map_marks import MapMarks
 from app.domain.geo import Latitude, Longitude, haversine_distance_km
 from app.domain.errors import GENERATION_BUSY_MESSAGE
-from app.domain.route import Coordinates
+from app.domain.route import Coordinates, Waypoints
 from app.domain.route_editing import RouteEdit, edited_bands
 from app.infrastructure import job_registry
 from app.services.generation_slots import GenerationSlots
@@ -68,7 +66,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
     # ユーザーが地図上で指定した経由地（起点→経由地1→...→終点の順に通る）。bboxが際限なく広がらないよう、
     # 起点から`MAX_ROUTE_DISTANCE_KM`以内という緩いガードのみ課す（詳細な妥当性はルーティング自体の
     # 成否に委ねる）。
-    waypoints: list[Coordinates] | None = Field(default=None, max_length=MAX_WAYPOINTS)
+    waypoints: Waypoints | None = None
     # 指定時は目的地で終わる（無ければ起点で終わる周回。目的地が起点と同じ道路のNodeへ寄るときも周回）。
     destination: Coordinates | None = None
     # 出発時刻。風の時間変化評価（レグごとの通過予測時刻）の起点になる。naive値はJSTとして扱い、JSTの時刻にして持つ。
@@ -78,14 +76,6 @@ class RouteGenerateRequest(CostPreferenceRequest):
     # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、帯の近くを描いた向きに沿って走る道を安く見積もるだけ
     # （`domain/map_marks.py`）。
     map_marks: MapMarks | None = None
-
-    # 画面の操作で届く上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
-    @field_validator("waypoints", mode="before")
-    @classmethod
-    def _check_waypoint_count(cls, value: object) -> object:
-        if isinstance(value, list):
-            check_waypoint_count(len(value))
-        return value
 
     @field_validator("start_time")
     @classmethod
