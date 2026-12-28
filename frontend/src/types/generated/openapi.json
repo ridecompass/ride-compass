@@ -6329,13 +6329,6 @@
             "type": "array",
             "title": "Edge Ids"
           },
-          "edge_point_offsets": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Edge Point Offsets"
-          },
           "node_ids": {
             "items": {
               "type": "string"
@@ -6423,7 +6416,6 @@
           "penalty_seconds_per_km",
           "missing_travel_data_share",
           "edge_ids",
-          "edge_point_offsets",
           "node_ids",
           "turns",
           "waypoint_distances_km",

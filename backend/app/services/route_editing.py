@@ -28,7 +28,7 @@ class _Editor:
     """今のルート1本の変更1つ。"""
 
     def __init__(self, engine: RoadGraphEngine, context: RoadGraphContext, edit: RouteEdit, waypoints: list[Coordinates],
-                 end: ResolvedEnd, max_routes: int):
+                 end: ResolvedEnd | None, max_routes: int):
         self.engine, self.context, self.edit, self.waypoints, self.end, self.max_routes = engine, context, edit, waypoints, end, max_routes
         # ルートは区間の番号の列で、`now_m`は今のルートの道の境ごとの、始まりからの長さ（m）。
         self.now, self.base = engine.path_of(context, edit.edge_ids), engine.path_of(context, edit.base_edge_ids)
@@ -57,7 +57,7 @@ class _Editor:
             return await self._drawn(change.band, waypoint_places)
         return await self._through([], self.waypoints, self.end, float(self.now_m[-1]), 1)
 
-    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd, length_m: float, count: int) -> list[list[int]]:
+    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, length_m: float, count: int) -> list[list[int]]:
         """`ridden`の先から`points`を順に通って`end`へ着く、全長が`length_m`前後の道を選んだ、出発地からの区間の列。"""
         try:
             fixed = await self.engine.trace_fixed_points(self.context, points, end, ridden=ridden)
@@ -129,8 +129,6 @@ async def edited_routes(
     max_routes: int, start_time: datetime,
 ) -> list[tuple[EvaluatedRoute, RouteEditResult]] | str:
     """今のルートに変更`edit`をしたルートを、評価して返す（おすすめの順）。無ければ、利用者へ見せる理由。"""
-    if end is None:
-        raise RoutingError("終点を道路網へ寄せられません")
     editor = _Editor(engine, context, edit, waypoints, end, max_routes)
 
     async def evaluated(path: list[int], through: list[Coordinates]) -> tuple[TracedLoop, EvaluatedRoute]:

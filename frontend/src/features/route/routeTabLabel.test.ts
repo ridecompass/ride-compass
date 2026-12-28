@@ -1,12 +1,12 @@
 // @vitest-environment node
 /**
- * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・群・名前。
- * - `routeListEntries`: 生成した候補（届いた順にA・B…）・編集で作ったルート（元の候補の名前に番号）の順に、群を付けて置く。
+ * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・名前。
+ * - `routeListEntries`: 生成した候補（届いた順にA・B…）・編集で作ったルート（元の候補の名前に番号）の順に置く。
  *   生成した候補は並べ方の値の小さい順に並べ替え、名前はおすすめの順のまま変えない
  * - `distanceGoalOf`: 距離で並べる基準（周回だけが頼んだ距離に近い順）
  *
  * ここで見ないもの:
- * - 一覧・タブへの描き方（群の印・区切りの線） → `RouteOutcome/RouteOutcome.test.tsx`
+ * - 一覧・タブへの描き方（区切りの線） → `RouteOutcome/RouteOutcome.test.tsx`
  * - 生成した候補をこの並びで結果へ渡すこと → `useRouteGeneration.result.test.ts`
  */
 import { describe, expect, it } from "vitest";
@@ -20,9 +20,9 @@ function route(id: string, seconds: number, overrides: Partial<RouteCandidate> =
   return makeRouteCandidate({ id, direction_label: `${id}の方位`, estimated_duration_seconds: seconds, ...overrides });
 }
 
-/** 行を「id:群:名前」で並べる。 */
+/** 行を「id:比べる相手のいる候補か:名前」で並べる。 */
 function entriesOf(entries: ReturnType<typeof routeListEntries<RouteCandidate>>) {
-  return entries.map((e) => `${e.route.id}:${e.group}:${e.name}`);
+  return entries.map((e) => `${e.route.id}:${e.compared}:${e.name}`);
 }
 
 describe("routeListEntries", () => {
@@ -35,13 +35,13 @@ describe("routeListEntries", () => {
       { route: route("e4", 630), originId: "b" },
     ];
     expect(entriesOf(routeListEntries(generated, edits))).toEqual([
-      "a:generated:A",
-      "b:generated:B",
-      "c:generated:C",
-      "e1:edited:B-1",
-      "e2:edited:B-2",
-      "e3:edited:A-1",
-      "e4:edited:B-3",
+      "a:true:A",
+      "b:true:B",
+      "c:true:C",
+      "e1:false:B-1",
+      "e2:false:B-2",
+      "e3:false:A-1",
+      "e4:false:B-3",
     ]);
   });
 

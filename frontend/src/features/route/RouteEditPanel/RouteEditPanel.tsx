@@ -2,7 +2,7 @@
 
 import { ArrowLeftRight, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState } from "react";
 
 import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
@@ -36,32 +36,17 @@ type PanelProps = RouteEditPanelProps & {
 
 const HINT = textVariants({ variant: "hint" });
 
-/** 上の帯の操作1つ。`count`はアイコンの角に置く数（0なら出さない）。 */
-function BarButton({
-  icon,
-  label,
-  count = 0,
-  ...props
-}: { icon: ReactNode; label: string; count?: number } & ComponentProps<typeof Button>) {
-  return (
-    // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
-    <Button variant={props.disabled ? "ghost" : "text"} size="stacked" className="relative" {...props}>
-      {icon}
-      {count > 0 && (
-        <Badge variant="count" className="absolute -top-0.5 right-3" aria-hidden="true">
-          {count}
-        </Badge>
-      )}
-      {/* 帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */}
-      <span className="break-keep whitespace-normal">{phrased(label)}</span>
-    </Button>
-  );
-}
-
 /** 「候補へ戻る」と、変え方を選ぶ・戻す操作の帯。 */
 function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
   const [discarding, setDiscarding] = useState(false);
+  const waiting = props.busy !== null;
+  const actions = [
+    { key: "draw", icon: <Pencil />, disabled: waiting, onClick: props.onDraw },
+    { key: "reverse", icon: <ArrowLeftRight />, disabled: waiting || !props.canReverse, onClick: props.onReverse },
+    { key: "undo", icon: <UndoIcon />, disabled: !props.canUndo, onClick: props.onUndo },
+    { key: "reset", icon: <UndoAllIcon />, disabled: waiting || props.changeCount === 0, onClick: props.onReset },
+  ] as const;
   return (
     <div className="flex items-center justify-between">
       <div className="flex flex-none">
@@ -79,35 +64,29 @@ function Bar(props: RouteEditPanelProps) {
         </ConfirmDialog>
       </div>
       <div className="grid w-60 min-w-0 grid-cols-4">
-        <BarButton
-          icon={<Pencil />}
-          label={t("draw")}
-          usage={t("drawUsage")}
-          disabled={props.busy !== null}
-          onClick={props.onDraw}
-        />
-        <BarButton
-          icon={<ArrowLeftRight />}
-          label={props.reversed ? t("forward") : t("reverse")}
-          usage={t("reverseUsage")}
-          disabled={props.busy !== null || !props.canReverse}
-          onClick={props.onReverse}
-        />
-        <BarButton
-          icon={<UndoIcon />}
-          label={t("undo")}
-          usage={t("undoUsage")}
-          disabled={!props.canUndo}
-          onClick={props.onUndo}
-          count={props.changeCount}
-        />
-        <BarButton
-          icon={<UndoAllIcon />}
-          label={t("reset")}
-          usage={t("resetUsage")}
-          disabled={props.busy !== null || props.changeCount === 0}
-          onClick={props.onReset}
-        />
+        {actions.map(({ key, icon, disabled, onClick }) => (
+          // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
+          <Button
+            key={key}
+            variant={disabled ? "ghost" : "text"}
+            size="stacked"
+            className="relative"
+            usage={t(`${key}Usage`)}
+            disabled={disabled}
+            onClick={onClick}
+          >
+            {icon}
+            {key === "undo" && props.changeCount > 0 && (
+              <Badge variant="count" className="absolute -top-0.5 right-3" aria-hidden="true">
+                {props.changeCount}
+              </Badge>
+            )}
+            {/* 帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */}
+            <span className="break-keep whitespace-normal">
+              {phrased(t(key === "reverse" && props.reversed ? "forward" : key))}
+            </span>
+          </Button>
+        ))}
       </div>
     </div>
   );
@@ -119,7 +98,6 @@ function Bar(props: RouteEditPanelProps) {
  */
 function Figures({ shown: route, from, options, changed }: PanelProps) {
   const t = useTranslations("route.edit");
-  const duration = metricDifferences(from, route).find(({ figure }) => figure === "duration")!;
   return (
     <div className="min-w-0 whitespace-nowrap tabular-nums">
       <p className="m-0 flex items-baseline gap-x-1.5">
@@ -129,7 +107,7 @@ function Figures({ shown: route, from, options, changed }: PanelProps) {
         </span>
         {options === null && changed && (
           <span className="text-hint">
-            <MetricDelta metric={duration} />
+            <MetricDelta metric={metricDifferences(from, route).duration} />
           </span>
         )}
       </p>
@@ -175,27 +153,18 @@ function Head(props: PanelProps) {
         {busy}…
       </p>
     );
+  const { key, icon, disabled, onClick } =
+    options === null
+      ? ({ key: "apply", icon: <NewRouteIcon />, disabled: !props.changed, onClick: props.onApply } as const)
+      : ({ key: "take", icon: <RouteEditIcon />, disabled: chosen === options[0], onClick: props.onTake } as const);
   return (
     <div className="flex flex-col gap-2 pb-1">
       <div className="flex items-center justify-between gap-2">
         <Figures {...props} />
-        {options === null ? (
-          <Button variant="primary" size="lg" onClick={props.onApply} disabled={!props.changed} usage={t("applyUsage")}>
-            <NewRouteIcon />
-            {t("apply")}
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={props.onTake}
-            disabled={chosen === null || chosen === options[0]}
-            usage={t("takeUsage")}
-          >
-            <RouteEditIcon />
-            {t("take")}
-          </Button>
-        )}
+        <Button variant="primary" size="lg" onClick={onClick} disabled={disabled} usage={t(`${key}Usage`)}>
+          {icon}
+          {t(key)}
+        </Button>
       </div>
       {error && <ErrorText>{error}</ErrorText>}
       {options !== null && <OptionCards {...props} options={options} />}

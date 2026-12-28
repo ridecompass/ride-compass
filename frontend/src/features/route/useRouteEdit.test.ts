@@ -104,8 +104,8 @@ beforeEach(() => {
 
 const requests = () => submitted.map(({ body }) => body as RouteGenerateRequest);
 
-type Props = Pick<Parameters<typeof useRouteEdit>[0], "routes" | "generatedInput" | "hasSelectedRoute">;
-const PROPS: Props = { routes: [LOOP], generatedInput: BASIS, hasSelectedRoute: true };
+type Props = Pick<Parameters<typeof useRouteEdit>[0], "routes" | "generatedInput">;
+const PROPS: Props = { routes: [LOOP], generatedInput: BASIS };
 
 function startEdit(props: Partial<Props> = {}) {
   const onApplied = vi.fn();
@@ -319,18 +319,9 @@ describe("待ちと失敗", () => {
   });
 });
 
-describe("始めと終わり", () => {
-  it.each([
-    ["生成の入力が無い", { generatedInput: null }],
-    ["候補を選んでいない", { hasSelectedRoute: false }],
-  ])("%s間は始められない", (_, props) => {
-    expect(startEdit(props).view().canStart).toBe(false);
-  });
-
-  it("候補を作り直すと、編集が終わる", () => {
-    const edit = startEdit();
-    expect(edit.view().editingRoute).toBe(LOOP);
-    edit.rerender({ ...PROPS, generatedInput: { ...BASIS } });
-    expect(edit.view().editingRoute).toBeNull();
-  });
+it("候補を作り直すと、編集が終わる", () => {
+  const edit = startEdit();
+  expect(edit.view().editingRoute).toBe(LOOP);
+  edit.rerender({ ...PROPS, generatedInput: { ...BASIS } });
+  expect(edit.view().editingRoute).toBeNull();
 });

@@ -24,9 +24,6 @@ const PEN_WIDTHS = [
   { key: "thick", px: 66 },
 ] as const;
 export type PenWidth = (typeof PEN_WIDTHS)[number];
-/** Terra Draw の、なぞって描くモードと、何も描かないモード。 */
-const DRAW_MODE = "freehand-linestring";
-const REST_MODE = "static";
 const PEN_WIDTH_STORAGE_KEY = "ridecompass:ride-band-pen-width";
 
 /** 選んでいるペンの太さの段（端末に覚える）と、次の段へ回す操作。保存値が段の外なら細にする。 */
@@ -78,24 +75,13 @@ export function useBandDrawing(
       ],
     });
     draw.start();
-    draw.setMode(DRAW_MODE);
-    // Terra Draw は2本目の指を数えず1本目で描き続けるので、指の数をここで見る。
-    const fingers = new Set<number>();
-    const watching = new AbortController();
-    const press = (event: PointerEvent) => {
-      if (event.pointerType !== "touch") return;
-      fingers.add(event.pointerId);
-      if (fingers.size !== 2) return;
-      draw.setMode(REST_MODE);
-      map.dragPan.enable();
+    draw.setMode("freehand-linestring");
+    // Terra Draw は2本目の指を数えず1本目で描き続けるので、ここで見る。ほかに触れている指が無いときの指だけが`isPrimary`になる。
+    const press = ({ isPrimary }: PointerEvent) => {
+      draw.setMode(isPrimary ? "freehand-linestring" : "static");
+      if (!isPrimary) map.dragPan.enable();
     };
-    const lift = (event: PointerEvent) => {
-      if (fingers.delete(event.pointerId) && fingers.size === 0 && draw.getMode() === REST_MODE)
-        draw.setMode(DRAW_MODE);
-    };
-    map.getContainer().addEventListener("pointerdown", press, watching);
-    window.addEventListener("pointerup", lift, watching);
-    window.addEventListener("pointercancel", lift, watching);
+    map.getContainer().addEventListener("pointerdown", press, true);
     draw.on("finish", (id) => {
       const feature = draw.getSnapshotFeature(id);
       draw.removeFeatures([id]);
@@ -105,7 +91,7 @@ export function useBandDrawing(
       latest.current({ path: thinnedBandPath(path), widthM: bandWidthM(map, path[0].latitude, widthPx) });
     });
     return () => {
-      watching.abort();
+      map.getContainer().removeEventListener("pointerdown", press, true);
       draw.stop();
     };
   }, [mapRef, active, widthPx]);

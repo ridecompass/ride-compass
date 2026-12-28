@@ -64,9 +64,8 @@ interface OverlayProfileProps extends Pick<RouteEditPanelProps, "spots" | "focus
  * 同じ横の位置で1本ずつ置く。難所の番号を押すと、何の難所かを出す。
  */
 export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: OverlayProfileProps) {
-  const t = useTranslations("route.edit");
+  const t = useTranslations("route");
   const wordsOf = useHardSpotWords();
-  const { name } = chosen;
   const alone = chosen.shape.current === now;
   const { spans, width, wholes, parts, lines, ghosts, loads, low, high } = useMemo(() => {
     const { route: next, loKm, hiKm } = chosen.range;
@@ -101,7 +100,8 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
   const picked = segment.selectedRouteSegment;
   const part = picked === null ? undefined : parts[wholes.indexOf(picked.segment)];
 
-  const xOf = (km: number) => (width > 0 ? (km / width) * PROFILE_VIEW_WIDTH : 0);
+  if (parts.length === 0 || width <= 0 || lines.length === 0) return null;
+  const xOf = (km: number) => (km / width) * PROFILE_VIEW_WIDTH;
   const yOf = heightScale({ min: low, max: high }, TOP, BOTTOM);
   const pointsOf = (points: readonly OverlayPoint[]) => points.map(([x, h]) => `${xOf(x)},${yOf(h)}`);
   const at = (km: number) => overlayX(spans, km);
@@ -112,10 +112,9 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
   const apart = spans.filter(({ same }) => !same);
   const words = spots.map(wordsOf);
   const focused = focus === null ? undefined : spots[focus];
-  if (parts.length === 0 || width <= 0 || lines.length === 0) return null;
   const lanes = [
-    { side: "after", label: name, tone: "text-accent-text" },
-    ...(alone ? [] : [{ side: "before", label: t("current"), tone: "text-foreground" }]),
+    { side: "after", label: chosen.name, tone: "text-accent-text" },
+    ...(alone ? [] : [{ side: "before", label: t("edit.current"), tone: "text-foreground" }]),
   ];
 
   return (
@@ -148,7 +147,7 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
                   aria-label={`${index + 1} ${word.name} ${word.amount}`}
                   aria-pressed={focus === index}
                   onClick={() => onFocus(index)}
-                  usage={t("spotUsage")}
+                  usage={t("edit.spotUsage")}
                 >
                   <PopupMarkNumber number={index + 1} />
                 </Button>
@@ -156,11 +155,11 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
             </div>
           </>
         )}
-        <span className="self-start text-muted">{t("height")}</span>
+        <span className="self-start text-muted">{t("segment.tab.elevation")}</span>
         <ProfileChart
           scale={scale}
-          label={t("chart")}
-          usage={t("chartUsage")}
+          label={t("profile.chart")}
+          usage={t("edit.chartUsage")}
           height={ELEVATION_HEIGHT}
           selected={picked === null || part === undefined ? null : { ...picked, segment: part }}
           onSelect={(hit) =>
@@ -208,7 +207,7 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
             />
           ))}
         </ProfileChart>
-        <span className="leading-none text-muted">{t("load")}</span>
+        <span className="leading-none text-muted">{t("figures.burden")}</span>
         <span />
         {lanes.map(({ side, label, tone }) => (
           <Fragment key={side}>

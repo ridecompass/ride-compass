@@ -155,7 +155,7 @@ export async function editRoute(page: Page, width: WidthName): Promise<void> {
     route.fulfill({ json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [answers.shift()!] }) }),
   );
   await generate(page, width);
-  await page.getByRole("button", { name: translate("route.candidate.editLabel") }).click();
+  await page.getByRole("button", { name: translate("route.edit.heading") }).click();
   await page.getByRole("button", { name: translate("route.edit.reverse") }).click();
   await expect(page.getByRole("list", { name: translate("route.edit.optionList") })).toBeVisible();
   await settle(page);

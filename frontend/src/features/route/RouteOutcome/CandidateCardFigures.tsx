@@ -8,10 +8,9 @@ import {
   LightestRouteIcon,
   RecommendedRouteIcon,
 } from "@/components/ui/icons/lucideIcons";
-import type { RouteFigures } from "@/features/route/routeFigures";
 import { candidateMeasure, type CandidateSort } from "@/features/route/routeTabLabel";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
-import { metricDifferences } from "@/features/route/routeEditDiff";
+import { metricDifferences, type MetricDifference, type RouteFigures } from "@/features/route/routeEditDiff";
 import { DISTANCE_SHOWN, formatKm, formatMetric, roundToDigits } from "@/lib/numberFormat";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
@@ -183,15 +182,15 @@ export function CandidateCardFigures({
  */
 export function CandidateChangeFigures({ figures, from }: { figures: RouteFigures; from: RouteFigures | null }) {
   const t = useTranslations("route.figures");
-  const [distance, duration, burden] = metricDifferences(from ?? figures, figures).map((metric) =>
-    from === null ? formatMetric(metric, metric.base) : <MetricDelta key={metric.figure} metric={metric} />,
-  );
+  const { distance, duration, burden } = metricDifferences(from ?? figures, figures);
+  const written = (metric: MetricDifference) =>
+    from === null ? formatMetric(metric, metric.base) : <MetricDelta metric={metric} />;
   return (
     <>
-      <span>{duration}</span> <span className="text-caption font-normal text-muted">{distance}</span>{" "}
+      <span>{written(duration)}</span> <span className="text-caption font-normal text-muted">{written(distance)}</span>{" "}
       <span className="text-caption col-span-2 font-normal text-muted">
         {t("burden")}
-        {burden}
+        {written(burden)}
       </span>
     </>
   );

@@ -4,9 +4,6 @@ import type { RouteCandidate } from "@/types/route";
 //
 // 生成した候補の名前（A・B…）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
 
-/** 一覧の群。並びは生成した候補 → 編集で作ったルートで、群が変わる所に区切りの線を引く。 */
-type RouteListGroup = "generated" | "edited";
-
 /** 生成した候補の並べ方。`recommended`はbackendが返したおすすめの順、ほかは`candidateMeasure`の小さい順。 */
 export type CandidateSort = "recommended" | "duration" | "burden" | "distance";
 type CandidateMeasure = Exclude<CandidateSort, "recommended">;
@@ -53,11 +50,12 @@ export function candidateName(index: number): string {
   return String.fromCharCode("A".charCodeAt(0) + index);
 }
 
-/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、編集で作ったルートの元との差にも使う）。 */
-interface RouteListEntry<T> {
-  route: T;
-  group: RouteListGroup;
-  name: string;
+/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、編集で作ったルートの元との差にも使う）、`compared`は並べ替えと
+ * 印の対象か（比べる相手のいる候補）。 */
+export interface RouteListEntry<T> {
+  readonly route: T;
+  readonly name: string;
+  readonly compared: boolean;
 }
 
 /**
@@ -73,20 +71,14 @@ export function routeListEntries<T extends MeasuredRoute>(
   sort: CandidateSort = "recommended",
   distanceGoalKm: number | null = null,
 ): RouteListEntry<T>[] {
-  const numbered = generated.map((route, index) => ({
-    route,
-    group: "generated" as const,
-    name: candidateName(index),
-  }));
+  const named = generated.map((route, index) => ({ route, name: candidateName(index), compared: true }));
   // ルートごとの、たどった元の候補の名前。編集は元より後ろに並ぶので、前から順に引ける。
-  const roots = new Map(generated.map((route, index) => [route.id, candidateName(index)]));
-  const counts = new Map<string, number>();
+  const roots = new Map(named.map(({ route, name }) => [route.id, name]));
   const edited = edits.map(({ route, originId }) => {
-    const origin = roots.get(originId) ?? "";
-    const count = (counts.get(origin) ?? 0) + 1;
-    roots.set(route.id, origin);
-    counts.set(origin, count);
-    return { route, group: "edited" as const, name: `${origin}-${count}` };
+    const root = roots.get(originId) ?? "";
+    const count = [...roots.values()].filter((name) => name === root).length;
+    roots.set(route.id, root);
+    return { route, name: `${root}-${count}`, compared: false };
   });
-  return [...sortedCandidates(numbered, sort, distanceGoalKm), ...edited];
+  return [...sortedCandidates(named, sort, distanceGoalKm), ...edited];
 }

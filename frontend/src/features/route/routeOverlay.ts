@@ -71,40 +71,31 @@ function overlayPieces(
   route: RouteCandidate,
 ): { segment: RouteSegmentDetail; x: number; end: number }[] {
   return spans.flatMap(({ x, [side]: [from, to] }) => {
-    const xOf = (km: number) => x + Math.abs(km - from);
     const pieces = stretchesBetween(route.segments, Math.min(from, to), Math.max(from, to));
-    return from > to
-      ? pieces.reverse().map(({ segment, startKm, endKm }) => ({ segment, x: xOf(endKm), end: xOf(startKm) }))
-      : pieces.map(({ segment, startKm, endKm }) => ({ segment, x: xOf(startKm), end: xOf(endKm) }));
+    return (from > to ? pieces.reverse() : pieces).map(({ segment, startKm, endKm }) => {
+      const [near, far] = from > to ? [endKm, startKm] : [startKm, endKm];
+      return { segment, x: x + Math.abs(near - from), end: x + Math.abs(far - from) };
+    });
   });
-}
-
-/** 負荷の帯の1つ。`differs`は、もう1本のルートと負荷の色が違う（か、もう1本に道が無い）所か。 */
-interface LoadBlock {
-  readonly side: Side;
-  readonly differs: boolean;
-  readonly x: number;
-  readonly width: number;
-  readonly color: string | undefined;
 }
 
 /** 負荷の帯の1つの最も短い幅（横軸の長さに対する割合）。これより細かい区間は、まとめて平均の負荷にする。 */
 const LOAD_MIN_RATIO = 1 / 24;
 
-/** 2本のルートの負荷の帯を、同じ横の位置で返す。 */
+/** 2本のルートの負荷の帯を、同じ横の位置で返す。`differs`は、もう1本のルートと負荷の色が違う（か、もう1本に道が無い）所か。 */
 export function overlayLoads(
   spans: readonly OverlaySpan[],
   before: RouteCandidate | null,
   after: RouteCandidate,
   colorOf: (segment: RouteSegmentDetail, secondsPerKm: number) => string | undefined,
-): LoadBlock[] {
+) {
   const total = overlayWidth(spans);
   const least = total * LOAD_MIN_RATIO;
   const pieces = {
     before: before === null ? [] : overlayPieces(spans, "before", before),
     after: overlayPieces(spans, "after", after),
   };
-  const blockOf = (side: Side, from: number, to: number): LoadBlock | null => {
+  const blockOf = (side: Side, from: number, to: number) => {
     const inside = pieces[side].filter((piece) => piece.end > from && piece.x < to);
     if (inside.length === 0) return null;
     let [seconds, km] = [0, 0];
@@ -129,7 +120,7 @@ export function overlayLoads(
   return groups.flatMap(({ same, x, width }) => {
     const cuts = [x];
     for (const cut of ends) if (cut - cuts[cuts.length - 1] >= least && x + width - cut >= least) cuts.push(cut);
-    return cuts.flatMap((from, i): LoadBlock[] => {
+    return cuts.flatMap((from, i) => {
       const to = cuts[i + 1] ?? x + width;
       const [a, b] = [blockOf("before", from, to), blockOf("after", from, to)];
       if (a !== null && b !== null && (same || (a.color === b.color && a.width === b.width)))

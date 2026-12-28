@@ -209,7 +209,6 @@ def _build_candidate(
         geometry=geometry,
         point_distances_m=point_distances_m,
         edge_ids=[edge.edge_id for edge in edges_in_path],
-        edge_point_offsets=edge_point_offsets,
         node_ids=(
             [edges_in_path[0].from_node_id, *(edge.to_node_id for edge in edges_in_path)]
             if edges_in_path else []

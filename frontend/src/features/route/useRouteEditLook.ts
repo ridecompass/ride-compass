@@ -14,6 +14,7 @@ type LngLat = readonly [number, number];
 const RING_EDGE_KM = 0.01;
 /** 候補の札の位置を探すときに、候補1つの範囲から等間隔に取る点の数。 */
 const TAG_SAMPLES = 100;
+const NO_OPTIONS: readonly EditOption[] = [];
 
 const pathOf = ({ route, loKm, hiKm }: RouteRange) => trackBetween(routeTrack(route.segments), loKm, hiKm);
 
@@ -44,24 +45,24 @@ function drawn({ route, loKm, hiKm }: RouteRange, faded: boolean): RouteEditLook
   }));
 }
 
-/** 見せているルートの、見比べる範囲だけをそのまま、残りと選んでいない候補を薄めて描く。 */
-function segmentsOf(range: RouteRange, options: readonly EditOption[] | null, chosen: EditOption | null) {
-  const { route, loKm, hiKm } = range;
-  return [
-    ...(options ?? []).filter((option) => option !== chosen).flatMap((option) => drawn(option.range, true)),
-    ...drawn({ route, loKm: 0, hiKm: loKm }, true),
-    ...drawn({ route, loKm: hiKm, hiKm: Infinity }, true),
-    ...drawn(range, false),
-  ];
-}
-
 /** ルート編集の間の地図の見え方。編集していなければ（`panel`がnull）null。 */
 export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLook | null {
   const t = useTranslations("route.edit");
-  const { range, options, chosen, spots, edits, drawing, open, focus, onChoose, onFocus } =
-    panel ?? ({} as Partial<RouteEditPanelProps>);
+  const {
+    range,
+    options: listed,
+    chosen,
+    spots,
+    edits,
+    drawing,
+    open,
+    focus,
+    onChoose,
+    onFocus,
+  } = panel ?? ({} as Partial<RouteEditPanelProps>);
+  const options = listed ?? NO_OPTIONS;
   // ルート全体が変わる候補は線がほとんど重なり、札の置き所が無い。
-  const nameSpots = useMemo(() => (!options || options[0].whole ? [] : tagSpots(options)), [options]);
+  const nameSpots = useMemo(() => (options.at(0)?.whole ? [] : tagSpots(options)), [options]);
   // 難所の番号は板の中身と合わせて読むので、スマホの板をたたんでいる間は出さない（PC の面はいつも開いている）。
   const isMobile = useIsMobile();
   const numbered = open || !isMobile;
@@ -71,7 +72,7 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
     const marked = [
       ...spots.map(({ start_km, end_km }, i) => ({ text: i + 1, km: [start_km, end_km] })),
       // 候補が並ぶ間は、難所だけにする。
-      ...(options ? [] : edits.map(({ after }, i) => ({ text: t("edited", { number: String(i + 1) }), km: after }))),
+      ...(listed ? [] : edits.map(({ after }, i) => ({ text: t("edited", { number: String(i + 1) }), km: after }))),
     ].map(({ text, km: [from, to] }) => {
       const edge = to - from < RING_EDGE_KM ? RING_EDGE_KM : 0;
       // 長さの無い所でも、その地点に置く。
@@ -79,15 +80,21 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
     });
     const shown = drawing || !numbered ? [] : marked;
     return {
-      segments: segmentsOf(range, options ?? null, chosen ?? null),
-      options: (options ?? []).map((option) => ({ id: option.shape.current.id, path: pathOf(option.range) })),
+      // 見せているルートの、見比べる範囲だけをそのまま、残りと選んでいない候補を薄めて描く。
+      segments: [
+        ...options.filter((option) => option !== chosen).flatMap((option) => drawn(option.range, true)),
+        ...drawn({ ...range, loKm: 0, hiKm: range.loKm }, true),
+        ...drawn({ ...range, loKm: range.hiKm, hiKm: Infinity }, true),
+        ...drawn(range, false),
+      ],
+      options: options.map(({ shape, range }) => ({ id: shape.current.id, path: pathOf(range) })),
       onOptionSelect: onChoose,
       ringed: shown[focus ?? -1]?.path ?? null,
       tags: [
         ...(drawing ? [] : nameSpots).map((at, i) => {
-          const { name, shape } = options![i];
+          const { name, shape } = options[i];
           const { id } = shape.current;
-          return { key: id, at, text: name, pressed: options![i] === chosen, onPress: () => onChoose(id) };
+          return { key: id, at, text: name, pressed: options[i] === chosen, onPress: () => onChoose(id) };
         }),
         // 番号は、ルートが替わるたびに置き直して、いつも名前の札の上に重ねる。
         ...shown.map(({ at, text }, i) => ({
@@ -99,5 +106,5 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
         })),
       ],
     };
-  }, [range, options, chosen, spots, edits, drawing, numbered, focus, nameSpots, onChoose, onFocus, t]);
+  }, [range, listed, options, chosen, spots, edits, drawing, numbered, focus, nameSpots, onChoose, onFocus, t]);
 }

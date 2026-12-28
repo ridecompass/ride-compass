@@ -369,11 +369,6 @@ class EvaluatedRoute(StrictModel):
     # 経路を構成するEdge idの列（起点から順）。backendはステートレスのため、ルート編集は今のルートをこのidの列で受け取る。
     # エンジンが経路をEdgeの列として持たない場合は空のまま。
     edge_ids: list[str]
-    # `geometry.coordinates`におけるEdgeの境界点の位置（`edge_ids`より1件多い）。
-    # 隣接Edgeの境界点は重複させずに連結するため、座標列だけからはEdgeの境目を復元
-    # できない。Edge単位で決めた区間を地図へ帯として描くのに使う
-    # （`coordinates[offsets[i]:offsets[j] + 1]`がEdge i〜j-1の形状）。
-    edge_point_offsets: list[int]
     # 経路が通るNode idの列（起点から順。`edge_ids`より1件多く、`node_ids[i]`が
     # `edge_ids[i]`の始点、末尾が終点）。
     # `edge_ids`が空の候補では空のまま。

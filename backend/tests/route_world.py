@@ -352,7 +352,7 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float, co
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
         "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
                                     turn_penalty_seconds=0.0),
-        "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [], "edge_point_offsets": [],
+        "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [],
         "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [], "hard_spots": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,

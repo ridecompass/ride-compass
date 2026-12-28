@@ -33,7 +33,6 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
     penalty_seconds_per_km: 0,
     missing_travel_data_share: 0,
     edge_ids: [],
-    edge_point_offsets: [],
     node_ids: [],
     turns: [],
     waypoint_distances_km: [],
@@ -48,9 +47,9 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
 export type Places = Readonly<Record<string, readonly [number, number]>>;
 
 /**
- * 地点を順に通る経路の形（`edge_ids`・`edge_point_offsets`・`node_ids`・`geometry`・`segments`）を、backendの契約
+ * 地点を順に通る経路の形（`edge_ids`・`node_ids`・`geometry`・`segments`）を、backendの契約
  * （`backend/app/domain/route.py: RouteCandidate`）どおりに組む。Edge idは両端の地点の名前を「-」でつないだもの、
- * Node idは地点の名前。Edgeごとに中間点を1つ挟むので、Edgeの境界の位置（`edge_point_offsets`）は座標の位置と食い違う。
+ * Node idは地点の名前。Edgeごとに中間点を1つ挟むので、`i`番目の地点は座標の`i * 2`番目になる。
  * 区間はEdge1本ずつで、長さはEdgeごとの`segmentKm`（省いたら形の大円距離）。点ごとの道のり（`point_distances_m`）は、
  * Edgeの始まりまでの長さの和に、中間点は長さの半分、終わりは長さを足したもの。
  */
@@ -58,10 +57,7 @@ export function routeThrough(
   places: Places,
   names: readonly string[],
   segmentKm?: readonly number[],
-): Pick<
-  RouteCandidate,
-  "edge_ids" | "edge_point_offsets" | "node_ids" | "geometry" | "point_distances_m" | "segments"
-> {
+): Pick<RouteCandidate, "edge_ids" | "node_ids" | "geometry" | "point_distances_m" | "segments"> {
   const coordinates: number[][] = [];
   const distances: number[] = [];
   const segments: RouteSegmentDetail[] = [];
@@ -101,7 +97,6 @@ export function routeThrough(
   });
   return {
     edge_ids: names.slice(1).map((name, index) => `${names[index]}-${name}`),
-    edge_point_offsets: names.map((_, index) => index * 2),
     node_ids: [...names],
     geometry: { type: "LineString", coordinates },
     point_distances_m: distances,

@@ -1,7 +1,7 @@
 /**
  * `features/route/RouteCandidateActions/RouteCandidateActions.tsx`——選んでいる候補の「編集」と、「その他」の奥のGPX出力。
  *
- * 見るもの: 「編集」は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外すこと、GPX出力はその候補を
+ * 見るもの: 「編集」を押すとその候補で編集を始めて押していた区間を外すこと、GPX出力はその候補を
  * 書き出すこと。
  *
  * ここで見ないもの: 走る（選んだカードだけに出すこと） → `RouteOutcome/RouteOutcome.test.tsx`。どの候補が相手か・走るを押すとその候補で
@@ -39,13 +39,13 @@ function renderActions() {
   );
 }
 
-function renderEdit(canStart: boolean) {
-  const props = { route: ROUTE, edit: { canStart, start: vi.fn() }, onClearSegment: vi.fn() };
+function renderEdit() {
+  const props = { route: ROUTE, edit: { start: vi.fn() }, onClearSegment: vi.fn() };
   render(<EditRouteButton {...props} />);
   return props;
 }
 
-const EDIT = translate("route.candidate.editLabel");
+const EDIT = translate("route.edit.heading");
 
 async function openMore() {
   await userEvent.click(screen.getByRole("button", { name: translate("common.moreMenu") }));
@@ -53,15 +53,10 @@ async function openMore() {
 
 describe("RouteCandidateActions", () => {
   it("「編集」を押すと、その候補で編集を始めて、押していた区間を外す", async () => {
-    const { edit, onClearSegment } = renderEdit(true);
+    const { edit, onClearSegment } = renderEdit();
     await userEvent.click(screen.getByRole("button", { name: EDIT }));
     expect(edit.start).toHaveBeenCalledWith("slow");
     expect(onClearSegment).toHaveBeenCalled();
-  });
-
-  it("編集を始められなければ「編集」を出さない", () => {
-    renderEdit(false);
-    expect(screen.queryByRole("button", { name: EDIT })).not.toBeInTheDocument();
   });
 
   it("GPX出力はその候補を書き出す", async () => {

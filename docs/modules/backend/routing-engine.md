@@ -635,15 +635,8 @@ numbaでJITする探索と、探索の中へ展開する部品を置く。
   区間は、点ごとの手前の勾配（`point_grades_percent`）も点と同じ並びで持つ。勾配は丸める前の断面から出し、標高の読み違いとして
   勾配に数えない間は値を持たせない（`domain/route.py: _counted_grade`）——点の標高から画面が計算し直すと、近い点の間が標高の端数だけで
   急に見え、数えない間も坂に見える。
-- **`RouteCandidate.edge_point_offsets`は、その経路のEdgeが`geometry.coordinates`の
-  どこで切り替わるか**を`edge_ids`より1件多く持つ。隣接Edgeの境界点は重複させずに連結する
-  （`domain/route_line.py: concat_edge_geometries`）ため、**座標列だけからはEdgeの境目を復元できない**。
-  Edge単位で決めた区間を地図へ帯として描くのに要る。座標列と境界の位置と点ごとの道のりは同じ関数が
-  同時に作る——別々に組み立てるとずれても型でも例外でも現れず、帯だけが1点ずれる。
 - **`RouteCandidate.node_ids`は経路が通るNodeを`edge_ids`より1件多く持つ**
-  （`node_ids[i]`が`edge_ids[i]`の始点、末尾が終点）。**候補どうしが同じ地点を通るかを、
-  座標の一致ではなくグラフの同一性で判定できる形で配る**ためにある——差し替えを重ねて
-  伸ばすほど、その判定が結果を左右する。
+  （`node_ids[i]`が`edge_ids[i]`の始点、末尾が終点）。
 - **`RouteCandidate.edge_ids`は畳む前の経路そのもの**（`_build_candidate`が
   `edges_in_path`から起点順に載せる）。`segments`は約500m単位へ畳まれてEdgeと1対1に
   ならないため、経路の同一性を判定できるのはこちらだけ。**差し替えた経路もこのidの列で

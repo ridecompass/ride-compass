@@ -1993,8 +1993,6 @@ export interface components {
             missing_travel_data_share: number;
             /** Edge Ids */
             edge_ids: string[];
-            /** Edge Point Offsets */
-            edge_point_offsets: number[];
             /** Node Ids */
             node_ids: string[];
             /** Turns */

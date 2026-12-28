@@ -5,12 +5,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { buildGenerateRequest, mapMark, type GenerationInput } from "@/features/route/generationRequest";
 import { generateRoutes } from "@/features/route/routeApi";
-import type { RouteFigures } from "@/features/route/routeFigures";
+import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { errorMessage } from "@/lib/apiError";
 import { thinnedBandPath } from "@/lib/rideBand";
-import type { HardSpot, RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
+import type { RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
 
 /** 1回に並べる候補の数。 */
 const MAX_OPTIONS = 3;
@@ -40,12 +40,12 @@ export interface EditOption {
   readonly whole: boolean;
 }
 
-interface Session extends Shape {
+interface Session {
   readonly basis: GenerationInput;
   /** 編集を始めたルートのid。 */
   readonly routeId: string;
-  /** 変更する前の形を、古い順に。 */
-  readonly history: readonly Shape[];
+  /** 編集を始めた形から今の形までを、変えた順に。 */
+  readonly shapes: readonly Shape[];
   readonly drawing: boolean;
   readonly band: RideBand | null;
   readonly options: readonly EditOption[] | null;
@@ -73,25 +73,18 @@ const CHOOSING_HOW = {
 } as const;
 
 const NO_EDITS: readonly RoadSpan[] = [];
-const NO_SPOTS: readonly HardSpot[] = [];
 
 const sameRoute = (a: RouteCandidate, b: RouteCandidate) =>
   a.edge_ids.length === b.edge_ids.length && a.edge_ids.every((id, i) => id === b.edge_ids[i]);
 
 const wholeKm = (route: RouteCandidate) => route.point_distances_m[route.point_distances_m.length - 1] / 1000;
 
-const shapeOf = ({ base, current, reversed }: Shape): Shape => ({ base, current, reversed });
-
 let made = 0;
 /** 生成の口は毎回同じidを返すので、候補の中で重ならないidを振る。 */
 const numbered = (route: RouteCandidate): RouteCandidate => ({ ...route, id: `edit-option-${++made}` });
 
 /** 次の形にして、前の形を「1つ戻す」で戻れるようにする。 */
-const changedTo = (session: Session, shape: Shape): Partial<Session> => ({
-  ...CHOOSING_HOW,
-  ...shapeOf(shape),
-  history: [...session.history, shapeOf(session)],
-});
+const changedTo = ({ shapes }: Session, shape: Shape) => ({ ...CHOOSING_HOW, shapes: [...shapes, shape] });
 
 /**
  * ルート編集: 選んだ1本を、変え方（道指定・逆回り）を選ぶ → 候補が並ぶ → 1つ選んで変更する、の流れで直す。候補はどれも生成の口が
@@ -100,13 +93,11 @@ const changedTo = (session: Session, shape: Shape): Partial<Session> => ({
 export function useRouteEdit({
   routes,
   generatedInput,
-  hasSelectedRoute,
   onApplied,
   onShowWhole,
 }: {
   routes: RouteCandidate[];
   generatedInput: GenerationInput | null;
-  hasSelectedRoute: boolean;
   /** 確定した。`originId`は元にしたルートで、既にある候補と同じ道になったときは、その候補を渡してnull。 */
   onApplied: (route: RouteCandidate, originId: string | null) => void;
   /** ルート全体が変わる候補を出したときに呼ぶ。 */
@@ -114,11 +105,9 @@ export function useRouteEdit({
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
-  const editingRoute =
-    stored !== null && stored.basis === generatedInput
-      ? (routes.find(({ id }) => id === stored.routeId) ?? null)
-      : null;
+  const editingRoute = routes.find(({ id }) => id === stored?.routeId && stored.basis === generatedInput) ?? null;
   const session = editingRoute === null ? null : stored;
+  const now = session?.shapes.at(-1) ?? null;
   const abort = session?.abort;
   useEffect(() => () => abort?.abort(), [abort]);
   const patch = useCallback((next: Partial<Session> | ((current: Session) => Partial<Session>)) => {
@@ -127,8 +116,9 @@ export function useRouteEdit({
     );
   }, []);
 
-  /** 今の形に変更`change`をしたルートを、生成の口に頼む。経由地は、変えたあとのルートが回る向きに通る順で送る。無ければ理由を投げる。 */
-  const ask = async ({ basis, base, current, abort }: Session, reversed: boolean, change: RouteChange) => {
+  /** ルート`current`に変更`change`をしたルートを、生成の口に頼む。経由地は、変えたあとのルートが回る向き（`reversed`）に通る順で送る。
+   * 無ければ理由を投げる。 */
+  const ask = async ({ basis, abort }: Session, { base, current, reversed }: Shape, change: RouteChange) => {
     const { routes: found, noCandidatesReason } = await generateRoutes(
       {
         ...buildGenerateRequest({
@@ -145,76 +135,71 @@ export function useRouteEdit({
     return found.map(numbered);
   };
   /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。 */
-  const run = async (busy: string, work: (session: Session) => Promise<Partial<Session>>) => {
-    if (session === null || session.busy !== null) return;
+  const run = async (busy: string, work: (session: Session, now: Shape) => Promise<Partial<Session>>) => {
+    if (session === null || now === null || session.busy !== null) return;
     patch({ busy, error: null });
-    const next = await work(session).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
+    const next = await work(session, now).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
     if (!session.abort.signal.aborted) patch({ ...next, busy: null });
   };
 
   /** 変更しない今の形を先頭に置いて、候補の形`found`を返った順に並べ、1番目を選ぶ。 */
-  const offer = (
-    current: Session,
-    found: readonly { name: string; shape: Shape }[],
-    whole: boolean,
-  ): Partial<Session> => {
-    const first = found[0].shape.current.edit!;
-    const kms = first.spans.flatMap((span) => span.before);
+  const offer = (now: Shape, found: readonly { name: string; shape: Shape }[]): Partial<Session> => {
+    const [{ shape: first }] = found;
+    const { spans, before } = first.current.edit!;
+    const kms = spans.flatMap((span) => span.before);
     const kept: [number, number] = [Math.min(...kms), Math.max(...kms)];
-    const unchanged = { spans: [{ same: true, before: kept, after: kept }], after: first.before };
-    const options = [{ name: t("current"), shape: shapeOf(current) }, ...found].map(
-      ({ name, shape }, i): EditOption => {
-        const { spans, after } = i === 0 ? unchanged : shape.current.edit!;
-        const { burden_seconds, ...figures } = after;
-        const range = { route: shape.current, loKm: spans[0].after[0], hiKm: spans[spans.length - 1].after[1] };
-        return { name, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
-      },
-    );
+    const unchanged = { spans: [{ same: true, before: kept, after: kept }], after: before };
+    const options = [{ name: t("current"), shape: now }, ...found].map(({ name, shape }, i): EditOption => {
+      const { spans, after } = i === 0 ? unchanged : shape.current.edit!;
+      const { burden_seconds, ...figures } = after;
+      const range = { route: shape.current, loKm: spans[0].after[0], hiKm: spans[spans.length - 1].after[1] };
+      const whole = first.reversed !== now.reversed;
+      return { name, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
+    });
     return { ...CHOOSING_HOW, options, chosenId: options[1].shape.current.id, sort: "recommended" };
   };
 
   const search = (band: RideBand) =>
-    run(t("busy.search"), async (current) => {
-      const made = await ask(current, current.reversed, { kind: "draw", band: mapMark(band) });
+    run(t("busy.search"), async (session, now) => {
+      const made = await ask(session, now, { kind: "draw", band: mapMark(band) });
       // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
       const named = made.map((route, i) => ({
         name: t("option", { number: String(i + 1) }),
-        shape: { ...shapeOf(current), current: route },
+        shape: { ...now, current: route },
       }));
-      return offer(current, named, false);
+      return offer(now, named);
     });
 
   /** 今と逆の向きに回る形。直前の変更が向きなら、変える前の形そのもの。 */
-  const turned = async (current: Session): Promise<Shape> => {
-    const last = current.history.at(-1);
-    if (last !== undefined && last.reversed !== current.reversed) return last;
-    const reversed = !current.reversed;
-    const line = current.current.geometry.coordinates.map(([longitude, latitude]) => ({ longitude, latitude }));
+  const turned = async (session: Session, now: Shape): Promise<Shape> => {
+    const last = session.shapes.at(-2);
+    if (last !== undefined && last.reversed !== now.reversed) return last;
+    const reversed = !now.reversed;
+    const line = now.current.geometry.coordinates.map(([longitude, latitude]) => ({ longitude, latitude }));
     const band = mapMark({ path: thinnedBandPath(line.reverse()), widthM: REVERSE_BAND_WIDTH_M });
     // 元の向きへ戻ったら、変更した所は編集を始めたルートと比べて数える。
-    const base = reversed ? current.base : (editingRoute ?? current.base);
-    const [made] = await ask({ ...current, base }, reversed, { kind: "reverse", band });
+    const base = reversed ? now.base : (editingRoute ?? now.base);
+    const [made] = await ask(session, { base, current: now.current, reversed }, { kind: "reverse", band });
     return { base: reversed ? made : base, current: made, reversed };
   };
   /** 向きを変える。`listed`なら候補に並べ、変える前の形へ戻るだけのときと`listed`でないときは、そのまま変える。 */
   const turn = (listed: boolean) =>
-    run(t(listed ? "busy.reverse" : "busy.restore"), async (current) => {
-      const shape = await turned(current);
-      if (!listed || current.history.includes(shape)) return changedTo(current, shape);
+    run(t(listed ? "busy.reverse" : "busy.restore"), async (session, now) => {
+      const shape = await turned(session, now);
+      if (!listed || session.shapes.includes(shape)) return changedTo(session, shape);
       onShowWhole(shape.current.geometry.coordinates);
-      return offer(current, [{ name: shape.reversed ? t("reverse") : t("forward"), shape }], true);
+      return offer(now, [{ name: t(shape.reversed ? "reverse" : "forward"), shape }]);
     });
   const restore = (index: number) =>
-    run(t("busy.restore"), async (current) => {
-      const [made] = await ask(current, current.reversed, { kind: "restore", index });
-      return changedTo(current, { ...shapeOf(current), current: made });
+    run(t("busy.restore"), async (session, now) => {
+      const [made] = await ask(session, now, { kind: "restore", index });
+      return changedTo(session, { ...now, current: made });
     });
 
-  const base = session?.base ?? null;
-  const current = session?.current ?? null;
+  const current = now?.current ?? null;
   const changed = current !== null && editingRoute !== null && !sameRoute(current, editingRoute);
   /** 変更した所（道のりは`after`が編集中のルートの上のkm）。 */
-  const edits = base === current ? NO_EDITS : (current?.edit?.changes ?? NO_EDITS);
+  const edits = now?.base === current ? NO_EDITS : (current?.edit?.changes ?? NO_EDITS);
 
   const options = session?.options ?? null;
   const chosen = options?.find(({ shape }) => shape.current.id === session?.chosenId) ?? null;
@@ -224,7 +209,7 @@ export function useRouteEdit({
     [chosen, current],
   );
   const spots = useMemo(
-    () => range?.route.hard_spots.filter((spot) => spot.start_km < range.hiKm && spot.end_km > range.loKm) ?? NO_SPOTS,
+    () => range?.route.hard_spots.filter((spot) => spot.start_km < range.hiKm && spot.end_km > range.loKm) ?? [],
     [range],
   );
   const choose = useCallback((routeId: string) => patch({ chosenId: routeId, focus: null }), [patch]);
@@ -235,13 +220,14 @@ export function useRouteEdit({
   // 候補が並ぶ間と描いている間の「1つ戻す」は、変え方を選ぶ所へ戻る。
   const midway = options !== null || (session?.drawing ?? false);
   const panel =
-    session === null || editingRoute === null || shownRoute === null
+    session === null || now === null || editingRoute === null || shownRoute === null
       ? null
       : {
           ...session,
           /** 見せているルートと、比べる相手（候補が並ぶ間は変更する前、ほかは編集を始めたルート）。 */
           shown: shownRoute,
-          from: options === null ? editingRoute : session.current,
+          from: options === null ? editingRoute : now.current,
+          reversed: now.reversed,
           /** 見せているルートの、見比べる範囲。 */
           range: range!,
           canReverse: session.basis.destination === null,
@@ -261,21 +247,17 @@ export function useRouteEdit({
           /** 変更した所を1つだけ取り消す（`edits`の並びの番号）。 */
           onRestore: (index: number) => void restore(index),
           onRestoreDirection: () => void turn(false),
-          onUndo: () =>
-            patch({
-              ...CHOOSING_HOW,
-              ...(midway ? {} : { ...session.history.at(-1), history: session.history.slice(0, -1) }),
-            }),
-          onReset: () => patch({ ...CHOOSING_HOW, ...session.history[0], history: [] }),
+          onUndo: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, midway ? undefined : -1) }),
+          onReset: () => patch({ ...CHOOSING_HOW, shapes: session.shapes.slice(0, 1) }),
           /** 「1つ戻す」が押せるか。ルートを変えていなくても、描いている間と候補が並ぶ間は、変え方を選ぶ所へ戻れる。 */
-          canUndo: session.busy === null && (midway || session.history.length > 0),
+          canUndo: session.busy === null && (midway || session.shapes.length > 1),
           /** ルートを変えた回数（戻した分は引く）。 */
-          changeCount: session.history.length,
+          changeCount: session.shapes.length - 1,
           changed,
           /** 編集したルートを、ルートの候補に加える。 */
           onApply: () => {
-            const existing = routes.find((route) => sameRoute(route, session.current));
-            onApplied(existing ?? session.current, existing ? null : session.routeId);
+            const existing = routes.find((route) => sameRoute(route, now.current));
+            onApplied(existing ?? now.current, existing ? null : session.routeId);
             setSession(null);
           },
           onCancel: () => setSession(null),
@@ -285,7 +267,6 @@ export function useRouteEdit({
     editingRoute,
     /** 見せているルート（候補が並ぶ間は選んでいる候補、ほかは編集中のルート）。 */
     shownRoute,
-    canStart: generatedInput !== null && hasSelectedRoute,
     start: (routeId: string) => {
       const route = routes.find(({ id }) => id === routeId);
       if (generatedInput === null || route === undefined) return;
@@ -293,10 +274,7 @@ export function useRouteEdit({
         ...CHOOSING_HOW,
         basis: generatedInput,
         routeId,
-        base: route,
-        current: route,
-        reversed: false,
-        history: [],
+        shapes: [{ base: route, current: route, reversed: false }],
         sort: "recommended",
         open: false,
         busy: null,

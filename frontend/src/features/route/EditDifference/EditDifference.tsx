@@ -23,7 +23,7 @@ interface EditDifferenceProps {
 /** 編集で作ったルートの、元のルートとの差（所要時間・距離・負荷）と、元のルートへ切り替えるボタン。どこを変えたかは地図が見せる。 */
 export default function EditDifference({ originName, origin, edited, onShowOrigin }: EditDifferenceProps) {
   const t = useTranslations("route");
-  const [distance, duration, burden] = metricDifferences(origin, edited);
+  const { distance, duration, burden } = metricDifferences(origin, edited);
   const title = t("editDiff.title", { name: originName });
 
   return (

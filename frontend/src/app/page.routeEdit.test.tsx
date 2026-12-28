@@ -95,7 +95,7 @@ function through(names: string, id = "api", overrides: Partial<RouteCandidate> =
 function edited(names: string, before: [number, number], after: [number, number], hard?: [number, number]) {
   const made = through(names);
   const kmOf = (candidate: RouteCandidate, ends: [number, number]) =>
-    ends.map((i) => candidate.point_distances_m[candidate.edge_point_offsets[i]] / 1000) as [number, number];
+    ends.map((i) => candidate.point_distances_m[i * 2] / 1000) as [number, number];
   const spans = before[0] < before[1] ? [{ same: false, before: kmOf(BASE, before), after: kmOf(made, after) }] : [];
   const figures = { distance_km: 1, estimated_duration_seconds: 240, burden_seconds: 0 };
   const [start_km, end_km] = hard ? kmOf(made, hard) : [0, 0];
@@ -145,7 +145,7 @@ async function generateAndServeEdits(user: User) {
 }
 
 const press = (user: User, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
-const EDIT = translate("route.candidate.editLabel");
+const EDIT = translate("route.edit.heading");
 const TAKE = translate("route.edit.take");
 const UNDO = translate("route.edit.undo");
 const EDITED = translate("route.edit.edited", { number: "1" });
