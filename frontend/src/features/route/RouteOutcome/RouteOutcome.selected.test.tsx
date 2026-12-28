@@ -13,6 +13,7 @@
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
  */
+import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import { screen, within } from "@testing-library/react";
@@ -46,11 +47,11 @@ describe("選んだ候補の中身", () => {
     const { results } = renderOutcome({
       results: resultsOf({
         generated: [FAST, SLOW],
-        edits: [{ route: edited, originId: "slow", number: 1 }],
+        edits: [{ route: edited, originId: "slow" }],
         selectedRouteId: edited.id,
       }),
     });
-    const name = translate("route.tabLabel.generated", { number: "2" });
+    const name = candidateName(1);
     const difference = screen.getByRole("region", { name: translate("route.editDiff.title", { name }) });
     expect(difference).toHaveTextContent("−8.0km");
     await userEvent.click(
@@ -64,7 +65,7 @@ describe("選んだ候補の中身", () => {
     renderOutcome({
       results: resultsOf({
         generated: [FAST],
-        edits: [{ route: orphan, originId: "gone", number: 1 }],
+        edits: [{ route: orphan, originId: "gone" }],
         selectedRouteId: orphan.id,
       }),
     });

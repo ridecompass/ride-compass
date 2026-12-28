@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・群・名前。
- * - `routeListEntries`: 生成した候補（届いた順に1からの番号）・編集で作ったルート（「編集N」）の順に、群を付けて置く。
+ * - `routeListEntries`: 生成した候補（届いた順にA・B…）・編集で作ったルート（元の候補の名前に番号）の順に、群を付けて置く。
  *   生成した候補は並べ方の値の小さい順に並べ替え、名前はおすすめの順のまま変えない
  * - `distanceGoalOf`: 距離で並べる基準（周回だけが頼んだ距離に近い順）
  *
@@ -11,7 +11,6 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
@@ -27,18 +26,22 @@ function entriesOf(entries: ReturnType<typeof routeListEntries<RouteCandidate>>)
 }
 
 describe("routeListEntries", () => {
-  it("生成した候補を届いた順（おすすめの順）のまま1から「候補N」と番号を振り、最速の印の1本も前へ動かさず、編集で作ったルートは後へ「編集N」で並べる", () => {
+  it("生成した候補を届いた順（おすすめの順）のままA・B…と名付け、最速の印の1本も前へ動かさず、編集で作ったルートは後へ、たどった元の候補の名前に作った順の番号を付けて並べる", () => {
     const generated = [route("a", 900), route("b", 600, { is_fastest: true }), route("c", 500)];
     const edits = [
-      { route: route("e2", 700), number: 2 },
-      { route: route("e1", 650), number: 1 },
+      { route: route("e1", 700), originId: "b" },
+      { route: route("e2", 650), originId: "e1" },
+      { route: route("e3", 640), originId: "a" },
+      { route: route("e4", 630), originId: "b" },
     ];
     expect(entriesOf(routeListEntries(generated, edits))).toEqual([
-      `a:generated:${translate("route.tabLabel.generated", { number: "1" })}`,
-      `b:generated:${translate("route.tabLabel.generated", { number: "2" })}`,
-      `c:generated:${translate("route.tabLabel.generated", { number: "3" })}`,
-      `e2:spliced:${translate("route.tabLabel.spliced", { number: "2" })}`,
-      `e1:spliced:${translate("route.tabLabel.spliced", { number: "1" })}`,
+      "a:generated:A",
+      "b:generated:B",
+      "c:generated:C",
+      "e1:spliced:B-1",
+      "e2:spliced:B-2",
+      "e3:spliced:A-1",
+      "e4:spliced:B-3",
     ]);
   });
 
@@ -55,10 +58,7 @@ describe("routeListEntries", () => {
     ];
     const entries = routeListEntries(generated, [], sort, goal);
     expect(entries.map((entry) => entry.route.id)).toEqual(expected);
-    const number = (id: string) => String(generated.findIndex((candidate) => candidate.id === id) + 1);
-    expect(entries.map((entry) => entry.name)).toEqual(
-      expected.map((id) => translate("route.tabLabel.generated", { number: number(id) })),
-    );
+    expect(entries.map((entry) => entry.name)).toEqual(expected.map((id) => ({ a: "A", b: "B", c: "C", n: "D" })[id]));
   });
 });
 

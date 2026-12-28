@@ -94,8 +94,6 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
             route,
             name,
             compared: group === "generated",
-            // 編集で作ったルートは名前の前の印で示す（意味は指を置いたときの吹き出しと読み上げの名前に持つ）。
-            editedMeaning: group === "spliced" ? t("outcome.group.spliced") : null,
           }))}
           compared={results.generated}
           selectedId={selectedRoute?.id ?? null}

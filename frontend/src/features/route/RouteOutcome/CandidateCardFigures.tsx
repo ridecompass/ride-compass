@@ -136,27 +136,36 @@ function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
 }
 
 /**
- * カードの見比べる値。2列の格子の項目として、1行目の右の列に所要時間（どの並べ方でも出す）、2行目に、距離で並べている間は距離、
- * おすすめ順の間はおすすめの順を決めた値（応答の`order`。1kmあたりか合計）、ほかは負荷を置く。今の並べ方の値を強める。
- * `sort`が null（並べ替えない編集で作ったルートと、比べる相手の無い1本）なら、負荷を強めずに置く。
+ * カードの見比べる値。2列の格子の項目として、1行目に所要時間と距離（どの並べ方でも出す）、2行目に、おすすめ順の間はおすすめの順を
+ * 決めた値（1kmあたりか合計。`perKm`は生成した候補を1kmあたりで並べたか）、ほかは負荷を置く。今の並べ方の値を強める。
+ * `sort`が null（比べる相手が無い）なら、負荷を強めずに置く。
  */
-export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort | null }) {
+export function CandidateCardFigures({
+  route,
+  sort,
+  perKm,
+}: {
+  route: RouteCandidate;
+  sort: CandidateSort | null;
+  perKm: boolean;
+}) {
   const t = useTranslations("route");
   const duration = route.estimated_duration_seconds;
   const orderFigure = () => {
-    const { per_km, seconds } = route.order;
-    if (!per_km) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
+    const { per_km, seconds: ordered } = route.order;
+    // 編集で作ったルートの`order`は合計なので、生成した候補が1kmあたりなら単位をそろえる。
+    const seconds = perKm && !per_km ? route.cost_seconds / route.distance_km : ordered;
+    if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
     return formatMetric({ digits: 1, unit: t("outcome.sort.figure.unit") }, seconds / 60);
   };
   return (
     <>
-      <span className="justify-self-end">
-        <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />
+      <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />{" "}
+      <span className="text-caption font-normal text-muted">
+        <CardValue text={formatMetric(DISTANCE_SHOWN, route.distance_km)} sorted={sort === "distance"} />
       </span>{" "}
       <span className="text-caption col-span-2 font-normal text-muted">
-        {sort === "distance" ? (
-          <CardValue text={formatMetric(DISTANCE_SHOWN, route.distance_km)} sorted />
-        ) : sort === "recommended" ? (
+        {sort === "recommended" ? (
           <CardValue text={orderFigure()} sorted />
         ) : (
           t.rich("outcome.burden", {
@@ -169,7 +178,7 @@ export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; s
 }
 
 /**
- * 今のルートと見比べる候補の値。1行目に所要時間、2行目に距離と負荷を置く。見比べる元`from`があれば差だけを、無ければ値`figures`を
+ * 今のルートと見比べる候補の値。1行目に所要時間と距離、2行目に負荷を置く。見比べる元`from`があれば差だけを、無ければ値`figures`を
  * 書く（値と差を並べるとカードが横に伸び、見比べる枚数が減る）。
  */
 export function CandidateChangeFigures({ figures, from }: { figures: RouteFigures; from: RouteFigures | null }) {
@@ -179,13 +188,10 @@ export function CandidateChangeFigures({ figures, from }: { figures: RouteFigure
   );
   return (
     <>
-      <span className="justify-self-end">{duration}</span>{" "}
-      <span className="text-caption col-span-2 flex gap-x-1.5 font-normal text-muted">
-        <span>{distance}</span>{" "}
-        <span>
-          {t("burden")}
-          {burden}
-        </span>
+      <span>{duration}</span> <span className="text-caption font-normal text-muted">{distance}</span>{" "}
+      <span className="text-caption col-span-2 font-normal text-muted">
+        {t("burden")}
+        {burden}
       </span>
     </>
   );

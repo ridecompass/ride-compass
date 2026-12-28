@@ -15,8 +15,6 @@ export interface EditedRoute {
   route: RouteCandidate;
   /** 元にしたルートのid（生成した候補か、先に作った編集）。 */
   originId: string;
-  /** 作った順の番号（1から）。画面の名前「編集N」に使う。 */
-  number: number;
 }
 
 /** 結果の操作が知らせること。地図を寄せるのは呼ぶ側で、ここは操作の中で知らせるだけ。 */
@@ -37,7 +35,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
-  // 次に作るルートの番号。足すときに選ぶidを同じ操作の中で決めるため、一覧の長さでなくここから振る（一覧と一緒に1へ戻す）。
+  // 次に作るルートのidの番号。足すときに選ぶidを同じ操作の中で決めるため、一覧の長さでなくここから振る（一覧と一緒に1へ戻す）。
   const nextEditNumber = useRef(1);
   // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのか。どの操作で選び直しても外れる。
   const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean }>(NO_SELECTION);
@@ -117,10 +115,9 @@ export function useRouteResults(told: RouteResultsEvents) {
   /** ルート編集で作ったルートを足して選ぶ。idは画面が振る（backendは同じ値を毎回返す）。 */
   const addEdit = useCallback(
     (route: RouteCandidate, originId: string) => {
-      const number = nextEditNumber.current++;
-      const id = `${EDIT_ID_PREFIX}-${number}`;
+      const id = `${EDIT_ID_PREFIX}-${nextEditNumber.current++}`;
       const added = { ...route, id };
-      setEdits((current) => [...current, { route: added, originId, number }]);
+      setEdits((current) => [...current, { route: added, originId }]);
       selectAndFocus(added, false);
     },
     [selectAndFocus],
