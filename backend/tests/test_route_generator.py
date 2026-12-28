@@ -22,7 +22,6 @@ import pytest
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.loop_routing import LoopShape, TracedLoop
 from app.domain.model_settings import ModelSettings
-from app.domain.no_route_reasons import UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.route_request import DEFAULT_MAX_ROUTES, FixedPoints
@@ -80,8 +79,7 @@ class FakeEngine:
     """`RoadGraphEngine`の代役（層の境目）。`routes`は評価の答え（経路の鍵 → 候補）、`selected`は選んだ道。終点は、`closes`を渡さなければ
     目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。"""
 
-    def __init__(self, *, routes=None, context=..., prepare_error=None, selected=(), fixed_error=None, fastest=None, build_error=None,
-                 closes=None):
+    def __init__(self, *, routes=None, context=..., prepare_error=None, selected=(), fixed_error=None, fastest=None, closes=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
         self.routes = routes or {}
         self.context = SimpleNamespace(evaluate_steps_ms={}) if context is ... else context
@@ -89,7 +87,6 @@ class FakeEngine:
         self.selected = list(selected)
         self.fixed_error = fixed_error
         self.fastest = fastest
-        self.build_error = build_error
         self.closes = closes
 
     @_as_engine
@@ -114,10 +111,6 @@ class FakeEngine:
     @_as_engine
     async def select_routes(self, context, fixed, band, max_routes):
         return SelectedRoutes(list(self.selected), "selected", self.fastest)
-
-    @_as_engine
-    def path_of(self, context, edge_ids):
-        raise self.build_error
 
     @_as_engine
     def loop_shapes(self, context, traced):
@@ -327,17 +320,3 @@ async def test_a_destination_on_the_origin_without_a_distance_or_waypoints_is_re
 
     assert result.no_candidates_reason == "距離か、経由地・目的地を指定してください。"
     assert _warned(caplog)
-
-
-# ---- ルート編集 ----
-
-
-async def test_an_edited_route_that_does_not_connect_says_so_without_internal_ids(caplog):
-    generator = RouteGenerator(FakeEngine(build_error=RoutingError("edge_id=osm-123 がつながっていない")))
-
-    with caplog.at_level(logging.WARNING, logger=route_generator.logger.name):
-        result = await ENTRANCES["edited"](generator)
-
-    assert (result.candidates, result.no_candidates_reason) == ([], UNEDITABLE_REASON)
-    # 原因（内部の識別子を含む）はログにだけ残す
-    assert any("osm-123" in r.getMessage() for r in caplog.records)

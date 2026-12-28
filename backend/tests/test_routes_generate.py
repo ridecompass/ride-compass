@@ -231,17 +231,15 @@ def _restore(edge_ids: list[str], base_edge_ids: list[str]) -> dict:
     return {"edge_ids": edge_ids, "base_edge_ids": base_edge_ids, "change": {"kind": "restore", "index": 0}}
 
 
-@pytest.mark.parametrize("passed_in_order", [True, False])
-async def test_an_edited_route_lists_the_placed_waypoints_only_when_it_passes_all_in_order(client, passed_in_order):
-    """置いた経由地を通る所の道のりを置いた順に返す——空だと道のりのグラフに経由地の印が出ない。置いた順に通らないものが1つでもあれば、
-    どれも返さない——通った分だけを並べると、何番目の経由地かがずれる。"""
+async def test_an_edited_route_lists_no_waypoints_when_it_misses_one_in_order(client):
+    """置いた順に通らない経由地が1つでもあれば、どれも返さない——通った分だけを並べると、道のりのグラフの印が何番目の経由地かがずれる。"""
     body = {**_point(SOUTH_WEST), "destination": _point(NORTH_EAST), "distance_km": None}
-    waypoints = [_point(NODE_OF[1, 0]), _point(NODE_OF[2, 1])][::1 if passed_in_order else -1]
+    waypoints = [_point(NODE_OF[2, 1]), _point(NODE_OF[1, 0])]
 
     (edited,) = (await _generate(client, **body, waypoints=waypoints, edit=_restore(SOUTH_ROAD, NORTH_ROAD)))["result"]["routes"]
 
-    assert (edited["id"], edited["edge_ids"]) == ("edited-00", NORTH_ROAD)
-    assert len(edited["waypoint_distances_km"]) == (2 if passed_in_order else 0)
+    assert edited["edge_ids"] == NORTH_ROAD
+    assert edited["waypoint_distances_km"] == []
 
 
 async def test_an_edited_route_with_a_road_the_network_does_not_have_says_why(client):

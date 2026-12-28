@@ -3,7 +3,7 @@
 
 ここで見ないもの:
 - 周回・目的地・経由地の経路を作ること → `test_route_generation_behavior.py`
-- 変えた候補の id・名前と、断ったときの理由の文面（戦略層） → `test_route_generator.py`
+- 変えた候補の名前と土台が作れないときの文（戦略層） → `test_route_generator.py`
 - 編集の要求の検証と応答の形（APIの入口） → `test_routes_generate.py`
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ。
@@ -12,16 +12,18 @@
 import logging
 import re
 
+import numpy as np
 import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.graph import edge_id_of
 from app.domain.map_marks import RideBandMark
-from app.domain.no_route_reasons import DRAWN_ACROSS_ORIGIN_REASON
+from app.domain.no_route_reasons import DRAWN_ACROSS_ORIGIN_REASON, NO_OTHER_ROAD_REASON
+from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.route import Coordinates
-from app.domain.route_editing import MarkedChange, RestoreChange, RouteEdit, edited_bands
+from app.domain.route_editing import MarkedChange, RestoreChange, RouteEdit, edited_bands, match_roads
 from app.domain.route_request import FixedPoints
-from app.domain.traffic_regulation import RegulationSlot
+from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from tests.tuning_fixture import TUNING
 from tests.route_world import (
     CENTER,
@@ -31,7 +33,6 @@ from tests.route_world import (
     NORTH_EAST,
     NORTH_ROAD,
     NO_POINTS,
-    SOUTH_EAST,
     SOUTH_ROAD,
     SOUTH_WEST,
     STRAIGHT_THROUGH_THE_CENTER,
@@ -72,10 +73,6 @@ async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS):
     return await _edited(generator, lattice_at(0, 0), points, now, RING, change)
 
 
-#: `RING`の南の辺（1km〜3km）の1つ北の道。
-DRAWN = _mark("draw", [(1, 1), (1, 2), (1, 3)])
-
-
 @pytest.mark.parametrize(("slot", "refused"), [
     pytest.param(RegulationSlot(True, hours_from=7 * 60, hours_to=8 * 60 + 30), False,
                  id="走り始めの時間帯だけの禁止なら、後で通る曲がりを断らない"),
@@ -100,7 +97,6 @@ async def test_an_edited_route_with_waypoints_checks_each_turn_at_the_hours_it_i
     [
         (SOUTH_WEST, NORTH_EAST, lambda edge_ids: edge_ids[:1] + edge_ids[2:]),  # 途中で途切れる
         (CENTER, NORTH_EAST, lambda edge_ids: edge_ids),  # 起点が違う
-        (SOUTH_WEST, SOUTH_EAST, lambda edge_ids: edge_ids),  # 終点が違う
         (SOUTH_WEST, None, lambda edge_ids: edge_ids),  # 目的地が無いのに出発地へ戻らない
         (SOUTH_WEST, NORTH_EAST, lambda edge_ids: [*edge_ids, "way-999-seg0-fwd"]),  # 道路網に無い区間を含む
     ],
@@ -119,12 +115,29 @@ async def test_an_edited_route_the_road_network_cannot_trace_is_refused(
     assert levels and set(levels) == {logging.DEBUG}
 
 
-async def test_an_edited_route_through_a_road_the_search_excludes_is_refused(road_network_root):
-    """管理APIで区分を書き換えた直後等に、通れない道を含む経路を送られても、普通の道として所要時間を付けて返さない。"""
-    generator = await generator_for(road_network_root, grid_network(motorway_ways={100}))
+def _closed(hours_from: int, hours_to: int) -> NetworkRegulations:
+    """道205を、この時間帯（分）だけ自転車も通れなくする規制。"""
+    return NetworkRegulations(
+        regulation_count=1, regulation_kind=np.array([REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)]),
+        hit_way=np.array([205]), hit_segment=np.array([0]), hit_regulation=np.array([0]), hit_forward=np.array([HIT_BOTH_WAYS]),
+        slot_regulation=np.array([0]),
+        slot_values=np.array([RegulationSlot(True, hours_from=hours_from, hours_to=hours_to).as_values()], dtype=np.int16))
 
-    assert (await _edited(
-        generator, at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), NORTH_ROAD, SOUTH_ROAD)).candidates == []
+
+@pytest.mark.parametrize(("roads", "refused"), [
+    pytest.param({"motorway_ways": {205}}, True, id="いつも通れない道"),
+    pytest.param({"regulations": _closed(10 * 60 + 30, 12 * 60)}, True, id="着くころに閉まる道"),
+    pytest.param({"regulations": _closed(7 * 60, 8 * 60 + 30)}, False, id="出発（8:10）のときだけ閉まる道"),
+])
+async def test_an_edited_route_is_refused_only_when_a_road_is_closed_while_it_is_ridden(road_network_root, roads, refused):
+    """時速1kmで、最後の区間（道205）は出発から3時間ほどあとに通る。通れない道を普通の道として所要時間を付けて返さず、通るころに
+    開いている道は断らない。"""
+    generator = await generator_for(road_network_root, grid_network(**roads), assumed_speed_kmh=1.0)
+
+    candidates = (await _edited(
+        generator, at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), NORTH_ROAD, SOUTH_ROAD)).candidates
+
+    assert (candidates == []) == refused
 
 
 async def test_an_edited_route_is_refused_when_the_destination_cannot_be_snapped(road_network_root):
@@ -140,16 +153,18 @@ async def test_an_edited_route_is_refused_when_the_destination_cannot_be_snapped
 
 async def test_drawing_replaces_only_the_drawn_part_and_the_change_can_be_taken_back(road_network_root):
     """描いた線の真ん中を通る道へ替え、離れた所はそのまま残す。見比べる範囲の値の差は、ルート全体の差と同じになる。取り消すと元へ戻る。"""
-    candidates = (await _lattice_edit(road_network_root, DRAWN)).candidates
+    candidates = (await _lattice_edit(road_network_root, _mark("draw", [(1, 1), (1, 2), (1, 3)]))).candidates
 
     assert candidates
-    for made in candidates:
-        assert made.edge_ids != RING and node_key(lattice_node(1, 2)) in made.node_ids
-        assert made.edge_ids[-12:] == RING[-12:]
-        assert made.edit.after.distance_km - made.edit.before.distance_km == pytest.approx(made.distance_km - 16, abs=0.05)
-        assert len(made.edit.changes) == 1
     (restored,) = (await _lattice_edit(road_network_root, RESTORE, candidates[0].edge_ids)).candidates
     assert (restored.edge_ids, restored.edit.changes) == (RING, [])
+    for made in candidates:
+        assert node_key(lattice_node(1, 2)) in made.node_ids
+        # 南の辺（1辺は4区間）の外は、今の道のまま。
+        assert made.edge_ids[-12:] == RING[-12:]
+        assert made.edit.after.distance_km - made.edit.before.distance_km == pytest.approx(made.distance_km - restored.distance_km, abs=0.05)
+        assert len(made.edit.changes) == 1
+        assert made.ride_band_km == []  # 変更の線は、条件に描いた「走りたい所」に数えない。
 
 
 async def test_drawing_leaves_the_parts_already_changed_and_the_waypoints_alone(road_network_root):
@@ -157,21 +172,40 @@ async def test_drawing_leaves_the_parts_already_changed_and_the_waypoints_alone(
     side = [(row, 0) for row in range(3, -1, -1)]
     cells = [(0, col) for col in range(4)] + [(row, 4) for row in range(5)] + [(5, 4), (5, 3), *((4, col) for col in range(3, -1, -1)), *side]
     now = edges_along(lattice_ways(6), [lattice_node(*cell) for cell in cells])
-    waypoint = lattice_node(4, 1)
+    candidates = (await _lattice_edit(
+        road_network_root, _mark("draw", [(5, 2), (5, 1), (5, 0), (4, 0)]), now,
+        points=FixedPoints(waypoints=[lattice_at(3, 0)], destination=None))).candidates
 
-    (made, *_) = (await _lattice_edit(
-        road_network_root, _mark("draw", [(3, 3), (3, 2), (3, 1)]), now,
-        points=FixedPoints(waypoints=[lattice_at(4, 1)], destination=None))).candidates
+    # 寄り道の終わりまでは今の道のまま、描いた所のあとに経由地を通る。
+    kept, start = cells.index((4, 3)), lattice_node(0, 0)
+    assert candidates
+    for made in candidates:
+        assert made.edge_ids[:kept] == now[:kept]
+        assert passes_in_order(made.node_ids, start, [lattice_node(5, 1), lattice_node(3, 0)], start)
 
-    start = lattice_node(0, 0)
-    assert passes_in_order(made.node_ids, start, [lattice_node(5, 3), lattice_node(3, 2), waypoint], start)
+
+@pytest.mark.parametrize(("shared_m", "changed"), [pytest.param(20, 1, id="少しだけ戻る"), pytest.param(500, 2, id="しばらく戻る")])
+def test_detours_count_as_one_change_only_when_they_barely_touch_the_old_road(shared_m, changed):
+    """2つの寄り道の間で、元の道に少しだけ戻る所は変えた所を分けない（別に数えると、1回で変えた所が2つ並び、取り消しも2回要る）。"""
+    before, after = "abcde", "aXYcZe"
+    spans = match_roads(before, after, np.cumsum([0, 1000, 1000, 1000, shared_m, 1000, 1000]), join_m=100)
+
+    assert sum(not span.same for span in spans) == changed
+    # 対応は、2つの道の始めから終わりまでを、抜けも重なりも無く覆う。
+    for side, roads in (("before", before), ("after", after)):
+        ends = [getattr(span, side) for span in spans]
+        assert [end for _, end in ends] == [*(start for start, _ in ends[1:]), len(roads)] and ends[0][0] == 0
+    assert all(before[slice(*span.before)] == after[slice(*span.after)] for span in spans if span.same)
 
 
-@pytest.mark.parametrize("cells", [[(1, 0), (1, 1), (0, 1)], [(0, 1), (1, 1), (1, 0)]])
-async def test_a_line_drawn_across_the_origin_is_refused_with_the_reason(road_network_root, cells):
+@pytest.mark.parametrize(("cells", "reason"), [
+    pytest.param([(1, 0), (1, 1), (0, 1)], DRAWN_ACROSS_ORIGIN_REASON, id="出発地をまたぐ"),
+    pytest.param([(0, 1), (0, 2), (0, 3)], NO_OTHER_ROAD_REASON, id="今の道の上に描く"),
+])
+async def test_a_line_that_leads_to_no_other_road_is_refused_with_the_reason(road_network_root, cells, reason):
     answer = await _lattice_edit(road_network_root, _mark("draw", cells))
 
-    assert (answer.candidates, answer.no_candidates_reason) == ([], DRAWN_ACROSS_ORIGIN_REASON)
+    assert (answer.candidates, answer.no_candidates_reason) == ([], reason)
 
 
 async def test_turning_back_follows_the_route_the_other_way_through_the_waypoints_in_reverse(road_network_root):

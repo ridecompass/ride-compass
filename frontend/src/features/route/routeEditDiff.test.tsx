@@ -5,40 +5,27 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import { makeRouteCandidate } from "@/testing/routeFixtures";
+import { makeRouteCandidate, penaltyFields } from "@/testing/routeFixtures";
 
 import { MetricDelta } from "./MetricDelta/MetricDelta";
 import { metricDifferences } from "./routeEditDiff";
 
-it("距離・所要時間・負荷（道の負担の秒。避ける道で上乗せした秒は入れない）の差を、編集後から元を引いて出す", () => {
-  const origin = makeRouteCandidate({
-    distance_km: 20,
-    estimated_duration_seconds: 3600,
-    penalty: {
-      axis_seconds: { ascent: 300, vibration: 60 },
-      preferred_seconds: 0,
-      avoided_seconds: 60,
-      ride_band_seconds: 0,
-      turn_penalty_seconds: 0,
-      total_seconds: 420,
-      burden_seconds: 360,
-    },
+/** 避ける道で上乗せした秒（`avoidedSeconds`）は、負荷の合計にだけ入り、道の負担には入らない。 */
+const figures = (distance_km: number, seconds: number, burdenSeconds: number, avoidedSeconds: number) =>
+  makeRouteCandidate({
+    distance_km,
+    estimated_duration_seconds: seconds,
+    ...penaltyFields({ ascent: burdenSeconds }, distance_km, avoidedSeconds),
   });
-  const edited = makeRouteCandidate({
-    distance_km: 21.5,
-    estimated_duration_seconds: 3300,
-    penalty: {
-      axis_seconds: { ascent: 120, vibration: 60 },
-      preferred_seconds: 0,
-      avoided_seconds: 0,
-      ride_band_seconds: 0,
-      turn_penalty_seconds: 0,
-      total_seconds: 180,
-      burden_seconds: 180,
-    },
-  });
+
+it.each([
+  ["長く重くなる", figures(20, 3600, 180, 0), figures(21.5, 3900, 360, 600)],
+  ["丸める前の差だと引き算が合わない", figures(20.04, 3629, 89, 0), figures(20.16, 3691, 91, 0)],
+])("%sとき、元の値に差を足すと、編集後に画面へ出す値になる", (_, origin, edited) => {
   const { distance, duration, burden } = metricDifferences(origin, edited);
-  expect([distance.delta, duration.delta, burden.delta]).toEqual([1.5, -5, -3]);
+  expect(distance.base + distance.delta).toBeCloseTo(Number(edited.distance_km.toFixed(1)));
+  expect(duration.base + duration.delta).toBe(Math.round(edited.estimated_duration_seconds / 60));
+  expect(burden.base + burden.delta).toBe(Math.round(edited.penalty.burden_seconds / 60));
 });
 
 it.each([

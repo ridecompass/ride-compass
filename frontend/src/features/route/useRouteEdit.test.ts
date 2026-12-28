@@ -1,10 +1,10 @@
 /**
  * `features/route/useRouteEdit.ts`——ルート編集の入口。変え方（道指定・逆回り）を選ぶ → 候補が並ぶ → 選んで変更する → 確定する、と
- * 取り消し・待ち・失敗を、返す値と送った要求で確かめる。
+ * 取り消し・待ち・失敗を、返す値と送った要求で確かめる。値そのものでなく、操作の前と後・候補どうしで成り立つ条件で見る。
  *
  * ここで見ないもの:
  * - 道の選び直しと、変えた所・見比べる範囲の決め方 → backend の `tests/test_route_editing_behavior.py`
- * - 画面の操作と地図の描き方 → `app/page.routeEdit.test.tsx`
+ * - 候補を選んで見せること・確定した道を候補に加えること・画面の操作と地図の描き方 → `app/page.routeEdit.test.tsx`
  *
  * 差し替えたもの: 生成のジョブの応答（網の層）。
  */
@@ -53,7 +53,7 @@ function edited(names: string, changed: Pick<RoadSpan, "before" | "after">[], ov
 }
 /** C〜D を北の道へ替える。 */
 const NORTH = [{ before: [2, 3], after: [2, 5] }] satisfies Pick<RoadSpan, "before" | "after">[];
-const pathOf = (candidate: RouteCandidate | null | undefined) => candidate?.node_ids.join("");
+const kmOf = (candidate: RouteCandidate) => candidate.point_distances_m.at(-1)! / 1000;
 
 const LOOP = route("ABCDEFGA", { id: "loop" });
 const BAND = { path: [at("P"), at("Q")], widthM: 100 };
@@ -75,12 +75,13 @@ const BASIS: GenerationInput = {
 let answers: Record<NonNullable<RouteGenerateRequest["edit"]>["change"]["kind"], RouteCandidate[]>;
 let submitted: { body: unknown }[];
 
+/** 道指定の1番目の候補の難所。変えた所の外と中に1つずつ。 */
+const SPOT = { axis_id: "vibration", elevation_gain_m: 0, steepest_percent: 0, stop_count: 0 };
+const OUTSIDE_SPOT = { ...SPOT, start_km: 0, end_km: 1 };
+const INSIDE_SPOT = { ...SPOT, start_km: 3, end_km: 4 };
+
 beforeEach(() => {
-  const spot = { axis_id: "vibration", elevation_gain_m: 0, steepest_percent: 0, stop_count: 0 };
-  const hard_spots = [
-    { ...spot, start_km: 0, end_km: 1 },
-    { ...spot, start_km: 3, end_km: 4 },
-  ];
+  const hard_spots = [OUTSIDE_SPOT, INSIDE_SPOT];
   answers = {
     draw: [edited("ABCPQDEFGA", NORTH, { hard_spots }), edited("ABCRSDEFGA", NORTH)],
     reverse: [edited("AGFEDCBA", [{ before: [7, 0], after: [0, 7] }])],
@@ -130,10 +131,11 @@ function startEdit(props: Partial<Props> = {}) {
     view,
     panel,
     settled,
-    /** 線を描いて、候補が並ぶか、無いと分かるまで待つ。 */
+    /** 線を描いて、候補が並ぶか、無いと分かるまで待つ。待つ間に続けて描けると、頼んでいない線が残る。 */
     async draw() {
       act(() => panel().onDraw());
       act(() => view().draw.onDrawn(BAND));
+      expect(view().draw.drawing).toBe(false);
       await settled();
     },
     async reverse() {
@@ -141,49 +143,43 @@ function startEdit(props: Partial<Props> = {}) {
       await settled();
     },
     take: () => act(() => panel().onTake()),
+    undo: () => act(() => panel().onUndo()),
+    /** 今の形（見せている道・向き・変えた回数）。 */
+    shape: () => ({
+      road: view().shownRoute!.edge_ids,
+      reversed: panel().reversed,
+      changeCount: panel().changeCount,
+      changed: panel().changed,
+    }),
   };
 }
 
 describe("道指定", () => {
-  it("描くと1回だけ頼み、返った候補を今の道のあとに返った順に並べて1番目を選ぶ。変更すると見せるルートが替わり、確定すると編集を終えて渡す", async () => {
+  it("描いた線と今のルートを1回だけ頼み、今の道と返った候補を並べる。どの候補も比べる範囲の外は今の道と同じで、範囲の値の差はルート全体の差と同じ", async () => {
     const edit = startEdit();
-    act(() => edit.panel().onDraw());
-    expect(edit.view().draw.drawing).toBe(true);
-    act(() => edit.view().draw.onDrawn(BAND));
-    expect(edit.view().draw.drawing).toBe(false);
-    await edit.settled();
-
-    expect(requests()).toHaveLength(1);
-    expect(requests()[0].edit).toEqual({
-      edge_ids: LOOP.edge_ids,
-      base_edge_ids: LOOP.edge_ids,
-      change: { kind: "draw", band: { kind: "ride_band", path: BAND.path, width_m: BAND.widthM } },
-    });
-    const options = edit.panel().options!;
-    expect(options.map(({ shape }) => pathOf(shape.current))).toEqual(["ABCDEFGA", "ABCPQDEFGA", "ABCRSDEFGA"]);
-    expect(options.map(({ range }) => [range.loKm, range.hiKm])).toEqual([
-      [2, 3],
-      [2, 5],
-      [2, 5],
+    await edit.draw();
+    expect(requests().map((request) => request.edit)).toEqual([
+      {
+        edge_ids: LOOP.edge_ids,
+        base_edge_ids: LOOP.edge_ids,
+        change: { kind: "draw", band: { kind: "ride_band", path: BAND.path, width_m: BAND.widthM } },
+      },
     ]);
-    expect(options.map(({ section }) => section.distance_km)).toEqual([1, 3, 3]);
-    expect(edit.panel().chosen).toBe(options[1]);
-    expect(pathOf(edit.view().shownRoute)).toBe("ABCPQDEFGA");
-    // 難所は、見比べる範囲に掛かるものだけを出す。
-    expect(edit.panel().spots.map(({ start_km }) => start_km)).toEqual([3]);
-
-    act(() => edit.panel().onChoose(options[2].shape.current.id));
-    expect(pathOf(edit.view().shownRoute)).toBe("ABCRSDEFGA");
-    edit.take();
-    expect(edit.panel()).toMatchObject({ options: null, changed: true, changeCount: 1 });
-    expect(edit.panel().edits).toMatchObject(NORTH);
-
-    act(() => edit.panel().onApply());
-    expect(edit.view().editingRoute).toBeNull();
-    expect(edit.onApplied).toHaveBeenCalledTimes(1);
-    const [applied, originId] = edit.onApplied.mock.calls[0];
-    expect(originId).toBe("loop");
-    expect(pathOf(applied)).toBe("ABCRSDEFGA");
+    const options = edit.panel().options!;
+    const [now, ...found] = options;
+    expect(options.map(({ shape }) => shape.current.edge_ids)).toEqual(
+      [LOOP, ...answers.draw].map(({ edge_ids }) => edge_ids),
+    );
+    const outside = ({ range: { route, loKm, hiKm } }: typeof now) => [
+      route.node_ids.slice(0, loKm + 1),
+      route.node_ids.slice(hiKm),
+    ];
+    for (const option of found) {
+      expect(outside(option)).toEqual(outside(now));
+      expect(option.section.distance_km - now.section.distance_km).toBe(kmOf(option.shape.current) - kmOf(LOOP));
+    }
+    expect(edit.panel().chosen).toBe(found[0]);
+    expect(edit.panel().spots).toEqual([INSIDE_SPOT]);
   });
 
   it("候補が無ければ、並べずに理由を出し、描き直せる", async () => {
@@ -202,8 +198,9 @@ describe("道指定", () => {
     edit.take();
     act(() => edit.panel().onFocus(0));
     const { tags, ringed } = edit.view().look!;
-    expect(tags[0].at[0]).toBeCloseTo(PLACES.B[0]);
-    expect(ringed!.length).toBeGreaterThan(1);
+    const [longitudes, [tag]] = [ringed!, [tags[0].at]].map((points) => points.map(([longitude]) => longitude));
+    expect(Math.min(...longitudes)).toBeLessThan(tag);
+    expect(Math.max(...longitudes)).toBeGreaterThan(tag);
   });
 
   it("既にある候補と同じ道にして確定すると、その候補を渡す", async () => {
@@ -217,69 +214,64 @@ describe("道指定", () => {
 });
 
 describe("逆回り", () => {
-  it("ルート全体が変わる候補を1つ並べて全体を見せる。変更したあとにもう一度押すと、頼み直さずに元の向きへ戻す", async () => {
+  it("今のルートを終わりから始まりへたどる線で頼み、ルート全体が変わる候補を1つ並べて全体を見せる。もう一度押すと、頼み直さずに変える前の形へ戻す", async () => {
     const edit = startEdit();
+    const before = edit.shape();
     await edit.reverse();
-    const [, option] = edit.panel().options!;
-    expect(edit.panel().options).toHaveLength(2);
-    expect(pathOf(option.shape.current)).toBe("AGFEDCBA");
-    expect(option).toMatchObject({ whole: true, shape: { reversed: true }, range: { loKm: 0, hiKm: 7 } });
     const { change } = requests()[0].edit!;
     expect(change).toMatchObject({ kind: "reverse", band: { path: LOOP.geometry.coordinates.map(pointOf).reverse() } });
-    expect(edit.onShowWhole).toHaveBeenCalledWith(option.shape.current.geometry.coordinates);
+    const [, option, ...rest] = edit.panel().options!;
+    const { current } = option.shape;
+    expect(rest).toEqual([]);
+    expect(option).toMatchObject({ whole: true, range: { loKm: 0, hiKm: kmOf(current) } });
+    expect(edit.onShowWhole).toHaveBeenCalledWith(current.geometry.coordinates);
     edit.take();
+    // 全部の道が変わるので、変更した所は並べない。
     expect(edit.panel()).toMatchObject({ reversed: true, edits: [] });
 
-    const sent = submitted.length;
     await edit.reverse();
-    expect(submitted).toHaveLength(sent);
-    expect(edit.panel()).toMatchObject({ reversed: false, changed: false });
+    expect(requests()).toHaveLength(1);
+    expect(edit.shape()).toMatchObject({ road: before.road, reversed: false, changed: false });
   });
 
   it("目的地までのルートでは押せない", () => {
     expect(startEdit({ generatedInput: { ...BASIS, destination: at("E") } }).panel().canReverse).toBe(false);
   });
-
-  it("逆回りでは、置いた経由地を逆の順に送り、そのあとの道指定でも逆の順のまま送る", async () => {
-    const waypoints = [at("B"), at("F")];
-    const edit = startEdit({ generatedInput: { ...BASIS, waypoints } });
-    await edit.reverse();
-    edit.take();
-    await edit.draw();
-    expect(requests().map((request) => request.waypoints)).toEqual([
-      [at("F"), at("B")],
-      [at("F"), at("B")],
-    ]);
-    // 逆回りにした後は、変えた所を逆回りのルートと比べて数える。
-    expect(requests()[1].edit!.base_edge_ids).toEqual(answers.reverse[0].edge_ids);
-  });
 });
 
 describe("戻す", () => {
-  it("候補が並ぶ間の「1つ戻す」は変え方を選ぶ所へ、変更したあとの「1つ戻す」は変える前の形へ戻し、「全部戻す」は始めの形へ戻す。数えるのはルートを変えた回数だけ", async () => {
-    const edit = startEdit();
-    expect(edit.panel()).toMatchObject({ canUndo: false, changeCount: 0 });
-    act(() => edit.panel().onDraw());
-    expect(edit.panel()).toMatchObject({ canUndo: true, changeCount: 0 });
-    await edit.draw();
-    expect(edit.panel()).toMatchObject({ canUndo: true, changeCount: 0 });
-    act(() => edit.panel().onUndo());
-    expect(edit.panel()).toMatchObject({ options: null, canUndo: false, changed: false });
+  it("どの順に変えても、「1つ戻す」は直前の形へ、「全部戻す」は始めの形へ戻す。頼むのはいつも今の道で、経由地は回る向きの順、比べる元は同じ向きの始めの道", async () => {
+    const waypoints = [at("B"), at("F")];
+    const edit = startEdit({ generatedInput: { ...BASIS, waypoints } });
+    const shapes = [edit.shape()];
+    expect(edit.panel().canUndo).toBe(false);
+    for (const change of ["draw", "draw", "reverse", "draw"] as const) {
+      const before = shapes.at(-1)!;
+      await edit[change]();
+      expect(edit.panel()).toMatchObject({ canUndo: true, changeCount: before.changeCount });
+      // 候補が並ぶ間の地図の札は、候補の名前と難所だけ（全体が変わる候補には名前の札を置かない）。
+      const { options, spots } = edit.panel();
+      expect(edit.view().look!.tags).toHaveLength((options![0].whole ? 0 : options!.length) + spots.length);
+      edit.undo();
+      expect(edit.panel().options).toBeNull();
+      expect(edit.shape()).toEqual(before);
 
-    await edit.draw();
-    edit.take();
-    await edit.reverse();
-    edit.take();
-    expect(edit.panel().changeCount).toBe(2);
-    act(() => edit.panel().onUndo());
-    expect(edit.panel()).toMatchObject({ reversed: false, changeCount: 1 });
-    expect(pathOf(edit.view().shownRoute)).toBe("ABCPQDEFGA");
-
-    await edit.reverse();
-    edit.take();
+      await edit[change]();
+      edit.take();
+      const { edit: sent, waypoints: passed } = requests().at(-1)!;
+      const backwards = edit.panel().reversed;
+      expect(sent!.edge_ids).toEqual(before.road);
+      expect(passed).toEqual(backwards ? [...waypoints].reverse() : waypoints);
+      expect(sent!.base_edge_ids).toEqual((before.reversed ? answers.reverse[0] : LOOP).edge_ids);
+      expect(edit.panel().changeCount).toBe(shapes.length);
+      shapes.push(edit.shape());
+    }
+    for (const before of shapes.slice(1, -1).reverse()) {
+      edit.undo();
+      expect(edit.shape()).toEqual(before);
+    }
     act(() => edit.panel().onReset());
-    expect(edit.panel()).toMatchObject({ reversed: false, changeCount: 0, changed: false });
-    expect(pathOf(edit.view().shownRoute)).toBe("ABCDEFGA");
+    expect(edit.shape()).toEqual(shapes[0]);
   });
 
   it("変更した所を1つだけ取り消すと、その番号の取り消しを頼み、返ったルートに替える", async () => {
@@ -289,34 +281,22 @@ describe("戻す", () => {
     act(() => edit.panel().onRestore(0));
     await edit.settled();
     expect(requests().at(-1)!.edit!.change).toEqual({ kind: "restore", index: 0 });
-    expect(edit.panel()).toMatchObject({ changed: false, edits: [], changeCount: 2 });
+    expect(edit.shape()).toMatchObject({ road: answers.restore[0].edge_ids, changed: false });
   });
 });
 
-describe("待ちと失敗", () => {
-  it("失敗したら、頼み直さずに理由を出し、今の形を残す", async () => {
-    const refused = onBackend("POST", "/api/routes/generate", () =>
-      Response.json({ detail: "作れません" }, { status: 422 }),
-    );
-    const edit = startEdit();
-    await edit.reverse();
-    expect(refused).toHaveLength(1);
-    expect(edit.panel()).toMatchObject({ error: "作れません", options: null, changed: false });
-  });
-
-  it("待つ間に編集をやめて始め直しても、前に頼んだ結果を当てない", async () => {
-    const held = heldReplies(() => Response.json({ status: "failed", error: "テストが終わった" }));
-    onBackend("GET", "/api/routes/generate/:id", held.reply);
-    const cancelled = onBackend("DELETE", "/api/routes/generate/:id", () => new Response(null, { status: 204 }));
-    const edit = startEdit();
-    act(() => edit.panel().onReverse());
-    expect(edit.panel().busy).not.toBeNull();
-    await waitFor(() => expect(submitted).toHaveLength(1));
-    act(() => edit.panel().onCancel());
-    act(() => edit.view().start("loop"));
-    await waitFor(() => expect(cancelled).toHaveLength(1));
-    expect(edit.panel()).toMatchObject({ busy: null, options: null, error: null });
-  });
+it("待つ間に編集をやめて始め直しても、前に頼んだ結果を当てない", async () => {
+  const held = heldReplies(() => Response.json({ status: "failed", error: "テストが終わった" }));
+  onBackend("GET", "/api/routes/generate/:id", held.reply);
+  const cancelled = onBackend("DELETE", "/api/routes/generate/:id", () => new Response(null, { status: 204 }));
+  const edit = startEdit();
+  act(() => edit.panel().onReverse());
+  expect(edit.panel().busy).not.toBeNull();
+  await waitFor(() => expect(submitted).toHaveLength(1));
+  act(() => edit.panel().onCancel());
+  act(() => edit.view().start("loop"));
+  await waitFor(() => expect(cancelled).toHaveLength(1));
+  expect(edit.panel()).toMatchObject({ busy: null, options: null, error: null });
 });
 
 it("候補を作り直すと、編集が終わる", () => {

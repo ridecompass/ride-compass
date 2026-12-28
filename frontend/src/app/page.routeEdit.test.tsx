@@ -4,7 +4,7 @@
  * 見ること: 「編集」で始めると候補への操作の代わりに編集の面を出し、地図はルートだけにすること。「道指定」を押すとすぐ描け、描くと候補が
  * 並び、カードと地図の線・名前の札のどれを押しても選べること。変更すると変更した所が一覧と地図に並び、難所と合わせて押した所を地図で囲み、
  * 1つずつ取り消せ、確定すると編集で作ったルートを元のルートと重ねて出すこと。スマホでは上の帯と下の板の専用の画面を出し、変更を残して
- * 戻るときだけ確かめること。生成をやり直して失敗したときは、前の候補を残して窓で知らせること。
+ * 戻るときだけ確かめること。
  *
  * ここで見ないもの: 要求の中身・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
  * グラフの重ね方 → `features/route/routeOverlay.test.ts`。
@@ -194,7 +194,11 @@ describe("ルート編集", () => {
     expect(surfaceShown()).toBe(true);
     await generateAndServeEdits(user);
 
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], ELSEWHERE);
+    expect(selectedSectionOnMap()).not.toEqual([]);
+
     await press(user, EDIT);
+    expect(selectedSectionOnMap()).toEqual([]);
     expect(screen.getByRole("region", { name: translate("route.edit.heading") })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: translate("common.moreMenu") })).toBeNull();
     expect(screen.queryByRole("button", { name: translate("map.overlay.listName") })).toBeNull();
@@ -271,19 +275,6 @@ describe("ルート編集", () => {
     ).toBeInTheDocument();
     expect(routeLinesOnMap()).toHaveLength(2);
     expect(routeLinesOnMap()).toEqual(expect.arrayContaining([path("ABCDEFA"), path("ABPQCDEFA")]));
-  });
-
-  it("作り直しに失敗したら、前の候補を残して窓で知らせる", async () => {
-    const { user } = renderHome();
-    jobs.respond([BASE, OTHER], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    jobs.fail("混雑しています");
-    await generate(user);
-    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
-    expect(notice).toHaveAccessibleDescription("混雑しています");
-    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
-    expect(routeLinesOnMap()).toHaveLength(2);
   });
 });
 

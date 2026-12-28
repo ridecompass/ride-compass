@@ -46,20 +46,26 @@ describe("routeListEntries", () => {
   });
 
   it.each([
-    ["速い順は所要時間の短い順にする", "duration", null, ["c", "b", "n", "a"]],
-    ["距離の目標があれば、目標に近い順にする", "distance", 20, ["b", "c", "n", "a"]],
-    ["距離の目標が無ければ、短い順にする", "distance", null, ["a", "n", "b", "c"]],
-  ] as const)("%s。名前はおすすめの順のまま", (_, sort, goal, expected) => {
-    const generated = [
-      route("a", 900, { distance_km: 15 }),
-      route("b", 600, { distance_km: 20.5 }),
-      route("c", 500, { distance_km: 22 }),
-      route("n", 800, { distance_km: 16 }),
-    ];
-    const entries = routeListEntries(generated, [], sort, goal);
-    expect(entries.map((entry) => entry.route.id)).toEqual(expected);
-    expect(entries.map((entry) => entry.name)).toEqual(expected.map((id) => ({ a: "A", b: "B", c: "C", n: "D" })[id]));
-  });
+    ["速い順", "duration", null, (r: RouteCandidate) => r.estimated_duration_seconds],
+    ["距離の目標に近い順", "distance", 20, (r: RouteCandidate) => Math.abs(r.distance_km - 20)],
+  ] as const)(
+    "%sに並べても、値の小さい順になるだけで、どのルートの名前も変わらず、編集で作ったルートは後ろに残る",
+    (_, sort, goal, valueOf) => {
+      const generated = [
+        route("a", 900, { distance_km: 15 }),
+        route("b", 600, { distance_km: 20.5 }),
+        route("c", 500, { distance_km: 22 }),
+        route("n", 800, { distance_km: 16 }),
+      ];
+      const edits = [{ route: route("e", 100, { distance_km: 1 }), originId: "b" }];
+      const entries = routeListEntries(generated, edits, sort, goal);
+      const values = entries.slice(0, -1).map((entry) => valueOf(entry.route));
+      expect(values).toEqual([...values].sort((a, b) => a - b));
+      expect(entries.at(-1)!.route.id).toBe("e");
+      const byName = (list: typeof entries) => new Map(list.map((entry) => [entry.name, entry.route.id]));
+      expect(byName(entries)).toEqual(byName(routeListEntries(generated, edits)));
+    },
+  );
 });
 
 describe("distanceGoalOf", () => {
