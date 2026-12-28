@@ -1,14 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { translate } from "@/i18n/config";
 import { costAxisCatalog, costAxisEntry, TWO_COST_AXES } from "@/testing/costAxes";
-import { makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
+import { makeRouteCandidate, penaltyFields, routeThrough, type Places } from "@/testing/routeFixtures";
 import { API_BASE } from "./apiMocks";
 import {
   MOBILE_VIEWPORT,
-  clientConfigFixture,
   clickMap,
   doneJobFixture,
-  expandMobileSheet,
   generateInMobileSheet,
   openMobileDetails,
   openMobileSheet,
@@ -18,7 +16,7 @@ import {
 } from "./fixtures";
 import type { Opener, Spot } from "./pageHelpers";
 
-// 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・区間を乗り換えた後）と、
+// 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・ルート編集で候補が並ぶ間）と、
 // スマホ幅の板の顔（`SHEET_FACES`）。
 // 土台の上では、画面がARIAで宣言している開閉の部品（`aria-expanded`・`role="tab"`）のうち、最前面で
 // 押せるものを押せる限り辿る。どの状態へも1回だけ入る: 土台ごとに1枚のページで辿り、開いたものは閉じて戻す。
@@ -31,8 +29,8 @@ export const WIDTHS = {
 } as const;
 export type WidthName = keyof typeof WIDTHS;
 
-/** アプリの段階。ルートを生成する前と後、区間を乗り換えた後で、画面に出る部品の集合が入れ替わる。 */
-const PHASES = ["生成前", "生成後", "乗り換え後"] as const;
+/** アプリの段階。ルートを生成する前と後、ルート編集で候補が並ぶ間で、画面に出る部品の集合が入れ替わる。 */
+const PHASES = ["生成前", "生成後", "編集の候補"] as const;
 type Phase = (typeof PHASES)[number];
 
 /** 幅の分岐はCSSのブレークポイント1つだけで、その値はデスクトップの配置が始まる幅。デスクトップの幅はその値（デスクトップのいちばん狭い幅）に置く。 */
@@ -71,20 +69,16 @@ export async function generate(page: Page, width: WidthName): Promise<void> {
   await settle(page);
 }
 
-// 乗り換え後の段階の段取り。目的地へ向かう2候補が途中の2区間で別の道（N1 → VIA → N2 と N2 → X → D）を通り、前の区間が乗り換え先になる。
-// 2区間で分かれるので、1つ目だけを乗り換えた道はどちらの候補とも違い、決めると編集で作ったルートとして並ぶ。
+// ルート編集の段階の段取り。周回を1本作り、逆回りの候補を並べる（どちらの向きも、板のグラフに難所の番号と標高の線が出る形にする）。
 // 地点は出発地（installApiMocks の現在地）の近くに置く。
-const SPLICE_PLACES: Places = {
+const EDIT_PLACES: Places = {
   S: [139.7387, 35.7597],
-  N1: [139.7406, 35.7604],
-  VIA: [139.7421, 35.7634],
-  N2: [139.7436, 35.7613],
-  X: [139.7451, 35.76],
-  D: [139.7466, 35.7622],
+  N1: [139.7406, 35.7634],
+  N2: [139.7446, 35.7634],
+  N3: [139.7446, 35.7597],
 };
-
-/** 入れ替えの評価の要求（`spliced_edge_ids`を持つ生成）に返すジョブの id。 */
-const SPLICED_JOB_ID = "e2e-spliced-job";
+/** 周回の地点ごとの標高（m）。 */
+const EDIT_HEIGHTS: Readonly<Record<string, number>> = { S: 5, N1: 25, N2: 8, N3: 5 };
 
 /** 走査の費用の軸の一覧が持つ道のストレスの軸の数。公開の軸が増えると見込む最大の数で、軸が並ぶ部品の溢れをこの数で見る。 */
 const SCAN_BURDEN_AXES = 25;
@@ -92,16 +86,14 @@ const SCAN_BURDEN_AXES = 25;
 /**
  * 走査の模擬応答。アプリを開く前・`fixtures.ts: installApiMocks` の後に入れる（後から足したルートが先に当たるので、前に入れると
  * 既定の応答に覆われる。撮影の脚本では、モックの後に呼ばれる `open` の `routes` で渡す）。費用の軸は既定の2本に道のストレスの軸を
- * `SCAN_BURDEN_AXES`本足す（倍率のタブ・負荷の内訳・レンズの一覧が軸の数だけ伸びる）。乗り換えの入口が出るように、画面の設定は区間を割る下限の較正値を持つ。
+ * `SCAN_BURDEN_AXES`本足す（倍率のタブ・負荷の内訳・レンズの一覧が軸の数だけ伸びる）。
  */
 export async function installScanMocks(page: Page): Promise<void> {
   const costAxes = costAxisCatalog(
     ...TWO_COST_AXES.axes,
     ...Array.from({ length: SCAN_BURDEN_AXES }, (_, i) => costAxisEntry(`axis-${i + 1}`, { ledger: "burden" })),
   );
-  const config = clientConfigFixture({ client_tuning: { "splice.min_stretch_km": 0 } });
   await page.route(`${API_BASE}/api/cost-axes*`, (route) => route.fulfill({ json: costAxes }));
-  await page.route(`${API_BASE}/api/client-config*`, (route) => route.fulfill({ json: config }));
 }
 
 /**
@@ -132,68 +124,40 @@ export async function clickVisible(page: Page, lngLat: readonly [number, number]
   await clickMap(page, lngLat as [number, number]);
 }
 
-/** 目的地へ向かい、`SPLICE_PLACES` の地点を順に通る候補。距離は通る区間の長さの和。 */
-function spliceRoute(id: string, names: readonly string[]) {
-  const shape = routeThrough(SPLICE_PLACES, names);
+/** `EDIT_PLACES`の地点を順に通る周回。どの区間も難所に数える負荷を持つ。 */
+function editRouteFixture(names: readonly string[]) {
+  const shape = routeThrough(EDIT_PLACES, names);
   const distanceKm = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
-  return makeRouteCandidate({ ...shape, id, kind: "destination", distance_km: distanceKm });
+  const segments = shape.segments.map((segment) => ({
+    ...segment,
+    ...penaltyFields({ ascent: segment.distance_km * 60, vibration: segment.distance_km * 300 }, segment.distance_km),
+  }));
+  // 地点の間に点を1つ挟む形なので、間の点の標高は両端の真ん中にする。
+  const heights = names.flatMap((name, i) =>
+    i === 0 ? [EDIT_HEIGHTS[name]] : [(EDIT_HEIGHTS[names[i - 1]] + EDIT_HEIGHTS[name]) / 2, EDIT_HEIGHTS[name]],
+  );
+  return makeRouteCandidate({
+    ...shape,
+    ...penaltyFields({ ascent: distanceKm * 60, vibration: distanceKm * 300 }, distanceKm),
+    id: "route-1",
+    segments,
+    geometry: { type: "LineString", coordinates: shape.geometry.coordinates.map((at, i) => [...at, heights[i]]) },
+    distance_km: distanceKm,
+    estimated_duration_seconds: distanceKm * 240,
+  });
 }
 
-/** 目的地を置いて2候補を生成し、1つ目の候補で合成を始めて地図で入れ替え先を1つ選び、「この道に入れ替える」で入れ替えて落ち着くまで待つ。 */
-export async function splice(page: Page, width: WidthName): Promise<void> {
-  const result = routeGenerateResponseFixture();
-  result.routes = [
-    spliceRoute("route-1", ["S", "N1", "N2", "D"]),
-    spliceRoute("route-2", ["S", "N1", "VIA", "N2", "X", "D"]),
-  ];
-  // 入れ替えの評価には、渡した辺の並びを通る1本を返す。辺の id は `routeThrough` の「<始めの地点>-<終わりの地点>」なので、
-  // 並びから通る地点を戻す。
-  let spliced: string[] = [];
-  await page.route(`${API_BASE}/api/routes/generate`, async (route) => {
-    const edges = (route.request().postDataJSON() as { spliced_edge_ids?: string[] | null }).spliced_edge_ids;
-    if (!edges) return route.fallback();
-    spliced = [edges[0].split("-")[0], ...edges.map((edge) => edge.split("-")[1])];
-    await route.fulfill({ status: 202, json: { job_id: SPLICED_JOB_ID } });
-  });
-  await page.route(`${API_BASE}/api/routes/generate/*`, (route) => route.fulfill({ json: doneJobFixture(result) }));
-  await page.route(`${API_BASE}/api/routes/generate/${SPLICED_JOB_ID}*`, (route) =>
-    route.fulfill({ json: doneJobFixture({ ...result, routes: [spliceRoute("spliced", spliced)] }) }),
+/** 周回を1本生成し、その候補のルート編集で「逆回り」を押して、候補が並んで落ち着くまで待つ。 */
+export async function editRoute(page: Page, width: WidthName): Promise<void> {
+  const turned = ["S", "N3", "N2", "N1", "S"];
+  const answers = [editRouteFixture([...turned].reverse()), editRouteFixture(turned)];
+  await page.route(`${API_BASE}/api/routes/generate/*`, (route) =>
+    route.fulfill({ json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [answers.shift()!] }) }),
   );
-  const settings = width === "mobile" ? await openMobileSheet(page, "settings") : null;
-  const scope = settings ?? page;
-  if (settings) await expandMobileSheet(settings);
-  const destination = translate("common.pin.destination");
-  // 地図を押すと地点の小窓が開き、「目的」でそこを目的地に置く（周回なら目的地へ向かう形に替わる）。スマホ幅は板の上の
-  // 見えている地図を押す。初回の案内は「はじめる」で閉じてから地図を使い（閉じずに押すと、開いた小窓を案内が覆う）、置いたら
-  // メニューから出し直して、走査する状態をほかの段階と同じ「案内を出したまま」にそろえる。小窓が地点を置く操作を出すのは
-  // ルート設定を地図で効かせている間だけなので、PC 幅は生成で候補へ移った区分を、左の列の見出しを押してルート設定へ戻す。
-  await page.getByRole("button", { name: translate("common.firstVisitIntro.start") }).click();
-  if (!settings) await page.getByRole("heading", { name: translate("route.settingsTabs.label"), level: 2 }).click();
-  await clickVisible(page, SPLICE_PLACES.D);
-  await page
-    .locator(".maplibregl-popup")
-    .getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })
-    .click();
-  await expect(
-    scope.getByRole("button", { name: translate("route.pointList.remove", { title: destination }) }),
-  ).toBeEnabled();
-  await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
-  await page.getByRole("button", { name: translate("common.headerMenu.intro") }).click();
-  // 区間の入れ替えは「ルートの候補」の見出しの「その他」の奥にある（中身は body の直下へ開く）。
-  if (settings) {
-    const sheet = await generateInMobileSheet(page, settings);
-    await sheet.getByRole("button", { name: translate("common.moreMenu") }).click();
-  } else {
-    await runGeneration(page);
-    await page.getByRole("button", { name: translate("common.moreMenu") }).click();
-  }
-  await page.getByRole("button", { name: translate("route.candidate.splice") }).click();
-  await settle(page);
-  await clickVisible(page, SPLICE_PLACES.VIA);
-  await page.getByRole("button", { name: translate("route.splice.swap") }).click();
-  await settle(page);
-  // 回数は、スマホでも PC でも上の帯の押し方の一言の後ろに出る。
-  await expect(page.getByText(translate("route.splice.applied", { count: "1" }))).toBeVisible();
+  await generate(page, width);
+  await page.getByRole("button", { name: translate("route.candidate.editLabel") }).click();
+  await page.getByRole("button", { name: translate("route.edit.reverse") }).click();
+  await expect(page.getByRole("list", { name: translate("route.edit.optionList") })).toBeVisible();
   await settle(page);
 }
 
@@ -202,6 +166,12 @@ export async function splice(page: Page, width: WidthName): Promise<void> {
  * 隠れ、戻る口は別の部品なので、開いたものを閉じて戻す辿り方では入れない。顔が初めて出る段階の段取りのあとに入り、そこを土台にする。
  */
 const SHEET_FACES = {
+  変更したルート: {
+    phase: "編集の候補",
+    enter: async (page: Page) => {
+      await page.getByRole("button", { name: translate("route.edit.take") }).click();
+    },
+  },
   詳細設定: {
     phase: "生成前",
     enter: async (page: Page) => {

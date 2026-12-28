@@ -34,7 +34,7 @@ class TracedLoop:
 
 def waypoint_offsets_along(nodes: list[int], waypoint_nodes: list[int | None]) -> list[int]:
     """置いた経由地を、組んだ経路（通るノードの列`nodes`）が置いた順に通る所（`TracedLoop.waypoint_offsets`）。
-    `waypoint_nodes`は置いた順の経由地を寄せたNode（寄せられなければNone）。1つでも通らなければ（乗り換えで経由地を
+    `waypoint_nodes`は置いた順の経由地を寄せたNode（寄せられなければNone）。1つでも通らなければ（差し替えで経由地を
     飛ばした・寄せられない）空にする——並びの何番目が何番目の経由地かを崩さないため、通らない経由地だけを抜かない。"""
     offsets: list[int] = []
     start = 0

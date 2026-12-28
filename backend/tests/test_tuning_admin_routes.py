@@ -48,7 +48,7 @@ A, B = "speed.crr_gravel", "speed.cda_m2"
 
 def test_list_names_the_surfaces_and_stop_kinds_that_use_a_value(admin_credentials, monkeypatch):
     stop = _declared(stop_events.event_seconds_parameter_id("stop", "signal"), tuning.TuningEffect.IMMEDIATE)
-    params = (_declared(A, tuning.TuningEffect.CLIENT_RELOAD), _declared(B, tuning.TuningEffect.IMMEDIATE), stop)
+    params = (_declared(A, tuning.TuningEffect.DERIVE_REBUILD), _declared(B, tuning.TuningEffect.IMMEDIATE), stop)
     # idで引く表は中身を入れ替え、どの読み手も同じ宣言を見る。
     monkeypatch.setattr(tuning, "TUNING_PARAMETERS", params)
     for param_id in list(tuning.TUNING_PARAMETERS_BY_ID):

@@ -56,8 +56,6 @@ class TuningEffect(Enum):
     #: 段の較正値はそれを読む段を選んで作り直すと効き、道路網の配列の較正値は配列を作り直すと効く。派生の外の読み手は
     #: 管理画面の今の値を読むので、作り直すまで派生の値と食い違いうる（`docs/architecture/design-principles.md`の構造仕様19）。
     DERIVE_REBUILD = ("derive_rebuild", "派生データを作り直すまで反映されない")
-    #: 画面を読み込み直すと効く（フロントが起動時のカタログ取得で受け取る値）。
-    CLIENT_RELOAD = ("client_reload", "画面を再読み込みすると反映")
 
 
 @dataclass(frozen=True)
@@ -75,8 +73,8 @@ class TuningParameter:
     effect: TuningEffect
     #: 何を決める値か。管理画面のⓘへ出す。
     description: str
-    #: 利用者の画面の説明文に値を出すか。出すものは効き方によらずカタログ取得でフロントへ配る
-    #: （`_sent_to_client`）——文に数を直書きすると、管理画面で変えたときに文が嘘になる。
+    #: 利用者の画面の説明文に値を出すか。出すものはカタログ取得でフロントへ配る
+    #: ——文に数を直書きすると、管理画面で変えたときに文が嘘になる。
     shown_to_users: bool = False
 
 
@@ -439,12 +437,6 @@ _DECLARED: dict[str, TuningParameter] = {
         "色の物差しを刻む数", "段", TuningEffect.IMMEDIATE,
         "地図の負荷の塗りの色の物差しを、端から端までこの数に刻む。",
     ),
-    # --- 画面が使う値（カタログ取得でフロントへ配る） ---
-    "splice.min_stretch_km": TuningParameter(
-        "区間を割る下限", "km", TuningEffect.CLIENT_RELOAD,
-        "区間の乗り換えで、これより短い断片は作らない。"
-        "細かく割るほど選択肢が増え、1区間=1行の一覧が縦に伸びる。",
-    ),
 }
 TUNING_PARAMETERS: tuple[TuningParameter, ...] = tuple(replace(p, id=param_id) for param_id, p in _DECLARED.items())
 
@@ -500,17 +492,11 @@ def tuning_parameters_by_effect() -> list[TuningParameter]:
     return sorted(TUNING_PARAMETERS, key=lambda parameter: effects.index(parameter.effect))
 
 
-def _sent_to_client(parameter: TuningParameter) -> bool:
-    """フロントへ配る較正値か（効き方が`CLIENT_RELOAD`のものと、画面の説明文に値を出すもの）。
-    配る対象を宣言から導く——配信側とフロント側で別々に並べると、1つ足したときに片方だけが古くなる。"""
-    return parameter.effect is TuningEffect.CLIENT_RELOAD or parameter.shown_to_users
-
-
 def client_tuning_values(tuning: Tuning) -> dict[str, float]:
-    """フロントへ配る較正値（id → `tuning`の値）。"""
-    return {p.id: tuning.value(p.id) for p in TUNING_PARAMETERS if _sent_to_client(p)}
+    """フロントへ配る較正値（利用者の画面の説明文に値を出すもの。id → `tuning`の値）。"""
+    return {p.id: tuning.value(p.id) for p in TUNING_PARAMETERS if p.shown_to_users}
 
 
 def client_tuning_ids() -> list[str]:
     """フロントへ配る較正値の全部のid。"""
-    return [p.id for p in TUNING_PARAMETERS if _sent_to_client(p)]
+    return [p.id for p in TUNING_PARAMETERS if p.shown_to_users]

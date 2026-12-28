@@ -49,7 +49,7 @@
 
 /* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。
    inlineにして、ユーティリティ（`text-muted`等）が`var(--color-*)`をそのまま読むようにする。テーマの層より
-   レイヤーの外の宣言が勝つので、ダークの再定義・配信の色（route-splice）に従う（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
+   レイヤーの外の宣言が勝つので、ダークの再定義に従う（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。
    Tailwindの既定の色は消し、ここに無い色のクラスは作られない。綴り違いは structure/classNames.test.ts が落とす。 */
 @theme inline {
   --color-*: initial;
@@ -83,7 +83,7 @@
   --color-accent-strong: var(--color-accent-strong);
   --color-accent-text: var(--color-accent-text);
   --color-danger-text: var(--color-danger-text);
-  --color-route-splice: var(--color-route-splice);
+  --color-worse: var(--color-worse);
   --color-notice: var(--color-notice);
   --color-notice-border: var(--color-notice-border);
   --color-notice-edge: var(--color-notice-edge);
@@ -127,6 +127,8 @@
    * 文字・アイコンは暗い面の上で読めるよう明るい側へ振るため。 */
   --color-accent-text: #1d4ed8;
   --color-danger-text: #dc2626;
+  /* 元のルートより悪くなった差の文字。 */
+  --color-worse: #c2612b;
   /* 知らせの層（地図の上の知らせ・使い方の説明・走行中の帯）の面・枠・左の帯。部品の面（--color-surface）と別の色にして、
    * 知らせが部品の1つに見えないようにする。面の上の文字は部品と同じ色の名前で読むので、うすい文字も読める明るさに保つ。 */
   --color-notice: #eff6ff;

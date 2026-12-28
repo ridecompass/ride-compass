@@ -1,5 +1,4 @@
-/** ルート（候補の参考線・選択中候補・区間の色分け・選んだ区間の範囲の縁取り・入れ替え先の帯と外れる区間とその両端・
- * 進行方向の矢印）。
+/** ルート（候補の参考線・選択中候補・区間の色分け・選んだ区間とルート編集で囲む区間の縁取り・進行方向の矢印）。
  *
  * **重なりはこのファイルの宣言の並びだけが決める**（背面→前面）。押したときに拾う対象は
  * 見た目の線とは別の透明な線が持つ——見た目の太さと、指で押せる幅を別々に決めるため。
@@ -8,7 +7,6 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 import type { SemanticColors } from "@/lib/mapTheme";
 import type { ExpressionSpecification } from "maplibre-gl";
-import type { Position } from "geojson";
 
 import { createRouteArrowIcon, ROUTE_ARROW_ICON_ID } from "@/features/map/layers/routeArrowIcon";
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
@@ -16,12 +14,12 @@ import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapScen
 import { avoidanceRailPaint, noDataDashExpression, zoomScaleExpression } from "@/features/map/scene/sceneBuilders";
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
+  ROUTE_SEGMENT_FADED_PROPERTY,
   ROUTE_SEGMENT_INDEX_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
   ROUTE_SOURCE as SOURCE,
-  SPLICE_BAND_FOCUSED_PROPERTY,
-  SPLICE_END_ON_PIN_PROPERTY,
   routeSourceEntries,
+  type RouteLine,
   type RoutePath,
   type RouteShape,
 } from "./routeSources";
@@ -33,9 +31,9 @@ const ROUTE = mapDisplay.route;
  * ——媒体（指の大きさ）が決める値で、配信側は知らない。 */
 export const HIT_WIDTH_PX = 24;
 
-const TRAVELLED_OPACITY: ExpressionSpecification = [
+const SEGMENT_OPACITY: ExpressionSpecification = [
   "case",
-  ["==", ["get", "travelled"], true],
+  ["==", ["get", ROUTE_SEGMENT_FADED_PROPERTY], true],
   ROUTE.opacities.travelled,
   1,
 ];
@@ -49,30 +47,24 @@ const HIT_PAINT = { "line-color": palette.semantic.hit, "line-opacity": 0, "line
 
 /** 好む・避けるの区間の両脇の線を、区間の線の中心から離す量。縁取りの外へ間隔だけ出す。 */
 const RAIL_OFFSET_PX = ROUTE.casingWidthsPx.detail / 2 + mapDisplay.avoidanceRail.gapPx;
-const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
 /** 選んだ区間の帯の端。ほかの区間の線より手前にあるので、丸く伸ばすと隣の区間の色を覆う。 */
 const SECTION_ENDS = { "line-cap": "butt", "line-join": "round" } as const;
-const FOCUSED_BAND: ExpressionSpecification = ["==", ["get", SPLICE_BAND_FOCUSED_PROPERTY], true];
 
 export const ROUTE_HIT_TARGET_SEGMENT = "routeSegment";
 export const ROUTE_HIT_TARGET_CANDIDATE = "routeCandidate";
-export const ROUTE_HIT_TARGET_SPLICE_BAND = "routeSpliceBand";
+export const ROUTE_HIT_TARGET_EDIT_OPTION = "routeEditOption";
 
 export type RouteState = {
-  readonly candidates: readonly { readonly routeId: string; readonly path: RoutePath }[];
+  readonly candidates: readonly RouteLine[];
   readonly selectedRouteId: string | null;
-  /** 区間の形。`properties.travelled`が真の区間は、走り終えたものとして薄める。 */
+  /** 区間の形と、線を塗る値・薄めるか。 */
   readonly segments: readonly RouteShape[];
   /** 区間の色。段の切り方・配色は費用の軸の一覧が決めるため、出来上がった式のまま受け取る。 */
   readonly segmentColor: string | ExpressionSpecification;
   /** 値が無い区間で真になる式。その区間を破線にする。値という考えを持たない塗り方（レンズ「なし」）では無い。 */
   readonly segmentNoData?: ExpressionSpecification;
-  /** 入れ替え先の帯。`properties.focused`が真の帯は選んでいる入れ替え先で、帯の色の実線で描く。ほかは破線。 */
-  readonly spliceBands: readonly RouteShape[];
-  /** 選んでいる入れ替え先へ入れ替えると外れる、今のルートの区間。 */
-  readonly spliceReplaced: readonly RouteShape[];
-  /** 外れる区間の両端（入れ替え先が分かれる所と戻る所）。`onPin`の端は地点のピンと重なり、点の代わりにピンの周りの輪にする。 */
-  readonly spliceEnds: readonly { readonly point: Position; readonly onPin: boolean }[];
+  /** ルート編集の、押して選べる候補と囲む区間。編集していなければnull。 */
+  readonly edit: { readonly options: readonly RouteLine[]; readonly ringed: RoutePath | null } | null;
   /** 選んだ区間の形と、それを描く`segments`の地物の区間の番号。選んでいなければnull。 */
   readonly selectedSection: { readonly path: RoutePath; readonly indices: readonly number[] } | null;
   /** 線を塗る役割の色。地図の地の明るさに合う組。 */
@@ -124,9 +116,8 @@ export const routeGroup = declareGroup<RouteState>((state) => {
     references,
     selected,
     segments: state.segments,
-    spliceBands: state.spliceBands,
-    spliceReplaced: state.spliceReplaced,
-    spliceEnds: state.spliceEnds,
+    editOptions: state.edit?.options ?? [],
+    ringed: state.edit?.ringed ?? null,
     selectedSection: state.selectedSection?.path ?? null,
   });
 
@@ -160,7 +151,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
       lineLayer(
         role,
         SOURCE.segments,
-        { ...avoidanceRailPaint(color, dashed, RAIL_OFFSET_PX), "line-opacity": TRAVELLED_OPACITY },
+        { ...avoidanceRailPaint(color, dashed, RAIL_OFFSET_PX), "line-opacity": SEGMENT_OPACITY },
         { filter: narrow(["==", ["get", property], true]) },
       );
     return [
@@ -170,7 +161,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
         {
           "line-color": state.semantic.route_casing,
           "line-width": ROUTE.casingWidthsPx.detail,
-          "line-opacity": TRAVELLED_OPACITY,
+          "line-opacity": SEGMENT_OPACITY,
         },
         filtered,
       ),
@@ -180,7 +171,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
         {
           "line-color": state.segmentColor,
           "line-width": ROUTE.lineWidthsPx.detail,
-          "line-opacity": TRAVELLED_OPACITY,
+          "line-opacity": SEGMENT_OPACITY,
           ...(state.segmentNoData === undefined ? {} : { "line-dasharray": noDataDashExpression(state.segmentNoData) }),
         },
         filtered,
@@ -191,32 +182,44 @@ export const routeGroup = declareGroup<RouteState>((state) => {
     ];
   };
   const sectionShown = state.selectedSection !== null;
+  /** 区間を囲む帯と、その外の白い縁。帯は不透明にする——半透明の帯だけでは、下に透ける道の色分けの紫・青の線に紛れる。 */
+  const ringLayers = (roles: { edge: string; band: string }, source: SceneLayerEntry["source"], visible: boolean) => [
+    lineLayer(
+      roles.edge,
+      source,
+      { "line-color": state.semantic.selected_section_edge, "line-width": ROUTE.lineWidthsPx.selectedSectionEdge },
+      { visible, layout: SECTION_ENDS },
+    ),
+    lineLayer(
+      roles.band,
+      source,
+      { "line-color": state.semantic.selected_section, "line-width": ROUTE.lineWidthsPx.selectedSection },
+      { visible, layout: SECTION_ENDS },
+    ),
+  ];
 
   // 背面から前面。
   const layers: readonly SceneLayerEntry[] = [
-    lineLayer("selectedHalo", SOURCE.selected, {
-      "line-color": state.semantic.route_selected_halo,
-      "line-width": ROUTE.lineWidthsPx.selectedHalo,
-      "line-opacity": ROUTE.opacities.selectedHalo,
-    }),
+    lineLayer(
+      "selectedHalo",
+      SOURCE.selected,
+      {
+        "line-color": state.semantic.route_selected_halo,
+        "line-width": ROUTE.lineWidthsPx.selectedHalo,
+        "line-opacity": ROUTE.opacities.selectedHalo,
+      },
+      // 編集の間は、薄めた道まで選んでいる道に見えないよう敷かない。
+      { visible: state.edit === null },
+    ),
     lineLayer("candidateLine", SOURCE.candidates, {
       "line-color": state.semantic.route_candidate,
       "line-width": ROUTE.lineWidthsPx.candidate,
       "line-opacity": ROUTE.opacities.candidate,
     }),
-    // 候補の線の当たり判定は、区間と乗り換えの帯の当たり判定より後ろ——重なった所は選んでいるルートの区間・帯を選ぶ。
+    // 候補の線の当たり判定は、区間の当たり判定より後ろ——重なった所は選んでいるルートの区間を選ぶ。
     hitLayer("candidateHit", SOURCE.candidates, ROUTE_HIT_TARGET_CANDIDATE),
-    lineLayer(
-      "spliceBandLine",
-      SOURCE.spliceBands,
-      {
-        "line-color": state.semantic.route_splice,
-        "line-width": ROUTE.lineWidthsPx.splice,
-        "line-opacity": ROUTE.opacities.splice,
-        "line-dasharray": [...ROUTE.spliceDash],
-      },
-      { visible: state.spliceBands.length > 0, filter: ["!=", ["get", SPLICE_BAND_FOCUSED_PROPERTY], true] },
-    ),
+    // 囲む区間は、薄めた線も含めて区間の線の色を隠さないよう、区間の線の後ろに敷く。
+    ...ringLayers({ edge: "ringedEdge", band: "ringed" }, SOURCE.ringed, state.edit?.ringed != null),
     ...segmentLayers({
       casing: "detailCasing",
       line: "detailLine",
@@ -224,26 +227,8 @@ export const routeGroup = declareGroup<RouteState>((state) => {
       avoidedRail: "avoidedRail",
     }),
     // 選んだ区間は、帯と白い縁を敷いてから区間の線を描き直し、ほかのルートの線より手前に出す——後ろに敷くと、同じ道を
-    // 折り返す所で隣に並ぶ帰りの線が帯を覆う。帯は不透明にし、その外を白い縁で囲む——半透明の帯だけでは、下に透ける
-    // 道の色分けの紫・青の線に紛れる。
-    lineLayer(
-      "selectedSectionEdge",
-      SOURCE.selectedSection,
-      {
-        "line-color": state.semantic.selected_section_edge,
-        "line-width": ROUTE.lineWidthsPx.selectedSectionEdge,
-      },
-      { visible: sectionShown, layout: SECTION_ENDS },
-    ),
-    lineLayer(
-      "selectedSection",
-      SOURCE.selectedSection,
-      {
-        "line-color": state.semantic.selected_section,
-        "line-width": ROUTE.lineWidthsPx.selectedSection,
-      },
-      { visible: sectionShown, layout: SECTION_ENDS },
-    ),
+    // 折り返す所で隣に並ぶ帰りの線が帯を覆う。
+    ...ringLayers({ edge: "selectedSectionEdge", band: "selectedSection" }, SOURCE.selectedSection, sectionShown),
     ...segmentLayers(
       {
         casing: "selectedSectionCasing",
@@ -253,62 +238,11 @@ export const routeGroup = declareGroup<RouteState>((state) => {
       },
       ["in", ["get", ROUTE_SEGMENT_INDEX_PROPERTY], ["literal", [...(state.selectedSection?.indices ?? [])]]],
     ).map((layer) => ({ ...layer, visible: sectionShown })),
-    // 外れる区間は、区間の色分けの上へ縁取りの太さで重ね、縁取りごと沈ませる（残る線と見分ける）。
-    lineLayer(
-      "spliceReplacedLine",
-      SOURCE.spliceReplaced,
-      { "line-color": state.semantic.route_splice_replaced, "line-width": ROUTE.casingWidthsPx.detail },
-      { visible: state.spliceReplaced.length > 0, layout: ROUND_CAP },
-    ),
-    // 選んでいる入れ替え先は、ルートの線と同じ太さの帯の色の実線で、外れる区間の上へ出す。
-    lineLayer(
-      "spliceFocusedCasing",
-      SOURCE.spliceBands,
-      { "line-color": state.semantic.route_casing, "line-width": ROUTE.casingWidthsPx.detail },
-      { visible: state.spliceReplaced.length > 0, filter: FOCUSED_BAND, layout: ROUND_CAP },
-    ),
-    lineLayer(
-      "spliceFocusedLine",
-      SOURCE.spliceBands,
-      { "line-color": state.semantic.route_splice, "line-width": ROUTE.lineWidthsPx.detail },
-      { visible: state.spliceReplaced.length > 0, filter: FOCUSED_BAND, layout: ROUND_CAP },
-    ),
     hitLayer("detailHit", SOURCE.segments, ROUTE_HIT_TARGET_SEGMENT),
-    // 帯の当たり判定は区間の当たり判定より前面——区間の当たり判定はルート全体を覆うため、
-    // 後ろだと帯を一度も押せない。
-    hitLayer("spliceBandHit", SOURCE.spliceBands, ROUTE_HIT_TARGET_SPLICE_BAND),
+    // 編集の候補の当たり判定は、見せているルートの全体を覆う区間の当たり判定より前面に置く。
+    hitLayer("editOptionHit", SOURCE.editOptions, ROUTE_HIT_TARGET_EDIT_OPTION),
     arrowLayer("arrowHalo", ROUTE.arrowHaloScale, state.semantic.route_arrow_halo, ROUTE.opacities.arrowHalo),
     arrowLayer("arrow", 1, state.semantic.route_arrow, 1),
-    // 外れる区間の両端に、入れ替え先と同じ色の点を置く（入れ替え先がどこから分かれてどこへ戻るか）。地点のピンと重なる端は、
-    // ピンの下からはみ出す輪にする。
-    {
-      role: "spliceEndDot",
-      tier: "route",
-      source: SOURCE.spliceEnds,
-      type: "circle",
-      visible: state.spliceEnds.length > 0,
-      filter: ["!=", ["get", SPLICE_END_ON_PIN_PROPERTY], true],
-      paint: {
-        "circle-color": state.semantic.route_splice,
-        "circle-radius": ROUTE.spliceEndPx.dotRadius,
-        "circle-stroke-color": state.semantic.mark_stroke,
-        "circle-stroke-width": ROUTE.spliceEndPx.dotStroke,
-      },
-    },
-    {
-      role: "spliceEndRing",
-      tier: "route",
-      source: SOURCE.spliceEnds,
-      type: "circle",
-      visible: state.spliceEnds.length > 0,
-      filter: ["==", ["get", SPLICE_END_ON_PIN_PROPERTY], true],
-      paint: {
-        "circle-color": state.semantic.hidden,
-        "circle-radius": ROUTE.spliceEndPx.ringRadius,
-        "circle-stroke-color": state.semantic.route_splice,
-        "circle-stroke-width": ROUTE.spliceEndPx.ringStroke,
-      },
-    },
   ];
 
   return { sources, layers, images: [ROUTE_ARROW_IMAGE] };

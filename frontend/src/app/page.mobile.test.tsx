@@ -251,7 +251,7 @@ describe("スマホの板", () => {
     expect(remake()).toBeEnabled();
   });
 
-  it("候補の板は、上の行に「条件変更」「クリア」と「走行開始」・右端の ⋮ を置き、その下にカード、その下に獲得標高と負荷の1行を出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。1行を押すと板が開いてグラフを出し、板を閉じるとグラフも閉じ、地図のルートの区間を押しても閉じたまま", async () => {
+  it("候補の板は、上の行に「条件変更」「編集」と「走行開始」・右端の ⋮ を置き、その下にカード、その下に獲得標高と負荷の1行を出す。条件を変える口は「条件変更」だけで、候補を作ったときから条件を変えた間はその名前で変えたことを言う。1行を押すと板が開いてグラフを出し、板を閉じるとグラフも閉じ、地図のルートの区間を押しても閉じたまま", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -273,7 +273,7 @@ describe("スマホの板", () => {
 
     expectOrder(
       changeConditions(),
-      board.getByRole("button", { name: translate("route.outcome.clear") }),
+      board.getByRole("button", { name: translate("route.candidate.editLabel") }),
       board.getByRole("button", { name: translate("route.candidate.ride") }),
       board.getByRole("button", { name: translate("common.moreMenu") }),
       board.getByRole("list", { name: translate("route.outcome.list") }),

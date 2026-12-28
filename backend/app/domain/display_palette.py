@@ -116,17 +116,13 @@ SEMANTIC_COLORS: dict[str, str] = {
     "evaluation_extreme": "#7f1d1d",
     "no_data": "#9ca3af",
     "hidden": "rgba(0,0,0,0)",
-    # 利用者が作った線。基礎地図の主要道路（暖色系）に溶け込まない寒色を参考線に、
-    # 乗り換えと合成には暖色を使う。
+    # 利用者が作った線。参考線は、基礎地図の主要道路（暖色系）に溶け込まない寒色にする。
     "route_candidate": "#64748b",
     "route_selected_halo": "#1e3a8a",
     "route_casing": "rgba(15, 23, 42, 0.8)",
-    "route_splice": "#c2612b",
-    # 区間の入れ替えで、選んでいる入れ替え先へ入れ替えると外れる区間。ルートの線の上へ重ね、残る線より沈ませる。
-    "route_splice_replaced": "#d1d5db",
     "route_arrow": "#ffffff",
     "route_arrow_halo": "#111827",
-    # 走行ログで見返す、実際に走った線。予定の線（参考線・乗り換え・合成）と見分ける。
+    # 走行ログで見返す、実際に走った線。予定の線（参考線・候補）と見分ける。
     "ride_track": "#1d4ed8",
     # 利用者が地図に描いた走りたい所。半透明の太い帯にして下のルートの線を透かし、ルートの線（寒色の灰・暖色）と見分ける紫。
     # 帯の上の番号の丸と向きの矢印は、同じ色相の濃い紫。
@@ -161,11 +157,11 @@ SEMANTIC_COLORS: dict[str, str] = {
     "pin_origin_unresolved": "#9ca3af",
     "pin_waypoint": "#2563eb",
     "pin_destination": "#059669",
-    # 道のりのグラフ・地図で選んだ区間の範囲の縁取り。ルートの線の下に敷いても線の色（評価・候補・乗り換え）に溶けない紫にする。
+    # 道のりのグラフ・地図で選んだ区間の範囲の縁取り。ルートの線の下に敷いても線の色（評価・候補）に溶けない紫にする。
     # 地図では外を白い縁（`selected_section_edge`）で囲み、周りの道の色分けの紫・青の線から切り離す。
     "selected_section": "#7c3aed",
     "selected_section_edge": "#ffffff",
-    # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫・乗り換えの橙と重ならない色にする。
+    # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫と重ならない色にする。
     "avoidance_preferred": "#0d9488",
     "avoidance_avoided": "#db2777",
     # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。基礎地図の道の白・灰の上で段を読ませるので、
@@ -224,8 +220,6 @@ SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     # 縞の隙間の白・曲がる所の白抜きの丸とも見分けられる明るさに留める。
     "regulation_reference": "#d946ef",
     "footpath": "#d6a77a",
-    # 暗い地では明るい灰が目に立つので、地に寄せて沈ませる。
-    "route_splice_replaced": "#475569",
 }
 
 MapGround = Literal["light", "dark"]
@@ -260,9 +254,6 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
     "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),
     "route_casing": GroundContrastExemption(_BOTH_GROUNDS, "線の外の縁取りで、地との差は中の線との明暗が持つ"),
-    "route_splice_replaced": GroundContrastExemption(
-        _BOTH_GROUNDS, "入れ替えると外れる区間を沈ませる色で、残る線と入れ替え先より目立たせない"
-    ),
     "route_arrow_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い矢印の縁取り"),
     "selected_section_edge": GroundContrastExemption(_BOTH_GROUNDS, "選んだ区間の紫の縁取りの外の白い縁で、地との差は紫が持つ"),
     "mark_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い縁の外の暗い細線"),

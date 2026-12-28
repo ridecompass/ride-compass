@@ -79,10 +79,10 @@ export function LogIcon({ size = 16 }: IconProps) {
   );
 }
 
-/** 区間の乗り換え: 2本の道が合流して1本になる形。「別の候補の道を取り込んで1本にする」
+/** ルート編集: 2本の道が合流して1本になる形。「別の候補の道を取り込んで1本にする」
  * という操作そのものを絵にする（鉛筆の「編集」だと、どのルートの何を変えるのかが伝わらない）。
  * 分岐点・合流点に節を置き、取り込む側の道を太く描く。 */
-export function RouteSpliceIcon({ size = 16 }: IconProps) {
+export function RouteEditIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} {...svgProps}>
       <path d="M3 15.5c2.6 0 3.4-3 5-5.5s2.4-5.5 5-5.5" strokeWidth="1.2" opacity="0.55" />
@@ -93,23 +93,7 @@ export function RouteSpliceIcon({ size = 16 }: IconProps) {
   );
 }
 
-/** 元と組み合わせ後を比べる: 天秤。`RouteSpliceIcon`（編集の入口）と並ぶため、
- * 道の形を持たない絵にして「経路そのものではなく、経路同士の比較」を表す。 */
-export function RouteDiffIcon({ size = 16 }: IconProps) {
-  return (
-    <svg width={size} height={size} {...svgProps}>
-      <path d="M10 3v11M4.4 5.4h11.2M5.6 13.4h8.8" strokeWidth="1.4" />
-      <path
-        d="M4.4 5.4 2.2 10.2h4.4zM15.6 5.4 13.4 10.2h4.4z"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-        strokeLinecap="butt"
-      />
-    </svg>
-  );
-}
-
-/** 選んだ組み合わせで新しい候補を作る: 道＋追加。`RouteSpliceIcon`と同じ道の形へ
+/** 編集した形で新しい候補を作る: 道＋追加。`RouteEditIcon`と同じ道の形へ
  * ＋を添えることで、同じ編集の中の「実行」であることを示す。 */
 export function NewRouteIcon({ size = 16 }: IconProps) {
   return (

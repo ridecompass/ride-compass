@@ -1,10 +1,10 @@
-"""乗り換えでつないだ経路（送られた区間の並び）を評価する入口（`RouteGenerator.generate_spliced_route`）の振る舞いを、
+"""画面のルート編集でつないだ経路（送られた区間の並び）を評価する入口（`RouteGenerator.generate_spliced_route`）の振る舞いを、
 小さな道路網と本物のエンジンで確かめる。送ったとおりに評価するか、道路網がたどれない・通れない経路を断るかを見る。
 
 ここで見ないもの:
 - 周回・目的地・経由地の経路を作ること → `test_route_generation_behavior.py`
-- 乗り換えた候補の id・名前と、断ったときの理由の文面（戦略層） → `test_route_generator.py`
-- 乗り換えの要求の検証と応答の形（APIの入口） → `test_routes_generate.py`
+- つないだ候補の id・名前と、断ったときの理由の文面（戦略層） → `test_route_generator.py`
+- つないだ経路の要求の検証と応答の形（APIの入口） → `test_routes_generate.py`
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ。
 """
@@ -110,7 +110,7 @@ async def test_a_spliced_route_is_refused_when_the_destination_cannot_be_snapped
 
 
 async def test_a_spliced_loop_running_far_from_the_origin_is_evaluated(road_network_root):
-    """経由地を置かない周回の乗り換えでも、出発地から探索の最小の余白（約2km）より遠くを走る経路を評価する。範囲を
+    """経由地を置かない周回をつないだ経路でも、出発地から探索の最小の余白（約2km）より遠くを走る経路を評価する。範囲を
     出発地のまわりだけで作ると、遠い区間が未知として断られ、評価が出ない。"""
     generator = await generator_for(road_network_root, LATTICE)
     edges = lattice_ring_edges(4)
@@ -118,3 +118,20 @@ async def test_a_spliced_loop_running_far_from_the_origin_is_evaluated(road_netw
     (spliced,) = (await generator.generate_spliced_route(lattice_at(0, 0), NO_POINTS, tuple(edges), start_time=DEPARTURE)).candidates
 
     assert spliced.edge_ids == edges
+
+
+async def test_a_loop_with_a_stretch_replaced_by_a_generated_road_is_evaluated(road_network_root):
+    """道指定は、周回の途中の2地点の間を経由地つきで生成し、返った道を元の周回の区間と入れ替えて評価を頼む。生成が返す道の
+    端が元の周回の区間の端とつながらないか、評価がつなぎ目を断ると、描いても候補が1本も出ない。"""
+    generator = await generator_for(road_network_root, LATTICE)
+    ring = lattice_ring_edges(4)
+    # 南の辺の1km〜3kmの間を、1つ北の道の真ん中を通って結ぶ。
+    (detour, *_) = (await generator.generate(
+        lattice_at(0, 1), FixedPoints(waypoints=[lattice_at(1, 2)], destination=lattice_at(0, 3)), None, max_routes=1,
+        start_time=DEPARTURE)).candidates
+    assert list(detour.edge_ids) != ring[1:3]
+    joined = (*ring[:1], *detour.edge_ids, *ring[3:])
+
+    (edited,) = (await generator.generate_spliced_route(lattice_at(0, 0), NO_POINTS, joined, start_time=DEPARTURE)).candidates
+
+    assert edited.edge_ids == list(joined)

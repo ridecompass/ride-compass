@@ -295,12 +295,12 @@ class EdgeSegment(EdgeFacts):
 
 
 #: 候補の種類。周回（出発地へ戻る経路。経由地の有無を問わない）・目的地（目的地で終わる経路。経由地の有無を問わない）・
-#: 合成（区間を乗り換えて組み立てた経路）。
+#: 合成（区間を差し替えて組み立てた経路）。
 RouteKind = Literal["loop", "destination", "spliced"]
 #: 方位で名付けない候補の名前（`RouteCandidate.direction_label`）。
 DESTINATION_ROUTE_NAME = "目的地ルート"
 WAYPOINT_LOOP_NAME = "経由地ルート"
-SPLICED_ROUTE_NAME = "組み合わせたルート"
+SPLICED_ROUTE_NAME = "編集したルート"
 
 
 class RouteTurn(StrictModel):
@@ -352,8 +352,8 @@ class EvaluatedRoute(StrictModel):
     # `domain/leg_costs.py: LegCostComposer.missing_travel_data_share`）。画面が利用者へ知らせる。
     missing_travel_data_share: float
     # 経路を構成するEdge idの列（起点から順）。フロントは候補どうしの共通部分を集合演算で
-    # 求め、別の道を通る区間を出すのに使う（区間の乗り換え）。
-    # backendはステートレスのため、乗り換え後の経路もこのidの列で受け取って評価し直す。
+    # 求め、別の道を通る区間を出すのに使う（ルート編集）。
+    # backendはステートレスのため、差し替えた経路もこのidの列で受け取って評価し直す。
     # エンジンが経路をEdgeの列として持たない場合は空のまま。
     edge_ids: list[str]
     # `geometry.coordinates`におけるEdgeの境界点の位置（`edge_ids`より1件多い）。
@@ -363,7 +363,7 @@ class EvaluatedRoute(StrictModel):
     edge_point_offsets: list[int]
     # 経路が通るNode idの列（起点から順。`edge_ids`より1件多く、`node_ids[i]`が
     # `edge_ids[i]`の始点、末尾が終点）。フロントは「候補どうしが同じ地点を通るか」を
-    # これで判定する——座標の完全一致でも実質は一致するが、乗り換えを鎖で伸ばすほど
+    # これで判定する——座標の完全一致でも実質は一致するが、差し替えを重ねるほど
     # 「同じ地点」の判定が結果を左右するため、グラフが持つ同一性をそのまま渡す。
     # `edge_ids`が空の候補では空のまま。
     node_ids: list[str]
@@ -371,7 +371,7 @@ class EvaluatedRoute(StrictModel):
     # いちばんまっすぐに近い道へ進む所は入れない（`domain/turn_structure.py: turns_along`）。`edge_ids`が空の候補では空のまま。
     turns: list[RouteTurn]
     # 置いた経由地を通る所の始点からの道のり（km）を、置いた順に。線の点ごとの道のり（`point_distances_m`）と同じ物差し。
-    # 区間の乗り換えで組んだ経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
+    # 区間をつないで組んだ経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
     waypoint_distances_km: list[float]
     # 要求の地図に描いた走りたい帯ごとの、帯の近くを描いた向きに沿って通った長さ（km、帯の並び。帯が無ければ空）。
     ride_band_km: list[float]
@@ -381,7 +381,7 @@ class CandidateOrder(StrictModel):
     """生成の応答が候補を並べた値（`domain/route_search.py: candidate_order`）。応答はこの値の小さい順に並ぶ。"""
 
     # 長さの指定がある生成ならTrueで、`seconds`は費用（`cost_seconds`）を道のり1kmあたりにした秒（レンズの値と同じ桁へ丸めたもの）。
-    # 無い生成と、区間を乗り換えて作った経路はFalseで、`seconds`は費用の合計。
+    # 無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用の合計。
     per_km: bool
     seconds: float
 
@@ -393,10 +393,10 @@ class RouteCandidate(EvaluatedRoute):
     """
 
     # 応答の中で一意のid・種類・最速の印は、並べ終えた最後に`services/route_generator.py: _label`だけが付ける。
-    # エンジンが組み立てる時点（`EvaluatedRoute`）では並びも種類も決まっていない。どの候補も区間の乗り換えの元にできる
+    # エンジンが組み立てる時点（`EvaluatedRoute`）では並びも種類も決まっていない。どの候補も区間を差し替える元にできる
     # （合成の要求は終点を目的地、無ければ出発地として確かめる）。
     id: str
-    # 終点が出発地なら`loop`、ほかの所なら`destination`、区間を乗り換えて作った経路は`spliced`。
+    # 終点が出発地なら`loop`、ほかの所なら`destination`、区間を差し替えて作った経路は`spliced`。
     kind: RouteKind
     # 返す候補のうち見積もりの所要時間がいちばん短い1本。候補が2本以上あるときだけ1本に付く
     # （`domain/route_search.py: quickest_route`）。

@@ -12,7 +12,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | レイヤー | ファイル |
 |---|---|
 | components/ui（部品） | `Button/Button.tsx`（押すと1回動く。`Button/Button.tsx: variant`が役割、`Button/Button.tsx: size`が大きさ。`type`未指定時は`"button"`）・`Toggle/Toggle.tsx`（押して切り替える。押下状態は呼び出し側が持つ）・`ToggleGroup/ToggleGroup.tsx`（並んだ選択肢から1つを選ぶ。選んでいるものは外れない）・`Tabs/Tabs.tsx`（タブの列とタブの見た目。Root・ContentはRadixのものを出す）・`Popover/Popover.tsx`（押すと開く浮きパネル（吹き出しの器。開け閉めは「5-6」）。中身はdocument.body直下へ描く。開くボタン`Popover/Popover.tsx: PopoverTrigger`は印`data-usage-opens`を付け、説明を見る状態がその説明に「中を表示」を出す。中身は、説明を見る状態の案内・説明の面を押すこと・そこへフォーカスが移ることでは閉じない。画面の端へ寄せて開くときに端と空ける幅は、どの浮きパネルも`Popover/Popover.tsx: POPOVER_COLLISION_PADDING_PX`）・`Input/Input.tsx`（1行・複数行・選択の入力欄。3つとも同じ枠）・`NumberInput/NumberInput.tsx`（入力途中の文字を部品が持つ数値欄。打つたびに渡すか、欄を離れたとき・Enterで渡すかを選ぶ）・`Text/Text.tsx`（文字の役割ごとの大きさ・太さ・色）・`Table/Table.tsx`（一覧表）・`Card/Card.tsx`（ひとまとまりの面）・`Callout/Callout.tsx`（本文の中の注意の1かたまり）・`FloatNotice/FloatNotice.tsx`（地図の上の部品の横に浮かべる知らせ。文と×を1つのカードに置き、時間では消さない。地図の左上の列に積む、名前の付いた操作の帯`FloatNotice/FloatNotice.tsx: FloatBar`も持つ）・`Badge/Badge.tsx`（名前の横に添える札）・`GuideText/GuideText.tsx`（案内の文。改行で段落を、「・」の行で箇条書きを作り、言葉のまとまりの間でだけ折り返す。画面全体は`app/globals.css`の`word-break: auto-phrase`で句の切れ目で折るが、iPhone の Safari は対応しないので、Safari でも句で折りたい文はこれで描く）・`Dot/Dot.tsx`（状態の小さな丸）・`ShortLabel/ShortLabel.tsx`（狭い所に短い名前を見せ、読み上げは元の名前にする）・`Spinner/Spinner.tsx`（待っている間に回る輪。アイコンと同じ`svg`で、色は文字の色）・`LogLine/LogLine.tsx`（ログの1行）・`Dialog/Dialog.tsx`（`Dialog/Dialog.tsx: title`必須でアクセシブル名を型で強制。操作の前の確認の窓`Dialog/Dialog.tsx: ConfirmDialog`と、見えている範囲いっぱいに開く窓`Dialog/Dialog.tsx: ScreenDialogContent`も持つ。開け閉めは「5-6」）・`windowLayers.ts`（窓の開け閉めの決まり。浮く窓を1つにすること・Esc・スマホの「戻る」を器へ配る。「5-6」）・`Checkbox/Checkbox.tsx`（チェック。一部だけ入っている印と、色で何のチェックかを示す枠と塗りを持てる）・`Ruler/Ruler.tsx`（目盛りを横に滑らせ、真ん中に固めた針に合わせたコマを選ぶ。選んだ値は針の上の丸い札に、線の行へ重ねて出す（札の中身は呼ぶ側が押せるものへ替えられる）。線は等間隔（間隔は刻みの粗さに合わせて呼ぶ側が目盛りごとに渡す）で短・中・長の3段の長さを下の基線に揃え、段はコマの位置と長い線の周期から部品が決め（呼ぶ側は段を渡さない）、数字は長い線の下にだけ書き、目盛りの枠の端にかかって切れる数字は出さず、両端は線だけを薄く消す（数字は薄くしない）。並びの外（選べない）は空白にせず、薄い短い線と基線で枠の端まで続ける。針はどのコマでも真ん中から動かさず、先頭・末尾の近くでも並びの外の空きを見せたまま目盛りを流す。ドラッグ・ホイール・吸着はEmbla、キー操作と`role="slider"`の読み上げは部品が持つ）・`SplitRow/SplitRow.tsx`（左に名前・戻る操作、右に操作の組を置く1行。右の組が入らなければ組ごと次の段の右へ下げる）・`ControlRow/ControlRow.tsx`（名前と操作を並べる一覧の1行。名前を左の列で折り返し、操作を右の列に揃える）・`List/List.tsx`（同じ種類の行を縦に並べる一覧。行と行の間にだけ線を引く。行が文字だけなら`List/List.tsx: textRows`で線の上下を空ける） |
-| lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する）・`paletteCssVariables.ts`（backendが配る色のうちCSSから参照するものを、CSS変数として流す） |
+| lib | `cn.ts`（`cn.ts: clsx`で条件付きclassNameをまとめ、`tailwind-merge`で同じプロパティを指すクラスの後勝ちを解決する） |
 | 画面の文の辞書 | `frontend/messages/ja.json`（画面の文を名前空間ごとの ID で持つ。部品は`next-intl`の`useTranslations`、非同期の Server の部品は`getTranslations`で引く。backend が配る文は写さない）・`i18n/config.ts`（辞書と言語の設定。部品の外で引く口`i18n/config.ts: translate`）・`i18n/request.ts`（Server の部品へ辞書を渡す`next-intl`の口）・`i18n/appConfig.d.ts`（辞書の形を`next-intl`の型へ渡し、誤った ID・足りない差し込みの値を型で止める）。差し込みの値の型の宣言`messages/ja.d.json.ts`は`next dev`・`next build`・`next typegen`が書き出す生成物で、リポジトリに持たない |
 | app | `globals.css`（デザイントークン・`@theme`登録・リセット・レスポンシブレイアウト・MapLibreのDOM上書き。下記8節） |
 
@@ -55,8 +55,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
   ピンチを守る＝`Button`の`float`。右上の列は拡大・縮小から下を1本の列にそろえる＝`mapCtrl`。面の色はテーマに従い、純正の側を`globals.css`が同じ色へ寄せる）。理由の書かれて
   いない色味・角丸・余白は、既成部品の既定へ寄せる（見た目が変わることを許容する）。
 - **backendが源泉の値・名前・色は読む。** 生成物（`types/generated/`）とAPIが配る値（地図の配色・凡例の色・
-  語彙の名前と段階の色〔`vocabulary.ts`〕等）を画面で書き直さない。CSSから参照する必要がある色は
-  `lib/paletteCssVariables.ts`がCSS変数として流す。
+  語彙の名前と段階の色〔`vocabulary.ts`〕等）を画面で書き直さない。
 - 同じ見た目のdivへ直接Tailwindクラスを都度書かない（「レイアウトのみで色を持たない」単純なケース——
   `flex flex-col gap-*`等——は画面が書く）。
 - **余白の短縮形と、同じ辺を指す個別の形を1つの要素に並べない。** 部品の余白を呼び出し側で変えるときは、
@@ -71,7 +70,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 | radius | `--radius-xs/sm/md/lg`（4・6・10・16px）を`globals.css`の`@theme`へ登録済み。`rounded-xs/sm/md/lg`で使える |
 | shadow | `--shadow-float`（浮いた面）・`--shadow-sheet`（地図の下の板の上の縁）・`--shadow-edge`（地図のボタンの1pxの縁）を`@theme`へ登録済み。`shadow-float`等で使える。`lib/cn.ts`の`tailwind-merge`は既定の名前しか影と知らないので、足した名前を`THEME_SHADOWS`で教える（`globals.css`と揃っていることは`structure/classNames.test.ts`が見る） |
 | font-size | `globals.css`の`@theme`で、Tailwind既定の`--text-*`を消して置き直した1つの段で、名前は役割（caption 12px・hint 13px・body 14px・heading 15px・input 16px・title 22px〔板の外のページの見出し〕・glance-sm〜glance-lg は走行中に離れて読む字。板と小窓の中で使う組は「5-0」の文字の主従の型）。幅で詰めない。画面も部品も`text-caption`等の役割の名前で選び、役割ごとの組み合わせ（太さ・色と組む）は`ui/Text`の`textVariants`が持つ。任意値の文字の大きさ（角括弧に長さを書く形）は使わない。足した名前は`lib/cn.ts`の`THEME_TEXT`にも書く（`tailwind-merge`が知らない名前を文字の色と取り違えて消すため） |
-| **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義と配信の色〔`--color-route-splice`〕に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
+| **color** | **`globals.css`の`@theme inline`で名前を付け、`text-muted`・`bg-surface`・`hover:bg-surface-hover`・`bg-surface/80`のようにTailwindの標準の色のクラスで使う。** 値は`:root`とダークの再定義が持ち、`@theme inline`は`--color-x: var(--color-x)`の形で名前だけを付ける（ユーティリティは`var(--color-x)`を読むので、ダークの再定義に従う。`@theme inline`へ値そのものを書くとユーティリティへ焼き込まれ、ダークが効かない）。Tailwind既定の色は`--color-*: initial`で消してあり、白と黒だけを置き直す。**綴り違い（`bg-surfce`）や既定の色（`text-red-500`）は、Tailwindが何も言わずにクラスを作らない**ので、`structure/classNames.test.ts`が`globals.css`をTailwindに読ませて、`frontend/src`の色・枠・輪・影のクラスがどれも作られることを見る。`style`で色を渡すところ（図・地図）は`var(--color-*)`で読む。**文字・アイコンの青と赤は`text-accent-text`・`text-danger-text`で塗る**——地に塗る`accent`・`danger`は白い文字を載せるためにダークでも濃いままで、文字・アイコンに使うとダークの暗い面に沈む |
 
 ### 重なり順（z-index）
 
@@ -240,7 +239,7 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
 - **ボタンの文字は短い動詞**: 「保存」「走る」のように言い切り、折り返さず、「…」で切らない。入らない幅では、文字を
   縮めずに置き場（行・段・「その他」の奥）を変える。
 - **下のタブは画面の行き来にだけ使う**: 手順の段（設定する・作る・選ぶ）や、今の画面に効く操作には使わない。
-- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る。見た目は細い帯にし、押せる範囲は板の上の縁から地図の側へ見えない縁で広げる）、止まる高さは閉じる・開くの2段にする（どの顔でも、段を足して見え方の同じ段を作らない）。
+- **地図の上の板**: 上につまみを付け（引いて高さを変え、押すと段を送る。見た目は押すとどちらへ動くかを示す印にし〔閉じた板は「∧」、開いた板は「∨」。どの板も同じ部品`components/BottomSheet/BottomSheet.tsx`が持つ〕、押せる範囲は板の上の縁から地図の側へ見えない縁で広げる）、止まる高さは閉じる・開くの2段にする（どの顔でも、段を足して見え方の同じ段を作らない）。
   閉じても見出しの行と主役の1行は残し、地図だけにしても開き直す口と主役の操作を失わない（主役の操作を持たない詳細設定は、つまみの行に戻る口だけを残す）。払うとその向きの段へ動く。段の高さは出した中身に合わせ（決め打ちの高さにすると、中身が短いと下が空く）、開いた段は画面の高さの
   6割を上限にして、越える中身は板の中で送る。込み入った設定は板に詰めず、専用の画面に出す。地図に重ねる板は同時に1つ。
 - **文字の大きさ**: 本文は14px、補足（単位・注記）は12px以上、入力欄は16px（iOS Safari が入れるときに拡大しない大きさ）。板の中の組は「5-0」の文字の主従の型。
@@ -364,8 +363,12 @@ backendのdomainの宣言が持つ名前（ハードフィルタ・凡例の行�
 | 1つの種類の負荷か総合の負荷で、地図の道・ルートの線に色を付けること（地図の上の入口の名前。辞書`frontend/messages/ja.json`の`common.burdenPaint`） | 負荷の色分け（地図の上の入口は何も選んでいない間、短い形「負荷で色分け」〔辞書の`common.burdenPaintShort`〕を出し、読み上げはこの名前） | 色で見る・塗る・レンズ |
 | 走行モードで地図をどれだけ広く見せるかの段（地図の右上のボタンで中・遠・近と回す） | 縮尺 | 倍率 |
 | 場所の事実（標高・道路の種類・スポット等）を地図に重ねること（地図の左上の入口の名前は辞書の`map.overlay.listName`） | 地図に表示する情報（重ねる1つずつは「情報」） | レイヤ（地図アプリの語だが、何を重ねるかを言わない） |
-| 候補の区間をほかの候補の道へ入れ替えて作ったルート | 組み合わせたルート（入口は「区間を入れ替える」、作る画面は「区間の入れ替え」） | 合成・差し替え・乗り換え（公共交通の語と重なる） |
-| 区間の入れ替えで、今のルートの区間の代わりに通れるほかの候補の道（地図の線と、板の送りが選ぶもの） | 入れ替え先（入れ替える操作は「この道に入れ替える」） | 乗り換え先・候補（「候補」はルートの候補を指す） |
+| 選んだ候補1本を直して、別の1本を作ること（画面の名前と、候補の見出しの入口） | ルート編集（入口のボタンは短い形「編集」で、読み上げはこの名前） | 区間の入れ替え・組み合わせ・合成・差し替え・乗り換え（公共交通の語と重なる） |
+| ルート編集で作ったルート | 編集したルート（一覧の名前は辞書の`route.tabLabel.spliced`） | 組み合わせたルート |
+| 通りたい道を地図に描いて、そこを通らせること（ルート設定とルート編集） | 道指定 | なぞる・線を引く |
+| ルート編集で、今のルートを逆の向きに回る候補を作ること | 逆回り（戻すときは「元の向き」） | 逆走（道路交通の違反の語）・反転 |
+| ルート編集で、並んだ候補から選んだ1つに今のルートを変えること | この候補に変更（変えた所は「変更した所」、終えて候補に足すのは「変更を確定」） | 入れ替える・付け替え・適用 |
+| 登坂・階段・未舗装・停止の多い所等の、自転車で走りにくい所 | 難所 | 弱点・注意（規制と紛れる） |
 | 作った候補と置いた経由地・目的地・走りたい所を消して、最初からやり直すこと（出発地と条件は残す。候補の見出しのボタンと確認の窓） | クリア | 全消去・候補をすべて削除・リセット |
 | 出発地へ戻って終わるルート（目的地を置かない・目的地が出発地と同じ） | 周回（ルート設定の2択の名前。周回の間の地点の一覧の終点は「出発地へ戻る」） | ループ |
 | ルート全体の長さと、生成で合わせるその目標（「ルート設定」の距離の目盛り・候補のカード） | 距離（目標は「距離の目標」。全体は「総距離」、周回の1周は「1周の距離」） | 全長・長さ |

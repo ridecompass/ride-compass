@@ -9,7 +9,6 @@ import Home from "@/app/page";
 import { ACCOUNT_KEY } from "@/hooks/useAccountStatus";
 import { translate } from "@/i18n/config";
 import { getQueryClient } from "@/lib/queryClient";
-import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { accountStatus } from "@/testing/accountStatus";
 import {
   onBackend,
@@ -37,7 +36,6 @@ export const FAR_VIEW = { west: 140, south: 36, east: 140.1, north: 36.1 } as co
 export const ROAD_CLASS_COLOR = { light: "#123456", dark: "#abcdef" } as const;
 
 const CLIENT_CONFIG = clientConfigResponse({
-  client_tuning: { [CLIENT_TUNING_IDS.minStretchKm]: 0.1 },
   // 道路のレイヤーは画面の設定が配る道の線の層で、一覧から出せる層が1つあればよい。
   road_classes: roadClassCatalog({
     map_layers: [
@@ -324,15 +322,10 @@ export function candidateCards() {
     .filter((button) => button.hasAttribute("aria-pressed"));
 }
 
-/** 「その他（⋮）」を開き、その奥の項目を押す。`scope`はその他のボタンを探す所（いくつも出ている画面で絞る）。 */
-export async function chooseMore(user: User, name: string, scope: HTMLElement = document.body) {
-  await user.click(within(scope).getByRole("button", { name: translate("common.moreMenu") }));
-  await user.click(await screen.findByRole("button", { name }));
-}
-
 /** 候補の見出しの「クリア」を押し、確認の窓で「クリア」を押す。 */
 export async function clearAll(user: User, scope: HTMLElement = document.body) {
-  await user.click(within(scope).getByRole("button", { name: translate("route.outcome.clear") }));
+  await user.click(within(scope).getByRole("button", { name: translate("common.moreMenu") }));
+  await user.click(screen.getByRole("button", { name: translate("route.outcome.clear") }));
   const dialog = screen.getByRole("dialog", { name: translate("route.outcome.clearTitle") });
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }

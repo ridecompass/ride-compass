@@ -1,6 +1,6 @@
 // 操作の印（戻る・閉じる・開閉・先へ進む・足す）。記号の文字で描くと字の大きさに縛られて小さく読めないので、形で描き、大きさは印が持つ
 // （docs/modules/frontend/frontend-design-system.md「5-1. 押せる所とボタンの形」）。
-import { ChevronDown, ChevronLeft, ChevronRight, Menu, Minus, Plus, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Menu, Plus, X, type LucideIcon } from "lucide-react";
 import { LUCIDE_STROKE_WIDTH } from "./icons";
 
 /** 戻る・閉じる等、それだけで押す所になる印の大きさ。 */
@@ -29,4 +29,3 @@ export const DisclosureMark = mark(ChevronDown, INLINE_MARK_PX);
 export const ForwardMark = mark(ChevronRight, INLINE_MARK_PX);
 export const PreviousMark = mark(ChevronLeft, INLINE_MARK_PX);
 export const AddMark = mark(Plus, INLINE_MARK_PX);
-export const SubtractMark = mark(Minus, INLINE_MARK_PX);

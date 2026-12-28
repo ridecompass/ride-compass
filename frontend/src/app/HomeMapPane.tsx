@@ -18,6 +18,7 @@ import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
 import type { usePagePanels } from "./usePagePanels";
+import { routeOnlyLook } from "@/features/map/view/mapLook";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
@@ -96,7 +97,7 @@ export default function HomeMapPane({
   const costCatalog = useCostAxisCatalog();
   const tBand = useTranslations("map.band");
   const mapOverlayEdge = useMapOverlayEdge();
-  const { results, splice } = route;
+  const { results, edit } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
   const navigating = riding.status !== "off";
   // ほぼ黒の画面を出しているか（走行中の画面）。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。
@@ -119,31 +120,28 @@ export default function HomeMapPane({
   );
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
+  const editing = edit.editingRoute !== null;
+  const look = useMemo(() => (editing ? routeOnlyLook(mapView.look) : mapView.look), [editing, mapView.look]);
   const overview =
     viewport !== null &&
     overviewShown({
-      weatherShown: anyWeatherShown(mapView.look.dynamicWeather),
+      weatherShown: anyWeatherShown(look.dynamicWeather),
       zoom: viewport.zoom,
       sheetExpanded,
     }) ? (
-      <MapOverview
-        viewport={viewport}
-        dynamicWeather={mapView.look.dynamicWeather}
-        theme={mapView.look.mapTheme}
-        paneRef={paneRef}
-      />
+      <MapOverview viewport={viewport} dynamicWeather={look.dynamicWeather} theme={look.mapTheme} paneRef={paneRef} />
     ) : null;
 
   return (
     <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
       <MapView
         routes={route.mapRoutes}
-        {...splice.map}
+        edit={edit.look}
         selectedRouteId={results.selectedRouteId}
-        selectedRouteName={results.selectedRouteId === null ? null : results.nameOf(results.selectedRouteId)}
+        selectedRouteName={results.selectedRouteId === null || editing ? null : results.nameOf(results.selectedRouteId)}
         location={place.location}
         locationSource={place.locationSource}
-        look={mapView.look}
+        look={look}
         selectedRouteSegment={results.selectedRouteSegment}
         onRouteSegmentSelect={results.selectSegment}
         onSegmentOutsideChange={results.setSegmentOutsideMap}
@@ -169,16 +167,28 @@ export default function HomeMapPane({
         )}
         onRouteSelect={results.selectRoute}
         waypoints={conditions.waypoints}
-        bandEditing={{
-          bands: conditions.bands,
-          drawing: conditions.drawing,
-          onDrawn: conditions.addBand,
-          onUndo: conditions.undoBand,
-          onClear: conditions.clearBands,
-          onFinish: () => conditions.setDrawing(false),
-          onReverse: conditions.reverseBand,
-          onRemove: conditions.removeBand,
-        }}
+        bandEditing={
+          editing
+            ? {
+                bands: edit.draw.band === null ? [] : [edit.draw.band],
+                drawing: edit.draw.drawing,
+                onDrawn: edit.draw.drawn,
+                onFinish: edit.draw.end,
+                revise: null,
+              }
+            : {
+                bands: conditions.bands,
+                drawing: conditions.drawing,
+                onDrawn: conditions.addBand,
+                onFinish: () => conditions.setDrawing(false),
+                revise: {
+                  onUndo: conditions.undoBand,
+                  onClear: conditions.clearBands,
+                  onReverse: conditions.reverseBand,
+                  onRemove: conditions.removeBand,
+                },
+              }
+        }
         destination={conditions.destination}
         tapMode={tapMode}
         routeMarksShown={routeMarksShown}
@@ -214,7 +224,7 @@ export default function HomeMapPane({
         {...mapOverlayEdge("top")}
         className="pointer-events-none absolute top-(--map-top-left-inset) left-(--map-top-left-inset) z-(--z-map-control) flex flex-col items-start gap-(--map-top-left-gap)"
       >
-        <MapOverlayControls {...mapView.overlayControls} />
+        {!editing && <MapOverlayControls {...mapView.overlayControls} />}
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
         {upcomingTurn !== null && (
           <TurnCard
@@ -293,34 +303,42 @@ export default function HomeMapPane({
               onDismissError={place.dismissLocateError}
               onLocate={() => place.locateMe((point) => camera.show({ kind: "point", point, evenIfVisible: true }))}
             />
-            <StreetViewAimButton
-              aiming={streetViewAim !== null}
-              disabled={viewport === null}
-              onToggle={() =>
-                setStreetViewAim(
-                  streetViewAim !== null || viewport === null
-                    ? null
-                    : initialAim(viewport, (selected?.geometry.coordinates as [number, number][] | undefined) ?? null),
-                )
-              }
-            />
+            {!editing && (
+              <StreetViewAimButton
+                aiming={streetViewAim !== null}
+                disabled={viewport === null}
+                onToggle={() =>
+                  setStreetViewAim(
+                    streetViewAim !== null || viewport === null
+                      ? null
+                      : initialAim(
+                          viewport,
+                          (selected?.geometry.coordinates as [number, number][] | undefined) ?? null,
+                        ),
+                  )
+                }
+              />
+            )}
           </>
         )}
-        <RideModeButton
-          status={riding.status}
-          error={riding.error}
-          onDismissError={riding.dismissError}
-          screenWakeLock={riding.screenWakeLock}
-          onRequestHeading={riding.requestHeadingAgain}
-          onPress={riding.press}
-          onRest={riding.rest}
-          onResume={riding.resume}
-          noticeHost={navigating ? rideNoticeHost : null}
-          choosing={panels.screen.ride.menu}
-          onChoosingChange={(menu) => panels.updateRide({ menu })}
-          wakeNoticeClosed={panels.screen.ride.wakeNoticeClosed}
-          onWakeNoticeClose={() => panels.updateRide({ wakeNoticeClosed: true })}
-        />
+        {/* 走行中は、編集していても走行を休む・終えられるようにする。 */}
+        {(navigating || !editing) && (
+          <RideModeButton
+            status={riding.status}
+            error={riding.error}
+            onDismissError={riding.dismissError}
+            screenWakeLock={riding.screenWakeLock}
+            onRequestHeading={riding.requestHeadingAgain}
+            onPress={riding.press}
+            onRest={riding.rest}
+            onResume={riding.resume}
+            noticeHost={navigating ? rideNoticeHost : null}
+            choosing={panels.screen.ride.menu}
+            onChoosingChange={(menu) => panels.updateRide({ menu })}
+            wakeNoticeClosed={panels.screen.ride.wakeNoticeClosed}
+            onWakeNoticeClose={() => panels.updateRide({ wakeNoticeClosed: true })}
+          />
+        )}
         {navigating && <RideLockButton locked={riding.locked} onLock={riding.lock} onUnlock={riding.unlock} />}
         {voice.available && <RideVoiceButton on={voice.on} onToggle={voice.toggle} />}
         {voice.on && <RideDarkScreenButton onEnter={() => setDark(true)} />}

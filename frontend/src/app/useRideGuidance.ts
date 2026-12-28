@@ -55,7 +55,7 @@ export function useRideGuidance({
     if (ridingRoute !== null)
       recordRideTrackRoute(
         ridingRoute,
-        // 条件を残すのは生成した候補だけ（乗り換えで作った候補は、その条件から生まれていない）。
+        // 条件を残すのは生成した候補だけ（編集で作った候補は、その条件から生まれていない）。
         results.generated.includes(ridingRoute) ? appliedConditions : null,
         Date.now(),
       );

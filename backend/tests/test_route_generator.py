@@ -1,7 +1,7 @@
-"""`services/route_generator.py`——ルート候補の生成の段取り（距離あり・距離なし・乗り換えの入口）。
+"""`services/route_generator.py`——ルート候補の生成の段取り（距離あり・距離なし・つないだ経路の入口）。
 
 ここで見ないもの:
-- 道の選び・経路探索・評価の中身 → `RoadGraphEngine`（`test_route_generation_behavior.py`・乗り換えは`test_route_splice_behavior.py`）。ここでは代役に置き換える
+- 道の選び・経路探索・評価の中身 → `RoadGraphEngine`（`test_route_generation_behavior.py`・つないだ経路は`test_route_splice_behavior.py`）。ここでは代役に置き換える
 - 区間から候補への集約の計算（費用・代償の内訳・事実の量） → `test_route_generation_segments.py`・`test_route.py`
 - 距離あり・距離なしのどちらの入口を使うか（要求の検証が選ぶ）とAPIの受け口 → `test_routes_generate.py`
 - エンジンへ渡す引数（探索の範囲・経由地の並び・出発時刻・候補数）と、エンジンを呼んだか・何回か → 読むだけの呼び出しなので
@@ -328,13 +328,13 @@ async def test_a_destination_on_the_origin_without_a_distance_or_waypoints_is_re
     assert _warned(caplog)
 
 
-# ---- 区間の乗り換え ----
+# ---- つないだ経路の評価 ----
 
 
 async def test_spliced_route_is_labelled_as_one_combined_route():
     result = (await ENTRANCES["spliced"](RouteGenerator(FakeEngine(routes={"e1": _candidate("e1")})))).candidates
 
-    assert _identities(result) == [("spliced-00", "spliced", "組み合わせたルート")]
+    assert _identities(result) == [("spliced-00", "spliced", "編集したルート")]
 
 
 async def test_spliced_route_that_does_not_connect_says_so_without_internal_ids(caplog):
@@ -344,6 +344,6 @@ async def test_spliced_route_that_does_not_connect_says_so_without_internal_ids(
         assert (result := await generator.generate_spliced_route(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), ("osm-123",), START)).candidates == []
 
     assert result.no_candidates_reason == (
-        "組み合わせた経路がつながっていないか、今の条件で通らない道を含むため評価できませんでした。区間の選び直しか、ルートの再生成をお試しください。")
+        "編集したルートがつながっていないか、今の条件で通らない道を含むため評価できませんでした。描く所を変えるか、ルートの再生成をお試しください。")
     # 原因（内部の識別子を含む）はログにだけ残す
     assert any("osm-123" in r.getMessage() for r in caplog.records)

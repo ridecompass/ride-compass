@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・群・名前。
- * - `routeListEntries`: 生成した候補（届いた順に1からの番号）・合成で作ったルート（「組み合わせN」）の順に、群を付けて置く。
+ * - `routeListEntries`: 生成した候補（届いた順に1からの番号）・編集で作ったルート（「編集N」）の順に、群を付けて置く。
  *   生成した候補は並べ方の値の小さい順に並べ替え、名前はおすすめの順のまま変えない
  * - `distanceGoalOf`: 距離で並べる基準（周回だけが頼んだ距離に近い順）
  *
@@ -27,7 +27,7 @@ function entriesOf(entries: ReturnType<typeof routeListEntries<RouteCandidate>>)
 }
 
 describe("routeListEntries", () => {
-  it("生成した候補を届いた順（おすすめの順）のまま1から「候補N」と番号を振り、最速の印の1本も前へ動かさず、組み合わせたルートは後へ「組み合わせN」で並べる", () => {
+  it("生成した候補を届いた順（おすすめの順）のまま1から「候補N」と番号を振り、最速の印の1本も前へ動かさず、編集で作ったルートは後へ「編集N」で並べる", () => {
     const generated = [route("a", 900), route("b", 600, { is_fastest: true }), route("c", 500)];
     const edits = [
       { route: route("e2", 700), number: 2 },

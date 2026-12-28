@@ -8,7 +8,7 @@ import type { MapScene } from "@/features/map/scene/mapScene";
 import {
   ROUTE_HIT_TARGET_CANDIDATE,
   ROUTE_HIT_TARGET_SEGMENT,
-  ROUTE_HIT_TARGET_SPLICE_BAND,
+  ROUTE_HIT_TARGET_EDIT_OPTION,
 } from "@/features/map/scene/groups/routes";
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
@@ -55,7 +55,8 @@ export interface MapTapState {
   selectedRoute: { readonly segments: readonly RouteSegmentDetail[] } | null;
   /** 点の位置を、選んでいるルートに当てたルートの上の位置。ルートを選んでいない・ルートの形が無ければnull。 */
   sidePointAlong: (lngLat: readonly [number, number]) => { km: number; offsetM: number } | null;
-  onSpliceStretchSelect: (index: number) => void;
+  /** ルート編集の候補の線を押したとき（編集していなければ無い）。 */
+  onEditOptionSelect: ((id: string) => void) | undefined;
   onRouteSelect: (routeId: string) => void;
   /** 地図に描いた帯を押したとき（0から数えた帯の番号）。描く間に帯の無い所を押したときはnull。 */
   onBandSelect: (index: number | null) => void;
@@ -219,12 +220,9 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     });
   }
 
-  // 乗り換えられる区間の帯を押したら、その区間の道を選ぶ（選ぶ操作の中心を地図へ置く）。
-  function openSpliceStretch(feature: MapGeoJSONFeature) {
-    const index = feature.properties.index;
-    if (typeof index !== "number") return;
+  function openEditOption(feature: MapGeoJSONFeature) {
     popups.close();
-    latest.current.onSpliceStretchSelect(index);
+    latest.current.onEditOptionSelect?.(String(feature.properties.routeId));
   }
 
   // 押した区間は、選んでいる候補の同じ番号の区間（地図の区間の線は番号と塗る値だけを持つ）。
@@ -251,7 +249,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     string,
     (feature: MapGeoJSONFeature, e: PointedAt, features: readonly MapGeoJSONFeature[]) => void
   >([
-    [ROUTE_HIT_TARGET_SPLICE_BAND, openSpliceStretch],
+    [ROUTE_HIT_TARGET_EDIT_OPTION, openEditOption],
     [ROUTE_HIT_TARGET_SEGMENT, openRouteSegment],
     [ROUTE_HIT_TARGET_CANDIDATE, openRouteCandidate],
     [POINT_HIT_TARGET, openPoint],

@@ -125,14 +125,13 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
   `RouteGenerateResponse.no_candidates_reason`と条件の`corrected_destination`としてクライアントへ返る。理由の文は利用者の語で書き、
   ログ用の座標のラベル（`origin_label`）を差し込まない（座標はログにだけ出す）。
 
-### `generate_spliced_route`（区間の乗り換え）
+### `generate_spliced_route`（つないだ経路の評価）
 
 クライアントが候補の`edge_ids`から区間を差し替えて組み立てた経路を、**探索をやり直さず**
 1件だけ評価して返す。`POST /api/routes/generate`へ
 `spliced_edge_ids`を添えると、道の選びを通らずこの経路へ入る
-（終点は`destination`、無ければ出発地。`waypoints`は探索に使わず、経由地の道のりを求めるためだけに使う）。周回の候補も目的地ルートの候補も乗り換えの元にできる——終点を固定して
-着くかを確かめるので、周回どうしを乗り換えた経路も出発地へ戻らなければ落とす。周回の候補どうしは共に通る道が少なく、
-乗り換えられる所は少なめになりうる。
+（終点は`destination`、無ければ出発地。`waypoints`は探索に使わず、経由地の道のりを求めるためだけに使う）。周回の候補も目的地ルートの候補も元にできる——終点を固定して
+着くかを確かめるので、周回の候補からつないだ経路も出発地へ戻らなければ落とす。
 
 **別エンドポイントにしていない**のは、合成も生成と同じコスト曲線だから——経路は確定済み
 でも`prepare`は通る（評価は`RoadGraphContext`のコスト配列から読む。design-principles.md
@@ -179,8 +178,8 @@ Nodeが出発地のNodeか（`road_graph_context.py: FixedLegs.closes`）で決�
 候補のid・種類（`kind`: 周回`loop`・目的地`destination`・合成`spliced`）・方位を持たない候補の名前・
 最速の印（`is_fastest`）は、どの入口でも並べ終えた最後に`route_generator.py: _label`が1か所で付ける。どの形でも、返す候補の
 うち見積もりの所要時間がいちばん短い1本（同着は並びの先の方。`domain/route_search.py: quickest_route`）に付ける——最速の印が、どの形でも同じ決め方の1本を指し、並びの途中にあってもいちばん速い候補が見分けられる。返す候補が1本だけ・所要時間の
-ある候補が無いときは付けない。どの候補も区間の乗り換えの
-元にできるので、乗り換えの可否は持たない（上の`generate_spliced_route`）。idは
+ある候補が無いときは付けない。どの候補も区間を差し替える
+元にできるので、差し替えの可否は持たない（上の`generate_spliced_route`）。idは
 `<種類>-<並びの位置>`（例: `loop-00`・`destination-01`）で、応答の中で一意になる（同じ方位に複数候補が並びうるため、
 方位からは作らない）。種類は終点で決まる——終点のNodeが出発地のNodeなら`loop`（目的地を出発地に置いた要求も）、ほかの所で
 終われば`destination`（経由地の有無・長さの指定の有無を問わない。`road_graph_context.py: FixedLegs.closes`）。

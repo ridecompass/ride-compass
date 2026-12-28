@@ -1,7 +1,7 @@
 """`api/routers/routes.py`——ルート生成のHTTPの入口。
 
 確かめるのは、HTTPから見える振る舞いだけ: 要求の検証（422）、ジョブの投稿と取得（202・404。終わるまで待つ取得を含む）、生成の種類
-（周回・目的地・経由地・区間の乗り換え。距離と置いた点の組み合わせ）の振り分け、実際に使った条件のエコー、候補0件の理由、失敗の伝え方、
+（周回・目的地・経由地・つないだ経路。距離と置いた点の組み合わせ）の振り分け、実際に使った条件のエコー、候補0件の理由、失敗の伝え方、
 同時実行の待ちとレート制限（429）。
 
 裏の生成は本物の`RouteGenerator`とエンジンを、小さな格子の道路網（`tests/route_world.py`）の上で通す。
@@ -230,7 +230,7 @@ POINT_OF_NODE = {node_key(osm): _point(osm) for osm in COORDINATES}
 
 
 async def test_a_spliced_route_lists_the_placed_waypoints_where_it_passes_them(client):
-    """乗り換えて組んだ経路も、置いた経由地を通る所の道のりを置いた順に返す——空だと道のりのグラフに経由地の印が出ない。"""
+    """つないで組んだ経路も、置いた経由地を通る所の道のりを置いた順に返す——空だと道のりのグラフに経由地の印が出ない。"""
     body = {**_point(SOUTH_WEST), "destination": _point(NORTH_EAST), "distance_km": None}
     (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]
     first, *_, last = route["node_ids"][1:-1]
@@ -391,7 +391,7 @@ async def test_a_destination_moved_to_the_nearest_reachable_road_is_echoed(clien
 
 
 async def test_a_spliced_route_to_a_destination_moved_to_the_nearest_reachable_road_echoes_the_move(client, world):
-    """乗り換えでも寄せ直した終点を返す——返さないと、画面の目的地のピンが経路の終わりから離れたままになる。"""
+    """つないだ経路でも寄せ直した終点を返す——返さないと、画面の目的地のピンが経路の終わりから離れたままになる。"""
     await world.serve(grid_network(island=True))
     body = {**_point(SOUTH_WEST), "destination": _point(91), "distance_km": None}
     (route, *_) = (await _generate(client, **body, max_routes=1))["result"]["routes"]

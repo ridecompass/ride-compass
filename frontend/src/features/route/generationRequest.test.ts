@@ -6,7 +6,7 @@
  * ここで見ないもの:
  * - 送る値の形（目標距離・経由地・目的地は値があるときだけ載せる） → `useRouteGeneration.test.ts`
  * - 画面の状態から入力を組み立てること・変えたことを作るボタンの印で出すこと → `useRouteGeneration.test.ts`・`page.mobile.test.tsx`
- * - 乗り換えの評価に生成の入力を使い回すこと → `useSpliceSession.preview.test.ts`
+ * - 編集の評価に生成の入力を使い回すこと → `useRouteEdit.test.ts`
  * - 描いた帯を地図の印として送ること → `app/page.bands.test.tsx`
  */
 import { describe, expect, it } from "vitest";

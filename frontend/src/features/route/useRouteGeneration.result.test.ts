@@ -5,7 +5,7 @@
  * ここで見ないもの:
  * - 送る要求・進み方・条件のずれ・消す → `useRouteGeneration.test.ts`
  * - 結果を一覧へ入れる・知らせを画面に出す → `useRouteResults.test.ts`・`app/page.test.tsx`
- * - 候補0件と失敗の文を画面に出すこと・前の候補を残すこと → `app/page.mobile.test.tsx`・`app/page.splice.test.tsx`
+ * - 候補0件と失敗の文を画面に出すこと・前の候補を残すこと → `app/page.mobile.test.tsx`・`app/page.routeEdit.test.tsx`
  *
  * 差し替えたもの: 生成のジョブの応答（網の層。`testing/routeGeneration.ts`）。条件は
  * 本物の`useGenerationConditions`を同じ描画で通して作る（呼び出し側と同じく、補正した目的地はそこへ書き戻る）。

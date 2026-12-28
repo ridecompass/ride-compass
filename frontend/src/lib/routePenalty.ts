@@ -6,16 +6,6 @@ import { formatDurationShort, formatMinutes } from "@/lib/duration";
 import { signMark } from "@/lib/numberFormat";
 import palette from "@/types/generated/palette.json";
 
-/** 軸の名前と色を引く、費用の軸の一覧（`hooks/useCostAxisCatalog.ts: CostAxisCatalog`が満たす）。 */
-export interface PenaltyCatalog {
-  axes: readonly { readonly axisId: string; readonly label: string }[];
-  axisColors: Readonly<Record<string, string>>;
-  /** 一覧が届いたか（届くまでは軸の名前が分からない）。 */
-  loaded: boolean;
-  /** 一覧の取得に失敗し、まだ一度も届いていないか。 */
-  failed: boolean;
-}
-
 /** 一覧が届いていない間に、名前や値の代わりに出す語（取れない間は「取得できません」、届くまでは「読み込み中」）。 */
 export function pendingCatalogLabel(catalog: { readonly failed: boolean }): string {
   return translate(catalog.failed ? "common.costAxisCatalog.failed" : "common.costAxisCatalog.loading");

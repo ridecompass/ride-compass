@@ -30,7 +30,7 @@ import HomeHeader from "./HomeHeader";
 import HomeMapPane from "./HomeMapPane";
 import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
-import { MobileSpliceBar } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
+import { MobileRouteEditBar } from "@/features/route/RouteEditPanel/RouteEditPanel";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { usePointPlacing } from "./usePointPlacing";
 import { useRideGuidance } from "./useRideGuidance";
@@ -97,7 +97,7 @@ function HomeMap({ open }: { open: boolean }) {
   const [usageGuideActive, setUsageGuideActive] = useState(false);
   const firstVisitIntro = useFirstVisitIntro();
 
-  // ルートを作る機能（結果・生成・区間の乗り換え）。画面の枠（`panels`）が候補の有無を読むので、枠より先に作る（結果の知らせは
+  // ルートを作る機能（結果・生成・ルート編集）。画面の枠（`panels`）が候補の有無を読むので、枠より先に作る（結果の知らせは
   // 描画のあとの出来事で届くので、枠をまだ作っていなくてよい）。
   const route = useRoutePlanner({
     conditions,
@@ -112,7 +112,6 @@ function HomeMap({ open }: { open: boolean }) {
       onShowRoute: (path, fill) => showOnMap({ kind: "route", path, fill }),
       onShowSegment: () => showOnMap({ kind: "section" }),
     },
-    onShowStretches: () => showOnMap({ kind: "splice" }),
     onOriginMissing: askOrigin,
   });
   const { results } = route;
@@ -122,7 +121,7 @@ function HomeMap({ open }: { open: boolean }) {
     navigating,
     isMobile,
     hasRoutes: results.hasRoutes,
-    splicePanel: route.splice.panel,
+    editPanel: route.edit.panel,
     // 地図で選んだ区間は効く区分に属すので、選び直したら外す（閉じる・畳むだけなら外さない）。
     onSwitch: () => results.selectSegment(null),
   });
@@ -171,7 +170,11 @@ function HomeMap({ open }: { open: boolean }) {
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);
 
-  const tapMode = mapTapModeOf(panels.activePanel, route.splice.editingRoute !== null, conditions.drawing);
+  const tapMode = mapTapModeOf(
+    panels.activePanel,
+    route.edit.editingRoute !== null,
+    conditions.drawing || route.edit.draw.drawing,
+  );
 
   // 出発時刻と巡航速度を変える札（旅程の出発地の行の札）。
   const rideConditionProps = {
@@ -258,12 +261,12 @@ function HomeMap({ open }: { open: boolean }) {
   }, [plan, progressKm, riding.fixedAtMs]);
 
   return (
-    <MapDrawingContext value={conditions.drawing}>
+    <MapDrawingContext value={conditions.drawing || route.edit.draw.drawing}>
       <div className="flex h-dvh flex-col">
-        {/* 区間の入れ替えの間、スマホはページの上の帯を入れ替えの画面の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
+        {/* ルート編集の間、スマホはページの上の帯をルート編集の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
           天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
-        {panels.spliceScreen && <MobileSpliceBar {...panels.spliceScreen} />}
-        <div className={panels.spliceScreen ? "hidden" : "contents"}>
+        {panels.editScreen && <MobileRouteEditBar {...panels.editScreen} />}
+        <div className={panels.editScreen ? "hidden" : "contents"}>
           <HomeHeader
             ride={
               navigating
