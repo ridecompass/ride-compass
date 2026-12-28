@@ -5,6 +5,7 @@
 import { buildGenerateRequest, type GenerationInput } from "@/features/route/generationRequest";
 import type { RouteStretch } from "@/features/route/pairedStretches";
 import { haversineKm } from "@/lib/geoDistance";
+import { projectOnEdge } from "@/lib/localPlane";
 import { routeClock } from "@/lib/routeClock";
 import { routeEdgeKms } from "@/lib/routeDistance";
 import type { Coordinates, RideBand, RouteCandidate, RouteGenerateRequest } from "@/types/route";
@@ -15,22 +16,28 @@ export const MAX_DETOURS = 3;
 const MARGIN_KM = 0.8;
 /** 1回に頼む本数。今と同じ道や、描いた所を通らない道が混ざるので、並べる数より多く頼む。 */
 const ROUTES_PER_REQUEST = 5;
-/** 描いた線を「通った」と数える近さ（描いた幅に対する割合と、下限km）と、候補に残す通った割合。 */
+/** 描いた線を「通った」と数える近さ（描いた幅に対する割合と、下限m）と、候補に残す通った割合。 */
 const REACH_RATIO = 0.8;
-const REACH_MIN_KM = 0.12;
-const MIN_COVERAGE = 0.3;
+const REACH_MIN_M = 120;
+const MIN_COVERAGE = 0.5;
+/** 描いた所の今の道と入れ替わると数える、替わる長さの割合。これより短ければ、今の道を残して寄り道の輪を足す道になる。 */
+const MIN_REPLACED = 0.5;
 /** もう出した道と、長さでこの割合以上同じなら、別の道として並べない。 */
 const SAME_RATIO = 0.8;
 /** 経由させる点の、描いた線の上の位置（始まりを0、終わりを1とする）。先頭から順に、候補が足りる所まで試す。 */
 const VIA_POSITIONS = [0.5, 0.1, 0.9] as const;
 /** ルートに当てるとき、描いた線とルートの範囲の長さの違い（km）に掛ける重み。同じ道を行き帰りする所で、近い方の範囲を選ぶ。 */
 const LENGTH_WEIGHT = 0.15;
+/** 指で描いた線の端が、ルートに当てた所からずれうる長さ（km）。 */
+const SLACK_KM = 0.1;
 
 /** 描いた線を当てた、今のルートの探す範囲。 */
 export interface DrawnSearch {
   /** 範囲の始まりと終わりの、Edgeの境界の番号。 */
   readonly start: number;
   readonly end: number;
+  /** 描いた線が当たった所。 */
+  readonly along: RouteStretch;
   /** 描いた線を、走る向きにそろえたもの。 */
   readonly band: RideBand;
 }
@@ -40,6 +47,8 @@ export interface Detour {
   readonly from: number;
   readonly to: number;
   readonly edgeIds: readonly string[];
+  /** 描いた所の今の道と入れ替わるか（今の道を残して寄り道の輪を足すだけなら、falseになる）。 */
+  readonly swaps: boolean;
 }
 
 const pointAt = (route: RouteCandidate, boundary: number): Coordinates => {
@@ -50,37 +59,54 @@ const pointAt = (route: RouteCandidate, boundary: number): Coordinates => {
 const lengthKm = (line: readonly Coordinates[]) =>
   line.reduce((sum, point, i) => (i === 0 ? 0 : sum + haversineKm(line[i - 1], point)), 0);
 
-/** 描いた線を今のルートに当て、探す範囲を決める。描いた向きは問わない。描いた所の外にある、もう変更した所`changed`には踏み込まない
- * （余白に入ると、そこまで引き直して、前の変更を消してしまう）。 */
-export function drawnSearchOn(route: RouteCandidate, drawn: RideBand, changed: readonly RouteStretch[]): DrawnSearch {
+/** 描いた線の両端と長さが、ルートの範囲からどれだけ離れているか（km）。 */
+const misfit = (toStart: number, toEnd: number, lengthGapKm: number) =>
+  toStart + toEnd + LENGTH_WEIGHT * Math.abs(lengthGapKm);
+
+/**
+ * 描いた線を今のルートに当て、探す範囲を決める。描いた向きは問わない。周回の出発地をまたいで描いた線は1つの範囲に当たらないので、
+ * nullを返す。描いた所の外にある、そのまま残す所`kept`（もう変更した所・経由地）には踏み込まない（余白に入ると、そこまで引き直して
+ * しまう）。
+ */
+export function drawnSearchOn(
+  route: RouteCandidate,
+  drawn: RideBand,
+  kept: readonly RouteStretch[],
+): DrawnSearch | null {
   const boundaries = route.edge_point_offsets.map((_, i) => pointAt(route, i));
   const kms = routeEdgeKms(route);
+  const last = kms.length - 1;
   const drawnKm = lengthKm(drawn.path);
+  const loops = route.node_ids[0] === route.node_ids[last];
   let best = { score: Infinity, a: 0, b: 1, path: drawn.path };
+  let across = Infinity;
   for (const path of [drawn.path, [...drawn.path].reverse()]) {
     const toStart = boundaries.map((point) => haversineKm(point, path[0]));
     const toEnd = boundaries.map((point) => haversineKm(point, path[path.length - 1]));
-    for (let a = 0; a < boundaries.length - 1; a += 1) {
-      if (toStart[a] >= best.score) continue;
-      for (let b = a + 1; b < boundaries.length; b += 1) {
-        const score = toStart[a] + toEnd[b] + LENGTH_WEIGHT * Math.abs(kms[b] - kms[a] - drawnKm);
+    for (let a = 0; a < last; a += 1) {
+      for (let b = a + 1; b <= last; b += 1) {
+        const insideKm = kms[b] - kms[a];
+        const score = misfit(toStart[a], toEnd[b], insideKm - drawnKm);
         if (score < best.score) best = { score, a, b, path };
+        if (loops) across = Math.min(across, misfit(toStart[b], toEnd[a], kms[last] - insideKm - drawnKm));
       }
     }
   }
-  const after = kms.findIndex((km) => km >= kms[best.b] + MARGIN_KM);
-  // 描いた線の端は変更した所の中へ少し食い込んで当たりうるので、前か後ろかは変更した所の真ん中で決める。
-  const middle = ({ start, end }: RouteStretch) => (kms[start] + kms[end]) / 2;
-  const before = changed.filter((stretch) => middle(stretch) <= kms[best.a] && stretch.end < best.b);
-  const behind = changed.filter((stretch) => middle(stretch) >= kms[best.b] && stretch.start > best.a);
+  if (across + SLACK_KM < best.score) return null;
+  const { a, b, path } = best;
+  const after = kms.findIndex((km) => km >= kms[b] + MARGIN_KM);
+  // 描いた線の端は、残す所の中へ少し食い込んで当たりうる。それより深く重なっていれば、そこを引き直すために描いたと読む。
+  const before = kept.filter(({ start, end }) => start <= a && end < b && kms[end] <= kms[a] + SLACK_KM);
+  const behind = kept.filter(({ start, end }) => end >= b && start > a && kms[start] >= kms[b] - SLACK_KM);
   return {
     start: Math.max(
       0,
-      kms.findLastIndex((km) => km <= kms[best.a] - MARGIN_KM),
+      kms.findLastIndex((km) => km <= kms[a] - MARGIN_KM),
       ...before.map(({ end }) => end),
     ),
-    end: Math.min(after < 0 ? kms.length - 1 : after, ...behind.map(({ start }) => start)),
-    band: { ...drawn, path: best.path },
+    end: Math.min(after < 0 ? last : after, ...behind.map(({ start }) => start)),
+    along: { start: a, end: b },
+    band: { ...drawn, path },
   };
 }
 
@@ -105,38 +131,32 @@ export function drawnRequests(
   );
 }
 
-/** 線の点の間を4つに分ける。点の間が空いた線どうしでも、近さを点で比べられるようにする。 */
-const densified = (line: readonly Coordinates[]): Coordinates[] =>
-  line.flatMap((point, i) =>
-    i === 0
-      ? [point]
-      : [0.25, 0.5, 0.75, 1].map((t) => ({
-          longitude: line[i - 1].longitude + (point.longitude - line[i - 1].longitude) * t,
-          latitude: line[i - 1].latitude + (point.latitude - line[i - 1].latitude) * t,
-        })),
+/** 描いた線`band`のうち、道`line`が近くを通る割合。 */
+function coverage({ path, widthM }: RideBand, line: readonly GeoJSON.Position[]): number {
+  const reachM = Math.max(REACH_MIN_M, widthM * REACH_RATIO);
+  const passed = path.filter(({ longitude, latitude }) =>
+    line.some(
+      ([lng, lat], i) =>
+        i > 0 && projectOnEdge([longitude, latitude], [line[i - 1][0], line[i - 1][1]], [lng, lat]).offsetM < reachM,
+    ),
   );
-
-/** 描いた線のうち、候補`route`が近くを通る割合。 */
-function coverage({ path, widthM }: RideBand, route: RouteCandidate): number {
-  const reachKm = Math.max(REACH_MIN_KM, (widthM / 1000) * REACH_RATIO);
-  const drawn = densified(path);
-  const points = densified(route.geometry.coordinates.map(([longitude, latitude]) => ({ longitude, latitude })));
-  return drawn.filter((at) => points.some((point) => haversineKm(point, at) < reachKm)).length / drawn.length;
+  return passed.length / path.length;
 }
 
-/** 返った候補`answers`から、描いた所を通る今と違う道をおすすめの順に取り出し、`found`に足りない分だけ足す。 */
-export function withDetours(
-  found: readonly Detour[],
+/**
+ * 返った候補`answers`から、今と違う道で描いた所を通るものを、描いた所の今の道と入れ替わるものを先に、おすすめの順で取り出す。ほとんど
+ * 同じ道は1つにまとめる。
+ */
+export function detoursIn(
   answers: readonly RouteCandidate[],
   route: RouteCandidate,
-  { start, end, band }: DrawnSearch,
+  { start, end, along, band }: DrawnSearch,
 ): Detour[] {
-  const detours = [...found];
-  for (const answer of [...answers].sort((a, b) => a.cost_seconds - b.cost_seconds)) {
-    if (detours.length === MAX_DETOURS) break;
+  const nowKms = routeEdgeKms(route);
+  const found = answers.flatMap((answer) => {
     const count = answer.edge_ids.length;
     // 端の点を通れる道へ寄せた候補は、今のルートへつなげない。
-    if (answer.node_ids[0] !== route.node_ids[start] || answer.node_ids[count] !== route.node_ids[end]) continue;
+    if (answer.node_ids[0] !== route.node_ids[start] || answer.node_ids[count] !== route.node_ids[end]) return [];
     let head = 0;
     while (head < count && start + head < end && answer.edge_ids[head] === route.edge_ids[start + head]) head += 1;
     let tail = 0;
@@ -147,13 +167,24 @@ export function withDetours(
     )
       tail += 1;
     const edgeIds = answer.edge_ids.slice(head, count - tail);
-    if (edgeIds.length === 0 || coverage(band, answer) < MIN_COVERAGE) continue;
-    const kms = routeEdgeKms(answer);
-    const lengthOf = (counted: (id: string) => boolean) =>
-      edgeIds.reduce((sum, id, i) => (counted(id) ? sum + kms[head + i + 1] - kms[head + i] : sum), 0);
-    const total = lengthOf(() => true);
-    if (detours.some((other) => lengthOf((id) => other.edgeIds.includes(id)) >= SAME_RATIO * total)) continue;
-    detours.push({ from: start + head, to: end - tail, edgeIds });
+    const offsets = answer.edge_point_offsets;
+    // 描いた所の近くには今の道もあるので、今と違う道だけで測る。
+    const line = answer.geometry.coordinates.slice(offsets[head], offsets[count - tail] + 1);
+    if (edgeIds.length === 0 || coverage(band, line) < MIN_COVERAGE) return [];
+    const [from, to] = [start + head, end - tail];
+    const replacedKm = Math.max(0, nowKms[Math.min(to, along.end)] - nowKms[Math.max(from, along.start)]);
+    const swaps = replacedKm >= MIN_REPLACED * (nowKms[along.end] - nowKms[along.start]);
+    const kms = routeEdgeKms(answer).slice(head);
+    return [{ detour: { from, to, edgeIds, swaps }, kms, cost: answer.cost_seconds }];
+  });
+  const detours: Detour[] = [];
+  for (const { detour, kms } of found.sort(
+    (a, b) => Number(b.detour.swaps) - Number(a.detour.swaps) || a.cost - b.cost,
+  )) {
+    const total = kms[detour.edgeIds.length] - kms[0];
+    const sharedKm = (other: Detour) =>
+      detour.edgeIds.reduce((sum, id, i) => (other.edgeIds.includes(id) ? sum + kms[i + 1] - kms[i] : sum), 0);
+    if (!detours.some((other) => sharedKm(other) >= SAME_RATIO * total)) detours.push(detour);
   }
   return detours;
 }

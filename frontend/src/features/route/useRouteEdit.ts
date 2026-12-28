@@ -4,15 +4,15 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+  detoursIn,
   drawnRequests,
   drawnSearchOn,
   MAX_DETOURS,
-  withDetours,
   type Detour,
   type DrawnSearch,
 } from "@/features/route/drawnSearch";
 import { buildGenerateRequest, type GenerationInput } from "@/features/route/generationRequest";
-import { changedStretches, type PairedStretch } from "@/features/route/pairedStretches";
+import { changedStretches, type PairedStretch, type RouteStretch } from "@/features/route/pairedStretches";
 import { reverseRequest } from "@/features/route/reverseRequest";
 import { generateRoutes, sleep } from "@/features/route/routeApi";
 import type { RouteFigures } from "@/features/route/routeFigures";
@@ -23,7 +23,7 @@ import { weakSpotsOf, type WeakSpot } from "@/features/route/weakSpots";
 import { ApiHttpError } from "@/lib/apiClient";
 import { errorMessage } from "@/lib/apiError";
 import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
-import { routeEdgeKms, routeTrack, trackBetween } from "@/lib/routeDistance";
+import { nearestIndex, routeEdgeKms, routeTrack, trackBetween } from "@/lib/routeDistance";
 import type { RideBand, RouteCandidate, RouteGenerateRequest } from "@/types/route";
 
 /** 生成の口が1分あたりの回数の上限か順番待ちの上限で断ったとき（429）に、頼み直すまで待つ時間と回数。上限が戻る1分を越えて待つ。 */
@@ -158,6 +158,13 @@ const wholeRange = (route: RouteCandidate): RouteRange => ({
   hiKm: route.point_distances_m[route.point_distances_m.length - 1] / 1000,
 });
 
+/** `placed`が通る経由地の、`route`の上の所（道の境の番号）。 */
+function waypointsOn(placed: RouteCandidate, route: RouteCandidate): RouteStretch[] {
+  const kms = routeEdgeKms(placed);
+  const nodes = new Set(placed.waypoint_distances_km.map((km) => placed.node_ids[nearestIndex(kms, km)]));
+  return route.node_ids.flatMap((id, i) => (nodes.has(id) ? [{ start: i, end: i }] : []));
+}
+
 const shapeOf = ({ base, current, reversed }: Shape): Shape => ({ base, current, reversed });
 
 let made = 0;
@@ -274,21 +281,27 @@ export function useRouteEdit({
 
   /** 描いた所を通る今と違う道を、並べる数に届くまで、通らせる点を変えて探す。無ければ、その理由。 */
   const findDetours = async (current: Session, search: DrawnSearch): Promise<Detour[] | string> => {
-    let detours: Detour[] = [];
+    const answers: RouteCandidate[] = [];
+    let swaps: Detour[] = [];
     let reason: string | undefined;
     for (const request of drawnRequests(current.basis, current.current, search)) {
       const answer = await ask(current, request);
       if (answer.routes.length === 0) reason ??= answer.noCandidatesReason;
-      detours = withDetours(detours, answer.routes, current.current, search);
-      if (detours.length === MAX_DETOURS) break;
+      answers.push(...answer.routes);
+      swaps = detoursIn(answers, current.current, search).filter((detour) => detour.swaps);
+      if (swaps.length >= MAX_DETOURS) break;
     }
-    return detours.length === 0 ? (reason ?? t("noRoute")) : detours;
+    // 今の道を残して寄り道の輪を足すだけの道は、ほかに無いときだけ並べる。
+    const detours = swaps.length > 0 ? swaps : detoursIn(answers, current.current, search);
+    return detours.length === 0 ? (reason ?? t("noRoute")) : detours.slice(0, MAX_DETOURS);
   };
   const search = (band: RideBand) =>
     run(t("busy.search"), async (current) => {
       const route = current.current;
       const changed = changedStretches(current.base, route).map(({ target }) => target);
-      const detours = await findDetours(current, drawnSearchOn(route, band, changed));
+      const search = drawnSearchOn(route, band, [...changed, ...waypointsOn(editingRoute ?? route, route)]);
+      if (search === null) return { error: t("acrossOrigin") };
+      const detours = await findDetours(current, search);
       if (typeof detours === "string") return { error: detours };
       const kms = routeEdgeKms(route);
       // 見比べる範囲は、どの候補の替わる所も入る広さ。寄り道を足すだけの候補では今の側に替わる道が無いので、少なくとも道1本を入れる。

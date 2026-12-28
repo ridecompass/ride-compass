@@ -199,6 +199,23 @@ describe("道指定", () => {
     expect(edit.panel().error).toBeNull();
   });
 
+  it("出発地をまたいで描いたら、探さずに理由を出す", async () => {
+    const edit = startEdit();
+    act(() => edit.panel().onDraw());
+    act(() => edit.view().draw.drawn({ ...BAND, path: [at("G"), at("A"), at("B")] }));
+    await edit.settled();
+    expect(edit.panel()).toMatchObject({ options: null, error: expect.stringMatching(/出発地/) });
+    expect(requests()).toHaveLength(0);
+  });
+
+  it("描いた所の手前にある経由地は、引き直す範囲に入れない", async () => {
+    const [toC] = LOOP.edge_point_offsets.slice(2).map((offset) => LOOP.point_distances_m[offset] / 1000);
+    searches = [[route("CPQDE")]];
+    const edit = startEdit({ routes: [{ ...LOOP, waypoint_distances_km: [toC] }] });
+    await edit.draw();
+    expect(requests()[0]).toMatchObject(at("C"));
+  });
+
   it("候補のうち1本の評価が失敗しても、評価できた候補を並べる", async () => {
     failingEvaluations = 1;
     const edit = startEdit();

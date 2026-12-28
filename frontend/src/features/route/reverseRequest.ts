@@ -1,6 +1,6 @@
 import { buildGenerateRequest, type GenerationInput } from "@/features/route/generationRequest";
 import { thinnedBandPath } from "@/lib/rideBand";
-import { routeEdgeKms } from "@/lib/routeDistance";
+import { nearestIndex, routeEdgeKms } from "@/lib/routeDistance";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates, RouteCandidate, RouteGenerateRequest } from "@/types/route";
 
@@ -26,15 +26,11 @@ export function reverseRequest(
     ...own.map((km) => ({ km, placed: true })),
     ...Array.from({ length: guides }, (_, i) => ({ km: gapKm * (i + 1), placed: false })),
   ].sort((a, b) => b.km - a.km);
-  const pointAt = (km: number) => {
-    const nearest = kms.reduce((best, at, i) => (Math.abs(at - km) < Math.abs(kms[best] - km) ? i : best), 0);
-    return line[route.edge_point_offsets[nearest]];
-  };
   return {
     placed: points.map(({ placed }) => placed),
     request: buildGenerateRequest({
       ...basis,
-      waypoints: points.map(({ km }) => pointAt(km)),
+      waypoints: points.map(({ km }) => line[route.edge_point_offsets[nearestIndex(kms, km)]]),
       rideBands: [{ path: thinnedBandPath([...line].reverse()), widthM: REVERSE_BAND_WIDTH_M }],
       distanceKm: null,
       maxRoutes: 1,
