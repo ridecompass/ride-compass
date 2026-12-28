@@ -16,7 +16,7 @@ import { List } from "@/components/ui/List/List";
 import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import { OverlayProfile } from "@/features/route/RouteEditPanel/OverlayProfile";
-import { useWeakSpotWords } from "@/features/route/RouteEditPanel/useWeakSpotWords";
+import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWords";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences } from "@/features/route/routeEditDiff";
@@ -239,9 +239,9 @@ function Detail(props: PanelProps) {
     <OverlayProfile
       key={chosen.shape.current.id}
       name={chosen.name}
-      now={options[0].range}
-      next={chosen.range}
-      turned={chosen.whole && !chosen.now}
+      now={options[0].shape.current}
+      next={chosen.shape.current}
+      roads={chosen.spans}
       spots={spots}
       focus={focus}
       onFocus={onFocus}
@@ -253,7 +253,7 @@ function Detail(props: PanelProps) {
 /** 難所の札。通る順に横1列に並べ、入りきらない分は横に流す。 */
 function Spots({ spots, focus, onFocus }: PanelProps) {
   const t = useTranslations("route.edit");
-  const wordsOf = useWeakSpotWords();
+  const wordsOf = useHardSpotWords();
   if (spots.length === 0) return <p className={cn(HINT, "m-0")}>{t("spotNone")}</p>;
   return (
     <ol

@@ -38,6 +38,8 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
     turns: [],
     waypoint_distances_km: [],
     ride_band_km: [],
+    hard_spots: [],
+    edit: null,
     ...overrides,
   };
 }

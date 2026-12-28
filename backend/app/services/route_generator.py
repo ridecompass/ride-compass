@@ -15,21 +15,20 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from app.services.generation_slots import run_step
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import haversine_distance_km
 from app.domain.loop_routing import TracedLoop
 from app.domain.no_route_reasons import (
-    NO_ROAD_DATA_FOR_SPLICED_REASON,
     NO_ROAD_DATA_REASON,
     ORIGIN_OFF_ROAD_REASON,
     SEARCH_AREA_TOO_LARGE_REASON,
     UNREACHABLE_DESTINATION_REASON,
     UNREACHABLE_POINTS_REASON,
     no_route_of_length_reason,
-    UNSPLICEABLE_REASON,
+    UNEDITABLE_REASON,
 )
+from app.domain.route_editing import RouteEdit, edited_bands
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.tuning import Tuning
 from app.domain.route_search import LengthBand, candidate_order, keep_routes_with_baseline, quickest_route
@@ -37,9 +36,10 @@ from app.domain.route_search import LengthBand, candidate_order, keep_routes_wit
 if TYPE_CHECKING:
     from app.services.road_graph_context import FixedLegs, RoadGraphContext
     from app.services.road_graph_engine import RoadGraphEngine
+from app.services.route_editing import edited_routes
 from app.domain.route import (
     DESTINATION_ROUTE_NAME,
-    SPLICED_ROUTE_NAME,
+    EDITED_ROUTE_NAME,
     WAYPOINT_LOOP_NAME,
     Coordinates,
     EvaluatedRoute,
@@ -154,7 +154,6 @@ class RouteGenerator:
         covering_edge_ids: tuple[str, ...] = (),
         log_label: str,
         log_detail: str,
-        no_road_data_reason: str,
     ) -> "RoadGraphContext | str":
         """探索の土台を作る。作れなければ、ログを残して利用者向けの理由を返す。
 
@@ -191,7 +190,7 @@ class RouteGenerator:
                 "%s origin=%s %s -> no context (road data unavailable) prepare_ms=%d",
                 log_label, origin_label, log_detail, elapsed_ms(started),
             )
-            return no_road_data_reason
+            return NO_ROAD_DATA_REASON
         return context
 
     async def generate(
@@ -246,8 +245,7 @@ class RouteGenerator:
         origin_label, points = _origin_label(origin), order.points
         context = await self._prepare(
             origin, points.placed, order.search_radius_km(origin, self._engine.settings.tuning), start_time,
-            log_label="generate", log_detail=order.log_detail,
-            no_road_data_reason=NO_ROAD_DATA_REASON)
+            log_label="generate", log_detail=order.log_detail)
         prepare_ms = elapsed_ms(started)
         if isinstance(context, str):
             return _Generated([], no_candidates_reason=context)
@@ -288,57 +286,33 @@ class RouteGenerator:
         )
         return _Generated(candidates, corrected_destination=corrected)
 
-    async def generate_spliced_route(
-        self,
-        origin: Coordinates,
-        points: FixedPoints,
-        edge_ids: tuple[str, *tuple[str, ...]],
-        start_time: datetime,
+    async def edit(
+        self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime,
     ) -> _Generated:
-        """クライアントが区間を差し替えて組み立てた経路を、既存候補と同じ経路で評価し直す。経路は終点（`points`の目的地、
-        無ければ出発地）で終わらなければならない。置いた経由地は、組んだ経路の中で通る所を求めるためだけに使う。
-
-        探索はやり直さない（経路は確定済み）が、`prepare`は通る——評価は
-        `road_graph_context.py: RoadGraphContext`のコスト配列から読むため（design-principles.md 構造仕様10:
-        Edgeコストは一度だけ計算し、探索と表示が同じ値を共有する）。前半・後半の値を
-        混ぜる近似にすると、その共有が壊れる。
-        """
+        """今のルートを1か所変えたルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
         started = start_timer()
-        origin_label = _origin_label(origin)
-
+        detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
         context = await self._prepare(
-            origin, points.placed, 0.0, start_time, covering_edge_ids=edge_ids,
-            log_label="generate(spliced)", log_detail=f"edges={len(edge_ids)}",
-            no_road_data_reason=NO_ROAD_DATA_FOR_SPLICED_REASON)
-        prepare_ms = elapsed_ms(started)
+            origin, [*points.placed, *(point for band in edited_bands(edit) for point in band.path)], 0.0, start_time,
+            covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
         if isinstance(context, str):
             return _Generated([], no_candidates_reason=context)
-
         end = self._engine.resolve_end(context, points.destination)
         corrected = None if end is None else end.corrected_destination
         try:
-            traced = await run_step(
-                self._engine.build_traced_from_edge_ids, context, edge_ids, points.waypoints, end)
+            found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
         except RoutingError as exc:
-            # 経路の形が受け取れない（未知のEdge・つながっていない・起点や終点が違う・探索から除く区間を通る）。
-            # **利用者へ届く理由を捨てない**——ここで素通しすると、呼び出し元の汎用catchが
-            # 「ルート生成に失敗しました」に潰し、画面からは原因が分からなくなる。
-            # 例外の本文は内部の言葉（Edgeの件数・ノードの地点）で書かれているためそのまま出さず、
-            # ログにだけ残して利用者には何が起きたかだけを伝える。
-            logger.warning(
-                "generate(spliced) origin=%s edges=%d -> 経路の形が受け取れない: %s",
-                origin_label, len(edge_ids), exc,
-            )
-            return _Generated([], UNSPLICEABLE_REASON, corrected)
-
-        evaluate_started = start_timer()
-        drafts = await self._engine.evaluate_loops(context, [traced], start_time)
-        candidates = _label(drafts, "spliced", per_km=False, name=SPLICED_ROUTE_NAME)
-        evaluate_ms = elapsed_ms(evaluate_started)
-        logger.info(
-            "generate(spliced) origin=%s edges=%d -> distance_km=%.1f "
-            "prepare_ms=%d evaluate_ms=%d total_ms=%d",
-            origin_label, len(edge_ids), traced.distance_km,
-            prepare_ms, evaluate_ms, elapsed_ms(started),
-        )
-        return _Generated(candidates, corrected_destination=corrected)
+            # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。
+            logger.warning("edit origin=%s %s -> 経路の形が受け取れない: %s", _origin_label(origin), detail, exc)
+            found = UNEDITABLE_REASON
+        logger.info("edit origin=%s %s -> %s total_ms=%d", _origin_label(origin), detail,
+                    found if isinstance(found, str) else f"candidates={len(found)}", elapsed_ms(started))
+        if isinstance(found, str):
+            return _Generated([], found, corrected)
+        # 変更の帯は条件に描いた帯ではないので、帯ごとの値には数えない。
+        placed_bands = len(found[0][0].ride_band_km) - len(edited_bands(edit))
+        labelled = _label([route for route, _ in found], "edited", per_km=False, name=EDITED_ROUTE_NAME)
+        return _Generated([
+            candidate.model_copy(update={"edit": result, "ride_band_km": candidate.ride_band_km[:placed_bands]})
+            for candidate, (_, result) in zip(labelled, found, strict=True)
+        ], corrected_destination=corrected)

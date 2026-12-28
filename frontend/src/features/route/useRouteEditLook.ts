@@ -1,16 +1,18 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
-import type { RouteRange } from "@/features/route/routeRange";
+import type { RouteRange } from "@/features/route/routeOverlay";
 import type { EditOption, RouteEdit } from "@/features/route/useRouteEdit";
-import type { WeakSpot } from "@/features/route/weakSpots";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { haversineKm } from "@/lib/geoDistance";
 import type { RouteEditLook, RouteEditTag } from "@/lib/mapDisplay/routeEditLook";
 import { routeStretches, routeTrack, trackBetween } from "@/lib/routeDistance";
+import type { HardSpot } from "@/types/route";
 
 type LngLat = readonly [number, number];
 
+/** 囲む所がこれより短ければ、線をこの長さ（km）だけ前後へ伸ばす。寄り道を外しただけの変更は長さが無く、そのままでは線にならない。 */
+const RING_EDGE_KM = 0.01;
 /** 候補の札の位置を探すときに、候補1つの範囲から等間隔に取る点の数。 */
 const TAG_SAMPLES = 100;
 
@@ -76,7 +78,7 @@ export function useRouteEditLook({
   range: RouteRange | null;
   options: readonly EditOption[] | null;
   chosen: EditOption | null;
-  spots: readonly WeakSpot[];
+  spots: readonly HardSpot[];
   edits: readonly RouteEdit[];
   drawing: boolean;
   open: boolean;
@@ -107,14 +109,14 @@ export function useRouteEditLook({
     if (range === null || (isMobile && !open)) return [];
     const track = routeTrack(range.route.segments);
     return [
-      ...spots.map((spot, i) => ({ ...spot, text: i + 1 })),
+      ...spots.map(({ start_km: startKm, end_km: endKm }, i) => ({ startKm, endKm, text: i + 1 })),
       ...edits.map((edit, i) => ({ ...edit, text: t("edited", { number: String(i + 1) }) })),
-    ].map(({ startKm, endKm, path, text }) => ({
-      path,
-      text,
-      // 長さの無い所（寄り道を外しただけの変更）でも、その地点に置く。
-      at: pointOn(track, (startKm + endKm) / 2),
-    }));
+    ].map(({ startKm, endKm, text }) => {
+      const edge = endKm - startKm < RING_EDGE_KM ? RING_EDGE_KM : 0;
+      const path = trackBetween(track, startKm - edge, endKm + edge);
+      // 長さの無い所でも、その地点に置く。
+      return { path, text, at: pointOn(track, (startKm + endKm) / 2) };
+    });
   }, [range, open, isMobile, spots, edits, t]);
   const chosenId = chosen?.shape.current.id ?? null;
   return useMemo(() => {

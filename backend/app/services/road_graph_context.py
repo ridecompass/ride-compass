@@ -173,7 +173,7 @@ def snap_point(context: RoadGraphContext, point: Coordinates) -> tuple[int, bool
 
 @dataclass(frozen=True)
 class ResolvedEnd:
-    """道の選びの終点（`resolve_end`）。生成とつないだ経路の評価のどちらも、終点をここで決める。"""
+    """道の選びの終点（`resolve_end`）。生成とルート編集のどちらも、終点をここで決める。"""
 
     # 終点のノード番号と、終点へ向かう帰りのレグの基準点。
     node: int

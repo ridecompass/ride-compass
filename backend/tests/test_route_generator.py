@@ -1,7 +1,7 @@
-"""`services/route_generator.py`——ルート候補の生成の段取り（距離あり・距離なし・つないだ経路の入口）。
+"""`services/route_generator.py`——ルート候補の生成の段取り（距離あり・距離なし・ルート編集の入口）。
 
 ここで見ないもの:
-- 道の選び・経路探索・評価の中身 → `RoadGraphEngine`（`test_route_generation_behavior.py`・つないだ経路は`test_route_splice_behavior.py`）。ここでは代役に置き換える
+- 道の選び・経路探索・評価の中身 → `RoadGraphEngine`（`test_route_generation_behavior.py`・ルート編集は`test_route_editing_behavior.py`）。ここでは代役に置き換える
 - 区間から候補への集約の計算（費用・代償の内訳・事実の量） → `test_route_generation_segments.py`・`test_route.py`
 - 距離あり・距離なしのどちらの入口を使うか（要求の検証が選ぶ）とAPIの受け口 → `test_routes_generate.py`
 - エンジンへ渡す引数（探索の範囲・経由地の並び・出発時刻・候補数）と、エンジンを呼んだか・何回か → 読むだけの呼び出しなので
@@ -22,9 +22,11 @@ import pytest
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.loop_routing import LoopShape, TracedLoop
 from app.domain.model_settings import ModelSettings
+from app.domain.no_route_reasons import UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.route_request import DEFAULT_MAX_ROUTES, FixedPoints
+from app.domain.route_editing import RestoreChange, RouteEdit
 from app.domain.route_search import LengthBand
 from app.domain.time_zone import JST
 from app.services import route_generator
@@ -114,11 +116,8 @@ class FakeEngine:
         return SelectedRoutes(list(self.selected), "selected", self.fastest)
 
     @_as_engine
-    def build_traced_from_edge_ids(self, context, edge_ids, waypoints, end):
-        if self.build_error is not None:
-            raise self.build_error
-        return TracedLoop(
-            bearing=None, distance_km=3.0, data=list(edge_ids), leg_of_edge=[0] * len(edge_ids), waypoint_offsets=[])
+    def path_of(self, context, edge_ids):
+        raise self.build_error
 
     @_as_engine
     def loop_shapes(self, context, traced):
@@ -146,7 +145,9 @@ ENTRANCES = {
     "loops": lambda generator: generator.generate(ORIGIN, NO_POINTS, LengthBand(10000, 1000), DEFAULT_MAX_ROUTES, START),
     "waypoints": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[WAYPOINT], destination=None), None, 1, START),
     "destination": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), None, 1, START),
-    "spliced": lambda generator: generator.generate_spliced_route(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), ("e1",), START),
+    "edited": lambda generator: generator.edit(
+        ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION),
+        RouteEdit(edge_ids=["e1"], base_edge_ids=["e1"], change=RestoreChange(kind="restore", index=0)), 1, START),
 }
 
 
@@ -160,7 +161,7 @@ def _warned(caplog) -> bool:
 @pytest.mark.parametrize(
     ("entrance", "phrase"),
     [("loops", AREA_PHRASE), ("waypoints", AREA_PHRASE), ("destination", AREA_PHRASE),
-     ("spliced", "ルートを組み立てられませんでした。")],
+     ("edited", AREA_PHRASE)],
 )
 async def test_no_road_data_gives_no_candidates_and_says_why(entrance, phrase, caplog):
     generator = RouteGenerator(FakeEngine(context=None))
@@ -328,22 +329,15 @@ async def test_a_destination_on_the_origin_without_a_distance_or_waypoints_is_re
     assert _warned(caplog)
 
 
-# ---- つないだ経路の評価 ----
+# ---- ルート編集 ----
 
 
-async def test_spliced_route_is_labelled_as_one_combined_route():
-    result = (await ENTRANCES["spliced"](RouteGenerator(FakeEngine(routes={"e1": _candidate("e1")})))).candidates
-
-    assert _identities(result) == [("spliced-00", "spliced", "編集したルート")]
-
-
-async def test_spliced_route_that_does_not_connect_says_so_without_internal_ids(caplog):
+async def test_an_edited_route_that_does_not_connect_says_so_without_internal_ids(caplog):
     generator = RouteGenerator(FakeEngine(build_error=RoutingError("edge_id=osm-123 がつながっていない")))
 
     with caplog.at_level(logging.WARNING, logger=route_generator.logger.name):
-        assert (result := await generator.generate_spliced_route(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), ("osm-123",), START)).candidates == []
+        result = await ENTRANCES["edited"](generator)
 
-    assert result.no_candidates_reason == (
-        "編集したルートがつながっていないか、今の条件で通らない道を含むため評価できませんでした。描く所を変えるか、ルートの再生成をお試しください。")
+    assert (result.candidates, result.no_candidates_reason) == ([], UNEDITABLE_REASON)
     # 原因（内部の識別子を含む）はログにだけ残す
     assert any("osm-123" in r.getMessage() for r in caplog.records)

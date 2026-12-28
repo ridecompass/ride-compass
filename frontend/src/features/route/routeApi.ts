@@ -30,7 +30,7 @@ const POLL_INTERVAL_MS = 1500;
 const JOB_WAIT_SECONDS = routeGenerateConfig.job_wait_seconds;
 
 /** `ms`だけ待つ。やめたら（`signal`）待たずに戻る（ブラウザには`signal`で止められる待ちの標準が無い）。 */
-export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);

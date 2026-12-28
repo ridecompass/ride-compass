@@ -16,6 +16,7 @@ from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import ModelSettings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.route import Coordinates
+from app.domain.route_editing import RouteEdit
 
 # ルート生成距離の上限（km）。上限が無いと探索の範囲が際限なく広がり、道路網の読み込みが
 # 長時間止まりうる。30km規模までの検証実績に余裕を見た値。経由地・目的地は出発地からこの
@@ -23,9 +24,6 @@ from app.domain.route import Coordinates
 MAX_ROUTE_DISTANCE_KM = 100
 # 経由地の数の上限。経由地ごとにレグの探索が1本増える。
 MAX_WAYPOINTS = 8
-# つないだ経路の評価で受け取るEdge idの上限。1本の候補が数百Edgeで、区間を差し替えても
-# 2本ぶんの長さを超えることはない。
-MAX_SPLICED_EDGES = 5000
 # 返す候補数の画面の既定値と、要求の`max_routes`の下限・上限。
 DEFAULT_MAX_ROUTES = 8
 MIN_ROUTES = 1
@@ -50,11 +48,6 @@ def _request_error(message: str) -> PydanticCustomError:
 def check_waypoint_count(count: int) -> None:
     if count > MAX_WAYPOINTS:
         raise _request_error(f"経由地は{MAX_WAYPOINTS}地点までです。")
-
-
-def check_spliced_edge_count(count: int) -> None:
-    if count > MAX_SPLICED_EDGES:
-        raise _request_error("編集したルートが長すぎるため評価できません。")
 
 
 def check_points_within_reach(farthest_km: float) -> None:
@@ -102,18 +95,16 @@ class NoDistanceTarget:
 
 
 @dataclass(frozen=True)
-class SplicedTarget:
-    """区間を差し替えて組み立てた経路を、探索せずに評価する。経路は出発地から始まり、終点（目的地、無ければ出発地）で
-    終わらなければならない（周回の候補からつないだ経路も、出発地へ戻ることを評価の前に確かめる）。置いた経由地は
-    探索に使わず、組んだ経路の中で通る所を求めるためだけに持つ。"""
+class EditTarget:
+    """今のルートを1か所変える。`points`の経由地は、変えたあとのルートが通る順に並べる。"""
 
     points: FixedPoints
-    edge_ids: tuple[str, *tuple[str, ...]]
+    edit: RouteEdit
 
 
 # 検証を通った要求が何を生成するか。長さの指定があるかは要求の検証がここで1回だけ選び、生成は型だけを見る。
 # 距離はどの型でも全長の目標で、置いた点の有無で意味を変えない。
-RouteTarget = DistanceTarget | NoDistanceTarget | SplicedTarget
+RouteTarget = DistanceTarget | NoDistanceTarget | EditTarget
 
 
 @dataclass(frozen=True)

@@ -8,7 +8,7 @@ import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features
 const NO_SELECTION = { routeId: null, reused: false };
 
 /** 編集で作ったルートのidの頭。作った順の番号を足して、同じ生成の中で重ならないようにする。 */
-const EDIT_ID_PREFIX = "spliced";
+const EDIT_ID_PREFIX = "edited";
 
 /** ルート編集で作ったルート。元にしたルートとは別の1本で、元を上書きしない。 */
 export interface EditedRoute {

@@ -23,8 +23,8 @@ import { useRouteResults } from "./useRouteResults";
 
 const FIRST = makeRouteCandidate({ id: "r1", distance_km: 30 });
 const SECOND = makeRouteCandidate({ id: "r2", distance_km: 32 });
-// backendはつないだ経路へ毎回同じidを付ける
-const SPLICED = makeRouteCandidate({ id: "spliced-00", kind: "spliced", distance_km: 31 });
+// backendは編集したルートへ毎回同じidを付ける
+const EDITED = makeRouteCandidate({ id: "edited-00", kind: "edited", distance_km: 31 });
 
 const SEGMENT: SelectedRouteSegment = {
   latitude: 35.6,
@@ -53,7 +53,7 @@ describe("生成の結果", () => {
   it("一覧を入れ替えて先頭を選ぶ。編集で作ったルート・押した区間は外す", () => {
     const rendered = renderResults();
     generated(rendered);
-    act(() => rendered.result.current.addEdit(SPLICED, "r1"));
+    act(() => rendered.result.current.addEdit(EDITED, "r1"));
     pressSegment(rendered);
     const next = makeRouteCandidate({ id: "r3" });
 
@@ -93,10 +93,10 @@ describe("選ぶ", () => {
     generated(rendered);
     pressSegment(rendered);
 
-    act(() => rendered.result.current.addEdit(SPLICED, "r2"));
+    act(() => rendered.result.current.addEdit(EDITED, "r2"));
 
     const { result } = rendered;
-    const first = { ...SPLICED, id: "spliced-1" };
+    const first = { ...EDITED, id: "edited-1" };
     expect(result.current.routes).toEqual([FIRST, SECOND, first]);
     expect(result.current.generated).toEqual([FIRST, SECOND]);
     expect(result.current.edits).toEqual([{ route: first, originId: "r2" }]);
@@ -108,13 +108,13 @@ describe("選ぶ", () => {
   it("編集で作ったルートをさらに編集したものは、次の番号で足し、元はその編集。生成した候補を選び直すと編集として返さない", () => {
     const rendered = renderResults();
     generated(rendered);
-    act(() => rendered.result.current.addEdit(SPLICED, "r1"));
+    act(() => rendered.result.current.addEdit(EDITED, "r1"));
 
-    act(() => rendered.result.current.addEdit(SPLICED, "spliced-1"));
+    act(() => rendered.result.current.addEdit(EDITED, "edited-1"));
 
     const { result } = rendered;
-    expect(result.current.routes.map((route) => route.id)).toEqual(["r1", "r2", "spliced-1", "spliced-2"]);
-    expect(result.current.selectedEdit?.origin?.id).toBe("spliced-1");
+    expect(result.current.routes.map((route) => route.id)).toEqual(["r1", "r2", "edited-1", "edited-2"]);
+    expect(result.current.selectedEdit?.origin?.id).toBe("edited-1");
 
     act(() => result.current.selectRoute("r1"));
     expect(result.current.selectedEdit).toBeNull();
@@ -125,17 +125,17 @@ describe("選ぶ", () => {
     generated(rendered);
     const { addEdit } = rendered.result.current;
 
-    act(() => addEdit(SPLICED, "r1"));
-    act(() => addEdit(SPLICED, "r2"));
+    act(() => addEdit(EDITED, "r1"));
+    act(() => addEdit(EDITED, "r2"));
     expect(rendered.result.current.edits.map((edit) => [edit.route.id, edit.originId])).toEqual([
-      ["spliced-1", "r1"],
-      ["spliced-2", "r2"],
+      ["edited-1", "r1"],
+      ["edited-2", "r2"],
     ]);
 
     generated(rendered);
-    act(() => addEdit(SPLICED, "r2"));
-    expect(rendered.result.current.routes.map((route) => route.id)).toEqual(["r1", "r2", "spliced-1"]);
-    expect(rendered.result.current.selectedRouteId).toBe("spliced-1");
+    act(() => addEdit(EDITED, "r2"));
+    expect(rendered.result.current.routes.map((route) => route.id)).toEqual(["r1", "r2", "edited-1"]);
+    expect(rendered.result.current.selectedRouteId).toBe("edited-1");
   });
 
   it("編集で作った経路と同じ道の候補は、選んで押した区間を外し、同じ道で選んだと返す。選び直すと返さない", () => {

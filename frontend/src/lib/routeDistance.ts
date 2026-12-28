@@ -6,7 +6,7 @@
 // （`distance_km`）を始点と終点を結ぶ直線に置く。
 
 import { bearingDeg, projectOnEdge } from "@/lib/localPlane";
-import type { Coordinates, RouteCandidate, RouteSegmentDetail } from "@/types/route";
+import type { Coordinates, RouteSegmentDetail } from "@/types/route";
 
 export type RouteSegmentShape = Pick<
   RouteSegmentDetail,
@@ -83,15 +83,6 @@ export function splitSegmentAt(segment: RouteSegmentShape, fraction: number): { 
   const { index, point } = locateAlong(segment, fraction);
   return { before: [...path.slice(0, index + 1), point], after: [point, ...path.slice(index + 1)] };
 }
-
-/** Edgeの境界ごとのルートの上の距離（km。`edge_point_offsets`と同じ並び）。候補の線の点ごとの道のりを、Edgeの境界の位置で引く。 */
-export function routeEdgeKms(route: Pick<RouteCandidate, "point_distances_m" | "edge_point_offsets">): number[] {
-  return route.edge_point_offsets.map((offset) => route.point_distances_m[offset] / 1000);
-}
-
-/** 道のりの並び`kms`のうち、`km`に一番近いものの番号。 */
-export const nearestIndex = (kms: readonly number[], km: number): number =>
-  kms.reduce((best, at, i) => (Math.abs(at - km) < Math.abs(kms[best] - km) ? i : best), 0);
 
 /** 道なりの形の辺1本と、その両端のルートの上の距離。 */
 export type RouteTrackEdge = {

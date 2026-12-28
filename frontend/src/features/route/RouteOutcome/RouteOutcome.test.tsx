@@ -199,7 +199,7 @@ describe("候補の一覧", () => {
 
   it("編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前で見分け、今の並べ方の値を同じように強める", () => {
     const edit: EditedRoute = {
-      route: route("spliced-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
+      route: route("edited-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",
     };
     renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits: [edit], sort: "duration" }) });

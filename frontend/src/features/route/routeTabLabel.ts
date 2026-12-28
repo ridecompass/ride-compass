@@ -5,7 +5,7 @@ import type { RouteCandidate } from "@/types/route";
 // 生成した候補の名前（A・B…）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
 
 /** 一覧の群。並びは生成した候補 → 編集で作ったルートで、群が変わる所に区切りの線を引く。 */
-type RouteListGroup = "generated" | "spliced";
+type RouteListGroup = "generated" | "edited";
 
 /** 生成した候補の並べ方。`recommended`はbackendが返したおすすめの順、ほかは`candidateMeasure`の小さい順。 */
 export type CandidateSort = "recommended" | "duration" | "burden" | "distance";
@@ -74,12 +74,12 @@ export function routeListEntries<T extends MeasuredRoute>(
   // ルートごとの、たどった元の候補の名前。編集は元より後ろに並ぶので、前から順に引ける。
   const roots = new Map(generated.map((route, index) => [route.id, candidateName(index)]));
   const counts = new Map<string, number>();
-  const spliced = edits.map(({ route, originId }) => {
+  const edited = edits.map(({ route, originId }) => {
     const origin = roots.get(originId) ?? "";
     const count = (counts.get(origin) ?? 0) + 1;
     roots.set(route.id, origin);
     counts.set(origin, count);
-    return { route, group: "spliced" as const, name: `${origin}-${count}` };
+    return { route, group: "edited" as const, name: `${origin}-${count}` };
   });
-  return [...numbered, ...spliced];
+  return [...numbered, ...edited];
 }

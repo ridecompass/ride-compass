@@ -3980,6 +3980,45 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HardSpot": {
+        "properties": {
+          "axis_id": {
+            "type": "string",
+            "title": "Axis Id"
+          },
+          "start_km": {
+            "type": "number",
+            "title": "Start Km"
+          },
+          "end_km": {
+            "type": "number",
+            "title": "End Km"
+          },
+          "elevation_gain_m": {
+            "type": "number",
+            "title": "Elevation Gain M"
+          },
+          "steepest_percent": {
+            "type": "number",
+            "title": "Steepest Percent"
+          },
+          "stop_count": {
+            "type": "integer",
+            "title": "Stop Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "axis_id",
+          "start_km",
+          "end_km",
+          "elevation_gain_m",
+          "steepest_percent",
+          "stop_count"
+        ],
+        "title": "HardSpot"
+      },
       "ImportRunEntry": {
         "properties": {
           "label": {
@@ -4371,6 +4410,28 @@
           "material_conditions"
         ],
         "title": "MapLens"
+      },
+      "MarkedChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "draw",
+              "reverse"
+            ],
+            "title": "Kind"
+          },
+          "band": {
+            "$ref": "#/components/schemas/RideBandMark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "band"
+        ],
+        "title": "MarkedChange"
       },
       "MaterialCoverageCounted": {
         "properties": {
@@ -5124,6 +5185,27 @@
           "turn"
         ],
         "title": "RegulationPlace"
+      },
+      "RestoreChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "restore",
+            "title": "Kind"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "index"
+        ],
+        "title": "RestoreChange"
       },
       "RideBandMark": {
         "properties": {
@@ -6010,6 +6092,50 @@
         ],
         "title": "RoadMapLayerView"
       },
+      "RoadSpan": {
+        "properties": {
+          "same": {
+            "type": "boolean",
+            "title": "Same"
+          },
+          "before": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Before"
+          },
+          "after": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "After"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "same",
+          "before",
+          "after"
+        ],
+        "title": "RoadSpan"
+      },
       "RoadsAtRequest": {
         "properties": {
           "longitude": {
@@ -6159,6 +6285,13 @@
             "type": "array",
             "title": "Segments"
           },
+          "hard_spots": {
+            "items": {
+              "$ref": "#/components/schemas/HardSpot"
+            },
+            "type": "array",
+            "title": "Hard Spots"
+          },
           "estimated_duration_seconds": {
             "type": "number",
             "title": "Estimated Duration Seconds"
@@ -6240,7 +6373,7 @@
             "enum": [
               "loop",
               "destination",
-              "spliced"
+              "edited"
             ],
             "title": "Kind"
           },
@@ -6261,6 +6394,16 @@
               }
             ],
             "title": "Network Revision"
+          },
+          "edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteEditResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -6272,6 +6415,7 @@
           "point_distances_m",
           "elevation_gain_m",
           "segments",
+          "hard_spots",
           "estimated_duration_seconds",
           "wind_previous_run_from",
           "cost_seconds",
@@ -6288,9 +6432,92 @@
           "kind",
           "is_fastest",
           "order",
-          "network_revision"
+          "network_revision",
+          "edit"
         ],
         "title": "RouteCandidate"
+      },
+      "RouteEdit": {
+        "properties": {
+          "edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Edge Ids"
+          },
+          "base_edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Base Edge Ids"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MarkedChange"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreChange"
+              }
+            ],
+            "title": "Change",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "draw": "#/components/schemas/MarkedChange",
+                "restore": "#/components/schemas/RestoreChange",
+                "reverse": "#/components/schemas/MarkedChange"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "edge_ids",
+          "base_edge_ids",
+          "change"
+        ],
+        "title": "RouteEdit"
+      },
+      "RouteEditResult": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/RoadSpan"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/RoadSpan"
+            },
+            "type": "array",
+            "title": "Spans"
+          },
+          "before": {
+            "$ref": "#/components/schemas/SectionFigures"
+          },
+          "after": {
+            "$ref": "#/components/schemas/SectionFigures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changes",
+          "spans",
+          "before",
+          "after"
+        ],
+        "title": "RouteEditResult"
       },
       "RouteGenerateJobCreatedResponse": {
         "properties": {
@@ -6440,21 +6667,15 @@
             "format": "date-time",
             "title": "Start Time"
           },
-          "spliced_edge_ids": {
+          "edit": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array",
-                "maxItems": 5000,
-                "minItems": 1
+                "$ref": "#/components/schemas/RouteEdit"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Spliced Edge Ids"
+            ]
           },
           "map_marks": {
             "anyOf": [
@@ -7095,6 +7316,30 @@
           "regulations"
         ],
         "title": "SectionFacts"
+      },
+      "SectionFigures": {
+        "properties": {
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "estimated_duration_seconds": {
+            "type": "number",
+            "title": "Estimated Duration Seconds"
+          },
+          "burden_seconds": {
+            "type": "number",
+            "title": "Burden Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "distance_km",
+          "estimated_duration_seconds",
+          "burden_seconds"
+        ],
+        "title": "SectionFigures"
       },
       "StopCount": {
         "properties": {

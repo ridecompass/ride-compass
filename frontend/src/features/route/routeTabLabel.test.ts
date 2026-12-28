@@ -38,10 +38,10 @@ describe("routeListEntries", () => {
       "a:generated:A",
       "b:generated:B",
       "c:generated:C",
-      "e1:spliced:B-1",
-      "e2:spliced:B-2",
-      "e3:spliced:A-1",
-      "e4:spliced:B-3",
+      "e1:edited:B-1",
+      "e2:edited:B-2",
+      "e3:edited:A-1",
+      "e4:edited:B-3",
     ]);
   });
 

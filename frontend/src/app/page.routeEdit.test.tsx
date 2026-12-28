@@ -6,8 +6,8 @@
  * 1つずつ取り消せ、確定すると編集で作ったルートを元のルートと重ねて出すこと。スマホでは上の帯と下の板の専用の画面を出し、変更を残して
  * 戻るときだけ確かめること。生成をやり直して失敗したときは、前の候補を残して窓で知らせること。
  *
- * ここで見ないもの: 候補の求め方・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
- * 難所の見つけ方 → `features/route/weakSpots.test.ts`、グラフの重ね方 → `features/route/routeOverlay.test.ts`。
+ * ここで見ないもの: 要求の中身・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
+ * グラフの重ね方 → `features/route/routeOverlay.test.ts`。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。子の部品は本物を描く。
  */
@@ -36,7 +36,7 @@ import {
   useMobileLayout,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { makeGenerationConditions, penaltyFields, routeThrough, type Places } from "@/testing/routeFixtures";
+import { makeGenerationConditions, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RouteCandidate, RouteGenerateRequest } from "@/types/route";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
@@ -79,20 +79,32 @@ const PLACES: Places = {
 /** 地点の並びを通る線（地点の間の中点を含む）。 */
 const path = (names: string) => routeThrough(PLACES, [...names]).geometry.coordinates;
 
-/** 地点を順に通るルート。P→Q は揺れの負荷が重い難所。 */
+/** 地点を順に通るルート。 */
 function through(names: string, id = "api", overrides: Partial<RouteCandidate> = {}): RouteCandidate {
   const shape = routeThrough(PLACES, [...names]);
   const distance_km = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
   return route(id, {
     ...shape,
-    segments: shape.segments.map((segment, i) =>
-      shape.edge_ids[i] === "P-Q" ? { ...segment, ...penaltyFields({ vibration: 600 }, segment.distance_km) } : segment,
-    ),
     geometry: { type: "LineString", coordinates: shape.geometry.coordinates.map((at) => [...at, 5]) },
     distance_km,
     estimated_duration_seconds: distance_km * 240,
     ...overrides,
   });
+}
+/** 編集の答えの1本。`before`と`after`は変えた所の両端の地点、`hard`は難所の両端の地点（どれもルートの中の並びの番号）。 */
+function edited(names: string, before: [number, number], after: [number, number], hard?: [number, number]) {
+  const made = through(names);
+  const kmOf = (candidate: RouteCandidate, ends: [number, number]) =>
+    ends.map((i) => candidate.point_distances_m[candidate.edge_point_offsets[i]] / 1000) as [number, number];
+  const spans = before[0] < before[1] ? [{ same: false, before: kmOf(BASE, before), after: kmOf(made, after) }] : [];
+  const figures = { distance_km: 1, estimated_duration_seconds: 240, burden_seconds: 0 };
+  const [start_km, end_km] = hard ? kmOf(made, hard) : [0, 0];
+  const spot = { axis_id: "vibration", start_km, end_km, elevation_gain_m: 0, steepest_percent: 0, stop_count: 0 };
+  return {
+    ...made,
+    hard_spots: hard ? [spot] : [],
+    edit: { changes: spans, spans, before: figures, after: figures },
+  };
 }
 const BASE = through("ABCDEFA", "base");
 const OTHER = through("AFEDCBA", "other");
@@ -103,20 +115,20 @@ beforeEach(() => {
   jobs = serveHome();
 });
 
-/** 候補を2本作ってから、編集の要求に、描いた所を通る2本と、つないだ道を評価した1本を返すようにする。 */
+/** 候補を2本作ってから、編集の要求に、描いた所を通る2本か、取り消した1本を返すようにする。 */
 async function generateAndServeEdits(user: User) {
   jobs.respond([BASE, OTHER], LOOP_CONDITIONS);
   await generate(user);
   await waitFor(() => expect(candidateCards()).toHaveLength(2));
   const answers = new Map<string, RouteCandidate[]>();
   onBackend("POST", "/api/routes/generate", ({ body }) => {
-    const { spliced_edge_ids: edges } = body as RouteGenerateRequest;
+    const { edit } = body as RouteGenerateRequest;
     const id = `edit-${answers.size}`;
     answers.set(
       id,
-      edges
-        ? [through(edges[0][0] + edges.map((edge) => edge[2]).join(""), "api", { cost_seconds: edges.length })]
-        : [through("ABPQCD"), through("ABRSCD", "api", { cost_seconds: 1 })],
+      edit!.change.kind === "draw"
+        ? [edited("ABPQCDEFA", [1, 2], [1, 4], [2, 3]), edited("ABRSCDEFA", [1, 2], [1, 4])]
+        : [edited("ABCDEFA", [0, 0], [0, 0])],
     );
     return Response.json({ job_id: id });
   });
