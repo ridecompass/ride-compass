@@ -1,11 +1,11 @@
 /**
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
- * 見るもの: 編集で作ったルートの「元のルートとの違い」の元と名前（生成した候補・元が一覧に無い編集には出さない）、道のりのグラフ（既定で畳むこと）、経由地の着く見込みの時刻、
+ * 見るもの: 編集で作ったルートの、元のルートとの差と名前（生成した候補・元が一覧に無い編集には出さない）、道のりのグラフ（既定で畳むこと）、経由地の着く見込みの時刻、
  * データが欠けた道のりの注意、走りたい所を通った長さ。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。道のりのグラフの横軸・押した区間・
- * 動かして選ぶこと → `app/page.sectionOnMap.test.tsx`・`app/page.popups.test.tsx`。編集中は編集面だけを出すこと → `app/page.splice.test.tsx`。選んだ区間の中身
+ * 動かして選ぶこと → `app/page.sectionOnMap.test.tsx`・`app/page.popups.test.tsx`。編集中は編集面だけを出すこと → `app/page.routeEdit.test.tsx`。選んだ区間の中身
  * （地図の区間の小窓）→ `app/page.segmentPopup.test.tsx`、区間の値の計算 → `features/route/RouteProfile/profileLayers.test.ts`。子の部品（道のりのグラフ・
  * 内訳・元との違い・編集面）は本物を描き、ここでは受け渡し（親の値が子のどこに出るか・子の操作で親の
  * 何が変わるか）だけを見る。子が値をどう描くか（書式・並び・空のときの案内）は各部品のテストが見る。道のりのグラフの塗り
@@ -41,7 +41,7 @@ async function openProfile() {
 }
 
 describe("選んだ候補の中身", () => {
-  it("編集で作ったルートには、元とその一覧での名前で「元のルートとの違い」を出し、「元のルートを表示」で元のタブを選ぶ", async () => {
+  it("編集で作ったルートには、元の一覧での名前と差を出し、元を表示するボタンで元のタブを選ぶ", async () => {
     const edited = route("spliced-1", { distance_km: 12 });
     const { results } = renderOutcome({
       results: resultsOf({
@@ -50,16 +50,16 @@ describe("選んだ候補の中身", () => {
         selectedRouteId: edited.id,
       }),
     });
-    const difference = screen.getByRole("region", { name: translate("route.editDiff.title") });
-    // 元のルートの一覧での名前と距離。
-    expect(difference).toHaveTextContent(translate("route.tabLabel.generated", { number: "2" }));
-    expect(difference).toHaveTextContent("20.0km");
-    expect(difference).toHaveTextContent(`${translate("route.figures.distance")}−8.0km`);
-    await userEvent.click(within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin") }));
+    const name = translate("route.tabLabel.generated", { number: "2" });
+    const difference = screen.getByRole("region", { name: translate("route.editDiff.title", { name }) });
+    expect(difference).toHaveTextContent("−8.0km");
+    await userEvent.click(
+      within(difference).getByRole("button", { name: translate("route.editDiff.showOrigin", { name }) }),
+    );
     expect(results.showRoute).toHaveBeenCalledWith(SLOW);
   });
 
-  it("生成した候補・元が一覧に無い編集には「元のルートとの違い」を出さない", () => {
+  it("生成した候補・元が一覧に無い編集には元との差を出さない", () => {
     const orphan = route("spliced-1");
     renderOutcome({
       results: resultsOf({
@@ -68,7 +68,9 @@ describe("選んだ候補の中身", () => {
         selectedRouteId: orphan.id,
       }),
     });
-    expect(screen.queryByRole("region", { name: translate("route.editDiff.title") })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: new RegExp(translate("route.editDiff.title", { name: "" })) }),
+    ).not.toBeInTheDocument();
   });
 
   it("道のりのグラフは既定で畳み、押すと開き、開いたら候補を選び直しても開いたまま", async () => {

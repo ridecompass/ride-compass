@@ -176,7 +176,7 @@ describe("走行モード", () => {
     const profile = screen.getByRole("region", { name: translate("ride.bottom.profile") });
     expect(profile.querySelector('[data-progress="position"]')).not.toBeNull();
     const drawn = mapOnScreen().sourceFeatures("route-segments");
-    expect(drawn.map((feature) => feature.properties?.travelled ?? false)).toEqual([true, false]);
+    expect(drawn.map((feature) => feature.properties?.faded ?? false)).toEqual([true, false]);
     // 走り終えた経由地には時刻を添えず、この先の経由地（残り0.25kmは計画で1分）は位置を受けた時刻から数える。
     const waypoints = within(profile)
       .getAllByRole("img", { name: new RegExp(`^${pinMarkName("waypoint")}`) })
@@ -210,7 +210,7 @@ describe("走行モード", () => {
     const shadedEnd = () => {
       const [travelled] = mapOnScreen()
         .sourceFeatures("route-segments")
-        .filter((feature) => feature.properties?.travelled === true);
+        .filter((feature) => feature.properties?.faded === true);
       const line = travelled.geometry as GeoJSON.LineString;
       return line.coordinates.at(-1);
     };

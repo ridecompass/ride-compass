@@ -16,14 +16,12 @@ import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup"
 import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { applyScene } from "@/features/map/scene/applyToMap";
-import type { SplicedSegmentInput, SpliceStretchInput } from "@/features/map/scene/sceneInputs";
-import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
 import MapNavigationControl from "@/features/map/MapNavigationControl/MapNavigationControl";
 import MapLoadStatus from "@/features/map/MapView/MapLoadStatus";
-import { type CameraRequest, fitPaths, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
+import { type CameraRequest, fitPath, revealPath, revealPoint } from "@/features/map/MapView/mapCamera";
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
@@ -39,10 +37,11 @@ import { popupMapMarksOf, usePopupMapMarks } from "@/features/map/MapView/usePop
 import { useRoadInspection } from "@/features/map/MapView/RoadInspectorPopup";
 import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { regulationRows } from "@/lib/regulationRows";
-import { splicedTagAt, useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
-import { useSpliceEndsOnPin } from "@/features/map/MapView/useSpliceEndsOnPin";
+import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
+import { useRouteEditTags } from "@/features/map/MapView/useRouteEditTags";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
+import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
 import { routeSide } from "@/lib/mapDisplay/sidePoints";
 import { segmentPath } from "@/lib/routeDistance";
 import type { PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
@@ -53,16 +52,8 @@ interface MapViewProps {
   selectedRouteId: string | null;
   /** 選んでいる候補の名前（カードと同じ語）。ルートの線の中ほどに札で出す。走っている間は出さない。 */
   selectedRouteName: string | null;
-  // 比較相手が別の道を通る区間。空なら帯を出さない。
-  spliceStretches: readonly SpliceStretchInput[];
-  /** 編集中に「いま作っているルート」として描く座標列（編集していなければnull）。 */
-  splicedRoute: readonly GeoJSON.Position[] | null;
-  /** 編集中に今のルートの代わりに描く区間（編集していなければnull）。 */
-  splicedSegments: readonly SplicedSegmentInput[] | null;
-  /** 乗り換えられる区間の帯をタップしたときに呼ばれる（`SpliceStretchInput.index`）。
-   * 選ぶ操作の中心を地図へ置くためのもの——パネルの行だけで選ばせると、どの行がどの帯かを
-   * 目で対応づける必要がある。 */
-  onSpliceStretchSelect: (index: number) => void;
+  /** ルート編集の間に、選んでいるルートの線に替えて描くもの（編集していなければnull）。 */
+  edit: RouteEditLook | null;
   location: Coordinates;
   /** 出発地点の色。位置が取れず既定の地点（"default"）のときだけ灰色にする。 */
   locationSource: LocationSource;
@@ -126,6 +117,7 @@ interface MapViewProps {
  * ルートの線を入れ直す（電池を食う）ので、この刻みをまたいだときだけ動かす。刻みは寄せた倍率で現在地の印に隠れる程度の長さ。 */
 const TRAVELLED_SHADE_STEP_M = 25;
 const NO_MARKS: readonly PopupMapMark[] = [];
+const NO_TAGS: RouteEditLook["tags"] = [];
 
 /** 走った距離（km）を、薄める境目の刻みへ切り下げる（まだ走っていない所を薄めない）。 */
 function shadedTravelledKm(km: number): number {
@@ -136,10 +128,7 @@ export default function MapView({
   routes,
   selectedRouteId,
   selectedRouteName,
-  spliceStretches,
-  splicedRoute,
-  splicedSegments,
-  onSpliceStretchSelect,
+  edit,
   location,
   locationSource,
   look,
@@ -206,13 +195,10 @@ export default function MapView({
   const [basemapRoadWidth, setBasemapRoadWidth] = useState<BasemapRoadWidth | null>(null);
   // 太さの式は関数なので、状態の更新の関数として呼ばれないよう包んでしまう。
   const keepBasemapRoadWidth = useCallback((width: BasemapRoadWidth) => setBasemapRoadWidth(() => width), []);
-  const spliceEndsOnPin = useSpliceEndsOnPin(
-    mapRef,
-    spliceStretches,
-    routeMarksShown ? { location, waypoints, destination } : null,
-  );
+  // 走りたい所の帯は、ルート設定を出している間と、描いて直すルート編集の間に出す。
+  const bandsShown = routeMarksShown || edit !== null;
   // 帯を出さない間は、選んだ帯の札も閉じる。
-  const bandEditor = useBandEditing(mapRef, routeMarksShown ? bandEditing : { ...bandEditing, bands: [] });
+  const bandEditor = useBandEditing(mapRef, bandsShown ? bandEditing : { ...bandEditing, bands: [] });
   // 小窓が見せている区間・道の規制（道は取った事実の規制）。
   const roadInspection = useRoadInspection(popup?.kind === "road" ? popup.properties : null);
   const shownRegulations =
@@ -236,15 +222,12 @@ export default function MapView({
     catalog: mapCatalog,
     routes,
     selectedRouteId,
-    spliceStretches,
-    splicedRoute,
-    splicedSegments,
-    spliceEndsOnPin,
+    edit,
     inspectedShape,
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
     selectedSection,
     routePath: side?.path ?? null,
-    bands: routeMarksShown ? bandEditing.bands : [],
+    bands: bandsShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,
     regulationCited,
   });
@@ -264,13 +247,12 @@ export default function MapView({
       onRouteSegmentSelect(selection);
     },
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
-    onSpliceStretchSelect,
+    onEditOptionSelect: edit?.onOptionSelect,
     onRouteSelect,
     onBandSelect: bandEditor.onBandSelect,
     ride,
     selectedRoute,
     selectedSectionPath,
-    spliceStretches,
   };
   const latest = useRef(latestProps);
   useEffect(() => {
@@ -324,12 +306,8 @@ export default function MapView({
   const rideControls = useRideFollow(mapRef, ride, here);
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
   const popupMarkContents = usePopupMapMarks(mapRef, popupMarks ?? NO_MARKS);
-  const spliceTagAt = useMemo(() => splicedTagAt(splicedRoute, spliceStretches), [splicedRoute, spliceStretches]);
-  const routeNameTag = useRouteNameTag(
-    mapRef,
-    ride === null ? (spliceTagAt ?? side?.middle ?? null) : null,
-    selectedRouteName,
-  );
+  const routeNameTag = useRouteNameTag(mapRef, ride === null ? (side?.middle ?? null) : null, selectedRouteName);
+  const editTagContents = useRouteEditTags(mapRef, edit?.tags ?? NO_TAGS);
   useStreetViewAim(mapRef, streetViewAim, onStreetViewAimChange);
   const focus = useSectionFocus(mapRef, {
     sectionPath: selectedSectionPath,
@@ -368,30 +346,19 @@ export default function MapView({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || cameraRequest === null) return;
-    const { ride: rideNow, selectedSectionPath: sectionPath, spliceStretches: stretches } = latest.current;
+    const { ride: rideNow, selectedSectionPath: sectionPath } = latest.current;
     switch (cameraRequest.kind) {
       case "point":
         revealPoint(map, cameraRequest.point, cameraRequest.evenIfVisible);
         return;
       case "route":
         if (rideNow?.following) return;
-        if (cameraRequest.fill) fitPaths(map, [cameraRequest.path]);
+        if (cameraRequest.fill) fitPath(map, cameraRequest.path);
         else revealPath(map, cameraRequest.path);
         return;
       case "section":
         if (sectionPath !== null) focus(sectionPath);
         return;
-      case "splice": {
-        if (stretches.length === 0) return;
-        // 選んでいる組があればその組へ、無ければ全部の入れ替え先へ寄せる。
-        const focused = stretches.filter((stretch) => stretch.focused);
-        fitPaths(
-          map,
-          (focused.length > 0 ? focused : stretches).flatMap((stretch) => [stretch.coordinates, stretch.replaced]),
-          mapDisplay.route.spliceFitMaxZoom,
-        );
-        return;
-      }
       case "zoom":
         map.easeTo({ zoom: cameraRequest.zoom });
     }
@@ -433,6 +400,7 @@ export default function MapView({
       {turnMarkContent}
       {popupMarkContents}
       {routeNameTag}
+      {editTagContents}
       {bandEditor.controls}
     </div>
   );

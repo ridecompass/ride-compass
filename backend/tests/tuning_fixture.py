@@ -76,7 +76,6 @@ TUNING = {
     'search.turnaround_radius_ratio': 0.4,
     'search.distance_tolerance_ratio': 0.15,
     'gradient.perpendicular_band_deg': 15.0,
-    'splice.min_stretch_km': 0.2,
     'wind.rider_height_m': 1.0,
     'wind.roughness_cap_m': 0.5,
     'search.max_snap_correction_km': 1.0,

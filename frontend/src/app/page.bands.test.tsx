@@ -1,7 +1,7 @@
 /**
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
- * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンを入れてなぞった線を、
+ * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンが入っていてすぐなぞれ、なぞった線を、
  * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描く間にペンを切って線を押すと札が出て、何も無い所を押すと札と描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
  * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと札が出て、
  * 向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
@@ -97,13 +97,13 @@ describe("走りたい所を描く", () => {
     const { user } = renderHome();
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
 
-    // 描く間は地図の上の部品を隠し、ペンを入れている間だけなぞれる。1本描くとペンが切れる。
+    // 描く間は地図の上の部品を隠し、描き始めからペンが入っていてすぐなぞれる。1本描くとペンが切れる。
     expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
     const pen = screen.getByRole("button", { name: translate("map.band.pen") });
-    expect(drawing.finish).toBeNull();
-    await user.click(pen);
+    expect(pen).toHaveAttribute("aria-pressed", "true");
     drawLine(PATH);
     expect(pen).toHaveAttribute("aria-pressed", "false");
+    expect(drawing.finish).toBeNull();
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
 
@@ -138,10 +138,9 @@ describe("走りたい所を描く", () => {
     expect(spotActions()).not.toBeNull();
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
     const pen = screen.getByRole("button", { name: translate("map.band.pen") });
-    for (let i = 0; i < 2; i++) {
-      await user.click(pen);
-      drawLine(PATH);
-    }
+    drawLine(PATH);
+    await user.click(pen);
+    drawLine(PATH);
     expect(screen.getByText(translate("map.band.drawnCount", { count: "2" }))).toBeInTheDocument();
 
     clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 2 } }]);
@@ -176,11 +175,10 @@ describe("走りたい所を描く", () => {
     await touchConditions(user);
     await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
     expect(rideProfile()).toBeNull();
-    await user.click(screen.getByRole("button", { name: translate("map.band.pen") }));
+    expect(drawing.finish).not.toBeNull();
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
     expect(rideProfile()).not.toBeNull();
-    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
-    expect(screen.getByRole("button", { name: translate("map.band.pen") })).toHaveAttribute("aria-pressed", "false");
+    expect(drawing.finish).toBeNull();
   });
 
   it("ペンの太さを1段太くして描くと、同じ倍率でも太さの比だけ広い帯を送る", async () => {
@@ -188,7 +186,6 @@ describe("走りたい所を描く", () => {
     act(() => mapOnScreen().moveTo(NEAR, 15));
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
     const pen = screen.getByRole("button", { name: translate("map.band.pen") });
-    await user.click(pen);
     drawLine(PATH);
     await user.click(
       screen.getByRole("button", {

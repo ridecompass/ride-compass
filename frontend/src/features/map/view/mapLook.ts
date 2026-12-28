@@ -27,3 +27,14 @@ export interface MapLook extends SceneLook {
   readonly onViewportChange: (viewport: MapViewport) => void;
   readonly onLayerDataStatusChange: (status: LayerDataStatusByLayer) => void;
 }
+
+/** ルートの線だけを見せる見え方。重ねる情報と周りの道の色分けを消し、ルートの線の色分けは残す。 */
+export function routeOnlyLook(look: MapLook): MapLook {
+  const hidden = Object.keys(look.layerVisibility).map((id) => [id, false]);
+  return {
+    ...look,
+    layerVisibility: Object.fromEntries(hidden) as MapLook["layerVisibility"],
+    dynamicWeather: {},
+    surroundingsShown: false,
+  };
+}

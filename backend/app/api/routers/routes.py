@@ -74,14 +74,14 @@ class RouteGenerateRequest(CostPreferenceRequest):
     destination: Coordinates | None = None
     # 出発時刻。風の時間変化評価（レグごとの通過予測時刻）の起点になる。naive値はJSTとして扱い、JSTの時刻にして持つ。
     start_time: datetime
-    # 区間の乗り換え: クライアントが候補の`edge_ids`から区間を差し替えて組み立てた経路。
+    # つないだ経路の評価: クライアントが候補の`edge_ids`から区間を差し替えて組み立てた経路。
     # 指定時は探索を行わず、この経路だけを既存候補と同じ経路で評価して1件返す
     # （経路は`destination`、無ければ出発地で終わる。`waypoints`は経路が通る所を求めるためだけに使い、`max_routes`は使わない）。
     # 生成と同じコスト曲線（`prepare`が支配的）のため、別エンドポイントにせず同じ
     # ジョブ機構へ載せる。
     spliced_edge_ids: list[str] | None = Field(default=None, min_length=1, max_length=MAX_SPLICED_EDGES)
     # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、帯の近くを描いた向きに沿って走る道を安く見積もるだけ
-    # （`domain/map_marks.py`）。区間の乗り換えでも、評価し直す費用に効く。
+    # （`domain/map_marks.py`）。つないだ経路でも、評価し直す費用に効く。
     map_marks: list[RideBandMark] | None = Field(default=None, max_length=MAX_MAP_MARKS)
 
     # 画面の操作で届く上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。

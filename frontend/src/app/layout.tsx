@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import "./globals.css";
 import UsageTooltip from "@/components/UsageGuide/UsageTooltip";
 import { CONSENT_MARK_SCRIPT } from "@/lib/consentMark";
-import { paletteCssText } from "@/lib/paletteCssVariables";
 import { translate } from "@/i18n/config";
 
 const geistSans = Geist({
@@ -28,7 +27,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ja" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: CONSENT_MARK_SCRIPT }} />
-        <style>{paletteCssText()}</style>
       </head>
       <body>
         <NextIntlClientProvider>

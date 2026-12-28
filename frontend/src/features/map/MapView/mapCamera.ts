@@ -34,14 +34,14 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   });
 }
 
-/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある（寄る上限は`maxZoom`。渡さなければ地図の上限）。 */
-export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])[], maxZoom?: number) {
-  const bounds = computePathBounds(paths);
+/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある。 */
+export function fitPath(map: MapLibreMap, path: readonly Position[]) {
+  const bounds = computePathBounds([path]);
   if (bounds === null) return;
   runWhenStyleReady(map, () => {
     const padding = cameraPadding(map.getCanvas());
     debugLog("map:viewport", "線を見せる余白", { padding });
-    map.fitBounds(bounds, { padding, ...(maxZoom === undefined ? {} : { maxZoom }) });
+    map.fitBounds(bounds, { padding });
   });
 }
 
@@ -77,14 +77,12 @@ export function pathInView(map: MapLibreMap, path: readonly Position[]): boolean
  * - `route`: ルートの線を収める。`fill`なら今より寄る場合も含めて見えている所いっぱいに、でなければ全部は入っていないときだけ今より
  *   寄らずに収める。走行中に追っている間は収めない（追う側が地図を動かす）。
  * - `section`: 選んでいる区間を見せる（走行中は追うのを休み、小窓を閉じると追い直す）。
- * - `splice`: 入れ替え先の帯（選んでいる組があればその組）と、入れ替えると外れる区間が全部入る所へ寄せる。
  * - `zoom`: 中心を動かさずにその拡大率へ寄せる。
  */
 export type CameraRequest =
   | { kind: "point"; point: Coordinates; evenIfVisible?: boolean }
   | { kind: "route"; path: readonly Position[]; fill: boolean }
   | { kind: "section" }
-  | { kind: "splice" }
   | { kind: "zoom"; zoom: number };
 
 /**

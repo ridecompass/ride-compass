@@ -4,7 +4,7 @@ import { sceneHitTargetsOfLayer, type MapScene } from "@/features/map/scene/mapS
 import {
   ROUTE_HIT_TARGET_CANDIDATE,
   ROUTE_HIT_TARGET_SEGMENT,
-  ROUTE_HIT_TARGET_SPLICE_BAND,
+  ROUTE_HIT_TARGET_EDIT_OPTION,
 } from "@/features/map/scene/groups/routes";
 import { POINT_HIT_TARGET, pointLayerOfSceneLayer } from "@/features/map/scene/groups/points";
 import { BAND_HIT_TARGET } from "@/features/map/scene/groups/bands";
@@ -12,10 +12,10 @@ import { BAND_HIT_TARGET } from "@/features/map/scene/groups/bands";
 /**
  * 地図を押したときの意味（帯のほかは、点を押すとその小窓を開き、長押しすると押した所に近い道を開く）。開く: 何も無い所・
  * ピンを押すとその地点の小窓を、選んでいるルートの区間を押すと区間の小窓を開き、候補の線を押すとそのルートを、帯を押すとその帯を
- * 選ぶ。乗り換え: 乗り換える区間を選ぶ。受けない: ルートの線を押しても何もしない。帯: 走りたい所を描く間で、帯を押すとその帯を
+ * 選ぶ。編集: ルート編集の候補を選ぶ。受けない: ルートの線を押しても何もしない。帯: 走りたい所を描く間で、帯を押すとその帯を
  * 選び、ほかの所を押すと選びを外して小窓を閉じる（点・長押しは受けない）。決まりは `docs/modules/frontend/map-popups.md`「地図を押したときと地図の小窓」。
  */
-export type MapTapMode = "open" | "splice" | "none" | "band";
+export type MapTapMode = "open" | "edit" | "none" | "band";
 
 /** 板の状態によらず押して開く物（描く間を除く）。 */
 const ALWAYS_OPENABLE = [POINT_HIT_TARGET];
@@ -23,14 +23,13 @@ const ALWAYS_OPENABLE = [POINT_HIT_TARGET];
 /** 押して受ける物。 */
 const OPENABLE_TARGETS: Record<MapTapMode, ReadonlySet<string>> = {
   open: new Set([BAND_HIT_TARGET, ROUTE_HIT_TARGET_SEGMENT, ROUTE_HIT_TARGET_CANDIDATE, ...ALWAYS_OPENABLE]),
-  splice: new Set([ROUTE_HIT_TARGET_SPLICE_BAND, ...ALWAYS_OPENABLE]),
+  edit: new Set([ROUTE_HIT_TARGET_EDIT_OPTION, ...ALWAYS_OPENABLE]),
   none: new Set(ALWAYS_OPENABLE),
   band: new Set([BAND_HIT_TARGET]),
 };
 
 /**
- * 意味ごとに押して開ける対象で、押した所に重なった地物のうち一番上に描かれたもの（乗り換えの帯は区間の上に描くので、
- * 重なった所は帯を選ぶ）。開けない対象は、上に重なっていても飛ばす。
+ * 意味ごとに押して開ける対象で、押した所に重なった地物のうち一番上に描かれたもの。開けない対象は、上に重なっていても飛ばす。
  */
 export function openableFeatureAmong(scene: MapScene, tapMode: MapTapMode, features: readonly MapGeoJSONFeature[]) {
   const openable = OPENABLE_TARGETS[tapMode];

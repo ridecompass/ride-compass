@@ -10,7 +10,7 @@
   ときに候補が空になることまでを見る
 - 材料の値の求め方 → `test_material_values.py`
 - 候補の区間の表示（到達予想・曲がる所・道のり・標高・区分）と費用の内訳 → `test_route_generation_segments.py`
-- 乗り換えでつないだ経路を評価する入口 → `test_route_splice_behavior.py`
+- つないだ経路を評価する入口 → `test_route_splice_behavior.py`
 
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
@@ -187,7 +187,7 @@ async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_ha
 
 
 async def test_the_same_request_returns_the_same_routes(engine_over):
-    """同点の候補も毎回同じ順で返す。変わると、区間の乗り換えで送り返すidが指す先が変わる。"""
+    """同点の候補も毎回同じ順で返す。変わると、ルート編集で送り返すidが指す先が変わる。"""
     first = (await (await engine_over(grid_network())).generate(
         at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=5, start_time=DEPARTURE)).candidates
     second = (await (await engine_over(grid_network())).generate(

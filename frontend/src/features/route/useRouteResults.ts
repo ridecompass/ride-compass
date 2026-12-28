@@ -7,15 +7,15 @@ import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features
 
 const NO_SELECTION = { routeId: null, reused: false };
 
-/** 合成で作ったルートのidの頭。作った順の番号を足して、同じ生成の中で重ならないようにする。 */
+/** 編集で作ったルートのidの頭。作った順の番号を足して、同じ生成の中で重ならないようにする。 */
 const EDIT_ID_PREFIX = "spliced";
 
-/** 区間の乗り換えで作ったルート。元にしたルートとは別の1本で、元を上書きしない。 */
+/** ルート編集で作ったルート。元にしたルートとは別の1本で、元を上書きしない。 */
 export interface EditedRoute {
   route: RouteCandidate;
   /** 元にしたルートのid（生成した候補か、先に作った編集）。 */
   originId: string;
-  /** 作った順の番号（1から）。画面の名前「組み合わせN」に使う。 */
+  /** 作った順の番号（1から）。画面の名前「編集N」に使う。 */
   number: number;
 }
 
@@ -31,7 +31,7 @@ export interface RouteResultsEvents {
 
 /**
  * 「ルートの候補」の状態: 生成した候補・編集で作ったルート・選んだルート・地図で押した区間。
- * 生成と区間の乗り換えが結果を入れ、「ルートの候補」の部品と地図が読む。
+ * 生成とルート編集が結果を入れ、「ルートの候補」の部品と地図が読む。
  */
 export function useRouteResults(told: RouteResultsEvents) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
@@ -39,7 +39,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   const [edits, setEdits] = useState<EditedRoute[]>([]);
   // 次に作るルートの番号。足すときに選ぶidを同じ操作の中で決めるため、一覧の長さでなくここから振る（一覧と一緒に1へ戻す）。
   const nextEditNumber = useRef(1);
-  // 選んだルートと、乗り換えで作った経路が既にあるこのルートと同じ道だったために選んだのか。どの操作で選び直しても外れる。
+  // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのか。どの操作で選び直しても外れる。
   const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean }>(NO_SELECTION);
   const selectedRouteId = selection.routeId;
   // 選んでいる区間（地図で押しても、道のりのグラフで選んでも）。中身は地図の区間の小窓が出す。候補を切り替える・
@@ -58,10 +58,10 @@ export function useRouteResults(told: RouteResultsEvents) {
     setSelectedRouteSegment(next);
     latestTold.current.onSegmentChange();
   }, []);
-  // 選んだルートの全体へ地図を収めるのは、生成した・カードを押した・乗り換えで作った・元のルートへ戻ったとき（地図の線を押して
+  // 選んだルートの全体へ地図を収めるのは、生成した・カードを押した・編集で作った・元のルートへ戻ったとき（地図の線を押して
   // 選んだときは、利用者がもうその範囲を見ているので収めない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所
-  // いっぱいに出す（`fill`。結果を見に行く操作なので、小さく出したままにしない）。乗り換えで作った・元のルートへ戻ったときは
-  // 寄らない（入れ替え先へ寄せた倍率を崩さない）。
+  // いっぱいに出す（`fill`。結果を見に行く操作なので、小さく出したままにしない）。編集で作った・元のルートへ戻ったときは
+  // 寄らない（編集中に見ていた倍率を崩さない）。
   const showOnMap = useCallback(
     (route: RouteCandidate, fill: boolean) => latestTold.current.onShowRoute(route.geometry.coordinates, fill),
     [],
@@ -114,7 +114,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     [select, showOnMap],
   );
 
-  /** 区間の乗り換えで作ったルートを足して選ぶ。idは画面が振る（backendは同じ値を毎回返す）。 */
+  /** ルート編集で作ったルートを足して選ぶ。idは画面が振る（backendは同じ値を毎回返す）。 */
   const addEdit = useCallback(
     (route: RouteCandidate, originId: string) => {
       const number = nextEditNumber.current++;
@@ -135,7 +135,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   /** ルートを選び、その全体へ地図を収める。 */
   const showRoute = useCallback((route: RouteCandidate) => selectAndFocus(route, false), [selectAndFocus]);
 
-  /** 乗り換えで作った経路が既にある候補と同じ道だったので、足さずにその候補を選んで収める。 */
+  /** 編集で作った経路が既にある候補と同じ道だったので、足さずにその候補を選んで収める。 */
   const selectReused = useCallback((route: RouteCandidate) => selectAndFocus(route, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
@@ -154,7 +154,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   }, [edits, routes, selectedRouteId]);
 
   return {
-    /** 生成した候補と編集で作ったルートの全部（どちらも選べ、乗り換えの相手にもなる）。 */
+    /** 生成した候補と編集で作ったルートの全部（どちらも選べる）。 */
     routes,
     /** 候補が1本でもあるか。 */
     hasRoutes: routes.length > 0,
@@ -167,12 +167,10 @@ export function useRouteResults(told: RouteResultsEvents) {
     setSort,
     /** 距離で並べるときの基準（周回で頼んだ距離。null なら短い順）。 */
     distanceGoalKm,
-    /** おすすめの順が1kmあたりの費用で比べたものか（偽なら費用の合計）。 */
-    ordersPerKm: generated[0]?.order.per_km ?? false,
-    /** そのルートを指す名前。カード・地図の札・「元のルートとの違い」が同じ名前を出す。 */
+    /** そのルートを指す名前。カード・地図の札・編集で作ったルートの元との差が同じ名前を出す。 */
     nameOf,
     selectedRouteId,
-    /** 選んだ候補が、乗り換えで作った経路と同じ道だったために選んだものならそのid。 */
+    /** 選んだ候補が、編集で作った経路と同じ道だったために選んだものならそのid。 */
     reusedRouteId: selection.reused ? selectedRouteId : null,
     selectedCandidate,
     /** 一覧で選んだ形に出す候補: 選んだ候補、まだ選んでいなければ先頭。候補が無ければ null。 */

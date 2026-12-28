@@ -43,48 +43,34 @@ describe("点（事故・停止要因POI・補給休憩POI）", () => {
     }
   });
 
-  // 東西に1kmずつ離れた2本の線。緯度0.001度（約110m）より近い点だけを通す。
+  // 東西に延びる線。緯度0.001度（約110m）より近い点だけを通す。
   const ROUTE: [number, number][] = [
     [139.7, 35.7],
     [139.71, 35.7],
   ];
-  const EDITED: [number, number][] = [
-    [139.7, 35.71],
-    [139.71, 35.71],
-  ];
   const CONVENIENCE = { kind: "convenience" };
   it.each([
     {
-      case: "周りを出す間は、どちらの線からも遠い点も描く",
+      case: "周りを出す間は、線から遠い点も描く",
       surroundingsShown: true,
-      splicedRoute: null,
-      near: [true, true, true],
+      near: [true, true],
     },
     {
       case: "ルート沿いだけの間は、ルートの線の近くだけ",
       surroundingsShown: false,
-      splicedRoute: null,
-      near: [true, false, false],
+      near: [true, false],
     },
-    {
-      case: "編集中は、編集している線の近くだけ",
-      surroundingsShown: false,
-      splicedRoute: EDITED,
-      near: [false, true, false],
-    },
-  ])("$case", ({ surroundingsShown, splicedRoute, near }) => {
+  ])("$case", ({ surroundingsShown, near }) => {
     const { map, handle } = createRecordingMap();
 
     rebuild(map, {
       ...shown({ supply_poi: true }, { surroundingsShown }),
       routePath: ROUTE,
-      splicedRoute,
     });
 
     const filter = handle.layer(pointLayerId("supply_poi"))?.filter;
     const at: [number, number][] = [
       [139.705, 35.7001],
-      [139.705, 35.7101],
       [139.705, 35.705],
     ];
     expect(at.map((lngLat) => matchesFilterAtPoint(filter, CONVENIENCE, lngLat))).toEqual(near);

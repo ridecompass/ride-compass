@@ -9,6 +9,7 @@ import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { textVariants } from "@/components/ui/Text/Text";
 import { type PenWidth, useBandDrawing, usePenWidth } from "@/features/map/MapView/useBandDrawing";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { RideBand } from "@/types/route";
 
@@ -21,7 +22,7 @@ const FLOAT_CARD = "pointer-events-auto rounded-full border border-muted bg-surf
  * 走りたい所を描いている間の、地図の上の案内（上の中央）とボタン（下の中央。ペン・太さ・元に戻す・すべて削除・完了）。ペンを入れている
  * 間だけなぞって描け、切っている間は地図を動かし、描いた線を押して選べる。案内は描いた本数（`count`）と今できることを言う。描ける数
  * （`limit`）まで描いた間はペンを押せず、案内でそれを言う。すべて削除は、確かめの窓で削除を押したときだけ`onClear`を呼ぶ（描き直す
- * しかない）。太さのボタンは、押すたびにペンの太さの段を次へ回し、絵の線の太さで今の段（`penWidth`）を見せる。
+ * しかない）。`onUndo`・`onClear`が無い間は、その2つのボタンを出さない。太さのボタンは、押すたびにペンの太さの段を次へ回し、絵の線の太さで今の段（`penWidth`）を見せる。
  */
 function BandDrawingControls({
   pen,
@@ -40,17 +41,18 @@ function BandDrawingControls({
   onPenWidthNext: () => void;
   limit: number;
   count: number;
-  onUndo: () => void;
-  onClear: () => void;
+  onUndo: (() => void) | undefined;
+  onClear: (() => void) | undefined;
   onFinish: () => void;
 }) {
   const t = useTranslations("map.band");
+  const mobile = useIsMobile();
   const [confirming, setConfirming] = useState(false);
   const full = count >= limit;
   const hint = full
     ? t("fullHint", { limit: String(limit), undo: t("undo") })
     : pen
-      ? t("penHint")
+      ? t(mobile ? "penHintTouch" : "penHint")
       : count === 0
         ? t("moveHint")
         : null;
@@ -95,29 +97,33 @@ function BandDrawingControls({
             />
           </svg>
         </Button>
-        <Button
-          variant="float"
-          size="icon"
-          className={`${ROUND} pointer-events-auto`}
-          usage={t("undoUsage")}
-          aria-label={t("undo")}
-          onClick={onUndo}
-          disabled={count === 0}
-        >
-          <Undo2 />
-        </Button>
-        <Button
-          variant="float"
-          size="md"
-          className="pointer-events-auto h-12 rounded-full"
-          usage={t("clearUsage")}
-          aria-haspopup="dialog"
-          aria-expanded={confirming}
-          onClick={() => setConfirming(true)}
-          disabled={count === 0}
-        >
-          {t("clear")}
-        </Button>
+        {onUndo && (
+          <Button
+            variant="float"
+            size="icon"
+            className={`${ROUND} pointer-events-auto`}
+            usage={t("undoUsage")}
+            aria-label={t("undo")}
+            onClick={onUndo}
+            disabled={count === 0}
+          >
+            <Undo2 />
+          </Button>
+        )}
+        {onClear && (
+          <Button
+            variant="float"
+            size="md"
+            className="pointer-events-auto h-12 rounded-full"
+            usage={t("clearUsage")}
+            aria-haspopup="dialog"
+            aria-expanded={confirming}
+            onClick={() => setConfirming(true)}
+            disabled={count === 0}
+          >
+            {t("clear")}
+          </Button>
+        )}
         <ConfirmDialog
           open={confirming}
           title={t("clearTitle")}
@@ -125,7 +131,7 @@ function BandDrawingControls({
           onCancel={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
-            onClear();
+            onClear?.();
           }}
         >
           {t("clearWarning")}
@@ -184,6 +190,18 @@ function SelectedBandCard({
   );
 }
 
+/** 描いた帯を直す操作の知らせ先。 */
+interface BandRevising {
+  /** 描いている間の「戻す」（最後の帯を消す）。 */
+  onUndo: () => void;
+  /** 描いている間の「すべて削除」（描いた帯を全部消す）。 */
+  onClear: () => void;
+  /** 地図で選んだ帯の向きを逆にする（0から数えた番号）。 */
+  onReverse: (index: number) => void;
+  /** 地図で選んだ帯を消す（0から数えた番号）。 */
+  onRemove: (index: number) => void;
+}
+
 /** 走りたい所の帯と、地図で描く・直す操作の知らせ先。 */
 export interface BandEditing {
   /** 描いた帯（描いた順）。 */
@@ -192,29 +210,30 @@ export interface BandEditing {
   drawing: boolean;
   /** 帯を1本描き終えたとき。 */
   onDrawn: (band: RideBand) => void;
-  /** 描いている間の「戻す」（最後の帯を消す）。 */
-  onUndo: () => void;
-  /** 描いている間の「すべて削除」（描いた帯を全部消す）。 */
-  onClear: () => void;
   /** 描いている間の「完了」。 */
   onFinish: () => void;
-  /** 地図で選んだ帯の向きを逆にする（0から数えた番号）。 */
-  onReverse: (index: number) => void;
-  /** 地図で選んだ帯を消す（0から数えた番号）。 */
-  onRemove: (index: number) => void;
+  /** 描いた帯を直す操作。1本描くごとに描く間を終える使い方では、直す帯が残らないのでnull。 */
+  revise: BandRevising | null;
 }
 
 /**
- * 地図で帯を描く・選ぶ操作。描く間はペンを持ち、ペンを入れている間だけなぞって描け、1本描き終えるとペンが切れる。ペンを切っている間と
- * 描いていない間は、地図で押した帯（`onBandSelect`へ0から数えた番号）を`selectedBand`で返し、その札を出す。`pen`はペンを入れているか。
+ * 地図で帯を描く・選ぶ操作。描く間はペンを持ち（描き始めは入っている）、ペンを入れている間だけなぞって描け、1本描き終えるとペンが
+ * 切れる。ペンを切っている間と描いていない間は、地図で押した帯（`onBandSelect`へ0から数えた番号）を`selectedBand`で返し、その札を出す。`pen`はペンを入れているか。
  * `controls`は地図の上に重ねる操作。
  */
 export function useBandEditing(
   mapRef: RefObject<MapLibreMap | null>,
-  { bands, drawing, onDrawn, onUndo, onClear, onFinish, onReverse, onRemove }: BandEditing,
+  { bands, drawing, onDrawn, onFinish, revise }: BandEditing,
 ): { onBandSelect: (index: number | null) => void; selectedBand: number | null; pen: boolean; controls: ReactNode } {
   const [chosenBand, setSelectedBand] = useState<number | null>(null);
   const [pen, setPen] = useState(false);
+  // 描き始めはペンを入れておき（入口を押せばすぐ描ける）、どの操作で描く間を終えてもペンを切る。
+  const [wasDrawing, setWasDrawing] = useState(false);
+  if (wasDrawing !== drawing) {
+    setWasDrawing(drawing);
+    setPen(drawing && bands.length < routeGenerateConfig.max_map_marks);
+    if (drawing) setSelectedBand(null);
+  }
   // 戻す・すべて削除・完了と、ペンを入れる（なぞる間に札を残さない）操作は選びを外す。並びに無い番号は選んでいない。
   const selectedBand = chosenBand !== null && chosenBand < bands.length ? chosenBand : null;
   const release = (action: () => void) => () => {
@@ -226,13 +245,13 @@ export function useBandEditing(
     onDrawn(band);
     setPen(false);
   });
-  const card = selectedBand !== null && (
+  const card = selectedBand !== null && revise !== null && (
     <SelectedBandCard
       number={selectedBand + 1}
       drawing={drawing}
-      onReverse={() => onReverse(selectedBand)}
+      onReverse={() => revise.onReverse(selectedBand)}
       onRemove={() => {
-        onRemove(selectedBand);
+        revise.onRemove(selectedBand);
         setSelectedBand(null);
       }}
       onClose={() => setSelectedBand(null)}
@@ -251,12 +270,9 @@ export function useBandEditing(
         onPenWidthNext={penWidth.next}
         limit={routeGenerateConfig.max_map_marks}
         count={bands.length}
-        onUndo={release(onUndo)}
-        onClear={release(onClear)}
-        onFinish={release(() => {
-          setPen(false);
-          onFinish();
-        })}
+        onUndo={revise ? release(revise.onUndo) : undefined}
+        onClear={revise ? release(revise.onClear) : undefined}
+        onFinish={release(onFinish)}
       />
     </>
   ) : (

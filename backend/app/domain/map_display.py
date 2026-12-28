@@ -396,7 +396,6 @@ _SELECTED_SECTION_WIDTH_PX = 18
 ROUTE_LINE_WIDTHS_PX: dict[str, float] = {
     "candidate": 2.5,
     "selectedHalo": 10,
-    "splice": 3,
     "composite": 7,
     "detail": 6,
     # 選んだ区間の範囲の縁取り。区間の線の縁取り（`ROUTE_CASING_WIDTHS_PX["detail"]`）の外へはみ出す太さにする。
@@ -413,10 +412,9 @@ ROUTE_CASING_WIDTHS_PX: dict[str, float] = {
 }
 
 #: 線の濃さ（役割ごと）。候補の参考線は選んだ候補より薄くする。`travelled`は走行中に走り終えた区間で、
-#: 残りの道と見分けられるだけ薄くし、ルートの線と道のりのグラフの両方に当てる。
+#: 残りの道と見分けられるだけ薄くし、ルートの線と道のりのグラフの両方に当てる。ルート編集で選んでいない道にも使う。
 ROUTE_LINE_OPACITIES: dict[str, float] = {
     "selectedHalo": 0.25,
-    "splice": 0.75,
     "candidate": 0.65,
     "arrowHalo": 0.95,
     "travelled": 0.35,
@@ -430,16 +428,6 @@ SLOPE_SEGMENT_MIN_SECONDS = 20
 SLOPE_GAP_SEGMENTS = 1
 #: つないだ区間の登坂の秒の合計がこれ以上なら坂として塗る。
 SLOPE_MIN_SECONDS = 60
-
-#: 破線の刻み。実線との違いが読める最小の組み合わせ。
-ROUTE_SPLICE_DASH: tuple[float, ...] = (2, 1.5)
-
-#: 区間の入れ替えで、選んでいる入れ替え先が分かれる所と戻る所の印（px）。点はルートの線の上に置く。輪は地点のピンと
-#: 重なる端に置く——ピンは地図の上に重なる部品でどの層より前に出るので、輪の半径はピンより大きくし、ピンの外へはみ出して見せる。
-#: ピンと重なるかは、地図の上で端とピンの間が輪の半径以内かで決める。
-ROUTE_SPLICE_END_PX: dict[str, float] = {"dotRadius": 6, "dotStroke": 2, "ringRadius": 24, "ringStroke": 4}
-#: 区間の入れ替えで、選んでいる入れ替え先と外れる区間へ寄せるときの倍率の上限。短い区間で寄りすぎて、周りの道が分からなくならない所。
-ROUTE_SPLICE_FIT_MAX_ZOOM = 17
 
 #: 進行方向の矢印。大きさはズームに追従させる——固定ピクセルだと、拡大するほど
 #: 周囲の道路だけが太くなり矢印が相対的に小さく見える。
@@ -526,13 +514,12 @@ ROAD_INSPECTED_RING_STROKES_PX: dict[str, float] = {"halo": 7, "edge": 5.5, "lin
 
 #: 道路タブで好む・避けるにした道を通ったルートの区間の強調。ルートの線の両脇に細い線を添え、ルートの線の下に太く敷く
 #: 選んだ区間の帯（`ROUTE_LINE_WIDTHS_PX["selectedSection"]`）と形で見分ける。好むは実線、避けるは破線で、破線の刻みは値の無い線
-#: （`NO_DATA_DASH`）・乗り換え帯（`ROUTE_SPLICE_DASH`）と別にする。添える線の中心は、ルートの線の縁取りから間隔だけ外に置く。
+#: （`NO_DATA_DASH`）と別にする。添える線の中心は、ルートの線の縁取りから間隔だけ外に置く。
 AVOIDANCE_RAIL_WIDTH_PX = 2
 AVOIDANCE_RAIL_GAP_PX = 2
 AVOIDANCE_AVOIDED_DASH: tuple[float, ...] = (3, 2)
 
 #: 値が無い（不明・データなし）線の破線の刻み（線の太さを1とする長さ）。道の線・レンズの線・ルートの線で共有する。
-#: 乗り換え帯の破線（`ROUTE_SPLICE_DASH`）より細かく刻み、操作の状態と見分けられるようにする。
 NO_DATA_DASH: tuple[float, ...] = (1, 2)
 
 #: 大きさの軸を持たない点の半径。点の絵の大きさは行の半径の比で決まる。

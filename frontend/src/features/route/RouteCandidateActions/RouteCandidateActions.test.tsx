@@ -1,7 +1,7 @@
 /**
- * `features/route/RouteCandidateActions/RouteCandidateActions.tsx`——選んでいる候補1本へのほかの操作（合成・GPX出力）。
+ * `features/route/RouteCandidateActions/RouteCandidateActions.tsx`——選んでいる候補の「編集」と、「その他」の奥のGPX出力。
  *
- * 見るもの: 「その他」の奥の合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外すこと、GPX出力はその候補を
+ * 見るもの: 「編集」は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外すこと、GPX出力はその候補を
  * 書き出すこと。
  *
  * ここで見ないもの: 走る（選んだカードだけに出すこと） → `RouteOutcome/RouteOutcome.test.tsx`。どの候補が相手か・走るを押すとその候補で
@@ -11,7 +11,6 @@
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { downloadGpx } from "@/features/route/gpxExport";
@@ -19,7 +18,7 @@ import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import { MoreMenu } from "@/components/MoreMenu/MoreMenu";
 
-import RouteCandidateActions from "./RouteCandidateActions";
+import RouteCandidateActions, { EditRouteButton } from "./RouteCandidateActions";
 
 vi.mock("@/features/route/gpxExport", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/route/gpxExport")>()),
@@ -32,40 +31,37 @@ afterEach(() => {
 
 const ROUTE = makeRouteCandidate({ id: "slow" });
 
-function renderActions(props: Partial<ComponentProps<typeof RouteCandidateActions>> = {}) {
-  const all = {
-    route: ROUTE,
-    splice: { canStart: false, start: vi.fn() },
-    onClearSegment: vi.fn(),
-    ...props,
-  };
+function renderActions() {
   render(
     <MoreMenu usage="">
-      <RouteCandidateActions {...all} />
+      <RouteCandidateActions route={ROUTE} />
     </MoreMenu>,
   );
-  return all;
 }
 
-const SPLICE = translate("route.candidate.splice");
+function renderEdit(canStart: boolean) {
+  const props = { route: ROUTE, edit: { canStart, start: vi.fn() }, onClearSegment: vi.fn() };
+  render(<EditRouteButton {...props} />);
+  return props;
+}
+
+const EDIT = translate("route.candidate.editLabel");
 
 async function openMore() {
   await userEvent.click(screen.getByRole("button", { name: translate("common.moreMenu") }));
 }
 
 describe("RouteCandidateActions", () => {
-  it("合成は始められるときだけ出し、押すとその候補で編集を始めて押していた区間を外す", async () => {
-    const { splice, onClearSegment } = renderActions({ splice: { canStart: true, start: vi.fn() } });
-    await openMore();
-    await userEvent.click(screen.getByRole("button", { name: SPLICE }));
-    expect(splice.start).toHaveBeenCalledWith("slow");
+  it("「編集」を押すと、その候補で編集を始めて、押していた区間を外す", async () => {
+    const { edit, onClearSegment } = renderEdit(true);
+    await userEvent.click(screen.getByRole("button", { name: EDIT }));
+    expect(edit.start).toHaveBeenCalledWith("slow");
     expect(onClearSegment).toHaveBeenCalled();
   });
 
-  it("編集を始められなければ合成を出さない", async () => {
-    renderActions();
-    await openMore();
-    expect(screen.queryByRole("button", { name: SPLICE })).not.toBeInTheDocument();
+  it("編集を始められなければ「編集」を出さない", () => {
+    renderEdit(false);
+    expect(screen.queryByRole("button", { name: EDIT })).not.toBeInTheDocument();
   });
 
   it("GPX出力はその候補を書き出す", async () => {

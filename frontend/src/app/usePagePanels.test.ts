@@ -26,7 +26,7 @@ describe("usePagePanels", () => {
     ] as const) {
       const hook = renderHook(
         (riding: boolean) =>
-          usePagePanels({ navigating: riding, isMobile: true, hasRoutes: true, splicePanel: null, onSwitch: () => {} }),
+          usePagePanels({ navigating: riding, isMobile: true, hasRoutes: true, editPanel: null, onSwitch: () => {} }),
         { initialProps: !navigating },
       );
       const panels = () => hook.result.current;
@@ -54,7 +54,7 @@ describe("usePagePanels", () => {
     const onSwitch = vi.fn();
     const hook = renderHook(
       (riding: boolean) =>
-        usePagePanels({ navigating: riding, isMobile: false, hasRoutes: true, splicePanel: null, onSwitch }),
+        usePagePanels({ navigating: riding, isMobile: false, hasRoutes: true, editPanel: null, onSwitch }),
       { initialProps: false },
     );
     const panels = () => hook.result.current;
@@ -82,7 +82,7 @@ describe("usePagePanels", () => {
     const onSwitch = vi.fn();
     const hook = renderHook(
       (hasRoutes: boolean) =>
-        usePagePanels({ navigating: false, isMobile: false, hasRoutes, splicePanel: null, onSwitch }),
+        usePagePanels({ navigating: false, isMobile: false, hasRoutes, editPanel: null, onSwitch }),
       { initialProps: false },
     );
     const panels = () => hook.result.current;
@@ -100,7 +100,7 @@ describe("usePagePanels", () => {
   it("詳細設定の道路のタブを出している間に候補が出ても、候補の板をつまみで開ける", () => {
     const hook = renderHook(
       (hasRoutes: boolean) =>
-        usePagePanels({ navigating: false, isMobile: true, hasRoutes, splicePanel: null, onSwitch: () => {} }),
+        usePagePanels({ navigating: false, isMobile: true, hasRoutes, editPanel: null, onSwitch: () => {} }),
       { initialProps: true },
     );
     const panels = () => hook.result.current;

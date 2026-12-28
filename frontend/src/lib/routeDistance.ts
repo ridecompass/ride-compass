@@ -1,7 +1,7 @@
 // ルートの上の距離（km）と、地図の地点の行き来。
 //
 // ルートの上の距離は、線の点ごとの道のり（応答の`point_distances_m`。backendが測った、ルートの始まりからの道のり）を読む
-// ——道のりのグラフの距離・地図の上の地点・現在地の位置・曲がる所・乗り換えが、どれも同じ物差しで行き来する。点の間は、
+// ——道のりのグラフの距離・地図の上の地点・現在地の位置・曲がる所・ルート編集が、どれも同じ物差しで行き来する。点の間は、
 // 両端の道のりを形の上で直線に割り振る。形の無い区間（点ごとの道のりも無い）だけは、前の区間の終わりから区間の長さ
 // （`distance_km`）を始点と終点を結ぶ直線に置く。
 
@@ -84,7 +84,7 @@ export function splitSegmentAt(segment: RouteSegmentShape, fraction: number): { 
   return { before: [...path.slice(0, index + 1), point], after: [point, ...path.slice(index + 1)] };
 }
 
-/** Edgeの境界ごとのルートの上の距離（km。`edgePointOffsets`と同じ並び）。候補の線の点ごとの道のりを、Edgeの境界の位置で引く。 */
+/** Edgeの境界ごとのルートの上の距離（km。`edge_point_offsets`と同じ並び）。候補の線の点ごとの道のりを、Edgeの境界の位置で引く。 */
 export function routeEdgeKms(route: Pick<RouteCandidate, "point_distances_m" | "edge_point_offsets">): number[] {
   return route.edge_point_offsets.map((offset) => route.point_distances_m[offset] / 1000);
 }

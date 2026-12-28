@@ -35,7 +35,7 @@ class RideUpload(StrictModel):
     events: list[RideEvent]
     #: 走りの間に推したルート（鍵 → 候補を受けたまま）。
     routes: dict[str, JsonValue]
-    #: 推したルートの鍵ごとの、サーバーが返した生成の条件（受けたまま）。生成した候補だけ（乗り換えで作った・読み込み直して戻した候補には無い）。
+    #: 推したルートの鍵ごとの、サーバーが返した生成の条件（受けたまま）。生成した候補だけ（ルート編集で作った・読み込み直して戻した候補には無い）。
     conditions: dict[str, JsonValue]
     #: アプリがそのとき見せた予報（受けたまま）。
     forecasts: list[JsonValue]

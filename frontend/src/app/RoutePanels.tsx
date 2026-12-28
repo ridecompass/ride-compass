@@ -5,8 +5,8 @@ import { useTranslations } from "next-intl";
 import { BackButton } from "@/components/ui/Button/Button";
 import type { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
-import RouteOutcomeHeaderActions, { ClearRoutesButton } from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
-import { RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
+import RouteOutcomeHeaderActions from "@/features/route/RouteOutcome/RouteOutcomeHeaderActions";
+import { EditRouteButton, RideRouteButton } from "@/features/route/RouteCandidateActions/RouteCandidateActions";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import type { DetailsShown, usePagePanels } from "./usePagePanels";
@@ -43,31 +43,27 @@ export function DetailsBackButton({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出し、「走行開始」の
- * 右の端に「その他」を置く（生成の板・区間の入れ替えの板と同じく、決める操作を上に置く）。
- * 「クリア」は作った候補と置いた経由地・目的地・走りたい所を消し、最初からやり直せるようにする（出発地と条件は残る）。置き場は呼ぶ側が決める。
+ * 「ルートの候補」の中身と見出しの操作（デスクトップの区分・モバイルの板の両方）。見出しの操作は候補がある間だけ出し、編集の間は
+ * 出さない。「編集」「走行開始」を並べ、右の端に「その他」を置く（生成の板・ルート編集の板と同じく、決める操作を上に置く）。
+ * 「クリア」は作った候補と置いた経由地・目的地・走りたい所を消し、最初からやり直せるようにする（出発地と条件は残る）。
  */
-export function outcomeParts({ route, conditions, onRide, isMobile }: RoutePanelsProps) {
-  const { results, generation, splice } = route;
-  const target = results.shownCandidate;
-  const headerRide = target && onRide && !splice.panel && <RideRouteButton route={target} onRide={onRide} />;
-  const clear = (
-    <ClearRoutesButton
-      onClear={() => {
-        route.clear();
-        conditions.clearPoints();
-      }}
-    />
-  );
+export function outcomeParts({ route, conditions, onRide }: RoutePanelsProps) {
+  const { results, generation, edit } = route;
+  const target = edit.panel ? null : results.shownCandidate;
   return {
-    clear,
-    body: <RouteOutcome results={results} generation={generation} splice={splice} />,
-    actions: results.hasRoutes ? (
+    body: <RouteOutcome results={results} generation={generation} edit={edit} />,
+    actions: target && (
       <>
-        {!isMobile && clear}
-        {headerRide}
-        <RouteOutcomeHeaderActions planner={route} />
+        <EditRouteButton route={target} edit={edit} onClearSegment={() => results.selectSegment(null)} />
+        {onRide && <RideRouteButton route={target} onRide={onRide} />}
+        <RouteOutcomeHeaderActions
+          route={target}
+          onClear={() => {
+            route.clear();
+            conditions.clearPoints();
+          }}
+        />
       </>
-    ) : null,
+    ),
   };
 }

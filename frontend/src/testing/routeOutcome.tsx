@@ -28,14 +28,7 @@ export function resultsOf(
   state: Partial<
     Pick<
       RouteResults,
-      | "generated"
-      | "edits"
-      | "selectedRouteId"
-      | "reusedRouteId"
-      | "selectedRouteSegment"
-      | "sort"
-      | "distanceGoalKm"
-      | "ordersPerKm"
+      "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment" | "sort" | "distanceGoalKm"
     >
   > = {},
 ): RouteResults {
@@ -57,7 +50,6 @@ export function resultsOf(
     sort,
     setSort: vi.fn(),
     distanceGoalKm,
-    ordersPerKm: state.ordersPerKm ?? false,
     nameOf: (routeId) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,
@@ -92,7 +84,7 @@ export function renderOutcome({
   results?: RouteResults;
   generation?: Generation;
 } = {}) {
-  const ui = (shown: RouteResults) => <RouteOutcome results={shown} generation={generation} splice={{ panel: null }} />;
+  const ui = (shown: RouteResults) => <RouteOutcome results={shown} generation={generation} edit={{ panel: null }} />;
   const view = render(ui(results));
   /** 結果を差し替えて描き直す（候補を選び直したときのように、部品の状態は持ち越す）。 */
   const rerender = (next: RouteResults) => view.rerender(ui(next));

@@ -8,11 +8,15 @@ import {
   LightestRouteIcon,
   RecommendedRouteIcon,
 } from "@/components/ui/icons/lucideIcons";
+import type { RouteFigures } from "@/features/route/routeFigures";
 import { candidateMeasure, type CandidateSort } from "@/features/route/routeTabLabel";
+import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
+import { metricDifferences } from "@/features/route/routeEditDiff";
 import { DISTANCE_SHOWN, formatKm, formatMetric, roundToDigits } from "@/lib/numberFormat";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { formatPenalty } from "@/lib/routePenalty";
+import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { RouteCandidate } from "@/types/route";
 
 /** カードの上の縁の印。並びは印を載せる順。 */
@@ -134,7 +138,7 @@ function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
 /**
  * カードの見比べる値。2列の格子の項目として、1行目の右の列に所要時間（どの並べ方でも出す）、2行目に、距離で並べている間は距離、
  * おすすめ順の間はおすすめの順を決めた値（応答の`order`。1kmあたりか合計）、ほかは負荷を置く。今の並べ方の値を強める。
- * `sort`が null（並べ替えない組み合わせたルートと、比べる相手の無い1本）なら、負荷を強めずに置く。
+ * `sort`が null（並べ替えない編集で作ったルートと、比べる相手の無い1本）なら、負荷を強めずに置く。
  */
 export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort | null }) {
   const t = useTranslations("route");
@@ -162,4 +166,37 @@ export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; s
       </span>
     </>
   );
+}
+
+/**
+ * 今のルートと見比べる候補の値。1行目に所要時間、2行目に距離と負荷を置く。見比べる元`from`があれば差だけを、無ければ値`figures`を
+ * 書く（値と差を並べるとカードが横に伸び、見比べる枚数が減る）。
+ */
+export function CandidateChangeFigures({ figures, from }: { figures: RouteFigures; from: RouteFigures | null }) {
+  const t = useTranslations("route.figures");
+  const [distance, duration, burden] = metricDifferences(from ?? figures, figures).map((metric) =>
+    from === null ? formatMetric(metric, metric.base) : <MetricDelta key={metric.figure} metric={metric} />,
+  );
+  return (
+    <>
+      <span className="justify-self-end">{duration}</span>{" "}
+      <span className="text-caption col-span-2 flex gap-x-1.5 font-normal text-muted">
+        <span>{distance}</span>{" "}
+        <span>
+          {t("burden")}
+          {burden}
+        </span>
+      </span>
+    </>
+  );
+}
+
+/** 1kmあたりの負荷の段の色。負荷を1つも数えない候補・区間は、軽いのではなく値が無いので、色を持たない。 */
+export function burdenColor(
+  { axis_seconds }: Pick<RouteCandidate["penalty"], "axis_seconds">,
+  secondsPerKm: number,
+): string | undefined {
+  if (Object.keys(axis_seconds).length === 0) return undefined;
+  return routeGenerateConfig.route_burden_bands.reduce((found, band) => (secondsPerKm >= band.from ? band : found))
+    .color;
 }

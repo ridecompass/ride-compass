@@ -5,7 +5,7 @@ import type { RouteCandidate } from "@/types/route";
 //
 // 生成した候補の名前（番号）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
 
-/** 一覧の群。並びは生成した候補 → 合成で、群が変わる所に区切りの線を引く。 */
+/** 一覧の群。並びは生成した候補 → 編集で作ったルートで、群が変わる所に区切りの線を引く。 */
 type RouteListGroup = "generated" | "spliced";
 
 /** 生成した候補の並べ方。`recommended`はbackendが返したおすすめの順、ほかは`candidateMeasure`の小さい順。 */
@@ -38,7 +38,7 @@ export function distanceGoalOf(generated: readonly Pick<RouteCandidate, "kind">[
   return generated.length > 0 && generated.every((route) => route.kind === "loop") ? requestedKm : null;
 }
 
-/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、「元のルートとの違い」の元の名前にも使う）。 */
+/** 一覧の1行。`name`はそのルートを指す名前（カードと地図の札に出し、編集で作ったルートの元との差にも使う）。 */
 interface RouteListEntry<T> {
   route: T;
   group: RouteListGroup;
@@ -48,7 +48,7 @@ interface RouteListEntry<T> {
 /**
  * 「ルートの候補」の一覧の並びと名前。
  *
- * 生成した候補におすすめの順で1から「候補N」と番号を振って`sort`の順に並べ、合成で作ったルートを作った順に「組み合わせN」で続ける。
+ * 生成した候補におすすめの順で1から「候補N」と番号を振って`sort`の順に並べ、編集で作ったルートを作った順に「編集N」で続ける。
  * 値の同じ候補と値の無い候補は、おすすめの順のまま後ろへ置く。
  */
 export function routeListEntries<T extends MeasuredRoute>(

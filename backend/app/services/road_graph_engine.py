@@ -348,7 +348,7 @@ class RoadGraphEngine:
         return shortest_edges(context, leg_index, from_node, to_node, previous)
 
     def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
-        """道の選びの終点（`road_graph_context.py: resolve_end`）。前段と乗り換えの確かめへ渡す。"""
+        """道の選びの終点（`road_graph_context.py: resolve_end`）。前段とつないだ経路の確かめへ渡す。"""
         return resolve_end(context, destination)
 
     async def trace_fixed_points(
@@ -400,10 +400,9 @@ class RoadGraphEngine:
     ) -> TracedLoop:
         """クライアントが組み立てたEdge id列を、評価できる経路として検証して`TracedLoop`にする。
 
-        区間の乗り換えで使う。フロントは候補の`edge_ids`から
-        「Aの前半＋Bの後半」を作って送り返すため、**このグラフに実在し・探索から除く区間を通らず・順につながり・
+        ルート編集で使う。フロントは候補の`edge_ids`の一部を別の道の区間に差し替えて送り返すため、**このグラフに実在し・探索から除く区間を通らず・順につながり・
         起点から始まり・終点（目的地、無ければ出発地）へ着く**ことをここで確かめる（送られた列をそのまま信じると、
-        評価は成功するのに経路として成立しないルートが候補一覧へ並ぶ。周回どうしを乗り換えた経路が出発地へ戻ることもここで決まる）。
+        評価は成功するのに経路として成立しないルートが候補一覧へ並ぶ。周回からつないだ経路が出発地へ戻ることもここで決まる）。
 
         置いた経由地は生成と同じNodeへ寄せ、組んだ経路の中で置いた順に通る所を探す（`domain/loop_routing.py: waypoint_offsets_along`）。
 
@@ -476,7 +475,7 @@ class RoadGraphEngine:
 def _spliced_legs(
     context: RoadGraphContext, nodes: list[int], lengths: list[float], waypoint_offsets: list[int], end: ResolvedEnd,
 ) -> list[int]:
-    """乗り換えた経路（通るノードの列`nodes`・区間の長さ`lengths`）の区間ごとのレグの添字を、長さの指定のある生成と同じ形で振り、
+    """つないだ経路（通るノードの列`nodes`・区間の長さ`lengths`）の区間ごとのレグの添字を、長さの指定のある生成と同じ形で振り、
     その添字のレグを`context.legs`へ作る。置いた経由地を通る所（`waypoint_offsets`）までは置いた点どうしの区間ごとのレグ、最後の経由地から
     先は長さの半分で、離れるレグと終点へ着くレグに割る（経由地を通らなければ、経路の全体を割る）。"""
     at_m = np.concatenate([[0.0], np.cumsum(lengths)])

@@ -1060,7 +1060,6 @@ export const mapDisplay = {
     "lineWidthsPx": {
       "candidate": 2.5,
       "selectedHalo": 10,
-      "splice": 3,
       "composite": 7,
       "detail": 6,
       "selectedSection": 18,
@@ -1072,22 +1071,10 @@ export const mapDisplay = {
     },
     "opacities": {
       "selectedHalo": 0.25,
-      "splice": 0.75,
       "candidate": 0.65,
       "arrowHalo": 0.95,
       "travelled": 0.35
     },
-    "spliceDash": [
-      2,
-      1.5
-    ],
-    "spliceEndPx": {
-      "dotRadius": 6,
-      "dotStroke": 2,
-      "ringRadius": 24,
-      "ringStroke": 4
-    },
-    "spliceFitMaxZoom": 17,
     "arrowSpacingPx": 80,
     "arrowHaloScale": 1.5,
     "arrowSizeByZoom": [

@@ -107,7 +107,6 @@
   ],
   "client_tuning": {
     "speed.max_descent_kmh": null,
-    "search.distance_tolerance_ratio": null,
-    "splice.min_stretch_km": null
+    "search.distance_tolerance_ratio": null
   }
 }

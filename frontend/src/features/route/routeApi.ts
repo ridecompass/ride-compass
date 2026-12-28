@@ -30,7 +30,7 @@ const POLL_INTERVAL_MS = 1500;
 const JOB_WAIT_SECONDS = routeGenerateConfig.job_wait_seconds;
 
 /** `ms`だけ待つ。やめたら（`signal`）待たずに戻る（ブラウザには`signal`で止められる待ちの標準が無い）。 */
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);
@@ -64,31 +64,12 @@ function cancelGenerationJob(jobId: string): void {
   ).catch(() => undefined);
 }
 
-/** ルート生成はバックグラウンドジョブ化されている。`POST /api/routes/generate`は
- * 即座（数百ms）にjob_idを返すため、`GET /api/routes/generate/{job_id}`で
- * 完了を待つ（backendが終わるまで待って返すので、返ったらすぐ次を問い合わせる）。`onProgress`は
- * 待ち(queued)/実行中(running)の応答のたびに呼ばれる（呼び出し側のUI表示用、省略可）。`signal`でやめると、
- * 待つのをやめて`signal.reason`を投げ、backend にもやめたことを伝える。 */
-export async function generateRoutes(
-  request: RouteGenerateRequest,
+/** ジョブが終わるまで問い合わせ、結果を返す。失敗とやめたことは投げる。 */
+async function waitForJob(
+  jobId: string,
   onProgress?: (progress: GenerationProgress) => void,
   signal?: AbortSignal,
 ): Promise<GenerateRoutesResult> {
-  // 文言は失敗したことと次の手に留め、詳細はbackendのdetailに委ねる。
-  const { job_id: jobId } = await requestApi(
-    (init) => backendApi.POST("/api/routes/generate", { body: request, ...init }),
-    {
-      category: "api:route",
-      messages: {
-        failure: translate("route.generation.requestFailed"),
-        parseFailure: translate("route.generation.parseFailed"),
-      },
-      requestMeta: { body: request },
-    },
-  );
-  // 投稿は待ち切る（途中でやめると、作られたジョブのidが分からず、backend へやめたことを伝えられない）。
-  if (signal?.aborted) cancelGenerationJob(jobId);
-  else signal?.addEventListener("abort", () => cancelGenerationJob(jobId), { once: true });
   let pollStartedAt = performance.now();
 
   for (let pollCount = 0; ; pollCount += 1) {
@@ -124,5 +105,39 @@ export async function generateRoutes(
       throw new Error(status.error);
     }
     onProgress?.({ status: status.status });
+  }
+}
+
+/** ルート生成はバックグラウンドジョブ化されている。`POST /api/routes/generate`は
+ * 即座（数百ms）にjob_idを返すため、`GET /api/routes/generate/{job_id}`で
+ * 完了を待つ（backendが終わるまで待って返すので、返ったらすぐ次を問い合わせる）。`onProgress`は
+ * 待ち(queued)/実行中(running)の応答のたびに呼ばれる（呼び出し側のUI表示用、省略可）。`signal`でやめると、
+ * 待つのをやめて`signal.reason`を投げ、backend にもやめたことを伝える。 */
+export async function generateRoutes(
+  request: RouteGenerateRequest,
+  onProgress?: (progress: GenerationProgress) => void,
+  signal?: AbortSignal,
+): Promise<GenerateRoutesResult> {
+  // 文言は失敗したことと次の手に留め、詳細はbackendのdetailに委ねる。
+  const { job_id: jobId } = await requestApi(
+    (init) => backendApi.POST("/api/routes/generate", { body: request, ...init }),
+    {
+      category: "api:route",
+      messages: {
+        failure: translate("route.generation.requestFailed"),
+        parseFailure: translate("route.generation.parseFailed"),
+      },
+      requestMeta: { body: request },
+    },
+  );
+  // 投稿は待ち切る（途中でやめると、作られたジョブのidが分からず、backend へやめたことを伝えられない）。
+  const cancel = () => cancelGenerationJob(jobId);
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    return await waitForJob(jobId, onProgress, signal);
+  } finally {
+    // 終わったジョブは、あとで`signal`がやめても取り消さない。
+    signal?.removeEventListener("abort", cancel);
   }
 }

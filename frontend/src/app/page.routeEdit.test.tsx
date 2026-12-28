@@ -1,0 +1,310 @@
+/**
+ * `app/page.tsx`——トップページのうち、選んだ候補を直す「ルート編集」と地図の受け渡し。
+ *
+ * 見ること: 「編集」で始めると候補への操作の代わりに編集の面を出し、地図はルートだけにすること。「道指定」を押すとすぐ描け、描くと候補が
+ * 並び、カードと地図の線・名前の札のどれを押しても選べること。変更すると変更した所が一覧と地図に並び、難所と合わせて押した所を地図で囲み、
+ * 1つずつ取り消せ、確定すると編集で作ったルートを元のルートと重ねて出すこと。スマホでは上の帯と下の板の専用の画面を出し、変更を残して
+ * 戻るときだけ確かめること。生成をやり直して失敗したときは、前の候補を残して窓で知らせること。
+ *
+ * ここで見ないもの: 候補の求め方・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
+ * 難所の見つけ方 → `features/route/weakSpots.test.ts`、グラフの重ね方 → `features/route/routeOverlay.test.ts`。
+ *
+ * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。子の部品は本物を描く。
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { translate } from "@/i18n/config";
+import { onBackend } from "@/testing/backendServer";
+import {
+  ELSEWHERE,
+  LOOP_CONDITIONS,
+  type User,
+  candidateCards,
+  clickMap,
+  clickSegment,
+  generate,
+  linesOn,
+  marksAt,
+  renderHome,
+  route,
+  routeLinesOnMap,
+  selectedSectionOnMap,
+  serveHome,
+  showRoadSurface,
+  useMobileLayout,
+} from "@/testing/homePage";
+import { mapOnScreen } from "@/testing/maplibre";
+import { makeGenerationConditions, penaltyFields, routeThrough, type Places } from "@/testing/routeFixtures";
+import type { RouteCandidate, RouteGenerateRequest } from "@/types/route";
+
+vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
+
+/** 地図をなぞる部品の代役が受けた、描き終えたときの手続きと、そのとき返す線。 */
+const drawing = vi.hoisted(() => ({ finish: null as ((id: string) => void) | null, line: null as unknown }));
+
+vi.mock("terra-draw", () => ({
+  TerraDraw: class {
+    on(event: string, listener: (id: string) => void) {
+      if (event === "finish") drawing.finish = listener;
+    }
+    start() {}
+    stop() {
+      drawing.finish = null;
+    }
+    setMode() {}
+    getSnapshotFeature() {
+      return drawing.line;
+    }
+    removeFeatures() {}
+  },
+  TerraDrawFreehandLineStringMode: class {},
+}));
+vi.mock("terra-draw-maplibre-gl-adapter", () => ({ TerraDrawMapLibreGLAdapter: class {} }));
+
+// 東西に並ぶ道（A〜D）で出て、南の道（E・F）で戻る周回。B〜C の北に、別の道の地点（P〜S）がある。
+const PLACES: Places = {
+  A: [139.7, 35.6],
+  B: [139.71, 35.6],
+  C: [139.72, 35.6],
+  D: [139.73, 35.6],
+  E: [139.73, 35.58],
+  F: [139.7, 35.58],
+  P: [139.71, 35.604],
+  Q: [139.72, 35.604],
+  R: [139.71, 35.605],
+  S: [139.72, 35.605],
+};
+/** 地点の並びを通る線（地点の間の中点を含む）。 */
+const path = (names: string) => routeThrough(PLACES, [...names]).geometry.coordinates;
+
+/** 地点を順に通るルート。P→Q は揺れの負荷が重い難所。 */
+function through(names: string, id = "api", overrides: Partial<RouteCandidate> = {}): RouteCandidate {
+  const shape = routeThrough(PLACES, [...names]);
+  const distance_km = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
+  return route(id, {
+    ...shape,
+    segments: shape.segments.map((segment, i) =>
+      shape.edge_ids[i] === "P-Q" ? { ...segment, ...penaltyFields({ vibration: 600 }, segment.distance_km) } : segment,
+    ),
+    geometry: { type: "LineString", coordinates: shape.geometry.coordinates.map((at) => [...at, 5]) },
+    distance_km,
+    estimated_duration_seconds: distance_km * 240,
+    ...overrides,
+  });
+}
+const BASE = through("ABCDEFA", "base");
+const OTHER = through("AFEDCBA", "other");
+
+let jobs: ReturnType<typeof serveHome>;
+
+beforeEach(() => {
+  jobs = serveHome();
+});
+
+/** 候補を2本作ってから、編集の要求に、描いた所を通る2本と、つないだ道を評価した1本を返すようにする。 */
+async function generateAndServeEdits(user: User) {
+  jobs.respond([BASE, OTHER], LOOP_CONDITIONS);
+  await generate(user);
+  await waitFor(() => expect(candidateCards()).toHaveLength(2));
+  const answers = new Map<string, RouteCandidate[]>();
+  onBackend("POST", "/api/routes/generate", ({ body }) => {
+    const { spliced_edge_ids: edges } = body as RouteGenerateRequest;
+    const id = `edit-${answers.size}`;
+    answers.set(
+      id,
+      edges
+        ? [through(edges[0][0] + edges.map((edge) => edge[2]).join(""), "api", { cost_seconds: edges.length })]
+        : [through("ABPQCD"), through("ABRSCD", "api", { cost_seconds: 1 })],
+    );
+    return Response.json({ job_id: id });
+  });
+  onBackend("GET", "/api/routes/generate/:id", ({ path: url }) =>
+    Response.json({
+      status: "done",
+      result: {
+        routes: answers.get(url.split("/").at(-1)!),
+        conditions: makeGenerationConditions(),
+        no_candidates_reason: null,
+      },
+    }),
+  );
+}
+
+const press = (user: User, name: string | RegExp) => user.click(screen.getByRole("button", { name }));
+const EDIT = translate("route.candidate.editLabel");
+const TAKE = translate("route.edit.take");
+const UNDO = translate("route.edit.undo");
+const EDITED = translate("route.edit.edited", { number: "1" });
+const optionName = (number: number) => translate("route.tabLabel.generated", { number: String(number) });
+/** 並んだ候補のカード（先頭は「現在」）。 */
+const optionCards = () =>
+  within(screen.getByRole("list", { name: translate("route.edit.optionList") }))
+    .getAllByRole("button")
+    .filter((button) => button.hasAttribute("aria-pressed"));
+/** 選んでいるカードの、並びの番号。 */
+const chosenCard = () => optionCards().findIndex((card) => card.getAttribute("aria-pressed") === "true");
+/** 地図にそのまま（薄めずに）描いた線。 */
+const plainLines = () =>
+  mapOnScreen()
+    .sourceFeatures("route-segments")
+    .filter(({ properties }) => !properties?.faded)
+    .map(({ geometry }) => (geometry as GeoJSON.LineString).coordinates.map(([lon, lat]) => [lon, lat]));
+
+/** 「道指定」を押して、P から Q へなぞり、候補が並ぶまで待つ。 */
+async function draw(user: User) {
+  await press(user, translate("route.edit.draw"));
+  drawing.line = { geometry: { type: "LineString", coordinates: path("PQ") } };
+  act(() => drawing.finish!("line"));
+  await screen.findByRole("list", { name: translate("route.edit.optionList") });
+}
+
+describe("ルート編集", () => {
+  it("走行中に編集を始めても、走行を終えられる", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, translate("ride.mode.label"));
+    await press(user, translate("ride.routePanels"));
+    await press(user, EDIT);
+    await press(user, translate("ride.mode.label"));
+    await press(user, translate("ride.mode.end"));
+    expect(screen.queryByRole("group", { name: translate("ride.bar.label") })).toBeNull();
+  });
+
+  it("始めると、候補への操作の代わりに編集の面を出し、重ねた情報と地点・区間の操作を外して、やめると元へ戻す", async () => {
+    const { user } = renderHome();
+    await showRoadSurface(user);
+    const surfaceShown = () =>
+      mapOnScreen()
+        .visibleLayerIds()
+        .some((id) => id.includes("surface"));
+    expect(surfaceShown()).toBe(true);
+    await generateAndServeEdits(user);
+
+    await press(user, EDIT);
+    expect(screen.getByRole("region", { name: translate("route.edit.heading") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: translate("common.moreMenu") })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("map.overlay.listName") })).toBeNull();
+    expect(screen.queryByRole("button", { name: translate("ride.mode.label") })).toBeNull();
+    expect(surfaceShown()).toBe(false);
+    clickMap(ELSEWHERE);
+    expect(marksAt(ELSEWHERE)).toEqual([]);
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], ELSEWHERE);
+    expect(selectedSectionOnMap()).toEqual([]);
+
+    await press(user, translate("route.edit.back"));
+    expect(candidateCards()).toHaveLength(2);
+    expect(surfaceShown()).toBe(true);
+  });
+
+  it("描いた所を通る候補が並び、カード・地図の線・名前の札のどれを押しても選べ、選んだ道だけをそのまま描く", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    await draw(user);
+
+    expect(optionCards()).toHaveLength(3);
+    expect(chosenCard()).toBe(1);
+    expect(plainLines()).toContainEqual(path("PQ"));
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    await user.click(optionCards()[2]);
+    expect(chosenCard()).toBe(2);
+    expect(plainLines()).toContainEqual(path("RS"));
+    expect(plainLines()).not.toContainEqual(path("PQ"));
+
+    // 地図の線は並びの順（現在・候補1・候補2）。
+    const [now] = mapOnScreen().sourceFeatures("route-edit-options");
+    clickMap(ELSEWHERE, [
+      { layer: "route-edit-options-editOptionHit", properties: now.properties ?? {}, geometry: now.geometry },
+    ]);
+    expect(chosenCard()).toBe(0);
+    expect(screen.getByRole("button", { name: TAKE })).toBeDisabled();
+
+    const [tag] = screen
+      .getAllByRole("button", { name: optionName(1) })
+      .filter((button) => !optionCards().includes(button));
+    await user.click(tag);
+    expect(chosenCard()).toBe(1);
+  });
+
+  it("変更した所と難所を並べ、押した所を地図で囲む。変更を取り消すと元の道へ戻り、確定すると元のルートと重ねて出す", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    await draw(user);
+    await press(user, TAKE);
+
+    const ringed = () => linesOn("route-ringed");
+    const edits = () => screen.getByRole("list", { name: translate("route.edit.editList") });
+    await user.click(within(edits()).getAllByRole("button")[0]);
+    expect(ringed()).toEqual([path("BPQC")]);
+    const [spot] = within(screen.getByRole("list", { name: translate("route.edit.spotList") })).getAllByRole("button");
+    await user.click(spot);
+    expect(ringed()).toEqual([path("PQ")]);
+    await user.click(spot);
+    expect(ringed()).toEqual([]);
+
+    await press(user, translate("route.edit.restoreOf", { name: EDITED }));
+    await waitFor(() => expect(screen.queryByRole("list", { name: translate("route.edit.editList") })).toBeNull());
+    expect(screen.getByRole("button", { name: translate("route.edit.apply") })).toBeDisabled();
+    await press(user, UNDO);
+    expect(edits()).toBeInTheDocument();
+
+    await press(user, translate("route.edit.apply"));
+    expect(candidateCards()).toHaveLength(3);
+    expect(
+      screen.getByRole("region", { name: translate("route.editDiff.title", { name: optionName(1) }) }),
+    ).toBeInTheDocument();
+    expect(routeLinesOnMap()).toHaveLength(2);
+    expect(routeLinesOnMap()).toEqual(expect.arrayContaining([path("ABCDEFA"), path("ABPQCDEFA")]));
+  });
+
+  it("作り直しに失敗したら、前の候補を残して窓で知らせる", async () => {
+    const { user } = renderHome();
+    jobs.respond([BASE, OTHER], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    jobs.fail("混雑しています");
+    await generate(user);
+    const notice = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.remade") });
+    expect(notice).toHaveAccessibleDescription("混雑しています");
+    await user.click(within(notice).getByRole("button", { name: translate("common.close") }));
+    expect(routeLinesOnMap()).toHaveLength(2);
+  });
+});
+
+describe("スマホのルート編集の画面", () => {
+  it("候補の板の代わりに上の帯と下の板を出す。描く間は板を隠し、変更を残して戻るときだけ確かめる", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    const outcome = () => screen.queryByRole("region", { name: translate("route.outcome.list") });
+    const sheet = () => screen.queryByRole("region", { name: translate("route.edit.heading") });
+    const back = () => press(user, translate("route.edit.back"));
+
+    await press(user, EDIT);
+    expect(outcome()).toBeNull();
+    expect(sheet()).toHaveAttribute("data-level", "closed");
+    await back();
+    expect(outcome()).not.toBeNull();
+
+    await press(user, EDIT);
+    await draw(user);
+    // 板をたたんでいる間は、難所の番号を地図に出さない。
+    const spotOnMap = () => screen.queryByRole("button", { name: translate("map.editTag.number", { number: "1" }) });
+    expect(spotOnMap()).toBeNull();
+    await user.click(within(sheet()!).getByRole("button", { name: translate("common.bottomSheet.handle") }));
+    expect(sheet()).toHaveAttribute("data-level", "open");
+    expect(spotOnMap()).not.toBeNull();
+
+    await press(user, TAKE);
+    await back();
+    const dialog = screen.getByRole("dialog", { name: translate("route.edit.discardTitle") });
+    await user.click(within(dialog).getByRole("button", { name: translate("common.cancel") }));
+    expect(sheet()).not.toBeNull();
+    await back();
+    await press(user, translate("route.edit.discardConfirm"));
+    expect(outcome()).not.toBeNull();
+  });
+});

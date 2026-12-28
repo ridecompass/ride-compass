@@ -8,7 +8,7 @@ import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type { DetailsTab } from "@/features/route/RouteSettingsPanel/DetailsPicker";
 import { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
-import { MobileSpliceSheet } from "@/features/route/RouteSplicePanel/RouteSplicePanel";
+import { MobileRouteEditSheet } from "@/features/route/RouteEditPanel/RouteEditPanel";
 import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
 import { ChangeConditionsIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
@@ -16,7 +16,7 @@ import { DetailsBackButton, outcomeParts, type RoutePanelsProps } from "./RouteP
 
 /**
  * モバイルの地図の下の板。生成の前は「ルート設定」、候補が出たら「ルートの候補」の顔で出し、顔の間は見出しの行の
- * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は「条件変更」と「クリア」で、どちらも流れを前へ戻る操作として並べる。
+ * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は、流れを前へ戻る「条件変更」。
  * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
  * 詳細設定も同じ板の顔で、見出しの行は持たず、「条件へ戻る」（閉じて地図を広く見ている間も、開かずに終えられる）とタブをつまみの行に置く。
  * 走行中は、帯の「ルート」で出している間だけ出す。
@@ -26,7 +26,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
   const t = useTranslations();
   if (!isMobile || !panels.panelsShown) return null;
   const { results } = route;
-  if (panels.spliceScreen) return <MobileSpliceSheet {...panels.spliceScreen} nameOf={results.nameOf} />;
+  if (panels.editScreen) return <MobileRouteEditSheet {...panels.editScreen} segment={results} />;
   const sheetProps = { level: panels.sheetLevel, onLevelChange: panels.setSheetLevel };
   const generate = <GenerateSplitButton conditions={props.conditions} generation={route.generation} />;
   const settingsFace = panels.shownPanel === "routeSettings";
@@ -60,7 +60,6 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
               <ChangeConditionsIcon />
               {t("route.panels.changeConditions")}
             </Button>
-            {outcome.clear}
           </>
         }
         end={outcome.actions}

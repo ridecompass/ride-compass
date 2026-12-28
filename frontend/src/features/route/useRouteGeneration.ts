@@ -25,7 +25,7 @@ const GENERATION_IDLE: Generation = { status: "idle", notice: null };
 interface GeneratedConditions {
   /** 目的地が道路網から外れていて、backendが最寄りの行ける地点へ補正したか。 */
   destinationCorrected: boolean;
-  /** 送った入力そのもの。乗り換えで合成した経路も同じ条件で評価する。 */
+  /** 送った入力そのもの。編集で組んだ経路も同じ条件で評価する。 */
   input: GenerationInput;
   /** backendが実際に使った条件（応答の`conditions`。補った避け方・距離の許容幅・補正した目的地を含む）。 */
   applied: GenerationConditions;

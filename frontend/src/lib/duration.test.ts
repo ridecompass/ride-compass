@@ -4,7 +4,7 @@
  * 1分に満たないものは「1分未満」、数として読めない秒は「—」にする。`lib/duration.ts: reachesMinute`——その1分の線。
  *
  * ここで見ないもの:
- * - どの所要時間をどこに出すか → 使う部品（候補の一覧・候補の中身・乗り換えの比較）のテスト
+ * - どの所要時間をどこに出すか → 使う部品（候補の一覧・候補の中身・編集の候補）のテスト
  */
 import { translate } from "@/i18n/config";
 import { describe, expect, it } from "vitest";

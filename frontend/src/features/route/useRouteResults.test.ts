@@ -1,13 +1,13 @@
 /**
  * 「ルートの候補」の状態（`useRouteResults.ts`）——生成した候補・編集で作ったルート・選んだルート・地図で押した区間を
  * 返す。生成の結果で入れ替えると先頭を選び、編集で作ったルートは元を
- * 上書きせず作った順の番号で足して選ぶ。乗り換えで作った経路と同じ道の候補は、同じ道で選んだと分かる形で選ぶ。
+ * 上書きせず作った順の番号で足して選ぶ。編集で作った経路と同じ道の候補は、同じ道で選んだと分かる形で選ぶ。
  * 入れ替えると、押した区間を外す。
  *
  * ここで見ないもの:
  * - 候補の並び（backendの並びのまま）・一覧の見出しと名前 → `useRouteGeneration.result.test.ts`・`routeTabLabel.test.ts`
- * - 状態の描き方（タブ・区間の詳細・元との違い） → `RouteOutcome/RouteOutcome.test.tsx`・`RouteOutcome/RouteOutcome.selected.test.tsx`・`EditDifference/EditDifference.test.tsx`
- * - 生成・乗り換えの結果を入れる受け渡しと、地図に描くルート・「クリア」で消すこと → `app/page.test.tsx`
+ * - 状態の描き方（タブ・区間の詳細・元との違い） → `RouteOutcome/RouteOutcome.test.tsx`・`RouteOutcome/RouteOutcome.selected.test.tsx`
+ * - 生成・編集の結果を入れる受け渡しと、地図に描くルート・「クリア」で消すこと → `app/page.test.tsx`
  * - 候補を選び直すと押した区間を外すこと → `app/page.popups.test.tsx`・`app/page.map.test.tsx`
  *
  * 編集の元が一覧に無いとき（`selectedEdit.origin`がnull）は通さない: 編集は一覧にあるルートからしか作れず、一覧を
@@ -23,7 +23,7 @@ import { useRouteResults } from "./useRouteResults";
 
 const FIRST = makeRouteCandidate({ id: "r1", distance_km: 30 });
 const SECOND = makeRouteCandidate({ id: "r2", distance_km: 32 });
-// backendは合成のルートへ毎回同じidを付ける
+// backendはつないだ経路へ毎回同じidを付ける
 const SPLICED = makeRouteCandidate({ id: "spliced-00", kind: "spliced", distance_km: 31 });
 
 const SEGMENT: SelectedRouteSegment = {
@@ -63,17 +63,6 @@ describe("生成の結果", () => {
     expect(result.current.routes).toEqual([next, FIRST]);
     expect(result.current.selectedCandidate).toEqual(next);
     expect(result.current.selectedRouteSegment).toBeNull();
-  });
-
-  it("おすすめの順が1kmあたりかは、応答の並びの値に従う", () => {
-    const rendered = renderResults();
-    const ordered = (per_km: boolean) => makeRouteCandidate({ id: "r1", order: { per_km, seconds: 240 } });
-
-    act(() => rendered.result.current.replaceWithGenerated([ordered(true)], 31));
-    expect(rendered.result.current.ordersPerKm).toBe(true);
-
-    act(() => rendered.result.current.replaceWithGenerated([ordered(false)]));
-    expect(rendered.result.current.ordersPerKm).toBe(false);
   });
 
   it("並べ替えていても、新しい結果はおすすめの順へ戻す", () => {
@@ -150,7 +139,7 @@ describe("選ぶ", () => {
     expect(rendered.result.current.selectedRouteId).toBe("spliced-1");
   });
 
-  it("乗り換えで作った経路と同じ道の候補は、選んで押した区間を外し、同じ道で選んだと返す。選び直すと返さない", () => {
+  it("編集で作った経路と同じ道の候補は、選んで押した区間を外し、同じ道で選んだと返す。選び直すと返さない", () => {
     const rendered = renderResults();
     generated(rendered);
     pressSegment(rendered);

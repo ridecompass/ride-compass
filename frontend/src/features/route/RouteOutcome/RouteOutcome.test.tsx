@@ -4,7 +4,7 @@
  * ここで見ないもの: 選んだ候補の中身（元との違い・道のりのグラフ・内訳・区間の詳しく・編集面） → `RouteOutcome.selected.test.tsx`。
  * 一覧の並び・群・名前の決め方 → `features/route/routeTabLabel.ts`。
  * 結果の状態の移り変わり → `features/route/useRouteResults.ts`。値を子・文へそのまま渡すだけの所
- * （内訳・事実等）は1行の委譲なので見ない。候補1本へのほかの操作（合成・GPX）
+ * （内訳・事実等）は1行の委譲なので見ない。候補1本へのほかの操作（編集・GPX）
  * → `features/route/RouteCandidateActions/RouteCandidateActions.tsx`（置き場は見出しの行の`RouteOutcomeHeaderActions.tsx`）。
  *
  * 差し替えたもの: 画面の設定と費用の軸の一覧の応答（網の層）。結果の状態は値で組む（`testing/routeOutcome.tsx`）。
@@ -75,7 +75,7 @@ describe("候補の上の知らせ", () => {
     expect(screen.queryAllByRole("status")).toHaveLength(shown ? 1 : 0);
   });
 
-  it("乗り換えで作った経路と同じ道だったので選んだ候補は、一覧の名前で知らせ、そのカードを一覧の横の見える範囲へ送る", () => {
+  it("編集で作った経路と同じ道だったので選んだ候補は、一覧の名前で知らせ、そのカードを一覧の横の見える範囲へ送る", () => {
     // 一覧は幅300pxで、選んだ2枚目のカードは右へ100pxはみ出している。
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       if (this.getAttribute("aria-label") === LIST) return new DOMRect(0, 0, 300, 44);
@@ -165,17 +165,17 @@ describe("候補の一覧", () => {
     [false, [["計 40分"], ["計 70分"]]],
   ] as const)(
     "おすすめ順の間は、おすすめの順を決めた費用を強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
-    (ordersPerKm, sorted) => {
+    (perKm, sorted) => {
       // 応答の並びの値（費用 2400秒・10km と 4200秒・20km の1kmあたりか合計）
-      const orderOf = (cost: number, km: number) => ({ per_km: ordersPerKm, seconds: ordersPerKm ? cost / km : cost });
+      const orderOf = (cost: number, km: number) => ({ per_km: perKm, seconds: perKm ? cost / km : cost });
       const generated = [
         route("a", { distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400, order: orderOf(2400, 10) }),
         route("b", { distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200, order: orderOf(4200, 20) }),
       ];
-      renderOutcome({ results: resultsOf({ generated, ordersPerKm }) });
+      renderOutcome({ results: resultsOf({ generated }) });
       expect(sortedValues()).toEqual(sorted);
       const button = screen.getByRole("button", { name: translate("route.outcome.sort.label") });
-      expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(ordersPerKm);
+      expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(perKm);
     },
   );
 
@@ -193,7 +193,7 @@ describe("候補の一覧", () => {
     expect(results.setSort).toHaveBeenCalledWith("distance");
   });
 
-  it("合成で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前の前の印に意味を持ち、並べ替えの値を強めない", () => {
+  it("編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前の前の印に意味を持ち、並べ替えの値を強めない", () => {
     const edit: EditedRoute = {
       route: route("spliced-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",

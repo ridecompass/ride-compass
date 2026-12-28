@@ -187,7 +187,7 @@ export default function BottomSheet({
             variant="ghost"
             size="bare"
             className={cn(
-              "relative w-full cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']",
+              "relative w-full cursor-ns-resize touch-none rounded-none border-0 [&_svg]:h-2.5 [&_svg]:w-9 after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']",
               // 操作を載せる行は、指で押せる高さにする。
               gripStart || gripEnd ? "h-11" : "h-7",
             )}
@@ -198,7 +198,16 @@ export default function BottomSheet({
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerCancel}
             onClick={handleClick}
-          />
+          >
+            {/* 押すとどちらへ動くかを、向きで見せる。 */}
+            <svg viewBox="0 0 36 10" aria-hidden="true" className="fill-none stroke-muted stroke-3">
+              <path
+                d={level === "open" ? "M4 2 18 8 32 2" : "M4 8 18 2 32 8"}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Button>
           {gripStart && <div className="absolute inset-y-0 left-4 flex items-center">{gripStart}</div>}
           {gripEnd && <div className="absolute inset-y-0 right-4 flex items-center">{gripEnd}</div>}
         </div>
