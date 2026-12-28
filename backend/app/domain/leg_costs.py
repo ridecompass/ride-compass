@@ -7,6 +7,7 @@
 「レグ別コスト配列」節が持つ。
 """
 
+import copy
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -39,7 +40,7 @@ from app.domain.elevation_profile import FLAT, NO_GRADE_LIMIT, ElevationProfiles
 from app.domain.search_materials import SearchMaterials
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
 from app.domain.road_network import MaterialFills
-from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks
+from app.domain.road_avoidance import AvoidanceLevel, RoadAvoidanceMasks, level_multipliers
 from app.domain.search_graph import EDGE_VALUE_DTYPE, kernel_array
 from app.domain.stop_events import STOP_EVENT_KIND_OF
 from app.domain.traffic import (
@@ -267,6 +268,8 @@ class LegCostComposer:
         # レグの判定が替わる）。倍率は所要時間に掛けて探索の費用にし、予想の所要時間と代償には掛けない。
         self._avoidance = search_masks
         self.ride_bands = ride_bands
+        # 探索の費用に掛ける倍率（切り出した区間の順）。
+        self._search_scale = ride_bands.cost_scale
         #: 区間の費用が所要時間に対して下がる最小の倍率（好む側の段と走りたい帯の最小の倍率の積。どちらも無ければ1）。探索の見込み
         #: （`domain/route_search.py: heuristic_seconds_per_m`）を、費用の下界に保つよう緩める。レグの規制の判定で下がれば、そこで緩める。
         self.min_cost_scale = float(search_masks.cost_scale.min(initial=1.0)) * ride_bands.min_cost_scale
@@ -284,6 +287,14 @@ class LegCostComposer:
         self._regulations = regulations
         self._regulation_margin_hours = settings.tuning.checked(
             REGULATION_MARGIN_MINUTES_ID, lambda v: v >= 0, "0以上") / 60.0
+
+    def avoiding(self, edges: np.ndarray) -> "LegCostComposer":
+        """探索用グラフの区間`edges`を「なるべく避ける」探索の費用を合成する写し（表示の値は変えない）。`edges`には走りたい帯の割り引きを
+        掛けない——帯の近くの道のうち、`edges`でない方を選ばせる。"""
+        avoiding = copy.copy(self)
+        avoiding._search_scale = self._search_scale.copy()
+        avoiding._search_scale[self._lazy_row_index[edges]] = level_multipliers(self._settings.tuning)["avoid"]
+        return avoiding
 
     @cached_property
     def _materials(self) -> dict[str, MaterialColumn]:
@@ -327,7 +338,7 @@ class LegCostComposer:
         add_elapsed_ms(steps_ms, "speed", speed_started)
         finish_started = start_timer()
         cost, travel = _leg_cost_arrays(
-            travel_seconds, inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale, self.ride_bands.cost_scale,
+            travel_seconds, inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale, self._search_scale,
             added_seconds, self._full_row_index, len(self._lazy_row_index),
         )
         add_elapsed_ms(steps_ms, "finish", finish_started)

@@ -361,7 +361,8 @@ _DECLARED: dict[str, TuningParameter] = {
         "「なるべく避ける」の割り増し", "倍", TuningEffect.IMMEDIATE,
         "道のレイヤの行を「なるべく避ける」にしたとき、その行に当たる区間の所要時間に掛けて探索の費用にする倍率（代償には"
         "掛けない）。2なら、代償が同じなら、その区間を通るより所要時間が倍までの回り道を選ぶ。1は避けない。「少し避ける」は"
-        "その平方根。道路タブの段の名前は、掛ける倍率で出す。" + _PREFERENCE_DEFINITION,
+        "その平方根。道路タブの段の名前は、掛ける倍率で出す。ルート編集で道を選び直すときは、範囲の中の今の道の費用（代償も含む）にも"
+        "掛けて、別の道を選ばせる。" + _PREFERENCE_DEFINITION,
     ),
     "avoidance.prefer_cost_multiplier": TuningParameter(
         "「好む」の割り引き", "倍", TuningEffect.IMMEDIATE,

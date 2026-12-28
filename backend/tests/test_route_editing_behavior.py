@@ -40,10 +40,8 @@ from tests.route_world import (
     generator_for,
     grid_network,
     lattice_at,
-    lattice_network,
     lattice_node,
     lattice_ring_edges,
-    lattice_ways,
     node_key,
     passes_in_order,
     straight_through_the_center_prohibited,
@@ -70,10 +68,10 @@ def _section(start_km: float, stop_km: float, *lines: list[tuple[int, int]]) -> 
     return SectionChange(kind="section", start_km=start_km, stop_km=stop_km, bands=[_band(line) for line in lines])
 
 
-async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS, network=LATTICE):
+async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS):
     """格子の`RING`から始めたルートの編集。"""
     generator = await generator_for(
-        root, network, map_marks=edited_bands(RouteEdit(edge_ids=now, base_edge_ids=RING, change=change)))
+        root, LATTICE, map_marks=edited_bands(RouteEdit(edge_ids=now, base_edge_ids=RING, change=change)))
     return await _edited(generator, lattice_at(0, 0), points, now, RING, change)
 
 
@@ -155,49 +153,27 @@ async def test_an_edited_route_is_refused_when_the_destination_cannot_be_snapped
         generator, at(SOUTH_WEST), FixedPoints(waypoints=[], destination=nowhere), NORTH_ROAD, SOUTH_ROAD)).candidates == []
 
 
-#: 南の辺から(1, 1)・(1, 2)へ、隣の道からも入れず、1本北の道を回ってだけ着ける格子（川を渡る橋が遠い所）。
-FAR_BRIDGE = lattice_network(6, motorway_ways={
-    way for way, ends in lattice_ways(6).items()
-    if {lattice_node(1, 1), lattice_node(1, 2)} & set(ends) and set(ends) & {lattice_node(*cell) for cell in ((0, 1), (0, 2), (1, 0), (1, 3))}})
-
-
-@pytest.mark.parametrize(("network", "lines", "through"), [
-    pytest.param(LATTICE, [[(1, 1), (1, 2), (1, 3)]], [(1, 2)], id="すぐ隣の道"),
-    pytest.param(FAR_BRIDGE, [[(1, 1), (1, 2), (1, 3)]], [(1, 2)], id="線よりずっと長く回らないと着けない道"),
-    pytest.param(LATTICE, [[(2, 3), (1, 3)], [(1, 1), (2, 1)]], [(1, 1), (1, 3)], id="2本"),
+@pytest.mark.parametrize(("lines", "through"), [
+    pytest.param([], [], id="線が無くても、今と違う道"),
+    pytest.param([[(1, 1), (1, 2), (1, 3)]], [(1, 2)], id="すぐ隣の道"),
+    pytest.param([[(2, 3), (1, 3)], [(1, 1), (2, 1)]], [(1, 1), (1, 3)], id="2本"),
 ])
-async def test_only_the_chosen_section_is_replaced_and_the_change_can_be_taken_back(road_network_root, network, lines, through):
-    """始点から終点までを、描いた線それぞれの所を通る道へ替え、外はそのまま残す。見比べる範囲の値の差は、ルート全体の差と同じになる。
+async def test_only_the_chosen_section_is_replaced_and_the_change_can_be_taken_back(road_network_root, lines, through):
+    """始点から終点までを、描いた線の近くを走る道へ替え、外はそのまま残す。見比べる範囲の値の差は、ルート全体の差と同じになる。
     取り消すと元へ戻る。"""
-    candidates = (await _lattice_edit(road_network_root, _section(0, 4, *lines), network=network)).candidates
+    candidates = (await _lattice_edit(road_network_root, _section(0, 4, *lines))).candidates
 
     assert candidates
-    (restored,) = (await _lattice_edit(road_network_root, RESTORE, candidates[0].edge_ids, network=network)).candidates
+    (restored,) = (await _lattice_edit(road_network_root, RESTORE, candidates[0].edge_ids)).candidates
     assert (restored.edge_ids, restored.edit.changes) == (RING, [])
+    for cell in through:
+        assert node_key(lattice_node(*cell)) in candidates[0].node_ids
     for made in candidates:
-        for cell in through:
-            assert node_key(lattice_node(*cell)) in made.node_ids
         # 南の辺（1辺は4区間）の外は、今の道のまま。
         assert made.edge_ids != RING and made.edge_ids[-12:] == RING[-12:]
         assert made.edit.after.distance_km - made.edit.before.distance_km == pytest.approx(made.distance_km - restored.distance_km, abs=0.05)
         assert len(made.edit.changes) == 1
         assert made.ride_band_km == []  # 変更の線は、条件に描いた「走りたい所」に数えない。
-
-
-async def test_lines_are_passed_in_the_order_of_the_route_whatever_the_order_they_were_drawn(road_network_root):
-    """今のルートの同じ交差点(0, 2)の少し手前と少し先に描いた2本を、描いた順で通ると、行って戻る道になる。"""
-    def beside(row: int, shift: float) -> RideBandMark:
-        cell, step = lattice_at(row, 2), lattice_at(row, 3).longitude - lattice_at(row, 2).longitude
-        path = [cell.model_copy(update={"longitude": cell.longitude + step * (shift + end)}) for end in (-0.1, 0.1)]
-        return RideBandMark(kind="ride_band", path=path, width_m=200)
-
-    bands = [beside(1, -0.3), beside(2, 0.3)]
-    first, second = [
-        (await _lattice_edit(road_network_root, SectionChange(kind="section", start_km=0, stop_km=4, bands=drawn))).candidates
-        for drawn in (bands, bands[::-1])]
-
-    assert first
-    assert [made.edge_ids for made in first] == [made.edge_ids for made in second]
 
 
 @pytest.mark.parametrize("waypoint", [pytest.param((0, 2), id="範囲の中"), pytest.param((3, 0), id="範囲の外")])
@@ -225,6 +201,14 @@ def test_detours_count_as_one_change_only_when_they_barely_touch_the_old_road(sh
     same = [span for span in spans if span.same]
     assert same
     assert all(before[slice(*span.before)] == after[slice(*span.after)] for span in same)
+
+
+async def test_a_section_up_to_the_end_of_the_loop_keeps_the_roads_before_it(road_network_root):
+    candidates = (await _lattice_edit(road_network_root, _section(8, 16))).candidates
+
+    assert candidates
+    for made in candidates:
+        assert made.edge_ids != RING and made.edge_ids[:8] == RING[:8]
 
 
 async def test_a_section_with_no_other_road_is_refused_with_the_reason(road_network_root):

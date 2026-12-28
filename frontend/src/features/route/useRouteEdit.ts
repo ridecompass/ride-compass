@@ -192,7 +192,7 @@ export function useRouteEdit({
     return { options, chosenId: options[1].shape.current.id, sort: "recommended" };
   };
 
-  /** 始点から終点までを、描いた線の所を通る道に替える候補を探す。線を描いていなければ、描くのをやめるだけ。 */
+  /** 始点から終点までを、描いた線の近くを走る道に替える候補を探す。線を描いていなければ、描くのをやめるだけ。 */
   const search = () => {
     const { ends, bands } = session!;
     if (bands.length === 0) return patch({ step: null });

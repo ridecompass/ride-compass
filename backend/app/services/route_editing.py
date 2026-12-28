@@ -1,14 +1,13 @@
 """ルート編集の道の選び直し: 今のルートの一部か全体の道を、生成と同じ道の選び（`RoadGraphEngine.trace_fixed_points`・`select_routes`）で
-選び直し、評価して返す。ここが決めるのは、選び直す範囲・通らせる点・選ばれた道のうちどれを候補にするかだけ。"""
+選び直し、評価して返す。ここが決めるのは、選び直す範囲・避けさせる今の道・選ばれた道のうちどれを候補にするかだけ。"""
 
 import logging
+from dataclasses import replace
 from datetime import datetime
 
 import numpy as np
-import shapely
 
 from app.domain.errors import RoutingError
-from app.domain.geo import haversine_distance_km_pairs, plane_m
 from app.domain.loop_routing import TracedLoop
 from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteEditResult, SectionFigures
@@ -52,44 +51,32 @@ class _Editor:
             return [self.now[:c] + self.base[a:b] + self.now[d:]]
         if isinstance(change, SectionChange):
             return await self._section(change, waypoint_places)
-        return await self._through([], self.waypoints, self.end, LengthBand.around(float(self.now_m[-1]) / 1000, self.context.tuning), 1)
+        return await self._through(self.context, [], self.waypoints, self.end, LengthBand.around(float(self.now_m[-1]) / 1000, self.context.tuning), 1)
 
-    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, band: LengthBand | None, count: int) -> list[list[int]]:
+    async def _through(self, context: RoadGraphContext, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None,
+                       band: LengthBand | None, count: int) -> list[list[int]]:
         """`ridden`の先から`points`を順に通って`end`へ着く道を、生成と同じ道の選びで選んだ、出発地からの区間の列。"""
         try:
-            fixed = await self.engine.trace_fixed_points(self.context, points, end, ridden=ridden)
+            fixed = await self.engine.trace_fixed_points(context, points, end, ridden=ridden)
         except RoutingError as exc:
             logger.info("edit points could not be connected: %s", exc)
             return []
-        return [route.data for route in (await self.engine.select_routes(self.context, fixed, band, count)).traced]
+        return [route.data for route in (await self.engine.select_routes(context, fixed, band, count)).traced]
 
     async def _section(self, change: SectionChange, waypoint_places: list[int]) -> list[list[int]] | str:
-        """始点から終点までを、間の経由地と、描いた帯それぞれの真ん中を通る、今と違う道に替えたルート。"""
+        """始点から終点までを、間の経由地を通る、今と違う道に替えたルート。"""
         context, now = self.context, self.now
         self.start, self.stop = (int(np.abs(self.now_m - km * 1000).argmin()) for km in (change.start_km, change.stop_km))
         if self.start >= self.stop:
             return NO_OTHER_ROAD_REASON
-        nodes = np.array([context.origin_node, *context.lazy_graph.edge_to[now].tolist()])
-        inside = nodes[self.start:self.stop + 1]
-        origin = node_coordinates(context, int(inside[0]))
-        corners = np.column_stack(plane_m(context.node_lat[inside], context.node_lon[inside], origin))
-        road, corner_m = shapely.LineString(corners), np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(corners, axis=0).T))])
-        # 通る順は、今のルートの上の順（描いた順ではない）。
-        points = [(float(corner_m[place - self.start]), point)
-                  for place, point in zip(waypoint_places, self.waypoints, strict=True) if self.start < place < self.stop]
-        for band in change.bands:
-            # 帯は目安で、今の道の方が軽ければ通らないので、真ん中を通らせる。
-            line = np.array([[point.latitude for point in band.path], [point.longitude for point in band.path]])
-            drawn_km = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(*line[:, 1:], *line[:, :-1]))])
-            latitude, longitude = (np.array([np.interp(drawn_km[-1] / 2, drawn_km, values)]) for values in line)
-            along_m = road.project(shapely.Point(*np.column_stack(plane_m(latitude, longitude, origin))))
-            points.append((float(along_m), Coordinates(latitude=float(latitude[0]), longitude=float(longitude[0]))))
-        node = int(nodes[self.stop])
-        found = await self._through(
-            now[:self.start], [point for _, point in sorted(points, key=lambda placed: placed[0])],
-            ResolvedEnd(node, node_coordinates(context, node)), None, self.max_routes + 1)
-        roads = [road + now[self.stop:] for road in found]
-        return [road for road in roads if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
+        # 今の道は、生成が一番軽いとして選んだ道なので、避けさせないとまた同じ道になる。
+        roads = np.array(now[self.start:self.stop])
+        back = context.statics.reverse_edge[roads]
+        search = replace(context, composer=context.composer.avoiding(np.concatenate([roads, back[back >= 0]])))
+        points = [point for place, point in zip(waypoint_places, self.waypoints, strict=True) if self.start < place < self.stop]
+        node = int(context.lazy_graph.edge_to[roads[-1]])
+        found = await self._through(search, now[:self.start], points, ResolvedEnd(node, node_coordinates(context, node)), None, self.max_routes + 1)
+        return [road for road in (road + now[self.stop:] for road in found) if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
 
     def result(self, before: EvaluatedRoute, after: EvaluatedRoute, path: list[int]) -> RouteEditResult:
         """変えたルートの、元のルート・今のルートとの対応と、見比べる範囲の値。"""
