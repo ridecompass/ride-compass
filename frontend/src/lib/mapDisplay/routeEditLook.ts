@@ -1,11 +1,12 @@
-import type { RouteSegmentDetail } from "@/types/route";
+import type { HardSpot, RouteSegmentDetail } from "@/types/route";
 
-/** ルート編集の候補の名前の札か、区間の番号の丸。押すと`onPress`を呼ぶ。 */
+/** ルート編集の名前の札か、難所の種類の印。押すと`onPress`を呼ぶ。 */
 export interface RouteEditTag {
   readonly key: string;
   readonly at: readonly [number, number];
-  /** 数なら区間の番号の丸、文字なら名前の札。 */
-  readonly text: number | string;
+  readonly text: string;
+  /** 難所の種類。あれば、名前`text`の札の代わりに種類の印を置く。 */
+  readonly kind: HardSpot["kind"] | null;
   readonly pressed: boolean;
   readonly onPress: () => void;
 }

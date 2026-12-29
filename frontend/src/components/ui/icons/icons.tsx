@@ -47,6 +47,33 @@ export function SpotDataIcon({ size = 16 }: IconProps) {
   );
 }
 
+// ルートの難所の種類の形。小さな丸の中でlucideの形と並べるので、同じ24単位の枠で描く。
+const lucideSvgProps = { ...svgProps, viewBox: "0 0 24 24", strokeWidth: LUCIDE_STROKE_WIDTH };
+
+/** 転びやすい路面: でこぼこの道 */
+export function BumpyRoadIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...lucideSvgProps}>
+      <path d="M1.5 17.5h2.5c1.5 0 1.5-7 4-7s2.5 7 4 7 1.5-7 4-7 2.5 7 4 7h2.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 幹線のトンネル: 車の入ったトンネル（窓と灯は車体を抜く） */
+export function CarTunnelIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...lucideSvgProps}>
+      <path d="M2.5 21V11.5a9.5 9.5 0 0 1 19 0V21" />
+      <path
+        d="M6.7 20.1v-5.7l1.8-4.7h7l1.8 4.7v5.7z M9.1 13.7l.9-2.3h4l.9 2.3z M8.2 16.7a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M13.8 16.7a1 1 0 1 0 2 0 1 1 0 1 0-2 0"
+        fill="currentColor"
+        fillRule="evenodd"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
 /** ルート: 起点・終点のドットと曲がりくねった経路 */
 export function RouteIcon({ size = 16 }: IconProps) {
   return (

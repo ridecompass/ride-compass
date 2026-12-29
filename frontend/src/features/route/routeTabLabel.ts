@@ -45,7 +45,7 @@ export function distanceGoalOf(generated: readonly Pick<RouteCandidate, "kind">[
   return generated.length > 0 && generated.every((route) => route.kind === "loop") ? requestedKm : null;
 }
 
-/** おすすめの順で`index`番目（0から）の候補の名前。地図の札とカードに入る短さにし、難所・変更した所の番号の丸と見分けるため、数字でなく字で振る。 */
+/** おすすめの順で`index`番目（0から）の候補の名前。地図の札とカードに入る短さにする。 */
 export function candidateName(index: number): string {
   return String.fromCharCode("A".charCodeAt(0) + index);
 }

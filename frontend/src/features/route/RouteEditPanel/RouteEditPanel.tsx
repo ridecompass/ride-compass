@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
-import { PopupMarkNumber } from "@/components/MapPopup/MapPopupParts";
+import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { BackButton, Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -206,7 +206,7 @@ function Detail(props: PanelProps) {
 function Spots({ spots, focus, onFocus }: PanelProps) {
   const t = useTranslations("route.edit");
   const wordsOf = useHardSpotWords();
-  if (spots.length === 0) return <p className={cn(HINT, "m-0")}>{t("spotNone")}</p>;
+  if (spots.length === 0) return null;
   return (
     <ol aria-label={t("spotList")} className={cn(SIDEWAYS_ROW, "py-0.5")}>
       {spots.map((spot, index) => {
@@ -224,7 +224,7 @@ function Spots({ spots, focus, onFocus }: PanelProps) {
               onClick={() => onFocus(index)}
               usage={t("spotUsage")}
             >
-              <PopupMarkNumber number={index + 1} />
+              <HardSpotMark kind={spot.kind} size={24} pressed={false} />
               <span className="flex flex-col items-start leading-tight">
                 <span className="font-bold">{name}</span>
                 <span className="text-muted">{amount}</span>
@@ -252,7 +252,7 @@ function Edits({ spots, edits, reversed, focus, onFocus, onRestore, onRestoreDir
   return (
     <List aria-label={t("editList")} className="max-h-28 overflow-x-hidden overflow-y-auto">
       {rows.map(({ name, range, restore }, i) => {
-        // 地図の札の番号は、難所の続きに数える。
+        // 選んでいる所は、難所の続きに数える。
         const index = spots.length + i;
         return (
           <li key={name} className="flex items-center">

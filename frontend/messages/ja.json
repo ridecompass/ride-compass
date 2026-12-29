@@ -543,10 +543,8 @@
       "current": "現在",
       "chartUsage": "選んでいる候補と現在の道を重ねて見比べます。\n・標高: 同じ道を通る所は線が重なり、道の違う所だけ分かれます。短い方の道が途中で終わって残る空きが、距離の差です。\n・負荷: 候補と現在の道を1段ずつ並べます",
       "spotList": "難所",
-      "spotNone": "難所なし",
       "spotUsage": "地図で、この区間を囲んで示します。",
       "climb": "{up}m 最大{grade}%",
-      "stops": "{count}か所",
       "editList": "変更した所",
       "edited": "変更{number}",
       "editedRange": "{start}〜{end}km",
@@ -993,8 +991,7 @@
       "osmTagsUsage": "この道の OSM の way id とタグを、OSM の表記のまま開きます。道の情報が違うとき、OSM の側で同じ道を探せます。"
     },
     "editTag": {
-      "number": "{number}番の区間",
-      "numberUsage": "この区間を囲んで示します。もう一度押すと外します。",
+      "spotUsage": "この区間を囲んで示します。もう一度押すと外します。",
       "nameUsage": "この道を選びます。"
     },
     "streetView": {

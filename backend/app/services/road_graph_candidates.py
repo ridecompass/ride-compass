@@ -216,7 +216,7 @@ def _build_candidate(
         turns=turns,
         waypoint_distances_km=[along_km[offset] for offset in ridden.waypoint_offsets],
         segments=bins,
-        hard_spots=hard_spots_of(bins, [along_km[0], *(along_km[chunk.stop] for chunk in ridden.bin_slices)]),
+        hard_spots=hard_spots_of(segments, ridden.bin_slices, along_km, context.composer.settings.road_classes),
         cost_seconds=round(ridden.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
         penalty_seconds_per_km=penalty_seconds_per_km(

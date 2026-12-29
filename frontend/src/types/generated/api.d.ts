@@ -1221,8 +1221,15 @@ export interface components {
         };
         /** HardSpot */
         HardSpot: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "walk" | "slip" | "climb" | "headwind" | "tunnel";
             /** Axis Id */
-            axis_id: string;
+            axis_id: string | null;
+            /** Road Class */
+            road_class: string | null;
             /** Start Km */
             start_km: number;
             /** End Km */
@@ -1231,8 +1238,6 @@ export interface components {
             elevation_gain_m: number;
             /** Steepest Percent */
             steepest_percent: number;
-            /** Stop Count */
-            stop_count: number;
         };
         /** ImportRunEntry */
         ImportRunEntry: {
@@ -1822,6 +1827,18 @@ export interface components {
             };
             /** Assumed Classes */
             assumed_classes: {
+                [key: string]: string[];
+            };
+            /** Slippery Classes */
+            slippery_classes: {
+                [key: string]: string[];
+            };
+            /** Arterial Classes */
+            arterial_classes: {
+                [key: string]: string[];
+            };
+            /** Tunnel Classes */
+            tunnel_classes: {
                 [key: string]: string[];
             };
             /** Avoidance Classifications */

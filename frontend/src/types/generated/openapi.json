@@ -3982,9 +3982,38 @@
       },
       "HardSpot": {
         "properties": {
-          "axis_id": {
+          "kind": {
             "type": "string",
+            "enum": [
+              "walk",
+              "slip",
+              "climb",
+              "headwind",
+              "tunnel"
+            ],
+            "title": "Kind"
+          },
+          "axis_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Axis Id"
+          },
+          "road_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Class"
           },
           "start_km": {
             "type": "number",
@@ -4001,21 +4030,18 @@
           "steepest_percent": {
             "type": "number",
             "title": "Steepest Percent"
-          },
-          "stop_count": {
-            "type": "integer",
-            "title": "Stop Count"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "kind",
           "axis_id",
+          "road_class",
           "start_km",
           "end_km",
           "elevation_gain_m",
-          "steepest_percent",
-          "stop_count"
+          "steepest_percent"
         ],
         "title": "HardSpot"
       },
@@ -5797,6 +5823,39 @@
             "type": "object",
             "title": "Assumed Classes"
           },
+          "slippery_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Slippery Classes"
+          },
+          "arterial_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Arterial Classes"
+          },
+          "tunnel_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Tunnel Classes"
+          },
           "avoidance_classifications": {
             "additionalProperties": {
               "$ref": "#/components/schemas/AvoidanceClassification"
@@ -5817,6 +5876,9 @@
           "attached_classes",
           "detail_classes",
           "assumed_classes",
+          "slippery_classes",
+          "arterial_classes",
+          "tunnel_classes",
           "avoidance_classifications"
         ],
         "title": "RoadClassDefinitions"

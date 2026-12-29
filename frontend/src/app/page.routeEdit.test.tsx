@@ -91,6 +91,8 @@ function through(names: string, id = "api", overrides: Partial<RouteCandidate> =
     ...overrides,
   });
 }
+/** 難所の道の区分。画面の設定に無いので、難所の名前はこの鍵のまま出る。 */
+const SPOT_CLASS = "surface.gravel";
 /** 編集の答えの1本。`before`と`after`は変えた所の両端の地点、`hard`は難所の両端の地点（どれもルートの中の並びの番号）。 */
 function edited(names: string, before: [number, number], after: [number, number], hard?: [number, number]) {
   const made = through(names);
@@ -99,7 +101,15 @@ function edited(names: string, before: [number, number], after: [number, number]
   const spans = before[0] < before[1] ? [{ same: false, before: kmOf(BASE, before), after: kmOf(made, after) }] : [];
   const figures = { distance_km: 1, estimated_duration_seconds: 240, burden_seconds: 0 };
   const [start_km, end_km] = hard ? kmOf(made, hard) : [0, 0];
-  const spot = { axis_id: "vibration", start_km, end_km, elevation_gain_m: 0, steepest_percent: 0, stop_count: 0 };
+  const spot = {
+    kind: "slip" as const,
+    axis_id: null,
+    road_class: SPOT_CLASS,
+    start_km,
+    end_km,
+    elevation_gain_m: 0,
+    steepest_percent: 0,
+  };
   return {
     ...made,
     hard_spots: hard ? [spot] : [],
@@ -276,7 +286,6 @@ describe("ルート編集", () => {
     expect(optionCards()).toHaveLength(3);
     expect(chosenCard()).toBe(1);
     expect(plainLines()).toContainEqual(path("PQ"));
-    expect(screen.getByRole("status")).toBeInTheDocument();
 
     await user.click(optionCards()[2]);
     expect(chosenCard()).toBe(2);
@@ -348,12 +357,16 @@ describe("スマホのルート編集の画面", () => {
 
     await press(user, EDIT);
     await draw(user);
-    // 板をたたんでいる間は、難所の番号を地図に出さない。
-    const spotOnMap = () => screen.queryByRole("button", { name: translate("map.editTag.number", { number: "1" }) });
-    expect(spotOnMap()).toBeNull();
+    // 板をたたんでいる間は、難所の印を地図に出さない。
+    const spotOnMap = () =>
+      screen.queryAllByRole("button", { name: new RegExp(SPOT_CLASS) }).find((mark) => !sheet()!.contains(mark));
+    expect(spotOnMap()).toBeUndefined();
     await user.click(within(sheet()!).getByRole("button", { name: translate("common.bottomSheet.handle") }));
     expect(sheet()).toHaveAttribute("data-level", "open");
-    expect(spotOnMap()).not.toBeNull();
+    await user.click(spotOnMap()!);
+    // 地図の印とグラフの印は、同じ難所を指す。
+    const [inChart] = within(sheet()!).getAllByRole("button", { name: new RegExp(SPOT_CLASS) });
+    expect(inChart).toHaveAttribute("aria-pressed", "true");
 
     await press(user, TAKE);
     await back();
