@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features/route/routeTabLabel";
 
-const NO_SELECTION = { routeId: null, reused: false, spot: null };
+const NO_SPOTS: readonly number[] = [];
+const NO_SELECTION = { routeId: null, reused: false, spots: NO_SPOTS };
 
 /** ルート編集で作ったルート。元にしたルートとは別の1本で、元を上書きしない。 */
 export interface EditedRoute {
@@ -33,7 +34,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
   // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのかと、囲んでいる難所の番号。後ろの2つは、どの操作で選び直しても外れる。
-  const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean; spot: number | null }>(
+  const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean; spots: readonly number[] }>(
     NO_SELECTION,
   );
   const selectedRouteId = selection.routeId;
@@ -49,20 +50,20 @@ export function useRouteResults(told: RouteResultsEvents) {
   });
   const selectSegment = useCallback((next: SelectedRouteSegment | null) => {
     // 囲む難所と選んだ区間は、どちらか片方だけにし、選びを外す操作は両方を外す。
-    setSelection((current) => (current.spot === null ? current : { ...current, spot: null }));
+    setSelection((current) => (current.spots === NO_SPOTS ? current : { ...current, spots: NO_SPOTS }));
     if (next === segmentNow.current) return;
     segmentNow.current = next;
     setSelectedRouteSegment(next);
     latestTold.current.onSegmentChange();
   }, []);
   /** 難所を囲む。囲んでいる難所をもう一度選ぶと外す。 */
-  const focusedSpot = selection.spot;
+  const focusedSpots = selection.spots;
   const focusSpot = useCallback(
     (index: number) => {
       selectSegment(null);
-      if (index !== focusedSpot) setSelection((current) => ({ ...current, spot: index }));
+      if (!focusedSpots.includes(index)) setSelection((current) => ({ ...current, spots: [index] }));
     },
-    [selectSegment, focusedSpot],
+    [selectSegment, focusedSpots],
   );
   // 選んだルートの全体へ地図を収めるのは、生成した・カードを押した・編集で作った・元のルートへ戻ったとき（地図の線を押して
   // 選んだときは、利用者がもうその範囲を見ているので収めない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所
@@ -184,7 +185,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     selectedRouteSegment,
     selectSegment,
     /** 選んだ候補の、囲んでいる難所の番号（`hard_spots`の並び）。 */
-    focusedSpot,
+    focusedSpots,
     focusSpot,
     /** 地図が、押した区間が見えている所の外にあるかを知らせる口。 */
     setSegmentOutsideMap,

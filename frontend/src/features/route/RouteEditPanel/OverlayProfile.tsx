@@ -45,7 +45,7 @@ interface OverlayProfileProps extends Pick<RouteEditPanelProps, "spots" | "focus
 
 /**
  * 選んでいる候補と今の道を1枚に重ねるグラフ。同じ道を通る所は2本の標高の線を重ね、道の違う所だけ分かれる。その下に、負荷の色の帯を
- * 同じ横の位置で1本ずつ置く。難所は候補の線の上に種類の印で置き、押すと名前を出す。
+ * 同じ横の位置で1本ずつ置く。難所は候補の線の上に印で置き、押すと名前を出す。
  */
 export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: OverlayProfileProps) {
   const t = useTranslations("route");

@@ -25,7 +25,7 @@ export function RouteTag({ mapRef, tag }: { mapRef: RefObject<MapLibreMap | null
   const t = useTranslations();
   const element = useMapMarker(mapRef, tag.at, createTag);
   if (element === null) return null;
-  const { text, kind, pressed, onPress } = tag;
+  const { text, spot, pressed, named, onPress } = tag;
   return createPortal(
     <Button
       variant="ghost"
@@ -33,17 +33,17 @@ export function RouteTag({ mapRef, tag }: { mapRef: RefObject<MapLibreMap | null
       className="border-0 hover:enabled:bg-transparent"
       aria-pressed={pressed}
       aria-label={text}
-      usage={t(kind ? "route.spot.usage" : "map.routeTag.nameUsage")}
+      usage={t(spot ? "route.spot.usage" : "map.routeTag.nameUsage")}
       onClick={(event) => {
         // 札の押しを、下の地図を押した操作に数えない。
         event.stopPropagation();
         onPress();
       }}
     >
-      {kind ? (
+      {spot ? (
         <>
-          <HardSpotMark kind={kind} size={24} pressed={pressed} />
-          {pressed && (
+          <HardSpotMark spot={spot} size={24} pressed={pressed} />
+          {named && (
             <Badge variant="mapTag" className="absolute top-full left-1/2 mt-1 -translate-x-1/2">
               {text}
             </Badge>

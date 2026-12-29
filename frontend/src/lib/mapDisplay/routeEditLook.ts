@@ -1,20 +1,22 @@
 import type { HardSpot, RouteSegmentDetail } from "@/types/route";
 
-/** ルートに置く、名前の札か、難所の種類の印。押すと`onPress`を呼ぶ。 */
+/** ルートに置く、名前の札か、難所の印。押すと`onPress`を呼ぶ。 */
 export interface RouteTag {
   readonly key: string;
   readonly at: readonly [number, number];
   readonly text: string;
-  /** 難所の種類。あれば種類の印を置き、名前`text`は押している間だけ添える。 */
-  readonly kind: HardSpot["kind"] | null;
+  /** 難所。あれば難所の印を置き、名前`text`は`named`の間だけ添える。 */
+  readonly spot: HardSpot | null;
   readonly pressed: boolean;
+  /** 押しているのがこの1つだけか。まとめて押した印に名前を添えると、近い所で重なる。 */
+  readonly named: boolean;
   readonly onPress: () => void;
 }
 
 /** 見せているルートに重ねて地図に置くもの。 */
 export interface RouteMarks {
-  /** 選んだ区間の色で囲む区間。無ければnull。 */
-  readonly ringed: readonly GeoJSON.Position[] | null;
+  /** 選んだ区間の色で囲む区間。 */
+  readonly ringed: readonly (readonly GeoJSON.Position[])[];
   readonly tags: readonly RouteTag[];
 }
 

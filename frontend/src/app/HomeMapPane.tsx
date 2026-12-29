@@ -129,7 +129,7 @@ export default function HomeMapPane({
   // 走行中と、走りたい所を描いている間は、難所の印を出さない（描く指を印が受けてしまう）。
   const spotMarks = useRouteMarks(navigating || tapMode === "band" ? null : selected, {
     spots: selected?.hard_spots ?? [],
-    focus: results.focusedSpot,
+    focus: results.focusedSpots,
     onFocus: results.focusSpot,
   });
   const look = useMemo(() => (editing ? routeOnlyLook(mapView.look) : mapView.look), [editing, mapView.look]);

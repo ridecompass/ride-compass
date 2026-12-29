@@ -28,8 +28,8 @@ function spread(at: readonly number[]): number[] {
 export interface SpotChoice {
   /** 通る順の難所。 */
   readonly spots: readonly HardSpot[];
-  /** 選んでいる難所の番号。選んでいなければnull。 */
-  readonly focus: number | null;
+  /** 選んでいる難所の番号。 */
+  readonly focus: readonly number[];
   readonly onFocus: (index: number) => void;
 }
 
@@ -40,7 +40,7 @@ interface SpotMarksProps extends SpotChoice {
   yAt: (ratio: number) => number;
 }
 
-/** 標高の線の上に置く、難所の種類の印。押すと名前を出す。`position: relative`の、図だけを入れた枠の中に置く。 */
+/** 標高の線の上に置く、難所の印。押すと名前を出す。`position: relative`の、図だけを入れた枠の中に置く。 */
 export function SpotMarks({ spots, focus, onFocus, ratioOf, yAt }: SpotMarksProps) {
   const t = useTranslations("route.spot");
   const amountOf = useHardSpotAmount();
@@ -49,24 +49,24 @@ export function SpotMarks({ spots, focus, onFocus, ratioOf, yAt }: SpotMarksProp
     .filter(({ ratio }) => ratio >= 0 && ratio <= 1);
   const marks = spread(inView.map(({ ratio }) => ratio)).map((ratio, i) => {
     const { spot, index } = inView[i];
-    return { ...spot, amount: amountOf(spot), index, ratio, y: yAt(ratio) };
+    return { spot, amount: amountOf(spot), index, ratio, y: yAt(ratio) };
   });
-  const focused = marks.find(({ index }) => index === focus);
+  const focused = marks.find(({ index }) => focus.includes(index));
   return (
     <>
-      {marks.map(({ name, amount, kind, index, ratio, y }) => (
+      {marks.map(({ spot, amount, index, ratio, y }) => (
         <Button
           key={index}
           variant="ghost"
           size="bare"
           className="absolute size-6 -translate-1/2 justify-center rounded-full border-0"
           style={{ left: `${ratio * 100}%`, top: `${(y / PROFILE_VIEW_HEIGHT) * 100}%` }}
-          aria-label={`${name} ${amount}`.trimEnd()}
-          aria-pressed={focus === index}
+          aria-label={`${spot.name} ${amount}`.trimEnd()}
+          aria-pressed={focus.includes(index)}
           onClick={() => onFocus(index)}
           usage={t("usage")}
         >
-          <HardSpotMark kind={kind} size={MARK_PX} pressed={focus === index} />
+          <HardSpotMark spot={spot} size={MARK_PX} pressed={focus.includes(index)} />
         </Button>
       ))}
       {focused && (
@@ -79,7 +79,7 @@ export function SpotMarks({ spots, focus, onFocus, ratioOf, yAt }: SpotMarksProp
           )}
           style={{ left: `${focused.ratio * 100}%`, transform: `translateX(-${focused.ratio * 100}%)` }}
         >
-          <span className="font-bold">{focused.name}</span> {focused.amount}
+          <span className="font-bold">{focused.spot.name}</span> {focused.amount}
         </p>
       )}
     </>

@@ -3991,6 +3991,27 @@
             ],
             "title": "Kind"
           },
+          "dismount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "elevator",
+                  "locked",
+                  "closed",
+                  "cycle_barrier"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "carry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismount"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -4016,6 +4037,7 @@
         "type": "object",
         "required": [
           "kind",
+          "dismount",
           "name",
           "scattered",
           "start_km",

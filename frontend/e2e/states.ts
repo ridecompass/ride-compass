@@ -147,6 +147,7 @@ function editRouteFixture(names: readonly string[]) {
     estimated_duration_seconds: distanceKm * 240,
     hard_spots: (["walk", "slip", "tunnel"] as const).map((kind, i) => ({
       kind,
+      dismount: null,
       name: "でこぼこの石畳",
       scattered: true,
       axis_id: null,

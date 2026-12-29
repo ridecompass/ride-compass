@@ -255,19 +255,19 @@ _EVERY_ROAD = {"highway": ["residential"]}
 @pytest.mark.parametrize(
     ("ways_m", "marks", "roles", "expected"),
     [([200, 30, 200], {"tunnel_ways": [2], "dismounts_of": {2: [(0.5, "cycle_barrier"), (0.5, "elevator")]}},
-      {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("walk", "エレベーター", False, 215, 215)]),
+      {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("elevator", "エレベーター", False, 215, 215)]),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, []),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
       [("tunnel", "区分yes", False, 200, 260)]),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}}, []),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD}, []),
      ([200, 700, 200], {"dismounts_of": {1: [(0.75, "cycle_barrier")], 2: [(0.0, "cycle_barrier"), (0.2, "locked"), (0.2, "closed"), (0.9, "cycle_barrier")]}}, {},
-      [("walk", "自転車止めの柵", False, 150, 150), ("walk", "鍵のかかった門", False, 340, 340), ("walk", "自転車止めの柵", False, 830, 830)]),
+      [("cycle_barrier", "自転車止めの柵", False, 150, 150), ("locked", "鍵のかかった門", False, 340, 340), ("cycle_barrier", "自転車止めの柵", False, 830, 830)]),
      ([200, 700, 200], {"dismounts_of": {2: [(0.1, "locked"), (0.2, "locked"), (0.9, "closed")]}, "against": [2]}, {},
-      [("walk", "自転車通行止め", False, 270, 270), ("walk", "鍵のかかった門", True, 760, 830)]),
-     ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", True, 200, 350)]),
+      [("closed", "自転車通行止め", False, 270, 270), ("locked", "鍵のかかった門", True, 760, 830)]),
+     ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"carrying_classes": {"tunnel": ["yes"]}}, [("carry", "区分yes", True, 200, 350)]),
      ([200, 60, 30, 200], {"tunnel_ways": [2], "dismounts_of": {3: [(0.5, "cycle_barrier")]}}, {"slippery_classes": {"tunnel": ["yes"]}},
-      [("slip", "区分yes", False, 200, 260), ("walk", "自転車止めの柵", False, 275, 275)])],
+      [("slip", "区分yes", False, 200, 260), ("cycle_barrier", "自転車止めの柵", False, 275, 275)])],
     ids=["降りて進む道の上の柵とエレベーター", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
          "道の始まりの点は前の道で数え、離れた点と種類の違う点は分け、重なる種類は1つだけ言う", "道を逆に走り、近い点をまとめる",
          "近い階段はまとめる", "種類の違う難所はまとめない"])
@@ -288,7 +288,7 @@ async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_rout
         (candidate, *_) = (await generator.generate(
             start, FixedPoints(waypoints=[], destination=end), None, max_routes=1, start_time=DEPARTURE)).candidates
 
-    assert [(spot.kind, spot.name, spot.scattered) for spot in candidate.hard_spots] == [row[:3] for row in expected]
+    assert [(spot.dismount or spot.kind, spot.name, spot.scattered) for spot in candidate.hard_spots] == [row[:3] for row in expected]
     assert [km * 1000 for spot in candidate.hard_spots for km in (spot.start_km, spot.end_km)] == pytest.approx(
         [m for row in expected for m in row[3:]], abs=3)
 

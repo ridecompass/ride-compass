@@ -100,7 +100,15 @@ function edited(names: string, before: [number, number], after: [number, number]
   const spans = before[0] < before[1] ? [{ same: false, before: kmOf(BASE, before), after: kmOf(made, after) }] : [];
   const figures = { distance_km: 1, estimated_duration_seconds: 240, burden_seconds: 0 };
   const [start_km, end_km] = hard ? kmOf(made, hard) : [0, 0];
-  const spot = { kind: "slip" as const, name: SPOT_NAME, scattered: true, start_km, end_km, axis_id: null };
+  const spot = {
+    kind: "slip" as const,
+    dismount: null,
+    name: SPOT_NAME,
+    scattered: true,
+    start_km,
+    end_km,
+    axis_id: null,
+  };
   return {
     ...made,
     hard_spots: hard ? [spot] : [],
@@ -300,7 +308,7 @@ describe("ルート編集", () => {
     expect(chosenCard()).toBe(1);
   });
 
-  it("変更した所と難所を並べ、押した所を地図で囲む。変更を取り消すと元の道へ戻り、確定すると元のルートと重ねて出す", async () => {
+  it("変更した所を、その中の難所と並べ、押した所を地図で囲む。変更を取り消すと元の道へ戻り、確定すると元のルートと重ねて出す", async () => {
     const { user } = renderHome();
     await generateAndServeEdits(user);
     await press(user, EDIT);
@@ -311,7 +319,7 @@ describe("ルート編集", () => {
     const edits = () => screen.getByRole("list", { name: translate("route.edit.editList") });
     await user.click(within(edits()).getAllByRole("button")[0]);
     expect(ringed()).toEqual([path("BPQC")]);
-    const [spot] = within(screen.getByRole("list", { name: translate("route.edit.spotList") })).getAllByRole("button");
+    const spot = within(edits()).getByRole("button", { name: new RegExp(SPOT_NAME) });
     await user.click(spot);
     expect(ringed()).toEqual([path("PQ")]);
     await user.click(spot);
