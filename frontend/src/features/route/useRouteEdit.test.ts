@@ -76,13 +76,7 @@ let answers: Record<NonNullable<RouteGenerateRequest["edit"]>["change"]["kind"],
 let submitted: { body: unknown }[];
 
 /** 道指定の1番目の候補の難所。変えた所の外と中に1つずつ。 */
-const SPOT = {
-  kind: "slip",
-  axis_id: null,
-  road_class: "surface.gravel",
-  elevation_gain_m: 0,
-  steepest_percent: 0,
-} as const;
+const SPOT = { kind: "slip", name: "砂利", scattered: false, axis_id: null } as const;
 const OUTSIDE_SPOT = { ...SPOT, start_km: 0, end_km: 1 };
 const INSIDE_SPOT = { ...SPOT, start_km: 3, end_km: 4 };
 

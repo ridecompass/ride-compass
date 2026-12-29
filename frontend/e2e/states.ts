@@ -15,7 +15,6 @@ import {
   waitForMapLoaded,
 } from "./fixtures";
 import type { RoadSpan } from "@/types/route";
-import { vocabulary } from "@/types/generated/vocabulary";
 import type { Opener, Spot } from "./pageHelpers";
 
 // 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・ルート編集で候補が並ぶ間）と、
@@ -146,14 +145,13 @@ function editRouteFixture(names: readonly string[]) {
     geometry: { type: "LineString", coordinates: shape.geometry.coordinates.map((at, i) => [...at, heights[i]]) },
     distance_km: distanceKm,
     estimated_duration_seconds: distanceKm * 240,
-    hard_spots: (["walk", "slip", "climb", "headwind", "tunnel"] as const).map((kind, i) => ({
+    hard_spots: (["walk", "slip", "tunnel"] as const).map((kind, i) => ({
       kind,
-      axis_id: kind === "climb" ? vocabulary.climbAxisId : null,
-      road_class: "surface.gravel",
-      start_km: (distanceKm * i) / 5,
-      end_km: (distanceKm * (i + 1)) / 5,
-      elevation_gain_m: 20,
-      steepest_percent: 8,
+      name: "でこぼこの石畳",
+      scattered: true,
+      axis_id: null,
+      start_km: (distanceKm * i) / 3,
+      end_km: (distanceKm * (i + 1)) / 3,
     })),
   });
 }

@@ -97,8 +97,6 @@ LENS_UNIT = "秒/km"
 #: 分けられない——ルート全体では急な所が平らな所とならされる。境目は、平地の周回が一番軽い段、坂のある街が次の段、峠が重い側の段に入る値。
 #: 平地の中を細かく分けない——分けると、楽なルートが重い色に見える。
 ROUTE_BURDEN_BANDS = dict(zip((0.0, 65.0, 80.0, 100.0, 130.0, 180.0, 260.0, 400.0), ROUTE_BURDEN_COLORS, strict=True))
-#: ルートの区間の坂と向かい風を難所に数える、1kmあたりの負担の秒の下限（`ROUTE_BURDEN_BANDS`の重い側の3段）。
-HARD_SPOT_SECONDS_PER_KM = sorted(ROUTE_BURDEN_BANDS)[-3]
 
 
 class LensBands(StrictModel):

@@ -335,23 +335,22 @@ class RouteTurn(StrictModel):
     on_foot: bool
 
 
-#: 難所の種類: 自転車を降りて進む・転びやすい路面・坂・向かい風・幹線のトンネル。
-HardSpotKind = Literal["walk", "slip", "climb", "headwind", "tunnel"]
+#: 難所の種類: 自転車を降りる所（降りて進む道・自転車止めの柵）・転びやすい路面・幹線のトンネル。
+HardSpotKind = Literal["walk", "slip", "tunnel"]
 
 
 class HardSpot(StrictModel):
-    """難所1つ（`domain/hard_spots.py`）。範囲はルートの始まりからのkm。"""
+    """難所1つか、近い同じ種類の難所のまとまり（`domain/hard_spots.py`）。範囲はルートの始まりからのkm。"""
 
     kind: HardSpotKind
-    # 坂と向かい風の軸。道の区分で決まる種類はNone。
-    axis_id: str | None
-    # 道の区分で決まる種類の、一番長い区分（道の区分の行の鍵。`AvoidanceStretch.row_key`と同じ形）。坂と向かい風はNone。
-    road_class: str | None
+    # 画面に出す名前。いくつもの名前がまとまれば、一番長いもの。
+    name: str
+    # 範囲の全部ではなく、その間のところどころにあるか。まとめたものと、柵のある道の端から端までを範囲にする柵で立つ。
+    scattered: bool
     start_km: float
     end_km: float
-    # 範囲の中で上る高さと、一番急な上り。
-    elevation_gain_m: float
-    steepest_percent: float
+    # いつもNone。開いたままの前の版の画面は、この欄が無いと描けずに落ちる。
+    axis_id: None = None
 
 
 class EvaluatedRoute(StrictModel):

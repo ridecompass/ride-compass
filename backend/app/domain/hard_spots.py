@@ -1,4 +1,4 @@
-"""ルートの難所: ロードバイクで降りる・転びやすい・きつい・車が危ない所を、ルートの道の区分と負荷から取り出す。
+"""ルートの難所: ロードバイクで降りる・転びやすい・車が危ない所のうち、標高のグラフを見ても分からないものを、道の区分と道の上の柵から取り出す。
 
 乗る人の感じ方や、アプリの知らない条件（雨・門の開け閉め）で変わるものは入れない。
 """
@@ -7,65 +7,61 @@ from collections import defaultdict
 from collections.abc import Sequence
 from itertools import groupby
 
-from app.domain.cost_axes import EFFORT_AXES, EffortItem, HARD_SPOT_SECONDS_PER_KM
+from app.domain.attributes import CategoricalColumn, value_members
 from app.domain.road_classes import RoadClassDefinitions
-from app.domain.route import EdgeSegment, HardSpot, HardSpotKind, elevation_gain
+from app.domain.route import EdgeSegment, HardSpot, HardSpotKind
+from app.domain.traffic import BARRIER_VALUES
 
-#: きつい所に数える体力の費目。
-_EFFORT_KINDS: dict[EffortItem, HardSpotKind] = {"gravity": "climb", "air": "headwind"}
-_EFFORT_KIND_OF_AXIS = {axis_id: _EFFORT_KINDS[item] for axis_id, item in EFFORT_AXES.items() if item in _EFFORT_KINDS}
-#: 難所に出す幹線のトンネルの長さの下限（km）。短いものは線路や道の下をくぐる所で、すぐ抜ける。
-_MIN_TUNNEL_KM = 0.05
+#: 自転車を降りるか、ほとんど止まって抜ける柵（道の上の柵等の値）。
+_DISMOUNT_BARRIER = "cycle_barrier"
+#: 難所に出す長さの下限（km）。短いトンネルは線路や道の下をくぐる所で、短い未舗装は歩道の継ぎ目等で、どちらもすぐ抜ける。
+_MIN_KM: dict[HardSpotKind, float] = {"tunnel": 0.05, "slip": 0.05}
+#: 同じ種類の難所の間がこの長さ（km）までなら、1つにまとめる。街を見渡す縮尺の地図で印どうしが重なる近さ。
+_TOGETHER_KM = 0.1
 
 
-def _hazard_of(edge: EdgeSegment, definitions: RoadClassDefinitions) -> tuple[HardSpotKind | None, str | None]:
-    """道`edge`の区分だけで決まる難所の種類と、その区分の行の鍵。いくつも当たれば、降りる・トンネル・転びやすいの順に1つ。"""
-    def row_of(*selections: dict[str, list[str]]) -> str | None:
-        return next((f"{key}.{value}" for selection in selections for key, class_keys in selection.items()
-                     if (value := edge.road_classes.get(key)) in class_keys), None)
+def _hazard_of(edge: EdgeSegment, definitions: RoadClassDefinitions) -> tuple[HardSpotKind, str] | None:
+    """道`edge`の区分で決まる難所の種類と、その区分の名前。いくつも当たれば、降りる・トンネル・転びやすいの順に1つ。"""
+    def label_of(*selections: dict[str, list[str]]) -> str | None:
+        return next((definitions.classifications[key].classes[value].label for selection in selections
+                     for key, class_keys in selection.items() if (value := edge.road_classes.get(key)) in class_keys), None)
 
-    if (walked := row_of(definitions.carrying_classes, definitions.walking_classes)) is not None:
+    if (walked := label_of(definitions.carrying_classes, definitions.walking_classes)) is not None:
         return "walk", walked
-    if (tunnel := row_of(definitions.tunnel_classes)) is not None and row_of(definitions.arterial_classes) is not None:
+    if (tunnel := label_of(definitions.tunnel_classes)) is not None and label_of(definitions.arterial_classes) is not None:
         return "tunnel", tunnel
-    slippery = row_of(definitions.slippery_classes)
-    return (None if slippery is None else "slip"), slippery
+    slippery = label_of(definitions.slippery_classes)
+    return None if slippery is None else ("slip", slippery)
 
 
-def hard_spots_of(edges: Sequence[EdgeSegment], bin_slices: Sequence[slice], along_km: Sequence[float],
+def hard_spots_of(edges: Sequence[EdgeSegment], barriers: CategoricalColumn, along_km: Sequence[float],
                   definitions: RoadClassDefinitions) -> list[HardSpot]:
-    """ルートの道`edges`（境の道のりは`along_km`）の難所を、通る順に。道の区分で決まるものは道の続く所ごと、坂と向かい風は
-    `bin_slices`の区間ごとに見る。"""
-    hazards = [_hazard_of(edge, definitions) for edge in edges]
+    """ルートの道`edges`（道の上の柵等の値は`barriers`、境の道のりは`along_km`）の難所を、通る順に。"""
+    # （難所の種類, 柵か）→ 道の番号 → 名前。柵は、降りて進む道の上のもののほかは、区分で決まる難所と同じ道にあっても別に言う。
+    names: defaultdict[tuple[HardSpotKind, bool], dict[int, str]] = defaultdict(dict)
+    for index, edge in enumerate(edges):
+        kind, name = _hazard_of(edge, definitions) or (None, "")
+        if kind is not None:
+            names[kind, False][index] = name
+        if kind != "walk" and _DISMOUNT_BARRIER in value_members(barriers.value_at(index) or ""):
+            names["walk", True][index] = BARRIER_VALUES[_DISMOUNT_BARRIER].label
 
-    def spot(kind: HardSpotKind, indexes: Sequence[int], axis_id: str | None, road_class: str | None) -> HardSpot:
-        return HardSpot(
-            kind=kind, axis_id=axis_id, road_class=road_class, start_km=along_km[indexes[0]], end_km=along_km[indexes[-1] + 1],
-            elevation_gain_m=elevation_gain(edges[index].elevation_gain_m for index in indexes) or 0.0,
-            steepest_percent=max(0.0, *(edges[index].sustained_gradient_percent or 0.0 for index in indexes)))
-
-    def hard_axis(part: tuple[list[int], float]) -> str | None:
-        indexes, km = part
-        # 降りて進む道の負荷は、その道の難所が言う。
-        if hazards[indexes[0]][0] == "walk":
-            return None
-        seconds = {axis_id: sum(edges[index].axis_seconds.get(axis_id, 0.0) for index in indexes) for axis_id in _EFFORT_KIND_OF_AXIS}
-        return max(seconds, key=seconds.__getitem__) if sum(seconds.values()) >= HARD_SPOT_SECONDS_PER_KM * km else None
-
-    # 坂と向かい風は、区間を、乗って走る続きと降りて進む続きに分けて見る。重いかは区間の長さで割って決める——続きの長さで割ると、
-    # 短い坂が1つあるだけで難所になる。
-    parts = [(list(run), along_km[chunk.stop] - along_km[chunk.start]) for chunk in bin_slices for _, run in
-             groupby(range(chunk.start, chunk.stop), key=lambda index: hazards[index][0] == "walk")]
     spots = []
-    for kind, run in groupby(range(len(edges)), key=lambda index: hazards[index][0]):
-        there = list(run)
-        if kind is None or (kind == "tunnel" and along_km[there[-1] + 1] - along_km[there[0]] < _MIN_TUNNEL_KM):
-            continue
-        m_by_class: defaultdict[str | None, float] = defaultdict(float)
-        for index in there:
-            m_by_class[hazards[index][1]] += edges[index].length_m
-        spots.append(spot(kind, there, None, max(m_by_class, key=m_by_class.__getitem__)))
-    for axis_id, heavy in groupby(parts, key=hard_axis):
-        if axis_id is not None:
-            spots.append(spot(_EFFORT_KIND_OF_AXIS[axis_id], [index for indexes, _ in heavy for index in indexes], axis_id, None))
+    for (kind, is_barrier), name_of in names.items():
+        stretches: list[list[int]] = []
+        for _, run in groupby(enumerate(name_of), key=lambda at: at[1] - at[0]):
+            there = [index for _, index in run]
+            if along_km[there[-1] + 1] - along_km[there[0]] < _MIN_KM.get(kind, 0.0):
+                continue
+            if stretches and along_km[there[0]] - along_km[stretches[-1][-1] + 1] <= _TOGETHER_KM:
+                stretches[-1] += there
+            else:
+                stretches.append(there)
+        for stretch in stretches:
+            m_by_name: defaultdict[str, float] = defaultdict(float)
+            for index in stretch:
+                m_by_name[name_of[index]] += edges[index].length_m
+            spots.append(HardSpot(kind=kind, name=max(m_by_name, key=m_by_name.__getitem__),
+                                  scattered=is_barrier or stretch[-1] - stretch[0] >= len(stretch),
+                                  start_km=along_km[stretch[0]], end_km=along_km[stretch[-1] + 1]))
     return sorted(spots, key=lambda found: found.start_km)

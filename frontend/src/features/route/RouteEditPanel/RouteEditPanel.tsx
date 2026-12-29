@@ -31,7 +31,7 @@ import { metricDifferences } from "@/features/route/routeEditDiff";
 import { sortedCandidates } from "@/features/route/routeTabLabel";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
-import { useHardSpotWords } from "@/features/route/useHardSpotWords";
+import { useHardSpotAmount } from "@/features/route/useHardSpotAmount";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { DISTANCE_SHOWN, formatKm, formatMetric } from "@/lib/numberFormat";
@@ -206,34 +206,31 @@ function Detail(props: PanelProps) {
 function Spots({ spots, focus, onFocus }: PanelProps) {
   const t = useTranslations("route.edit");
   const tSpot = useTranslations("route.spot");
-  const wordsOf = useHardSpotWords();
+  const amountOf = useHardSpotAmount();
   if (spots.length === 0) return null;
   return (
     <ol aria-label={t("spotList")} className={cn(SIDEWAYS_ROW, "py-0.5")}>
-      {spots.map((spot, index) => {
-        const { name, amount } = wordsOf(spot);
-        return (
-          <li key={index} className="flex-none">
-            <Button
-              variant="ghost"
-              size="bare"
-              className={cn(
-                "text-caption min-h-10 gap-1.5 rounded-sm border border-border py-1 pr-2.5 pl-1.5 whitespace-nowrap tabular-nums",
-                focus === index && "border-accent bg-accent-bg",
-              )}
-              aria-pressed={focus === index}
-              onClick={() => onFocus(index)}
-              usage={tSpot("usage")}
-            >
-              <HardSpotMark kind={spot.kind} size={24} pressed={false} />
-              <span className="flex flex-col items-start leading-tight">
-                <span className="font-bold">{name}</span>
-                <span className="text-muted">{amount}</span>
-              </span>
-            </Button>
-          </li>
-        );
-      })}
+      {spots.map((spot, index) => (
+        <li key={index} className="flex-none">
+          <Button
+            variant="ghost"
+            size="bare"
+            className={cn(
+              "text-caption min-h-10 gap-1.5 rounded-sm border border-border py-1 pr-2.5 pl-1.5 whitespace-nowrap tabular-nums",
+              focus === index && "border-accent bg-accent-bg",
+            )}
+            aria-pressed={focus === index}
+            onClick={() => onFocus(index)}
+            usage={tSpot("usage")}
+          >
+            <HardSpotMark kind={spot.kind} size={24} pressed={false} />
+            <span className="flex flex-col items-start leading-tight">
+              <span className="font-bold">{spot.name}</span>
+              <span className="text-muted">{amountOf(spot)}</span>
+            </span>
+          </Button>
+        </li>
+      ))}
     </ol>
   );
 }

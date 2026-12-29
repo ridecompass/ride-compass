@@ -1225,19 +1225,17 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "walk" | "slip" | "climb" | "headwind" | "tunnel";
-            /** Axis Id */
-            axis_id: string | null;
-            /** Road Class */
-            road_class: string | null;
+            kind: "walk" | "slip" | "tunnel";
+            /** Name */
+            name: string;
+            /** Scattered */
+            scattered: boolean;
             /** Start Km */
             start_km: number;
             /** End Km */
             end_km: number;
-            /** Elevation Gain M */
-            elevation_gain_m: number;
-            /** Steepest Percent */
-            steepest_percent: number;
+            /** Axis Id */
+            axis_id: null;
         };
         /** ImportRunEntry */
         ImportRunEntry: {

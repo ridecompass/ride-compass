@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 
 import type { SpotChoice } from "@/features/route/ProfileChart/SpotMarks";
-import { useHardSpotWords } from "@/features/route/useHardSpotWords";
+import { useHardSpotAmount } from "@/features/route/useHardSpotAmount";
 import type { RouteMarks } from "@/lib/mapDisplay/routeEditLook";
 import { pointAtKm, routeTrack, trackBetween } from "@/lib/routeDistance";
 import type { RouteCandidate } from "@/types/route";
@@ -23,15 +23,16 @@ export function useRouteMarks(
   { spots, focus, onFocus }: SpotChoice,
   named: readonly NamedStretch[] = NONE,
 ): RouteMarks {
-  const wordsOf = useHardSpotWords();
+  const amountOf = useHardSpotAmount();
   return useMemo(() => {
     if (route === null) return { ringed: null, tags: [] };
     const track = routeTrack(route.segments);
     const marked = [
-      ...spots.map((spot) => {
-        const { name, amount } = wordsOf(spot);
-        return { text: `${name} ${amount}`, kind: spot.kind, km: [spot.start_km, spot.end_km] as const };
-      }),
+      ...spots.map((spot) => ({
+        text: `${spot.name} ${amountOf(spot)}`,
+        kind: spot.kind,
+        km: [spot.start_km, spot.end_km] as const,
+      })),
       ...named.map((stretch) => ({ ...stretch, kind: null })),
     ];
     const ringed = focus === null ? undefined : marked.at(focus);
@@ -47,5 +48,5 @@ export function useRouteMarks(
         onPress: () => onFocus(i),
       })),
     };
-  }, [route, spots, focus, onFocus, named, wordsOf]);
+  }, [route, spots, focus, onFocus, named, amountOf]);
 }
