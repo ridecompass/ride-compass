@@ -20,7 +20,7 @@ from app.domain.traffic import BARRIER_TAG, BARRIER_VALUES
 DISMOUNT_POINTS = {
     "elevator": "エレベーター",
     "locked": "鍵のかかった門",
-    "closed": "通行止めの門・車止め",
+    "closed": "自転車通行止め",
     "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label,
 }
 #: 難所に出す長さの下限（km）。短いトンネルは線路や道の下をくぐる所で、短い未舗装は歩道の継ぎ目等で、どちらもすぐ抜ける。

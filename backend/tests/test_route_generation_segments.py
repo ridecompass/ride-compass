@@ -264,7 +264,7 @@ _EVERY_ROAD = {"highway": ["residential"]}
      ([200, 700, 200], {"dismounts_of": {1: [(0.75, "cycle_barrier")], 2: [(0.0, "cycle_barrier"), (0.2, "locked"), (0.2, "closed"), (0.9, "cycle_barrier")]}}, {},
       [("walk", "自転車止めの柵", False, 150, 150), ("walk", "鍵のかかった門", False, 340, 340), ("walk", "自転車止めの柵", False, 830, 830)]),
      ([200, 700, 200], {"dismounts_of": {2: [(0.1, "locked"), (0.2, "locked"), (0.9, "closed")]}, "against": [2]}, {},
-      [("walk", "通行止めの門・車止め", False, 270, 270), ("walk", "鍵のかかった門", True, 760, 830)]),
+      [("walk", "自転車通行止め", False, 270, 270), ("walk", "鍵のかかった門", True, 760, 830)]),
      ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", True, 200, 350)]),
      ([200, 60, 30, 200], {"tunnel_ways": [2], "dismounts_of": {3: [(0.5, "cycle_barrier")]}}, {"slippery_classes": {"tunnel": ["yes"]}},
       [("slip", "区分yes", False, 200, 260), ("walk", "自転車止めの柵", False, 275, 275)])],
