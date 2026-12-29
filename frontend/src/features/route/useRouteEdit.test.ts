@@ -296,13 +296,14 @@ describe("道指定", () => {
     expect(placed()).toEqual({ bands: [], waypoints: [], ends: [] });
   });
 
-  it("範囲の中に何も置かなくても探せる。候補が並んだあとに段を押すと、置いた範囲のまま直せ、経由地は置いた順に頼む", async () => {
+  it("範囲の中に何も置かなくても探せる。候補が並ぶ間も旗は範囲の端に残り、段を押しても旗を引いても、置いた範囲から直せる。経由地は置いた順に頼む", async () => {
     const edit = startEdit();
     edit.place("origin", "C");
     edit.place("destination", "D");
     act(() => edit.panel().onSearch());
     await edit.settled();
     expect(edit.panel()).toMatchObject({ step: null, steps: [{ done: true }, { done: true }, { done: true }] });
+    expect(edit.view().pins.map(({ at }) => at)).toEqual([PLACES.C, PLACES.D]);
     act(() => edit.panel().onStep("draw"));
     expect(edit.panel()).toMatchObject({ options: null, step: "draw", range: { loKm: 2, hiKm: 3 } });
     for (const name of ["Q", "P"]) act(() => edit.view().draw.waypoints.onAdd(at(name)));
@@ -312,6 +313,8 @@ describe("道指定", () => {
       { start_km: 2, stop_km: 3, waypoints: [], bands: [] },
       { start_km: 2, stop_km: 3, waypoints: [at("Q"), at("P")], bands: [] },
     ]);
+    act(() => edit.view().pins[1].onMove(at("E")));
+    expect(edit.panel()).toMatchObject({ options: null, step: "draw", range: { loKm: 2, hiKm: 4 } });
   });
 
   it("変えた所に長さが無くても、そこに札を置いて囲める", async () => {

@@ -254,8 +254,10 @@ export function useRouteEdit({
 
   const options = session?.options ?? null;
   const looking = session !== null && (session.busy !== null || options !== null);
-  // 候補が並ぶ間は、置いたものを見せない。
-  const { ends, waypoints, bands } = (options === null ? session?.placed.at(-1) : null) ?? NOTHING_PLACED;
+  const placed = session?.placed.at(-1) ?? NOTHING_PLACED;
+  const { ends } = placed;
+  // 候補が並ぶ間は、範囲の中に置いたものを見せない。
+  const { waypoints, bands } = options === null ? placed : NOTHING_PLACED;
   const step = looking || session === null ? null : session.step;
   const chosen = options?.find(({ shape }) => shape.current.id === session?.chosenId) ?? null;
   const shownRoute = chosen?.shape.current ?? current;
@@ -291,10 +293,8 @@ export function useRouteEdit({
     const [origins, destinations] = index === 0 ? [here, there] : [there, here];
     return sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins) ?? [ends[1 - index]];
   };
-  /** 置いた端の数。候補が並ぶ間も、置いたままに数える。 */
-  const endCount = session?.placed.at(-1)!.ends.length ?? 0;
   const hintAt = () => {
-    if (current === null || step === null || step === "draw" || STEPS.indexOf(step) !== endCount) return [];
+    if (current === null || step === null || step === "draw" || STEPS.indexOf(step) !== ends.length) return [];
     const fromKm = ends.at(0) ?? 0;
     const at = pointAtKm(track, fromKm + (wholeKm(current) - fromKm) * HINT_SHARES[step]);
     return [{ role: step, name: t(step), at }];
@@ -327,8 +327,8 @@ export function useRouteEdit({
           /** 地図にする操作（進む順）。前の端を置くと選べる。 */
           steps: STEPS.map((key, i) => ({
             key,
-            disabled: i > endCount,
-            done: key !== step && (key === "draw" ? looking && endCount === 2 : i < endCount),
+            disabled: i > ends.length,
+            done: key !== step && (key === "draw" ? looking && ends.length === 2 : i < ends.length),
           })),
           /** 操作を選ぶ。候補を探す間と並ぶ間は、置いた所へ戻って選ぶ。 */
           onStep: (next: Step) =>
@@ -399,7 +399,7 @@ export function useRouteEdit({
         place(() => ({ ends }));
       }
     },
-    /** 地図に置いた始点・終点の旗。 */
+    /** 地図に置いた始点・終点の旗。候補が並ぶ間も、見比べる範囲の端として残す。 */
     pins: ends.map((km, i) => {
       const role = i === 0 ? "origin" : "destination";
       return {
