@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 
 import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
 import { Button } from "@/components/ui/Button/Button";
-import { useHardSpotWords } from "@/features/route/useHardSpotWords";
+import { useHardSpotAmount } from "@/features/route/useHardSpotAmount";
 import { cn } from "@/lib/cn";
 import type { HardSpot } from "@/types/route";
 
@@ -43,13 +43,13 @@ interface SpotMarksProps extends SpotChoice {
 /** 標高の線の上に置く、難所の種類の印。押すと名前を出す。`position: relative`の、図だけを入れた枠の中に置く。 */
 export function SpotMarks({ spots, focus, onFocus, ratioOf, yAt }: SpotMarksProps) {
   const t = useTranslations("route.spot");
-  const wordsOf = useHardSpotWords();
+  const amountOf = useHardSpotAmount();
   const inView = spots
     .map((spot, index) => ({ spot, index, ratio: ratioOf((spot.start_km + spot.end_km) / 2) }))
     .filter(({ ratio }) => ratio >= 0 && ratio <= 1);
   const marks = spread(inView.map(({ ratio }) => ratio)).map((ratio, i) => {
     const { spot, index } = inView[i];
-    return { ...wordsOf(spot), kind: spot.kind, index, ratio, y: yAt(ratio) };
+    return { ...spot, amount: amountOf(spot), index, ratio, y: yAt(ratio) };
   });
   const focused = marks.find(({ index }) => index === focus);
   return (

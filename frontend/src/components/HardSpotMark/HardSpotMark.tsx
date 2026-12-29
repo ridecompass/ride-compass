@@ -1,13 +1,11 @@
 import { BumpyRoadIcon, CarTunnelIcon, type MapIconComponent } from "@/components/ui/icons/icons";
-import { FootpathIcon, MountainIcon, WindIcon } from "@/components/ui/icons/lucideIcons";
+import { FootpathIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import type { HardSpot } from "@/types/route";
 
 const ICONS: Record<HardSpot["kind"], MapIconComponent> = {
   walk: FootpathIcon,
   slip: BumpyRoadIcon,
-  climb: MountainIcon,
-  headwind: WindIcon,
   tunnel: CarTunnelIcon,
 };
 

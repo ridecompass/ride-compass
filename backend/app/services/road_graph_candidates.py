@@ -13,12 +13,12 @@ from typing import Literal, TypeVar, cast
 import numpy as np
 
 from app.services.generation_slots import run_step
-from app.domain.attributes import ElevationAttribute
+from app.domain.attributes import CategoricalColumn, ElevationAttribute
 from app.domain.leg_costs import LegValues
 from app.domain.geo import compass_label
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
-from app.domain.road_network import elevation_attribute
+from app.domain.road_network import edge_facts, elevation_attribute
 from app.domain.road_regulation_notes import regulation_notes_along
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
@@ -46,6 +46,7 @@ from app.domain.route_search import (
 )
 from app.domain.stop_events import TURN_COUNT_LABEL
 from app.domain.stopwatch import add_elapsed_ms, start_timer
+from app.domain.traffic import BARRIER_TAG
 from app.domain.turn_structure import (
     PathTurn,
     TurnExpandedStructure,
@@ -216,7 +217,9 @@ def _build_candidate(
         turns=turns,
         waypoint_distances_km=[along_km[offset] for offset in ridden.waypoint_offsets],
         segments=bins,
-        hard_spots=hard_spots_of(segments, ridden.bin_slices, along_km, context.composer.settings.road_classes),
+        hard_spots=hard_spots_of(
+            segments, cast(CategoricalColumn, edge_facts(context.road.network, context.road.rows[ridden.rows])[BARRIER_TAG]), along_km,
+            context.composer.settings.road_classes),
         cost_seconds=round(ridden.cost_seconds, COST_SECONDS_DECIMALS),
         penalty=penalty,
         penalty_seconds_per_km=penalty_seconds_per_km(

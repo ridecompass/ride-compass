@@ -3987,33 +3987,17 @@
             "enum": [
               "walk",
               "slip",
-              "climb",
-              "headwind",
               "tunnel"
             ],
             "title": "Kind"
           },
-          "axis_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Axis Id"
+          "name": {
+            "type": "string",
+            "title": "Name"
           },
-          "road_class": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Road Class"
+          "scattered": {
+            "type": "boolean",
+            "title": "Scattered"
           },
           "start_km": {
             "type": "number",
@@ -4023,25 +4007,20 @@
             "type": "number",
             "title": "End Km"
           },
-          "elevation_gain_m": {
-            "type": "number",
-            "title": "Elevation Gain M"
-          },
-          "steepest_percent": {
-            "type": "number",
-            "title": "Steepest Percent"
+          "axis_id": {
+            "type": "null",
+            "title": "Axis Id"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
-          "axis_id",
-          "road_class",
+          "name",
+          "scattered",
           "start_km",
           "end_km",
-          "elevation_gain_m",
-          "steepest_percent"
+          "axis_id"
         ],
         "title": "HardSpot"
       },

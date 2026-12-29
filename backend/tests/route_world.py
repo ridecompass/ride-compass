@@ -18,7 +18,7 @@ from app.services.route_generation_setup import assemble_route_generation_setup
 from app.domain.geo import haversine_distance_km, to_degrees
 from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.traffic import stop_count_material_ids
+from app.domain.traffic import BARRIER_TAG, stop_count_material_ids
 from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
@@ -136,7 +136,7 @@ def town_coordinates(side_km: int) -> dict[int, tuple[float, float]]:
 def road_network(
     ways: dict[int, tuple[int, int]], coordinates: dict[int, tuple[float, float]],
     *, bad_ways=(), bad_forward_ways=(), oneway_ways=(), motorway_ways=(), no_gradient_ways=(),
-    stop_density_of=None, stop_kinds_of=None, gradient_of=None, elevation_of=None, tunnel_ways=(), landcover_of=None,
+    stop_density_of=None, stop_kinds_of=None, gradient_of=None, elevation_of=None, tunnel_ways=(), barrier_of=None, landcover_of=None,
     regulations: NetworkRegulations | None = None,
 ) -> RoadNetwork:
     """道（1本1区間、道→(始点, 終点)）とノードの地点（osm_node_id→(緯度, 経度)）から道路網を組む。
@@ -148,6 +148,7 @@ def road_network(
     `stop_density_of`（道→1kmあたりの回数）の道だけ、どの種類の停止要因もその密度で持つ。
     `stop_kinds_of`（ノード→中にある停止要因の場所の種別の組）のノードだけ、停止要因の場所の中にある。
     道路の種類（`HIGHWAY`）はどの道も生活道路（residential）で、`motorway_ways`だけ高速道路。トンネル（`TUNNEL`）は`tunnel_ways`だけ。
+    道の上の柵等は`barrier_of`（道→値）の道だけ持つ。
     ほかのタグの事実は無く、区分（`tests/road_class_fixture.py`で入れる）はこの2つの事実から決まる。
     土地被覆の割合はどの道にも無く、`landcover_of`（道→割合の材料のid→%）の道だけ持つ。`regulations`は区間に当たった交通規制
     （省くとどの区間にも当たらない）。"""
@@ -179,6 +180,7 @@ def road_network(
         categorical={
             HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way],
             TUNNEL: lambda rows: ["yes" if way in tunnel_ways else None for way in rows.way],
+            BARRIER_TAG: lambda rows: [(barrier_of or {}).get(int(way)) for way in rows.way],
         },
         stop_kinds_of=stop_kinds_of, regulations=regulations,
     )

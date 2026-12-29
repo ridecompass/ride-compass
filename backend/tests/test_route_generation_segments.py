@@ -10,6 +10,7 @@ from bisect import bisect_right
 from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
+from itertools import accumulate
 
 import numpy as np
 import pytest
@@ -248,57 +249,42 @@ async def test_each_segment_carries_the_height_climbed_in_the_direction_ridden_a
     assert candidate.elevation_gain_m == climbed
 
 
-async def test_the_heavy_part_of_a_route_is_its_hard_spot_named_by_the_axis_that_weighs_most(engine_over):
-    """画面のルート編集は、難所をこの答えのまま並べる。道100は急に登り、道101は平ら。"""
-    generator = await engine_over(grid_network(elevation_of={100: (10.0, 50.0), 101: (50.0, 50.0)}))
-
-    straight = next(candidate for candidate in (await generator.generate(
-        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
-        if not candidate.turns)
-
-    climb_km = straight.segments[0].distance_km
-    climb_axis = next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity")
-    (spot,) = straight.hard_spots
-    assert (spot.kind, spot.axis_id, spot.elevation_gain_m) == ("climb", climb_axis, 40.0)
-    assert (spot.start_km, spot.end_km) == pytest.approx((0.0, climb_km), abs=0.01)
-    assert spot.steepest_percent > 0
-
-
-_MARKED, _EVERY_ROAD = "tunnel.yes", {"highway": ["residential"]}
+_EVERY_ROAD = {"highway": ["residential"]}
 
 
 @pytest.mark.parametrize(
-    ("marked_ways", "roles", "expected"),
-    [((), {}, [("climb", None, 18.0, 0.0, 0.46)]),
-     ((2, 4), {"walking_classes": {"tunnel": ["yes"]}},
-      [("walk", _MARKED, 10.0, 0.2, 0.23), ("walk", _MARKED, 0.0, 0.33, 0.36), ("climb", None, 8.0, 0.36, 0.46)]),
-     ((2, 4), {"slippery_classes": {"tunnel": ["yes"]}},
-      [("climb", None, 18.0, 0.0, 0.46), ("slip", _MARKED, 10.0, 0.2, 0.23), ("slip", _MARKED, 0.0, 0.33, 0.36)]),
-     ((3,), {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
-      [("climb", None, 18.0, 0.0, 0.46), ("tunnel", _MARKED, 0.0, 0.23, 0.33)]),
-     ((3,), {"tunnel_classes": {"tunnel": ["yes"]}}, [("climb", None, 18.0, 0.0, 0.46)]),
-     ((2,), {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD}, [("climb", None, 18.0, 0.0, 0.46)])],
-    ids=["印の無い道", "降りて進む道", "転びやすい道", "幹線の100mのトンネル", "幹線でないトンネル", "幹線の30mのトンネル"])
-async def test_the_roads_a_rider_must_know_about_are_hard_spots_of_their_own(engine_over, marked_ways, roles, expected):
-    """難所は、道の区分で決まるものを、その道の続く所だけで示す。階段だと言わないと走る急坂に見え、前後の平らな道まで囲むと、どこが
-    階段か分からない。平らな200mの先の30mで10m上り、100mを渡って30mで下り、続く100mの坂を8m上る。印を付ける道と、印の持つ役割を変える。"""
-    points = {n: (BASE_LAT + LAT_STEP * km, BASE_LON) for n, km in enumerate((0.0, 0.2, 0.23, 0.33, 0.36, 0.46), start=1)}
+    ("ways_m", "marks", "roles", "expected"),
+    [([200, 30, 200], {"tunnel_ways": [2], "barrier_of": {2: "cycle_barrier"}}, {"walking_classes": {"tunnel": ["yes"]}},
+      [("walk", "区分yes", False, 200, 230)]),
+     ([200, 40, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, []),
+     ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
+      [("tunnel", "区分yes", False, 200, 260)]),
+     ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}}, []),
+     ([200, 40, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD}, []),
+     ([200, 30, 90, 30, 110, 30], {"barrier_of": {2: "bollard;cycle_barrier", 4: "cycle_barrier", 5: "bollard", 6: "cycle_barrier"}}, {},
+      [("walk", "自転車止めの柵", True, 200, 350), ("walk", "自転車止めの柵", True, 460, 490)]),
+     ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", True, 200, 350)]),
+     ([200, 60, 30, 200], {"tunnel_ways": [2], "barrier_of": {3: "cycle_barrier"}}, {"slippery_classes": {"tunnel": ["yes"]}},
+      [("slip", "区分yes", False, 200, 260), ("walk", "自転車止めの柵", True, 260, 290)])],
+    ids=["柵のある、降りて進む道", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
+         "近い柵はまとめ、離れた柵は分け、杭は数えない", "近い階段はまとめる", "種類の違う難所はまとめない"])
+async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_route(engine_over, ways_m, marks, roles, expected):
+    """画面は、難所をこの答えのまま並べる。長さ`ways_m`の道を北へ順につないだ1本道で、印を付ける道と、印の持つ役割を変える。"""
+    along_km = [0.0, *(m / 1000 for m in accumulate(ways_m))]
+    points = {node: (BASE_LAT + LAT_STEP * km, BASE_LON) for node, km in enumerate(along_km, start=1)}
     definitions = road_classes(
-        {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}), "highway": classification({"residential": [fact_is(HIGHWAY, "residential")]})},
+        {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}),
+         "highway": classification({"residential": [fact_is(HIGHWAY, "residential")]})},
         map_layers={"tunnel": map_layer(), "highway": map_layer(1)}, **roles)
+    start, *_, end = (Coordinates(latitude=lat, longitude=lon) for lat, lon in points.values())
     with replaced_road_classes(definitions):
-        generator = await engine_over(road_network(
-            {way: (way, way + 1) for way in range(1, 6)}, points, tunnel_ways=marked_ways,
-            elevation_of={2: (0.0, 10.0), 3: (10.0, 10.0), 4: (10.0, 0.0), 5: (0.0, 8.0)}))
+        generator = await engine_over(road_network({way: (way, way + 1) for way in range(1, len(points))}, points, **marks))
         (candidate, *_) = (await generator.generate(
-            Coordinates(latitude=points[1][0], longitude=points[1][1]),
-            FixedPoints(waypoints=[], destination=Coordinates(latitude=points[6][0], longitude=points[6][1])),
-            None, max_routes=1, start_time=DEPARTURE)).candidates
+            start, FixedPoints(waypoints=[], destination=end), None, max_routes=1, start_time=DEPARTURE)).candidates
 
-    spots = candidate.hard_spots
-    assert [(spot.kind, spot.road_class, spot.elevation_gain_m) for spot in spots] == [row[:3] for row in expected]
-    assert [at_km for spot in spots for at_km in (spot.start_km, spot.end_km)] == pytest.approx(
-        [at_km for row in expected for at_km in row[3:]], abs=0.005)
+    assert [(spot.kind, spot.name, spot.scattered) for spot in candidate.hard_spots] == [row[:3] for row in expected]
+    assert [km * 1000 for spot in candidate.hard_spots for km in (spot.start_km, spot.end_km)] == pytest.approx(
+        [m for row in expected for m in row[3:]], abs=3)
 
 
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。

@@ -91,8 +91,7 @@ function through(names: string, id = "api", overrides: Partial<RouteCandidate> =
     ...overrides,
   });
 }
-/** 難所の道の区分。画面の設定に無いので、難所の名前はこの鍵のまま出る。 */
-const SPOT_CLASS = "surface.gravel";
+const SPOT_NAME = "砂利";
 /** 編集の答えの1本。`before`と`after`は変えた所の両端の地点、`hard`は難所の両端の地点（どれもルートの中の並びの番号）。 */
 function edited(names: string, before: [number, number], after: [number, number], hard?: [number, number]) {
   const made = through(names);
@@ -101,15 +100,7 @@ function edited(names: string, before: [number, number], after: [number, number]
   const spans = before[0] < before[1] ? [{ same: false, before: kmOf(BASE, before), after: kmOf(made, after) }] : [];
   const figures = { distance_km: 1, estimated_duration_seconds: 240, burden_seconds: 0 };
   const [start_km, end_km] = hard ? kmOf(made, hard) : [0, 0];
-  const spot = {
-    kind: "slip" as const,
-    axis_id: null,
-    road_class: SPOT_CLASS,
-    start_km,
-    end_km,
-    elevation_gain_m: 0,
-    steepest_percent: 0,
-  };
+  const spot = { kind: "slip" as const, name: SPOT_NAME, scattered: true, start_km, end_km, axis_id: null };
   return {
     ...made,
     hard_spots: hard ? [spot] : [],
@@ -347,10 +338,10 @@ describe("生成した候補の難所", () => {
     jobs.respond([edited("ABPQCDEFA", [1, 2], [1, 4], [2, 3]), OTHER], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    const marks = () => screen.queryAllByRole("button", { name: new RegExp(SPOT_CLASS) });
+    const marks = () => screen.queryAllByRole("button", { name: new RegExp(SPOT_NAME) });
 
     await user.click(marks()[0]);
-    expect(marks()[0]).toHaveTextContent(SPOT_CLASS);
+    expect(marks()[0]).toHaveTextContent(new RegExp(`${SPOT_NAME}.*mの間`));
     expect(linesOn("route-ringed")).toEqual([path("PQ")]);
 
     const chart = new RegExp(`^${translate("route.profile.chart")}`);
@@ -386,11 +377,11 @@ describe("スマホのルート編集の画面", () => {
     await draw(user);
     // 板をたたんだまま地図の印を押し、板を開いても選んだまま。
     expect(sheet()).toHaveAttribute("data-level", "closed");
-    await user.click(screen.getByRole("button", { name: new RegExp(SPOT_CLASS) }));
+    await user.click(screen.getByRole("button", { name: new RegExp(SPOT_NAME) }));
     await user.click(within(sheet()!).getByRole("button", { name: translate("common.bottomSheet.handle") }));
     expect(sheet()).toHaveAttribute("data-level", "open");
     // 地図の印とグラフの印は、同じ難所を指す。
-    const [inChart] = within(sheet()!).getAllByRole("button", { name: new RegExp(SPOT_CLASS) });
+    const [inChart] = within(sheet()!).getAllByRole("button", { name: new RegExp(SPOT_NAME) });
     expect(inChart).toHaveAttribute("aria-pressed", "true");
 
     await press(user, TAKE);
