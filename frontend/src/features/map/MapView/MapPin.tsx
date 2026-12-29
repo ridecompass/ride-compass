@@ -22,7 +22,7 @@ export interface MapPin {
   originColor?: string;
   /** 引いている所`at`を、置ける所へ寄せる。無ければ、どこにでも置ける。 */
   snapped?: (at: Coordinates) => readonly [number, number];
-  /** 動かしたとき。無ければ、まだ置いていない地点の置く所の例で、つかめず、点滅させる。 */
+  /** 動かしたとき。無ければ、まだ置いていない地点の置く所の例で、つかめず、縁を破線にする。 */
   onMove?: (at: Coordinates) => void;
 }
 
@@ -101,7 +101,7 @@ export function MapPinMark({
           label={index === undefined ? undefined : String(index + 1)}
           size={20}
           originColor={originColor}
-          blinking={!placed}
+          example={!placed}
         />
         {selected && <span className="absolute inset-0 rounded-full ring-3 ring-accent" />}
       </>,

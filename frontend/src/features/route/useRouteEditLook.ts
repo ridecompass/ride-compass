@@ -13,7 +13,7 @@ type LngLat = readonly [number, number];
 /** 候補の札の位置を探すときに、候補1つの範囲から等間隔に取る点の数。 */
 const TAG_SAMPLES = 100;
 const NO_OPTIONS: readonly EditOption[] = [];
-const NO_SPOTS = { spots: [], focus: null, onFocus: () => {} };
+const NO_SPOTS = { spots: [], focus: [], onFocus: () => {} };
 
 const pathOf = ({ route, loKm, hiKm }: RouteRange) => trackBetween(routeTrack(route.segments), loKm, hiKm);
 
@@ -60,7 +60,7 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
         : edits.map(({ after }, i) => ({ text: t("edited", { number: String(i + 1) }), km: after })),
     [listed, edits, t],
   );
-  const { ringed, tags } = useRouteMarks(drawing ? null : (range?.route ?? null), panel ?? NO_SPOTS, edited);
+  const { ringed, tags } = useRouteMarks(range?.route ?? null, panel ?? NO_SPOTS, edited);
   return useMemo(() => {
     if (!range || !onChoose) return null;
     return {
@@ -80,9 +80,10 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
         ...(drawing ? [] : nameSpots).map((at, i) => {
           const { name, shape } = options[i];
           const { id } = shape.current;
-          return { key: id, at, text: name, kind: null, pressed: options[i] === chosen, onPress: () => onChoose(id) };
+          const pressed = options[i] === chosen;
+          return { key: id, at, text: name, spot: null, pressed, named: pressed, onPress: () => onChoose(id) };
         }),
-        ...tags,
+        ...(drawing ? [] : tags),
       ],
     };
   }, [range, listed, options, chosen, drawing, nameSpots, onChoose, ringed, tags]);

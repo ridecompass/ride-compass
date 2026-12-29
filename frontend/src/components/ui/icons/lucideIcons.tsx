@@ -6,6 +6,7 @@ import {
   Road,
   Sigma,
   ArrowUp,
+  ArrowUpDown,
   Ban,
   Bike,
   BookOpen,
@@ -21,6 +22,7 @@ import {
   EllipsisVertical,
   Eye,
   EyeOff,
+  Fence,
   FileText,
   Footprints,
   GripVertical,
@@ -177,3 +179,7 @@ export const ShowOriginIcon = fromLucide(CornerUpLeft);
 export const OverviewMapIcon = fromLucide(MapShape);
 /** 地図の層「歩行者用の道」（自転車を降りて歩く道）。 */
 export const FootpathIcon = fromLucide(Footprints);
+/** 難所のエレベーター（階を上り下りする）。 */
+export const ElevatorIcon = fromLucide(ArrowUpDown);
+/** 難所の自転車止めの柵。 */
+export const BarrierIcon = fromLucide(Fence);

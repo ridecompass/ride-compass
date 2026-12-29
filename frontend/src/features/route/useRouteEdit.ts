@@ -8,10 +8,11 @@ import { generateRoutes } from "@/features/route/routeApi";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
+import { ringPath } from "@/features/route/useRouteMarks";
 import { errorMessage } from "@/lib/apiError";
 import { bandListEdits, thinnedBandPath } from "@/lib/rideBand";
 import { kmsAtPoint, pointAtKm, routeTrack } from "@/lib/routeDistance";
-import type { Coordinates, RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
+import type { Coordinates, HardSpot, RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
 
 /** 1回に並べる候補の数。 */
 const MAX_OPTIONS = 3;
@@ -44,7 +45,7 @@ export interface EditOption {
 /** 道指定で地図にする操作（進む順）: 範囲の端を置く・通りたい道を描く。 */
 const STEPS = ["origin", "destination", "draw"] as const;
 type Step = (typeof STEPS)[number];
-/** 端をまだ置いていない間に、置く所の例として旗を点滅させる所。置いてある端（無ければルートの始まり）からルートの終わりまでの割合。 */
+/** 端をまだ置いていない間に、置く所の例として旗を出す所。置いてある端（無ければルートの始まり）からルートの終わりまでの割合。 */
 const HINT_SHARES = { origin: 0.03, destination: 1 / 3 };
 
 /** 地図に置いたもの。 */
@@ -71,8 +72,8 @@ interface Session {
   /** 選んでいる候補のルートのid。 */
   readonly chosenId: string | null;
   readonly sort: CandidateSort;
-  /** 囲んでいる所。難所の並びの続きに、変更した所を数える。 */
-  readonly focus: number | null;
+  /** 囲んでいる所の番号。難所の並びの続きに、変更した所を数える。 */
+  readonly focus: readonly number[];
   /** スマホの板を開いているか。 */
   readonly open: boolean;
   /** 待っている操作の知らせ。待っていなければnull。 */
@@ -96,7 +97,7 @@ const CHOOSING_HOW = {
   placed: [NOTHING_PLACED],
   options: null,
   chosenId: null,
-  focus: null,
+  focus: [],
   error: null,
 } as const;
 
@@ -120,6 +121,10 @@ let made = 0;
 /** 生成の口は毎回同じidを返すので、候補の中で重ならないidを振る。 */
 const numbered = (route: RouteCandidate): RouteCandidate => ({ ...route, id: `edit-option-${++made}` });
 
+/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。門・柵等の1か所は、範囲の終わりにあるものまで数える。 */
+export const spotsWithin = (spots: readonly HardSpot[], [from, to]: readonly [number, number]) =>
+  spots.flatMap(({ start_km, end_km }, i) => (end_km > from && (start_km < to || end_km <= to) ? [i] : []));
+
 /** 次の形にして、前の形を「1つ戻す」で戻れるようにする。 */
 const changedTo = ({ shapes }: Session, shape: Shape) => ({ ...CHOOSING_HOW, shapes: [...shapes, shape] });
 
@@ -131,14 +136,14 @@ export function useRouteEdit({
   routes,
   generatedInput,
   onApplied,
-  onShowWhole,
+  onShowPath,
 }: {
   routes: RouteCandidate[];
   generatedInput: GenerationInput | null;
   /** 確定した。`originId`は元にしたルートで、既にある候補と同じ道になったときは、その候補を渡してnull。 */
   onApplied: (route: RouteCandidate, originId: string | null) => void;
-  /** ルート全体が変わる候補を出したときに呼ぶ。 */
-  onShowWhole: (path: readonly GeoJSON.Position[]) => void;
+  /** 線を地図の見えている所に入れるよう頼む。ルート全体が変わる候補を出したときと、板で所を選んだときに呼ぶ。 */
+  onShowPath: (path: readonly GeoJSON.Position[]) => void;
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
@@ -197,7 +202,7 @@ export function useRouteEdit({
       const whole = first.reversed !== now.reversed;
       return { name, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
     });
-    return { options, chosenId: options[1].shape.current.id, sort: "recommended" };
+    return { options, chosenId: options[1].shape.current.id, sort: "recommended", focus: [] };
   };
 
   /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも無ければ、今と違う道を探す。 */
@@ -238,7 +243,7 @@ export function useRouteEdit({
     run(t(listed ? "busy.reverse" : "busy.restore"), async (session, now) => {
       const shape = await turned(session, now);
       if (!listed || session.shapes.includes(shape)) return changedTo(session, shape);
-      onShowWhole(shape.current.geometry.coordinates);
+      onShowPath(shape.current.geometry.coordinates);
       return offer(now, [{ name: t(shape.reversed ? "reverse" : "forward"), shape }]);
     });
   const restore = (index: number) =>
@@ -266,16 +271,26 @@ export function useRouteEdit({
     const [loKm, hiKm] = ends.length === 2 ? ends : [0, wholeKm(current)];
     return { route: current, loKm, hiKm };
   }, [chosen, current, ends]);
-  const spots = useMemo(
-    () => range?.route.hard_spots.filter((spot) => spot.start_km < range.hiKm && spot.end_km > range.loKm) ?? [],
-    [range],
-  );
-  const choose = useCallback((routeId: string) => patch({ chosenId: routeId, focus: null }), [patch]);
+  const spots = useMemo(() => {
+    const all = shownRoute?.hard_spots ?? [];
+    return chosen === null ? all : spotsWithin(all, [chosen.range.loKm, chosen.range.hiKm]).map((i) => all[i]);
+  }, [shownRoute, chosen]);
+  const choose = useCallback((routeId: string) => patch({ chosenId: routeId, focus: [] }), [patch]);
   const focusOn = useCallback(
-    (index: number) => patch(({ focus }) => ({ focus: focus === index ? null : index })),
+    (index: number) => patch(({ focus }) => ({ focus: focus.length === 1 && focus[0] === index ? [] : [index] })),
     [patch],
   );
   const track = useMemo(() => (current === null ? [] : routeTrack(current.segments)), [current]);
+  /** 板で選んだ所をまとめて囲み、全部が見えるようにする。囲んでいる所をもう一度選ぶと外す。 */
+  const point = (indexes: readonly number[]) => {
+    if (indexes.join() === session?.focus.join()) return patch({ focus: [] });
+    const kms = [
+      ...spots.map(({ start_km, end_km }) => [start_km, end_km] as const),
+      ...edits.map(({ after }) => after),
+    ];
+    patch({ focus: indexes });
+    onShowPath(indexes.flatMap((i) => ringPath(track, kms[i])));
+  };
   /** 置いたものを`change`のとおり直し、次の操作へ進む。引いて動かした（`moved`）ときは、両方の端が置いてあれば、選んでいる操作を
    * 変えない（続けて別のものも動かせる）。 */
   const place = (change: (now: Placed) => Partial<Placed>, moved = false) =>
@@ -294,7 +309,9 @@ export function useRouteEdit({
     return sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins) ?? [ends[1 - index]];
   };
   const hintAt = () => {
-    if (current === null || step === null || step === "draw" || STEPS.indexOf(step) !== ends.length) return [];
+    // 1回でも変えたあとは、続けて変えるか確定するかが決まっていないので、始点へ誘わない。
+    if (session === null || session.shapes.length > 1 || current === null) return [];
+    if (step === null || step === "draw" || STEPS.indexOf(step) !== ends.length) return [];
     const fromKm = ends.at(0) ?? 0;
     const at = pointAtKm(track, fromKm + (wholeKm(current) - fromKm) * HINT_SHARES[step]);
     return [{ role: step, name: t(step), at }];
@@ -317,6 +334,7 @@ export function useRouteEdit({
           edits,
           onOpen: (open: boolean) => patch({ open }),
           onFocus: focusOn,
+          onPoint: point,
           chosen,
           onChoose: choose,
           onSort: (sort: CandidateSort) => patch({ sort }),

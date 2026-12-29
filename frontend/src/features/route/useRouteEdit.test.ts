@@ -77,7 +77,7 @@ let answers: Record<NonNullable<RouteGenerateRequest["edit"]>["change"]["kind"],
 let submitted: { body: unknown }[];
 
 /** 道指定の1番目の候補の難所。変えた所の外と中に1つずつ。 */
-const SPOT = { kind: "slip", name: "砂利", scattered: false, axis_id: null } as const;
+const SPOT = { kind: "slip", dismount: null, name: "砂利", scattered: false, axis_id: null } as const;
 const OUTSIDE_SPOT = { ...SPOT, start_km: 0, end_km: 1 };
 const INSIDE_SPOT = { ...SPOT, start_km: 3, end_km: 4 };
 
@@ -113,10 +113,10 @@ const PROPS: Props = { routes: [LOOP], generatedInput: BASIS };
 
 function startEdit(props: Partial<Props> = {}) {
   const onApplied = vi.fn();
-  const onShowWhole = vi.fn();
+  const onShowPath = vi.fn();
   const rendered = renderHook(
     (p: Props) => {
-      const edit = useRouteEdit({ ...p, onApplied, onShowWhole });
+      const edit = useRouteEdit({ ...p, onApplied, onShowPath });
       return { ...edit, look: useRouteEditLook(edit.panel) };
     },
     {
@@ -140,7 +140,7 @@ function startEdit(props: Partial<Props> = {}) {
   return {
     ...rendered,
     onApplied,
-    onShowWhole,
+    onShowPath,
     view,
     panel,
     settled,
@@ -324,9 +324,30 @@ describe("道指定", () => {
     edit.take();
     act(() => edit.panel().onFocus(0));
     const { tags, ringed } = edit.view().look!;
-    const [longitudes, [tag]] = [ringed!, [tags[0].at]].map((points) => points.map(([longitude]) => longitude));
+    const [longitudes, [tag]] = [ringed[0], [tags[0].at]].map((points) => points.map(([longitude]) => longitude));
     expect(Math.min(...longitudes)).toBeLessThan(tag);
     expect(Math.max(...longitudes)).toBeGreaterThan(tag);
+  });
+
+  it("板で選んだ難所は、離れていてもまとめて囲み、全部を地図に入れるよう頼む。もう一度選ぶと外れ、候補を探すときも外れる", async () => {
+    const hard_spots = [OUTSIDE_SPOT, INSIDE_SPOT];
+    const edit = startEdit({ routes: [route("ABCDEFGA", { id: "loop", hard_spots })] });
+    const point = (indexes: number[]) => act(() => edit.panel().onPoint(indexes));
+    const { ringed } = (point([0, 1]), edit.view().look!);
+    expect(ringed.map((line) => [line.at(0), line.at(-1)])).toEqual([
+      [PLACES.A, PLACES.B],
+      [PLACES.D, PLACES.E],
+    ]);
+    expect(edit.onShowPath).toHaveBeenCalledExactlyOnceWith(ringed.flat());
+    point([0, 1]);
+    expect(edit.view().look!.ringed).toEqual([]);
+    expect(edit.onShowPath).toHaveBeenCalledOnce();
+
+    edit.mark();
+    point([1]);
+    act(() => edit.panel().onSearch());
+    await edit.settled();
+    expect(edit.view().look!.ringed).toEqual([]);
   });
 
   it("既にある候補と同じ道にして確定すると、その候補を渡す", async () => {
@@ -350,7 +371,7 @@ describe("逆回り", () => {
     const { current } = option.shape;
     expect(rest).toEqual([]);
     expect(option).toMatchObject({ whole: true, range: { loKm: 0, hiKm: kmOf(current) } });
-    expect(edit.onShowWhole).toHaveBeenCalledWith(current.geometry.coordinates);
+    expect(edit.onShowPath).toHaveBeenCalledWith(current.geometry.coordinates);
     edit.take();
     // 全部の道が変わるので、変更した所は並べない。
     expect(edit.panel()).toMatchObject({ reversed: true, edits: [] });
@@ -391,6 +412,7 @@ describe("戻す", () => {
       expect(passed).toEqual(backwards ? [...waypoints].reverse() : waypoints);
       expect(sent!.base_edge_ids).toEqual((before.reversed ? answers.reverse[0] : LOOP).edge_ids);
       expect(edit.panel().changeCount).toBe(shapes.length);
+      expect(edit.view().hints).toEqual([]);
       shapes.push(edit.shape());
     }
     for (const before of shapes.slice(1, -1).reverse()) {
@@ -399,6 +421,7 @@ describe("戻す", () => {
     }
     act(() => edit.panel().onReset());
     expect(edit.shape()).toEqual(shapes[0]);
+    expect(edit.view().hints).toHaveLength(1);
   });
 
   it("変更した所を1つだけ取り消すと、その番号の取り消しを頼み、返ったルートに替える", async () => {

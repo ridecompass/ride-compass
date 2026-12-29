@@ -9,7 +9,6 @@ import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { BackButton, Button, buttonVariants } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
-import { SIDEWAYS_ROW } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import {
   GoalFlagIcon,
@@ -28,13 +27,12 @@ import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences } from "@/features/route/routeEditDiff";
 import { sortedCandidates } from "@/features/route/routeTabLabel";
-import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
+import { spotsWithin, type EditOption, type RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
-import { useHardSpotAmount } from "@/features/route/useHardSpotAmount";
 import { MapDrawingContext } from "@/hooks/useMapOverlayEdge";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
-import { DISTANCE_SHOWN, formatKm, formatMetric } from "@/lib/numberFormat";
+import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
 import { formatPenalty } from "@/lib/routePenalty";
 
 type PanelProps = RouteEditPanelProps & {
@@ -257,96 +255,99 @@ function Head(props: PanelProps) {
   );
 }
 
-/** 開いた板の中身。候補が並ぶ間は今の道を重ねたグラフ、ほかは難所の札と変更した所の一覧。 */
+/** 開いた板の中身。候補が並ぶ間は今の道を重ねたグラフ、ほかは変更した所の一覧。 */
 function Detail(props: PanelProps) {
   const { busy, options, chosen } = props;
   if (busy !== null) return null;
-  if (options === null || chosen === null)
-    return (
-      <div className="flex flex-col gap-2">
-        <Spots {...props} />
-        <Edits {...props} />
-      </div>
-    );
+  if (options === null || chosen === null) return <Edits {...props} />;
   return <OverlayProfile key={chosen.shape.current.id} {...props} now={options[0].shape.current} chosen={chosen} />;
 }
 
-/** 難所の札。通る順に横1列に並べ、入りきらない分は横に流す。 */
-function Spots({ spots, focus, onFocus }: PanelProps) {
+/** 難所`among`（番号の並び）を、同じ名前ごとに1つの札にして、先に通る順に並べる。押すと、その名前の所を地図で全部囲む。 */
+function SpotKinds({ among, spots, focus, onPoint }: PanelProps & { among: readonly number[] }) {
   const t = useTranslations("route.edit");
-  const tSpot = useTranslations("route.spot");
-  const amountOf = useHardSpotAmount();
-  if (spots.length === 0) return null;
+  const names = [...new Set(among.map((i) => spots[i].name))];
   return (
-    <ol aria-label={t("spotList")} className={cn(SIDEWAYS_ROW, "py-0.5")}>
-      {spots.map((spot, index) => (
-        <li key={index} className="flex-none">
-          <Button
-            variant="ghost"
-            size="bare"
-            className={cn(
-              "text-caption min-h-10 gap-1.5 rounded-sm border border-border py-1 pr-2.5 pl-1.5 whitespace-nowrap tabular-nums",
-              focus === index && "border-accent bg-accent-bg",
-            )}
-            aria-pressed={focus === index}
-            onClick={() => onFocus(index)}
-            usage={tSpot("usage")}
-          >
-            <HardSpotMark kind={spot.kind} size={24} pressed={false} />
-            <span className="flex flex-col items-start leading-tight">
-              <span className="font-bold">{spot.name}</span>
-              <span className="text-muted">{amountOf(spot)}</span>
-            </span>
-          </Button>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** 変更した所の一覧。名前を押すと地図でその区間を囲み、「取り消す」でその変更だけを取り消す。 */
-function Edits({ spots, edits, reversed, focus, onFocus, onRestore, onRestoreDirection }: PanelProps) {
-  const t = useTranslations("route.edit");
-  const tSpot = useTranslations("route.spot");
-  if (edits.length === 0 && !reversed) return null;
-  const rows = [
-    ...edits.map(({ after: [startKm, endKm] }, i) => ({
-      name: t("edited", { number: String(i + 1) }),
-      range: t("editedRange", { start: formatKm(startKm), end: formatKm(endKm) }),
-      restore: () => onRestore(i),
-    })),
-    ...(reversed ? [{ name: t("reverse"), range: t("whole"), restore: onRestoreDirection }] : []),
-  ];
-  return (
-    <List aria-label={t("editList")} className="max-h-28 overflow-x-hidden overflow-y-auto">
-      {rows.map(({ name, range, restore }, i) => {
-        // 選んでいる所は、難所の続きに数える。
-        const index = spots.length + i;
+    <ul aria-label={t("spotList")} className="m-0 flex min-w-0 flex-auto list-none flex-wrap gap-1 p-0">
+      {names.map((name) => {
+        const indexes = among.filter((i) => spots[i].name === name);
+        const pressed = indexes.join() === focus.join();
         return (
-          <li key={name} className="flex items-center">
+          <li key={name}>
             <Button
-              variant="menu"
+              variant="ghost"
               size="bare"
-              className={cn("min-w-0 flex-auto gap-2 rounded-sm", focus === index && "bg-accent-bg")}
-              aria-pressed={focus === index}
-              onClick={() => onFocus(index)}
-              usage={tSpot("usage")}
+              className={cn(
+                "text-caption min-h-6.5 rounded-sm border-0 bg-surface-hover pr-1.5 pl-1 text-foreground",
+                pressed && "bg-accent text-white hover:enabled:bg-accent hover:enabled:text-white",
+              )}
+              aria-pressed={pressed}
+              onClick={() => onPoint(indexes)}
+              usage={t("spotUsage")}
             >
+              <HardSpotMark spot={spots[indexes[0]]} size={16} pressed={false} />
               {name}
-              <span className={cn(HINT, "tabular-nums")}>{range}</span>
-            </Button>
-            <Button
-              variant="text"
-              size="sm"
-              onClick={restore}
-              usage={t("restoreUsage")}
-              aria-label={t("restoreOf", { name })}
-            >
-              {t("restore")}
+              <span className={cn("font-bold tabular-nums", !pressed && "text-warning-strong")}>{indexes.length}</span>
             </Button>
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+/** 変更した所の一覧。1つの変更を1行にし、名前と、その中の難所の札と、「取り消す」を並べる。まだ何も変えていなければ、ルート全体の難所の
+ * 札だけを出す。 */
+function Edits(props: PanelProps) {
+  const { spots, edits, reversed, focus, onPoint, onRestore, onRestoreDirection } = props;
+  const t = useTranslations("route.edit");
+  const tSpot = useTranslations("route.spot");
+  const all = spots.map((_, i) => i);
+  if (edits.length === 0 && !reversed) return all.length === 0 ? null : <SpotKinds {...props} among={all} />;
+  const rows = [
+    ...edits.map(({ after }, i) => ({
+      name: t("edited", { number: String(i + 1) }),
+      // 選んでいる所は、難所の続きに数える。
+      index: spots.length + i,
+      among: spotsWithin(spots, after),
+      restore: () => onRestore(i),
+    })),
+    ...(reversed ? [{ name: t("reverse"), index: null, among: all, restore: onRestoreDirection }] : []),
+  ];
+  return (
+    <List aria-label={t("editList")} className="max-h-28 overflow-x-hidden overflow-y-auto">
+      {rows.map(({ name, index, among, restore }) => (
+        <li key={name} className="flex items-start gap-1 py-1">
+          {index === null ? (
+            <span className="text-body min-w-11 flex-none leading-6.5 font-semibold">{name}</span>
+          ) : (
+            <Button
+              variant="ghost"
+              size="bare"
+              className={cn(
+                "text-body min-h-6.5 min-w-11 justify-start rounded-sm border-0 font-semibold text-foreground",
+                focus.join() === String(index) && "bg-accent-bg",
+              )}
+              aria-pressed={focus.join() === String(index)}
+              onClick={() => onPoint([index])}
+              usage={tSpot("usage")}
+            >
+              {name}
+            </Button>
+          )}
+          <SpotKinds {...props} among={among} />
+          <Button
+            variant="text"
+            size="sm"
+            className="min-h-6.5 px-0.5"
+            onClick={restore}
+            usage={t("restoreUsage")}
+            aria-label={t("restoreOf", { name })}
+          >
+            {t("restore")}
+          </Button>
+        </li>
+      ))}
     </List>
   );
 }

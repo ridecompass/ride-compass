@@ -46,7 +46,7 @@ export function useRoutePlanner({ onOutcome, told, ...generationInputs }: RouteP
       else addEdit(route, originId);
       onOutcome("fresh");
     },
-    onShowWhole: (path) => told.onShowRoute(path, false),
+    onShowPath: (path) => told.onShowRoute(path, false),
   });
 
   /** 生成したルート（候補・選択・作った条件・案内）を消す。地点のピンは消さない。 */

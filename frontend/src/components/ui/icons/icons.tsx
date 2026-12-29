@@ -50,6 +50,15 @@ export function SpotDataIcon({ size = 16 }: IconProps) {
 // ルートの難所の種類の形。小さな丸の中でlucideの形と並べるので、同じ24単位の枠で描く。
 const lucideSvgProps = { ...svgProps, viewBox: "0 0 24 24", strokeWidth: LUCIDE_STROKE_WIDTH };
 
+/** 担いで上り下りする階段 */
+export function StairsIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...lucideSvgProps}>
+      <path d="M3 20h5v-5h5v-5h5V5h3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** 転びやすい路面: でこぼこの道 */
 export function BumpyRoadIcon({ size = 16 }: IconProps) {
   return (

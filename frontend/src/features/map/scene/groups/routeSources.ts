@@ -51,7 +51,7 @@ export function routeSourceEntries(parts: {
   /** ルート編集の候補。 */
   readonly editOptions: readonly RouteLine[];
   /** ルート編集で囲む区間。 */
-  readonly ringed: RoutePath | null;
+  readonly ringed: readonly RoutePath[];
   readonly selectedSection: RoutePath | null;
 }): readonly SceneSourceEntry[] {
   const routes = (list: readonly RouteLine[]) => list.map(({ routeId, path }) => line(path, { routeId }));
@@ -64,7 +64,10 @@ export function routeSourceEntries(parts: {
       parts.segments.map((s) => line(s.path, s.properties)),
     ),
     geojsonSource(ROUTE_SOURCE.editOptions, routes(parts.editOptions)),
-    geojsonSource(ROUTE_SOURCE.ringed, only(parts.ringed)),
+    geojsonSource(
+      ROUTE_SOURCE.ringed,
+      parts.ringed.map((path) => line(path)),
+    ),
     geojsonSource(ROUTE_SOURCE.selectedSection, only(parts.selectedSection)),
   ];
 }

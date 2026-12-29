@@ -1226,6 +1226,8 @@ export interface components {
              * @enum {string}
              */
             kind: "walk" | "slip" | "tunnel";
+            /** Dismount */
+            dismount: ("elevator" | "locked" | "closed" | "cycle_barrier") | "carry" | null;
             /** Name */
             name: string;
             /** Scattered */
