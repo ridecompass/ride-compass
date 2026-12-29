@@ -180,7 +180,7 @@ export function installPageHelpers(): void {
       return { x, y, pressable: !!hit && el.contains(hit) };
     },
     // 落ち着いた: メインスレッドの通信0件・実行中のアニメーション0件・1フレームの間のDOMの変化0件・指紋が前の
-    // フレームと同じ。押されるのを待って点滅し続ける印（`ping`）は、押すまで止まらないので数えない。
+    // フレームと同じ。繰り返し続けるアニメーションは待っても終わらないので、消えれば読み込みが済んだと分かる輪（`spin`）だけを数える。
     async settle() {
       const deadline = performance.now() + 15_000;
       let previous = "";
@@ -189,7 +189,11 @@ export function installPageHelpers(): void {
         await frame();
         const running = document
           .getAnimations()
-          .filter((a) => a.playState === "running" && (a as CSSAnimation).animationName !== "ping").length;
+          .filter(
+            (a) =>
+              a.playState === "running" &&
+              (a.effect!.getComputedTiming().iterations !== Infinity || (a as CSSAnimation).animationName === "spin"),
+          ).length;
         const current = fingerprint();
         if (current === previous && running === 0 && inflight === 0 && mutations === 0)
           return { ok: true, fp: current };

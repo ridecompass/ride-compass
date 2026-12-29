@@ -144,14 +144,13 @@ function Bar(props: RouteEditPanelProps) {
               key={key}
               variant={button.disabled ? "ghost" : "text"}
               size="sm"
-              className="relative"
               usage={t(`${key}Usage`)}
               {...button}
             >
               {icon}
               {t(key === "reverse" && props.reversed ? "forward" : key)}
               {key === "undo" && props.changeCount > 0 && (
-                <Badge variant="count" className="absolute -top-0.5 -right-1.5" aria-hidden="true">
+                <Badge variant="count" aria-hidden="true">
                   {props.changeCount}
                 </Badge>
               )}

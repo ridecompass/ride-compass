@@ -57,10 +57,7 @@ export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin
     >
       {role === "origin" ? <StartFlagIcon /> : role === "destination" ? <GoalFlagIcon /> : label}
       {blinking && (
-        <>
-          <span className="absolute inset-0 rounded-full border-2 border-dashed border-current" />
-          <span className="absolute -inset-1 animate-ping rounded-full border-3 border-current motion-reduce:animate-none" />
-        </>
+        <span className="absolute inset-0 animate-beckon rounded-full border-2 border-dashed border-current motion-reduce:animate-none" />
       )}
     </span>
   );
