@@ -2,7 +2,7 @@
 スキーマに作ることと、段を選ばなければ全部の段を流すことと、作り直しの記録（作った取込・較正値）を流した段の分だけ今の値に
 することと、段の宣言（`STAGES`）が段の読むもの・書くものを漏らしていないことと、段の書いた表が統計を持つこと。
 
-流した段は、作り直しで入れ替わった表で見る。どの生データにも行があり、どの段も値を書く小さな世界（道2本・信号・事故・標高と
+流した段は、作り直しで入れ替わった表で見る。どの生データにも行があり、どの段も値を書く小さな世界（道2本・信号・自転車止めの柵・事故・標高と
 土地被覆のタイル・住所・小地域の境界・地点・寺社の建物・道を囲む交通規制・自転車ルート）から始める。
 
 ここで見ないもの: 入れ替えまで読み手に前の表を見せること・取込の記録・較正値の読み方 → `test_derive_cli.py`。
@@ -100,7 +100,7 @@ async def _store_road_classes(engine, definitions: RoadClassDefinitions) -> None
 
 
 async def _ingest_nodes(conn: asyncpg.Connection) -> int:
-    return await ingest_records("osm_node", [point_record(n, *_point(n), {"highway": "traffic_signals"} if n == 3 else None)
+    return await ingest_records("osm_node", [point_record(n, *_point(n), {2: {"barrier": "cycle_barrier"}, 3: {"highway": "traffic_signals"}}.get(n))
                                       for n in range(1, 5)], conn=conn)
 
 
@@ -241,7 +241,7 @@ async def test_a_partial_rebuild_runs_only_the_chosen_stages_and_records_only_wh
     nodes = await _ingest_nodes(world)
     await _ingest_landcover(world)
     await override_tuning(SIGNAL_RADIUS, 150.0)
-    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts", "stop_place_nodes"}
+    written = {"node_kinds", "signal_places", "signal_place_nodes", "edge_counts", "stop_place_nodes", "edge_dismount_points"}
 
     assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
 

@@ -254,22 +254,27 @@ _EVERY_ROAD = {"highway": ["residential"]}
 
 @pytest.mark.parametrize(
     ("ways_m", "marks", "roles", "expected"),
-    [([200, 30, 200], {"tunnel_ways": [2], "barrier_of": {2: "cycle_barrier"}}, {"walking_classes": {"tunnel": ["yes"]}},
-      [("walk", "区分yes", False, 200, 230)]),
+    [([200, 30, 200], {"tunnel_ways": [2], "dismounts_of": {2: [(0.5, "cycle_barrier"), (0.5, "elevator")]}},
+      {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("walk", "エレベーター", False, 215, 215)]),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, []),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
       [("tunnel", "区分yes", False, 200, 260)]),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}}, []),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD}, []),
-     ([200, 30, 90, 30, 110, 30], {"barrier_of": {2: "bollard;cycle_barrier", 4: "cycle_barrier", 5: "bollard", 6: "cycle_barrier"}}, {},
-      [("walk", "自転車止めの柵", True, 200, 350), ("walk", "自転車止めの柵", True, 460, 490)]),
+     ([200, 700, 200], {"dismounts_of": {1: [(0.75, "cycle_barrier")], 2: [(0.0, "cycle_barrier"), (0.2, "locked"), (0.9, "cycle_barrier")]}}, {},
+      [("walk", "自転車止めの柵", False, 150, 150), ("walk", "鍵のかかった門", False, 340, 340), ("walk", "自転車止めの柵", False, 830, 830)]),
+     ([200, 700, 200], {"dismounts_of": {2: [(0.1, "locked"), (0.2, "locked"), (0.9, "closed")]}, "against": [2]}, {},
+      [("walk", "通行止めの門・車止め", False, 270, 270), ("walk", "鍵のかかった門", True, 760, 830)]),
      ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", True, 200, 350)]),
-     ([200, 60, 30, 200], {"tunnel_ways": [2], "barrier_of": {3: "cycle_barrier"}}, {"slippery_classes": {"tunnel": ["yes"]}},
-      [("slip", "区分yes", False, 200, 260), ("walk", "自転車止めの柵", True, 260, 290)])],
-    ids=["柵のある、降りて進む道", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
-         "近い柵はまとめ、離れた柵は分け、杭は数えない", "近い階段はまとめる", "種類の違う難所はまとめない"])
+     ([200, 60, 30, 200], {"tunnel_ways": [2], "dismounts_of": {3: [(0.5, "cycle_barrier")]}}, {"slippery_classes": {"tunnel": ["yes"]}},
+      [("slip", "区分yes", False, 200, 260), ("walk", "自転車止めの柵", False, 275, 275)])],
+    ids=["降りて進む道の上の柵とエレベーター", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
+         "道の始まりの点は前の道で数え、離れた点と種類の違う点は分ける", "道を逆に走り、近い点をまとめる",
+         "近い階段はまとめる", "種類の違う難所はまとめない"])
 async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_route(engine_over, ways_m, marks, roles, expected):
-    """画面は、難所をこの答えのまま並べる。長さ`ways_m`の道を北へ順につないだ1本道で、印を付ける道と、印の持つ役割を変える。"""
+    """画面は、難所をこの答えのまま並べる。長さ`ways_m`の道を北へ順につないだ1本道で、印を付ける道と、印の持つ役割と、
+    形の向きが走る向きの逆の道（`against`）を変える。"""
+    against = marks.pop("against", [])
     along_km = [0.0, *(m / 1000 for m in accumulate(ways_m))]
     points = {node: (BASE_LAT + LAT_STEP * km, BASE_LON) for node, km in enumerate(along_km, start=1)}
     definitions = road_classes(
@@ -278,7 +283,8 @@ async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_rout
         map_layers={"tunnel": map_layer(), "highway": map_layer(1)}, **roles)
     start, *_, end = (Coordinates(latitude=lat, longitude=lon) for lat, lon in points.values())
     with replaced_road_classes(definitions):
-        generator = await engine_over(road_network({way: (way, way + 1) for way in range(1, len(points))}, points, **marks))
+        generator = await engine_over(road_network(
+            {way: (way + 1, way) if way in against else (way, way + 1) for way in range(1, len(points))}, points, **marks))
         (candidate, *_) = (await generator.generate(
             start, FixedPoints(waypoints=[], destination=end), None, max_routes=1, start_time=DEPARTURE)).candidates
 

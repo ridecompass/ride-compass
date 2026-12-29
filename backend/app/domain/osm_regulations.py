@@ -176,6 +176,11 @@ def _closure(tags: Mapping[str, str], conditionals: Conditionals) -> tuple[Slots
         True if value in _CLOSED_VALUES else False if value in _OPEN_VALUES else None))
 
 
+def always_closed(tags: Mapping[str, str], conditionals: Conditionals) -> bool:
+    """通行止めのタグが、自転車をいつでも閉じるか（読めない時間帯つきの値は無いものとして読む）。"""
+    return _closure(tags, conditionals)[0] == ()
+
+
 def _one_way(tags: Mapping[str, str], conditionals: Conditionals, physical: str,
              decided_by: str | None) -> tuple[OsmRegulation | None, bool]:
     """一方通行のタグの規制と、読めない時間帯つきの値があったか。`physical`は物理の通行方向、`decided_by`は道の通行方向を決めたタグ

@@ -1,11 +1,13 @@
-"""区間に付く「数」の値（停止要因・交差点）と、区間の上の柵・車止め等の点の種類を埋め（`edge_counts`）、停止要因の場所の中にある頂点を書く
-（`stop_place_nodes`）。
+"""区間に付く「数」の値（停止要因・交差点）と、区間の上の柵・車止め等の点の種類を埋め（`edge_counts`）、停止要因の場所の中にある頂点
+（`stop_place_nodes`）と、区間の上の自転車を降りる点（`edge_dismount_points`）を書く。
 
 **停止要因は、まとまり1つを道路網の上の1つの場所として数える。**場所に端から入る区間と
 出る区間が0.5ずつ持ち、場所を通り抜ける区間が1を持つので、経路上ではどう通っても合計1回に
-なる。規則の中身は`docs/modules/backend/static-road-attributes.md`「停止要因の数え方」。
+なる。走る向きを言う一時停止の標識だけは、その向きに標識の点へ着く区間が1を持つ。規則の中身は
+`docs/modules/backend/static-road-attributes.md`「停止要因の数え方」。
 """
 
+import json
 import logging
 import time
 
@@ -13,8 +15,10 @@ import asyncpg
 
 from app.batch.common import affected_rows
 from app.domain.attributes import VALUE_SEPARATOR
-from app.domain.material_sql import normalized_tag_sql
+from app.domain.hard_spots import dismount_point
+from app.domain.material_sql import normalized_tag_sql, sql_literals
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
+from app.infrastructure.osm_conditional import read_conditionals
 from app.infrastructure.source_models import (
     NODES_SOURCE_SQL,
     nodes_lookup_sql,
@@ -25,10 +29,14 @@ from app.infrastructure.source_models import (
 from app.domain.traffic import (
     BARRIER_KIND,
     BARRIER_TAG,
+    DIRECTION_BACKWARD,
+    DIRECTION_FORWARD,
     INTERSECTION_DEGREE_THRESHOLD,
     PLACE_SHARE_PER_END,
     POI_COUNT_KINDS,
     SIGNAL_COUNT_KIND,
+    STOP_COUNT_KIND,
+    STOP_DIRECTION_COLUMNS,
     count_kind_sql,
     place_count_sql,
     poi_count_column,
@@ -43,13 +51,14 @@ _CLUSTER_SQL = f"""
 CREATE TEMP TABLE _stop_nodes ON COMMIT DROP AS
 WITH classified AS (
     SELECT nm.osm_node_id, {count_kind_sql("nm", "sp.place_id")} AS count_kind, sp.place_id, n.geom,
-           nm.kind = '{BARRIER_KIND}' AS skips_junction
+           nm.kind = '{BARRIER_KIND}' AS skips_junction, {normalized_tag_sql("direction", "n.tags")} AS direction
     FROM node_kinds nm
     LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = nm.osm_node_id
     JOIN LATERAL {nodes_lookup_sql("nm.osm_node_id")} n ON true
     WHERE {count_kind_sql("nm", "sp.place_id")} IS NOT NULL
 )
 SELECT osm_node_id, count_kind, geom, skips_junction,
+       CASE WHEN count_kind = '{STOP_COUNT_KIND}' AND direction IN ({sql_literals(STOP_DIRECTION_COLUMNS)}) THEN direction END AS direction,
        CASE WHEN count_kind = '{SIGNAL_COUNT_KIND}' THEN place_id
             ELSE {stop_cluster_sql("geom", "$1", "count_kind")} END AS cluster_id
 FROM classified
@@ -75,7 +84,34 @@ WHERE EXISTS (SELECT FROM generate_series(0, {way_node_count_sql("w.payload")} -
 
 
 _STOP_TOUCHES_SQL = ("CREATE TEMP TABLE _stop_touches ON COMMIT DROP AS "
-                     + _touches_sql("_stop_nodes", "s.count_kind, s.cluster_id"))
+                     + _touches_sql("(SELECT * FROM _stop_nodes WHERE direction IS NULL)", "s.count_kind, s.cluster_id"))
+
+#: 走る向きを言う一時停止の標識。その向きに、標識の点を途中か終わりに持つ区間が数える（点から始まる区間は、着いた区間が数えている）。
+_EDGE_DIRECTED_STOPS = f"""
+UPDATE edge_counts m SET {", ".join(f"{column} = c.{column}" for column in STOP_DIRECTION_COLUMNS.values())}
+FROM (
+    SELECT t.osm_way_id, t.segment_index,
+           {", ".join(f"count(DISTINCT t.cluster_id) FILTER (WHERE t.direction = '{direction}' AND t.osm_node_id <> t.{start}) AS {STOP_DIRECTION_COLUMNS[direction]}"
+                      for direction, start in ((DIRECTION_FORWARD, "from_node_id"), (DIRECTION_BACKWARD, "to_node_id")))}
+    FROM ({_touches_sql("(SELECT * FROM _stop_nodes WHERE direction IS NOT NULL)", "s.direction, s.cluster_id")}) t
+    GROUP BY t.osm_way_id, t.segment_index
+) c
+WHERE c.osm_way_id = m.osm_way_id AND c.segment_index = m.segment_index
+"""
+
+#: 降りる点になりうる点とそのタグ。
+_DISMOUNT_CANDIDATES = f"""
+SELECT n.osm_node_id, n.tags FROM {NODES_SOURCE_SQL} n WHERE n.tags ? '{BARRIER_TAG}' OR n.tags->>'highway' = 'elevator'
+"""
+#: エレベーターは、分かれ目にあっても、そこを通る道ならどれも乗る。
+_EDGE_DISMOUNT_POINTS = f"""
+INSERT INTO edge_dismount_points (osm_way_id, segment_index, osm_node_id, position, kind)
+SELECT DISTINCT t.osm_way_id, t.segment_index, t.osm_node_id, t.position, t.kind
+FROM ({_touches_sql(f"""(
+    SELECT d.osm_node_id, d.kind, n.geom, d.kind <> 'elevator' AS skips_junction
+    FROM _dismount_nodes d JOIN LATERAL {nodes_lookup_sql("d.osm_node_id")} n ON true)""",
+                    "s.kind, ST_LineLocatePoint(e.geom, s.geom) AS position")}) t
+"""
 
 #: 柵・車止め等の点（止まる出来事に数えない値も、値を選ばずに持つ）。
 _BARRIER_POINTS = f"""(
@@ -173,6 +209,19 @@ FROM (
 WHERE c.osm_way_id = m.osm_way_id AND c.segment_index = m.segment_index
 """
 
+
+async def _write_dismount_points(conn: asyncpg.Connection) -> int:
+    kinds = []
+    for row in await conn.fetch(_DISMOUNT_CANDIDATES):
+        tags = {key: value.strip().lower() for key, value in json.loads(row["tags"]).items()}
+        if (kind := dismount_point(*read_conditionals(tags))) is not None:
+            kinds.append((row["osm_node_id"], kind))
+    await conn.execute("CREATE TEMP TABLE _dismount_nodes (osm_node_id bigint, kind text) ON COMMIT DROP")
+    await conn.copy_records_to_table("_dismount_nodes", records=kinds)
+    await conn.execute("ANALYZE _dismount_nodes")
+    return affected_rows(await conn.execute(_EDGE_DISMOUNT_POINTS, INTERSECTION_DEGREE_THRESHOLD))
+
+
 async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None:
     require_tuning({STOP_CLUSTER_DISTANCE_ID: cluster_distance_m}, cluster_distance_m >= 0, "0以上")
     started = time.perf_counter()
@@ -188,14 +237,17 @@ async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None
             " (SELECT count(DISTINCT osm_node_id) FROM _stop_touches) AS on_network")
         await conn.execute(_STOP_INSIDE_SQL)
         await conn.execute("ANALYZE _stop_inside")
-        await conn.execute("TRUNCATE edge_counts, stop_place_nodes")
+        await conn.execute("TRUNCATE edge_counts, stop_place_nodes, edge_dismount_points")
         await conn.execute(_STOP_PLACE_NODES)
         await conn.execute(_EDGE_ROWS)
         await conn.execute("ANALYZE edge_counts")
         await conn.execute(_EDGE_STOP_COUNTS)
+        directed_edges = affected_rows(await conn.execute(_EDGE_DIRECTED_STOPS, INTERSECTION_DEGREE_THRESHOLD))
         await conn.execute(_EDGE_INTERSECTIONS, INTERSECTION_DEGREE_THRESHOLD)
         barrier_edges = affected_rows(await conn.execute(_EDGE_BARRIERS, INTERSECTION_DEGREE_THRESHOLD))
+        dismount_points = await _write_dismount_points(conn)
 
-    logger.info("数の値を埋めた: 停止要因 %d点（まとまり %d・区間に乗る点 %d）・柵等のある区間 %d / %.1f秒",
-                stops["points"], stops["clusters"], stops["on_network"], barrier_edges,
+    logger.info("数の値を埋めた: 停止要因 %d点（まとまり %d・向きを言わず区間に乗る点 %d）・向きを言う一時停止のある区間 %d・柵等のある区間 %d・"
+                "降りる点 %d / %.1f秒",
+                stops["points"], stops["clusters"], stops["on_network"], directed_edges, barrier_edges, dismount_points,
                 time.perf_counter() - started)

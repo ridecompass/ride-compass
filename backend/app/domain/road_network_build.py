@@ -430,8 +430,8 @@ def per_km(amount: np.ndarray, distance_m: np.ndarray) -> np.ndarray:
 def along_way(material_id: str, values: np.ndarray, forward: np.ndarray, elevation_loss_m: np.ndarray,
               distance_m: np.ndarray) -> np.ndarray:
     """有向の行ごとの数値の材料`material_id`の値`values`（行の向きに走った値）を、道の向き（形の始点から終点）に走った値にする。
-    向きで値の変わる材料は、断面から決まる2つだけ: 逆向きの行は、勾配の符号を返し、登りの量はその行の下りの量
-    （`elevation_loss_m`。道の向きに走ったときの登り）を1kmあたりにしたものにする。"""
+    断面から決まる2つは、逆向きの行なら、勾配の符号を返し、登りの量はその行の下りの量（`elevation_loss_m`。道の向きに走ったときの
+    登り）を1kmあたりにしたものにする。ほかは行の値のまま——向きで変わるのは一時停止の数だけで、逆向きの行が来る道は逆向きにしか走れない。"""
     if material_id == GRADIENT_PERCENT:
         return np.where(forward, values, -values)
     if material_id == ELEVATION_GAIN_PER_KM:

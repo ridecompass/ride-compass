@@ -62,7 +62,7 @@ logger = logging.getLogger("ridecompass.graph")
 _POINT_PREFIXES = ("profile_", "shape_", "span_", "regulation_", "shortcut_")
 #: 行が有向の区間でない欄の名前の頭（`_POINT_PREFIXES`のほか）と、その行数を決める欄。同じ頭の欄は行数が揃う。
 _OTHER_ROWS = (("node_", "node_osm_id"), ("place_", "place_cell_key"), ("sorted_", "sorted_edge_key"),
-               ("reference_", "reference_hit_key"))
+               ("reference_", "reference_hit_key"), ("dismount_", "dismount_key"))
 
 #: 両向きに効く当たり（規制の当たりの効く向きの欄。1なら道の形の向き、0ならその逆）。
 HIT_BOTH_WAYS = -1
@@ -189,6 +189,12 @@ class RoadNetwork:
     reference_hit_note: NDArray[np.int32]
     # 規制1件の（種類の名前, 効く時の文, 当たる所）（`domain/regulation_notes.py: regulation_note`）。同じ組は1つにまとめてある。
     reference_notes: tuple[tuple[str, str, str], ...]
+
+    # 自転車を降りるか通れない点。点の乗る区間の鍵（`edge_key`）の昇順と、道の形の始まりからの割合と、種類（`domain/hard_spots.py:
+    # DISMOUNT_POINTS`の並びの番号）。
+    dismount_key: NDArray[np.int64]
+    dismount_position: NDArray[np.float32]
+    dismount_kind: NDArray[np.int8]
 
     # 場所の升目（`domain/place_cells.py`）ごとの区間の行の範囲。升目の鍵の昇順で、外接矩形の入る升目が同じ道の行は
     # `[place_cell_start, place_cell_start + place_cell_count)`に続いて並ぶ。

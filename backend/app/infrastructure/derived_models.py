@@ -47,10 +47,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.infrastructure.orm_base import DERIVED, Base
 from app.infrastructure.source_models import LULC_CLASS_PIXELS, Source
 from app.domain.address_area import ADDRESS_AREA_LEVELS, BLOCK_KINDS
+from app.domain.hard_spots import DISMOUNT_POINTS
 from app.domain.landcover import landcover_key
 from app.domain.material_sql import sql_literals
 from app.domain.stop_place import BRAND_CHAIN_PREFIX, StopPlaceGroup
-from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, poi_count_column
+from app.domain.traffic import DIRECTIONS, NODE_KINDS, POI_COUNT_KINDS, STOP_DIRECTION_COLUMNS, poi_count_column
 from app.domain.traffic_regulation import (
     DAYS_MAX,
     MINUTES_PER_DAY,
@@ -61,8 +62,8 @@ from app.domain.traffic_regulation import (
 
 #: 数えた値は負にならない。0は数えた結果の「1つも無い」。
 #: 件数は小数を持つ——区間の端に乗るものは前後の区間が0.5ずつ持つ（`batch/derive_counts.py`）。
-_COUNT_COLUMNS = ("intersection_count",) + tuple(
-    poi_count_column(kind) for kind in sorted(POI_COUNT_KINDS))
+_COUNT_COLUMNS = ("intersection_count", *(poi_count_column(kind) for kind in sorted(POI_COUNT_KINDS)),
+                  *STOP_DIRECTION_COLUMNS.values())
 
 #: 土地被覆の割合の列。クラスが1つ増えてもここは変わらない。
 _LANDCOVER_COLUMNS = tuple(
@@ -125,6 +126,9 @@ class _Counts:
     poi_signal: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_crossing: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_stop: Mapped[float] = mapped_column(REAL, nullable=False)
+    # 道の形の向き・その逆に走るときだけの一時停止（`domain/traffic.py: STOP_DIRECTION_COLUMNS`）。
+    poi_stop_forward: Mapped[float] = mapped_column(REAL, nullable=False, server_default=text("0"))
+    poi_stop_backward: Mapped[float] = mapped_column(REAL, nullable=False, server_default=text("0"))
     poi_level_crossing: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_barrier: Mapped[float] = mapped_column(REAL, nullable=False)
 
@@ -245,6 +249,19 @@ class EdgeCountsRow(_EdgeKey, _Counts, Base):
 
     #: 区間の上（途中と両端）の点のタグ`barrier`の値（2つ以上あれば全部を`domain/attributes.py: VALUE_SEPARATOR`でつなぐ）。
     barrier: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class EdgeDismountPointRow(_EdgeKey, Base):
+    """区間の上の、自転車を降りるか通れない点1つ（`domain/hard_spots.py: DISMOUNT_POINTS`）。同じ点が、端を接する区間のどちらにも乗る。"""
+
+    __tablename__ = "edge_dismount_points"
+    __table_args__ = (_edge_key("edge_dismount_points"),
+                      _vocabulary_check("edge_dismount_points", "kind", frozenset(DISMOUNT_POINTS)), {"info": DERIVED})
+
+    osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    #: 区間の形の始まりからの長さの、区間の長さに対する割合。
+    position: Mapped[float] = mapped_column(REAL, nullable=False)
+    kind: Mapped[str] = mapped_column(String, nullable=False)
 
 
 def _minutes_check(table: str, start: str, end: str) -> CheckConstraint:

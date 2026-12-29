@@ -74,7 +74,7 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     regulation_fields, regulation_codes = regulation_arrays(
         np.asarray(way), np.asarray(segment), np.asarray(forward), await repository.get_network_regulations())
     references = await repository.get_reference_regulations_of_network()
-    for name, values in (regulation_fields | references.fields()).items():
+    for name, values in (regulation_fields | references.fields() | await repository.get_dismount_points()).items():
         put(columns, name, values)
     ids = materials.result()
     vocab = list(ids["categorical_vocab"])

@@ -61,7 +61,7 @@ export function SpotMarks({ spots, focus, onFocus, ratioOf, yAt }: SpotMarksProp
           size="bare"
           className="absolute size-6 -translate-1/2 justify-center rounded-full border-0"
           style={{ left: `${ratio * 100}%`, top: `${(y / PROFILE_VIEW_HEIGHT) * 100}%` }}
-          aria-label={`${name} ${amount}`}
+          aria-label={`${name} ${amount}`.trimEnd()}
           aria-pressed={focus === index}
           onClick={() => onFocus(index)}
           usage={t("usage")}

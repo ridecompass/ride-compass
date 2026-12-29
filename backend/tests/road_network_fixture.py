@@ -14,8 +14,9 @@ import numpy as np
 
 from app.domain.attributes import CategoricalColumn
 from app.domain.geo import bearings_between, haversine_distance_km_pairs, to_coordinate_units
+from app.domain.hard_spots import DISMOUNT_POINTS
 from app.domain.material_catalog import GRADIENT_PERCENT
-from app.domain.road_network import RoadNetwork
+from app.domain.road_network import RoadNetwork, edge_key
 from tests.profile_fixture import MAX_GRADE
 from app.domain.road_network_build import NetworkRegulations, ReferenceRegulations, build_road_network, put, regulation_arrays
 from app.domain.search_graph import EDGE_VALUE_DTYPE
@@ -54,6 +55,7 @@ def road_network(
     numeric: Mapping[str, NumericMaterial] | None = None, categorical: Mapping[str, CategoricalMaterial] | None = None,
     signal_nodes: Sequence[int] = (), stop_kinds_of: Mapping[int, int] | None = None, revision: int = 1,
     regulations: NetworkRegulations | None = None, references: ReferenceRegulations | None = None,
+    dismount_points: Mapping[tuple[int, int], Sequence[tuple[float, str]]] | None = None,
 ) -> RoadNetwork:
     """`coordinates`はノード（osm_node_id → (緯度, 経度)）、`segments`は区間（(道, 区間番号) → (始点, 終点)のノード）。
 
@@ -61,7 +63,8 @@ def road_network(
     ほかは標高も勾配の値も無い。`numeric`・`categorical`は材料のid → 行ごとの値。集まる道の本数は、区間の端として
     現れる回数。`stop_kinds_of`（ノード → 中にある停止要因の場所の種別の組）に無いノードは、どの場所の中にも無い。
     `regulations`は区間に当たった交通規制（省くとどの区間にも当たらない）。`regulations`を渡すと、規制の種類ごとの材料の列を、
-    当たった規制の時刻で変わらない値で持つ。`references`は区間と曲がる所に当たった警察の台帳の写しの規制（省くとどの区間にも当たらない）。"""
+    当たった規制の時刻で変わらない値で持つ。`references`は区間と曲がる所に当たった警察の台帳の写しの規制（省くとどの区間にも当たらない）。
+    `dismount_points`は区間 → その上の自転車を降りる点の、始点からの割合と種類。"""
     node_ids = np.array(sorted({osm for pair in segments.values() for osm in pair}), dtype=np.int64)
     row_of = {int(osm): i for i, osm in enumerate(node_ids)}
     lat = np.array([coordinates[int(osm)][0] for osm in node_ids], dtype=np.float64)
@@ -94,6 +97,7 @@ def road_network(
                  GRADIENT_PERCENT: np.full(len(directed), np.nan)}
     classes = {name: CategoricalColumn.encode(values(rows)) for name, values in (categorical or {}).items()}
     references = references or ReferenceRegulations.none()
+    dismounts = [(edge, point) for edge, points in sorted((dismount_points or {}).items()) for point in points]
     regulation_fields, regulation_codes = regulation_arrays(
         rows.way, rows.segment, rows.forward, regulations or NetworkRegulations.none())
     if regulations is not None:
@@ -117,6 +121,10 @@ def road_network(
         else np.zeros((len(directed), 0), dtype=np.int16),
         "distance_m": distance_m.astype(np.float32), "bearing_deg": bearing.astype(np.float32),
         **regulation_fields, **references.fields(),
+        "dismount_key": edge_key(np.array([way for (way, _), _ in dismounts], dtype=np.int64),
+                                 np.array([segment for (_, segment), _ in dismounts], dtype=np.int64)),
+        "dismount_position": np.array([position for _, (position, _) in dismounts], dtype=np.float32),
+        "dismount_kind": np.array([list(DISMOUNT_POINTS).index(kind) for _, (_, kind) in dismounts], dtype=np.int8),
         "mid_lat_e7": to_coordinate_units((lat[tail] + lat[head]) / 2),
         "mid_lon_e7": to_coordinate_units((lon[tail] + lon[head]) / 2),
         "edge_profile_start": profile_start[owner], "edge_profile_points": profile_points[owner],
