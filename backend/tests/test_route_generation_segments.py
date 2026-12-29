@@ -254,23 +254,20 @@ _EVERY_ROAD = {"highway": ["residential"]}
 
 @pytest.mark.parametrize(
     ("ways_m", "marks", "roles", "expected"),
-    [([200, 30, 200], {}, {}, []),
-     ([200, 30, 200], {"tunnel_ways": [2], "barrier_of": {2: "cycle_barrier"}}, {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230)]),
-     ([200, 30, 200], {"barrier_of": {2: "bollard;cycle_barrier"}}, {}, [("walk", "自転車止めの柵", True, 200, 230)]),
-     ([200, 30, 200], {"barrier_of": {2: "bollard"}}, {}, []),
-     ([200, 60, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, [("slip", "区分yes", False, 200, 260)]),
+    [([200, 30, 200], {"tunnel_ways": [2], "barrier_of": {2: "cycle_barrier"}}, {"walking_classes": {"tunnel": ["yes"]}},
+      [("walk", "区分yes", False, 200, 230)]),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, []),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
       [("tunnel", "区分yes", False, 200, 260)]),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}}, []),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD}, []),
-     ([200, 30, 90, 30, 110, 30], {"barrier_of": dict.fromkeys((2, 4, 6), "cycle_barrier")}, {},
+     ([200, 30, 90, 30, 110, 30], {"barrier_of": {2: "bollard;cycle_barrier", 4: "cycle_barrier", 5: "bollard", 6: "cycle_barrier"}}, {},
       [("walk", "自転車止めの柵", True, 200, 350), ("walk", "自転車止めの柵", True, 460, 490)]),
      ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", True, 200, 350)]),
      ([200, 60, 30, 200], {"tunnel_ways": [2], "barrier_of": {3: "cycle_barrier"}}, {"slippery_classes": {"tunnel": ["yes"]}},
       [("slip", "区分yes", False, 200, 260), ("walk", "自転車止めの柵", True, 260, 290)])],
-    ids=["印の無い道", "柵のある、降りて進む道", "自転車止めの柵", "車止めの杭", "転びやすい道", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル",
-         "短い幹線のトンネル", "近い柵はまとめ、離れた柵は分ける", "近い階段はまとめる", "種類の違う難所はまとめない"])
+    ids=["柵のある、降りて進む道", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
+         "近い柵はまとめ、離れた柵は分け、杭は数えない", "近い階段はまとめる", "種類の違う難所はまとめない"])
 async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_route(engine_over, ways_m, marks, roles, expected):
     """画面は、難所をこの答えのまま並べる。長さ`ways_m`の道を北へ順につないだ1本道で、印を付ける道と、印の持つ役割を変える。"""
     along_km = [0.0, *(m / 1000 for m in accumulate(ways_m))]
