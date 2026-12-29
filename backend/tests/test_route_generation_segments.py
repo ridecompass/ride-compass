@@ -256,6 +256,8 @@ _EVERY_ROAD = {"highway": ["residential"]}
     ("ways_m", "marks", "roles", "expected"),
     [([200, 30, 200], {"tunnel_ways": [2], "dismounts_of": {2: [(0.5, "cycle_barrier"), (0.5, "elevator")]}},
       {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("elevator", "エレベーター", False, 215, 215)]),
+     ([200, 30, 200], {"tunnel_ways": [2], "steps_ways": [2]}, {"walking_classes": {"tunnel": ["yes"]}},
+      [("carry", "区分yes", False, 200, 230)]),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, []),
      ([200, 60, 200], {"tunnel_ways": [2]}, {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
       [("tunnel", "区分yes", False, 200, 260)]),
@@ -268,7 +270,7 @@ _EVERY_ROAD = {"highway": ["residential"]}
      ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"carrying_classes": {"tunnel": ["yes"]}}, [("carry", "区分yes", True, 200, 350)]),
      ([200, 60, 30, 200], {"tunnel_ways": [2], "dismounts_of": {3: [(0.5, "cycle_barrier")]}}, {"slippery_classes": {"tunnel": ["yes"]}},
       [("slip", "区分yes", False, 200, 260), ("cycle_barrier", "自転車止めの柵", False, 275, 275)])],
-    ids=["降りて進む道の上の柵とエレベーター", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
+    ids=["降りて進む道の上の柵とエレベーター", "押して上がる階段", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
          "道の始まりの点は前の道で数え、離れた点と種類の違う点は分け、重なる種類は1つだけ言う", "道を逆に走り、近い点をまとめる",
          "近い階段はまとめる", "種類の違う難所はまとめない"])
 async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_route(engine_over, ways_m, marks, roles, expected):
