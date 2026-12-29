@@ -375,7 +375,8 @@ export default function MapView({
       {routeNameTag}
       {!initialTilesLoading &&
         pins.map((pin) => {
-          const { name, index, at } = pin;
+          const { name, index, at, onMove } = pin;
+          const movable = pinsMovable && onMove !== undefined;
           const press =
             edit === null
               ? () => popups.openSpot([...at])
@@ -384,10 +385,10 @@ export default function MapView({
                 : undefined;
           return (
             <MapPinMark
-              key={`${name}-${pinsMovable}`}
+              key={`${name}-${movable}`}
               mapRef={mapRef}
               pin={pin}
-              movable={pinsMovable}
+              movable={movable}
               selected={index === bandEditor.selectedWaypoint}
               onPress={press}
             />

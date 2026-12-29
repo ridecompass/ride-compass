@@ -22,7 +22,8 @@ export interface MapPin {
   originColor?: string;
   /** 引いている所`at`を、置ける所へ寄せる。無ければ、どこにでも置ける。 */
   snapped?: (at: Coordinates) => readonly [number, number];
-  onMove: (at: Coordinates) => void;
+  /** 動かしたとき。無ければ、まだ置いていない地点の置く所の例で、つかめず、点滅させる。 */
+  onMove?: (at: Coordinates) => void;
 }
 
 /** 役割の名前で呼ぶ地点の印。経由地は、0から数えた番号`index`を添える。 */
@@ -64,10 +65,13 @@ export function MapPinMark({
     latest.current = { pin, onPress };
   });
   const { name, role, index, originColor } = pin;
+  const placed = pin.onMove !== undefined;
   const create = useCallback(() => {
     const element = document.createElement("div");
-    element.setAttribute("role", "img");
-    element.setAttribute("aria-label", name);
+    if (placed) {
+      element.setAttribute("role", "img");
+      element.setAttribute("aria-label", name);
+    } else element.setAttribute("aria-hidden", "true");
     // 影はどの配色の上でも輪郭が消えないため、touch-action:noneは指の起点がピンに乗ってもパンとして確定させるため。
     element.style.cssText =
       `width:32px; height:32px; border-radius:50%; background:${PIN_MARK_BACKGROUND}; display:flex; ` +
@@ -79,14 +83,14 @@ export function MapPinMark({
       const { snapped } = latest.current.pin;
       if (snapped !== undefined) marker.setLngLat([...snapped(at())]);
     });
-    marker.on("dragend", () => latest.current.pin.onMove(at()));
+    marker.on("dragend", () => latest.current.pin.onMove?.(at()));
     element.addEventListener("click", (event) => {
       if (latest.current.onPress === undefined) return;
       event.stopPropagation();
       latest.current.onPress();
     });
     return marker;
-  }, [name, movable]);
+  }, [name, movable, placed]);
   const element = useMapMarker(mapRef, pin.at, create);
   return (
     element &&
@@ -97,6 +101,7 @@ export function MapPinMark({
           label={index === undefined ? undefined : String(index + 1)}
           size={20}
           originColor={originColor}
+          blinking={!placed}
         />
         {selected && <span className="absolute inset-0 rounded-full ring-3 ring-accent" />}
       </>,

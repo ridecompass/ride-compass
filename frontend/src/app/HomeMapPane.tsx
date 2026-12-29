@@ -157,6 +157,7 @@ export default function HomeMapPane({
   const { places, onMove } = edit.draw.waypoints;
   const editPins = (): MapPin[] => [
     ...edit.pins,
+    ...edit.hints,
     ...places.map((at, index) => pointPin("waypoint", at, (point) => onMove(index, point), index)),
   ];
   const pins = editing ? editPins() : routeMarksShown ? conditionPins() : [];

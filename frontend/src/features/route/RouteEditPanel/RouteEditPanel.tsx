@@ -1,17 +1,16 @@
 "use client";
 
-import { ArrowLeftRight, Pencil } from "lucide-react";
+import { ArrowLeftRight, Check, Pencil, Spline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
 import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
 import { Badge } from "@/components/ui/Badge/Badge";
-import { BackButton, Button } from "@/components/ui/Button/Button";
+import { BackButton, Button, buttonVariants } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { SIDEWAYS_ROW } from "@/components/ui/ChoiceCards/ChoiceCards";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
-import { phrased } from "@/components/ui/GuideText/GuideText";
 import {
   GoalFlagIcon,
   NewRouteIcon,
@@ -32,6 +31,7 @@ import { sortedCandidates } from "@/features/route/routeTabLabel";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { useHardSpotAmount } from "@/features/route/useHardSpotAmount";
+import { MapDrawingContext } from "@/hooks/useMapOverlayEdge";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { DISTANCE_SHOWN, formatKm, formatMetric } from "@/lib/numberFormat";
@@ -44,25 +44,89 @@ type PanelProps = RouteEditPanelProps & {
 
 const HINT = textVariants({ variant: "hint" });
 
-const STEP_ICONS = { origin: <StartFlagIcon />, destination: <GoalFlagIcon />, draw: <Pencil /> };
+const STAGE_ICONS = {
+  origin: <StartFlagIcon />,
+  destination: <GoalFlagIcon />,
+  draw: <Pencil />,
+  options: <Spline />,
+};
 
-/** 「候補へ戻る」と、変え方を選ぶ・戻す操作の帯。 */
+/** 道指定の流れの段1つの、丸の中の記号と名前。 */
+function Stage({
+  stage,
+  current,
+  done = false,
+}: {
+  stage: keyof typeof STAGE_ICONS;
+  current: boolean;
+  done?: boolean;
+}) {
+  const t = useTranslations("route.edit");
+  return (
+    <>
+      <span
+        className={cn(
+          "text-body grid size-7.5 place-items-center rounded-full border-2 border-current",
+          done && "bg-accent-soft",
+          current && "border-accent bg-accent text-white ring-4 ring-accent-soft",
+        )}
+      >
+        {done ? <Check /> : STAGE_ICONS[stage]}
+      </span>
+      <span className={cn(current && "font-bold")}>{t(stage)}</span>
+    </>
+  );
+}
+
+/** 道指定の流れ。始点・終点・道指定・候補を進む順に線でつなぎ、済んだ段に印を付け、今する段だけを塗る。候補の段は、進んだ所を
+ * 見せるだけで押せない。 */
+function Stages({ step, steps, onStep }: RouteEditPanelProps) {
+  const t = useTranslations("route.edit");
+  const line =
+    "flex flex-1 items-start after:mx-1 after:mt-4 after:h-0.75 after:flex-1 after:rounded-xs after:bg-border";
+  return (
+    <ol aria-label={t("stages")} className="m-0 flex list-none p-0 pb-0.5">
+      {steps.map(({ key, disabled, done }) => (
+        <li key={key} className={cn(line, done && "after:bg-accent")}>
+          <Button
+            variant={disabled ? "ghost" : "text"}
+            size="stacked"
+            className="w-12 shrink-0 px-0"
+            disabled={disabled}
+            aria-current={key === step ? "step" : undefined}
+            onClick={() => onStep(key)}
+            usage={t(`${key}Usage`)}
+          >
+            <Stage stage={key} current={key === step} done={done} />
+          </Button>
+        </li>
+      ))}
+      <li
+        className={cn(buttonVariants({ variant: "ghost", size: "stacked" }), "w-12 cursor-default px-0", {
+          "text-accent-text": step === null,
+          "opacity-50": step !== null,
+        })}
+        aria-current={step === null ? "step" : undefined}
+      >
+        <Stage stage="options" current={step === null} />
+      </li>
+    </ol>
+  );
+}
+
+/** 「候補へ戻る」と、逆回り・戻す操作の行と、道指定の流れの行の帯。 */
 function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
   const [discarding, setDiscarding] = useState(false);
   const waiting = props.busy !== null;
-  // 道指定は、始点・終点・描くの順に進む。次にする操作だけを選んだ見た目にして、順を見せる。
   const actions = [
-    ...props.steps.map(({ key, disabled, pressed }) => {
-      return { key, icon: STEP_ICONS[key], disabled, "aria-pressed": pressed, onClick: () => props.onStep(key) };
-    }),
     { key: "reverse", icon: <ArrowLeftRight />, disabled: waiting || !props.canReverse, onClick: props.onReverse },
     { key: "undo", icon: <UndoIcon />, disabled: !props.canUndo, onClick: props.onUndo },
     { key: "reset", icon: <UndoAllIcon />, disabled: waiting || props.changeCount === 0, onClick: props.onReset },
   ] as const;
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex flex-none">
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center justify-between">
         <BackButton usage={t("backUsage")} onClick={() => (props.changed ? setDiscarding(true) : props.onCancel())}>
           {t("back")}
         </BackButton>
@@ -75,34 +139,29 @@ function Bar(props: RouteEditPanelProps) {
         >
           {t("discardWarning")}
         </ConfirmDialog>
+        <div className="ml-auto flex">
+          {actions.map(({ key, icon, ...button }) => (
+            // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
+            <Button
+              key={key}
+              variant={button.disabled ? "ghost" : "text"}
+              size="sm"
+              className="relative min-h-9"
+              usage={t(`${key}Usage`)}
+              {...button}
+            >
+              {icon}
+              {t(key === "reverse" && props.reversed ? "forward" : key)}
+              {key === "undo" && props.changeCount > 0 && (
+                <Badge variant="count" className="absolute -top-0.5 -right-1.5" aria-hidden="true">
+                  {props.changeCount}
+                </Badge>
+              )}
+            </Button>
+          ))}
+        </div>
       </div>
-      <div className="flex max-w-72 min-w-0 flex-1">
-        {actions.map(({ key, icon, ...button }) => (
-          // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
-          <Button
-            key={key}
-            variant={button.disabled ? "ghost" : "text"}
-            size="stacked"
-            className={cn(
-              "relative min-w-min grow px-0 aria-pressed:bg-accent-soft",
-              key === "reverse" && "border-l-border",
-            )}
-            usage={t(`${key}Usage`)}
-            {...button}
-          >
-            {icon}
-            {key === "undo" && props.changeCount > 0 && (
-              <Badge variant="count" className="absolute -top-0.5 right-0" aria-hidden="true">
-                {props.changeCount}
-              </Badge>
-            )}
-            {/* 帯が狭いときは言葉のまとまりの間でだけ折り、字の間では折らない（Safari は字の間で折るため）。 */}
-            <span className="break-keep whitespace-normal">
-              {phrased(t(key === "reverse" && props.reversed ? "forward" : key))}
-            </span>
-          </Button>
-        ))}
-      </div>
+      <Stages {...props} />
     </div>
   );
 }
@@ -158,10 +217,18 @@ function OptionCards({ options, sort, ...props }: PanelProps & { options: readon
   );
 }
 
-/** 板をたたんでも残す所: ルート全体の値と、流れを進めるボタン（変え方を選ぶ間は確定、候補が並ぶ間は変更）と、候補のカード。 */
+/** 流れを進めるボタンの、文言の鍵・絵・押したときの操作。進めるものが無ければnull。 */
+function nextAction({ options, chosen, step, changed, onTake, onSearch, onApply }: PanelProps) {
+  if (options !== null)
+    return { key: "take", icon: <RouteEditIcon />, disabled: chosen === options[0], onClick: onTake } as const;
+  if (step === "draw") return { key: "search", icon: null, disabled: false, onClick: onSearch } as const;
+  return changed ? ({ key: "apply", icon: <NewRouteIcon />, disabled: false, onClick: onApply } as const) : null;
+}
+
+/** 板をたたんでも残す所: ルート全体の値と、流れを進めるボタンと、候補のカード。 */
 function Head(props: PanelProps) {
   const t = useTranslations("route.edit");
-  const { options, chosen, busy, error } = props;
+  const { options, busy, error } = props;
   if (busy !== null)
     return (
       <p className={cn(HINT, "m-0 py-2")} role="status">
@@ -169,18 +236,23 @@ function Head(props: PanelProps) {
         <span className="sr-only">{busy}</span>
       </p>
     );
-  const { key, icon, disabled, onClick } =
-    options === null
-      ? ({ key: "apply", icon: <NewRouteIcon />, disabled: !props.changed, onClick: props.onApply } as const)
-      : ({ key: "take", icon: <RouteEditIcon />, disabled: chosen === options[0], onClick: props.onTake } as const);
+  const next = nextAction(props);
   return (
     <div className="flex flex-col gap-2 pb-1">
       <div className="flex items-center justify-between gap-2">
         <Figures {...props} />
-        <Button variant="primary" size="lg" onClick={onClick} disabled={disabled} usage={t(`${key}Usage`)}>
-          {icon}
-          {t(key)}
-        </Button>
+        {next && (
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={next.onClick}
+            disabled={next.disabled}
+            usage={t(`${next.key}Usage`)}
+          >
+            {next.icon}
+            {t(next.key)}
+          </Button>
+        )}
       </div>
       {error && <ErrorText>{error}</ErrorText>}
       {options !== null && <OptionCards {...props} options={options} />}
@@ -306,19 +378,21 @@ export function MobileRouteEditBar(props: RouteEditPanelProps) {
   );
 }
 
-/** スマホのルート編集の、地図の下の板。 */
+/** スマホのルート編集の、地図の下の板。描く間も、「候補を探す」を押せるよう隠さない。 */
 export function MobileRouteEditSheet(props: PanelProps) {
   const t = useTranslations("route.edit");
   return (
-    <BottomSheet
-      level={props.open ? "open" : "closed"}
-      onLevelChange={(level) => props.onOpen(level === "open")}
-      title={t("heading")}
-      header={<Head {...props} />}
-    >
-      <SheetOpenContent>
-        <Detail {...props} />
-      </SheetOpenContent>
-    </BottomSheet>
+    <MapDrawingContext value={false}>
+      <BottomSheet
+        level={props.open ? "open" : "closed"}
+        onLevelChange={(level) => props.onOpen(level === "open")}
+        title={t("heading")}
+        header={<Head {...props} />}
+      >
+        <SheetOpenContent>
+          <Detail {...props} />
+        </SheetOpenContent>
+      </BottomSheet>
+    </MapDrawingContext>
   );
 }

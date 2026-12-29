@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GenerationInput } from "@/features/route/generationRequest";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
+import { kmsAtPoint, routeTrack } from "@/lib/routeDistance";
 import { heldReplies, onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { makeGenerationConditions, makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RoadSpan, RouteCandidate, RouteGenerateRequest } from "@/types/route";
@@ -148,7 +149,7 @@ function startEdit(props: Partial<Props> = {}) {
     /** 範囲を置き、線を描いて、候補が並ぶか、無いと分かるまで待つ。 */
     async draw() {
       mark();
-      act(() => view().draw.onFinish());
+      act(() => panel().onSearch());
       await settled();
     },
     async reverse() {
@@ -205,6 +206,8 @@ describe("道指定", () => {
     const edit = startEdit();
     const press = (name: string) => act(() => edit.view().onRoutePress("loop", at(name)));
     const pins = () => edit.view().pins.map(({ role, at }) => [role, at]);
+    const hint = () => edit.view().hints.at(0);
+    expect(hint()?.role).toBe("origin");
     expect(edit.panel()).toMatchObject({
       step: "origin",
       steps: [{ disabled: false }, { disabled: true }, { disabled: true }],
@@ -212,10 +215,18 @@ describe("道指定", () => {
     press("D");
     expect(edit.panel()).toMatchObject({
       step: "destination",
-      steps: [{ disabled: false }, { disabled: false }, { disabled: true }],
+      steps: [
+        { disabled: false, done: true },
+        { disabled: false, done: false },
+        { disabled: true, done: false },
+      ],
     });
+    // 終点を置く所の例は、置いた始点より先に出る。
+    expect(hint()?.role).toBe("destination");
+    expect(kmsAtPoint(routeTrack(LOOP.segments), pointOf([...hint()!.at]))[0]).toBeGreaterThan(3);
     press("B");
     expect(edit.panel()).toMatchObject({ step: "draw", range: { loKm: 1, hiKm: 3 } });
+    expect(hint()).toBeUndefined();
     expect(pins()).toEqual([
       ["origin", PLACES.B],
       ["destination", PLACES.D],
@@ -246,13 +257,13 @@ describe("道指定", () => {
     answers.section = [];
     const edit = startEdit();
     await edit.draw();
-    expect(edit.panel()).toMatchObject({ options: null, error: "別の道がありません", step: null });
-    expect(edit.view().draw).toMatchObject({ drawing: false, bands: [BAND], refused: true });
+    expect(edit.panel()).toMatchObject({ options: null, error: "別の道がありません", step: "draw" });
+    expect(edit.view().draw).toMatchObject({ drawing: true, bands: [BAND], refused: true });
 
     act(() => edit.view().draw.onReverse(0));
     expect(edit.view().draw.refused).toBe(false);
     act(() => edit.view().draw.onDrawn(BAND));
-    act(() => edit.view().draw.onFinish());
+    act(() => edit.panel().onSearch());
     await edit.settled();
     const { bands } = requests().at(-1)!.edit!.change as { bands: { path: unknown[] }[] };
     expect(bands.map(({ path }) => path)).toEqual([[...BAND.path].reverse(), BAND.path]);
@@ -285,16 +296,22 @@ describe("道指定", () => {
     expect(placed()).toEqual({ bands: [], waypoints: [], ends: [] });
   });
 
-  it("線が無くても、経由地を置けば置いた順に頼む。どちらも無ければ頼まない", async () => {
+  it("範囲の中に何も置かなくても探せる。候補が並んだあとに段を押すと、置いた範囲のまま直せ、経由地は置いた順に頼む", async () => {
     const edit = startEdit();
     edit.place("origin", "C");
     edit.place("destination", "D");
-    act(() => edit.view().draw.onFinish());
-    expect(submitted).toEqual([]);
-    for (const name of ["Q", "P"]) act(() => edit.view().draw.waypoints.onAdd(at(name)));
-    act(() => edit.view().draw.onFinish());
+    act(() => edit.panel().onSearch());
     await edit.settled();
-    expect(requests()[0].edit!.change).toMatchObject({ waypoints: [at("Q"), at("P")], bands: [] });
+    expect(edit.panel()).toMatchObject({ step: null, steps: [{ done: true }, { done: true }, { done: true }] });
+    act(() => edit.panel().onStep("draw"));
+    expect(edit.panel()).toMatchObject({ options: null, step: "draw", range: { loKm: 2, hiKm: 3 } });
+    for (const name of ["Q", "P"]) act(() => edit.view().draw.waypoints.onAdd(at(name)));
+    act(() => edit.panel().onSearch());
+    await edit.settled();
+    expect(requests().map(({ edit }) => edit!.change)).toMatchObject([
+      { start_km: 2, stop_km: 3, waypoints: [], bands: [] },
+      { start_km: 2, stop_km: 3, waypoints: [at("Q"), at("P")], bands: [] },
+    ]);
   });
 
   it("変えた所に長さが無くても、そこに札を置いて囲める", async () => {
@@ -404,7 +421,7 @@ it("待つ間に、戻す・線を直す・編集を始め直すと、頼みを�
   const stops = [() => edit.panel().onUndo(), () => edit.view().draw.onReverse(0), restart];
   for (const [i, stop] of stops.entries()) {
     edit.mark();
-    act(() => edit.view().draw.onFinish());
+    act(() => edit.panel().onSearch());
     await waitFor(() => expect(submitted).toHaveLength(i + 1));
     act(stop);
     await waitFor(() => expect(cancelled).toHaveLength(i + 1));

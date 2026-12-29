@@ -182,7 +182,7 @@ async function draw(user: User) {
   expect(plainLines()).toEqual([path("BC")]);
   drawing.line = { geometry: { type: "LineString", coordinates: path("PQ") } };
   act(() => drawing.finish!("line"));
-  await press(user, translate("map.band.finish"));
+  await press(user, translate("route.edit.search"));
   await screen.findByRole("list", { name: translate("route.edit.optionList") });
 }
 
@@ -317,7 +317,7 @@ describe("ルート編集", () => {
 
     await press(user, translate("route.edit.restoreOf", { name: EDITED }));
     await waitFor(() => expect(screen.queryByRole("list", { name: translate("route.edit.editList") })).toBeNull());
-    expect(screen.getByRole("button", { name: translate("route.edit.apply") })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: translate("route.edit.apply") })).toBeNull();
     await press(user, UNDO);
     expect(edits()).toBeInTheDocument();
 
@@ -359,7 +359,7 @@ describe("生成した候補の難所", () => {
 });
 
 describe("スマホのルート編集の画面", () => {
-  it("候補の板の代わりに上の帯と下の板を出す。描く間は板を隠し、変更を残して戻るときだけ確かめる", async () => {
+  it("候補の板の代わりに上の帯と下の板を出す。描く間も板から候補を探せ、変更を残して戻るときだけ確かめる", async () => {
     useMobileLayout();
     const { user } = renderHome();
     await generateAndServeEdits(user);
