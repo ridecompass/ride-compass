@@ -180,6 +180,8 @@ async function draw(user: User) {
   pressRoute("B");
   pressRoute("C");
   expect(plainLines()).toEqual([path("BC")]);
+  // 置く所の例の旗は読み上げず、置いた旗は読み上げる。
+  expect(screen.getByRole("img", { name: translate("route.edit.destination") })).toBeInTheDocument();
   drawing.line = { geometry: { type: "LineString", coordinates: path("PQ") } };
   act(() => drawing.finish!("line"));
   await press(user, translate("route.edit.search"));

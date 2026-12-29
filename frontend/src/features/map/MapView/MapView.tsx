@@ -385,7 +385,7 @@ export default function MapView({
                 : undefined;
           return (
             <MapPinMark
-              key={`${name}-${movable}`}
+              key={`${name}-${movable}-${onMove !== undefined}`}
               mapRef={mapRef}
               pin={pin}
               movable={movable}

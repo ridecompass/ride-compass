@@ -66,9 +66,9 @@ function Stage({
     <>
       <span
         className={cn(
-          "text-body grid size-7.5 place-items-center rounded-full border-2 border-current",
+          "text-hint grid size-6 place-items-center rounded-full border-2 border-current",
           done && "bg-accent-soft",
-          current && "border-accent bg-accent text-white ring-4 ring-accent-soft",
+          current && "border-accent bg-accent text-white ring-3 ring-accent-soft",
         )}
       >
         {done ? <Check /> : STAGE_ICONS[stage]}
@@ -82,16 +82,14 @@ function Stage({
  * 見せるだけで押せない。 */
 function Stages({ step, steps, onStep }: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
-  const line =
-    "flex flex-1 items-start after:mx-1 after:mt-4 after:h-0.75 after:flex-1 after:rounded-xs after:bg-border";
+  const line = "flex flex-auto items-center after:h-0.75 after:flex-1 after:rounded-xs after:bg-border";
   return (
-    <ol aria-label={t("stages")} className="m-0 flex list-none p-0 pb-0.5">
+    <ol aria-label={t("stages")} className="m-0 flex list-none p-0">
       {steps.map(({ key, disabled, done }) => (
         <li key={key} className={cn(line, done && "after:bg-accent")}>
           <Button
             variant={disabled ? "ghost" : "text"}
-            size="stacked"
-            className="w-12 shrink-0 px-0"
+            size="xs"
             disabled={disabled}
             aria-current={key === step ? "step" : undefined}
             onClick={() => onStep(key)}
@@ -102,7 +100,7 @@ function Stages({ step, steps, onStep }: RouteEditPanelProps) {
         </li>
       ))}
       <li
-        className={cn(buttonVariants({ variant: "ghost", size: "stacked" }), "w-12 cursor-default px-0", {
+        className={cn(buttonVariants({ variant: "ghost", size: "xs" }), "cursor-default", {
           "text-accent-text": step === null,
           "opacity-50": step !== null,
         })}
@@ -125,7 +123,7 @@ function Bar(props: RouteEditPanelProps) {
     { key: "reset", icon: <UndoAllIcon />, disabled: waiting || props.changeCount === 0, onClick: props.onReset },
   ] as const;
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col">
       <div className="flex flex-wrap items-center justify-between">
         <BackButton usage={t("backUsage")} onClick={() => (props.changed ? setDiscarding(true) : props.onCancel())}>
           {t("back")}
@@ -146,7 +144,7 @@ function Bar(props: RouteEditPanelProps) {
               key={key}
               variant={button.disabled ? "ghost" : "text"}
               size="sm"
-              className="relative min-h-9"
+              className="relative"
               usage={t(`${key}Usage`)}
               {...button}
             >
