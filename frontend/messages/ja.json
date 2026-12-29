@@ -195,6 +195,10 @@
       "moveUsage": "押さえたまま上下へ動かすと、通る順を入れ替えます。",
       "backToOrigin": "出発地へ戻る"
     },
+    "spot": {
+      "usage": "地図で、この区間を囲んで示します。もう一度押すと外します。",
+      "climb": "{up}m 最大{grade}%"
+    },
     "profile": {
       "toggleUsage": "標高と、ルートの負荷の内訳を距離に沿って並べたグラフを表示します。もう一度押すと閉じます。",
       "chart": "標高と負荷",
@@ -543,8 +547,6 @@
       "current": "現在",
       "chartUsage": "選んでいる候補と現在の道を重ねて見比べます。\n・標高: 同じ道を通る所は線が重なり、道の違う所だけ分かれます。短い方の道が途中で終わって残る空きが、距離の差です。\n・負荷: 候補と現在の道を1段ずつ並べます",
       "spotList": "難所",
-      "spotUsage": "地図で、この区間を囲んで示します。",
-      "climb": "{up}m 最大{grade}%",
       "editList": "変更した所",
       "edited": "変更{number}",
       "editedRange": "{start}〜{end}km",
@@ -990,8 +992,7 @@
       "osmTags": "OSM のタグ",
       "osmTagsUsage": "この道の OSM の way id とタグを、OSM の表記のまま開きます。道の情報が違うとき、OSM の側で同じ道を探せます。"
     },
-    "editTag": {
-      "spotUsage": "この区間を囲んで示します。もう一度押すと外します。",
+    "routeTag": {
       "nameUsage": "この道を選びます。"
     },
     "streetView": {

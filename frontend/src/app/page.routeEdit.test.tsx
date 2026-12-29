@@ -340,6 +340,33 @@ describe("ルート編集", () => {
   });
 });
 
+describe("生成した候補の難所", () => {
+  it("板をたたんでいても地図の印を押すと名前を出して囲み、グラフの同じ印も選ばれる。何も無い所を押すか、別の候補を選ぶと外れる", async () => {
+    useMobileLayout();
+    const { user } = renderHome();
+    jobs.respond([edited("ABPQCDEFA", [1, 2], [1, 4], [2, 3]), OTHER], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    const marks = () => screen.queryAllByRole("button", { name: new RegExp(SPOT_CLASS) });
+
+    await user.click(marks()[0]);
+    expect(marks()[0]).toHaveTextContent(SPOT_CLASS);
+    expect(linesOn("route-ringed")).toEqual([path("PQ")]);
+
+    const chart = new RegExp(`^${translate("route.profile.chart")}`);
+    await user.click(screen.getByRole("button", { name: chart, expanded: false }));
+    expect(marks().map((mark) => mark.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
+
+    clickMap(ELSEWHERE);
+    expect(linesOn("route-ringed")).toEqual([]);
+
+    await user.click(marks()[0]);
+    await user.click(candidateCards()[1]);
+    expect(marks()).toEqual([]);
+    expect(linesOn("route-ringed")).toEqual([]);
+  });
+});
+
 describe("スマホのルート編集の画面", () => {
   it("候補の板の代わりに上の帯と下の板を出す。描く間は板を隠し、変更を残して戻るときだけ確かめる", async () => {
     useMobileLayout();
@@ -357,13 +384,11 @@ describe("スマホのルート編集の画面", () => {
 
     await press(user, EDIT);
     await draw(user);
-    // 板をたたんでいる間は、難所の印を地図に出さない。
-    const spotOnMap = () =>
-      screen.queryAllByRole("button", { name: new RegExp(SPOT_CLASS) }).find((mark) => !sheet()!.contains(mark));
-    expect(spotOnMap()).toBeUndefined();
+    // 板をたたんだまま地図の印を押し、板を開いても選んだまま。
+    expect(sheet()).toHaveAttribute("data-level", "closed");
+    await user.click(screen.getByRole("button", { name: new RegExp(SPOT_CLASS) }));
     await user.click(within(sheet()!).getByRole("button", { name: translate("common.bottomSheet.handle") }));
     expect(sheet()).toHaveAttribute("data-level", "open");
-    await user.click(spotOnMap()!);
     // 地図の印とグラフの印は、同じ難所を指す。
     const [inChart] = within(sheet()!).getAllByRole("button", { name: new RegExp(SPOT_CLASS) });
     expect(inChart).toHaveAttribute("aria-pressed", "true");

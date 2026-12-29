@@ -9,15 +9,20 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
-import type { RouteEditTag as Tag } from "@/lib/mapDisplay/routeEditLook";
+import type { RouteTag as Tag } from "@/lib/mapDisplay/routeEditLook";
 
 import { useMapMarker } from "./useMapMarker";
 
-const createTag = () => new maplibregl.Marker({ element: document.createElement("div"), pitchAlignment: "viewport" });
+function createTag() {
+  const element = document.createElement("div");
+  // 押した札と添えた名前は、ほかの札より手前に出す。
+  element.className = "has-aria-pressed:z-1";
+  return new maplibregl.Marker({ element, pitchAlignment: "viewport" });
+}
 
-/** 地図に置いて押せるようにした、ルート編集の札1つ。 */
-export function RouteEditTag({ mapRef, tag }: { mapRef: RefObject<MapLibreMap | null>; tag: Tag }) {
-  const t = useTranslations("map.editTag");
+/** 地図に置いて押せるようにした、ルートの札1つ。 */
+export function RouteTag({ mapRef, tag }: { mapRef: RefObject<MapLibreMap | null>; tag: Tag }) {
+  const t = useTranslations();
   const element = useMapMarker(mapRef, tag.at, createTag);
   if (element === null) return null;
   const { text, kind, pressed, onPress } = tag;
@@ -28,7 +33,7 @@ export function RouteEditTag({ mapRef, tag }: { mapRef: RefObject<MapLibreMap | 
       className="border-0 hover:enabled:bg-transparent"
       aria-pressed={pressed}
       aria-label={text}
-      usage={t(kind ? "spotUsage" : "nameUsage")}
+      usage={t(kind ? "route.spot.usage" : "map.routeTag.nameUsage")}
       onClick={(event) => {
         // 札の押しを、下の地図を押した操作に数えない。
         event.stopPropagation();
@@ -36,7 +41,14 @@ export function RouteEditTag({ mapRef, tag }: { mapRef: RefObject<MapLibreMap | 
       }}
     >
       {kind ? (
-        <HardSpotMark kind={kind} size={24} pressed={pressed} />
+        <>
+          <HardSpotMark kind={kind} size={24} pressed={pressed} />
+          {pressed && (
+            <Badge variant="mapTag" className="absolute top-full left-1/2 mt-1 -translate-x-1/2">
+              {text}
+            </Badge>
+          )}
+        </>
       ) : (
         <Badge variant="mapTag" className={pressed ? undefined : "border-border-strong font-normal text-foreground"}>
           {text}

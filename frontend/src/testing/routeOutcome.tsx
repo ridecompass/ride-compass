@@ -59,6 +59,8 @@ export function resultsOf(
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment: state.selectedRouteSegment ?? null,
     selectSegment: vi.fn(),
+    focusedSpot: null,
+    focusSpot: vi.fn(),
     setSegmentOutsideMap: vi.fn(),
     segmentOnMap: { outside: false, onShow: vi.fn() },
     replaceWithGenerated: vi.fn(),

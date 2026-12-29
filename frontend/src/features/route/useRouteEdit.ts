@@ -305,7 +305,7 @@ export function useRouteEdit({
           canReverse: session.basis.destination === null,
           spots,
           edits,
-          onOpen: (open: boolean) => patch({ open, focus: null }),
+          onOpen: (open: boolean) => patch({ open }),
           onFocus: focusOn,
           chosen,
           onChoose: choose,

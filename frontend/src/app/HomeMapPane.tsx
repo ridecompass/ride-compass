@@ -22,6 +22,7 @@ import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetView
 import type { usePagePanels } from "./usePagePanels";
 import { routeOnlyLook } from "@/features/map/view/mapLook";
 import { useRouteEditLook } from "@/features/route/useRouteEditLook";
+import { useRouteMarks } from "@/features/route/useRouteMarks";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
@@ -125,6 +126,12 @@ export default function HomeMapPane({
   const { viewport } = mapView;
   const editing = edit.editingRoute !== null;
   const editLook = useRouteEditLook(edit.panel);
+  // 走行中と、走りたい所を描いている間は、難所の印を出さない（描く指を印が受けてしまう）。
+  const spotMarks = useRouteMarks(navigating || tapMode === "band" ? null : selected, {
+    spots: selected?.hard_spots ?? [],
+    focus: results.focusedSpot,
+    onFocus: results.focusSpot,
+  });
   const look = useMemo(() => (editing ? routeOnlyLook(mapView.look) : mapView.look), [editing, mapView.look]);
   const movedPoint = (place: (point: Coordinates) => void) => (point: Coordinates) => {
     place(point);
@@ -168,6 +175,7 @@ export default function HomeMapPane({
       <MapView
         routes={route.mapRoutes}
         edit={editLook}
+        marks={editLook ?? spotMarks}
         pins={pins}
         onEditRoutePress={edit.onRoutePress}
         selectedRouteId={results.selectedRouteId}

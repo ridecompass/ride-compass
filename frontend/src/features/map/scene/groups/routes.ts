@@ -63,8 +63,10 @@ export type RouteState = {
   readonly segmentColor: string | ExpressionSpecification;
   /** 値が無い区間で真になる式。その区間を破線にする。値という考えを持たない塗り方（レンズ「なし」）では無い。 */
   readonly segmentNoData?: ExpressionSpecification;
-  /** ルート編集の、押して選べる候補と囲む区間。編集していなければnull。 */
-  readonly edit: { readonly options: readonly RouteLine[]; readonly ringed: RoutePath | null } | null;
+  /** ルート編集の、押して選べる候補。編集していなければnull。 */
+  readonly edit: { readonly options: readonly RouteLine[] } | null;
+  /** 選んだ区間の色で囲む区間。無ければnull。 */
+  readonly ringed: RoutePath | null;
   /** 選んだ区間の形と、それを描く`segments`の地物の区間の番号。選んでいなければnull。 */
   readonly selectedSection: { readonly path: RoutePath; readonly indices: readonly number[] } | null;
   /** 線を塗る役割の色。地図の地の明るさに合う組。 */
@@ -117,7 +119,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
     selected,
     segments: state.segments,
     editOptions: state.edit?.options ?? [],
-    ringed: state.edit?.ringed ?? null,
+    ringed: state.ringed,
     selectedSection: state.selectedSection?.path ?? null,
   });
 
@@ -219,7 +221,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
     // 候補の線の当たり判定は、区間の当たり判定より後ろ——重なった所は選んでいるルートの区間を選ぶ。
     hitLayer("candidateHit", SOURCE.candidates, ROUTE_HIT_TARGET_CANDIDATE),
     // 囲む区間は、薄めた線も含めて区間の線の色を隠さないよう、区間の線の後ろに敷く。
-    ...ringLayers({ edge: "ringedEdge", band: "ringed" }, SOURCE.ringed, state.edit?.ringed != null),
+    ...ringLayers({ edge: "ringedEdge", band: "ringed" }, SOURCE.ringed, state.ringed !== null),
     ...segmentLayers({
       casing: "detailCasing",
       line: "detailLine",

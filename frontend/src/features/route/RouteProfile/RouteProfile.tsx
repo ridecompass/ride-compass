@@ -14,6 +14,7 @@ import {
   profileTextClass,
   selectedPoint,
 } from "@/features/route/ProfileChart/profileScale";
+import { SpotMarks, type SpotChoice } from "@/features/route/ProfileChart/SpotMarks";
 import { useProfileZoom } from "@/features/route/ProfileChart/useProfileZoom";
 import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -61,6 +62,8 @@ interface RouteProfileProps {
   /** 横軸の右端の距離（区間の点ごとの道のりで測った、一番長い候補の長さ）と、このルートの終わりの地図のピンの役。無ければ横軸は
    * このルートの長さ。このルートがそれより短いとき、終わりにピンと縦の線を置き、その先の地を切って、空きをデータの欠けに見せない。 */
   longest?: { km: number; endRole: PinRole } | null;
+  /** 標高の線の上に印で出す難所。無ければ出さない。 */
+  spots?: SpotChoice;
 }
 
 /** 標高と負荷のグラフ。上から、負荷の札の行、標高の図（登坂を出しているときは坂を登坂の軸の色で塗る）、登坂以外の出している軸ごとの
@@ -80,6 +83,7 @@ export default function RouteProfile({
   arrivalClock,
   riding = false,
   longest = null,
+  spots,
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, longest?.km ?? 0, selected);
@@ -116,6 +120,11 @@ export default function RouteProfile({
           { y: yOf(range.max), label: `${Math.round(range.max)}${unit}` },
           { y: yOf(range.min), label: `${Math.round(range.min)}${unit}` },
         ];
+  const spotY = (ratio: number) => {
+    const { startKm, endKm } = scale.view;
+    const value = layerValueAtKm(scale.columns, elevation.runs, startKm + ratio * (endKm - startKm));
+    return value === null ? PROFILE_VIEW_HEIGHT / 2 : yOf(value);
+  };
   const progressValue = progressKm === null ? null : layerValueAtKm(scale.columns, elevation.runs, progressKm);
   const climbColor = costAxisColor(catalog, CLIMB_AXIS_ID);
   /** 標高の線と面と、面のうち坂の範囲を登坂の色で塗ったもの（`xOf`の横座標で描く。`key`は切り抜きの名前を図ごとに分ける）。 */
@@ -228,6 +237,7 @@ export default function RouteProfile({
           ))}
           {elevationShape(scale.xOf, "chart")}
         </ProfileChart>
+        {spots && <SpotMarks {...spots} ratioOf={(km) => scale.xOf(km) / PROFILE_VIEW_WIDTH} yAt={spotY} />}
         {focusSlope !== undefined && (
           <div
             data-climb-slope

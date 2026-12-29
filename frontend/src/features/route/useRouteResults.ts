@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features/route/routeTabLabel";
 
-const NO_SELECTION = { routeId: null, reused: false };
+const NO_SELECTION = { routeId: null, reused: false, spot: null };
 
 /** ルート編集で作ったルート。元にしたルートとは別の1本で、元を上書きしない。 */
 export interface EditedRoute {
@@ -32,8 +32,10 @@ export function useRouteResults(told: RouteResultsEvents) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
-  // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのか。どの操作で選び直しても外れる。
-  const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean }>(NO_SELECTION);
+  // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのかと、囲んでいる難所の番号。後ろの2つは、どの操作で選び直しても外れる。
+  const [selection, setSelection] = useState<{ routeId: string | null; reused: boolean; spot: number | null }>(
+    NO_SELECTION,
+  );
   const selectedRouteId = selection.routeId;
   // 選んでいる区間（地図で押しても、道のりのグラフで選んでも）。中身は地図の区間の小窓が出す。候補を切り替える・
   // 作り直す・消すと外す（別の候補の区間を指したまま残らない）。
@@ -46,11 +48,22 @@ export function useRouteResults(told: RouteResultsEvents) {
     latestTold.current = told;
   });
   const selectSegment = useCallback((next: SelectedRouteSegment | null) => {
+    // 囲む難所と選んだ区間は、どちらか片方だけにし、選びを外す操作は両方を外す。
+    setSelection((current) => (current.spot === null ? current : { ...current, spot: null }));
     if (next === segmentNow.current) return;
     segmentNow.current = next;
     setSelectedRouteSegment(next);
     latestTold.current.onSegmentChange();
   }, []);
+  /** 難所を囲む。囲んでいる難所をもう一度選ぶと外す。 */
+  const focusedSpot = selection.spot;
+  const focusSpot = useCallback(
+    (index: number) => {
+      selectSegment(null);
+      if (index !== focusedSpot) setSelection((current) => ({ ...current, spot: index }));
+    },
+    [selectSegment, focusedSpot],
+  );
   // 選んだルートの全体へ地図を収めるのは、生成した・カードを押した・編集で作った・元のルートへ戻ったとき（地図の線を押して
   // 選んだときは、利用者がもうその範囲を見ているので収めない）。生成した・カードを押したときは、今より寄ってでも全体を見えている所
   // いっぱいに出す（`fill`。結果を見に行く操作なので、小さく出したままにしない）。編集で作った・元のルートへ戻ったときは
@@ -78,7 +91,7 @@ export function useRouteResults(told: RouteResultsEvents) {
       setSort("recommended");
       setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
       setEdits([]);
-      setSelection({ routeId: generated[0]?.id ?? null, reused: false });
+      setSelection({ ...NO_SELECTION, routeId: generated[0]?.id ?? null });
       if (generated[0]) showOnMap(generated[0], true);
       // 候補が入れ替わると、押していた区間も意味を失う。
       selectSegment(null);
@@ -90,7 +103,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   const select = useCallback(
     (routeId: string, reused: boolean) => {
       selectSegment(null);
-      setSelection({ routeId, reused });
+      setSelection({ ...NO_SELECTION, routeId, reused });
     },
     [selectSegment],
   );
@@ -170,6 +183,9 @@ export function useRouteResults(told: RouteResultsEvents) {
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment,
     selectSegment,
+    /** 選んだ候補の、囲んでいる難所の番号（`hard_spots`の並び）。 */
+    focusedSpot,
+    focusSpot,
     /** 地図が、押した区間が見えている所の外にあるかを知らせる口。 */
     setSegmentOutsideMap,
     /** 区間の詳しくの「区間へ移動」へ渡す値。 */

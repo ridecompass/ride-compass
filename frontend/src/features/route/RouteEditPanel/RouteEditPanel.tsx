@@ -25,13 +25,13 @@ import { Spinner } from "@/components/ui/Spinner/Spinner";
 import { textVariants } from "@/components/ui/Text/Text";
 import ErrorText from "@/features/route/ErrorText/ErrorText";
 import { OverlayProfile } from "@/features/route/RouteEditPanel/OverlayProfile";
-import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWords";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences } from "@/features/route/routeEditDiff";
 import { sortedCandidates } from "@/features/route/routeTabLabel";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
+import { useHardSpotWords } from "@/features/route/useHardSpotWords";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { DISTANCE_SHOWN, formatKm, formatMetric } from "@/lib/numberFormat";
@@ -205,6 +205,7 @@ function Detail(props: PanelProps) {
 /** 難所の札。通る順に横1列に並べ、入りきらない分は横に流す。 */
 function Spots({ spots, focus, onFocus }: PanelProps) {
   const t = useTranslations("route.edit");
+  const tSpot = useTranslations("route.spot");
   const wordsOf = useHardSpotWords();
   if (spots.length === 0) return null;
   return (
@@ -222,7 +223,7 @@ function Spots({ spots, focus, onFocus }: PanelProps) {
               )}
               aria-pressed={focus === index}
               onClick={() => onFocus(index)}
-              usage={t("spotUsage")}
+              usage={tSpot("usage")}
             >
               <HardSpotMark kind={spot.kind} size={24} pressed={false} />
               <span className="flex flex-col items-start leading-tight">
@@ -240,6 +241,7 @@ function Spots({ spots, focus, onFocus }: PanelProps) {
 /** 変更した所の一覧。名前を押すと地図でその区間を囲み、「取り消す」でその変更だけを取り消す。 */
 function Edits({ spots, edits, reversed, focus, onFocus, onRestore, onRestoreDirection }: PanelProps) {
   const t = useTranslations("route.edit");
+  const tSpot = useTranslations("route.spot");
   if (edits.length === 0 && !reversed) return null;
   const rows = [
     ...edits.map(({ after: [startKm, endKm] }, i) => ({
@@ -262,7 +264,7 @@ function Edits({ spots, edits, reversed, focus, onFocus, onRestore, onRestoreDir
               className={cn("min-w-0 flex-auto gap-2 rounded-sm", focus === index && "bg-accent-bg")}
               aria-pressed={focus === index}
               onClick={() => onFocus(index)}
-              usage={t("spotUsage")}
+              usage={tSpot("usage")}
             >
               {name}
               <span className={cn(HINT, "tabular-nums")}>{range}</span>

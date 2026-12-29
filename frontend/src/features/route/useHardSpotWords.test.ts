@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWords";
+import { useHardSpotWords } from "@/features/route/useHardSpotWords";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { avoidanceRow, clientConfigResponse, roadClassCatalog } from "@/testing/clientConfig";
 import { vocabulary } from "@/types/generated/vocabulary";

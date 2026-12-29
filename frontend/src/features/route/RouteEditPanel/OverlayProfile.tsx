@@ -3,8 +3,6 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useMemo } from "react";
 
-import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
-import { Button } from "@/components/ui/Button/Button";
 import ProfileChart, { ProfileBand } from "@/features/route/ProfileChart/ProfileChart";
 import {
   areaUnder,
@@ -13,6 +11,7 @@ import {
   PROFILE_VIEW_WIDTH,
   useProfileScale,
 } from "@/features/route/ProfileChart/profileScale";
+import { SpotMarks } from "@/features/route/ProfileChart/SpotMarks";
 import { burdenColor } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
@@ -28,31 +27,14 @@ import {
   overlayX,
   type OverlayPoint,
 } from "@/features/route/routeOverlay";
-import { useHardSpotWords } from "@/features/route/RouteEditPanel/useHardSpotWords";
 
 /** 標高の図の高さと、線の上下に空ける余白（描画の縦座標）。上は、線の頂に置く難所の印が収まるだけ空ける。 */
 const HEIGHT = "3.625rem";
 const TOP = 22;
 const BOTTOM = PROFILE_VIEW_HEIGHT - 12;
-/** 難所の印の径（px）と、印が重ならないように空ける幅（図の幅に対する割合）。 */
-const MARK_PX = 20;
-const MARK_GAP = 0.08;
 /** 負荷の帯の1段の高さと、もう1本と負荷が同じ所の太さ（px）。差のある所だけを太くして目立たせる。 */
 const LOAD_HEIGHT = 6;
 const LOAD_SAME = 2;
-
-/** 左から並んだ位置`at`（0〜1）を、間が`MARK_GAP`より狭ければ右へずらし、右の端を越えた分は左へ詰める。入りきらない数なら等間隔に並べる。 */
-function spread(at: readonly number[]): number[] {
-  const gap = Math.min(MARK_GAP, 1 / at.length);
-  const placed = at.map((v) => Math.max(gap / 2, v));
-  for (let i = 1; i < placed.length; i++) placed[i] = Math.max(placed[i], placed[i - 1] + gap);
-  let right = 1 - gap / 2;
-  for (let i = placed.length - 1; i >= 0; i--) {
-    placed[i] = Math.min(placed[i], right);
-    right = placed[i] - gap;
-  }
-  return placed;
-}
 
 interface OverlayProfileProps extends Pick<RouteEditPanelProps, "spots" | "focus" | "onFocus"> {
   /** 今のルートと、選んでいる候補。 */
@@ -67,7 +49,6 @@ interface OverlayProfileProps extends Pick<RouteEditPanelProps, "spots" | "focus
  */
 export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: OverlayProfileProps) {
   const t = useTranslations("route");
-  const wordsOf = useHardSpotWords();
   const alone = chosen.shape.current === now;
   const { spans, width, wholes, parts, lines, ghosts, loads, low, high } = useMemo(() => {
     const { route: next, loKm, hiKm } = chosen.range;
@@ -106,13 +87,7 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
   const xOf = (km: number) => (km / width) * PROFILE_VIEW_WIDTH;
   const yOf = heightScale({ min: low, max: high }, TOP, BOTTOM);
   const pointsOf = (points: readonly OverlayPoint[]) => points.map(([x, h]) => `${xOf(x)},${yOf(h)}`);
-  const at = (km: number) => overlayX(spans, km);
   const stops = lines.flatMap(({ points }) => points);
-  const marks = spread(spots.map(({ start_km, end_km }) => at((start_km + end_km) / 2) / width)).map((ratio, index) => {
-    const { name, amount } = wordsOf(spots[index]);
-    return { name, amount, kind: spots[index].kind, ratio, y: yOf(valueAt({ base: 1, stops }, ratio * width)) };
-  });
-  const focused = focus === null ? undefined : marks.at(focus);
   const apart = spans.filter(({ same }) => !same);
   const lanes = [
     { side: "after", label: chosen.name, tone: "text-accent-text" },
@@ -165,34 +140,13 @@ export function OverlayProfile({ now, chosen, spots, focus, onFocus, segment }: 
             />
           ))}
         </ProfileChart>
-        {marks.map(({ name, amount, kind, ratio, y }, index) => (
-          <Button
-            key={index}
-            variant="ghost"
-            size="bare"
-            className="absolute size-6 -translate-1/2 justify-center rounded-full border-0"
-            style={{ left: `${ratio * 100}%`, top: `${(y / PROFILE_VIEW_HEIGHT) * 100}%` }}
-            aria-label={`${name} ${amount}`}
-            aria-pressed={focus === index}
-            onClick={() => onFocus(index)}
-            usage={t("edit.spotUsage")}
-          >
-            <HardSpotMark kind={kind} size={MARK_PX} pressed={focus === index} />
-          </Button>
-        ))}
-        {focused !== undefined && (
-          // 印に重ならないよう、印が図の下寄りなら上の端に、上寄りなら下の端に出す。横は、図からはみ出さないように寄せる。
-          <p
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute m-0 rounded-sm bg-surface px-1.5 py-1 whitespace-nowrap shadow-float",
-              focused.y > PROFILE_VIEW_HEIGHT / 2 ? "top-0" : "bottom-0",
-            )}
-            style={{ left: `${focused.ratio * 100}%`, transform: `translateX(-${focused.ratio * 100}%)` }}
-          >
-            <span className="font-bold">{focused.name}</span> {focused.amount}
-          </p>
-        )}
+        <SpotMarks
+          spots={spots}
+          focus={focus}
+          onFocus={onFocus}
+          ratioOf={(km) => overlayX(spans, km) / width}
+          yAt={(ratio) => yOf(valueAt({ base: 1, stops }, ratio * width))}
+        />
       </div>
       {lanes.map(({ side, label, tone }) => (
         <Fragment key={side}>

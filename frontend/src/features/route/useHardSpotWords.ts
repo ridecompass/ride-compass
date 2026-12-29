@@ -9,7 +9,7 @@ import type { HardSpot } from "@/types/route";
 
 /** 難所の名前（道の区分か、費用の軸の語）と、どれだけか（坂は上る高さと最大の勾配、ほかは長さ）を書く関数。 */
 export function useHardSpotWords(): (spot: HardSpot) => { name: string; amount: string } {
-  const t = useTranslations("route.edit");
+  const t = useTranslations("route.spot");
   const catalog = useCostAxisCatalog();
   const { rows } = useClientConfig().roadClasses.avoidance;
   return useCallback(
