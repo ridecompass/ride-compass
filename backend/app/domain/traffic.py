@@ -527,6 +527,11 @@ def kind_map_sql[K: str](kind_sql: str, mapping: Mapping[K, str], *, otherwise: 
 
 #: 信号の数える種別。この種別の点は、信号の交差点ごとに1つの止まる場所に数える。
 SIGNAL_COUNT_KIND = COUNT_KIND_OF[SIGNAL_KIND]
+#: 一時停止（徐行の標識も含む）の数える種別。
+STOP_COUNT_KIND = COUNT_KIND_OF["stop"]
+#: 標識の点が言う、道の形のどちら向きに走る車への標識か → その向きに走るときだけの一時停止の数を持つ列（`edge_counts`）。向きを言わない
+#: 標識は、どちら向きにも`poi_count_column`の列で数える。
+STOP_DIRECTION_COLUMNS = {DIRECTION_FORWARD: "poi_stop_forward", DIRECTION_BACKWARD: "poi_stop_backward"}
 
 
 def count_kind_sql(alias: str, signal_place: str) -> str:

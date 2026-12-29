@@ -11,6 +11,7 @@
 |---|---|
 | `w` | 道の生データ（`infrastructure/source_models.py: ways_source_sql`。タグは`w.tags`、`highway`・`surface`は列としても出す） |
 | `re` | `road_edges`（区間の形） |
+| `ids` | 読む区間の並び（走る向きは`ids.forward`） |
 | `em` | 区間に付く値（主キーが区間の鍵の派生の表の列） |
 | `wm` | 道1本に付く値（主キーが道の鍵の派生の表の列） |
 
@@ -21,7 +22,15 @@
 import re
 from collections.abc import Iterable
 
-from app.domain.traffic import normalized_text_sql, poi_count_column, sql_literal
+from app.domain.traffic import (
+    DIRECTION_BACKWARD,
+    DIRECTION_FORWARD,
+    STOP_COUNT_KIND,
+    STOP_DIRECTION_COLUMNS,
+    normalized_text_sql,
+    poi_count_column,
+    sql_literal,
+)
 
 
 #: 式の中の別名の参照（`別名.`）。
@@ -93,8 +102,13 @@ IS_TUNNEL_SQL = tag_absent_is_false_sql(f"{TUNNEL_NORMALIZED_SQL} IN ({sql_liter
 
 
 def poi_count_value_sql(kind: str) -> str:
-    """停止要因POIの種別別の区間の件数（材料は1kmあたりにして持つ。`MaterialSpec.per_km`）。列がNULLなら値が無い＝欠損。"""
-    return f"em.{poi_count_column(kind)}"
+    """停止要因POIの種別別の、区間を向き`ids.forward`に走るときの件数（材料は1kmあたりにして持つ。`MaterialSpec.per_km`）。列がNULLなら
+    値が無い＝欠損。"""
+    column = f"em.{poi_count_column(kind)}"
+    if kind != STOP_COUNT_KIND:
+        return column
+    forward, backward = (f"em.{STOP_DIRECTION_COLUMNS[direction]}" for direction in (DIRECTION_FORWARD, DIRECTION_BACKWARD))
+    return f"({column} + CASE WHEN ids.forward THEN {forward} ELSE {backward} END)"
 
 
 def landcover_value_sql(key: str) -> str:

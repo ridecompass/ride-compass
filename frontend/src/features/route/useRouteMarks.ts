@@ -29,7 +29,7 @@ export function useRouteMarks(
     const track = routeTrack(route.segments);
     const marked = [
       ...spots.map((spot) => ({
-        text: `${spot.name} ${amountOf(spot)}`,
+        text: `${spot.name} ${amountOf(spot)}`.trimEnd(),
         kind: spot.kind,
         km: [spot.start_km, spot.end_km] as const,
       })),

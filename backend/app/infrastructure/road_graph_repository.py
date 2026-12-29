@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
 from app.domain.elevation_profile import along_fractions
 from app.domain.geo import bearing_sql, midpoint_sql
+from app.domain.hard_spots import DISMOUNT_POINTS
 from app.domain.material_catalog import (
     MATERIAL_CATALOG,
     material_array_columns,
@@ -32,6 +33,7 @@ from app.domain.material_catalog import (
 from app.domain.region import BoundingBox
 from app.domain.regulation_notes import regulation_note
 from app.domain.regulation_reference import ReferenceHit
+from app.domain.road_network import edge_key
 from app.domain.road_network_build import HIT_BOTH_WAYS, TURN_COLUMNS, NetworkRegulations, ReferenceRegulations
 from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.traffic import stop_kind_bit_sql
@@ -193,6 +195,9 @@ SELECT h.regulation_id, h.kind, h.osm_way_id, h.segment_index, h.forward, h.exit
 FROM edge_traffic_regulations h
 WHERE h.regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = :source)
 """)
+#: 自転車を降りるか通れない点（`RoadGraphRepository.get_dismount_points`）。
+_DISMOUNT_POINTS_SQL = text("SELECT osm_way_id, segment_index, position, kind FROM edge_dismount_points"
+                            " ORDER BY osm_way_id, segment_index, position, kind")
 #: `_REFERENCE_NETWORK_HITS_SQL`を流す1束の行数。
 _REFERENCE_HIT_CHUNK = 200_000
 
@@ -206,6 +211,7 @@ NETWORK_SQL_SOURCES = (
     _EDGE_MATERIAL_ARRAYS_SQL,
     _EDGE_ELEVATION_PROFILES_SQL,
     _REFERENCE_NETWORK_HITS_SQL,
+    _DISMOUNT_POINTS_SQL,
 )
 
 def float_array(values: list) -> np.ndarray:
@@ -338,6 +344,15 @@ class RoadGraphRepository:
         way, segment, forward, exit_way, exit_segment, hit_note = (
             np.concatenate(column) if column else np.zeros(0, dtype=np.int64) for column in columns)
         return ReferenceRegulations(way, segment, forward, exit_way, exit_segment, hit_note, tuple(notes))
+
+    async def get_dismount_points(self) -> dict[str, np.ndarray]:
+        """`RoadNetwork`の`dismount_*`の欄（当たった区間の鍵の昇順）。"""
+        rows = (await self._session.execute(_DISMOUNT_POINTS_SQL)).all()
+        kinds = list(DISMOUNT_POINTS)
+        return {"dismount_key": edge_key(np.array([row.osm_way_id for row in rows], dtype=np.int64),
+                                         np.array([row.segment_index for row in rows], dtype=np.int64)),
+                "dismount_position": np.array([row.position for row in rows], dtype=np.float32),
+                "dismount_kind": np.array([kinds.index(row.kind) for row in rows], dtype=np.int8)}
 
     async def get_reference_regulations(self, bbox: BoundingBox, *, points: bool
                                         ) -> tuple[list[ReferenceHit], dict[str, list[RegulationSlot]]]:
