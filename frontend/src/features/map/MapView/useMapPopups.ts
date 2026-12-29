@@ -95,9 +95,7 @@ export function useMapPopups(
   });
 
   const controls = useMemo<MapPopupControls>(() => {
-    const deselect = () => {
-      if (latest.current.selectedRouteSegment !== null) latest.current.onRouteSegmentSelect(null);
-    };
+    const deselect = () => latest.current.onRouteSegmentSelect(null);
     return {
       openPoint: (lngLat, facilities, shape) =>
         latest.current.setOpened({

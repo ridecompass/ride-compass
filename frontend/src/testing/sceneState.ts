@@ -18,6 +18,7 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
     routes: [],
     selectedRouteId: null,
     edit: null,
+    ringed: null,
     inspectedShape: null,
     travelledKm: null,
     selectedSection: null,

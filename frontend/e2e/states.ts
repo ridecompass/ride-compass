@@ -15,6 +15,7 @@ import {
   waitForMapLoaded,
 } from "./fixtures";
 import type { RoadSpan } from "@/types/route";
+import { vocabulary } from "@/types/generated/vocabulary";
 import type { Opener, Spot } from "./pageHelpers";
 
 // 走査する画面の状態（.claude/rules/testing-e2e.md パターン4）。土台は幅 × 段階（ルートの生成前・生成後・ルート編集で候補が並ぶ間）と、
@@ -70,7 +71,7 @@ export async function generate(page: Page, width: WidthName): Promise<void> {
   await settle(page);
 }
 
-// ルート編集の段階の段取り。周回を1本作り、逆回りの候補を並べる（どちらの向きも、板のグラフに難所の番号と標高の線が出る形にする）。
+// ルート編集の段階の段取り。周回を1本作り、逆回りの候補を並べる（どちらの向きも、板のグラフに難所の印と標高の線が出る形にする）。
 // 地点は出発地（installApiMocks の現在地）の近くに置く。
 const EDIT_PLACES: Places = {
   S: [139.7387, 35.7597],
@@ -125,7 +126,7 @@ export async function clickVisible(page: Page, lngLat: readonly [number, number]
   await clickMap(page, lngLat as [number, number]);
 }
 
-/** `EDIT_PLACES`の地点を順に通る周回。どの区間も難所に数える負荷を持つ。 */
+/** `EDIT_PLACES`の地点を順に通る周回。難所を種類ごとに1つずつ、道のりに等間隔で持つ。 */
 function editRouteFixture(names: readonly string[]) {
   const shape = routeThrough(EDIT_PLACES, names);
   const distanceKm = shape.segments.reduce((km, segment) => km + segment.distance_km, 0);
@@ -145,6 +146,15 @@ function editRouteFixture(names: readonly string[]) {
     geometry: { type: "LineString", coordinates: shape.geometry.coordinates.map((at, i) => [...at, heights[i]]) },
     distance_km: distanceKm,
     estimated_duration_seconds: distanceKm * 240,
+    hard_spots: (["walk", "slip", "climb", "headwind", "tunnel"] as const).map((kind, i) => ({
+      kind,
+      axis_id: kind === "climb" ? vocabulary.climbAxisId : null,
+      road_class: "surface.gravel",
+      start_km: (distanceKm * i) / 5,
+      end_km: (distanceKm * (i + 1)) / 5,
+      elevation_gain_m: 20,
+      steepest_percent: 8,
+    })),
   });
 }
 

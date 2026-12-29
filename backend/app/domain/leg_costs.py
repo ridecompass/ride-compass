@@ -257,7 +257,7 @@ class LegCostComposer:
         self._search_materials = search_materials
         self._material_fills = material_fills
         self._burden_fills = burden_fills
-        self._settings = settings
+        self.settings = settings
         self.parameters = parameters
         # 所要時間と費用の式が読む材料の値（材料の表の列をそのまま指す。切り出した区間の順）。
         self._static_material_arrays = dict(zip(search_materials.material_ids, search_materials.material_values, strict=True))
@@ -293,7 +293,7 @@ class LegCostComposer:
         掛けない——帯の近くの道のうち、`edges`でない方を選ばせる。"""
         avoiding = copy.copy(self)
         avoiding._search_scale = self._search_scale.copy()
-        avoiding._search_scale[self._lazy_row_index[edges]] = level_multipliers(self._settings.tuning)["avoid"]
+        avoiding._search_scale[self._lazy_row_index[edges]] = level_multipliers(self.settings.tuning)["avoid"]
         return avoiding
 
     @cached_property
@@ -305,7 +305,7 @@ class LegCostComposer:
     def _travel_inputs(self) -> TravelInputs:
         """所要時間のうち風に依らない入力（`travel_inputs`）。静的材料だけから決まるため、リクエストに1回だけ求める。"""
         return travel_inputs(self._materials, self._search_materials.distance_m, self._search_materials.elevation_spans,
-                             self.speed_kmh, self._material_fills, self._settings)
+                             self.speed_kmh, self._material_fills, self.settings)
 
     @property
     def on_foot(self) -> np.ndarray:
@@ -434,7 +434,7 @@ class LegCostComposer:
     @cached_property
     def _burden_per_km(self) -> dict[str, np.ndarray]:
         """道のストレスの軸id→区間ごとの1kmあたりの重さ。"""
-        return burden_weights(self._settings.cost_axes, self.parameters, self._materials, self._burden_fills)
+        return burden_weights(self.settings.cost_axes, self.parameters, self._materials, self._burden_fills)
 
     def turn_penalty_by_axis(self, kickoffs: float) -> dict[str, float]:
         """曲がる所の漕ぎ出し`kickoffs`回の代償の秒（軸id → 秒。`LedgerCosts.turn_penalty_by_axis`）。"""

@@ -31,10 +31,10 @@ import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopu
 import { regulationRows } from "@/lib/regulationRows";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
 import { MapPinMark, type MapPin } from "@/features/map/MapView/MapPin";
-import { RouteEditTag } from "@/features/map/MapView/RouteEditTag";
+import { RouteTag } from "@/features/map/MapView/RouteTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
-import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
+import type { RouteEditLook, RouteMarks } from "@/lib/mapDisplay/routeEditLook";
 import { routeSide } from "@/lib/mapDisplay/sidePoints";
 import { segmentPath } from "@/lib/routeDistance";
 import type { PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
@@ -47,6 +47,8 @@ interface MapViewProps {
   selectedRouteName: string | null;
   /** ルート編集の間に、選んでいるルートの線に替えて描くもの（編集していなければnull）。 */
   edit: RouteEditLook | null;
+  /** 見せているルートに置く札と、囲む区間。 */
+  marks: RouteMarks;
   /** 地図に出す地点の印（条件の地点か、ルート編集で置いたもの）。 */
   pins: readonly MapPin[];
   /** ルート編集の間に、ルートの線を押したとき。 */
@@ -60,7 +62,7 @@ interface MapViewProps {
   selectedRouteSegment: SelectedRouteSegment | null;
   /** 選んでいる区間が見えている所の外にあるかが変わりうるとき（区間を選び直した・地図が動き終えた）に呼ばれる。 */
   onSegmentOutsideChange: (outside: boolean) => void;
-  /** ルートの区間を押したとき・印を押して選択を外したとき・区間の小窓を閉じたか別の中身へ入れ替えたとき（null）。 */
+  /** ルートの区間を押したとき。選びを外す押し方（何も無い所・ほかの道）をしたときと、小窓を閉じたときは null。 */
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 走りたい所として描いた帯と、描く・直す操作。 */
   bandEditing: BandEditing;
@@ -114,6 +116,7 @@ export default function MapView({
   selectedRouteId,
   selectedRouteName,
   edit,
+  marks,
   pins,
   onEditRoutePress,
   location,
@@ -204,6 +207,7 @@ export default function MapView({
     routes,
     selectedRouteId,
     edit,
+    ringed: marks.ringed,
     inspectedShape,
     travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
     selectedSection,
@@ -389,8 +393,8 @@ export default function MapView({
             />
           );
         })}
-      {edit?.tags.map((tag) => (
-        <RouteEditTag key={tag.key} mapRef={mapRef} tag={tag} />
+      {marks.tags.map((tag) => (
+        <RouteTag key={tag.key} mapRef={mapRef} tag={tag} />
       ))}
       {bandEditor.controls}
     </div>

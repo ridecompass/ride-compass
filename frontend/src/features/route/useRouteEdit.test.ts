@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { GenerationInput } from "@/features/route/generationRequest";
 import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
-import { heldReplies, onBackend } from "@/testing/backendServer";
+import { heldReplies, onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { makeGenerationConditions, makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
 import type { RoadSpan, RouteCandidate, RouteGenerateRequest } from "@/types/route";
 
@@ -76,11 +76,19 @@ let answers: Record<NonNullable<RouteGenerateRequest["edit"]>["change"]["kind"],
 let submitted: { body: unknown }[];
 
 /** 道指定の1番目の候補の難所。変えた所の外と中に1つずつ。 */
-const SPOT = { axis_id: "vibration", elevation_gain_m: 0, steepest_percent: 0, stop_count: 0 };
+const SPOT = {
+  kind: "slip",
+  axis_id: null,
+  road_class: "surface.gravel",
+  elevation_gain_m: 0,
+  steepest_percent: 0,
+} as const;
 const OUTSIDE_SPOT = { ...SPOT, start_km: 0, end_km: 1 };
 const INSIDE_SPOT = { ...SPOT, start_km: 3, end_km: 4 };
 
 beforeEach(() => {
+  serveClientConfig();
+  serveCostAxisCatalog();
   const hard_spots = [OUTSIDE_SPOT, INSIDE_SPOT];
   answers = {
     section: [edited("ABCPQDEFGA", NORTH, { hard_spots }), edited("ABCRSDEFGA", NORTH)],

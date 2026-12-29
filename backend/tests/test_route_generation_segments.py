@@ -259,9 +259,46 @@ async def test_the_heavy_part_of_a_route_is_its_hard_spot_named_by_the_axis_that
     climb_km = straight.segments[0].distance_km
     climb_axis = next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity")
     (spot,) = straight.hard_spots
-    assert (spot.axis_id, spot.elevation_gain_m) == (climb_axis, 40.0)
+    assert (spot.kind, spot.axis_id, spot.elevation_gain_m) == ("climb", climb_axis, 40.0)
     assert (spot.start_km, spot.end_km) == pytest.approx((0.0, climb_km), abs=0.01)
     assert spot.steepest_percent > 0
+
+
+_MARKED, _EVERY_ROAD = "tunnel.yes", {"highway": ["residential"]}
+
+
+@pytest.mark.parametrize(
+    ("marked_ways", "roles", "expected"),
+    [((), {}, [("climb", None, 18.0, 0.0, 0.46)]),
+     ((2, 4), {"walking_classes": {"tunnel": ["yes"]}},
+      [("walk", _MARKED, 10.0, 0.2, 0.23), ("walk", _MARKED, 0.0, 0.33, 0.36), ("climb", None, 8.0, 0.36, 0.46)]),
+     ((2, 4), {"slippery_classes": {"tunnel": ["yes"]}},
+      [("climb", None, 18.0, 0.0, 0.46), ("slip", _MARKED, 10.0, 0.2, 0.23), ("slip", _MARKED, 0.0, 0.33, 0.36)]),
+     ((3,), {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD},
+      [("climb", None, 18.0, 0.0, 0.46), ("tunnel", _MARKED, 0.0, 0.23, 0.33)]),
+     ((3,), {"tunnel_classes": {"tunnel": ["yes"]}}, [("climb", None, 18.0, 0.0, 0.46)]),
+     ((2,), {"tunnel_classes": {"tunnel": ["yes"]}, "arterial_classes": _EVERY_ROAD}, [("climb", None, 18.0, 0.0, 0.46)])],
+    ids=["印の無い道", "降りて進む道", "転びやすい道", "幹線の100mのトンネル", "幹線でないトンネル", "幹線の30mのトンネル"])
+async def test_the_roads_a_rider_must_know_about_are_hard_spots_of_their_own(engine_over, marked_ways, roles, expected):
+    """難所は、道の区分で決まるものを、その道の続く所だけで示す。階段だと言わないと走る急坂に見え、前後の平らな道まで囲むと、どこが
+    階段か分からない。平らな200mの先の30mで10m上り、100mを渡って30mで下り、続く100mの坂を8m上る。印を付ける道と、印の持つ役割を変える。"""
+    points = {n: (BASE_LAT + LAT_STEP * km, BASE_LON) for n, km in enumerate((0.0, 0.2, 0.23, 0.33, 0.36, 0.46), start=1)}
+    definitions = road_classes(
+        {"tunnel": classification({"yes": [fact_is(TUNNEL, "yes")]}), "highway": classification({"residential": [fact_is(HIGHWAY, "residential")]})},
+        map_layers={"tunnel": map_layer(), "highway": map_layer(1)}, **roles)
+    with replaced_road_classes(definitions):
+        generator = await engine_over(road_network(
+            {way: (way, way + 1) for way in range(1, 6)}, points, tunnel_ways=marked_ways,
+            elevation_of={2: (0.0, 10.0), 3: (10.0, 10.0), 4: (10.0, 0.0), 5: (0.0, 8.0)}))
+        (candidate, *_) = (await generator.generate(
+            Coordinates(latitude=points[1][0], longitude=points[1][1]),
+            FixedPoints(waypoints=[], destination=Coordinates(latitude=points[6][0], longitude=points[6][1])),
+            None, max_routes=1, start_time=DEPARTURE)).candidates
+
+    spots = candidate.hard_spots
+    assert [(spot.kind, spot.road_class, spot.elevation_gain_m) for spot in spots] == [row[:3] for row in expected]
+    assert [at_km for spot in spots for at_km in (spot.start_km, spot.end_km)] == pytest.approx(
+        [at_km for row in expected for at_km in row[3:]], abs=0.005)
 
 
 #: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。

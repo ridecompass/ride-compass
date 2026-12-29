@@ -180,6 +180,7 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
             selected={selectedRouteSegment}
             onSelect={results.selectSegment}
             heading={false}
+            spots={{ spots: selectedRoute.hard_spots, focus: results.focusedSpot, onFocus: results.focusSpot }}
           />
         </Disclosure>
       )}

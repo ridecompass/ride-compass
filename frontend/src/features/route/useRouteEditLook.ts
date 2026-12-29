@@ -3,18 +3,17 @@ import { useMemo } from "react";
 
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { EditOption, RouteEditPanelProps } from "@/features/route/useRouteEdit";
-import { useIsMobile } from "@/hooks/useIsMobile";
+import { useRouteMarks } from "@/features/route/useRouteMarks";
 import { haversineKm } from "@/lib/geoDistance";
 import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
 import { pointAtKm, routeTrack, stretchesBetween, trackBetween } from "@/lib/routeDistance";
 
 type LngLat = readonly [number, number];
 
-/** 囲む所がこれより短ければ、線をこの長さ（km）だけ前後へ伸ばす。寄り道を外しただけの変更は長さが無く、そのままでは線にならない。 */
-const RING_EDGE_KM = 0.01;
 /** 候補の札の位置を探すときに、候補1つの範囲から等間隔に取る点の数。 */
 const TAG_SAMPLES = 100;
 const NO_OPTIONS: readonly EditOption[] = [];
+const NO_SPOTS = { spots: [], focus: null, onFocus: () => {} };
 
 const pathOf = ({ route, loKm, hiKm }: RouteRange) => trackBetween(routeTrack(route.segments), loKm, hiKm);
 
@@ -48,38 +47,22 @@ function drawn({ route, loKm, hiKm }: RouteRange, faded: boolean): RouteEditLook
 /** ルート編集の間の地図の見え方。編集していなければ（`panel`がnull）null。 */
 export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLook | null {
   const t = useTranslations("route.edit");
-  const {
-    range,
-    options: listed,
-    chosen,
-    spots,
-    edits,
-    step,
-    open,
-    focus,
-    onChoose,
-    onFocus,
-  } = panel ?? ({} as Partial<RouteEditPanelProps>);
+  const { range, options: listed, chosen, edits, onChoose } = panel ?? ({} as Partial<RouteEditPanelProps>);
   const options = listed ?? NO_OPTIONS;
-  const drawing = step === "draw";
+  const drawing = panel?.step === "draw";
   // ルート全体が変わる候補は線がほとんど重なり、札の置き所が無い。
   const nameSpots = useMemo(() => (options.at(0)?.whole ? [] : tagSpots(options)), [options]);
-  // 難所の番号は板の中身と合わせて読むので、スマホの板をたたんでいる間は出さない（PC の面はいつも開いている）。
-  const isMobile = useIsMobile();
-  const numbered = open || !isMobile;
+  // 候補が並ぶ間は、変更した所の札を出さず、難所だけにする。
+  const edited = useMemo(
+    () =>
+      listed || !edits
+        ? []
+        : edits.map(({ after }, i) => ({ text: t("edited", { number: String(i + 1) }), km: after })),
+    [listed, edits, t],
+  );
+  const { ringed, tags } = useRouteMarks(drawing ? null : (range?.route ?? null), panel ?? NO_SPOTS, edited);
   return useMemo(() => {
-    if (!range || !spots || !edits || !onChoose || !onFocus) return null;
-    const track = routeTrack(range.route.segments);
-    const marked = [
-      ...spots.map(({ start_km, end_km }, i) => ({ text: i + 1, km: [start_km, end_km] })),
-      // 候補が並ぶ間は、難所だけにする。
-      ...(listed ? [] : edits.map(({ after }, i) => ({ text: t("edited", { number: String(i + 1) }), km: after }))),
-    ].map(({ text, km: [from, to] }) => {
-      const edge = to - from < RING_EDGE_KM ? RING_EDGE_KM : 0;
-      // 長さの無い所でも、その地点に置く。
-      return { text, at: pointAtKm(track, (from + to) / 2), path: trackBetween(track, from - edge, to + edge) };
-    });
-    const shown = drawing || !numbered ? [] : marked;
+    if (!range || !onChoose) return null;
     return {
       // 見せているルートの、見比べる範囲だけをそのまま、残りと選んでいない候補を薄めて描く。
       segments: [
@@ -90,23 +73,17 @@ export function useRouteEditLook(panel: RouteEditPanelProps | null): RouteEditLo
       ],
       options: listed
         ? options.map(({ shape, range }) => ({ id: shape.current.id, path: pathOf(range) }))
-        : [{ id: range.route.id, path: trackBetween(track, 0, Infinity) }],
-      ringed: shown[focus ?? -1]?.path ?? null,
+        : [{ id: range.route.id, path: pathOf({ ...range, loKm: 0, hiKm: Infinity }) }],
+      ringed,
+      // 難所の印は、いつも名前の札の上に重ねる。
       tags: [
         ...(drawing ? [] : nameSpots).map((at, i) => {
           const { name, shape } = options[i];
           const { id } = shape.current;
-          return { key: id, at, text: name, pressed: options[i] === chosen, onPress: () => onChoose(id) };
+          return { key: id, at, text: name, kind: null, pressed: options[i] === chosen, onPress: () => onChoose(id) };
         }),
-        // 番号は、ルートが替わるたびに置き直して、いつも名前の札の上に重ねる。
-        ...shown.map(({ at, text }, i) => ({
-          key: `${range.route.id} ${i}`,
-          at,
-          text,
-          pressed: focus === i,
-          onPress: () => onFocus(i),
-        })),
+        ...tags,
       ],
     };
-  }, [range, listed, options, chosen, spots, edits, drawing, numbered, focus, nameSpots, onChoose, onFocus, t]);
+  }, [range, listed, options, chosen, drawing, nameSpots, onChoose, ringed, tags]);
 }

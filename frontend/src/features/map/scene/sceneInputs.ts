@@ -9,7 +9,7 @@ import type {
   DynamicWeatherLayerId,
   DynamicWeatherRenderPayload,
 } from "@/features/map/layers/dynamicWeather";
-import type { RouteEditLook } from "@/lib/mapDisplay/routeEditLook";
+import type { RouteEditLook, RouteMarks } from "@/lib/mapDisplay/routeEditLook";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import {
   LENS_NEUTRAL_COLOR,
@@ -89,7 +89,9 @@ type SceneWiringProps = {
   readonly routes: readonly RouteCandidate[];
   readonly selectedRouteId: string | null;
   /** ルート編集の間の見え方（編集していなければnull）。 */
-  readonly edit: Pick<RouteEditLook, "segments" | "options" | "ringed"> | null;
+  readonly edit: Pick<RouteEditLook, "segments" | "options"> | null;
+  /** 選んだ区間の色で囲む区間。無ければnull。 */
+  readonly ringed: RouteMarks["ringed"];
   /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（小窓が開いている間だけ非null）。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 選んだ候補の上で走り終えた距離（km）。走っていなければnull。 */
@@ -155,7 +157,8 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     ...(mode.noDataExpression === undefined
       ? {}
       : { segmentNoData: mode.noDataExpression as maplibregl.ExpressionSpecification }),
-    edit: edit && { options: edit.options.map(({ id, path }) => ({ routeId: id, path })), ringed: edit.ringed },
+    edit: edit && { options: edit.options.map(({ id, path }) => ({ routeId: id, path })) },
+    ringed: props.ringed,
     selectedSection:
       props.selectedSection === null
         ? null
