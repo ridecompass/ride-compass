@@ -47,6 +47,19 @@
   --text-glance-lg: 2.75rem;
 }
 
+@theme {
+  /* 押されるのを待つ印のまわりに、輪を繰り返し広げる。影で描き、印の箱の大きさを変えない。 */
+  --animate-beckon: beckon 1.4s ease-out infinite;
+  @keyframes beckon {
+    from {
+      box-shadow: 0 0 0 0 currentColor;
+    }
+    to {
+      box-shadow: 0 0 0 16px transparent;
+    }
+  }
+}
+
 /* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。
    inlineにして、ユーティリティ（`text-muted`等）が`var(--color-*)`をそのまま読むようにする。テーマの層より
    レイヤーの外の宣言が勝つので、ダークの再定義に従う（docs/modules/frontend/frontend-design-system.md「3. Design Token」）。

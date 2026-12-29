@@ -121,7 +121,8 @@ export interface BandEditing extends ReturnType<typeof bandListEdits> {
   /** 最後の帯を消す・すべて消す。画面のほかの所に同じ操作があれば渡さず、マスを出さない。 */
   onUndo?: () => void;
   onClear?: () => void;
-  onFinish: () => void;
+  /** 描く間を終える。画面のほかの所から次へ進むなら渡さず、マスを出さない。 */
+  onFinish?: () => void;
 }
 
 /** 描く間に地図に足すもの。 */
@@ -213,7 +214,7 @@ export function useBandEditing(
         <Cell icon={<Undo2 />} label={t("undo")} usage={t("undoUsage")} onClick={release(onUndo)} disabled={empty} />
       )}
       {onClear && <ClearCell disabled={empty} onClear={release(onClear)} />}
-      <Cell icon={<Check />} label={t("finish")} usage={t("finishUsage")} onClick={onFinish} />
+      {onFinish && <Cell icon={<Check />} label={t("finish")} usage={t("finishUsage")} onClick={onFinish} />}
     </div>
   );
   return {

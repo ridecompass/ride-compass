@@ -44,6 +44,8 @@ export interface EditOption {
 /** 道指定で地図にする操作（進む順）: 範囲の端を置く・通りたい道を描く。 */
 const STEPS = ["origin", "destination", "draw"] as const;
 type Step = (typeof STEPS)[number];
+/** 端をまだ置いていない間に、置く所の例として旗を点滅させる所。置いてある端（無ければルートの始まり）からルートの終わりまでの割合。 */
+const HINT_SHARES = { origin: 0.03, destination: 1 / 3 };
 
 /** 地図に置いたもの。 */
 interface Placed {
@@ -62,8 +64,7 @@ interface Session {
   readonly routeId: string;
   /** 編集を始めた形から今の形までを、変えた順に。 */
   readonly shapes: readonly Shape[];
-  /** 選んでいる操作。どれも選んでいなければnull。 */
-  readonly step: Step | null;
+  readonly step: Step;
   /** 地図に置いたものを、何も置いていない始めから今までに直した順に。 */
   readonly placed: readonly Placed[];
   readonly options: readonly EditOption[] | null;
@@ -199,10 +200,9 @@ export function useRouteEdit({
     return { options, chosenId: options[1].shape.current.id, sort: "recommended" };
   };
 
-  /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも置いていなければ、描くのをやめるだけ。 */
+  /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも無ければ、今と違う道を探す。 */
   const search = () => {
     const { ends, waypoints, bands } = session!.placed.at(-1)!;
-    if (waypoints.length + bands.length === 0) return patch({ step: null });
     const work = async (session: Session, now: Shape) => {
       const made = await ask(session, now, {
         kind: "section",
@@ -218,7 +218,7 @@ export function useRouteEdit({
       }));
       return offer(now, named);
     };
-    void run(t("busy.search"), work, { ...session!, step: null });
+    void run(t("busy.search"), work, session);
   };
 
   /** 今と逆の向きに回る形。直前の変更が向きなら、変える前の形そのもの。 */
@@ -291,11 +291,21 @@ export function useRouteEdit({
     const [origins, destinations] = index === 0 ? [here, there] : [there, here];
     return sectionBetween(origins, destinations) ?? sectionBetween(destinations, origins) ?? [ends[1 - index]];
   };
+  /** 置いた端の数。候補が並ぶ間も、置いたままに数える。 */
+  const endCount = session?.placed.at(-1)!.ends.length ?? 0;
+  const hintAt = () => {
+    if (current === null || step === null || step === "draw" || STEPS.indexOf(step) !== endCount) return [];
+    const fromKm = ends.at(0) ?? 0;
+    const at = pointAtKm(track, fromKm + (wholeKm(current) - fromKm) * HINT_SHARES[step]);
+    return [{ role: step, name: t(step), at }];
+  };
   const panel =
     session === null || now === null || editingRoute === null || shownRoute === null
       ? null
       : {
           ...session,
+          /** 今する操作。候補を探す間と並ぶ間はnull。 */
+          step,
           /** 見せているルートと、比べる相手（候補が並ぶ間は変更する前、ほかは編集を始めたルート）。 */
           shown: shownRoute,
           from: options === null ? editingRoute : now.current,
@@ -315,9 +325,15 @@ export function useRouteEdit({
             if (chosen !== null) patch(changedTo(session, chosen.shape));
           },
           /** 地図にする操作（進む順）。前の端を置くと選べる。 */
-          steps: STEPS.map((key, i) => ({ key, disabled: looking || i > ends.length, pressed: key === step })),
-          /** 操作を選ぶ。描いている間に描くのをもう一度選ぶと、描くのをやめる。 */
-          onStep: (next: Step) => patch({ step: next === "draw" && step === "draw" ? null : next }),
+          steps: STEPS.map((key, i) => ({
+            key,
+            disabled: i > endCount,
+            done: key !== step && (key === "draw" ? looking && endCount === 2 : i < endCount),
+          })),
+          /** 操作を選ぶ。候補を探す間と並ぶ間は、置いた所へ戻って選ぶ。 */
+          onStep: (next: Step) =>
+            patch(({ placed }) => (looking ? { ...picking(placed), step: next } : { step: next })),
+          onSearch: search,
           onReverse: () => void turn(true),
           /** 変更した所を1つだけ取り消す（`edits`の並びの番号）。 */
           onRestore: (index: number) => void restore(index),
@@ -374,7 +390,6 @@ export function useRouteEdit({
           place(({ waypoints }) => ({ waypoints: waypoints.map((was, i) => (i === index ? at : was)) }), true),
         onRemove: (index: number) => place(({ waypoints }) => ({ waypoints: waypoints.filter((_, i) => i !== index) })),
       },
-      onFinish: search,
     },
     /** 地図のルートの線を押したとき。候補が並ぶ間はその候補を選び、始点・終点を選んでいる間は押した所に置く。 */
     onRoutePress: (routeId: string, at: Coordinates) => {
@@ -396,6 +411,8 @@ export function useRouteEdit({
         onMove: (at: Coordinates) => place(() => ({ ends: endsWith(i, at) }), true),
       } as const;
     }),
+    /** 次に置く端の、置く所の例（端を置く番でなければ空）。 */
+    hints: hintAt(),
     panel,
   };
 }
