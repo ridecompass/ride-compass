@@ -9,7 +9,9 @@ from itertools import groupby
 
 import numpy as np
 
-from app.domain.attributes import value_members
+from app.domain.attributes import CategoricalColumn, value_members
+from app.domain.footpaths import STEPS_HIGHWAY
+from app.domain.material_catalog import HIGHWAY
 from app.domain.osm_regulations import Conditionals, always_closed
 from app.domain.road_classes import RoadClassDefinitions
 from app.domain.road_network import RoadNetwork, edge_key
@@ -45,8 +47,8 @@ def dismount_points(tags: Mapping[str, str], conditionals: Conditionals) -> list
     return [kind for kind in DISMOUNT_POINTS if met[kind]]
 
 
-def _hazard_of(edge: EdgeSegment, definitions: RoadClassDefinitions) -> tuple[HardSpotKind | None, _Label]:
-    """道`edge`の区分で決まる難所の種類（無ければNone）と、降りる理由と区分の名前。いくつも当たれば、降りる・トンネル・転びやすいの順に1つ。"""
+def _hazard_of(edge: EdgeSegment, stairs: bool, definitions: RoadClassDefinitions) -> tuple[HardSpotKind | None, _Label]:
+    """道`edge`（階段なら`stairs`）の区分で決まる難所の種類（無ければNone）と、降りる理由と区分の名前。いくつも当たれば、降りる・トンネル・転びやすいの順に1つ。"""
     def label_of(*selections: dict[str, list[str]]) -> str | None:
         return next((definitions.classifications[key].classes[value].label for selection in selections
                      for key, class_keys in selection.items() if (value := edge.road_classes.get(key)) in class_keys), None)
@@ -54,7 +56,7 @@ def _hazard_of(edge: EdgeSegment, definitions: RoadClassDefinitions) -> tuple[Ha
     if (carried := label_of(definitions.carrying_classes)) is not None:
         return "walk", ("carry", carried)
     if (walked := label_of(definitions.walking_classes)) is not None:
-        return "walk", (None, walked)
+        return "walk", ("carry" if stairs else None, walked)
     if (tunnel := label_of(definitions.tunnel_classes)) is not None and label_of(definitions.arterial_classes) is not None:
         return "tunnel", (None, tunnel)
     slippery = label_of(definitions.slippery_classes)
@@ -64,7 +66,9 @@ def _hazard_of(edge: EdgeSegment, definitions: RoadClassDefinitions) -> tuple[Ha
 def hard_spots_of(edges: Sequence[EdgeSegment], network: RoadNetwork, rows: np.ndarray, along_km: Sequence[float],
                   definitions: RoadClassDefinitions) -> list[HardSpot]:
     """ルートの道`edges`（道路網の区間の行は`rows`、境の道のりは`along_km`）の難所を、通る順に。"""
-    hazards = [_hazard_of(edge, definitions) for edge in edges]
+    column = network.categorical_ids.index(HIGHWAY)
+    highway = CategoricalColumn(network.categorical_codes[rows, column], network.categorical_vocab[column])
+    hazards = [_hazard_of(edge, highway.value_at(index) == STEPS_HIGHWAY, definitions) for index, edge in enumerate(edges)]
     # （難所の種類, 点の種類。道ならNone）→ 通る順の（始まりのkm, 終わりのkm, 名前ごとの長さ）。
     found: defaultdict[tuple[HardSpotKind, DismountPoint | None], list[tuple[float, float, dict[_Label, float]]]] = defaultdict(list)
     for kind, run in groupby(range(len(edges)), key=lambda index: hazards[index][0]):

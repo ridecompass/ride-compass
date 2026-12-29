@@ -339,7 +339,7 @@ class RouteTurn(StrictModel):
 HardSpotKind = Literal["walk", "slip", "tunnel"]
 #: 自転車を降りるか、ほとんど止まって抜けるか、通れない点の種類。
 DismountPoint = Literal["elevator", "locked", "closed", "cycle_barrier"]
-#: 降りる理由: 降りる点か、担いで運ぶ道（階段等）。
+#: 降りる理由: 降りる点か、自転車を担ぐか押して上げ下げする道（階段等）。
 Dismount = DismountPoint | Literal["carry"]
 
 
@@ -347,7 +347,7 @@ class HardSpot(StrictModel):
     """難所1つか、近い同じ種類の難所のまとまり（`domain/hard_spots.py`）。範囲はルートの始まりからのkm。"""
 
     kind: HardSpotKind
-    # `name`の所で降りる理由。押して歩く道と、降りない難所ならNone。
+    # `name`の所で降りる理由。階段でない押して歩く道と、降りない難所ならNone。
     dismount: Dismount | None
     # 画面に出す名前。いくつもの名前がまとまれば、一番長いもの。
     name: str
