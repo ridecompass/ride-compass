@@ -87,7 +87,7 @@ Coordinates are EPSG:4326 (WKT). Columns:
 - length_m: length in metres
 - name, ref: OSM name / ref
 - geometry_wkt: shape of the segment
-- the other columns: per-road values (materials). An empty cell means no value.
+- the other columns: per-road values (materials) for travel in the direction of geometry_wkt. An empty cell means no value.
 {chr(10).join(_material_line(material_id) for material_id in DERIVED_DATABASE_MATERIAL_IDS)}
 Weather values (wind, rain) and human-set calibration values are not included.
 """

@@ -16,12 +16,12 @@ from app.domain.road_network import RoadNetwork, edge_key
 from app.domain.route import EdgeSegment, HardSpot, HardSpotKind
 from app.domain.traffic import BARRIER_TAG, BARRIER_VALUES
 
-#: 自転車を降りるか、ほとんど止まって抜けるか、通れない点の種類 → 画面の名前。
+#: 自転車を降りるか、ほとんど止まって抜けるか、通れない点の種類 → 画面の名前。1つの点にいくつも当たれば、難所は先のものを言う。
 DISMOUNT_POINTS = {
     "elevator": "エレベーター",
     "locked": "鍵のかかった門",
-    "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label,
     "closed": "通行止めの門・車止め",
+    "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label,
 }
 #: 難所に出す長さの下限（km）。短いトンネルは線路や道の下をくぐる所で、短い未舗装は歩道の継ぎ目等で、どちらもすぐ抜ける。
 _MIN_KM: dict[HardSpotKind, float] = {"tunnel": 0.05, "slip": 0.05}
@@ -29,21 +29,17 @@ _MIN_KM: dict[HardSpotKind, float] = {"tunnel": 0.05, "slip": 0.05}
 _TOGETHER_KM = 0.1
 
 
-def dismount_point(tags: Mapping[str, str], conditionals: Conditionals) -> str | None:
-    """OSM の点のタグ`tags`（値は前後の空白を落とした小文字）と時間帯つきの値から決まる、降りる点の種類（`DISMOUNT_POINTS`）。
-    鍵のかかった柵等は、自転車を許すと書いてなければ通れない。"""
-    if tags.get("highway") == "elevator":
-        return "elevator"
-    barriers = [value for value in value_members(tags.get(BARRIER_TAG, "")) if value in BARRIER_VALUES and BARRIER_VALUES[value].stops]
-    if not barriers:
-        return None
-    locked = tags.get("locked") == "yes"
-    closed = always_closed({**tags, "access": "no"} if locked else tags, conditionals)
-    if closed and locked:
-        return "locked"
-    if "cycle_barrier" in barriers:
-        return "cycle_barrier"
-    return "closed" if closed else None
+def dismount_points(tags: Mapping[str, str], conditionals: Conditionals) -> list[str]:
+    """OSM の点のタグ`tags`（値は前後の空白を落とした小文字）と時間帯つきの値から決まる、当たる全部の降りる点の種類
+    （`DISMOUNT_POINTS`）。鍵のかかった柵等は、自転車を許すと書いてなければ通れない。"""
+    barriers = value_members(tags.get(BARRIER_TAG, ""))
+    met = {
+        "elevator": tags.get("highway") == "elevator",
+        "locked": bool(barriers) and tags.get("locked") == "yes" and always_closed({**tags, "access": "no"}, conditionals),
+        "closed": bool(barriers) and always_closed(tags, conditionals),
+        "cycle_barrier": "cycle_barrier" in barriers,
+    }
+    return [kind for kind in DISMOUNT_POINTS if met[kind]]
 
 
 def _hazard_of(edge: EdgeSegment, definitions: RoadClassDefinitions) -> tuple[HardSpotKind, str] | tuple[None, str]:
@@ -79,8 +75,11 @@ def hard_spots_of(edges: Sequence[EdgeSegment], network: RoadNetwork, rows: np.n
     ranges = zip(*(np.searchsorted(network.dismount_key, keys, side=side).tolist() for side in ("left", "right")), strict=True)
     for index, (first, last) in enumerate(ranges):
         forward = network.edge_forward[rows[index]]
-        for share, code in sorted((float(network.dismount_position[at] if forward else 1 - network.dismount_position[at]),
-                                   int(network.dismount_kind[at])) for at in range(first, last)):
+        codes: dict[float, int] = {}
+        for at in range(first, last):
+            share = float(network.dismount_position[at] if forward else 1 - network.dismount_position[at])
+            codes[share] = min(codes.get(share, len(DISMOUNT_POINTS)), int(network.dismount_kind[at]))
+        for share, code in sorted(codes.items()):
             point = list(DISMOUNT_POINTS)[code]
             # 道の始まりにある点は、前の道の終わりで数えている。押して歩く道の上の自転車止めの柵は、もう降りている。
             if share > 0 and not (point == "cycle_barrier" and hazards[index][0] == "walk"):

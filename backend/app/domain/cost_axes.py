@@ -59,8 +59,8 @@ class EffortItemRule:
 
 
 #: 体力の費目 → その決まり。費目ごとの事実は、ここだけが持つ。漕ぎ出しの慣性は、止まる回数と巡航速度（½mv² と平地の出力）だけで
-#: 決まる。ほかの費目は、平地を越えて踏む出力を勾配（走る向き）・空気（風と気温、つまり時刻）・転がりの増えた抵抗の比で分け合うので、
-#: ルートではどれも向き・速度・時刻で変わる。地図では、坂と路面は時刻で変わらない道の性質として塗る（同じ坂は時刻を変えても同じ色）
+#: 決まり、回数は一時停止の標識の向きで走る向きごとに違う。ほかの費目は、平地を越えて踏む出力を勾配（走る向き）・空気（風と気温、
+#: つまり時刻）・転がりの増えた抵抗の比で分け合うので、ルートではどれも向き・速度・時刻で変わる。地図では、坂と路面は時刻で変わらない道の性質として塗る（同じ坂は時刻を変えても同じ色）
 #: ので、登りと転がりは時刻を持たない。止まる回数は、止まる出来事（と、ルートなら曲がる所）を止まってから漕ぎ出す回数に換えたもの
 #: （`domain/traffic.py: StopEvent.kickoffs`）。向かい風は予報の風を乗り手の高さへ直して区間で平均した、格子点に無い値なので、事実に出さない
 #: （`docs/architecture/data-sources.md`「今の扱い」。地図のレンズの物差しの m/s は、1kmの道の仮の値で予報の値ではない）。
@@ -77,7 +77,7 @@ def _effort_item_rule(item: EffortItem) -> EffortItemRule:
             return EffortItemRule("headwind", ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
                                   number=EffortNumberFact(lens_road="headwind_ms"))
         case "inertia":
-            return EffortItemRule("stopping", ride_j=lambda ride: ride.inertia_extra_j, conditions=("speed_kmh",),
+            return EffortItemRule("stopping", ride_j=lambda ride: ride.inertia_extra_j, conditions=_TIMELESS,
                                   kickoff=True, number=EffortNumberFact(lens_road="kickoffs"))
         case "rolling":
             return EffortItemRule("friction", ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None)

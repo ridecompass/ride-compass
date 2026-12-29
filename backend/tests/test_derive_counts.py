@@ -169,7 +169,7 @@ async def test_dismount_points_are_kept_with_their_place_on_the_segment(counts_c
     （枝の道の入口の門で本線を止めないよう）乗せず、エレベーターなら（どの道から来ても乗るので）全部の区間に乗せる。"""
     await _derive_with_nodes(counts_conn, {
         2: (zigzag_point(2), {"barrier": "Cycle_barrier"}),
-        5: (zigzag_point(5), {"barrier": "gate", "locked": "yes"}),
+        5: (zigzag_point(5), {"barrier": "gate", "locked": "yes", "access": "no"}),
         4: (zigzag_point(4), {"barrier": "gate", "locked": "yes"}),
         TIED_NODE: (zigzag_point(TIED_NODE), {"highway": "elevator"}),
         0: (zigzag_point(0), {"barrier": "bollard"}),
@@ -181,8 +181,8 @@ async def test_dismount_points_are_kept_with_their_place_on_the_segment(counts_c
     assert [(kind, list(DISMOUNT_POINTS)[code], share) for kind, code, share in zip(
         points["dismount_key"].tolist(), points["dismount_kind"].tolist(), points["dismount_position"].tolist())] == [
         (edge_key(way, 0), kind, pytest.approx(share)) for way, kind, share in (
-            (100, "locked", 0.0), (100, "elevator", 1.0), (200, "elevator", 0.0), (300, "elevator", 1.0), (400, "locked", 1.0),
-            (500, "cycle_barrier", mid))]
+            (100, "closed", 0.0), (100, "locked", 0.0), (100, "elevator", 1.0), (200, "elevator", 0.0), (300, "elevator", 1.0),
+            (400, "closed", 1.0), (400, "locked", 1.0), (500, "cycle_barrier", mid))]
 
 
 @pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])

@@ -15,7 +15,7 @@ import asyncpg
 
 from app.batch.common import affected_rows
 from app.domain.attributes import VALUE_SEPARATOR
-from app.domain.hard_spots import dismount_point
+from app.domain.hard_spots import dismount_points
 from app.domain.material_sql import normalized_tag_sql, sql_literals
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
 from app.infrastructure.osm_conditional import read_conditionals
@@ -103,14 +103,16 @@ WHERE c.osm_way_id = m.osm_way_id AND c.segment_index = m.segment_index
 _DISMOUNT_CANDIDATES = f"""
 SELECT n.osm_node_id, n.tags FROM {NODES_SOURCE_SQL} n WHERE n.tags ? '{BARRIER_TAG}' OR n.tags->>'highway' = 'elevator'
 """
-#: エレベーターは、分かれ目にあっても、そこを通る道ならどれも乗る。
+#: 点（`$2`）とその種類（`$3`）を、乗る区間へ書く。エレベーターは、分かれ目にあっても、そこを通る道ならどれも乗る。点の形を先に
+#: 確定させる——させないと、点の側からではなく全部の道の側から探す計画になりうる。
 _EDGE_DISMOUNT_POINTS = f"""
 INSERT INTO edge_dismount_points (osm_way_id, segment_index, osm_node_id, position, kind)
-SELECT DISTINCT t.osm_way_id, t.segment_index, t.osm_node_id, t.position, t.kind
-FROM ({_touches_sql(f"""(
+WITH points AS MATERIALIZED (
     SELECT d.osm_node_id, d.kind, n.geom, d.kind <> 'elevator' AS skips_junction
-    FROM _dismount_nodes d JOIN LATERAL {nodes_lookup_sql("d.osm_node_id")} n ON true)""",
-                    "s.kind, ST_LineLocatePoint(e.geom, s.geom) AS position")}) t
+    FROM unnest($2::bigint[], $3::text[]) AS d(osm_node_id, kind) JOIN LATERAL {nodes_lookup_sql("d.osm_node_id")} n ON true
+)
+SELECT DISTINCT t.osm_way_id, t.segment_index, t.osm_node_id, t.position, t.kind
+FROM ({_touches_sql("points", "s.kind, ST_LineLocatePoint(e.geom, s.geom) AS position")}) t
 """
 
 #: 柵・車止め等の点（止まる出来事に数えない値も、値を選ばずに持つ）。
@@ -211,15 +213,13 @@ WHERE c.osm_way_id = m.osm_way_id AND c.segment_index = m.segment_index
 
 
 async def _write_dismount_points(conn: asyncpg.Connection) -> int:
-    kinds = []
+    nodes, kinds = [], []
     for row in await conn.fetch(_DISMOUNT_CANDIDATES):
         tags = {key: value.strip().lower() for key, value in json.loads(row["tags"]).items()}
-        if (kind := dismount_point(*read_conditionals(tags))) is not None:
-            kinds.append((row["osm_node_id"], kind))
-    await conn.execute("CREATE TEMP TABLE _dismount_nodes (osm_node_id bigint, kind text) ON COMMIT DROP")
-    await conn.copy_records_to_table("_dismount_nodes", records=kinds)
-    await conn.execute("ANALYZE _dismount_nodes")
-    return affected_rows(await conn.execute(_EDGE_DISMOUNT_POINTS, INTERSECTION_DEGREE_THRESHOLD))
+        for kind in dismount_points(*read_conditionals(tags)):
+            nodes.append(row["osm_node_id"])
+            kinds.append(kind)
+    return affected_rows(await conn.execute(_EDGE_DISMOUNT_POINTS, INTERSECTION_DEGREE_THRESHOLD, nodes, kinds))
 
 
 async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None:

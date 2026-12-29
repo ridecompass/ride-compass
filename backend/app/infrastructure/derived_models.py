@@ -252,16 +252,18 @@ class EdgeCountsRow(_EdgeKey, _Counts, Base):
 
 
 class EdgeDismountPointRow(_EdgeKey, Base):
-    """区間の上の、自転車を降りるか通れない点1つ（`domain/hard_spots.py: DISMOUNT_POINTS`）。同じ点が、端を接する区間のどちらにも乗る。"""
+    """区間の上の、自転車を降りるか通れない点と、その種類（`domain/hard_spots.py: DISMOUNT_POINTS`）の組。1つの点は、当たる種類の数だけ
+    行を持ち、端を接する区間のどちらにも乗る。"""
 
     __tablename__ = "edge_dismount_points"
     __table_args__ = (_edge_key("edge_dismount_points"),
-                      _vocabulary_check("edge_dismount_points", "kind", frozenset(DISMOUNT_POINTS)), {"info": DERIVED})
+                      _vocabulary_check("edge_dismount_points", "kind", frozenset(DISMOUNT_POINTS)),
+                      CheckConstraint("position BETWEEN 0 AND 1", name="edge_dismount_points_position_share"), {"info": DERIVED})
 
     osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     #: 区間の形の始まりからの長さの、区間の長さに対する割合。
     position: Mapped[float] = mapped_column(REAL, nullable=False)
-    kind: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)
 
 
 def _minutes_check(table: str, start: str, end: str) -> CheckConstraint:

@@ -11,6 +11,7 @@
 |---|---|
 | `w` | 道の生データ（`infrastructure/source_models.py: ways_source_sql`。タグは`w.tags`、`highway`・`surface`は列としても出す） |
 | `re` | `road_edges`（区間の形） |
+| `ids` | 読む区間の並び（走る向きは`ids.forward`） |
 | `em` | 区間に付く値（主キーが区間の鍵の派生の表の列） |
 | `wm` | 道1本に付く値（主キーが道の鍵の派生の表の列） |
 

@@ -196,7 +196,8 @@ FROM edge_traffic_regulations h
 WHERE h.regulation_id IN (SELECT regulation_id FROM traffic_regulations WHERE source = :source)
 """)
 #: 自転車を降りるか通れない点（`RoadGraphRepository.get_dismount_points`）。
-_DISMOUNT_POINTS_SQL = text("SELECT osm_way_id, segment_index, position, kind FROM edge_dismount_points ORDER BY osm_way_id, segment_index")
+_DISMOUNT_POINTS_SQL = text("SELECT osm_way_id, segment_index, position, kind FROM edge_dismount_points"
+                            " ORDER BY osm_way_id, segment_index, position, kind")
 #: `_REFERENCE_NETWORK_HITS_SQL`を流す1束の行数。
 _REFERENCE_HIT_CHUNK = 200_000
 
