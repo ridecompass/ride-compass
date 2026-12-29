@@ -22,8 +22,6 @@ from app.domain.route_editing import RouteEdit
 # 長時間止まりうる。30km規模までの検証実績に余裕を見た値。経由地・目的地は出発地からこの
 # 距離の中に置く。
 MAX_ROUTE_DISTANCE_KM = 100
-# 経由地の数の上限。経由地ごとにレグの探索が1本増える。
-MAX_WAYPOINTS = 8
 # 返す候補数の画面の既定値と、要求の`max_routes`の下限・上限。
 DEFAULT_MAX_ROUTES = 8
 MIN_ROUTES = 1
@@ -43,11 +41,6 @@ def _request_error(message: str) -> PydanticCustomError:
     """要求の誤り。文は画面の結果欄へそのまま出るので、利用者が読める日本語で書く
     （`ValueError`は「Value error, 」の前置きが付いて返る）。"""
     return PydanticCustomError("route_request", message)
-
-
-def check_waypoint_count(count: int) -> None:
-    if count > MAX_WAYPOINTS:
-        raise _request_error(f"経由地は{MAX_WAYPOINTS}地点までです。")
 
 
 def check_points_within_reach(farthest_km: float) -> None:

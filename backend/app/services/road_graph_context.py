@@ -99,6 +99,8 @@ class FixedLegs:
     # 終点（目的地を寄せたNode。目的地が無ければ出発地のNode）のノード番号と、終点へ向かう帰りのレグの基準点。
     end_node: int
     end_point: Coordinates
+    # 最初の区間が、選ばずにそのまま使う、もう決まっている道か。
+    ridden: bool = False
 
     @property
     def last_node(self) -> int:

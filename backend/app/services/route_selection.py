@@ -331,9 +331,10 @@ class _Selector:
 
     def turned_around(self, path: _Path) -> _Path | None:
         """経由地が1つの周回を逆に回った経路。逆に通れない所があればNone。置いた経由地が2つ以上なら、逆に回ると置いた順に通らない。
+        もう決まっている道を先に走る経路も、逆に回すとその道が変わる。
 
         逆に回ると道ごとの通る時刻が入れ替わるので、どのレグの時間帯の規制も禁じない道だけにする。"""
-        if not self.fixed.closes or len(self.fixed.segments) != 1:
+        if self.fixed.ridden or not self.fixed.closes or len(self.fixed.segments) != 1:
             return None
         edges = self.context.statics.reverse_edge[path.edges][::-1]
         if (edges < 0).any():

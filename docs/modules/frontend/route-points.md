@@ -28,7 +28,7 @@
 | `features/route/savedPlaces.ts` | 保存した地点の形（探した候補と同じ形）と、同じ名前と同じ位置の置き換え・打った文字での絞り込み。検索で選んだ地点の履歴の入れ方（同じ位置の置き換えと件数の上限）・消し方・出す件（保存した地点と同じ位置を除く） |
 | `features/route/usePlaceHistory.ts` | 検索で選んだ地点の履歴（この端末の`localStorage`。保存した地点と同じ読み方）と、入れる・1件を消す。地点を探す小窓（`PlaceSearch/PointSearch.tsx`）が使う |
 | `components/PinMark/PinMark.tsx` | 地点（出発地・経由地・目的地）の印の中身と背景色。行頭の印と地図のピンが共用する（下記「地点の指定」） |
-| `features/map/MapView/useMapMarkers.tsx` | 地図の地点の印（出発地・経由地・目的地）と選んでいる区間の印の作成・位置の更新・ドラッグ・後始末を1か所に持つフック。`MapView`は地図を作ったあとに呼ぶだけ（下記「地点の指定」「区間クリック詳細」） |
+| `features/map/MapView/MapPin.tsx` | 地図の地点の印1つ（条件の出発地・経由地・目的地と、ルート編集の始点・終点・経由地で同じ部品）: 置く・引いて動かす・押す・選んだ輪。どの印を出すかは`app/HomeMapPane.tsx`が並べて渡す（下記「地点の指定」） |
 | `features/route/PlaceSearch/usePlaceLookup.ts` | 住所・施設の名前を打つ欄の中身と引き方（打ちかけで間を置いて引く・変換中は引かない・Enter ですぐ引く・引いたときの地図の真ん中を添える）。地点を探す小窓（`PlaceSearch/PointSearch.tsx`）が使う（下記「住所・施設で探す」） |
 | `features/route/placeSearchApi.ts` | 地点の検索の口（`GET /api/place-search`）と置いた位置の辺りの口（`GET /api/place-area`）を叩く薄いラッパー（[地点の検索（backend）](../backend/place-search.md)） |
 | `lib/placeCandidate.ts` | 位置と名前だけで決まる地点（地図で置いた地点・地図の上の名前のある点・現在地）を、探して選んだ施設と同じ形の候補にする（`lib/placeCandidate.ts: pointCandidate`）。地図の側と条件の地点の一覧の両方が使う |
@@ -60,7 +60,7 @@
 - 辺りは、置いた位置から引く（市区町村から字・丁目まで。口は`GET /api/place-area`）。現在地を取れていない出発地は仮の位置なので
   引かない。引いている間・引けない・名前のある境界の外では辺りを出さない。
 
-- 地図のピンは3つとも同じ白い丸（地図はダークの表示でも明るいので、テーマによらない。`features/map/MapView/useMapMarkers.tsx: createPinElement`）で、
+- 地図のピンは3つとも同じ白い丸（地図はダークの表示でも明るいので、テーマによらない。`features/map/MapView/MapPin.tsx: MapPinMark`）で、
   役割は中の記号とその色で見分ける（出発地はスタートの旗・経由地は番号・目的地はゴールの旗。出発地の記号は「現在地に移動」の現在地の記号と
   分ける——走行モードでは本物の現在地の印も出るため）。ピンは役割の名前（「出発地」「経由地 1」「目的地」）を読み上げ名に持ち、
   **「ルート設定」を出している間（列や板を畳んでも）だけ出す**——ピンと走りたい所の帯は条件を置くためのもので、候補を見ている間と走行中に
@@ -80,7 +80,7 @@
   ドラッグしても動かせるが、それだけだと画面に手掛かりが無い）。「現在地に戻す」は現在地を取り直して出発地もそこへ置く
   （`hooks/useLocation.ts: useLocation`の`resetOriginToCurrent`。地図の「現在地に移動」は出発地を変えない）。
 - **経由地は生成が受け付ける数まで**（生成物`route-generate-config.json`の`max_waypoints`。backendの
-  `domain/route_request.py: MAX_WAYPOINTS`。達したかの判断は`usePointPlacement.ts: waypointsFull`）。達したら地図の小窓の「経由」を押せなくして
+  `domain/route.py: MAX_WAYPOINTS`。達したかの判断は`usePointPlacement.ts: waypointsFull`）。達したら地図の小窓の「経由」を押せなくして
   使い方の文で伝え、「経由地を追加」を上限まで置いてあるという文に替える（置いた経由地を選んで消すことはできる）。超える点を置かせると、生成を押して初めて断られる。
 
 ### 名前のある点から置く

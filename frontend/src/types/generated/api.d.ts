@@ -1371,15 +1371,6 @@ export interface components {
             /** Material Conditions */
             material_conditions: ("at" | "bearing_deg" | "speed_kmh")[];
         };
-        /** MarkedChange */
-        MarkedChange: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "draw" | "reverse";
-            band: components["schemas"]["RideBandMark"];
-        };
         /** MaterialCoverageCounted */
         MaterialCoverageCounted: {
             /**
@@ -1633,6 +1624,15 @@ export interface components {
             kind: "restore";
             /** Index */
             index: number;
+        };
+        /** ReverseChange */
+        ReverseChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reverse";
+            band: components["schemas"]["RideBandMark"];
         };
         /** RideBandMark */
         RideBandMark: {
@@ -2022,7 +2022,7 @@ export interface components {
             /** Base Edge Ids */
             base_edge_ids: string[];
             /** Change */
-            change: components["schemas"]["MarkedChange"] | components["schemas"]["RestoreChange"];
+            change: components["schemas"]["SectionChange"] | components["schemas"]["ReverseChange"] | components["schemas"]["RestoreChange"];
         };
         /** RouteEditResult */
         RouteEditResult: {
@@ -2216,6 +2216,22 @@ export interface components {
         RouteWarningTimeline: {
             /** Areas */
             areas: components["schemas"]["RouteAreaTimeline"][];
+        };
+        /** SectionChange */
+        SectionChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Start Km */
+            start_km: number;
+            /** Stop Km */
+            stop_km: number;
+            /** Waypoints */
+            waypoints: components["schemas"]["Coordinates"][];
+            /** Bands */
+            bands: components["schemas"]["RideBandMark"][];
         };
         /** SectionFacts */
         SectionFacts: {

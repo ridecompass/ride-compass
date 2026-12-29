@@ -18,9 +18,8 @@ export interface RouteEditLook {
     readonly path: readonly GeoJSON.Position[];
     readonly faded: boolean;
   }[];
-  /** 押して選べる候補の線。 */
+  /** 押せる線。候補が並ぶ間は候補の、ほかは今のルート。 */
   readonly options: readonly { readonly id: string; readonly path: readonly GeoJSON.Position[] }[];
-  readonly onOptionSelect: (id: string) => void;
   /** 選んだ区間の色で囲む区間。無ければnull。 */
   readonly ringed: readonly GeoJSON.Position[] | null;
   readonly tags: readonly RouteEditTag[];

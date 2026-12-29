@@ -4,14 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import type {
-  Coordinates,
-  LocationSource,
-  SpotPlacement,
-  SpotState,
-  RouteCandidate,
-  SelectedRouteSegment,
-} from "@/types/route";
+import type { Coordinates, SpotPlacement, SpotState, RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
 import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
@@ -25,7 +18,6 @@ import { type CameraRequest, fitPath, revealPath, revealPoint } from "@/features
 import { bindMapTaps } from "@/features/map/MapView/mapTaps";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
-import { useMapMarkers } from "@/features/map/MapView/useMapMarkers";
 import { useMapPopupMount } from "@/features/map/MapView/useMapPopupMount";
 import { useMapPopups, type OpenedPopup } from "@/features/map/MapView/useMapPopups";
 import { useMapScene } from "@/features/map/MapView/useMapScene";
@@ -38,6 +30,7 @@ import { useRoadInspection } from "@/features/map/MapView/RoadInspectorPopup";
 import { REGULATION_TAB, type PopupMapMark } from "@/components/MapPopup/MapPopupParts";
 import { regulationRows } from "@/lib/regulationRows";
 import { useRouteNameTag } from "@/features/map/MapView/useRouteNameTag";
+import { MapPinMark, type MapPin } from "@/features/map/MapView/MapPin";
 import { RouteEditTag } from "@/features/map/MapView/RouteEditTag";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { observeMapFrameTimes } from "@/lib/mapFrameLog";
@@ -54,9 +47,12 @@ interface MapViewProps {
   selectedRouteName: string | null;
   /** ルート編集の間に、選んでいるルートの線に替えて描くもの（編集していなければnull）。 */
   edit: RouteEditLook | null;
+  /** 地図に出す地点の印（条件の地点か、ルート編集で置いたもの）。 */
+  pins: readonly MapPin[];
+  /** ルート編集の間に、ルートの線を押したとき。 */
+  onEditRoutePress: (routeId: string, at: Coordinates) => void;
+  /** 地図を作るときの中心。 */
   location: Coordinates;
-  /** 出発地点の色。位置が取れず既定の地点（"default"）のときだけ灰色にする。 */
-  locationSource: LocationSource;
   /** 地図の見え方（`features/map/view/useMapView`）。状態そのものと地図からのイベントだけで、
    * 画面の設定のような共有の源泉から導けるものはここで読む。 */
   look: MapLook;
@@ -66,15 +62,11 @@ interface MapViewProps {
   onSegmentOutsideChange: (outside: boolean) => void;
   /** ルートの区間を押したとき・印を押して選択を外したとき・区間の小窓を閉じたか別の中身へ入れ替えたとき（null）。 */
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
-  /** 経由地（通る順）。 */
-  waypoints: Coordinates[];
   /** 走りたい所として描いた帯と、描く・直す操作。 */
   bandEditing: BandEditing;
-  /** 目的地（あれば片道のルート）。 */
-  destination: Coordinates | null;
   /** 地図を押したときの意味（効いているパネルが決める）。 */
   tapMode: MapTapMode;
-  /** 地点のピン（出発地・経由地・目的地）と走りたい所の帯を出すか。出さない間は、ピンと帯の押しも無い。 */
+  /** 条件の地点の印と走りたい所の帯を出すか。出さない間は、帯の押しも無い。 */
   routeMarksShown: boolean;
   /** 押して開いた小窓（呼ぶ側が持つ。区分を選び直すと閉じる）と、それを変える手続き。 */
   popup: OpenedPopup | null;
@@ -83,12 +75,6 @@ interface MapViewProps {
   onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
   /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
   spotState: (at: Coordinates) => SpotState;
-  /** 出発地のピンをつかんで動かしたとき。 */
-  onOriginMove: (coordinates: Coordinates) => void;
-  /** 経由地のピンをつかんで動かしたとき（該当indexの座標を差し替え）。 */
-  onWaypointMove: (index: number, coordinates: Coordinates) => void;
-  /** 目的地のピンをつかんで動かしたとき。 */
-  onDestinationMove: (coordinates: Coordinates) => void;
   /** 候補の線を押したとき（地図は動かさない）。 */
   onRouteSelect: (routeId: string) => void;
   /** 選んでいる区間の小窓の中身（ページが描く）。出さなければnull。地図で押しても、グラフで選んでも出す。 */
@@ -128,26 +114,22 @@ export default function MapView({
   selectedRouteId,
   selectedRouteName,
   edit,
+  pins,
+  onEditRoutePress,
   location,
-  locationSource,
   look,
   roadSection,
   spotArea,
   selectedRouteSegment,
   onSegmentOutsideChange,
   onRouteSegmentSelect,
-  waypoints,
   bandEditing,
-  destination,
   tapMode,
   routeMarksShown,
   popup: openedPopup,
   onPopupChange,
   onSpotPlace,
   spotState,
-  onOriginMove,
-  onWaypointMove,
-  onDestinationMove,
   onRouteSelect,
   segmentDetail,
   cameraRequest,
@@ -228,6 +210,7 @@ export default function MapView({
     routePath: side?.path ?? null,
     bands: bandsShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,
+    bandRefused: bandEditing.refused,
     regulationCited,
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
@@ -246,9 +229,9 @@ export default function MapView({
       onRouteSegmentSelect(selection);
     },
     sidePointAlong: (lngLat: readonly [number, number]) => side?.locate(lngLat, travelledKm) ?? null,
-    onEditOptionSelect: edit?.onOptionSelect,
+    onEditRoutePress,
     onRouteSelect,
-    onBandSelect: bandEditor.onBandSelect,
+    onBandPress: bandEditor.onPress,
     ride,
     selectedRoute,
     selectedSectionPath,
@@ -282,25 +265,14 @@ export default function MapView({
     },
   );
 
-  // 地図を作るeffectより後に呼ぶ（印のeffectは地図ができてから走る）。
   // デバッグモードの間は、地図の長いコマで時間を使った段をデバッグログへ出す（地図は上の`useMapLifecycle`が先に作る）。
   const debugEnabled = useDebugEnabled();
   useEffect(() => {
     const map = mapRef.current;
     return debugEnabled && map ? observeMapFrameTimes(map) : undefined;
   }, [debugEnabled]);
-  const markerContents = useMapMarkers(mapRef, {
-    location,
-    locationSource,
-    waypoints,
-    destination,
-    pointsShown: routeMarksShown,
-    pointsEditable: routeMarksShown && tapMode === "open" && !tapsLocked,
-    onOriginMove,
-    onWaypointMove,
-    onDestinationMove,
-    onPinPress: ({ latitude, longitude }) => popups.openSpot([longitude, latitude]),
-  });
+  // ルート編集の印は、ペンを入れている間は、上からも描けるよう地図へ通す。
+  const pinsMovable = edit !== null ? !bandEditor.pen : tapMode === "open" && !tapsLocked;
 
   const rideControls = useRideFollow(mapRef, ride, here);
   const turnMarkContent = useTurnMark(mapRef, turnPoint);
@@ -394,10 +366,29 @@ export default function MapView({
       />
       <MapLoadStatus loading={initialTilesLoading} failed={styleLoadFailed} />
       {popupContent}
-      {markerContents}
       {turnMarkContent}
       {popupMarkContents}
       {routeNameTag}
+      {!initialTilesLoading &&
+        pins.map((pin) => {
+          const { name, index, at } = pin;
+          const press =
+            edit === null
+              ? () => popups.openSpot([...at])
+              : bandEditing.drawing && index !== undefined
+                ? () => bandEditor.onWaypointPress(index)
+                : undefined;
+          return (
+            <MapPinMark
+              key={`${name}-${pinsMovable}`}
+              mapRef={mapRef}
+              pin={pin}
+              movable={pinsMovable}
+              selected={index === bandEditor.selectedWaypoint}
+              onPress={press}
+            />
+          );
+        })}
       {edit?.tags.map((tag) => (
         <RouteEditTag key={tag.key} mapRef={mapRef} tag={tag} />
       ))}

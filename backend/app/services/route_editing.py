@@ -1,27 +1,27 @@
 """ルート編集の道の選び直し: 今のルートの一部か全体の道を、生成と同じ道の選び（`RoadGraphEngine.trace_fixed_points`・`select_routes`）で
-選び直し、評価して返す。ここが決めるのは、選び直す範囲・通らせる点・選ばれた道のうちどれを候補にするかだけ。"""
+選び直し、評価して返す。ここが決めるのは、選び直す範囲・避けさせる今の道・選ばれた道のうちどれを候補にするかだけ。"""
 
+import heapq
 import logging
+from dataclasses import replace
 from datetime import datetime
+from itertools import groupby
+from operator import itemgetter
 
 import numpy as np
 
 from app.domain.errors import RoutingError
-from app.domain.geo import haversine_distance_km_array, haversine_distance_km_pairs
+from app.domain.geo import haversine_distance_km_array
 from app.domain.loop_routing import TracedLoop
-from app.domain.map_marks import RideBandMark
-from app.domain.no_route_reasons import DRAWN_ACROSS_ORIGIN_REASON, NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
+from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteEditResult, SectionFigures
-from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, figures_between, match_roads, place_drawn
+from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, SectionChange, figures_between, match_roads
 from app.domain.route_rules import RouteRules
 from app.domain.route_search import LengthBand
-from app.services.road_graph_context import ResolvedEnd, RoadGraphContext, node_coordinates
+from app.services.road_graph_context import ResolvedEnd, RoadGraphContext, node_coordinates, snap_point
 from app.services.road_graph_engine import RoadGraphEngine
 
 logger = logging.getLogger("ridecompass.generate")
-
-#: 描いた所の前と後ろに足して選び直す長さ（描いた線の長さに対する割合）。替わり始める所を、道の選びが決められるようにする。
-_MARGIN_RATIO = 0.5
 
 
 class _Editor:
@@ -53,56 +53,42 @@ class _Editor:
                 return UNEDITABLE_REASON
             (a, b), (c, d) = changed[change.index].before, changed[change.index].after
             return [self.now[:c] + self.base[a:b] + self.now[d:]]
-        if change.kind == "draw":
-            return await self._drawn(change.band, waypoint_places)
-        return await self._through([], self.waypoints, self.end, float(self.now_m[-1]), 1)
+        if isinstance(change, SectionChange):
+            return await self._section(change, waypoint_places)
+        return await self._through(self.context, [], self.waypoints, self.end, LengthBand.around(float(self.now_m[-1]) / 1000, self.context.tuning), 1)
 
-    async def _through(self, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None, length_m: float, count: int) -> list[list[int]]:
-        """`ridden`の先から`points`を順に通って`end`へ着く、全長が`length_m`前後の道を選んだ、出発地からの区間の列。"""
+    async def _through(self, context: RoadGraphContext, ridden: list[int], points: list[Coordinates], end: ResolvedEnd | None,
+                       band: LengthBand | None, count: int) -> list[list[int]]:
+        """`ridden`の先から`points`を順に通って`end`へ着く道を、生成と同じ道の選びで選んだ、出発地からの区間の列。"""
         try:
-            fixed = await self.engine.trace_fixed_points(self.context, points, end, ridden=ridden)
+            fixed = await self.engine.trace_fixed_points(context, points, end, ridden=ridden)
         except RoutingError as exc:
             logger.info("edit points could not be connected: %s", exc)
             return []
-        selected = await self.engine.select_routes(self.context, fixed, LengthBand.around(length_m / 1000, self.context.tuning), count)
-        return [route.data for route in selected.traced]
+        return [route.data for route in (await self.engine.select_routes(context, fixed, band, count)).traced]
 
-    async def _drawn(self, band: RideBandMark, waypoint_places: list[int]) -> list[list[int]] | str:
-        """描いた線の所を通る、今と違う道に替えたルート。"""
-        context, now, at_m = self.context, self.now, self.now_m
-        nodes = [context.origin_node, *context.lazy_graph.edge_to[now].tolist()]
-        line = np.array([[point.latitude for point in band.path], [point.longitude for point in band.path]])
-        drawn_m = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(*line[:, 1:], *line[:, :-1]) * 1000)])
-        length_m = float(drawn_m[-1])
-        ends_m = [haversine_distance_km_array(context.node_lat[nodes], context.node_lon[nodes], point) * 1000
-                  for point in (band.path[0], band.path[-1])]
-        rules = RouteRules.of(length_m, context.tuning)
-        place = place_drawn(ends_m, length_m, at_m, nodes[0] == nodes[-1], rules.same_place_m)
-        if place is None:
-            return DRAWN_ACROSS_ORIGIN_REASON
-        self._widen(*place, length_m * _MARGIN_RATIO, waypoint_places)
-        node = nodes[self.stop]
-        margins_m = float(at_m[self.stop] - at_m[self.start] - at_m[place[1]] + at_m[place[0]])
-        # 描いた線の端と、今のルートの間をつなぐ分。
-        reach_m = sum(float(gap.min()) for gap in ends_m)
-        # 帯は目安で、今の道の方が軽ければ通らないので、描いた線の真ん中を通らせる。
-        latitude, longitude = (float(np.interp(length_m / 2, drawn_m, values)) for values in line)
-        found = await self._through(
-            now[:self.start], [Coordinates(latitude=latitude, longitude=longitude)],
-            ResolvedEnd(node, node_coordinates(context, node)),
-            float(at_m[self.start]) + margins_m + length_m + reach_m, self.max_routes + 1)
-        roads = [road + now[self.stop:] for road in found]
-        return [road for road in roads if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
-
-    def _widen(self, start: int, stop: int, margin_m: float, waypoint_places: list[int]) -> None:
-        """描いた所の前後へ範囲を広げる。描いた所の外にある、もう変えた所と置いた経由地には踏み込まない（そこまで選び直してしまう）。"""
-        at_m = self.now_m
-        kept = [span.after for span in self.changes if not span.same] + [(at, at) for at in waypoint_places]
-        middle = {(a, b): (at_m[a] + at_m[b]) / 2 for a, b in kept}
-        self.start = max([0, int(np.searchsorted(at_m, at_m[start] - margin_m, side="right")) - 1,
-                          *(b for (a, b), at in middle.items() if at <= at_m[start])])
-        self.stop = min([len(at_m) - 1, int(np.searchsorted(at_m, at_m[stop] + margin_m)),
-                         *(a for (a, b), at in middle.items() if at >= at_m[stop])])
+    async def _section(self, change: SectionChange, waypoint_places: list[int]) -> list[list[int]] | str:
+        """始点から終点までを、間の経由地と変更の経由地を通る、今と違う道に替えたルート。"""
+        context, now = self.context, self.now
+        self.start, self.stop = (int(np.abs(self.now_m - km * 1000).argmin()) for km in (change.start_km, change.stop_km))
+        if self.start >= self.stop:
+            return NO_OTHER_ROAD_REASON
+        # 今の道は、生成が一番軽いとして選んだ道なので、避けさせないとまた同じ道になる。
+        roads = np.array(now[self.start:self.stop])
+        back = context.statics.reverse_edge[roads]
+        search = replace(context, composer=context.composer.avoiding(np.concatenate([roads, back[back >= 0]])))
+        nodes = context.lazy_graph.edge_to[roads]
+        # 変更の経由地は並びの順を変えずに、今の道で一番近い所の順で、範囲の中の経由地の間へ入れる。
+        kept = [(place, point) for place, point in zip(waypoint_places, self.waypoints, strict=True) if self.start < place < self.stop]
+        added = [(self.start + int(haversine_distance_km_array(context.node_lat[nodes], context.node_lon[nodes], point).argmin()), point)
+                 for point in change.waypoints]
+        first, end = (ResolvedEnd(node, node_coordinates(context, node)) for node in (int(context.lazy_graph.edge_from[roads[0]]), int(nodes[-1])))
+        stops = [((snap_point(context, point) or (None,))[0], point) for _, point in heapq.merge(kept, added, key=itemgetter(0))]
+        # 同じ交差点どうしを結ぶと、出て戻る道になる。続けて同じ交差点へ寄る点は1つにし、範囲の両端と同じ点は外す。
+        apart = groupby([(first.node, first.point), *stops, (end.node, end.point)], key=itemgetter(0))
+        points = [next(same)[1] for _, same in apart][1:-1]
+        found = await self._through(search, now[:self.start], points, end, None, self.max_routes + 1)
+        return [road for road in (road + now[self.stop:] for road in found) if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
 
     def result(self, before: EvaluatedRoute, after: EvaluatedRoute, path: list[int]) -> RouteEditResult:
         """変えたルートの、元のルート・今のルートとの対応と、見比べる範囲の値。"""

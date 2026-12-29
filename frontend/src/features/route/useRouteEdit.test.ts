@@ -83,7 +83,7 @@ const INSIDE_SPOT = { ...SPOT, start_km: 3, end_km: 4 };
 beforeEach(() => {
   const hard_spots = [OUTSIDE_SPOT, INSIDE_SPOT];
   answers = {
-    draw: [edited("ABCPQDEFGA", NORTH, { hard_spots }), edited("ABCRSDEFGA", NORTH)],
+    section: [edited("ABCPQDEFGA", NORTH, { hard_spots }), edited("ABCRSDEFGA", NORTH)],
     reverse: [edited("AGFEDCBA", [{ before: [7, 0], after: [0, 7] }])],
     restore: [edited("ABCDEFGA", [])],
   };
@@ -123,6 +123,16 @@ function startEdit(props: Partial<Props> = {}) {
   act(() => rendered.result.current.start("loop"));
   const view = () => rendered.result.current;
   const panel = () => view().panel!;
+  const place = (role: "origin" | "destination", name: string) => {
+    act(() => panel().onStep(role));
+    act(() => view().onRoutePress("loop", at(name)));
+  };
+  /** C から D までの間に、線を1本描く。 */
+  const mark = () => {
+    place("origin", "C");
+    place("destination", "D");
+    act(() => view().draw.onDrawn(BAND));
+  };
   const settled = () => waitFor(() => expect(panel().busy).toBeNull());
   return {
     ...rendered,
@@ -131,11 +141,12 @@ function startEdit(props: Partial<Props> = {}) {
     view,
     panel,
     settled,
-    /** 線を描いて、候補が並ぶか、無いと分かるまで待つ。待つ間に続けて描けると、頼んでいない線が残る。 */
+    place,
+    mark,
+    /** 範囲を置き、線を描いて、候補が並ぶか、無いと分かるまで待つ。 */
     async draw() {
-      act(() => panel().onDraw());
-      act(() => view().draw.onDrawn(BAND));
-      expect(view().draw.drawing).toBe(false);
+      mark();
+      act(() => view().draw.onFinish());
       await settled();
     },
     async reverse() {
@@ -155,20 +166,26 @@ function startEdit(props: Partial<Props> = {}) {
 }
 
 describe("道指定", () => {
-  it("描いた線と今のルートを1回だけ頼み、今の道と返った候補を並べる。どの候補も比べる範囲の外は今の道と同じで、範囲の値の差はルート全体の差と同じ", async () => {
+  it("範囲と描いた線と今のルートを1回だけ頼み、今の道と返った候補を並べる。どの候補も比べる範囲の外は今の道と同じで、範囲の値の差はルート全体の差と同じ", async () => {
     const edit = startEdit();
     await edit.draw();
     expect(requests().map((request) => request.edit)).toEqual([
       {
         edge_ids: LOOP.edge_ids,
         base_edge_ids: LOOP.edge_ids,
-        change: { kind: "draw", band: { kind: "ride_band", path: BAND.path, width_m: BAND.widthM } },
+        change: {
+          kind: "section",
+          start_km: 2,
+          stop_km: 3,
+          waypoints: [],
+          bands: [{ kind: "ride_band", path: BAND.path, width_m: BAND.widthM }],
+        },
       },
     ]);
     const options = edit.panel().options!;
     const [now, ...found] = options;
     expect(options.map(({ shape }) => shape.current.edge_ids)).toEqual(
-      [LOOP, ...answers.draw].map(({ edge_ids }) => edge_ids),
+      [LOOP, ...answers.section].map(({ edge_ids }) => edge_ids),
     );
     const outside = ({ range: { route, loKm, hiKm } }: typeof now) => [
       route.node_ids.slice(0, loKm + 1),
@@ -182,17 +199,104 @@ describe("道指定", () => {
     expect(edit.panel().spots).toEqual([INSIDE_SPOT]);
   });
 
-  it("候補が無ければ、並べずに理由を出し、描き直せる", async () => {
-    answers.draw = [];
+  it("始点・終点・描くの順に、置くと次の操作へ進む。置いた順によらず走る順になり、引いて動かしても選んでいる操作は変わらない", () => {
+    const edit = startEdit();
+    const press = (name: string) => act(() => edit.view().onRoutePress("loop", at(name)));
+    const pins = () => edit.view().pins.map(({ role, at }) => [role, at]);
+    expect(edit.panel()).toMatchObject({
+      step: "origin",
+      steps: [{ disabled: false }, { disabled: true }, { disabled: true }],
+    });
+    press("D");
+    expect(edit.panel()).toMatchObject({
+      step: "destination",
+      steps: [{ disabled: false }, { disabled: false }, { disabled: true }],
+    });
+    press("B");
+    expect(edit.panel()).toMatchObject({ step: "draw", range: { loKm: 1, hiKm: 3 } });
+    expect(pins()).toEqual([
+      ["origin", PLACES.B],
+      ["destination", PLACES.D],
+    ]);
+    // 描く間にルートを押しても、旗は動かない。
+    press("C");
+    expect(edit.panel().range).toMatchObject({ loKm: 1, hiKm: 3 });
+    act(() => edit.panel().onStep("origin"));
+    act(() => edit.view().pins[1].onMove(at("C")));
+    expect(edit.panel()).toMatchObject({ step: "origin", range: { loKm: 1, hiKm: 2 } });
+  });
+
+  it.each([
+    { origin: "B", destination: "C", range: { loKm: 1, hiKm: 2 } },
+    { origin: "C", destination: "B", range: { loKm: 4, hiKm: 5 } },
+    { origin: "D", destination: "A", range: { loKm: 3, hiKm: 6 } },
+  ])(
+    "同じ道を行きと帰りに通るとき、$origin から $destination へ走る側が範囲になる",
+    ({ origin, destination, range }) => {
+      const edit = startEdit({ routes: [route("ABCDCBA", { id: "loop" })] });
+      edit.place("origin", origin);
+      edit.place("destination", destination);
+      expect(edit.panel().range).toMatchObject(range);
+    },
+  );
+
+  it("候補が無ければ、理由と置いた範囲と線を残し、置いたものを直すと理由が消えて探し直せる。「1つ戻す」は、線・経由地・始点・終点のどれを直したあとも、直前の1つだけを戻す", async () => {
+    answers.section = [];
     const edit = startEdit();
     await edit.draw();
-    expect(edit.panel()).toMatchObject({ options: null, error: "別の道がありません" });
-    act(() => edit.panel().onDraw());
-    expect(edit.panel().error).toBeNull();
+    expect(edit.panel()).toMatchObject({ options: null, error: "別の道がありません", step: null });
+    expect(edit.view().draw).toMatchObject({ drawing: false, bands: [BAND], refused: true });
+
+    act(() => edit.view().draw.onReverse(0));
+    expect(edit.view().draw.refused).toBe(false);
+    act(() => edit.view().draw.onDrawn(BAND));
+    act(() => edit.view().draw.onFinish());
+    await edit.settled();
+    const { bands } = requests().at(-1)!.edit!.change as { bands: { path: unknown[] }[] };
+    expect(bands.map(({ path }) => path)).toEqual([[...BAND.path].reverse(), BAND.path]);
+
+    const { onAdd, onMove, onRemove } = edit.view().draw.waypoints;
+    const changes = [
+      () => onAdd(at("P")),
+      () => onAdd(at("S")),
+      () => onMove(0, at("Q")),
+      () => onRemove(1),
+      () => edit.view().draw.onRemove(0),
+      () => edit.view().pins[1].onMove(at("E")),
+    ];
+    const placed = () => {
+      const { draw, pins } = edit.view();
+      return { bands: draw.bands, waypoints: draw.waypoints.places, ends: pins.map(({ at }) => at) };
+    };
+    const history = changes.map((change) => {
+      const before = placed();
+      act(change);
+      expect(placed()).not.toEqual(before);
+      return before;
+    });
+    expect(edit.view().draw.waypoints.places).toEqual([at("Q")]);
+    for (const before of history.reverse()) {
+      edit.undo();
+      expect(placed()).toEqual(before);
+    }
+    while (edit.panel().canUndo) edit.undo();
+    expect(placed()).toEqual({ bands: [], waypoints: [], ends: [] });
+  });
+
+  it("線が無くても、経由地を置けば置いた順に頼む。どちらも無ければ頼まない", async () => {
+    const edit = startEdit();
+    edit.place("origin", "C");
+    edit.place("destination", "D");
+    act(() => edit.view().draw.onFinish());
+    expect(submitted).toEqual([]);
+    for (const name of ["Q", "P"]) act(() => edit.view().draw.waypoints.onAdd(at(name)));
+    act(() => edit.view().draw.onFinish());
+    await edit.settled();
+    expect(requests()[0].edit!.change).toMatchObject({ waypoints: [at("Q"), at("P")], bands: [] });
   });
 
   it("変えた所に長さが無くても、そこに札を置いて囲める", async () => {
-    answers.draw = [edited("ABCDEFGA", [{ before: [1, 3], after: [1, 1] }])];
+    answers.section = [edited("ABCDEFGA", [{ before: [1, 3], after: [1, 1] }])];
     const edit = startEdit();
     await edit.draw();
     edit.take();
@@ -254,6 +358,7 @@ describe("戻す", () => {
       expect(edit.view().look!.tags).toHaveLength((options![0].whole ? 0 : options!.length) + spots.length);
       edit.undo();
       expect(edit.panel().options).toBeNull();
+      expect(edit.view().draw.bands).toHaveLength(change === "draw" ? 1 : 0);
       expect(edit.shape()).toEqual(before);
 
       await edit[change]();
@@ -285,18 +390,24 @@ describe("戻す", () => {
   });
 });
 
-it("待つ間に編集をやめて始め直しても、前に頼んだ結果を当てない", async () => {
+it("待つ間に、戻す・線を直す・編集を始め直すと、頼みを取り消して結果を当てない", async () => {
   const held = heldReplies(() => Response.json({ status: "failed", error: "テストが終わった" }));
-  onBackend("GET", "/api/routes/generate/:id", held.reply);
+  onBackend("GET", "/api/routes/generate/:id", () => held.reply());
   const cancelled = onBackend("DELETE", "/api/routes/generate/:id", () => new Response(null, { status: 204 }));
   const edit = startEdit();
-  act(() => edit.panel().onReverse());
-  expect(edit.panel().busy).not.toBeNull();
-  await waitFor(() => expect(submitted).toHaveLength(1));
-  act(() => edit.panel().onCancel());
-  act(() => edit.view().start("loop"));
-  await waitFor(() => expect(cancelled).toHaveLength(1));
-  expect(edit.panel()).toMatchObject({ busy: null, options: null, error: null });
+  const restart = () => {
+    edit.panel().onCancel();
+    edit.view().start("loop");
+  };
+  const stops = [() => edit.panel().onUndo(), () => edit.view().draw.onReverse(0), restart];
+  for (const [i, stop] of stops.entries()) {
+    edit.mark();
+    act(() => edit.view().draw.onFinish());
+    await waitFor(() => expect(submitted).toHaveLength(i + 1));
+    act(stop);
+    await waitFor(() => expect(cancelled).toHaveLength(i + 1));
+    expect(edit.panel()).toMatchObject({ busy: null, options: null, error: null });
+  }
 });
 
 it("候補を作り直すと、編集が終わる", () => {

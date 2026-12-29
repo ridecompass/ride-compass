@@ -18,20 +18,20 @@ import { useStoredState } from "@/hooks/useStoredState";
  * ペンの太さの段（`key`は辞書の`map.band.widthLevel`の鍵、`px`は画面の太さ）。細は指でなぞる太さで、川の上をなぞって両岸の道まで
  * 入れたいときは太くする。
  */
-const PEN_WIDTHS = [
+export const PEN_WIDTHS = [
   { key: "thin", px: 22 },
   { key: "middle", px: 44 },
   { key: "thick", px: 66 },
 ] as const;
-export type PenWidth = (typeof PEN_WIDTHS)[number];
+type PenWidth = (typeof PEN_WIDTHS)[number];
 const PEN_WIDTH_STORAGE_KEY = "ridecompass:ride-band-pen-width";
 
-/** 選んでいるペンの太さの段（端末に覚える）と、次の段へ回す操作。保存値が段の外なら細にする。 */
-export function usePenWidth(): { width: PenWidth; next: () => void } {
+/** 選んでいるペンの太さの段（端末に覚える）と、段（`key`）を選ぶ操作。保存値が段の外なら細にする。 */
+export function usePenWidth(): { width: PenWidth; choose: (key: string) => void } {
   const t = useTranslations("map.band");
   const [stored, setStored] = useStoredState(PEN_WIDTH_STORAGE_KEY, t("widthStored"), 0);
   const level = Number.isInteger(stored) && stored >= 0 && stored < PEN_WIDTHS.length ? stored : 0;
-  return { width: PEN_WIDTHS[level], next: () => setStored((level + 1) % PEN_WIDTHS.length) };
+  return { width: PEN_WIDTHS[level], choose: (key) => setStored(PEN_WIDTHS.findIndex((width) => width.key === key)) };
 }
 
 /** 描いた太さを、描いた倍率で地面の m に直し、backend が受ける幅の間に収める。 */

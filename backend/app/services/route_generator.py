@@ -28,7 +28,7 @@ from app.domain.no_route_reasons import (
     no_route_of_length_reason,
     UNEDITABLE_REASON,
 )
-from app.domain.route_editing import RouteEdit, edited_bands
+from app.domain.route_editing import RouteEdit, edited_bands, edited_points
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.tuning import Tuning
 from app.domain.route_search import LengthBand, candidate_order, keep_routes_with_baseline, quickest_route
@@ -293,7 +293,7 @@ class RouteGenerator:
         started = start_timer()
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
         context = await self._prepare(
-            origin, [*points.placed, *(point for band in edited_bands(edit) for point in band.path)], 0.0, start_time,
+            origin, [*points.placed, *edited_points(edit)], 0.0, start_time,
             covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
         if isinstance(context, str):
             return _Generated([], no_candidates_reason=context)

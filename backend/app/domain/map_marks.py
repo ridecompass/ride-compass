@@ -7,11 +7,11 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
 import shapely
-from pydantic import Field, field_validator
+from pydantic import BeforeValidator, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.domain.geo import plane_m
@@ -51,9 +51,14 @@ class RideBandMark(StrictModel):
         return value
 
 
-def check_map_mark_count(count: int) -> None:
-    if count > MAX_MAP_MARKS:
+def _check_map_mark_count(value: object) -> object:
+    if isinstance(value, list) and len(value) > MAX_MAP_MARKS:
         raise PydanticCustomError("route_request", f"地図に描けるのは{MAX_MAP_MARKS}本までです。")
+    return value
+
+
+#: 要求が運ぶ印の並び。本数の上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
+MapMarks = Annotated[list[RideBandMark], Field(max_length=MAX_MAP_MARKS), BeforeValidator(_check_map_mark_count)]
 
 
 def ride_band_cost_multiplier(tuning: Tuning) -> float:

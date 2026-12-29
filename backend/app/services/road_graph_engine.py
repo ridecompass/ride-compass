@@ -389,6 +389,7 @@ class RoadGraphEngine:
         logger.info("trace_fixed_points legs=%d wall_ms=%d", len(segments), elapsed_ms(trace_started))
         return FixedLegs(
             segments=segments, nodes=node_sequence, length_m=cumulative_m, end_node=end_node, end_point=end_point,
+            ridden=bool(ridden),
         )
 
     async def select_routes(

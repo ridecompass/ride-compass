@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Callable, Iterable, Literal, Mapping, Protocol, Sequence
 
 import numpy as np
-from pydantic import ConfigDict, WithJsonSchema, computed_field
+from pydantic import BeforeValidator, ConfigDict, Field, WithJsonSchema, computed_field
+from pydantic_core import PydanticCustomError
 
 from app.domain.attributes import ElevationAttribute
 from app.domain.lens_total import lens_values_with_total, round_lens_values
@@ -48,6 +49,20 @@ LineStringGeometry = Annotated[
 class Coordinates(StrictModel):
     latitude: Latitude
     longitude: Longitude
+
+
+# 経由地の数の上限。経由地ごとにレグの探索が1本増える。
+MAX_WAYPOINTS = 8
+
+
+def _check_waypoint_count(value: object) -> object:
+    if isinstance(value, list) and len(value) > MAX_WAYPOINTS:
+        raise PydanticCustomError("route_request", f"経由地は{MAX_WAYPOINTS}地点までです。")
+    return value
+
+
+#: 要求が運ぶ経由地（通る順）。数の上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
+Waypoints = Annotated[list[Coordinates], Field(max_length=MAX_WAYPOINTS), BeforeValidator(_check_waypoint_count)]
 
 
 class RoadClassStretch(StrictModel):
