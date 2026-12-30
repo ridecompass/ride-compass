@@ -247,6 +247,11 @@ def active_between(slot: RegulationSlot, start: datetime, end: datetime) -> bool
     if slot.time_invariant:
         return True
     start, end = as_jst(start), as_jst(end)
+    return any(window_start <= end and start < window_end for window_start, window_end in _active_windows(slot, start, end))
+
+
+def _active_windows(slot: RegulationSlot, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+    """組が効く時間のうち、`start`〜`end`に掛かりうるもの。"""
     # 前の日に始まって日をまたぐ時間も見る。
     first, last = start.date() - timedelta(days=1), end.date()
     windows = _windows((slot.hours_from, slot.hours_to), slot.days, (slot.period_from, slot.period_to), first, last)
@@ -255,7 +260,7 @@ def active_between(slot: RegulationSlot, start: datetime, end: datetime) -> bool
                                            (slot.except_period_from, slot.except_period_to), first, last):
             windows = [piece for left, right in windows
                        for piece in ((left, min(right, cut_start)), (max(left, cut_end), right)) if piece[0] < piece[1]]
-    return any(window_start <= end and start < window_end for window_start, window_end in windows)
+    return windows
 
 
 def change_minutes(slots: Sequence[RegulationSlot]) -> list[int]:
@@ -276,6 +281,32 @@ def _judge_slots(slot_values: np.ndarray, judge: Callable[[RegulationSlot], bool
 def active_slots(slot_values: np.ndarray, start: datetime, end: datetime) -> np.ndarray:
     """組の行ごとに、`start`〜`end`のどこかで効くか。"""
     return _judge_slots(slot_values, lambda slot: active_between(slot, start, end))
+
+
+def active_slots_during(slot_values: np.ndarray, start: datetime, begin_hours: np.ndarray, end_hours: np.ndarray, *, throughout: bool) -> np.ndarray:
+    """組の行ごとに、`start`から`begin_hours`〜`end_hours`時間後（行ごと。両端を含む）の、どこかで（`throughout`なら、その間ずっと）効くか。"""
+    values = np.asarray(slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
+    active = np.zeros(len(values), dtype=bool)
+    if not len(values):
+        return active
+    unique, inverse = np.unique(values, axis=0, return_inverse=True)
+    by_slot = np.split(np.argsort(inverse.reshape(-1), kind="stable"), np.cumsum(np.bincount(inverse.reshape(-1)))[:-1])
+    for row, picked in zip(unique, by_slot, strict=True):
+        slot = RegulationSlot.from_values(row)
+        if slot.time_invariant:
+            active[picked] = True
+            continue
+        begins, ends = begin_hours[picked], end_hours[picked]
+        for opens, closes in active_hours(slot, start, float(begins.min()), float(ends.max())):
+            active[picked] |= (opens <= begins) & (ends < closes) if throughout else (opens <= ends) & (begins < closes)
+    return active
+
+
+def active_hours(slot: RegulationSlot, start: datetime, begin: float, end: float) -> list[tuple[float, float]]:
+    """組が効く時間のうち、`start`から`begin`〜`end`時間後に掛かりうるものの、始まりと終わり（`start`からの時間）。"""
+    start = as_jst(start)
+    return [((opens - start).total_seconds() / 3600, (closes - start).total_seconds() / 3600)
+            for opens, closes in _active_windows(slot, start + timedelta(hours=begin), start + timedelta(hours=end))]
 
 
 def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
@@ -306,11 +337,15 @@ def regulation_codes(
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
     owner, hits = range_members(first, count)
     regulation = np.asarray(edge_regulations, dtype=np.int64)[hits]
-    kind_of_hit = np.asarray(regulation_kind, dtype=np.int64)[regulation]
+    return codes_of_hits(len(rows), owner, np.asarray(regulation_kind, dtype=np.int64)[regulation], regulation_active[regulation])
+
+
+def codes_of_hits(row_count: int, owner: np.ndarray, kind_of_hit: np.ndarray, hit_active: np.ndarray) -> dict[RegulationKind, np.ndarray]:
+    """規制の当たりごとの、当たった区間`owner`・種類・効いているかから、区間ごとの規制の種類の材料の番号（`REGULATION_VOCABS`）。"""
     codes = {}
     for kind in EDGE_REGULATION_KINDS:
         of_kind = kind_of_hit == REGULATION_KINDS.index(kind)
-        row_active = np.zeros(len(rows), dtype=bool)
-        np.logical_or.at(row_active, owner[of_kind], regulation_active[regulation[of_kind]])
+        row_active = np.zeros(row_count, dtype=bool)
+        np.logical_or.at(row_active, owner[of_kind], hit_active[of_kind])
         codes[kind] = np.where(row_active, REGULATION_VOCABS[kind].index(BICYCLE_PROHIBITED), 0).astype(np.int16)
     return codes

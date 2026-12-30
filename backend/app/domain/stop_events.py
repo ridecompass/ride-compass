@@ -17,7 +17,7 @@ EventGroup = Literal["stop", "turn"]
 #: 停止要因の名前（数える種別のキー）。
 StopCountKind = Literal["signal", "crossing", "stop", "level_crossing", "barrier"]
 #: 曲がる所の、待ちの表の升でない出来事の名前。
-TurnEventName = Literal["slow_left", "slow_right", "uturn", "dismount"]
+TurnEventName = Literal["slow_left", "slow_right", "dismount"]
 #: 待ちの表の升の出来事の名前。`wait_event_name`だけが作る。
 WaitEventName = NewType("WaitEventName", str)
 EventName = StopCountKind | TurnEventName | WaitEventName
@@ -106,10 +106,6 @@ def _wait_kind(passage: Passage) -> StopEventKind:
 STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
     StopEventKind("turn", "slow_left", "左折の減速", True, _SLOWING),
     StopEventKind("turn", "slow_right", "右折の減速", True, _SLOWING),
-    StopEventKind(
-        "turn", "uturn", "Uターン", False,
-        "折り返し1回の罰。実際に失う時間ではなく、行き止まりのほかで選ばせないための大きな値なので、予想の所要時間には入れず、"
-        "探索の費用（所要時間だけで選ぶ経路の重みも）にだけ足す。"),
     *(_wait_kind(passage) for passage in WAIT_PASSAGES),
     StopEventKind(
         "turn", "dismount", "押し歩きの降り乗り", False,

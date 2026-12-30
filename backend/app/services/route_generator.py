@@ -1,22 +1,24 @@
 """ルート候補の生成の段取り。
 
-探索して候補を作る生成は、どれも同じ段を通る: 探索の土台を作る → 前段（出発地から置いた点を置いた順に、区間ごとの一番軽い道でつなぐ）→
-その先の道を選ぶ（`services/route_selection.py`）→ 評価して区間から候補単位へ集約する → 並べてラベルを付ける。
+探索して候補を作る生成は、どれも同じ段を通る: 探索の土台を作る → 順に通る交差点を決める → 道を選ぶ（`services/route_selection.py`）→
+評価して区間から候補単位へ集約する → ラベルを付ける。
 
-周回か目的地ルートか（種類・名前・最速の基準線）は、目的地の有無ではなく、前段が決めた終点が出発地のNodeか
-（`road_graph_context.py: FixedLegs.closes`）で分ける——目的地を出発地に置いた要求は、目的地を置かない周回と同じに扱う。
+周回か目的地ルートか（種類・名前）は、目的地の有無ではなく、終点が出発地のNodeか
+（`road_graph_context.py: PlacedStops.closes`）で分ける——目的地を出発地に置いた要求は、目的地を置かない周回と同じに扱う。
 
 候補の形は費用（所要時間に代償の秒を足したもの、`domain/ledger_costs.py`）で決まる。探索・経路計算・評価値の取得は`RoadGraphEngine`へ委譲する。
 """
 
 import logging
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
+from app.services.road_graph_context import PlacedStops, RoadGraphContext, node_coordinates, require_reach
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
-from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
+from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchAreaTooSmallError, SearchMemoryBusyError
 from app.domain.geo import haversine_distance_km
 from app.domain.loop_routing import TracedLoop
 from app.domain.no_route_reasons import (
@@ -30,17 +32,17 @@ from app.domain.no_route_reasons import (
 )
 from app.domain.route_editing import RouteEdit, edited_bands, edited_points
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
-from app.domain.tuning import Tuning
-from app.domain.route_search import LengthBand, candidate_order, keep_routes_with_baseline, quickest_route
+from app.domain.route_rules import RouteRules, reach_beyond
+from app.domain.route_search import order_of_length, order_of_total, quickest_route
 
 if TYPE_CHECKING:
-    from app.services.road_graph_context import FixedLegs, RoadGraphContext
     from app.services.road_graph_engine import RoadGraphEngine
 from app.services.route_editing import edited_routes
 from app.domain.route import (
     DESTINATION_ROUTE_NAME,
     EDITED_ROUTE_NAME,
     WAYPOINT_LOOP_NAME,
+    CandidateOrder,
     Coordinates,
     EvaluatedRoute,
     RouteCandidate,
@@ -50,25 +52,27 @@ from app.domain.route import (
 logger = logging.getLogger("ridecompass.generate")
 
 
-def _label(drafts: list[EvaluatedRoute], kind: RouteKind, *, per_km: bool, name: str | None = None) -> list[RouteCandidate]:
-    """並べ終えた経路へ応答のid・種類・名前・最速の印・並べた値（`per_km`は1kmあたりで並べたか）を付けて候補にする。候補を返す経路は
-    すべて最後にここを通る。
+#: 候補の印の欄。
+_MARKS = ("is_lightest", "is_closest", "is_fastest", "is_least_burden", "is_shortest")
+
+
+def _label(
+    drafts: list[EvaluatedRoute], orders: list[CandidateOrder], marks: Sequence[Collection[str]], kind: RouteKind, name: str | None = None,
+) -> list[RouteCandidate]:
+    """並べ終えた経路へ応答のid・種類・名前・印・並べた値を付けて候補にする。候補を返す経路はすべて最後にここを通る。
 
     idは種類と並びの位置から作り、応答の中で一意になる。`name`を渡さなければエンジンが方位から付けた名前のまま。
-    最速の印は、どの形でも返す候補のうち見積もりの所要時間がいちばん短い1本に付く（`domain/route_search.py: quickest_route`）
-    ——印と、画面の時間の列の基準がいつも同じ1本になる。
     """
-    fastest = quickest_route(drafts)
     return [
         RouteCandidate(**{
             **dict(draft),
             "id": f"{kind}-{rank:02d}",
             "kind": kind,
-            "is_fastest": draft is fastest,
-            "order": candidate_order(draft, per_km=per_km),
+            **{mark: mark in given for mark in _MARKS},
+            "order": order,
             **({"direction_label": name} if name is not None else {}),
         })
-        for rank, draft in enumerate(drafts)
+        for rank, (draft, order, given) in enumerate(zip(drafts, orders, marks, strict=True))
     ]
 
 
@@ -83,15 +87,27 @@ class _Selection:
 
     # 選んだ経路。空なら候補0件で、`no_candidates_reason`が利用者へ見せる理由を持つ。
     traced: list[TracedLoop]
-    # 評価・集約した候補（`traced`と同じ件数・同じ順）を、応答の並びとラベルへ整える。
+    # 評価・集約した候補（`traced`と同じ件数・同じ順）へ、ラベルを付ける。
     arrange: Callable[[list[EvaluatedRoute]], list[RouteCandidate]]
     # 常時のサマリログへ載せる、中間結果の減り方と所要時間。
     summary: str
     no_candidates_reason: str | None = None
+    # 条件のとおりには出せなかったことの、利用者へ見せる知らせ。
+    notices: list[str] = field(default_factory=list)
 
     @staticmethod
     def empty(reason: str, summary: str) -> "_Selection":
         return _Selection(traced=[], arrange=lambda drafts: [], summary=summary, no_candidates_reason=reason)
+
+
+@dataclass(frozen=True)
+class _Searched:
+    """範囲1つで道を選んだ結果と、段ごとの所要時間（ミリ秒）。"""
+
+    selection: _Selection
+    corrected_destination: Coordinates | None
+    fixed_ms: int
+    select_ms: int
 
 
 @dataclass(frozen=True)
@@ -103,6 +119,8 @@ class _Generated:
     no_candidates_reason: str | None = None
     # 目的地をアクセス可能な最寄りNodeへ寄せ直したときの座標（`road_graph_context.py: ResolvedEnd.corrected_destination`）。
     corrected_destination: Coordinates | None = None
+    # 条件のとおりには出せなかったことの、利用者へ見せる知らせ。
+    notices: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -111,30 +129,27 @@ class _Order:
 
     points: FixedPoints
     max_routes: int
-    # 全長の帯。長さの指定が無ければNone。
-    band: LengthBand | None
+    # 目標距離（km）。指定が無ければNone。
+    target_km: float | None
 
     @property
     def log_detail(self) -> str:
-        target = "-" if self.band is None else f"{self.band.target_km:.1f}"
+        target = "-" if self.target_km is None else f"{self.target_km:.1f}"
         return (
             f"target_km={target} max_routes={self.max_routes} waypoints={len(self.points.waypoints)} "
             f"destination={self.points.destination is not None}"
         )
 
-    def search_radius_km(self, origin: Coordinates, tuning: Tuning) -> float:
-        """置いた点を覆う探索の範囲に、さらに足す半径（km）。長さの指定が無ければ、置いた点を覆う範囲（と固定の余裕）の中で探す。"""
-        if self.band is None:
-            return 0.0
-        # アプリが道を選ぶ部分の長さは、目標から前段の長さを引いた残り。前段の長さを直線で見積もるので、残りは実際より長く、
-        # 範囲は広い側に倒れる。
-        stops = [origin, *self.points.waypoints]
-        fixed_km = sum(haversine_distance_km(a, b) for a, b in zip(stops, stops[1:]))
-        return max(0.0, self.band.target_km - fixed_km) * tuning.value("search.turnaround_radius_ratio")
+    def reach_km(self, stops: Sequence[Coordinates], rules: RouteRules) -> float:
+        """地点`stops`（出発地・経由地・終点）を順に通るルートが、それを覆う矩形の外へ届きうる長さ（km）。目標距離があれば、出してよい
+        一番長いルートで決まる。無ければ見当で、足りなければ広げて探し直す（`domain/errors.py: SearchAreaTooSmallError`）。"""
+        straights = [haversine_distance_km(a, b) for a, b in pairwise(stops)]
+        spare_km = max(rules.longest_m(max(self.target_km or 0.0, sum(straights))) - sum(straights), 0.0)
+        return reach_beyond(spare_km + max(straights), max(straights))
 
     def no_routes_reason(self, closes: bool) -> str:
-        if self.band is not None:
-            return no_route_of_length_reason(self.band.target_km, closes and not self.points.waypoints)
+        if self.target_km is not None:
+            return no_route_of_length_reason(self.target_km, closes)
         return UNREACHABLE_POINTS_REASON if self.points.waypoints else UNREACHABLE_DESTINATION_REASON
 
 
@@ -143,6 +158,13 @@ class RouteGenerator:
 
     def __init__(self, engine: "RoadGraphEngine"):
         self._engine = engine
+        self._rules = RouteRules.of(engine.settings.tuning)
+
+    def _first_radius_km(self, origin: Coordinates, order: _Order) -> float:
+        """始めに切り出す範囲の、置いた点を覆う矩形の外の長さ（km）。道へ寄せて動く分として、同じ道とみなす幅を足す（足りなければ広げる
+        ので、答えは変わらない）。"""
+        stops = [origin, *order.points.waypoints, order.points.destination or origin]
+        return order.reach_km(stops, self._rules) + self._rules.same_place_m / 1000
 
     async def _prepare(
         self,
@@ -197,94 +219,85 @@ class RouteGenerator:
         self,
         origin: Coordinates,
         points: FixedPoints,
-        band: LengthBand | None,
+        target_km: float | None,
         max_routes: int,
         start_time: datetime,
     ) -> _Generated:
-        """置いた点（`points`）の経由地を順に通り、目的地（無ければ起点）へ向かう経路を探して候補にする。`band`があれば全長がその帯に
-        入る経路だけを候補にする。"""
-        return await self._generate(origin, start_time, _Order(points, max_routes, band))
+        """置いた点（`points`）の経由地を順に通り、目的地（無ければ起点）へ向かう経路を探して候補にする。`target_km`があれば、
+        全長がその距離に合う経路だけを候補にする（どうしても着けない距離なら、指定が無いものとして探す）。"""
+        return await self._generate(origin, start_time, _Order(points, max_routes, target_km))
 
-    async def _select(self, context: "RoadGraphContext", fixed: "FixedLegs", order: _Order) -> _Selection:
-        """前段の先の道を選び、並べ方を決める。
-
-        長さの指定が無く、終点が出発地と違えば、所要時間が最短の経路を基準線として1本含める。好みの重みをすべて0にしたときの経路で、
-        好みに沿った候補が何分余計にかかるかを読めるようにするため。
-        """
-        if order.band is None and fixed.closes and not order.points.waypoints:
+    async def _select(self, context: "RoadGraphContext", fixed: "PlacedStops", order: _Order) -> _Selection:
+        """前段の先の道を選び、並べる。"""
+        if order.target_km is None and fixed.closes and not order.points.waypoints:
             # 出発地のすぐ隣で折り返すだけの経路しか作れない。
             return _Selection.empty(NOTHING_TO_GENERATE, "destination snapped to the origin")
-        selected = await self._engine.select_routes(context, fixed, order.band, order.max_routes)
-        traced = list(selected.traced)
-        if not traced:
+        selected = await self._engine.select_routes(
+            context, fixed, None if order.target_km is None else order.target_km * 1000, order.max_routes)
+        if not selected.routes:
             return _Selection.empty(order.no_routes_reason(fixed.closes), selected.summary)
-        baseline_index: int | None = None
-        if selected.fastest is not None:
-            baseline_index = next((i for i, route in enumerate(traced) if route.data == selected.fastest.data), len(traced))
-            if baseline_index == len(traced):
-                traced.append(selected.fastest)
-        per_km = order.band is not None
 
         def arrange(drafts: list[EvaluatedRoute]) -> list[RouteCandidate]:
-            # 件数を切るときに残すために、基準線をオブジェクトの同一性で覚えておく。
-            baseline = None if baseline_index is None else drafts[baseline_index]
-            kept = keep_routes_with_baseline(drafts, baseline, order.max_routes, per_km=per_km)
+            order_of = order_of_length if selected.of_length else order_of_total
+            orders, marks = [order_of(route.unit) for route in selected.routes], [route.marks for route in selected.routes]
             if not fixed.closes:
-                return _label(kept, "destination", per_km=per_km, name=DESTINATION_ROUTE_NAME)
-            # 長さの指定がある周回の名前は、エンジンが方位から付けたもの（同じ方位に複数並びうる）。
-            return _label(kept, "loop", per_km=per_km, name=None if per_km else WAYPOINT_LOOP_NAME)
+                return _label(drafts, orders, marks, "destination", DESTINATION_ROUTE_NAME)
+            # 目標距離がある周回の名前は、エンジンが方位から付けたもの（同じ方位に複数並びうる）。
+            return _label(drafts, orders, marks, "loop", None if selected.of_length else WAYPOINT_LOOP_NAME)
 
-        return _Selection(traced, arrange, selected.summary)
+        return _Selection([route.traced for route in selected.routes], arrange, selected.summary, notices=selected.notices)
+
+    async def _search(self, context: "RoadGraphContext", order: _Order) -> _Searched:
+        """前段（置いた点を順につなぐ）→ 道の選び。"""
+        end = self._engine.resolve_end(context, order.points.destination)
+        corrected = None if end is None else end.corrected_destination
+        started = start_timer()
+        try:
+            fixed = self._engine.place_stops(context, order.points.waypoints, end)
+        except RoutingError as exc:
+            return _Searched(_Selection.empty(UNREACHABLE_POINTS_REASON, f"fixed points failed: {exc}"), corrected, elapsed_ms(started), 0)
+        if order.target_km is not None:
+            # 寄せたNodeから数えても、ルートが届きうる所が全部入っているか。
+            passed = [*fixed.nodes, fixed.end_node]
+            require_reach(context, passed, order.reach_km([node_coordinates(context, node) for node in passed], self._rules))
+        fixed_ms, started = elapsed_ms(started), start_timer()
+        return _Searched(await self._select(context, fixed, order), corrected, fixed_ms, elapsed_ms(started))
 
     async def _generate(self, origin: Coordinates, start_time: datetime, order: _Order) -> _Generated:
-        """探索の生成が通る骨組み: 土台 → 前段（置いた点を順につなぐ）→ 道の選び → 評価と集約 → 並べてラベル。
+        """探索の生成が通る骨組み: 土台 → 前段と道の選び → 評価と集約 → 並べてラベル。範囲が足りなければ、広げて土台から作り直す。
 
         1回の生成を、段ごとの所要時間と中間結果の減り方を持つ1行で残す。候補が0件ならWARNINGにする。
         """
         started = start_timer()
         origin_label, points = _origin_label(origin), order.points
-        context = await self._prepare(
-            origin, points.placed, order.search_radius_km(origin, self._engine.settings.tuning), start_time,
-            log_label="generate", log_detail=order.log_detail)
-        prepare_ms = elapsed_ms(started)
-        if isinstance(context, str):
-            return _Generated([], no_candidates_reason=context)
-
-        end = self._engine.resolve_end(context, points.destination)
-        corrected = None if end is None else end.corrected_destination
-        fixed_started = start_timer()
-        select_ms = 0
-        try:
-            fixed = await self._engine.trace_fixed_points(context, points.waypoints, end)
-        except RoutingError as exc:
-            fixed_ms = elapsed_ms(fixed_started)
-            selection = _Selection.empty(UNREACHABLE_POINTS_REASON, f"fixed points failed: {exc}")
-        else:
-            fixed_ms = elapsed_ms(fixed_started)
-            select_started = start_timer()
-            selection = await self._select(context, fixed, order)
-            select_ms = elapsed_ms(select_started)
+        radius_km = self._first_radius_km(origin, order)
+        while True:
+            try:
+                context = await self._prepare(
+                    origin, points.placed, radius_km, start_time, log_label="generate", log_detail=order.log_detail)
+                if isinstance(context, str):
+                    return _Generated([], no_candidates_reason=context)
+                prepare_ms = elapsed_ms(started)
+                searched = await self._search(context, order)
+                break
+            except SearchAreaTooSmallError:
+                # 何倍に広げても、見つかる道は同じ（範囲が足りるまで広げる）。前の範囲は、次を作る前に手放す。
+                radius_km *= 2
+                context = None
+        selection, corrected = searched.selection, searched.corrected_destination
+        steps = f"radius_km={radius_km:.1f} prepare_ms={prepare_ms} fixed_ms={searched.fixed_ms} select_ms={searched.select_ms}"
         if not selection.traced:
-            logger.warning(
-                "generate origin=%s %s -> no candidates %s prepare_ms=%d fixed_ms=%d select_ms=%d",
-                origin_label, order.log_detail, selection.summary, prepare_ms, fixed_ms, select_ms,
-            )
+            logger.warning("generate origin=%s %s -> no candidates %s %s", origin_label, order.log_detail, selection.summary, steps)
             return _Generated([], selection.no_candidates_reason, corrected)
 
         evaluate_started = start_timer()
         candidates = selection.arrange(await self._engine.evaluate_loops(context, selection.traced, start_time))
-        evaluate_ms = elapsed_ms(evaluate_started)
-        # 候補ごとの周回の形の測り（選んだ順。並べ直す前）。
-        shapes = self._engine.loop_shapes(context, selection.traced)
         logger.info(
-            "generate origin=%s %s -> candidates=%d %s repeated=%s reach=%s enclosed=%s "
-            "prepare_ms=%d fixed_ms=%d select_ms=%d evaluate_ms=%d (%s) total_ms=%d",
-            origin_label, order.log_detail, len(candidates), selection.summary,
-            ",".join(f"{shape.repeated:.2f}" for shape in shapes), ",".join(f"{shape.reach:.2f}" for shape in shapes),
-            ",".join(f"{shape.enclosed:.3f}" for shape in shapes),
-            prepare_ms, fixed_ms, select_ms, evaluate_ms, steps_note(context.evaluate_steps_ms), elapsed_ms(started),
+            "generate origin=%s %s -> candidates=%d %s %s evaluate_ms=%d (%s) total_ms=%d",
+            origin_label, order.log_detail, len(candidates), selection.summary, steps, elapsed_ms(evaluate_started),
+            steps_note(context.evaluate_steps_ms), elapsed_ms(started),
         )
-        return _Generated(candidates, corrected_destination=corrected)
+        return _Generated(candidates, corrected_destination=corrected, notices=selection.notices)
 
     async def edit(
         self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime,
@@ -292,26 +305,40 @@ class RouteGenerator:
         """今のルートを1か所変えたルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
         started = start_timer()
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
-        context = await self._prepare(
-            origin, [*points.placed, *edited_points(edit)], 0.0, start_time,
-            covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
-        if isinstance(context, str):
-            return _Generated([], no_candidates_reason=context)
-        end = self._engine.resolve_end(context, points.destination)
-        corrected = None if end is None else end.corrected_destination
-        try:
-            found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
-        except RoutingError as exc:
-            # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。
-            logger.warning("edit origin=%s %s -> 経路の形が受け取れない: %s", _origin_label(origin), detail, exc)
-            found = UNEDITABLE_REASON
+        radius_km = self._first_radius_km(origin, _Order(points, max_routes, None))
+        while True:
+            corrected = None
+            try:
+                context = await self._prepare(
+                    origin, [*points.placed, *edited_points(edit)], radius_km, start_time,
+                    covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
+                if isinstance(context, str):
+                    return _Generated([], no_candidates_reason=context)
+                end = self._engine.resolve_end(context, points.destination)
+                corrected = None if end is None else end.corrected_destination
+                found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
+                break
+            except RoutingError as exc:
+                # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。
+                logger.warning("edit origin=%s %s -> 経路の形が受け取れない: %s", _origin_label(origin), detail, exc)
+                found = UNEDITABLE_REASON
+                break
+            except SearchAreaTooSmallError:
+                radius_km *= 2
+                context = None
         logger.info("edit origin=%s %s -> %s total_ms=%d", _origin_label(origin), detail,
                     found if isinstance(found, str) else f"candidates={len(found)}", elapsed_ms(started))
         if isinstance(found, str):
             return _Generated([], found, corrected)
         # 変更の帯は条件に描いた帯ではないので、帯ごとの値には数えない。
         placed_bands = len(found[0][0].ride_band_km) - len(edited_bands(edit))
-        labelled = _label([route for route, _ in found], "edited", per_km=False, name=EDITED_ROUTE_NAME)
+        routes = [route for route, _ in found]
+        best = {
+            "is_lightest": min(routes, key=lambda route: route.cost_seconds), "is_fastest": quickest_route(routes),
+            "is_least_burden": min(routes, key=lambda route: route.penalty.burden_seconds), "is_shortest": min(routes, key=lambda route: route.distance_km),
+        }
+        labelled = _label(routes, [order_of_total(route.cost_seconds) for route in routes],
+                          [{mark for mark, chosen in best.items() if chosen is route} for route in routes], "edited", EDITED_ROUTE_NAME)
         return _Generated([
             candidate.model_copy(update={"edit": result, "ride_band_km": candidate.ride_band_km[:placed_bands]})
             for candidate, (_, result) in zip(labelled, found, strict=True)

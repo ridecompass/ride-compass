@@ -4893,14 +4893,6 @@
             "type": "number",
             "title": "Avoided Seconds"
           },
-          "ride_band_seconds": {
-            "type": "number",
-            "title": "Ride Band Seconds"
-          },
-          "turn_penalty_seconds": {
-            "type": "number",
-            "title": "Turn Penalty Seconds"
-          },
           "total_seconds": {
             "type": "number",
             "title": "Total Seconds",
@@ -4918,8 +4910,6 @@
           "axis_seconds",
           "preferred_seconds",
           "avoided_seconds",
-          "ride_band_seconds",
-          "turn_penalty_seconds",
           "total_seconds",
           "burden_seconds"
         ],
@@ -6428,9 +6418,25 @@
             ],
             "title": "Kind"
           },
+          "is_lightest": {
+            "type": "boolean",
+            "title": "Is Lightest"
+          },
+          "is_closest": {
+            "type": "boolean",
+            "title": "Is Closest"
+          },
           "is_fastest": {
             "type": "boolean",
             "title": "Is Fastest"
+          },
+          "is_least_burden": {
+            "type": "boolean",
+            "title": "Is Least Burden"
+          },
+          "is_shortest": {
+            "type": "boolean",
+            "title": "Is Shortest"
           },
           "order": {
             "$ref": "#/components/schemas/CandidateOrder"
@@ -6480,7 +6486,11 @@
           "ride_band_km",
           "id",
           "kind",
+          "is_lightest",
+          "is_closest",
           "is_fastest",
+          "is_least_burden",
+          "is_shortest",
           "order",
           "network_revision",
           "edit"
@@ -6780,6 +6790,13 @@
               }
             ],
             "title": "No Candidates Reason"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
           }
         },
         "additionalProperties": false,
@@ -6787,7 +6804,8 @@
         "required": [
           "routes",
           "conditions",
-          "no_candidates_reason"
+          "no_candidates_reason",
+          "notices"
         ],
         "title": "RouteGenerateResponse"
       },

@@ -108,11 +108,10 @@ _UNSOURCED = "値は根拠なし（出典のある実測が無い）。"
 _PREFERENCE_DEFINITION = "物理の較正値ではなく、標準の人の好みの定義（出典は無い）。"
 RIDER_HEIGHT_ID = "wind.rider_height_m"
 ROUGHNESS_CAP_ID = "wind.roughness_cap_m"
-SNAP_CORRECTION_ID = "search.max_snap_correction_km"
-#: 候補の決まりの長さを割合で決める較正値の、説明の末尾。
-_SEARCH_BASE_LENGTH = "基準の長さは、距離ありなら目標の距離、距離なしならアプリが道を選ぶ部分の一番軽い道の長さ。0より大きく1以下。"
 LENS_SCALE_STEPS_ID = "lens.scale_steps"
-_DISTANCE_TOLERANCE_ID = "search.distance_tolerance_ratio"
+DISTANCE_TOLERANCE_ID = "search.distance_tolerance_ratio"
+SAME_PLACE_ID = "search.same_place_m"
+FINISH_GAP_ID = "search.finish_gap_ratio"
 #: 派生の段だけが読む較正値のid。
 SIGNAL_MATCH_RADIUS_ID = "signal.match_radius_m"
 #: 派生の段のほか、地図の点のタイルも読む較正値のid。
@@ -127,8 +126,6 @@ REGULATION_EDGE_SHARE_ID = "traffic_regulation.edge_share"
 #: JARTIC の交通規制を区間へ当てるときに探す半径と、線の規制の区間の向きの差のid（`batch/jartic_regulation_hits.py`）。
 REGULATION_MATCH_RADIUS_ID = "traffic_regulation.match_radius_m"
 REGULATION_BEARING_TOLERANCE_ID = "traffic_regulation.bearing_tolerance_deg"
-#: ルート生成が読む、規制の時間帯を前後に広げる幅のid。
-REGULATION_MARGIN_MINUTES_ID = "regulation.margin_minutes"
 #: 上下線の分かれた道の片側かを決める距離と向きの差のid（`domain/divided_carriageway.py`）。
 DIVIDED_NAMED_GAP_ID = "divided.named_gap_m"
 DIVIDED_GEOMETRIC_GAP_ID = "divided.geometric_gap_m"
@@ -224,17 +221,11 @@ _DECLARED: dict[str, TuningParameter] = {
         "JARTIC の線の規制は、区間の向きが線のそばの向きと同じか逆向きの、この角度の中にある区間にだけ当てる。広げるほど曲がった"
         "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。",
     ),
-    REGULATION_MARGIN_MINUTES_ID: TuningParameter(
-        "交通規制の時間帯を前後に広げる幅", "分", TuningEffect.IMMEDIATE,
-        "ルート生成は、区間を通る見込みの時間帯（レグの出発の見込みから到着の見込みまで）をこの幅だけ前後に広げた間に一度でも効く"
-        "規制を、そのレグの間ずっと効いているとみなす。通る時刻の見込みのずれ（休憩や道の事情で遅れる等）を、規制が効く側へ吸う。",
-    ),
     # --- 上下線 ---
     DIVIDED_NAMED_GAP_ID: TuningParameter(
         "上下線の相方を同じ路線番号・名前で探す距離", "m", TuningEffect.DERIVE_REBUILD,
         "一方通行の道に、同じ路線番号か名前の逆向きの一方通行がこの距離以内を並走していれば、上下線の分かれた道の片側とみなし、"
-        "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。ルート生成も、この距離以内を通る道を"
-        "同じ所とみなして、往復と候補どうしの重なりを数える（こちらは作り直さなくても、次の生成から効く）。広げるほど、並んだ別の道や川の両岸も同じ所になる。0より大きい。",
+        "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。0より大きい。",
     ),
     DIVIDED_GEOMETRIC_GAP_ID: TuningParameter(
         "上下線の相方を形だけで探す距離", "m", TuningEffect.DERIVE_REBUILD,
@@ -372,59 +363,25 @@ _DECLARED: dict[str, TuningParameter] = {
     ),
     "avoidance.ride_band_cost_multiplier": TuningParameter(
         "走りたい帯の割り引き", "倍", TuningEffect.IMMEDIATE,
-        "地図に描いた走りたい帯の近くを、描いた向きに沿って走る区間の費用（所要時間と代償の和）に掛ける倍率（反対向きには掛けない）。"
-        "0.6なら帯に沿う道の費用の1分を0.6分とみなし、帯に沿う道の費用がほかの道の約1.67倍以内のとき帯に沿う道を選ぶ。帯を通るのを強制しない。0より大きく1以下。「好む」の割り引きとは掛け算で重なる。"
+        "ルートを探す時に、地図に描いた走りたい帯へ寄せる強さ。帯の線に沿って描いた向きへ進む分の費用に掛ける。寄せない探しも別にする。"
+        "ルートを比べる費用と、除く判定には使わない。0より大きく1以下。"
         + _PREFERENCE_DEFINITION,
     ),
     # --- 候補の選び方 ---
-    SNAP_CORRECTION_ID: TuningParameter(
-        "置いた点を道へ寄せてよい距離", "km", TuningEffect.IMMEDIATE,
-        "置いた点から出て戻れる道の点までがこの距離を超えると、寄せずに断る。広げるほど、利用者が指した覚えのない場所を通りやすい。",
+    DISTANCE_TOLERANCE_ID: TuningParameter(
+        "ルート選びの安全マージン", "", TuningEffect.IMMEDIATE,
+        "ルート選びで、根拠の立てようがない許容の幅を全部これ1つにそろえる（0.15なら15%）: 全長の目標からのずれ・一番軽いルートより重くてよい分・"
+        "余計に走ったとみなす一番軽い道からの差・似たルートとみなす重なり。0より大きく1未満。",
     ),
-    "search.turnaround_radius_ratio": TuningParameter(
-        "距離ありの探索範囲の半径の比", "倍", TuningEffect.IMMEDIATE,
-        "距離ありで道路網を切り出す範囲の半径を、アプリが道を選ぶ部分（目標から置いた点の間の長さを引いた残り）の"
-        "何倍にするか。出発地から一番遠い所までの道のりは、その半分より短い。"
-        "上げると範囲の面積が二乗で増え、生成の準備の時間とメモリが増える。足りなければ、遠くを回る候補が欠ける。",
+    SAME_PLACE_ID: TuningParameter(
+        "同じ道とみなす幅", "m", TuningEffect.IMMEDIATE,
+        "水平にこの距離より近い所を、同じ道とみなす（高さは見ない）。1本のルートの中の戻りにも、ルートどうしの似かたにも当てる。0より大きい。",
     ),
-    _DISTANCE_TOLERANCE_ID: TuningParameter(
-        "全長の目標の許容の割合", "", TuningEffect.IMMEDIATE,
-        "距離ありで、全長が目標からその目標のこの割合の長さの中に入る候補だけを返す（0.15なら30kmで±4.5km）。",
-        shown_to_users=True,
-    ),
-    "search.alternative_max_cost_stretch": TuningParameter(
-        "目的地への代わりの道の費用の上限", "倍", TuningEffect.IMMEDIATE,
-        "距離なしで、一番軽い道の費用の何倍までの道を候補にするか（伸び率は長さでなく"
-        "費用で測る。Abraham ら 2010 は伸び率の上限を1.25に置く）。"
-        "上げるほど費用の高い候補が並ぶ。1以上。",
-    ),
-    "search.loop_max_overlap_ratio": TuningParameter(
-        "候補どうしの重なりの上限", "", TuningEffect.IMMEDIATE,
-        "アプリが道を選ぶ部分が、採用済みの候補と進む向きによらず距離の割合でこれより同じ所を走る候補は出さない。0より大きく1以下。",
-    ),
-    "search.retrace_max_ratio": TuningParameter(
-        "同じ所を2回走る長さの上限の割合", "", TuningEffect.IMMEDIATE,
-        "アプリが道を選ぶ部分で、一度離れてから同じ所へ戻って走る長さ（逆向きを含む）が、基準の長さのこの割合を超える候補は出さない。" + _SEARCH_BASE_LENGTH,
-    ),
-    "search.detour_window_ratio": TuningParameter(
-        "遠回りを見る区間の長さの割合", "", TuningEffect.IMMEDIATE,
-        "候補のどこについても、基準の長さのこの割合の区間を取り出し、同じ所を結ぶ一番軽い道と比べる。長くするほど大きな回り道まで"
-        "見つけるが、周回の形そのものも遠回りとみなしやすくなる。" + _SEARCH_BASE_LENGTH,
-    ),
-    "search.detour_max_ratio": TuningParameter(
-        "遠回りの上限の割合", "", TuningEffect.IMMEDIATE,
-        "取り出した区間の費用のうち、一番軽い道に替えて減らせる割合がこれ以上の候補は出さない。下げるほど無駄の無い候補だけが残り、"
-        "候補の数が減る。0より大きく1以下。",
-    ),
-    "search.relay_join_ratio": TuningParameter(
-        "途中の点の前後で道の自然さを見る長さの割合", "", TuningEffect.IMMEDIATE,
-        "アプリが置く途中の点の前後で、基準の長さのこの割合の所まで、その点へ寄らなくても通る一番軽い道になっている組だけを候補に"
-        "する。点へ寄るためだけに折れ曲がる道を除く。" + _SEARCH_BASE_LENGTH,
-    ),
-    "search.relay_separation_ratio": TuningParameter(
-        "途中の点どうしの間隔の割合", "", TuningEffect.IMMEDIATE,
-        "距離ありで、アプリが置く途中の点を軽い順に選ぶとき、先に選んだ点から直線で目標の距離のこの割合より近い点を飛ばす。下げるほど"
-        "細かく道を選べ、時間とメモリが増える。0より大きい。",
+    FINISH_GAP_ID: TuningParameter(
+        "探し終える重さの差", "", TuningEffect.IMMEDIATE,
+        "目標距離のあるルート生成は、一番軽いルートよりこの割合まで重い、互いに違うルートが、見つけた中に候補数だけそろったら、探すのを終える（0.06なら6%）。"
+        "この差に収まったルートは、一番軽い1本のほかは、それ以上軽くしない。"
+        "小さいほど、軽いルートがそろうまで長く探す。妥当な値かは確かめていない。0以上。",
     ),
     # --- 地図の評価 ---
     # どちらも backend が費用の軸の一覧（`/api/cost-axes`）を組むときに読み、画面は値そのものを読まない（画面へ配らない）。

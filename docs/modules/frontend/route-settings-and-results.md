@@ -13,7 +13,7 @@
 | `features/route/RouteForm/Itinerary.tsx` | 旅程の部品: 距離の札（目的地へ向かう間は値をうすくする）、縦の旅程の線、周回の間の終点の行「出発地へ戻る」、閉じた段の横の帯。距離の札の中身は`features/route/RouteForm/DistanceSetting.tsx: DistanceSetting`を使い回す。出発時刻・巡航速度の札は走行条件の機能が持つので、ページが組んで渡す（`features/route/RouteForm/Itinerary.tsx: ItineraryRide`）。帯は長い名前・経由地の数で幅と高さを変えない（経由地は件数の丸1つにまとめる） |
 | `features/route/RouteSettingsPanel/LevelRow.tsx` | 詳細設定の道路と負荷の1行（名前の段と、その下の段）。下の段の左に選んでいる段の名前を言葉で出し、右の1本の目盛りの上の点から段を選ぶ。選んだ段は段の色の丸（色の無い段は目立たない色）と、同じ色合いで読める濃さの段の名前、選んでいない段は目盛りの線（色の無い段は長い線）か、数えない段は「–」の印。段の名前に数（倍率・割合）を出さない |
 | `lib/costPreference.ts` | 利用者の費用の好み（つまみと倍率と無効の軸）そのものの決まり: 標準・軸を数えるか・軸の倍率の引き方・地図のレンズの要求へ載せる書き方（ルートと地図の両方が読む） |
-| `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味と許容差）。周回はいつも長さを決めるので「指定なし」を持たない |
+| `features/route/RouteForm/DistanceSetting.tsx` | 距離の目標の操作: 目盛り（「指定なし」の入り切り・ルーラー〔値は針の上の札〕・(i)の奥の目標の意味）。周回はいつも長さを決めるので「指定なし」を持たない |
 | `features/route/RouteForm/RouteDetailsForm.tsx` | 詳細設定の中身。負荷と道路のまとまりを1枚に縦に並べ（`features/route/RouteForm/RouteDetailsForm.tsx: DetailsGroups`。管理画面のプリセットの設定も同じ並びで使う）、生成の条件につなぐ。スマホは同じ条件を1項目ずつ選ぶ面につなぐ（`features/route/RouteForm/RouteDetailsForm.tsx: MobileDetailsForm`） |
 | `features/route/RouteSettingsPanel/DetailsGroupHeader.tsx` | 詳細設定のまとまりの見出しの行（左に名前、右に「標準に戻す」等の脇の操作） |
 | `features/route/RouteSettingsPanel/CatalogNotice.tsx` | 詳細設定の負荷・道路の項目を配る一覧を待っている間・取れていないときの知らせ（取れていなければ、何が起きるかと再試行） |
@@ -35,7 +35,7 @@
 | `lib/roadAvoidance.ts` | 画面に出す行の段を決める（`lib/roadAvoidance.ts: avoidanceLevelOf`。地図の道路の層の凡例と、地図の道へ塗る避け方も同じ決め方で読む。選んでいなければ既定の段）。要求には選んだ段をそのまま送り、行の増減はbackendが揃える |
 | `features/route/generationConditions.ts` | ルートの形の名前。距離の刻み（`DISTANCE_STEP_KM`。5km刻みで、下限も1刻み分）は画面だけの値で、`RouteForm`のルーラーのコマも読む。候補数の下限・上限は生成物`route-generate-config.json`から読む |
 | `lib/cardinalLabel.ts` | 角度を方位の呼び名へ（天気欄等が使う）と、気象の風向（吹いてくる向き）を矢印が指す吹いていく向きへ（`lib/cardinalLabel.ts: downwindDeg`。地図の風の矢印が使う）と、それを回った地図の上の向きへ（`lib/cardinalLabel.ts: downwindOnMapDeg`。走りの帯と天気欄の矢印が使う）。呼び名の並びはbackend（`domain/geo.py: COMPASS_LABELS`）が配り、丸めは画面が持つ。区分の境界を含む角度でbackendと同じ呼び名になることは、backendが出す表（生成物`geo-expectations.json`）をテストが通して確かめる |
-| `features/route/RouteOutcome/CandidateCardFigures.tsx` | 候補のカードの2行の値（1行目の所要時間と距離、2行目の並べ方に合わせた値: おすすめ順ならおすすめの順を決めた費用［距離の目標がある生成は1kmあたりの「N.N分/km」、無い生成は合計の「計 N分」。編集で作ったルートも同じ単位で出す］、ほかは「負荷 +○分」［内訳の和。`lib/routePenalty.ts: formatPenalty`］。今の並べ方の値を強める）と、カードの上の縁の印（おすすめの1番・最速・負荷最小・距離。どの候補に付くかは`RouteOutcome/CandidateCardFigures.tsx: candidateMarks`が決め、負荷と距離はカードに出す文字で比べる）と、その凡例 |
+| `features/route/RouteOutcome/CandidateCardFigures.tsx` | 候補のカードの2行の値（1行目の所要時間と距離、2行目の並べ方に合わせた値: おすすめ順ならおすすめの順を決めた費用［距離の目標がある生成は1kmあたりの「N.N分/km」、無い生成は合計の「計 N分」。編集で作ったルートも同じ単位で出す］、ほかは「負荷 +○分」［内訳の和。`lib/routePenalty.ts: formatPenalty`］。今の並べ方の値を強める）と、カードの上の縁の印（おすすめの1番・最速・負荷最小・距離。どの候補に付くかは候補の印の欄（`is_lightest`等）が決める）と、その凡例 |
 | `features/route/RouteOutcome/CandidateSortControl.tsx` | 候補の並べ方を選ぶ「並び: ○○ ▾」のボタンと小窓。距離の並べ方の語は、距離の目標があれば近い順、無ければ短い順。「おすすめ順」の行の下に、何で並べているかの文（生成物`route-generate-config.json`の`candidate_order_wording`。源泉は`backend/app/domain/route_search.py: CANDIDATE_ORDER_WORDING`で、並べ方の`candidate_order`の隣にある）を距離の目標があるかで選んで出す。1kmあたりで並べている間は、ボタンの名前にカードの値の単位を添える（「並び: おすすめ順（分/km）」） |
 | `features/route/RouteOutcome/CandidateFigureNotes.tsx` | 選んだ候補のデータが欠けた道のりの注意（下記「CandidateFigureNotes.tsx」）。置き場は`RouteOutcome.tsx`が決める |
 | `lib/routePenalty.ts` | 応答の代償の内訳を画面が読む形にする純関数（軸の名前と色・「+N分」の書き方）。候補・区間・編集の差・ルートの線の塗りが同じ関数を読む |

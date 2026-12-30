@@ -19,7 +19,6 @@ from app.domain.route_request import (
     RequestedConditions,
     RouteTarget,
 )
-from app.domain.route_search import LengthBand
 from app.infrastructure import road_network_store
 from app.services.graph_service import GraphService
 from app.services.road_graph_engine import RoadGraphEngine
@@ -87,6 +86,8 @@ class _GeneratedRoutes:
     no_candidates_reason: str | None
     # 目的地を道路網の届く点へ補正したときの座標。
     corrected_destination: Coordinates | None
+    # 条件のとおりには出せなかったことの、利用者へ見せる知らせ。
+    notices: list[str]
     # 候補数の上限。
     max_routes: int
     conditions: _AppliedConditions
@@ -105,7 +106,7 @@ async def generate_route_candidates(
     道路網はここで1度だけ読んで`open_setup`へ渡し、生成の間は区間をそれだけから切り出す（`GraphService`）。生成の途中で作り直しが
     入れ替わっても切り出す区間の世代は混ざらず、候補にはその世代を付ける。
 
-    長さの指定があるかは要求の検証が型で決め済みで、ここは型から全長の帯（指定が無ければNone）を作って渡すだけ（距離の有無を見直さない）。
+    長さの指定があるかは要求の検証が型で決め済みで、ここは型から目標距離（指定が無ければNone）を取り出して渡すだけ（距離の有無を見直さない）。
     """
     # 読むのはディスクの置き場なので、イベントループの外で。
     network = await run_step(road_network_store.current)
@@ -115,12 +116,10 @@ async def generate_route_candidates(
             case EditTarget():
                 generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time)
             case NoDistanceTarget() | DistanceTarget():
-                band = None if isinstance(target, NoDistanceTarget) else LengthBand.around(
-                    target.distance_km, setup.settings.tuning)
                 generated = await generator.generate(
                     origin=origin,
                     points=target.points,
-                    band=band,
+                    target_km=None if isinstance(target, NoDistanceTarget) else target.distance_km,
                     max_routes=max_routes,
                     start_time=start_time,
                 )
@@ -133,6 +132,7 @@ async def generate_route_candidates(
             ],
             no_candidates_reason=generated.no_candidates_reason,
             corrected_destination=generated.corrected_destination,
+            notices=generated.notices,
             max_routes=max_routes,
             conditions=setup.conditions,
         )

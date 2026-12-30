@@ -63,9 +63,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
     # 算出に使う。範囲と画面の既定値はOpenAPI生成物（route-generate-config.json）経由でフロントへ
     # 渡す唯一の情報源にする。
     assumed_speed_kmh: AssumedSpeedKmh
-    # ユーザーが地図上で指定した経由地（起点→経由地1→...→終点の順に通る）。bboxが際限なく広がらないよう、
-    # 起点から`MAX_ROUTE_DISTANCE_KM`以内という緩いガードのみ課す（詳細な妥当性はルーティング自体の
-    # 成否に委ねる）。
+    # ユーザーが地図上で指定した経由地（起点→経由地1→...→終点の順に通る）。
     waypoints: Waypoints | None = None
     # 指定時は目的地で終わる（無ければ起点で終わる周回。目的地が起点と同じ道路のNodeへ寄るときも周回）。
     destination: Coordinates | None = None
@@ -73,7 +71,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
     start_time: datetime
     # ルート編集: 今のルートを1か所変えた候補を、`max_routes`本まで返す。`waypoints`は変えたあとのルートが通る順に並べ、`distance_km`は使わない。
     edit: RouteEdit | None = None
-    # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、帯の近くを描いた向きに沿って走る道を安く見積もるだけ
+    # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、探す時に寄せるのと、並べる時の点に使う
     # （`domain/map_marks.py`）。
     map_marks: MapMarks | None = None
 

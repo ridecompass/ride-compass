@@ -6,10 +6,6 @@
 
 from dataclasses import dataclass
 
-import numpy as np
-
-from app.domain.geo import LatLonPoint, haversine_distance_km_array, plane_m
-
 
 @dataclass
 class TracedLoop:
@@ -45,26 +41,3 @@ def waypoint_offsets_along(nodes: list[int], waypoint_nodes: list[int | None]) -
         start = nodes.index(node, start)
         offsets.append(start)
     return offsets
-
-
-@dataclass(frozen=True)
-class LoopShape:
-    """周回の形の測り。往復の形からどれだけ離れて周回しているかを、生成の常時のサマリで数えるために出す。"""
-
-    # 一度離れてから同じ所へ戻って走る距離の割合（0〜1。`domain/route_rules.py: RoadUse`）。
-    repeated: float
-    # 出発地から一番遠い頂点までの直線距離÷全長。同じ道の往復で0.5、円で1/π。
-    reach: float
-    # 頂点の並びが囲む面積÷全長²。同じ道の往復で0、円で最大の1/(4π)。自分と交わる形（8の字）は、逆に回る部分の面積が打ち消し合う。
-    enclosed: float
-
-
-def loop_shape(latitudes: np.ndarray, longitudes: np.ndarray, length_m: float, repeated: float) -> LoopShape:
-    """経路の頂点（出発地から通る順。最後は出発地へ戻る）の緯度・経度と全長から、周回の形の測りを求める。"""
-    if length_m <= 0:
-        return LoopShape(repeated=repeated, reach=0.0, enclosed=0.0)
-    origin = LatLonPoint(float(latitudes[0]), float(longitudes[0]))
-    reach_m = float(haversine_distance_km_array(latitudes, longitudes, origin).max()) * 1000
-    x, y = plane_m(latitudes, longitudes, origin)
-    area_m2 = abs(float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y))) / 2
-    return LoopShape(repeated=repeated, reach=reach_m / length_m, enclosed=area_m2 / length_m**2)

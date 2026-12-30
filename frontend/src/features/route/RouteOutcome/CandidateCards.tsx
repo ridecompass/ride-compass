@@ -9,7 +9,6 @@ import {
   CandidateChangeFigures,
   CandidateMarkLegend,
   CandidateMarks,
-  candidateMarks,
 } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { CandidateSortMenu } from "@/features/route/RouteOutcome/CandidateSortControl";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
@@ -27,7 +26,7 @@ interface CandidateCardsProps {
   label: string;
   usage: string;
   entries: readonly CandidateCardEntry[];
-  /** 印を付ける候補。おすすめの順。 */
+  /** 並べ替えと印の対象の候補（backendが返した順）。 */
   compared: readonly RouteCandidate[];
   selectedId: string | null;
   onPress: (route: RouteCandidate) => void;
@@ -68,7 +67,6 @@ export function CandidateCards({
     else if (cardBox.right > visibleRight) list.scrollLeft += cardBox.right - visibleRight;
   }, [selectedId, sort]);
   const comparing = compared.length > 1;
-  const marksOf = candidateMarks(compared, distanceGoalKm);
   return (
     <>
       {/* 比べる相手がいる間だけ、並べ方のボタンと印の凡例を出す。 */}
@@ -80,7 +78,7 @@ export function CandidateCards({
             distanceGoalKm={distanceGoalKm}
             perKm={compared[0].order.per_km}
           />
-          <CandidateMarkLegend distanceGoalKm={distanceGoalKm} />
+          <CandidateMarkLegend routes={compared} />
         </div>
       )}
       {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
@@ -88,7 +86,6 @@ export function CandidateCards({
       <ChoiceCards ref={listRef} aria-label={label}>
         {entries.map(({ route, name, compared: comparable, change }, index) => {
           const selected = route.id === selectedId;
-          const marks = marksOf.get(route.id) ?? [];
           return (
             <Fragment key={route.id}>
               {index > 0 && comparable !== entries[index - 1].compared && <ChoiceCardsDivider />}
@@ -105,7 +102,7 @@ export function CandidateCards({
                     : change.section.penalty.burden_seconds / change.section.distance_km,
                 )}
                 name={name}
-                marks={marks.length > 0 && <CandidateMarks marks={marks} distanceGoalKm={distanceGoalKm} />}
+                marks={comparing && comparable && <CandidateMarks route={route} />}
               >
                 {/* 1段目に所要時間と距離、2段目に並べ方に合わせた値を置く。 */}
                 <span className="grid grid-cols-[auto_auto] items-baseline justify-between gap-x-1.5 whitespace-nowrap">

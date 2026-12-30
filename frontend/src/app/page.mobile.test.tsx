@@ -108,7 +108,7 @@ describe("スマホの板", () => {
       0,
       Response.json({
         status: "done",
-        result: { routes: [FIRST], conditions: LOOP_CONDITIONS, no_candidates_reason: null },
+        result: { routes: [FIRST], conditions: LOOP_CONDITIONS, no_candidates_reason: null, notices: [] },
       }),
     );
 
@@ -477,7 +477,7 @@ describe("スマホの板", () => {
       0,
       Response.json({
         status: "done",
-        result: { routes: [FIRST], conditions: LOOP_CONDITIONS, no_candidates_reason: null },
+        result: { routes: [FIRST], conditions: LOOP_CONDITIONS, no_candidates_reason: null, notices: [] },
       }),
     );
     await screen.findByRole("region", { name: translate("route.outcome.list") });

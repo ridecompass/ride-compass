@@ -114,6 +114,11 @@ class BoundingBox(StrictModel):
     max_latitude: Latitude
     max_longitude: Longitude
 
+    def covers(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
+        """地点ごとの、矩形の中にあるか。"""
+        return ((self.min_latitude <= latitudes) & (latitudes <= self.max_latitude)
+                & (self.min_longitude <= longitudes) & (longitudes <= self.max_longitude))
+
     @model_validator(mode="after")
     def _check_increasing(self) -> "BoundingBox":
         if self.min_latitude >= self.max_latitude:
@@ -125,6 +130,13 @@ class BoundingBox(StrictModel):
                 f"経度はmin < maxが必要です: min={self.min_longitude} max={self.max_longitude}"
             )
         return self
+
+    def clear_km(self, point: LatLon) -> float:
+        """地点から、この長さまでは矩形の中だと言える長さ（外の地点は負）。"""
+        return min(
+            (point.latitude - self.min_latitude) * KM_PER_DEGREE_LATITUDE, (self.max_latitude - point.latitude) * KM_PER_DEGREE_LATITUDE,
+            (point.longitude - self.min_longitude) * km_per_degree_longitude(point.latitude),
+            (self.max_longitude - point.longitude) * km_per_degree_longitude(point.latitude))
 
     def contains(self, point: LatLon) -> bool:
         """地点が範囲に入るか（縁の上も入る）。"""
@@ -157,6 +169,19 @@ class SearchDisc:
     @property
     def bbox(self) -> BoundingBox:
         return bbox_covering_points([self.center], self.radius_km)
+
+    def covers(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
+        """地点ごとの、円の中にあるか。"""
+        return self._away_km(latitudes, longitudes) <= self.radius_km
+
+    def clear_km(self, point: LatLon) -> float:
+        """地点から、この長さまでは円の中だと言える長さ（外の地点は負）。"""
+        return self.radius_km - float(self._away_km(np.float64(point.latitude), np.float64(point.longitude)))
+
+    def _away_km(self, latitudes: _Coordinate, longitudes: _Coordinate) -> _Coordinate:
+        """中心からの距離。"""
+        return np.hypot((latitudes - self.center.latitude) * KM_PER_DEGREE_LATITUDE,
+                        (longitudes - self.center.longitude) * km_per_degree_longitude(self.center.latitude))
 
 
 def _tile_lonlat(x: float, y: float, z: int) -> tuple[float, float]:

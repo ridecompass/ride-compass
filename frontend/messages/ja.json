@@ -250,22 +250,22 @@
       },
       "mark": {
         "legend": {
-          "recommended": "おすすめ",
+          "lightest": "一番軽い",
           "fastest": "最速",
-          "lightest": "負荷",
+          "burden": "負荷",
           "nearest": "近い",
           "shortest": "最短"
         },
         "meaning": {
-          "recommended": "おすすめの1番の候補",
+          "lightest": "見つけた中で一番軽い候補",
           "fastest": "最速の候補",
-          "lightest": "負荷が最も少ない候補",
+          "burden": "負荷が最も少ない候補",
           "nearest": "距離の目標に最も近い候補",
           "shortest": "距離が最も短い候補"
         }
       },
       "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n・下の線の色: {quantity}の重さ（数える負荷を標準の強さで計算）\n{marks}",
-      "marks": "・星の印: おすすめの1番の候補（候補の名前の順がおすすめの順）\n・稲妻・羽根・定規の印: 最速・負荷が最も少ない・距離で選んだ候補",
+      "marks": "・星の印: 見つけた中で一番軽い候補\n・稲妻・羽根・定規の印: 最速・負荷が最も少ない・距離で選んだ候補",
       "missingTravelData": "{percent}%の{heading}",
       "missingTravelDataInfo": "データが欠けた道のりの説明",
       "rideBands": "走りたい所を通った長さ: {list}",
@@ -409,7 +409,6 @@
       "saveCandidateUsage": "この地点をこの端末に保存します。保存した地点は、地点の検索を開くと出ます。"
     },
     "routeForm": {
-      "tolerance": "（±{percent}%）",
       "shape": "ルートの種類",
       "shapeUsage": "周回は出発地へ戻るルートを、目的地は目的地へ向かうルートを作ります。",
       "distanceUsage": "ルート全体の距離の目標を、目盛りを横に滑らせて決めます。",
@@ -417,7 +416,7 @@
       "noDistance": "指定なし",
       "noDistanceUsage": "オンにすると、距離を指定せずにルートを作ります。目盛りに触れると、距離の指定に戻ります。",
       "distanceChip": "{loop, select, true {1周} other {距離}} {value}",
-      "distanceGuide": "ルート全体の距離の目標です{tolerance}。目的地へ向かうときは「{noDistance}」も選べます。",
+      "distanceGuide": "ルート全体の距離の目標です。目的地へ向かうときは「{noDistance}」も選べます。",
       "loopLength": "1周の距離",
       "routeLength": "総距離",
       "details": "詳細設定"

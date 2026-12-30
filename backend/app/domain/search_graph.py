@@ -13,8 +13,7 @@ class LazyRoadGraph:
 
     Node・区間とも番号で扱う。区間の番号（`edge_rows`の添字）は探索の状態でもあり、
     `(始点, 終点)`の昇順に並ぶ。コストは持たない——リクエストごとに変わるため、探索へは別に
-    合成した配列を渡す。同じノード対を結ぶ並行区間は、元の行（`edge_rows`の値）が最も小さい
-    1本だけを残す。
+    合成した配列を渡す。同じノード対を結ぶ道が何本あっても、全部を別の区間として持つ（元の行の順に並ぶ）。
     """
 
     node_count: int
@@ -26,17 +25,11 @@ class LazyRoadGraph:
 
 def build_lazy_road_graph(edge_from: np.ndarray, edge_to: np.ndarray, node_count: int) -> LazyRoadGraph:
     """区間の始点・終点（元の行の順）から`LazyRoadGraph`を組む（Hard Constraint自体は
-    評価しない。除外は呼び出し元がcost=math.infで表現する）。
-
-    並行区間の解消はコストに依らず決める——コストはリクエストごとに変わるため、トポロジを
-    組む時点では決められない。
-    """
+    評価しない。除外は呼び出し元がcost=math.infで表現する）。"""
     tail = np.asarray(edge_from, dtype=np.int64)
     head = np.asarray(edge_to, dtype=np.int64)
-    keys = tail * node_count + head
-    order = np.lexsort((np.arange(len(keys)), keys))
-    kept = order[run_starts(keys[order])]
-    return LazyRoadGraph(node_count=node_count, edge_rows=kept, edge_from=tail[kept], edge_to=head[kept])
+    order = np.argsort(tail * node_count + head, kind="stable")
+    return LazyRoadGraph(node_count=node_count, edge_rows=order, edge_from=tail[order], edge_to=head[order])
 
 
 def range_positions(start: np.ndarray, counts: np.ndarray) -> np.ndarray:
@@ -98,7 +91,7 @@ def kernel_array(values: ArrayLike, dtype: type) -> np.ndarray:
     """JIT（numba）へ渡す配列を、1つの型（dtype・C順・書き込み可）へ揃える。揃っている配列は写さない。
 
     numbaは引数の型（dtype・並び・読み取り専用か）ごとに別々にコンパイルする。揃えずに渡すと、
-    イメージの組み立てで焼いたコンパイル結果（`domain/search_kernels.py: compile_search_kernels`）と型の違う呼び出しが、
+    イメージの組み立てで焼いたコンパイル結果（`domain/route_kernels.py: compile_route_kernels`）と型の違う呼び出しが、
     本番の最初のルート生成でコンパイルを払う。呼び手から受けた配列をJITへ渡す所は、どれもこれを通す（JITが返した配列は
     型が決まっているので、そのまま渡してよい）。
     """
@@ -134,18 +127,16 @@ def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
     )
 
 
-def reverse_edge_indices(lazy_graph: LazyRoadGraph) -> np.ndarray:
-    """区間ごとの、同じNode対を逆に向かう区間の番号（無ければ-1。一方通行の逆向き等）。区間は`(始点, 終点)`の昇順に並ぶ
-    （並行区間は1本に解消済み）ので、`始点×Node数＋終点`の並びは昇順で、逆向きの鍵を二分探索で引ける。"""
-    if len(lazy_graph.edge_from) == 0:
-        return np.zeros(0, dtype=SEARCH_INDEX_DTYPE)
-    node_count = np.int64(lazy_graph.node_count)
-    keys = lazy_graph.edge_from.astype(np.int64) * node_count + lazy_graph.edge_to
-    reverse_keys = lazy_graph.edge_to.astype(np.int64) * node_count + lazy_graph.edge_from
-    position = np.searchsorted(keys, reverse_keys)
-    inside = position < len(keys)
-    found = inside & (keys[np.minimum(position, len(keys) - 1)] == reverse_keys)
-    return np.where(found, position, -1).astype(SEARCH_INDEX_DTYPE)
+def reverse_edge_indices(lazy_graph: LazyRoadGraph, road_key: np.ndarray) -> np.ndarray:
+    """区間ごとの、同じ道を逆に走る区間の番号（無ければ-1。一方通行等）。`road_key`は元の行の順の、道の番号（行きと帰りの2本だけが
+    同じ番号を持つ。`domain/road_network.py: edge_key`）。"""
+    key = np.asarray(road_key)[lazy_graph.edge_rows]
+    order = np.argsort(key, kind="stable")
+    paired = np.flatnonzero(key[order][1:] == key[order][:-1])
+    there, back = order[paired], order[paired + 1]
+    reverse = np.full(len(key), -1, dtype=SEARCH_INDEX_DTYPE)
+    reverse[there], reverse[back] = back, there
+    return reverse
 
 
 @dataclass
@@ -155,14 +146,14 @@ class SearchGraphStatics:
     csr: CsrGraphStructure
     # 区間の番号順の実距離（m）。
     edge_length_m: np.ndarray
-    # 区間ごとの、同じNode対の逆向きの区間の番号（無ければ-1。`reverse_edge_indices`）。
+    # 区間ごとの、同じ道を逆に走る区間の番号（無ければ-1。`reverse_edge_indices`）。
     reverse_edge: np.ndarray
 
 
-def build_search_graph_statics(lazy_graph: LazyRoadGraph, distance_m: np.ndarray) -> SearchGraphStatics:
-    """探索用の静的な派生物一式を組む。`distance_m`は元の行の順の区間の長さ。"""
+def build_search_graph_statics(lazy_graph: LazyRoadGraph, distance_m: np.ndarray, road_key: np.ndarray) -> SearchGraphStatics:
+    """探索用の静的な派生物一式を組む。`distance_m`と`road_key`（`reverse_edge_indices`）は元の行の順。"""
     return SearchGraphStatics(
         csr=_build_csr_structure(lazy_graph),
         edge_length_m=np.asarray(distance_m, dtype=float)[lazy_graph.edge_rows],
-        reverse_edge=reverse_edge_indices(lazy_graph),
+        reverse_edge=reverse_edge_indices(lazy_graph, road_key),
     )

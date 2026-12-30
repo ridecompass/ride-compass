@@ -2,7 +2,7 @@
 
 近道は、間の区間の順位がどれも両端より低い道を1本にまとめたもの。どの2区間の間の一番軽い道も、順位を上る近道の列と下る近道の列で
 表せる（Customizable Contraction Hierarchies。Dibbelt・Strasser・Wagner 2016）。形は費用に依らないので、道路網の配列と一緒に取込範囲の
-全体で1回だけ作り、生成のたびに探索範囲の分を切り出して費用を入れる（`domain/shortcut_table.py`）。
+全体で1回だけ作り、生成のたびに探索範囲の分を切り出して費用を入れる（`domain/shortcut_costs.py`）。
 
 順位は、道路網を少ない区間で2つに切ることを繰り返して決める（切った区間ほど上。Inertial Flow。Schild・Sommer 2015）。
 """
@@ -16,13 +16,15 @@ _FIXED_SHARE = 0.25
 _DIRECTIONS = ((1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, -1.0))
 
 
-def shortcut_columns(edge_from: np.ndarray, edge_to: np.ndarray, node_x: np.ndarray, node_y: np.ndarray) -> dict[str, np.ndarray]:
-    """区間の両端と点の位置から、道路網の近道の欄（`domain/road_network.py: RoadNetwork`の`shortcut_*`）を作る。"""
+def shortcut_columns(
+    edge_from: np.ndarray, edge_to: np.ndarray, road_key: np.ndarray, node_x: np.ndarray, node_y: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """区間の両端・道の番号（`domain/search_graph.py: reverse_edge_indices`）・点の位置から、道路網の近道の欄（`domain/road_network.py: RoadNetwork`の`shortcut_*`）を作る。"""
     graph = build_lazy_road_graph(edge_from, edge_to, len(node_x))
-    tail, head = graph.edge_from, graph.edge_to
+    tail, head, reverse = graph.edge_from, graph.edge_to, reverse_edge_indices(graph, road_key).astype(np.int64)
     order = np.empty(len(tail), dtype=np.int64)
-    order[np.argsort(_separator_rank(tail, head, reverse_edge_indices(graph).astype(np.int64), node_x, node_y), kind="stable")] = np.arange(len(tail))
-    source, target = _transitions(tail, head, len(node_x), order)
+    order[np.argsort(_separator_rank(tail, head, reverse, node_x, node_y), kind="stable")] = np.arange(len(tail))
+    source, target = _transitions(tail, head, reverse, len(node_x), order)
     # 部分木の順位を続き番号にする。形は変わらず、離れた場所どうしの計算を番号の範囲で分けられる。
     postorder = _postorder(_filled(*_joined_above(source, target, len(tail)))[2])
     order, source, target = postorder[order], postorder[source], postorder[target]
@@ -41,11 +43,11 @@ def shortcut_columns(edge_from: np.ndarray, edge_to: np.ndarray, node_x: np.ndar
             "shortcut_up_to": up_to, "shortcut_down_start": down_start, "shortcut_down_from": down_from}
 
 
-def _transitions(tail: np.ndarray, head: np.ndarray, node_count: int, order: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _transitions(tail: np.ndarray, head: np.ndarray, reverse: np.ndarray, node_count: int, order: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """同じ道をすぐ戻らない遷移（順位の組）。区間は始点の順に並ぶ。"""
     leaving = row_starts(tail, node_count)
     before, after = range_members(leaving[head], leaving[head + 1] - leaving[head])
-    kept = (head[after] != tail[before]) & (after != before)
+    kept = (after != reverse[before]) & (after != before)
     return order[before[kept]], order[after[kept]]
 
 
@@ -56,7 +58,7 @@ def _separator_rank(tail: np.ndarray, head: np.ndarray, reverse: np.ndarray, x: 
     """区間ごとの、切り口の順位（大きいほど上）。分かれ道の無い道は1本にまとめて切り、その最後の区間だけが順位を持つ
     （途中の区間は0で、一番下に置く）。"""
     node_count = len(x)
-    # 向きを除いた道。行きと帰りの両方があれば、番号の若いほうが代表する（出た点へ戻る輪は、自分が逆向きを兼ねる）。
+    # 向きを除いた道。行きと帰りの両方があれば、番号の若いほうが代表する。
     roads = np.flatnonzero((reverse < 0) | (np.arange(len(tail)) <= reverse))
     road_of = np.full(len(tail), -1, dtype=np.int64)
     road_of[roads] = np.arange(len(roads))

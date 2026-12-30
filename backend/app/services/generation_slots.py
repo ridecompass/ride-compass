@@ -1,8 +1,9 @@
-"""ルート生成の同時実行の枠と、枠を待つ待ち行列、受け付けた生成の取り消し。"""
+"""ルート生成の同時実行の枠と、枠を待つ待ち行列、受け付けた生成の取り消しと切り上げ。"""
 
 import asyncio
 import contextlib
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterator
+from contextvars import ContextVar
 from typing import Any
 
 
@@ -45,6 +46,32 @@ class GenerationSlots:
 
     def release(self) -> None:
         self._semaphore.release()
+
+
+class SearchCut:
+    """走っている生成に、探すのを切り上げて、見つけたルートで終えるよう伝える合図。"""
+
+    def __init__(self) -> None:
+        self._asked = False
+        self._listening = False
+
+    def ask(self) -> bool:
+        """切り上げるよう伝える。いま探していて、切り上げられるならTrue。"""
+        self._asked = True
+        return self._listening
+
+    @contextlib.contextmanager
+    def listened(self) -> Iterator[Callable[[], bool]]:
+        """探す間だけ使う。切り上げるよう伝えられたかを返す関数を渡す。"""
+        self._listening = True
+        try:
+            yield lambda: self._asked
+        finally:
+            self._listening = False
+
+
+#: いまの生成の合図。`run_step`で移した先のスレッドからも読める。
+SEARCH_CUT: ContextVar[SearchCut] = ContextVar("search_cut")
 
 
 async def run_step[T](step: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:

@@ -99,6 +99,17 @@ describe("生成の結果", () => {
     expect(rendered.result.current.generation.outcome).toBeNull();
   });
 
+  it("条件のとおりには出せなかった知らせは、その候補が並ぶ間だけ持つ", async () => {
+    const rendered = renderGeneration();
+    backend.respond([route("r1")], used(), undefined, ["指定した距離では着けません。"]);
+    await submit(rendered);
+    expect(rendered.result.current.generation.notices).toEqual(["指定した距離では着けません。"]);
+
+    backend.respond([route("r2")], used());
+    await submit(rendered);
+    expect(rendered.result.current.generation.notices).toEqual([]);
+  });
+
   it("backendが目的地を補正したら、置いた目的地を補正後の地点へ動かして知らせ、条件が変わったとは扱わない", async () => {
     const rendered = renderGeneration();
     placeDestination(rendered, A);
@@ -134,6 +145,7 @@ describe("生成の結果", () => {
             routes: [route("r1")],
             conditions: used({ destination: A, corrected_destination: B }),
             no_candidates_reason: null,
+            notices: [],
           },
         }),
       );

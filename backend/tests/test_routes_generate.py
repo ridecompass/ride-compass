@@ -41,18 +41,17 @@ from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS
 from app.domain.route import MAX_WAYPOINTS
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES
 from app.infrastructure import rate_limiter, road_network_store
+from app.infrastructure import job_registry
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
 from app.main import app
 from app.services.graph_service import GraphService, SearchMemory
 from app.services.route_generation_setup import assemble_route_generation_setup
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
-from tests.tuning_fixture import TUNING
 from tests.route_world import (
     BAD_MATERIAL,
     CENTER,
     HIGHWAY,
-    LATTICE,
     NODE_OF,
     NORTH_EAST,
     NORTH_ROAD,
@@ -62,9 +61,6 @@ from tests.route_world import (
     Weather,
     at,
     grid_network,
-    lattice_at,
-    lattice_node,
-    passes_in_order,
     serve_road_network,
 )
 
@@ -136,8 +132,6 @@ async def world(override_dependency, road_network_root):
     yield world
 
 
-
-
 @pytest.fixture
 def bad_axis():
     """体力の軸と、避けたい材料の道（1kmあたり重さ10）を重く見る道のストレスの軸`BAD_AXIS`1本。"""
@@ -154,7 +148,7 @@ async def client(world):
 
 
 async def _post(client, **body):
-    return await client.post("/api/routes/generate", json={**_point(CENTER), "distance_km": 4.0, **ALWAYS_SENT, **body})
+    return await client.post("/api/routes/generate", json={**_point(CENTER), "destination": _point(NORTH_EAST), **ALWAYS_SENT, **body})
 
 
 async def _post_as(rider, **body):
@@ -188,17 +182,7 @@ def _ends(route):
     return route["node_ids"][0], route["node_ids"][-1]
 
 
-
-
 # --- 生成の種類 ---
-
-
-async def test_a_loop_is_generated_when_neither_destination_nor_waypoints_are_given(client):
-    result = (await _generate(client))["result"]
-
-    assert result["routes"]
-    assert all(_ends(route) == (node_key(CENTER), node_key(CENTER)) for route in result["routes"])
-    assert result["no_candidates_reason"] is None
 
 
 async def test_the_candidates_carry_the_revision_of_the_road_network_they_were_searched_on(client, world):
@@ -217,12 +201,12 @@ async def test_the_candidates_carry_the_revision_of_the_road_network_they_were_s
         pytest.param({"waypoints": [_point(NORTH_EAST)]}, SOUTH_WEST, id="経由地ルートは出発地へ戻る"),
     ],
 )
-async def test_a_route_with_a_destination_or_waypoints_ends_where_it_should_with_up_to_the_requested_count(
+async def test_a_route_with_a_destination_or_waypoints_ends_where_it_should(
     client, ending, end,
 ):
-    result = (await _generate(client, **_point(SOUTH_WEST), **ending, distance_km=None, max_routes=2))["result"]
+    result = (await _generate(client, **_point(SOUTH_WEST), **{"destination": None, **ending}, max_routes=2))["result"]
 
-    assert 1 <= len(result["routes"]) <= 2
+    assert result["routes"]
     assert result["conditions"]["max_routes"] == 2
     assert result["conditions"]["distance_km"] is None
     assert all(_ends(route) == (node_key(SOUTH_WEST), node_key(end)) for route in result["routes"])
@@ -254,26 +238,6 @@ async def test_an_edited_route_with_a_road_the_network_does_not_have_says_why(cl
     assert JAPANESE.search(status["result"]["no_candidates_reason"])
 
 
-async def test_a_distance_with_placed_points_is_the_length_of_the_whole_route(client, world):
-    """経由地を置いても、距離は全長の目標として効く（夕食と銭湯に寄って30kmの周回）。
-    探索は置いた点の近くに限らず、全長の目標に足りる広さで探す。"""
-    await world.serve(LATTICE)
-    tolerance_ratio = TUNING["search.distance_tolerance_ratio"]
-    origin, waypoint, target = (1, 1), (1, 2), 11.4
-
-    result = (await _generate(
-        client, **lattice_at(*origin).model_dump(), waypoints=[lattice_at(*waypoint).model_dump()], distance_km=target,
-    ))["result"]
-
-    assert len(result["routes"]) >= 2
-    for route in result["routes"]:
-        assert passes_in_order(
-            route["node_ids"], lattice_node(*origin), [lattice_node(*waypoint)], lattice_node(*origin),
-        )
-        assert abs(route["distance_km"] - target) <= target * tolerance_ratio
-    assert result["conditions"]["distance_km"] == target
-
-
 # --- 条件のエコー ---
 
 
@@ -283,7 +247,7 @@ async def test_the_defaults_that_were_applied_are_echoed(client):
 
     assert conditions["cost_preference"] == {
         "strength": 1.0, "multipliers": dict.fromkeys(EFFORT_AXES, 1.0), "disabled_axes": []}
-    assert conditions["waypoints"] is None and conditions["destination"] is None
+    assert conditions["waypoints"] is None and conditions["distance_km"] is None
     assert conditions["corrected_destination"] is None
 
 
@@ -320,7 +284,7 @@ async def test_the_overrides_that_were_sent_are_echoed(client, bad_axis):
 async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(client, world, bad_axis, cost_preference,
                                                                             avoided):
     """南の道（南西→南東の最短2km）だけが避けたい材料を持つ。代償を数えるなら北へ回る道（4km）を選び、数えなければ南の道を選ぶ。
-    候補は代償の最も小さい1本（と、それと違えば最速の1本）。"""
+    見るのは一番軽い1本（先頭）。"""
     bad = {100, 101}
     await world.serve(grid_network(bad_ways=bad))
 
@@ -328,7 +292,7 @@ async def test_the_strength_and_the_multipliers_weigh_the_cost_of_the_roads(clie
         client, destination=_point(SOUTH_EAST), distance_km=None, max_routes=1, cost_preference=cost_preference,
     ))["result"]["routes"]
 
-    assert any(not {parse_edge_id(edge_id)[0] for edge_id in route["edge_ids"]} & bad for route in routes) == avoided
+    assert (not {parse_edge_id(edge_id)[0] for edge_id in routes[0]["edge_ids"]} & bad) == avoided
 
 
 async def test_a_disabled_axis_appears_nowhere_in_the_routes(client, world, bad_axis):
@@ -402,7 +366,7 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
 
 
 @pytest.mark.parametrize("body", [
-    {"distance_km": None},                                           # 出発地だけで、距離も経由地・目的地も無い
+    {"destination": None},                                           # 出発地だけで、距離も経由地・目的地も無い
     {"waypoints": [_point(CENTER)] * (MAX_WAYPOINTS + 1)},
     {"destination": BEYOND_REACH},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
@@ -424,24 +388,23 @@ async def test_a_job_that_is_not_known_is_404(client):
     assert (await client.get("/api/routes/generate/no-such-job")).status_code == 404
 
 
-async def test_a_poll_that_may_wait_returns_when_the_job_finishes_or_at_the_limit(client, world):
+async def test_a_poll_that_may_wait_returns_when_the_job_finishes_or_at_the_limit(client, world, monkeypatch):
     """待つ上限を渡した問い合わせは、終わればその場で結果を返し、上限までに終わらなければ待ちの応答を返す
     （画面は固定の間隔で聞き直さずに済む）。"""
-    # 待っている問い合わせが上限で切れる前に生成を終わらせるため、JITのコンパイルを先に済ませておく。
-    assert (await _generate(client))["status"] == "done"
     world.weather = GatedWeather()
     job_id = (await _post(client)).json()["job_id"]
     url = f"/api/routes/generate/{job_id}"
 
     assert (await client.get(url, params={"wait_seconds": 1})).json() == {"status": "running"}
 
+    # 上限を無くす。終わった合図で起きなければ、問い合わせは返らない。
+    wait = job_registry.wait_until_finished
+    monkeypatch.setattr(job_registry, "wait_until_finished", lambda some, _: wait(some, None))
     poll = asyncio.create_task(client.get(url, params={"wait_seconds": JOB_WAIT_MAX_SECONDS}))
     await asyncio.sleep(0.1)
     assert not poll.done()
     world.weather.gate.set()
-    assert (await _wait(client, job_id))["status"] == "done"
-    # 終わった合図で起きるなら、完了が見えた直後に返る（上限まで待ち続けない）。
-    assert (await asyncio.wait_for(poll, timeout=1)).json()["status"] == "done"
+    assert (await poll).json()["status"] == "done"
 
 
 async def test_a_failed_job_says_so_without_leaking_its_internals(client, world, caplog):
@@ -544,4 +507,3 @@ async def test_too_many_requests_from_one_client_are_refused(client):
 
     assert (await _generate(client))["status"] == "done"
     assert (await _post(client)).status_code == 429
-

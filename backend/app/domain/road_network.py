@@ -18,7 +18,6 @@ import logging
 import threading
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import NamedTuple
 
 import numpy as np
 from numba import njit
@@ -37,7 +36,6 @@ from app.domain.geo import (
     KM_PER_DEGREE_LATITUDE,
     LatLon,
     LatLonPoint,
-    haversine_distance_km_pairs,
     km_per_degree_longitude,
     to_degrees,
 )
@@ -205,7 +203,7 @@ class RoadNetwork:
     sorted_edge_key: NDArray[np.int64]
     sorted_edge_row: NDArray[np.int64]
 
-    # 近道の表の形（`domain/shortcut_shape.py`）。区間の行ごとの順位（同じ2点を結ぶ並行の区間は、1本のほかは-1）と、順位ごとの、それより
+    # 近道の表の形（`domain/shortcut_shape.py`）。区間の行ごとの順位と、順位ごとの、それより
     # 上で近道がつながる一番低い順位（無ければ-1）。
     shortcut_order: NDArray[np.int32]
     shortcut_parent: NDArray[np.int32]
@@ -273,6 +271,22 @@ class RoadNetwork:
     def edge_first_rows(self) -> np.ndarray:
         """区間ごとの一番若い行（区間の順）。区間の行は、ここから次の区間の一番若い行の前まで。道路網と同じ寿命で1回だけ求める。"""
         return np.flatnonzero(run_starts(self.edge_way_id) | run_starts(self.edge_segment))
+
+    @cached_property
+    def _corners(self) -> tuple[np.ndarray, np.ndarray]:
+        """道路網の全部のNodeに外接する矩形の、4つの角の緯度と経度。"""
+        south, north, west, east = (
+            float(to_degrees(np.array(pick(values)))) for values in (self.node_lat_e7, self.node_lon_e7) for pick in (np.min, np.max))
+        return np.array([south, south, north, north]), np.array([west, east, west, east])
+
+    def reaches(self, point: LatLon) -> bool:
+        """地点が、道路網のある範囲（全部のNodeに外接する矩形）の中か。"""
+        latitudes, longitudes = self._corners
+        return bool(latitudes[0] <= point.latitude <= latitudes[-1] and longitudes[0] <= point.longitude <= longitudes[-1])
+
+    def within(self, area: BoundingBox | SearchDisc) -> bool:
+        """道路網の全部が範囲`area`に入るか（これより広げても、道は増えない）。"""
+        return bool(area.covers(*self._corners).all())
 
     @cached_property
     def turn_hit_rows(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -587,55 +601,10 @@ def _points_along(start: np.ndarray, count: np.ndarray, forward: np.ndarray, row
     return np.where(np.repeat(forward[rows], counts), along, np.repeat(2 * first + counts - 1, counts) - along)
 
 
-class _Along(NamedTuple):
-    """区間の並びの、形の点と断面の点。位置は、何番目の区間の、どこまで進んだか（区間の番号×`gap`＋区間の長さに対する割合）。"""
-
-    latitudes: np.ndarray
-    longitudes: np.ndarray
-    # 区間ごとの、形の点の数。
-    counts: np.ndarray
-    shape_at: np.ndarray
-    # 標高のある断面の点だけ。
-    profile_at: np.ndarray
-    elevations_m: np.ndarray
-
-
-def _along(network: RoadNetwork, rows: np.ndarray, gap: int) -> _Along:
+def outline_points(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """全体の行`rows`の区間を順に走る時の、線の点の緯度・経度（度）と、区間ごとの点の数。"""
     points = _points_along(network.edge_shape_start, network.edge_shape_points, network.edge_forward, rows)
-    latitudes, longitudes, counts = to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
-    profile = _points_along(network.edge_profile_start, network.edge_profile_points, network.edge_forward, rows)
-    elevations_m = network.profile_elevation_m[profile]
-    known = ~np.isnan(elevations_m)
-    order = np.arange(len(rows)) * gap
-    along_km = np.concatenate([[0.0], np.cumsum(haversine_distance_km_pairs(latitudes[:-1], longitudes[:-1], latitudes[1:], longitudes[1:]))])
-    last = np.cumsum(counts) - 1
-    start_km, end_km = np.repeat(along_km[last - counts + 1], counts), np.repeat(along_km[last], counts)
-    profile_counts = network.edge_profile_points[rows]
-    position = network.profile_position[profile].astype(np.float64)
-    return _Along(
-        latitudes, longitudes, counts, np.repeat(order, counts) + (along_km - start_km) / np.maximum(end_km - start_km, 1e-9),
-        (np.repeat(order, profile_counts) + np.where(np.repeat(network.edge_forward[rows], profile_counts), position, 1.0 - position))[known],
-        elevations_m[known])
-
-
-def outlines_of(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """つながっているとは限らない、全体の行`rows`の区間の、形の点の緯度・経度・標高（m。標高の無い区間はNaN）と、区間ごとの点の数。"""
-    along = _along(network, rows, 2)
-    if not len(along.profile_at):
-        return along.latitudes, along.longitudes, np.full(len(along.latitudes), np.nan), along.counts
-    known = np.isin(np.arange(len(rows)), along.profile_at // 2)
-    elevations_m = np.where(np.repeat(known, along.counts), np.interp(along.shape_at, along.profile_at, along.elevations_m), np.nan)
-    return along.latitudes, along.longitudes, elevations_m, along.counts
-
-
-def shape_along(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """全体の行`rows`の区間を順に走る道の、形の点と断面の点を並べた緯度・経度・標高（m）。
-
-    点の間は直線で結ぶ。標高の無い所は前後の標高を結び、どこにも無ければNaN。"""
-    along = _along(network, rows, 1)
-    at = np.union1d(along.shape_at, along.profile_at)
-    return (np.interp(at, along.shape_at, along.latitudes), np.interp(at, along.shape_at, along.longitudes),
-            np.interp(at, along.profile_at, along.elevations_m) if len(along.profile_at) else np.full(len(at), np.nan))
+    return to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
 
 
 def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | None], ...]:

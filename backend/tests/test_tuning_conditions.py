@@ -18,10 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.elevation_profile import profile_spans
 from app.batch import derive_counts, derive_elevation
-from app.domain import cycling_speed, ledger_costs, route_search, traffic
+from app.domain import cycling_speed, ledger_costs, traffic
 from app.domain.cost_preference import CostPreference
 from app.domain.road_avoidance import level_multipliers
-from app.domain.route_rules import RouteRules
 from app.domain.tuning import (
     ELEVATION_PROFILE_STEP_ID,
     ELEVATION_PROFILE_TOLERANCE_ID,
@@ -83,14 +82,6 @@ _UNUSABLE = [
     ("speed.max_climb_power_ratio", 0.5, _speed_model),
     ("speed.walking_kmh", 0.0, _speed_model),
     ("speed.carrying_kmh", 0.0, _speed_model),
-    ("search.detour_window_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
-    ("search.detour_max_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
-    ("search.retrace_max_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
-    ("divided.named_gap_m", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
-    ("search.loop_max_overlap_ratio", 1.5, lambda: RouteRules.of(20_000.0, current_tuning())),
-    ("search.relay_join_ratio", 0.0, lambda: RouteRules.of(20_000.0, current_tuning())),
-    ("search.relay_separation_ratio", 0.0, lambda: route_search.relay_separation_km(20.0, current_tuning())),
-    ("search.alternative_max_cost_stretch", 0.5, lambda: route_search.alternative_cost_limit(1.0, current_tuning())),
     ("avoidance.avoid_cost_multiplier", 0.5, lambda: level_multipliers(current_tuning())),
     ("avoidance.prefer_cost_multiplier", 1.5, lambda: level_multipliers(current_tuning())),
 ]

@@ -1,4 +1,4 @@
-"""走りたい帯が、どの区間を安くするか（`domain/map_marks.py: RideBandRows`）。"""
+"""ルートが走りたい帯に沿って進む長さと、寄せて探す時の割り引き（`domain/map_marks.py: RideBandRows`）。"""
 
 import numpy as np
 import pytest
@@ -21,39 +21,48 @@ BAND = RideBandMark(kind="ride_band", width_m=200.0,
                     path=[Coordinates(latitude=lat, longitude=lon) for lat, lon in (_at(0, 0), _at(1000, 0))])
 
 
-def _ends(
-    from_lat: float, from_lon: float, to_lat: float, to_lon: float
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """1区間の両端を、`RoadSlice.edge_ends`と同じ形（緯度・経度の列の組）にする。"""
-    return np.array([from_lat]), np.array([from_lon]), np.array([to_lat]), np.array([to_lon])
+def _rows(bands: list[RideBandMark], *edges: tuple[tuple[float, float], tuple[float, float], float]) -> RideBandRows:
+    """区間ごとの（始点, 終点, 長さm）から。"""
+    starts, stops, lengths = zip(*edges, strict=True)
+    from_lat, from_lon = np.array([_at(*start) for start in starts]).T
+    to_lat, to_lon = np.array([_at(*stop) for stop in stops]).T
+    return RideBandRows.of(bands, (from_lat, from_lon, to_lat, to_lon), np.array(lengths), 0.6)
 
 
-@pytest.mark.parametrize(("start", "end", "hit"), [
+@pytest.mark.parametrize(("start", "end", "along_m"), [
     # 帯の近くを描いた向きに走る区間（帯の線から少し離れていても、両端が幅の半分以内なら近い）。
-    ((200, 50), (400, 60), True),
+    ((200, 50), (400, 60), 200),
     # 同じ道を反対向きに走る区間。
-    ((400, 60), (200, 50), False),
+    ((400, 60), (200, 50), 0),
     # 片方の端が幅の半分（100m）より離れた区間。
-    ((200, 50), (400, 150), False),
-    # 帯を横切る区間（両端は幅の半分以内でも、向きが沿わない）。
-    ((500, -80), (510, 80), False),
+    ((200, 50), (400, 150), 0),
+    # 帯を真横に横切る区間。
+    ((500, -80), (500, 80), 0),
+    # 斜めに進む区間は、線に沿って前へ進んだ分だけ。
+    ((500, -80), (560, 80), 60),
 ])
-def test_a_band_lowers_only_the_roads_near_it_ridden_in_the_direction_it_was_drawn(start, end, hit):
-    from_lat, from_lon = _at(*start)
-    to_lat, to_lon = _at(*end)
+def test_only_the_length_moved_forward_along_the_band_counts(start, end, along_m):
+    length_m = float(np.hypot(end[0] - start[0], end[1] - start[1]))
 
-    rows = RideBandRows.of([BAND], _ends(from_lat, from_lon, to_lat, to_lon), 0.6)
+    rows = _rows([BAND], (start, end, length_m))
 
-    assert rows.hits.tolist() == [[hit]]
-    assert rows.cost_scale.tolist() == [0.6 if hit else 1.0]
+    assert rows.km_on([0]) == [pytest.approx(along_m / 1000, abs=1e-6)]
+    assert rows.cost_scale.tolist() == [pytest.approx(1 - 0.4 * along_m / length_m, abs=1e-5)]
+    assert bool(rows) == (along_m > 0)
+
+
+def test_the_same_stretch_ridden_twice_counts_once():
+    first, overlapping = ((200, 0), (400, 0), 200.0), ((300, 20), (500, 20), 200.0)
+
+    rows = _rows([BAND], first, overlapping)
+
+    assert rows.km_on([0, 0]) == [pytest.approx(0.2, abs=1e-5)]
+    assert rows.newly_along([0, 1, 0])[0].tolist() == pytest.approx([200, 100, 0], abs=0.01)
 
 
 def test_roads_near_two_bands_are_lowered_once_and_counted_for_each_band():
-    """帯が重なる区間の倍率は1回だけ掛かり、通った長さは帯ごとに数える。"""
-    from_lat, from_lon = _at(200, 0)
-    to_lat, to_lon = _at(400, 0)
+    """帯が重なる区間の割り引きは1回だけで、沿った長さは帯ごとに数える。"""
+    rows = _rows([BAND, BAND], ((200, 0), (400, 0), 200.0))
 
-    rows = RideBandRows.of([BAND, BAND], _ends(from_lat, from_lon, to_lat, to_lon), 0.6)
-
-    assert rows.cost_scale.tolist() == [0.6]
-    assert rows.km_on([0], np.array([200.0])) == [pytest.approx(0.2), pytest.approx(0.2)]
+    assert rows.cost_scale.tolist() == [pytest.approx(0.6)]
+    assert rows.km_on([0]) == [pytest.approx(0.2), pytest.approx(0.2)]

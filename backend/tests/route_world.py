@@ -7,6 +7,7 @@
 
 import itertools
 import math
+from collections.abc import Sequence
 from datetime import datetime
 import shutil
 from dataclasses import replace
@@ -18,13 +19,13 @@ from app.services.route_generation_setup import assemble_route_generation_setup
 from app.domain.geo import haversine_distance_km, to_degrees
 from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
+from app.domain.map_marks import RideBandMark
 from app.domain.traffic import stop_count_material_ids
 from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
 from app.domain.wind import ForecastTimes
-from app.domain.map_marks import RideBandMark
 from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
@@ -228,7 +229,7 @@ async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
 async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
-    cost_preference: CostPreference = CostPreference(), map_marks: tuple[RideBandMark, ...] = (),
+    cost_preference: CostPreference = CostPreference(), map_marks: Sequence[RideBandMark] = (),
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
     await serve_road_network(root, network)
@@ -341,7 +342,7 @@ DEPARTURE = datetime(2026, 9, 22, 8, 10, tzinfo=JST)
 
 
 def fastest_of(candidates):
-    """一覧の中で所要時間が最小の候補（基準線）。"""
+    """一覧の中で所要時間が最小の候補。"""
     return min(candidates, key=lambda c: c.estimated_duration_seconds)
 
 
@@ -352,8 +353,7 @@ def evaluated_route(*, distance_km: float, estimated_duration_seconds: float, co
     return EvaluatedRoute(**{
         "direction_label": "", "geometry": {"type": "LineString", "coordinates": []}, "point_distances_m": [],
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
-        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
-                                    turn_penalty_seconds=0.0),
+        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0),
         "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [],
         "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [], "hard_spots": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,

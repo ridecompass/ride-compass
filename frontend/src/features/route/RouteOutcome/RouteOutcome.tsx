@@ -29,8 +29,8 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 
 interface RouteOutcomeProps {
   results: RouteResults;
-  /** 生成の進み方・目的地の補正。 */
-  generation: Pick<RouteGeneration, "destinationCorrected" | "running" | "progressLabel">;
+  /** 生成の進み方・目的地の補正・候補に添える知らせ。 */
+  generation: Pick<RouteGeneration, "destinationCorrected" | "notices" | "running" | "progressLabel">;
   edit: Pick<RouteEditView, "panel">;
 }
 
@@ -80,6 +80,9 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
     <>
       {progress}
       {generation.destinationCorrected && <WarningText>{t("outcome.destinationCorrected")}</WarningText>}
+      {generation.notices.map((notice) => (
+        <WarningText key={notice}>{notice}</WarningText>
+      ))}
       {windNotice !== null && <WarningText>{windNotice}</WarningText>}
       {reusedRouteId !== null && (
         <p className={cn(textVariants({ variant: "hint" }), "m-0")}>

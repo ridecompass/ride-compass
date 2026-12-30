@@ -25,7 +25,7 @@ rasterio==1.5.1
 # infrastructure/msm_client.pyが使う。
 omfiles==1.2.0
 numpy==2.5.2
-# 経路探索の本体（domain/routing.py）をJITコンパイルする。到達時刻をラベルとして持ち回る
+# 経路探索の本体（domain/road_costs.py・shortcut_costs.py等）をJITコンパイルする。到達時刻をラベルとして持ち回る
 # 探索は、コストが辺の静的な属性であることを前提にしたライブラリ（rustworkx・scipy）の
 # コールバックでは表せず、自前で書く必要がある。aarch64のwheelが提供されており本番VM
 # （Oracle Cloud ARM）でもそのまま入る。

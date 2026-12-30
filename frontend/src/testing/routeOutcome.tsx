@@ -76,7 +76,7 @@ export function resultsOf(
 export type Generation = ComponentProps<typeof RouteOutcome>["generation"];
 
 export function generationOf(overrides: Partial<Generation> = {}): Generation {
-  return { ...IDLE_GENERATION, destinationCorrected: false, ...overrides };
+  return { ...IDLE_GENERATION, destinationCorrected: false, notices: [], ...overrides };
 }
 
 export function renderOutcome({

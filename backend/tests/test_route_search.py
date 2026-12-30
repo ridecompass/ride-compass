@@ -11,7 +11,7 @@
 - 道路網から経路を作る一連の振る舞い → `test_route_generation_behavior.py`（公開の入口`RouteGenerator`から、小さな道路網で確かめる）。
   エンジンの途中状態（`RoadGraphContext`等）を手で組むテストはここに置かない——道路網の持ち方や
   組み立てを作り替えるたびに足場ごと書き直すことになり、振る舞いは何も守らない。
-- レグごとの費用の配列の合成 → `test_leg_costs.py`。探索 → `test_routing.py`。候補の決まり → `test_route_rules.py`。
+- レグごとの費用の配列の合成 → `test_leg_costs.py`。出てくるルートの決まり → `test_route_requirements.py`。
 """
 import numpy as np
 import pytest
@@ -20,16 +20,9 @@ from app.domain.graph import LeanEdge
 from app.domain.route import elevation_gain
 from app.domain.route_line import concat_edge_geometries
 from app.domain.route_search import (
-    PER_KM_QUANTUM,
-    candidate_order,
-    order_by_cost_per_km,
-    reverse_leg_assignment,
     route_passages,
-    spaced_in_order,
 )
 from app.domain.leg_costs import LegCostArrays
-from app.domain.geo import KM_PER_DEGREE_LATITUDE
-from tests.route_world import evaluated_route
 
 
 # --------------------------------------------------------------------------------------
@@ -45,11 +38,6 @@ def lean_edge(edge_id, *, geometry=None, profile=()):
         geometry=[] if geometry is None else geometry, distance_m=100.0,
         osm_way_id=1, segment_index=0, forward=True, profile=profile,
     )
-
-
-def draft(distance_km, duration_seconds, cost_seconds):
-    """並びの鍵が読む距離・所要時間・費用だけを持つ候補。"""
-    return evaluated_route(distance_km=distance_km, estimated_duration_seconds=duration_seconds, cost_seconds=cost_seconds)
 
 
 # --------------------------------------------------------------------------------------
@@ -109,28 +97,6 @@ def test_elevation_gain_sums_only_present_values(gains, expected):
 # --------------------------------------------------------------------------------------
 
 
-def test_reverse_leg_assignment_renumbers_as_well_as_reverses():
-    """並びだけ反転すると、走り始めを帰着時刻の風で評価することになる。"""
-    assert reverse_leg_assignment([0, 0, 0, 1, 1]) == [0, 0, 1, 1, 1]
-
-
-def test_routes_of_a_set_distance_are_ordered_by_the_cost_per_km_and_the_others_by_the_cost():
-    """長い周回（20km・費用4000秒）は短い周回（5km・費用1100秒）より費用の総量が多いが、1kmあたりでは少ない。長さの指定が
-    あると候補の距離が目標の幅の中でばらつくので、総量で並べると短い候補が先頭に寄る。指定が無ければ費用の総量で並べる。"""
-    long_loop, short_loop = draft(20.0, 3600.0, 4000.0), draft(5.0, 900.0, 1100.0)
-
-    assert sorted([short_loop, long_loop], key=lambda c: candidate_order(c, per_km=True).seconds) == [long_loop, short_loop]
-    assert sorted([long_loop, short_loop], key=lambda c: candidate_order(c, per_km=False).seconds) == [short_loop, long_loop]
-
-
-def test_loops_count_the_time_as_well_as_the_penalty():
-    """周回は1kmあたりの代償だけでなく、所要時間も入れた1kmあたりの費用で並べる（探索が最小にした費用と同じ考え方）。
-    遅い周回（10km・所要時間3000秒・代償100秒）は代償が少ないが、速い周回（10km・1800秒・代償300秒）より費用が多い。"""
-    slow, quick = draft(10.0, 3000.0, 3100.0), draft(10.0, 1800.0, 2100.0)
-
-    assert sorted([slow, quick], key=lambda c: candidate_order(c, per_km=True).seconds) == [quick, slow]
-
-
 # --------------------------------------------------------------------------------------
 # 経路の区間ごとの時刻
 # --------------------------------------------------------------------------------------
@@ -149,21 +115,3 @@ def test_route_passages_start_each_edge_after_the_ride_and_the_waits_before_it()
 # --------------------------------------------------------------------------------------
 # 途中の点の選び
 # --------------------------------------------------------------------------------------
-
-
-def test_cost_per_km_order_treats_differences_below_the_quantum_as_ties():
-    """1kmあたりの費用が刻み（`PER_KM_QUANTUM`）より小さく違う点は同点で、番号の順に並ぶ。刻みより大きく違えば費用の順。
-    刻みより細かい差で並びが入れ替わると、同じ条件の生成で返る周回が実行ごとに変わる。"""
-    length_m = np.array([1000.0, 1000.0, 1000.0])
-    cost = np.array([100.0 + PER_KM_QUANTUM * 0.2, 100.0, 100.0 - PER_KM_QUANTUM * 2])
-    order = order_by_cost_per_km(np.array([4, 7, 9]), cost, length_m)
-    assert np.array([4, 7, 9])[order].tolist() == [9, 4, 7]
-
-
-def test_points_nearer_than_the_separation_to_one_already_taken_are_skipped():
-    """並びの先の点が優先で、飛ばした点の近くにあるだけの点は残る。"""
-    north_km = np.array([0.0, 0.9, 1.8, 1.05])
-
-    kept = spaced_in_order(35.0 + north_km / KM_PER_DEGREE_LATITUDE, np.full(4, 139.0), 1.0)
-
-    assert kept.tolist() == [0, 2]

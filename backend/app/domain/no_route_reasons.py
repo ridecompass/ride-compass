@@ -1,4 +1,4 @@
-"""ルート生成が候補を1本も返せないときの、利用者へ見せる理由の文。
+"""ルート生成が候補を1本も返せないときの理由と、条件のとおりには出せなかったときの知らせの、利用者へ見せる文。
 
 道を選ぶ設定で結果が変わりうる理由は、変えてみる設定として、地図の道路のまとまり（`ROAD_OVERLAY_GROUP`）の名前を名指す。
 """
@@ -31,11 +31,15 @@ UNREACHABLE_DESTINATION_REASON = (
 )
 
 
+#: 指定した距離ではどうしても着けず、距離の指定が無いものとしてルートを出した時。
+TOO_FAR_FOR_LENGTH_NOTICE = "指定した距離では着けません。"
+
+
 def no_route_of_length_reason(distance_km: float, closes_alone: bool) -> str:
     """長さの指定に合う経路が1本も無かったとき。`closes_alone`は経由地も目的地も置かない周回か。"""
     if closes_alone:
         return (
-            f"出発地から回って全長{distance_km:.1f}km前後で戻れる経路が見つかりませんでした。"
+            "この距離の周回は見つかりませんでした。"
             f"距離や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
         )
     return (

@@ -30,8 +30,9 @@ afterEach(() => {
 
 const LIST = translate("route.outcome.list");
 const burden = (amount: string) => translate.markup("route.outcome.burden", { amount: () => amount });
-const meaning = (mark: "recommended" | "fastest" | "lightest" | "nearest" | "shortest") =>
-  translate(`route.outcome.mark.meaning.${mark}`);
+type Mark = "lightest" | "fastest" | "burden" | "nearest" | "shortest";
+const meaning = (mark: Mark) => translate(`route.outcome.mark.meaning.${mark}`);
+const legend = (mark: Mark) => translate(`route.outcome.mark.legend.${mark}`);
 const nameOf = (number: number) => candidateName(number - 1);
 
 function listTexts(): string[] {
@@ -66,6 +67,14 @@ describe("候補の上の知らせ", () => {
       generation: generationOf({ destinationCorrected: on }),
     });
     expect(screen.queryAllByRole("status")).toHaveLength(on ? 1 : 0);
+  });
+
+  it("条件のとおりには出せなかった知らせを、そのままの文で出す", () => {
+    renderOutcome({
+      results: resultsOf({ generated: [FAST] }),
+      generation: generationOf({ notices: ["指定した距離では着けません。"] }),
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("指定した距離では着けません。");
   });
 
   it.each([
@@ -111,37 +120,23 @@ function sortedValues(): string[][] {
 }
 
 describe("候補の一覧", () => {
-  it("おすすめの1番・最速・負荷が最も少ない・距離が最も短い候補に印を付け、最速の1本も前へ動かさない", () => {
-    renderOutcome({ results: resultsOf({ generated: [SLOW, { ...FAST, is_fastest: true }] }) });
+  it("backendが付けた印だけを候補に載せ、同じ印を凡例に並べ、最速の1本も前へ動かさない", () => {
+    const generated = [
+      { ...SLOW, is_lightest: true, is_closest: true },
+      { ...FAST, is_fastest: true, is_least_burden: true },
+    ];
+    renderOutcome({ results: resultsOf({ generated }) });
     expect(marksOnCards()).toEqual([
-      [meaning("recommended"), meaning("lightest")],
-      [meaning("fastest"), meaning("shortest")],
+      [meaning("lightest"), meaning("nearest")],
+      [meaning("fastest"), meaning("burden")],
     ]);
-    expect(within(cards()[0]).getByRole("img", { name: meaning("recommended") })).toHaveAttribute(
+    expect(within(cards()[0]).getByRole("img", { name: meaning("lightest") })).toHaveAttribute(
       "title",
-      meaning("recommended"),
+      meaning("lightest"),
     );
-  });
-
-  it.each([
-    [
-      "周回で距離の目標があれば、目標に最も近い候補に付ける",
-      20,
-      "nearest",
-      [19.04, 20.96, 20.04],
-      [false, false, true],
-    ],
-    [
-      "目標が無ければ最も短い候補に付け、出した距離で同じに見える候補は全部に付ける",
-      null,
-      "shortest",
-      [10.04, 10.01, 12],
-      [true, true, false],
-    ],
-  ] as const)("距離の印: %s", (_, distanceGoalKm, mark, kms, expected) => {
-    const generated = kms.map((km, index) => route(`r${index}`, { distance_km: km }));
-    renderOutcome({ results: resultsOf({ generated, distanceGoalKm }) });
-    expect(marksOnCards().map((marks) => marks.includes(meaning(mark)))).toEqual(expected);
+    for (const mark of ["lightest", "fastest", "burden", "nearest"] as const)
+      expect(screen.getByText(legend(mark))).toBeVisible();
+    expect(screen.queryByText(legend("shortest"))).not.toBeInTheDocument();
   });
 
   it("生成した候補が1本だけなら、比べる相手が無いので印も並べ方のボタンも出さず、並べ方の値も強めない", () => {

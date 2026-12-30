@@ -28,8 +28,13 @@ export function serveGenerationJobs() {
     /** やめた生成の要求（backend へやめたことを伝えたか）。 */
     cancelled,
     /** 次の生成は、最初の問い合わせで終わって`routes`を返す。 */
-    respond(routes: RouteCandidate[], conditions: GenerationConditions, noCandidatesReason?: string) {
-      const result = { routes, conditions, no_candidates_reason: noCandidatesReason ?? null };
+    respond(
+      routes: RouteCandidate[],
+      conditions: GenerationConditions,
+      noCandidatesReason?: string,
+      notices: string[] = [],
+    ) {
+      const result = { routes, conditions, no_candidates_reason: noCandidatesReason ?? null, notices };
       replies.push(() => Response.json({ status: "done", result } satisfies RouteGenerateJobStatusResponse));
     },
     /** 次の生成は、ジョブが`message`で失敗する。 */

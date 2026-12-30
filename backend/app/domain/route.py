@@ -23,7 +23,6 @@ DISTANCE_KM_DECIMALS = 2
 ELEVATION_M_DECIMALS = 1
 #: 応答の秒（費用・代償の内訳）の桁。
 COST_SECONDS_DECIMALS = 1
-#: 応答の止まる回数の見込みの桁。
 #: 応答の道の向き（度）の桁。
 ROAD_BEARING_DEG_DECIMALS = 0
 
@@ -74,11 +73,11 @@ class RoadClassStretch(StrictModel):
 
 
 class PenaltyBreakdown(StrictModel):
-    """代償の秒の内訳（費目の帳簿の式、`domain/ledger_costs.py`）。所要時間・軸ごとの代償・避け方の倍率が増減した秒・曲がる所の罰の
-    秒の和が費用になる。
+    """代償の秒の内訳（費目の帳簿の式、`domain/ledger_costs.py`）。所要時間・軸ごとの代償・避け方の倍率が増減した秒の
+    和が費用になる。
 
     区間（ルートの線の一片）の内訳は通った道の分に、区間で曲がる所の漕ぎ出しを、その費目（慣性）を持つ軸の秒として足したもの。
-    候補の内訳はルート全体の損で、区間の和に曲がる所の罰を足したもの。軸の名前と帳簿は`GET /api/cost-axes`が持つ。
+    候補の内訳はルート全体の損で、区間の和。軸の名前と帳簿は`GET /api/cost-axes`が持つ。
     """
 
     # 軸id→代償の秒（つまみ×倍率を掛けたもの）。数える軸だけを持ち（無効の軸は無い）、秒が0の軸も0として持つ。
@@ -87,25 +86,19 @@ class PenaltyBreakdown(StrictModel):
     # 上乗せした秒（0以上）。
     preferred_seconds: float
     avoided_seconds: float
-    # 地図に描いた走りたい帯の倍率が、区間の費用（避け方の倍率を掛けた所要時間と代償の和）から下げた秒（0以下）。
-    ride_band_seconds: float
-    # 曲がる所の罰（選ばせないために置く秒。Uターン）の和（0以上）。実際に失う時間ではないので所要時間に入らず、道の負荷でも
-    # ないので1kmあたりの代償にも入らない。区間（道1本の分）は曲がる所を持たないので0。
-    turn_penalty_seconds: float
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def total_seconds(self) -> float:
-        """代償の秒の和（軸ごとの秒と避け方の秒と帯の秒と曲がる所の罰の秒）。所要時間に足すと、候補を並べた費用になる。好む道や
-        帯に沿う道を通ると負になりうる。"""
-        return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds + self.ride_band_seconds
-                         + self.turn_penalty_seconds), COST_SECONDS_DECIMALS)
+        """代償の秒の和（軸ごとの秒と避け方の秒）。所要時間に足すと、候補の費用になる。好む道を通ると負に
+        なりうる。"""
+        return round(sum(self.axis_seconds.values(), self.preferred_seconds + self.avoided_seconds), COST_SECONDS_DECIMALS)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def burden_seconds(self) -> float:
-        """負担の秒（軸ごとの代償の秒の和）。好む・避ける・走りたい帯・曲がる所の罰の秒は、候補を選ぶための補正で道の負担ではない
-        ので入れない（帯を描く・好みを変えるで、同じ道の負担が変わらない）。画面の「負荷」はこれを出す。"""
+        """負担の秒（軸ごとの代償の秒の和）。好む・避けるの秒は、候補を選ぶための補正で道の負担ではない
+        ので入れない（好みを変えても、同じ道の負担が変わらない）。画面の「負荷」はこれを出す。"""
         return round(sum(self.axis_seconds.values(), 0.0), COST_SECONDS_DECIMALS)
 
 
@@ -140,8 +133,6 @@ class PenaltyParts(Protocol):
     def preferred_seconds(self) -> float: ...
     @property
     def avoided_seconds(self) -> float: ...
-    @property
-    def ride_band_seconds(self) -> float: ...
 
 
 def _summed_axis_seconds(parts: Iterable[PenaltyParts]) -> dict[str, float]:
@@ -153,15 +144,13 @@ def _summed_axis_seconds(parts: Iterable[PenaltyParts]) -> dict[str, float]:
     return totals
 
 
-def merge_penalty_breakdowns(parts: Iterable[PenaltyParts], turn_penalty_seconds: float) -> PenaltyBreakdown:
-    """内訳を足し合わせる（秒は足せる）。`turn_penalty_seconds`は、足し合わせる範囲の曲がる所の罰の秒。"""
+def merge_penalty_breakdowns(parts: Iterable[PenaltyParts]) -> PenaltyBreakdown:
+    """内訳を足し合わせる（秒は足せる）。"""
     present = list(parts)
     return PenaltyBreakdown.model_construct(
         axis_seconds={axis_id: round(seconds, COST_SECONDS_DECIMALS) for axis_id, seconds in _summed_axis_seconds(present).items()},
         preferred_seconds=round(sum(part.preferred_seconds for part in present), COST_SECONDS_DECIMALS),
         avoided_seconds=round(sum(part.avoided_seconds for part in present), COST_SECONDS_DECIMALS),
-        ride_band_seconds=round(sum(part.ride_band_seconds for part in present), COST_SECONDS_DECIMALS),
-        turn_penalty_seconds=round(turn_penalty_seconds, COST_SECONDS_DECIMALS),
     )
 
 
@@ -254,8 +243,8 @@ class RouteSegmentDetail(SectionFacts):
     # 避け方の倍率が所要時間から足し引きした道を、倍率を決めた行ごとに（区間の中で最初に通る順）。秒の和は`penalty`の
     # `preferred_seconds`と`avoided_seconds`の和。地図のルートの両脇の線の理由として、区間の小窓が出す。
     avoidance_stretches: list[AvoidanceStretch]
-    # 区間の道のどれかで、時刻で変わる交通規制を効くとみなしたか。ルートは通る見込みの時間帯を較正値
-    # `regulation.margin_minutes`だけ広げて規制を見込むので、地図（選んだ出発の時刻そのもので塗る）では規制の外に見える道でも、
+    # 区間の道のどれかで、時刻で変わる交通規制を効くとみなしたか。ルートは着くまでの時間の前後に
+    # 安全マージンをみて規制を見込むので、地図（選んだ出発の時刻そのもので塗る）では規制の外に見える道でも、
     # 規制の道として避け方を当てたことがある。区間の小窓がその理由を添える。
     regulation_margin: bool
     # 区間にある止まる所（信号・右左折等）の数を、多い順に（0の種類は無い）。区間の境目の所は、先に通る区間だけが持つ。
@@ -298,7 +287,6 @@ class EdgeSegment(EdgeFacts):
     axis_seconds: dict[str, float]
     preferred_seconds: float
     avoided_seconds: float
-    ride_band_seconds: float
     # 避け方の倍率を決めた行の代表の鍵と、組んだ段（どの行にも当たらなければNone）。ビンへは`_merge_avoidance_stretches`で畳む。
     deciding_row: tuple[str, AvoidanceLevel] | None
     # 通ったレグの判定が、この道で時刻で変わる交通規制の組を効くとみなしたか（`domain/timed_regulations.py`）。
@@ -386,7 +374,7 @@ class EvaluatedRoute(StrictModel):
     # 候補全体の代償の秒の内訳。
     penalty: PenaltyBreakdown
     # 候補全体の1kmあたりの負担の秒（曲がる所の漕ぎ出しを含むルート全体の負担。`penalty_seconds_per_km`）を、利用者のつまみと倍率を
-    # 掛けずに数えたもの——掛けると、負荷を重く見る人には同じ道が重い段の色になる。好む・避ける・走りたい帯・曲がる所の罰の秒も
+    # 掛けずに数えたもの——掛けると、負荷を重く見る人には同じ道が重い段の色になる。好む・避けるの秒も
     # 道の負担でないので入れない。候補の帯はこれを`ROUTE_BURDEN_BANDS`の段で塗る。
     penalty_seconds_per_km: float
 
@@ -406,15 +394,15 @@ class EvaluatedRoute(StrictModel):
     # 置いた経由地を通る所の始点からの道のり（km）を、置いた順に。線の点ごとの道のり（`point_distances_m`）と同じ物差し。
     # 区間をつないで組んだ経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
     waypoint_distances_km: list[float]
-    # 要求の地図に描いた走りたい帯ごとの、帯の近くを描いた向きに沿って通った長さ（km、帯の並び。帯が無ければ空）。
+    # 要求の地図に描いた走りたい帯ごとの、帯の線に沿って描いた向きへ進んだ長さ（km、帯の並び。同じ所を2回走った分は1回。帯が無ければ空）。
     ride_band_km: list[float]
 
 
 class CandidateOrder(StrictModel):
-    """生成の応答が候補を並べた値（`domain/route_search.py: candidate_order`）。応答はこの値の小さい順に並ぶ。"""
+    """生成の応答が候補を比べた値。応答は評価点の順に並ぶので、この値の順とは限らない。"""
 
-    # 長さの指定がある生成ならTrueで、`seconds`は費用（`cost_seconds`）を道のり1kmあたりにした秒（レンズの値と同じ桁へ丸めたもの）。
-    # 無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用の合計。
+    # 目標距離がある生成ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりにした秒（レンズの値と同じ桁へ
+    # 丸めたもの）。無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用（`cost_seconds`）の合計。
     per_km: bool
     seconds: float
 
@@ -451,7 +439,7 @@ class RouteEditResult(StrictModel):
 class RouteCandidate(EvaluatedRoute):
     """応答の1本のルート候補。
 
-    生成の応答は、長さの指定があれば1kmあたりの費用、無ければ費用（`cost_seconds`）の合計の小さい順に並べる（`order`）。
+    生成の応答は、評価点の高い順（周回は方向ごとに一番高いものが先）に並ぶ。
     """
 
     # 応答の中で一意のid・種類・最速の印は、並べ終えた最後に`services/route_generator.py: _label`だけが付ける。
@@ -459,9 +447,17 @@ class RouteCandidate(EvaluatedRoute):
     id: str
     # 終点が出発地なら`loop`、ほかの所なら`destination`、ルート編集で変えた経路は`edited`。
     kind: RouteKind
-    # 返す候補のうち見積もりの所要時間がいちばん短い1本。候補が2本以上あるときだけ1本に付く
-    # （`domain/route_search.py: quickest_route`）。
+    # 目的別の一番の印。1本にいくつ付いてもよい。
+    # 軽い: 単位コスト（目標距離があれば有効距離あたりの費用、無ければ費用）が最小。
+    is_lightest: bool
+    # 近い: 目標距離との差が最小（目標距離があるときだけ付く）。
+    is_closest: bool
+    # 最速: 所要時間が最短。
     is_fastest: bool
+    # 負荷: 負荷が最小。
+    is_least_burden: bool
+    # 最短: 距離が最短（目標距離が無いときだけ付く）。
+    is_shortest: bool
     # 並べた値と、その単位。
     order: CandidateOrder
     # 探索が区間を切り出した道路網の世代（`RoadNetwork.revision`）。`edge_ids`がどの版の道路網の区間かを、後から照らすときに
@@ -678,8 +674,7 @@ BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
     "stops": _merge_stops,
     "elevation_gain_m": lambda segments: elevation_gain(segment.elevation_gain_m for segment in segments),
-    # 区間は道の分で、曲がる所の罰を持たない。
-    "penalty": lambda segments: merge_penalty_breakdowns(segments, 0.0),
+    "penalty": lambda segments: merge_penalty_breakdowns(segments),
     "lens_seconds_per_km": lambda segments: lens_seconds_per_km(
         _summed_axis_seconds(segments), sum(segment.length_m for segment in segments)),
 }

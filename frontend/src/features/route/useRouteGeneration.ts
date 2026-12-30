@@ -21,10 +21,14 @@ type Generation =
   | { status: "running"; progress: GenerationProgress | null; startedAt: number };
 const GENERATION_IDLE: Generation = { status: "idle", notice: null };
 
+const NO_NOTICES: readonly string[] = [];
+
 /** 表示中の候補を作ったときの条件。 */
 interface GeneratedConditions {
   /** 目的地が道路網から外れていて、backendが最寄りの行ける地点へ補正したか。 */
   destinationCorrected: boolean;
+  /** 条件のとおりには出せなかったことの、backendの知らせの文。 */
+  notices: readonly string[];
   /** 送った入力そのもの。編集で組んだ経路も同じ条件で評価する。 */
   input: GenerationInput;
   /** backendが実際に使った条件（応答の`conditions`。補った避け方・距離の許容幅・補正した目的地を含む）。 */
@@ -135,6 +139,7 @@ export function useRouteGeneration({
         routes: candidates,
         conditions: used,
         noCandidatesReason,
+        notices,
       } = await generateRoutes(
         buildGenerateRequest(generationInput),
         (progress) => setGeneration({ status: "running", progress, startedAt }),
@@ -154,6 +159,7 @@ export function useRouteGeneration({
         const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
         setGeneratedConditions({
           destinationCorrected: Boolean(corrected),
+          notices,
           input: generatedInput,
           applied: used,
         });
@@ -242,6 +248,8 @@ export function useRouteGeneration({
     /** 表示中の候補を作った条件から、条件を変えたか。 */
     conditionsDirty,
     destinationCorrected: generatedConditions?.destinationCorrected ?? false,
+    /** 表示中の候補に添える知らせ（指定した距離では着けない等）。 */
+    notices: generatedConditions?.notices ?? NO_NOTICES,
     /** 表示中の候補を作った生成の入力（生成していなければnull）。 */
     generatedInput: generatedConditions?.input ?? null,
     /** 表示中の候補を作った生成で、backendが実際に使った条件（生成していなければnull）。 */

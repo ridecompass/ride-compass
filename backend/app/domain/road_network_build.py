@@ -366,7 +366,8 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
     by_edge = np.argsort(keys, kind="stable")
     indexes |= {"sorted_edge_key": keys[by_edge], "sorted_edge_row": first[by_edge].astype(np.int64)}
     # 近道の順位は、点を地図の上で並べて決める。向きを問わないので、座標の単位のまま渡す。
-    indexes |= shortcut_columns(ordered["edge_from"], ordered["edge_to"], columns["node_lon_e7"], columns["node_lat_e7"])
+    indexes |= shortcut_columns(
+        ordered["edge_from"], ordered["edge_to"], edge_key(ordered["edge_way_id"], ordered["edge_segment"]), columns["node_lon_e7"], columns["node_lat_e7"])
     for name, values in indexes.items():
         put(ordered, name, values)
     ordered.settle()

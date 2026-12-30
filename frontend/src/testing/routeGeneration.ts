@@ -89,8 +89,13 @@ export function serveRouteGeneration() {
   const jobs = serveGenerationJobs();
   return {
     jobs,
-    respond(routes: RouteCandidate[], conditions: GenerationConditions = used(), noCandidatesReason?: string) {
-      jobs.respond(routes, conditions, noCandidatesReason);
+    respond(
+      routes: RouteCandidate[],
+      conditions: GenerationConditions = used(),
+      noCandidatesReason?: string,
+      notices?: string[],
+    ) {
+      jobs.respond(routes, conditions, noCandidatesReason, notices);
     },
     /** 最後に出された生成の要求の中身。 */
     sentRequest: () => jobs.submitted.at(-1)?.body,
