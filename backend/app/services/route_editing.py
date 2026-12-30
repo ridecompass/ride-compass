@@ -112,7 +112,7 @@ async def edited_routes(
     max_routes: int, start_time: datetime,
 ) -> list[tuple[EvaluatedRoute, RouteEditResult]] | str:
     """今のルートに変更`edit`をしたルートを、評価して返す（おすすめの順）。無ければ、利用者へ見せる理由。"""
-    editor = _Editor(engine, context, edit, waypoints, end, max_routes)
+    editor = await run_step(_Editor, engine, context, edit, waypoints, end, max_routes)
 
     async def evaluated(path: list[int], through: list[Coordinates]) -> tuple[TracedLoop, EvaluatedRoute]:
         # レグ（区間を通る時刻）はルートごとに違うので、1本ずつ確かめて評価する。
@@ -131,4 +131,4 @@ async def edited_routes(
         except RoutingError as exc:
             # 替えた所から後は着く時刻が変わるので、通れなくなる道や曲がりがありうる。ほかの候補は出す。
             logger.info("edited route is closed when ridden: %s", exc)
-    return [(route, editor.result(before, route, traced.data)) for traced, route in routes] or UNEDITABLE_REASON
+    return [(route, await run_step(editor.result, before, route, traced.data)) for traced, route in routes] or UNEDITABLE_REASON

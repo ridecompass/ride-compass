@@ -423,7 +423,7 @@ DB は読まない）。
   別々にコンパイルするため、道の値の配列は`kernel_array`で1つの型へ揃える——揃えないと、焼いたものと型の違う呼び出しが本番で初めてコンパイルを払う。
   焼き漏れは、焼いたあとの別のプロセスで生成を動かして見る（`backend/tests/first_generation_after_baking.py`）。
 - **GILを放す**: Pythonから呼ぶJITは`nogil=True`でコンパイルする。エンジンは生成の重い段（コストの合成・
-  探索用グラフの派生物・置いた点と目的地の寄せ・道の選び・送られたルートの確かめ・候補の組み立て）をどれも`services/generation_slots.py: run_step`（`asyncio.to_thread`）の先で流すので、その間もイベントループ（地図のタイル・
+  探索用グラフの派生物・置いた点と目的地の寄せ・道の選び・送られたルートの確かめと突き合わせ・候補の組み立て）をどれも`services/generation_slots.py: run_step`（`asyncio.to_thread`）の先で流すので、その間もイベントループ（地図のタイル・
   ジョブのポーリング）と、同時に走るほかの生成が止まらない。スレッドは`asyncio.to_thread`の既定のプールを
   タイルのディスクI/Oと共有する——1回の生成は段を順に待つので、同時に使うスレッドは同時の生成の上限
   （`config.py: Settings.generate_max_concurrent`）の数まで。道の選びだけは、その段の中でさらに自分のスレッドを使う。
