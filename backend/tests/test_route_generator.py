@@ -81,12 +81,12 @@ class FakeEngine:
         return self.context
 
     @_as_engine
-    def resolve_end(self, context, destination):
+    async def resolve_end(self, context, destination):
         closes = destination is None if self.closes is None else self.closes
         return ResolvedEnd(node=0 if closes else 1)
 
     @_as_engine
-    def place_stops(self, context, waypoints, end):
+    async def place_stops(self, context, waypoints, end):
         if self.fixed_error is not None:
             raise self.fixed_error
         return PlacedStops([0] * (len(waypoints) + 1), end.node)
