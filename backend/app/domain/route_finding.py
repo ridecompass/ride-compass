@@ -200,7 +200,9 @@ class _Lightening:
                  pool: ThreadPoolExecutor):
         self._search, self._rules, self._target_m = search, search.rules, target_m
         self._changes, self._measurers, self._picking, self._pool = changes, measurers, picking, pool
-        self._found: dict[tuple[int, ...], MeasuredRoute] = {}
+        self._found = set[tuple[int, ...]]()
+        #: 見積もった値。違う替え方が同じルートになることが多いので、同じルートは見積もり直さない。通れないものはNone。
+        self._estimates: dict[tuple[int, ...], MeasuredRoute | None] = {}
         #: 初めのルートと、元のルートより軽くなったルート。ほかは、続きを作る材料にだけ使う。
         self._shown: dict[tuple[int, ...], MeasuredRoute] = {}
         self._lines: dict[tuple[int, ...], _Line] = {}
@@ -331,7 +333,7 @@ class _Lightening:
         lightest, made = line.route.unit, []
         for change in merge(*some, key=lambda change: -change.gain):
             path = changed(line.route.path, [*taken, change])
-            route = self._found.get(tuple(path.tolist())) or self._measurers.measured(path, self._rules.away_m)
+            route = self._estimate(path)
             if route is not None and self._fits(route):
                 made.append(route)
                 if route.unit < lightest:
@@ -339,9 +341,17 @@ class _Lightening:
                     taken.append(change)
         return made
 
+    def _estimate(self, path: np.ndarray) -> MeasuredRoute | None:
+        key = tuple(path.tolist())
+        if key not in self._estimates:
+            route = self._measurers.measured(path, self._rules.away_m)
+            # ルートが持つ並びをそのまま鍵にし、同じ並びを二重に持たない。
+            self._estimates[key if route is None else route.path] = route
+        return self._estimates[key]
+
     def _add(self, paths: Sequence[np.ndarray]) -> None:
         """道の列`paths`を量って加える。"""
-        self._keep([route for route in self._pool.map(lambda path: self._measurers.measured(path, self._rules.away_m), paths) if route is not None])
+        self._keep([route for route in self._pool.map(self._estimate, paths) if route is not None])
         self._weigh()
 
     def _keep(self, routes: Sequence[MeasuredRoute], of: _Line | None = None, step: int = 0) -> None:
@@ -351,7 +361,7 @@ class _Lightening:
             if fits and (of is None or route.unit < of.route.unit):
                 self._shown[route.path] = route
             if route.path not in self._found:
-                self._found[route.path] = route
+                self._found.add(route.path)
                 self._changes.lend(np.array(route.path, dtype=np.int64))
                 if fits:
                     self._lines[route.path] = _Line(route, route_direction(route.x, route.y, self._search.count) if self._search.loop else 0, step)
