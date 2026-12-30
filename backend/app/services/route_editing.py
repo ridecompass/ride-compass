@@ -16,6 +16,7 @@ from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteEditResult, SectionFigures
 from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, SectionChange, figures_between, match_roads
 from app.domain.route_rules import RouteRules
+from app.services.generation_slots import run_step
 from app.services.road_graph_context import ResolvedEnd, RoadGraphContext
 from app.services.road_graph_engine import RoadGraphEngine
 
@@ -59,7 +60,7 @@ class _Editor:
                        target_m: float | None, count: int) -> list[list[int]]:
         """`ridden`の先から`points`を順に通って`end`へ着く道を、生成と同じ道の選びで選んだ、出発地からの区間の列を`count`本まで。"""
         try:
-            stops = self.engine.place_stops(context, points, end, ridden=ridden)
+            stops = await self.engine.place_stops(context, points, end, ridden=ridden)
         except RoutingError as exc:
             logger.info("edit points could not be connected: %s", exc)
             return []
@@ -75,7 +76,8 @@ class _Editor:
         # 今の道は、生成が一番軽いとして選んだ道なので、避けさせないとまた同じ道になる。
         roads = np.array(now[self.start:self.stop])
         back = context.statics.reverse_edge[roads]
-        search = replace(context, composer=context.composer.avoiding(np.concatenate([roads, back[back >= 0]])), legs=[], leg_ends=[])
+        composer = await run_step(context.composer.avoiding, np.concatenate([roads, back[back >= 0]]))
+        search = replace(context, composer=composer, legs=[], leg_ends=[])
         nodes = context.lazy_graph.edge_to[roads]
         # 変更の経由地は並びの順を変えずに、今の道で一番近い所の順で、範囲の中の経由地の間へ入れる。
         kept = [(place, point) for place, point in zip(waypoint_places, self.waypoints, strict=True) if self.start < place < self.stop]
@@ -114,7 +116,7 @@ async def edited_routes(
 
     async def evaluated(path: list[int], through: list[Coordinates]) -> tuple[TracedLoop, EvaluatedRoute]:
         # レグ（区間を通る時刻）はルートごとに違うので、1本ずつ確かめて評価する。
-        traced = engine.traced_along(context, path, through, end)
+        traced = await engine.traced_along(context, path, through, end)
         (route,) = await engine.evaluate_loops(context, [traced], start_time)
         return traced, route
 

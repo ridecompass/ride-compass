@@ -298,15 +298,20 @@ class RoadGraphEngine:
         await run_step(self._place_origin, context)
         return context
 
-    def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
+    async def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
         """道の選びの終点（`road_graph_context.py: resolve_end`）。前段とルート編集の確かめへ渡す。"""
-        return resolve_end(context, destination)
+        return await run_step(resolve_end, context, destination)
 
-    def place_stops(
+    async def place_stops(
         self, context: RoadGraphContext, waypoints: Sequence[Coordinates], end: ResolvedEnd | None, *, ridden: Sequence[int] = (),
     ) -> PlacedStops:
         """道の選びが順に通る交差点。経由地は、出発地と同じ決まりで道へ寄せる（`snap_point`）。`ridden`は出発地からもう決まっている道（区間の
         番号列）。経由地か終点を寄せられなければ`RoutingError`。"""
+        return await run_step(self._place_stops, context, waypoints, end, ridden)
+
+    def _place_stops(
+        self, context: RoadGraphContext, waypoints: Sequence[Coordinates], end: ResolvedEnd | None, ridden: Sequence[int],
+    ) -> PlacedStops:
         if end is None:
             raise RoutingError("could not snap destination to road graph")
         nodes = [context.origin_node]
@@ -333,7 +338,7 @@ class RoadGraphEngine:
             raise RoutingError(f"経路に未知のEdgeが含まれています count={len(unknown)}")
         return [index for index in resolved if index is not None]
 
-    def traced_along(
+    async def traced_along(
         self, context: RoadGraphContext, path: list[int], waypoints: list[Coordinates], end: ResolvedEnd | None,
     ) -> TracedLoop:
         """区間の番号の列`path`を、評価できる経路として確かめて`TracedLoop`にする。
@@ -347,6 +352,11 @@ class RoadGraphEngine:
 
         時刻で変わる交通規制は、この経路で実際に走る時刻で照らす。
         """
+        return await run_step(self._traced_along, context, path, waypoints, end)
+
+    def _traced_along(
+        self, context: RoadGraphContext, path: list[int], waypoints: list[Coordinates], end: ResolvedEnd | None,
+    ) -> TracedLoop:
         lazy_graph = context.lazy_graph
         tails = [int(lazy_graph.edge_from[index]) for index in path]
         heads = [int(lazy_graph.edge_to[index]) for index in path]

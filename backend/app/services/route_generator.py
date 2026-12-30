@@ -252,11 +252,11 @@ class RouteGenerator:
 
     async def _search(self, context: "RoadGraphContext", order: _Order) -> _Searched:
         """前段（置いた点を順につなぐ）→ 道の選び。"""
-        end = self._engine.resolve_end(context, order.points.destination)
+        end = await self._engine.resolve_end(context, order.points.destination)
         corrected = None if end is None else end.corrected_destination
         started = start_timer()
         try:
-            fixed = self._engine.place_stops(context, order.points.waypoints, end)
+            fixed = await self._engine.place_stops(context, order.points.waypoints, end)
         except RoutingError as exc:
             return _Searched(_Selection.empty(UNREACHABLE_POINTS_REASON, f"fixed points failed: {exc}"), corrected, elapsed_ms(started), 0)
         if order.target_km is not None:
@@ -317,7 +317,7 @@ class RouteGenerator:
                     covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
                 if isinstance(context, str):
                     return _Generated([], no_candidates_reason=context)
-                end = self._engine.resolve_end(context, points.destination)
+                end = await self._engine.resolve_end(context, points.destination)
                 corrected = None if end is None else end.corrected_destination
                 found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
                 break
