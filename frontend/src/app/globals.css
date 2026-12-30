@@ -45,6 +45,17 @@
   --text-glance-sm: 1.5rem;
   --text-glance: 2rem;
   --text-glance-lg: 2.75rem;
+
+  /* 続いている処理を示す線の流れ。幅が親の4割の線を、左の外から右の外まで動かす。 */
+  --animate-sweep: sweep 1.6s linear infinite;
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
 }
 
 /* 色の名前。値はこの下のroot要素の宣言（ライト）とダークの再定義が持ち、ここでは名前だけを付ける。

@@ -76,6 +76,8 @@ class RouteSearch:
     workers: int
     #: 探すのを切り上げるよう伝えられたか。
     stopped: Callable[[], bool]
+    #: 出すルートを一通り見直し終えてから、切り上げれば出せる本数を伝える。
+    showable: Callable[[int], None]
 
     @property
     def loop(self) -> bool:
@@ -95,11 +97,11 @@ class RouteSearch:
             table = ShortcutCosts(self.roads.shortcuts, self.costs.unchanging(), pool, self.workers)
             first, last = shapes.start[:-1], shapes.start[1:] - 1
             place = ((shapes.x[first] + shapes.x[last]) / 2, (shapes.y[first] + shapes.y[last]) / 2)
-            starts = RouteStarts(self.costs, table, dots, place, rules.margin)
+            starts = RouteStarts(self.costs, table, dots, place, rules.margin, self.roads.dead)
             steps.passed("tables")
             if target_m is not None:
                 picking, values = self._of_length(target_m, table, starts, dots, place, pool, steps)
-                if not values and placed:
+                if not values and placed and not self.stopped():
                     notices = [no_route_of_length_reason(target_m / 1000, closes_alone=False)]
                     target_m = None
             if target_m is None:
@@ -121,7 +123,7 @@ class RouteSearch:
         lightest = pool.map(lambda some: lightest_through(some, self.stops, self.roads.exits), weights)
         # 一番短い道は着く時刻を見ずに探すので、通れない所をつなぎ直す。
         made = [self.costs.opened(np.concatenate(legs), self.stops) for legs, _ in lightest if legs]
-        made += starts.others(self.stops, self.count, self.roads.dead, pool)
+        made += starts.others(self.stops, self.count, pool)
         steps.passed("starts")
         measurer = self._measurer(None, None)
         distinct = {tuple(path.tolist()): path for path in made if path is not None and len(path)}
@@ -139,7 +141,8 @@ class RouteSearch:
         steps.passed("starts")
 
         def sifted(line: float) -> Sieve:
-            return Sieve(self.costs, table, dots, place, self.rules, gaps=gaps, stops=self.stops, target_m=target_m, line=line, pool=pool)
+            return Sieve(self.costs, table, dots, place, self.rules, gaps=gaps, stops=self.stops, target_m=target_m, line=line,
+                         dead=self.roads.dead, pool=pool)
 
         # 一番長いルートを1本量る間に読む行の数。区間ごとに、そこから・そこまでの行を、逆向きの区間の分と合わせて読む。
         kept = 4 * math.ceil(self.rules.longest_m(target_m) / float(self.costs.length_m.mean()))
@@ -222,7 +225,7 @@ class _Lightening:
         一番軽いルートが、一番粗い間隔より細かい間隔で一度見て軽くならなければ、終わる。ほかのルートが途中でも、候補数に足りなくても待たない。ほかのルートは、
         一番軽いルートから`finish_gap`以内になるか、同じように見て軽くならなければ、それより細かくは見ない。切り上げるよう伝えられたら、そこまでに見つけたもので終わる。"""
         self._add(begun)
-        sieve, wanted = sifted(self._line()), set[tuple[int, ...]]()
+        sieve, wanted, showable = sifted(self._line()), set[tuple[int, ...]](), False
         while not self._search.stopped():
             self._add(sieve.take(self._search.count, self._line()))
             self._blend()
@@ -233,9 +236,14 @@ class _Lightening:
                 break
             self._look(due)
             picked = self._picking.pick(list(self._shown.values()))
-            wanted = {one.route.path for one in picked if one.counted and self._open(self._lines[one.route.path])}
+            shown = [self._lines[one.route.path] for one in picked if one.counted]
+            wanted = {line.route.path for line in shown if self._open(line)}
             if self._lightest is not None and not self._open(self._lightest):
                 break
+            # もう見直さないと決まったルートは、見直し済みに数える。
+            showable = showable or bool(shown) and all(line.step or not self._open(line) for line in shown)
+            if showable:
+                self._search.showable(len(picked))
         return list(self._shown.values())
 
     def _line(self) -> float:
@@ -318,7 +326,10 @@ class _Lightening:
         self._weigh()
 
     def _lighter(self, line: _Line, *, only_borrowed: bool = False) -> list[MeasuredRoute]:
-        """`line`を、得の大きい順の替え方で替えていったルート。軽くなった替え方だけを、重ならない所へ重ねて採る。"""
+        """`line`を、得の大きい順の替え方で替えていったルート。軽くなった替え方だけを、重ならない所へ重ねて採る。切り上げるよう伝えられたら、
+        そこまでに替えたものを返す。"""
+        if self._search.stopped():
+            return []
         # 表の行は量る時にも使うので、量る仕事と同じ物を同時に使わない。
         taken = list[Change]()
         with self._measurers.one() as measurer:
@@ -332,6 +343,11 @@ class _Lightening:
         line.borrowed = len(self._found)
         lightest, made = line.route.unit, []
         for change in merge(*some, key=lambda change: -change.gain):
+            if self._search.stopped():
+                break
+            # 並べて取り出した替え方は、ほかを採る前のルートで見たもの。
+            if taken and self._changes.comes_back(own, [*taken, change]):
+                continue
             path = changed(line.route.path, [*taken, change])
             route = self._estimate(path)
             if route is not None and self._fits(route):

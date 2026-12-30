@@ -27,6 +27,8 @@ interface BottomSheetProps {
   gripEnd?: React.ReactNode;
   /** つまみの下の見出しの行に置くもの（無ければ見出しの行を出さない）。 */
   header: React.ReactNode | null;
+  /** 板の上の縁に、続いている処理があることを示す流れる線を出すか。 */
+  busy?: boolean;
   children: React.ReactNode;
 }
 
@@ -72,6 +74,7 @@ export default function BottomSheet({
   gripStart,
   gripEnd,
   header,
+  busy = false,
   children,
 }: BottomSheetProps) {
   const t = useTranslations("common");
@@ -179,6 +182,14 @@ export default function BottomSheet({
         <h2 id={titleId} className="sr-only">
           {title}
         </h2>
+        {busy && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 overflow-hidden rounded-t-lg bg-accent/25 motion-reduce:hidden"
+          >
+            <div className="h-full w-2/5 animate-sweep rounded-full bg-accent-text" />
+          </div>
+        )}
         {/* つまみの帯は見た目を細く（28px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
           押す所に重なる）。 */}
         <div className="relative flex-shrink-0">

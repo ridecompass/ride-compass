@@ -54,10 +54,10 @@ test.describe("タッチ端末", () => {
     const point = await featurePoint(page, "routeSegment");
     const zoomBefore = await page.evaluate(() => window.__liveMap().getZoom());
     const client = await page.context().newCDPSession(page);
+    // 間に待ちを置かない。待つ命令は混んだ機械で延び、2回のタップがダブルタップと数えられる間を超える。
     for (let tap = 0; tap < 2; tap++) {
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await page.waitForTimeout(100);
     }
     await expect
       .poll(() => page.evaluate(() => window.__liveMap().getZoom()), { timeout: 5000 })

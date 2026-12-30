@@ -1,6 +1,6 @@
 """汎用の非同期ジョブレジストリ（プロセス内メモリのみ）。
 
-数十秒かかりうる処理をバックグラウンドジョブ化し、問い合わせで完了を待てるようにする（終わるまで上限つきで待って返せる）。
+数十秒かかりうる処理をバックグラウンドジョブ化し、問い合わせで進み方と完了を待てるようにする（変わるまで上限つきで待って返せる）。
 `result`が`Any`なのは、呼び出し元の型をこのモジュールが知らずに済ませるため（循環importの回避）。
 """
 
@@ -14,7 +14,7 @@ from typing import Any, Literal
 # ルート生成のジョブを打ち切る時間でもあり、根拠は docs/modules/backend/cross-cutting-infrastructure.md「非同期ジョブレジストリ詳細」。
 JOB_TTL_SECONDS = 600.0
 
-# 問い合わせが終わるまで待ってよい上限（秒）。生成物`route-generate-config.json`で画面が問い合わせるときの待ちとして配る。
+# 問い合わせが変わるまで待ってよい上限（秒）。生成物`route-generate-config.json`で画面が問い合わせるときの待ちとして配る。
 # **動かす前に同じ節を読む**。
 JOB_WAIT_MAX_SECONDS = 10
 
@@ -22,6 +22,8 @@ JOB_WAIT_MAX_SECONDS = 10
 @dataclass(frozen=True)
 class JobPending:
     status: Literal["queued", "running"] = "queued"
+    #: 今切り上げれば見せられる結果の数。まだ見せられなければNone。
+    showable: int | None = None
 
 
 @dataclass(frozen=True)
@@ -43,9 +45,9 @@ JobRecord = JobPending | JobDone | JobFailed
 
 
 _JOBS: dict[str, JobRecord] = {}
-# まだ終わっていないジョブの、終わったときに鳴る合図。`asyncio.Event`はスレッドをまたいで鳴らせないので、
-# `set_done`・`set_failed`はイベントループの上（ジョブ本体のコルーチン）から呼ぶ。
-_FINISHED: dict[str, asyncio.Event] = {}
+# まだ終わっていないジョブの、終わるか見せられる数が変わったときに鳴る合図。`asyncio.Event`はスレッドをまたいで鳴らせないので、
+# `set_showable`・`set_done`・`set_failed`はイベントループの上から呼ぶ。
+_CHANGED: dict[str, asyncio.Event] = {}
 
 
 def create_job() -> str:
@@ -53,7 +55,7 @@ def create_job() -> str:
     _purge_expired()
     job_id = uuid.uuid4().hex
     _JOBS[job_id] = JobPending()
-    _FINISHED[job_id] = asyncio.Event()
+    _CHANGED[job_id] = asyncio.Event()
     return job_id
 
 
@@ -61,19 +63,27 @@ def get_job(job_id: str) -> JobRecord | None:
     return _JOBS.get(job_id)
 
 
-async def wait_until_finished(job_id: str, timeout_seconds: float) -> None:
-    """ジョブが終わる（完了・失敗）か`timeout_seconds`秒が過ぎるまで待つ。終わったジョブ・知らないジョブなら待たない。"""
-    finished = _FINISHED.get(job_id)
-    if finished is None:
-        return
+async def wait_until_changed(job_id: str, showable: int | None, timeout_seconds: float) -> None:
+    """ジョブが終わる（完了・失敗）か、見せられる数が呼び手の知る`showable`と違うか、`timeout_seconds`秒が過ぎるまで待つ。終わったジョブ・
+    知らないジョブなら待たない。"""
     try:
-        await asyncio.wait_for(finished.wait(), timeout_seconds)
+        async with asyncio.timeout(timeout_seconds):
+            while isinstance(record := _JOBS.get(job_id), JobPending) and record.showable == showable:
+                await _CHANGED[job_id].wait()
     except TimeoutError:
         pass
 
 
 def set_running(job_id: str) -> None:
     _JOBS[job_id] = JobPending(status="running")
+
+
+def set_showable(job_id: str, count: int) -> None:
+    """走っているジョブの、今切り上げれば見せられる結果の数を記録する。終わったジョブなら何もしない。"""
+    if isinstance(_JOBS.get(job_id), JobPending):
+        _JOBS[job_id] = JobPending(status="running", showable=count)
+        _CHANGED[job_id].set()
+        _CHANGED[job_id] = asyncio.Event()
 
 
 def set_done(job_id: str, result: Any) -> None:
@@ -87,9 +97,9 @@ def set_failed(job_id: str, error: str) -> None:
 
 
 def _announce_finished(job_id: str) -> None:
-    finished = _FINISHED.pop(job_id, None)
-    if finished is not None:
-        finished.set()
+    changed = _CHANGED.pop(job_id, None)
+    if changed is not None:
+        changed.set()
 
 
 def _purge_expired() -> None:

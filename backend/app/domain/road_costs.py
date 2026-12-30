@@ -130,6 +130,30 @@ class RoadCosts:
         self.closed.cover(ridden.seconds)
         return self.ride(path)
 
+    def nodes(self, path: np.ndarray) -> np.ndarray:
+        """区間の列`path`が、順に通る交差点。"""
+        return np.append(self.edge_from[path[:1]], self.edge_to[path])
+
+    def returns(self, path: np.ndarray) -> int:
+        """区間の列`path`が、前に通った交差点へ戻る回数。"""
+        nodes = self.nodes(path)
+        return len(nodes) - len(np.unique(nodes))
+
+    def placed(self, path: np.ndarray, places: Sequence[int]) -> np.ndarray:
+        """`path`のうち、`places`（順に通る交差点）の両端を除くものへ、順に着く区間の番号。"""
+        found, wanted = list[int](), list(places[1:-1])
+        for index, node in enumerate(self.edge_to[path].tolist() if wanted else ()):
+            if len(found) < len(wanted) and node == wanted[len(found)]:
+                found.append(index)
+        return np.array(found, dtype=np.int64)
+
+    def returning(self, passed: np.ndarray, goal: np.ndarray, whole: float) -> np.ndarray:
+        """`onward`の`extra`へ渡す、交差点`passed`へ着く区間に、1回につきルート全体の重さ`whole`を足す重さ。`goal`には足さない。それより重い道は、どのみち
+        出せないので、戻る回数の一番少ない道が選ばれる。`goal`へ入る交差点は、どの道も通るので、`passed`に入れない。"""
+        seen = np.zeros(int(max(self.edge_from.max(), self.edge_to.max())) + 1, dtype=np.bool_)
+        seen[passed] = True
+        return np.where(seen[self.edge_to] & ~goal, np.float32(whole), np.float32(0))
+
     def onward(self, edge: int, goal: np.ndarray, seconds: float, extra: np.ndarray | None = None, left: np.ndarray | None = None) -> np.ndarray:
         """区間`edge`を`seconds`秒に走り終えてから、`goal`（区間ごとの真偽）のどれかを走り終えるまでの、一番軽い道。無ければ空。`extra`は区間ごとに
         足す重さ、`left`は残りの重さの見積もり（着けない区間は無限大）。"""
@@ -138,7 +162,7 @@ class RoadCosts:
                        self.cost, self.seconds, self.turn_cost, self.turn_seconds, self.step_ends, *self.closed.known[1])
 
     def opened(self, path: np.ndarray, places: Sequence[int]) -> np.ndarray | None:
-        """`path`の、着く時刻に通れない所を、その直前から直後まで通れる道でつなぎ直したもの。つなげないか、`places`（順に通る交差点）が通れない
+        """`path`の、着く時刻に通れない所を、その直前から直後まで、置いた点の間で戻る回数の一番少ない、通れる道でつなぎ直したもの。つなげないか、`places`（順に通る交差点）が通れない
         所の中にあればNone。"""
         while (closed := (ridden := self.ride(path)).closed).any():
             # 直した所より前は変わらないので、通れない所は後ろへ進むだけで、必ず終わる。
@@ -149,7 +173,10 @@ class RoadCosts:
             goal = np.zeros(len(self.length_m), dtype=np.bool_)
             goal[self.arriving(places[-1]) if after == len(path) else path[after]] = True
             before = path[first - 1]
-            detour = self.onward(int(before), goal, float(ridden.arrives[first - 1] + self.seconds[ridden.step_of[first - 1], before]))
+            stops = self.placed(path, places)
+            begin, end = max(stops[stops < first] + 1, default=0), min(stops[stops >= after] + 1, default=len(path))
+            extra = self.returning(np.concatenate([self.nodes(path[begin:first]), self.edge_to[path[after:end]]]), goal, float(self.cost[:, path].min(axis=0).sum()))
+            detour = self.onward(int(before), goal, float(ridden.arrives[first - 1] + self.seconds[ridden.step_of[first - 1], before]), extra)
             if not len(detour):
                 return None
             path = np.concatenate([path[:first], detour, path[after + 1:]])

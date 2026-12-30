@@ -13,6 +13,7 @@ import pytest
 from app.domain.map_marks import RideBandMark
 from app.domain.route import Coordinates, RouteCandidate
 from app.domain.route_request import FixedPoints
+from app.domain.no_route_reasons import OUT_OF_TIME_REASON, TOO_FAR_FOR_LENGTH_NOTICE
 from app.services.generation_slots import SEARCH_CUT, SearchCut
 from tests.route_world import DEPARTURE, generator_for, lattice_ways, node_point, nodes_of, passes_in_order, road_network, town_coordinates, town_node, ways_of
 
@@ -46,7 +47,8 @@ def routes_of(road_network_root):
         generator = await generator_for(road_network_root, TOWN, map_marks=marks)
         points = FixedPoints(waypoints=[_at(place) for place in waypoints], destination=None if destination is None else _at(destination))
         generated = await generator.generate(_at(START), points, target_km, COUNT, DEPARTURE)
-        assert len(generated.candidates) >= 2 and generated.notices == []
+        # 途中で切り上げた時は、まだ1本しか見つかっていないことがある。
+        assert len(generated.candidates) >= (2 if SEARCH_CUT.get(None) is None else 1) and generated.notices == []
         return generated.candidates
 
     return generate
@@ -89,6 +91,17 @@ async def test_3_no_route_goes_there_and_back(routes_of, form):
         ways = ways_of(route)
         again = sum(way in ways[:max(index - 1, 0)] for index, way in enumerate(ways))
         assert len(ways) <= (1 + MARGIN) * (len(ways) - again)
+
+
+@pytest.mark.parametrize("form", FORMS)
+async def test_3_no_route_comes_back_to_a_crossing_between_placed_points(routes_of, form):
+    """戻らない結び方がいくらでもある街なので、置いた点から次の置いた点までの間に、同じ交差点は1回しか通らない。経由地へ寄って戻るのは、必要な分。"""
+    waypoints, _, _ = FORMS[form]
+    for route in await routes_of(form):
+        nodes = nodes_of(route)
+        for place in [*(town_node(*place) for place in waypoints), nodes[-1]]:
+            gap, nodes = nodes[:nodes.index(place, 1) + 1], nodes[nodes.index(place, 1):]
+            assert len(gap) - len(set(gap)) == (gap[0] == gap[-1])
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -151,3 +164,31 @@ async def test_10_a_search_cut_short_shows_only_routes_that_keep_the_requirement
     await test_2_no_route_is_heavy_except_the_best_of_a_purpose_without_a_length(routes_of, form)
     await test_3_no_route_goes_there_and_back(routes_of, form)
     await test_5_the_best_of_each_purpose_is_shown_with_its_mark(routes_of, form)
+
+
+async def test_10_a_search_cut_short_before_it_finds_a_route_says_so(road_network_root):
+    """時間が足りないだけなのに、見つからなかったとは言わない。どうしても着けない距離なら、切り上げても、距離の指定が無いものとして出す。"""
+    cut = SearchCut()
+    cut.ask()
+    SEARCH_CUT.set(cut)
+    generator = await generator_for(road_network_root, TOWN)
+    found = await generator.generate(_at(START), FixedPoints(waypoints=[], destination=None), 0.1, COUNT, DEPARTURE)
+    assert (found.candidates, found.no_candidates_reason, found.notices) == ([], OUT_OF_TIME_REASON, [])
+
+    far = FixedPoints(waypoints=[], destination=_at((START[0] + 1, START[1] + 1)))
+    found = await generator.generate(_at(START), far, 0.5, COUNT, DEPARTURE)
+    assert found.candidates and found.notices == [TOO_FAR_FOR_LENGTH_NOTICE]
+
+
+async def test_10_a_search_tells_how_many_routes_it_would_show_if_cut_short_now(routes_of):
+    told = list[int]()
+
+    def on_showable(count: int) -> None:
+        told.append(count)
+        cut.ask()
+
+    cut = SearchCut(on_showable)
+    SEARCH_CUT.set(cut)
+
+    routes = await routes_of("目的地・距離と経由地あり")
+    assert told == [len(routes)]

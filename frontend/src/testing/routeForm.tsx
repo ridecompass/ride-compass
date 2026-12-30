@@ -41,7 +41,9 @@ export const IDLE_GENERATION = {
   conditionsDirty: false,
   running: false,
   progressLabel: undefined,
-  progressShortLabel: undefined,
+  elapsedLabel: undefined,
+  stageLabel: "",
+  showResult: null,
   submit: () => Promise.resolve(),
   cancel: () => {},
 } satisfies Props["generation"];

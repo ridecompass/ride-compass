@@ -17,7 +17,8 @@
 | `features/route/RouteForm/RouteDetailsForm.tsx` | 詳細設定の中身。負荷と道路のまとまりを1枚に縦に並べ（`features/route/RouteForm/RouteDetailsForm.tsx: DetailsGroups`。管理画面のプリセットの設定も同じ並びで使う）、生成の条件につなぐ。スマホは同じ条件を1項目ずつ選ぶ面につなぐ（`features/route/RouteForm/RouteDetailsForm.tsx: MobileDetailsForm`） |
 | `features/route/RouteSettingsPanel/DetailsGroupHeader.tsx` | 詳細設定のまとまりの見出しの行（左に名前、右に「標準に戻す」等の脇の操作） |
 | `features/route/RouteSettingsPanel/CatalogNotice.tsx` | 詳細設定の負荷・道路の項目を配る一覧を待っている間・取れていないときの知らせ（取れていなければ、何が起きるかと再試行） |
-| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出し）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前（`features/route/GenerateRouteActions/conditionsDirtyMark.tsx: conditionsDirtyMark`。スマホの候補の板の「条件変更」も同じ印を付ける）・使い方の文で知らせ（印そのものは押せない）、作っている間は文字を経過の秒に替え（読み上げの名前は進み方の文）、隣に「キャンセル」の ✕ を出す（スマホの板の見出しで「‹ 条件へ戻る」と1段に収まるよう、つないだ形の選び手と合わせた幅を超えない）。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
+| `features/route/GenerateRouteActions/CreateRouteButton.tsx` | 「ルート生成」のボタン（PC の条件の下の行とスマホの板の見出し）。出している候補を作ったときから条件を変えたら（`features/route/useRouteGeneration.ts: conditionsDirty`）角の印と読み上げの名前（`features/route/GenerateRouteActions/conditionsDirtyMark.tsx: conditionsDirtyMark`。スマホの候補の板の「条件変更」も同じ印を付ける）・使い方の文で知らせ（印そのものは押せない）、作っている間は、枠の幅と区切りの位置を変えずに、左を経過の秒（読み上げの名前は進み方の文）、右を「結果を表示」に替える（切り上げれば見せられるルートがそろうまで押せない。押すと検索を切り上げる）。今の条件で作れない間（`features/route/useRouteGeneration.ts: blocked`）は押せなくする（理由は書かない。見れば分かる）。左に呼ぶ側が渡す操作（`shape`。周回か目的地かの ▼）をつなげて1つのボタンの形にし、押せない間はつないだ操作ごと塗りの無い形にそろえる（片方だけ薄い青だと1つのボタンに見えない） |
+| `features/route/GenerateRouteActions/GenerationStatus.tsx` | 作っている間、「ルート生成」の行の左に出す、「キャンセル」の ✕ と、「ルートを検索中」と、候補がどこまでできたか（見せられるルートがそろえばその本数） |
 | `features/route/GenerateRouteActions/RouteCountPicker.tsx` | 候補数の選び手（「候補」の下に「8件」。押すと件数を並べた小窓を開き、選ぶと閉じる）。条件の帯の距離の札の隣に、札と同じ区画の形で置く（スマホは開いた段） |
 | `features/route/RouteProfilePicker/RouteProfilePicker.tsx` | 負荷と道路のプリセットの選び手。条件の帯の「プリセット」の区画で、一覧（「標準」・運営が配るひな形［画面の設定の`route_profiles`］の名前と場面の説明）を開く。選ぶと負荷と道の段をまとめて入れ替えて閉じる。選んだあとに自分で変えた間は、区画に点を、一覧の名前に変えた数を添え、その下に元に戻す口を出す。一覧の末に詳細設定への口を置く（下記「スマホの条件の顔」） |
 | `features/route/useProfileChoice.ts` | 選んだプリセット（標準かひな形）と、そこから自分で変えた項目の数と、選んで入れ替える操作。選んだときの中身ごと端末に覚えて差を数える（運営が中身を直しても・配るのをやめても・一覧が取れなくても、変えていない項目を変えたことにしない）。まだ選んでいない端末では、今の設定と同じもの（無ければ標準）を選んだことにし、最初に自分で変えるときに覚える（開いただけでは保存しない。保存した値の復元より先に書くと、覚えたものを消す）。詳細設定の「変えた項目」もここの設定との差で出す |
@@ -205,12 +206,14 @@
 **画面は生成が終わるかやめるまで問い合わせ続け、待ちの上限を持たない。** やめたら（`AbortSignal`）待つのをやめ、backend にもやめたことを伝える（`DELETE /api/routes/generate/{job_id}`。届かなくても知らせない）。 問い合わせが失敗しても（backendが応えない・
 backendの入れ替えでジョブが消えて見つからない等）、打ち切らずに問い合わせ直す。
 
-**1回の問い合わせでbackendに終わるまで待たせる秒（`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`、生成物の
+**「結果を表示」は、一度押したら結果が届くまで押せなくする**（`features/route/useRouteGeneration.ts: showResult`）。結果が届くと同じ所が「ルート生成」に戻るので、続けて押すと作り直しを頼んでしまう。頼めなかった時は押せる形へ戻す。
+
+**1回の問い合わせでbackendに、終わるか見せられる本数が変わるまで待たせる秒（`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`、生成物の
 `job_wait_seconds`）は、本番のbackendの手前のnginxが応答を待つ上限（`proxy_read_timeout`、300秒）に収める。** 待ってから
 返った後はすぐ次を問い合わせ、待たずに返った（問い合わせの失敗・待つ上限を知らないbackend）ときだけ
 `features/route/routeApi.ts: POLL_INTERVAL_MS`の間をおく。
 
-**実行中の経過秒は画面の時計で1秒ごとに数える**（`features/route/useRouteGeneration.ts`）。問い合わせは終わるまで返らないので、
+**実行中の経過秒は画面の時計で1秒ごとに数える**（`features/route/useRouteGeneration.ts`）。問い合わせは、終わるか見せられる本数が変わるまで返らないので、
 応答のたびに経過を更新すると、表示が待つ上限ごとに飛ぶ。
 
 **ルート編集も、操作1つにつき1回だけ頼む。** 生成APIには1つのIPごとに1分あたりのレート上限があるため、逆回りの直後にもう一度逆に
@@ -262,7 +265,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 ### スマホの条件の顔
 
 板の一番上の行は、どの段でも板の一番上に置く: 右寄せに「▼周回｜ルート生成」（`CreateRouteButton.tsx`の左に周回か目的地かを選ぶ ▼ を
-つないだ分割ボタン。主役の段 40px）、候補がある間は左に「‹ 候補へ戻る N件」。その下は、どこを走るか（地点の一覧）と、どう走るか（値の札の帯）の
+つないだ分割ボタン。主役の段 40px）、候補がある間は左に「‹ 候補へ戻る N件」。作っている間は、左を進み方（`GenerationStatus.tsx`）に替え、板の上の縁に流れる線を出す。その下は、どこを走るか（地点の一覧）と、どう走るか（値の札の帯）の
 2つのまとまりで、見出しを置かずに上から読み下ろす。出発時刻・巡航速度は走る条件で、走る前に決めるものなので、地図の右の列には出さず帯に置く
 （PC も同じ）。
 

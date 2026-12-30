@@ -27,6 +27,7 @@ from app.domain.no_route_reasons import (
     SEARCH_AREA_TOO_LARGE_REASON,
     UNREACHABLE_DESTINATION_REASON,
     UNREACHABLE_POINTS_REASON,
+    OUT_OF_TIME_REASON,
     no_route_of_length_reason,
     UNEDITABLE_REASON,
 )
@@ -234,6 +235,8 @@ class RouteGenerator:
             return _Selection.empty(NOTHING_TO_GENERATE, "destination snapped to the origin")
         selected = await self._engine.select_routes(
             context, fixed, None if order.target_km is None else order.target_km * 1000, order.max_routes)
+        if selected.out_of_time:
+            return _Selection.empty(OUT_OF_TIME_REASON, selected.summary)
         if not selected.routes:
             return _Selection.empty(order.no_routes_reason(fixed.closes), selected.summary)
 

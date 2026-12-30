@@ -34,11 +34,39 @@ class Gap:
     rest_cost: float
     way: np.ndarray
 
+    def apart(self, table: ShortcutCosts, path: np.ndarray, first: int, must: Sequence[int]) -> np.ndarray:
+        """`first`番からがこの間のルート`path`の、この間で必ず通る区間（`must`番。前から順）どうしと次の点を結ぶ道を、この間で戻る回数が一番少なくなるように結び直したもの。"""
+        costs, end = table.costs, len(path) - len(self.after)
+        inner = path[first:end]
+        least = costs.returns(inner)
+        if least == int(costs.edge_from[inner[0]] == costs.edge_to[inner[-1]]):
+            return path
+        whole, made, begin = float(costs.cost[0, path].sum()), inner[:1], 0
+        for last in [*(at - first for at in must if at > first), len(inner) - 1]:
+            piece, passed, goal, left = inner[begin + 1:last + 1], costs.nodes(made), self.arriving, self.back.cost
+            begin, later = last, last < len(inner) - 1
+            if later:
+                goal, passed = np.zeros(len(goal), dtype=np.bool_), np.append(passed, costs.edge_to[inner[last]])
+                goal[inner[last]] = True
+            again = costs.returning(passed, goal, whole)
+            # もう通った所へ戻らない道は、そのまま使う。
+            if len(piece) and (again[piece].any() or costs.returns(piece)):
+                if later:
+                    left = table.reach(inner[[last]], np.zeros(1), np.zeros(1), np.inf, to_root=True).cost
+                piece = costs.onward(int(made[-1]), goal, 0.0, again, left)
+                if not len(piece):
+                    return path
+            made = np.concatenate([made, piece])
+        return np.concatenate([path[:first], made, self.after]) if costs.returns(made) < least else path
+
 
 class RouteStarts:
-    def __init__(self, costs: RoadCosts, table: ShortcutCosts, dots: RoadDots, place: tuple[np.ndarray, np.ndarray], margin: float):
-        """`costs`は着く時刻の値で、通れない所をつなぎ直すのに使う。`place`は区間ごとの真ん中の位置（平面のm）。"""
+    def __init__(self, costs: RoadCosts, table: ShortcutCosts, dots: RoadDots, place: tuple[np.ndarray, np.ndarray], margin: float,
+                 dead: np.ndarray):
+        """`costs`は着く時刻の値で、通れない所をつなぎ直すのに使う。`place`は区間ごとの真ん中の位置（平面のm）、`dead`は区間ごとの、
+        通ると戻るしかない所（袋小路の奥）か。"""
         self._timed, self._costs, self._table, self._dots, self._place, self._margin = costs, table.costs, table, dots, place, margin
+        self._dead = dead
 
     def lightest(self, stops: Sequence[int]) -> list[np.ndarray] | None:
         """置いた点を順に結ぶ一番軽い道の、間ごとの区間。同じ点が続く間は空。結べなければNone。"""
@@ -69,16 +97,16 @@ class RouteStarts:
         worth = min(float(gap.cost[edge] / gap.metres[edge]) for gap, edge in jobs)
         return [route for route in pool.map(lambda job: self._round(job[0], job[1], worth, stops), jobs) if route is not None]
 
-    def others(self, stops: Sequence[int], count: int, dead: np.ndarray, pool: ThreadPoolExecutor) -> list[np.ndarray]:
+    def others(self, stops: Sequence[int], count: int, pool: ThreadPoolExecutor) -> list[np.ndarray]:
         """目標距離の無い時の、置いた点の間ごとに、途中で1か所別の所を通る道の、ルートの区間の列。一番軽いルートから安全マージンの中の、互いに違う道を軽い順に
-        `count`本まで。`dead`（袋小路の奥）は通る所にしない。"""
+        `count`本まで。"""
         def passing(gap: Gap) -> list[np.ndarray]:
-            left = np.isfinite(gap.cost) & ~dead
+            left = np.isfinite(gap.cost) & ~self._dead
             if not left.any():
                 return []
             left &= gap.cost <= gap.cost[left].min() * (1 + self._margin)
-            return [np.concatenate([gap.before, followed(gap.there.nearer, edge)[::-1], self._back(gap, edge), gap.after])
-                    for edge in islice(self._apart(gap, left), count)]
+            out = ((edge, np.concatenate([gap.before, followed(gap.there.nearer, edge)[::-1]])) for edge in islice(self._apart(gap, left), count))
+            return [gap.apart(self._table, np.concatenate([there, self._back(gap, edge), gap.after]), len(gap.before), [len(there) - 1]) for edge, there in out]
 
         return [path for some in pool.map(passing, self.gaps(stops, None, 1, pool)) for path in some]
 
@@ -105,9 +133,11 @@ class RouteStarts:
     def _turn(self, gap: Gap, way: int, target_m: float) -> int | None:
         """方角`way`の、単位コストの一番軽い折り返す所。
 
-        帰りは別の道になって延びるので、行って戻る長さが目標距離までの所から選び、無い時だけ、それより長い所から選ぶ。"""
+        戻るしかない所は、ほかに無い時だけ選ぶ。帰りは別の道になって延びるので、行って戻る長さが目標距離までの所から選び、無い時だけ、それより長い所から選ぶ。"""
         fits = np.isfinite(gap.cost) & (gap.way == way) & (gap.metres >= target_m * (1 - self._margin)) & (gap.metres <= target_m * (1 + self._margin))
-        among = np.flatnonzero(fits & (gap.metres <= target_m) if (fits & (gap.metres <= target_m)).any() else fits)
+        for wanted in (~self._dead, gap.metres <= target_m):
+            fits = fits & wanted if (fits & wanted).any() else fits
+        among = np.flatnonzero(fits)
         return int(among[np.argmin(gap.cost[among] / gap.metres[among])]) if len(among) else None
 
     def _apart(self, gap: Gap, left: np.ndarray) -> Iterator[int]:
@@ -132,9 +162,13 @@ class RouteStarts:
         out = self._timed.opened(np.concatenate([gap.before, followed(gap.there.nearer, edge)[::-1]]), [*stops, int(costs.edge_to[edge])])
         if out is None:
             return None
-        beside = metres_beside(out[len(gap.before):], self._dots.table, len(costs.length_m))
-        home = costs.onward(int(out[-1]), gap.arriving, 0.0, worth * beside, gap.back.cost)
-        return self._timed.opened(np.concatenate([out, home, gap.after]), stops) if len(home) else None
+        # 前の間もつなぎ直すので、この間の始まりは、つなぎ直した後で数える。
+        passed = len(costs.placed(gap.before, stops))
+        first = int(costs.placed(out, stops)[passed - 1]) + 1 if passed else 0
+        beside = metres_beside(out[first:], self._dots.table, len(costs.length_m))
+        again = costs.returning(costs.nodes(out[first:]), gap.arriving, float(gap.cost[edge]))
+        home = costs.onward(int(out[-1]), gap.arriving, 0.0, worth * beside + again, gap.back.cost)
+        return self._timed.opened(gap.apart(self._table, np.concatenate([out, home, gap.after]), first, [len(out) - 1]), stops) if len(home) else None
 
     def _leaving(self, stop: int, longest_m: float) -> Reach:
         costs, roots = self._costs, self._costs.leaving(stop)

@@ -285,7 +285,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 |---|---|
 | 地図本体 | `features/map/MapView/MapView`（全静的/動的レイヤーのMapLibre実装本体） |
 | 地図オーバーレイ制御 | `MapOverlayControls`（地図の上端の段の左の「地図に表示する情報」のボタンと一覧）・`MapNavigationControl`（地図右上の拡大・縮小と方位磁針）・`LensControl`（地図の上端の段の中央のレンズ選択ピル） |
-| ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札と「プリセット」の帯・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
+| ルート設定 | `RouteForm`（旅程の地点の一覧と探す小窓・出発時刻・巡航速度・距離の札と「プリセット」の帯・周回か目的地か）・`GenerateRouteActions/RouteCountPicker.tsx`（候補数）・`GenerateRouteActions/CreateRouteButton.tsx`（「ルート生成」）・`GenerateRouteActions/GenerationStatus.tsx`（作っている間の進み方）・`RouteSettingsPanel`（費用の軸ごとの倍率）・`HardFilterPanel`（道路） |
 | ルート結果 | `features/route/RouteOutcome/RouteOutcome.tsx`（「ルートの候補」の中身: 空の状態・候補の一覧［横に並ぶカード］・区間の詳細・編集面）・`RouteCandidateActions`（選んでいる候補1本への操作。見出しの行に置く）・`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`（カードで見比べる2行の値と、今の並べ方の値の強め）・`RouteOutcome/CandidateSortControl.tsx: CandidateSortMenu`（候補の並べ方を選ぶ小窓）・`RouteOutcome/CandidateFigureNotes.tsx: MissingTravelDataNotice`（選んだ候補のデータが欠けた道のりの注意） |
 | レイアウト | `BottomSheet`（モバイルの地図の下の板） |
 
@@ -638,7 +638,7 @@ JSはその旗を読むだけで数値を写さない:
   サイドバー）の1つだけで、一覧もグラフも縦の動きを持たない（グラフは縦のなぞりとホイールをスクロールへ渡し、横のなぞりで地点を選ぶ。
   `features/route/ProfileChart/ProfileChart.tsx`）——一覧やグラフが縦の動きを取ると、指を置いた場所によって下へ送れなくなる。
   「ルートの候補」は候補が無い間、`features/route/RouteOutcome/RouteOutcome.tsx`が生成前・生成中を出し分ける。生成中の進み方は、候補が並んでいる間と編集の間も一番上に出す。
-  「ルート生成」のボタンは、作っている間は形を回る輪（`components/ui/Spinner/Spinner.tsx`）に替え、生成条件の変更の印を出さない。
+  「▼周回｜ルート生成」は、作っている間は左を回る輪（`components/ui/Spinner/Spinner.tsx`）と経過の秒、右を「結果を表示」に替え、生成条件の変更の印を出さない。
   **押した「生成」が候補を出せなかった理由（`features/route/useRouteGeneration.ts`の`outcome`。候補0件の理由か
   失敗）は、パネルの外の窓（`features/route/GenerationNotice/GenerationNotice.tsx`）で知らせる**——どれも利用者に条件か
   地点を変えさせる文で、パネルの中に出すと「ルート設定」の本文を押し下げ、補足の文では見落とす。「ルート生成」は詳細設定の板を開いていても押せ、モバイルの板は閉じた段では本文の頭しか見せないので、パネルのどこに出しても押した場所から

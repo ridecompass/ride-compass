@@ -507,7 +507,8 @@ DB は読まない）。
 | エンドポイント | 内容 |
 |---|---|
 | `POST /api/routes/generate` | 202を即座に返す非同期ジョブ投稿。受け付け（`services/route_generation_job.py: admit_route_generation`）が`asyncio.create_task`でジョブ本体（`services/route_generation_job.py: run_route_generation_job`）を起動し、タスク参照を`services/generation_slots.py: GenerationSlots`が保持する（`BackgroundTasks`だとレスポンス送出の失敗でジョブが起動せず、記録したジョブが待ちのまま残る） |
-| `GET /api/routes/generate/{job_id}` | ジョブの状態・結果を取得（`job_registry`、サーバー再起動で失われる）。`wait_seconds`を渡すと終わるまで（上限まで）待って返す |
+| `GET /api/routes/generate/{job_id}` | ジョブの状態・結果を取得（`job_registry`、サーバー再起動で失われる）。`wait_seconds`を渡すと、終わるか、切り上げれば見せられる本数（`showable_routes`）が渡した値から変わるまで（上限まで）待って返す |
+| `POST /api/routes/generate/{job_id}/finish` | 探すのを切り上げ、見つけたルートで終えるよう頼む（`services/generation_slots.py: GenerationSlots.finish`）。軽くする計算の途中でも効く。見せられるルートがまだそろっていない・終わった・知らないジョブでは何もせず204 |
 | `DELETE /api/routes/generate/{job_id}` | 生成をやめる（`services/generation_slots.py: GenerationSlots.cancel`）。待ちに並んでいればその場で抜け、作っている途中なら計算の段の切れ目で止めて枠を返す。やめたジョブは`domain/errors.py: GENERATION_CANCELLED_MESSAGE`の失敗として残る。終わった・知らないジョブにも204 |
 
 - **バックグラウンドジョブはリクエストスコープのDBセッションを使えない**。
@@ -539,10 +540,12 @@ DB は読まない）。
 - 受け付けの数は、受け付けて終わっていないジョブの数で数える（`services/generation_slots.py: GenerationSlots`）。枠はジョブの中で取り、
   取れたときだけ`finally`で返す。結果を持つ時間（`infrastructure/job_registry.py: JOB_TTL_SECONDS`）で打ち切る（道を探している間なら、探すのを切り上げて見つけたルートを返す。`services/generation_slots.py: SearchCut`）。待ちと
   生成を合わせて数える（その時間を生成物`route-generate-config.json`で問い合わせの打ち切りとして配るため）。
-- 値の根拠は、利用者に約束する線（同時に10人までは断られる人が1割以下で、作れた人の待ちが60秒以内）。
-  走る分と待てる分の和をその人数にし、待てる時間は線から本番の1件の生成の所要（同時に作る人数によらず3〜6秒、
-  2026-10-30 の本番の計測）を引いた残りに収める。待ちの時間切れも断りに数えるので、待てる時間を
-  詰めるほど断られる人が増える。同時に流す数を増やすときは、待てる数を減らして和を保つ。
+- 1件の検索には、サーバーの都合の上限（`config.py: Settings.generate_search_seconds`）を置く。枠を取ってから数え、過ぎたら探すのを切り上げて
+  見つけたルートを返す。目標距離のルートが1本も見つからないうちに過ぎたら、時間内に作れなかったと返す（`domain/no_route_reasons.py: OUT_OF_TIME_REASON`。距離の指定が無いものとしてのルートにも替えない）。長い検索が枠をふさぎ、待っている人が作れなくなるのを防ぐ。
+- 値の根拠: 走る分と待てる分の和は、同時に頼む10人まで断らない数。1件の上限は、測った条件（周回30kmの、経由地が0・1・3つ）が全部、最後まで
+  探し終えられる長さ。待てる時間は、前に並ぶ人の全部が検索を上限まで使う時の長さ（待てる数÷同時に走る数×1件の上限）。検索の前後の段の分は含まないので、
+  全員が上限まで使うと、最後の人は混み合いで断られうる。この和が、結果を
+  持つ時間に収まる。どれかを変える時は、ほかも決め直す。
 
 ## 交差点の信号・最大階級（`batch/derive_nodes.py`が埋める）
 
