@@ -48,7 +48,7 @@ async def test_a_range_too_large_for_the_memory_limit_is_refused(monkeypatch, tm
 
 
 async def test_generations_share_the_memory_by_the_size_of_their_ranges(monkeypatch, tmp_path, road_network):
-    """生成に回せるメモリの半分を超える範囲（80〜100kmの都心）も、1件なら組める。ほかの生成が組んでいる間は
+    """生成に回せるメモリの半分を超える範囲も、1件なら組める。ほかの生成が組んでいる間は
     合わせて収まらない範囲を混んでいるとして断り、その生成が返したらまた組める。"""
     _memory_limit(monkeypatch, tmp_path, str(RESERVED_BYTES + 5 * BYTES_PER_EDGE))
     memory = SearchMemory()

@@ -318,6 +318,9 @@ class _Lightening:
             line.step, line.looked = min(line.step + 1, len(self._spacings_m)), True
             self._keep(made, line, min(line.step, len(self._spacings_m) - 1))
         self._weigh()
+        for line in self._lines.values():
+            if not self._open(line):
+                line.seen = None
 
     def _blend(self) -> None:
         """束ねたルートの代表へ、ほかのルートの道を借りて軽くしたものを加える。次の段で見るのは、軽くなったほう。"""
@@ -339,8 +342,6 @@ class _Lightening:
             if not only_borrowed and line.step < len(self._spacings_m) and measurer.rows is not None:
                 line.seen = line.seen or self._changes.surroundings(line.route)
                 some.append(self._changes.through(own, line.route, line.seen, measurer.rows, self._spacings_m[line.step], taken))
-                if line.step == len(self._spacings_m) - 1:
-                    line.seen = None
         line.borrowed = len(self._found)
         lightest, made = line.route.unit, []
         for change in merge(*some, key=lambda change: -change.gain):
