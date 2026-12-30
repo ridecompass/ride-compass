@@ -26,7 +26,7 @@ from app.domain.elevation_profile import (
     profile_summaries,
 )
 from app.domain.geo import bearings_between, to_degrees
-from app.domain.hard_spots import closing_point_rows
+from app.domain.hard_spots import closing_point_keys
 from app.domain.material_catalog import CLOSING_POINT, ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
 from app.domain.road_network import EDGE_POINT_RUNS, HIT_BOTH_WAYS, RoadNetwork, edge_key, is_edge_row_field
@@ -188,7 +188,7 @@ def build_road_network(
 
     書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_stop_kinds`・`node_branch_count`）、区間（`edge_way_id`から
     `edge_shape_points`までの道の事実と、端のそばの向き。形から決まらない向きはNaN）、形の点、材料（`numeric_values`・
-    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、規制の欄（台帳の写しの規制の当たりも。その文は
+    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、区間の上の点（`dismount_key`・`dismount_kind`）と、規制の欄（台帳の写しの規制の当たりも。その文は
     `reference_notes`）。区間の行は道・区間の番号順で、形と断面の
     点は区間ごとに道の順方向に1回だけ、区間の行の順に隙間なく並べ、両向きの行が同じ点を指す。`numeric_values`の断面から
     決まる列と、端のそばの向きの欠けは、書いてある列の中で埋める。
@@ -222,6 +222,7 @@ def build_road_network(
     weighted, known_length = np.zeros(len(numeric_ids)), np.zeros(len(numeric_ids))
     span_count = 0
     shape_ends = _point_ends(shape_start, batches, len(columns["shape_lon_e7"]))
+    closing_keys = closing_point_keys(columns["dismount_key"], columns["dismount_kind"])
 
     for (a, b), p1, s1 in zip(itertools.pairwise(batches), profile_ends, shape_ends, strict=True):
         rows = slice(a, b)
@@ -272,8 +273,8 @@ def build_road_network(
         batch_values = values[rows]
         for material_id, column in ((GRADIENT_PERCENT, summaries["average_grade"]),
                                     (ELEVATION_GAIN_PER_KM, per_km(summaries["elevation_gain_m"], length)),
-                                    (CLOSING_POINT, closing_point_rows(batch_way, columns["edge_segment"][rows], columns["dismount_key"],
-                                                                       columns["dismount_kind"]))):
+                                    (CLOSING_POINT, np.isin(edge_key(batch_way, np.asarray(columns["edge_segment"][rows])),
+                                                            closing_keys).astype(np.float64))):
             if material_id in numeric_ids:
                 batch_values[:, numeric_ids.index(material_id)] = column
         known = ~np.isnan(batch_values)

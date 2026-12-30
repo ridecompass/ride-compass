@@ -23,8 +23,7 @@ from app.domain.traffic import BARRIER_TAG, BARRIER_VALUES
 type EdgePoint = DismountPoint | Literal["locked", "closed"]
 #: 降りる点の種類 → 画面の名前。
 _DISMOUNT_NAMES: dict[DismountPoint, str] = {"elevator": "エレベーター", "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label}
-#: 自転車では通れない点の種類。この点がある区間は、法の決まりの通行禁止（`domain/legal_rules.py: PROHIBITED_RULES`）で探索から外れる
-#: ので、ルートの難所には出ない。
+#: 自転車では通れない点の種類。難所には出さない。
 CLOSING_POINTS: tuple[EdgePoint, ...] = ("locked", "closed")
 #: 区間の上の点の種類の並び（道路網は種類をこの並びの番号で持つ）。1つの点に降りる点がいくつも当たれば、難所は先のものを言う。
 DISMOUNT_POINTS: tuple[EdgePoint, ...] = ("elevator", *CLOSING_POINTS, "cycle_barrier")
@@ -52,12 +51,10 @@ def dismount_points(tags: Mapping[str, str], conditionals: Conditionals) -> list
     return [kind for kind in DISMOUNT_POINTS if met[kind]]
 
 
-def closing_point_rows(edge_way_id: np.ndarray, edge_segment: np.ndarray, dismount_key: np.ndarray,
-                       dismount_kind: np.ndarray) -> np.ndarray:
-    """区間の行（道`edge_way_id`・区間の番号`edge_segment`）ごとに、自転車では通れない点（`CLOSING_POINTS`）があるか（真偽の材料の
-    値の1.0・0.0。両方の向きの行に付く）。`dismount_key`・`dismount_kind`は`domain/road_network.py: RoadNetwork`の同じ名前の欄。"""
-    closing = np.asarray(dismount_key)[np.isin(dismount_kind, [DISMOUNT_POINTS.index(kind) for kind in CLOSING_POINTS])]
-    return np.isin(edge_key(np.asarray(edge_way_id), np.asarray(edge_segment)), closing).astype(np.float64)
+def closing_point_keys(dismount_key: np.ndarray, dismount_kind: np.ndarray) -> np.ndarray:
+    """自転車では通れない点（`CLOSING_POINTS`）がある区間の鍵（`domain/road_network.py: edge_key`）。`dismount_key`・`dismount_kind`は
+    `domain/road_network.py: RoadNetwork`の同じ名前の欄。"""
+    return np.asarray(dismount_key)[np.isin(dismount_kind, [DISMOUNT_POINTS.index(kind) for kind in CLOSING_POINTS])]
 
 
 def _hazard_of(edge: EdgeSegment, stairs: bool, definitions: RoadClassDefinitions) -> tuple[HardSpotKind | None, _Label]:
