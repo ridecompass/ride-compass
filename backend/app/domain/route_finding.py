@@ -26,10 +26,11 @@ from app.domain.stopwatch import elapsed_ms, start_timer
 
 @dataclass(frozen=True)
 class RoadMap:
-    """区間の線と、近道の表の形（`shortcut_costs.py: shortcuts_within`）。"""
+    """道を探すのに使う、区間の線とつながり。"""
 
     shapes: RoadShapes
-    shortcuts: dict[str, np.ndarray]
+    #: 近道の表の形（`shortcut_costs.py: shortcuts_within`）を作る。表を作る間だけ要る大きな列なので、持たずに渡す。
+    shortcuts: Callable[[], dict[str, np.ndarray]]
     #: 終わりが切り出した範囲の外にある区間。範囲の外に道が無ければNone。
     exits: np.ndarray | None
     #: 区間ごとの、袋小路の奥か（`dead_ends.py: beyond_one_road`）。
@@ -94,7 +95,7 @@ class RouteSearch:
             shapes, rules = self.roads.shapes, self.rules
             dots = RoadDots.of(shapes.x, shapes.y, shapes.start, self.costs.length_m, step_m=rules.step_m, width_m=rules.same_place_m)
             steps.passed("dots")
-            table = ShortcutCosts(self.roads.shortcuts, self.costs.unchanging(), pool, self.workers)
+            table = ShortcutCosts(self.roads.shortcuts(), self.costs.unchanging(), pool, self.workers)
             first, last = shapes.start[:-1], shapes.start[1:] - 1
             place = ((shapes.x[first] + shapes.x[last]) / 2, (shapes.y[first] + shapes.y[last]) / 2)
             starts = RouteStarts(self.costs, table, dots, place, rules.margin, self.roads.dead)
@@ -317,6 +318,9 @@ class _Lightening:
             line.step, line.looked = min(line.step + 1, len(self._spacings_m)), True
             self._keep(made, line, min(line.step, len(self._spacings_m) - 1))
         self._weigh()
+        for line in self._lines.values():
+            if not self._open(line):
+                line.seen = None
 
     def _blend(self) -> None:
         """束ねたルートの代表へ、ほかのルートの道を借りて軽くしたものを加える。次の段で見るのは、軽くなったほう。"""
@@ -338,8 +342,6 @@ class _Lightening:
             if not only_borrowed and line.step < len(self._spacings_m) and measurer.rows is not None:
                 line.seen = line.seen or self._changes.surroundings(line.route)
                 some.append(self._changes.through(own, line.route, line.seen, measurer.rows, self._spacings_m[line.step], taken))
-                if line.step == len(self._spacings_m) - 1:
-                    line.seen = None
         line.borrowed = len(self._found)
         lightest, made = line.route.unit, []
         for change in merge(*some, key=lambda change: -change.gain):

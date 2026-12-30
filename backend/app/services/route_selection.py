@@ -15,6 +15,7 @@ from app.domain.road_network import edge_key
 from app.domain.route_finding import RoadMap, RouteSearch
 from app.domain.route_measure import MeasuredRoute
 from app.domain.route_rules import RouteRules, finish_gap
+from app.domain.search_graph import EDGE_VALUE_DTYPE
 from app.domain.shortcut_costs import shortcuts_within
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
 from app.infrastructure.processors import usable_processors
@@ -57,7 +58,7 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     graph = context.lazy_graph
     road_of_edge = edge_key(road.network.edge_way_id[rows], road.network.edge_segment[rows])
     roads = RoadMap(
-        context.shapes, shortcuts_within(road.network, rows),
+        context.shapes, lambda: shortcuts_within(road.network, rows),
         None if road.network.within(context.area) else np.flatnonzero(context.outside[graph.edge_to]),
         beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, places))
     shape_ms = elapsed_ms(started)
@@ -124,7 +125,7 @@ def _road_costs(context: RoadGraphContext, begins: float, hours: float) -> RoadC
     # 足すつながりは、それぞれの区間の並びの最後へ入れる。
     at = np.asarray(turns.indptr, dtype=np.int64)[added + 1]
     by_turn = np.asarray(context.transition_cost, dtype=np.float64)
-    turn_cost = np.empty((len(legs), len(by_turn) + len(added)))
+    turn_cost = np.empty((len(legs), len(by_turn) + len(added)), dtype=EDGE_VALUE_DTYPE)
     for index, leg in enumerate(legs):
         blocked = by_turn.copy()
         blocked[leg_turns(context, leg)] = np.inf
@@ -148,7 +149,7 @@ def _closed(context: RoadGraphContext, begins: float, until: float, edges: int, 
     turns, closings = context.turn_structure, context.composer.closings(until)
     count = len(turns.target_state) + len(at)
     if closings is None:
-        return Closed.never(edges), Closed.never(count)
+        return Closed.never(), Closed.never()
     states = context.composer.lazy_rows(closings.turns)
     found = np.asarray(turns.transitions_between(states[:, 0], states[:, 1]), dtype=np.int64)
     known = found >= 0

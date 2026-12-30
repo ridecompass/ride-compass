@@ -13,15 +13,21 @@ import numpy as np
 from numba import njit
 
 from app.domain.errors import SearchAreaTooSmallError
-from app.domain.search_graph import kernel_array
+from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, kernel_array
 
-_INTEGERS = ("indptr", "target_state", "edge_from", "edge_to", "reverse_edge")
-_REALS = ("length_m", "cost", "seconds", "burden", "turn_cost", "turn_seconds", "turn_burden", "step_ends")
+#: 列の型。遷移ごとの列は数が多いので、元の列と同じ狭い型で持ち、足す時に広げる。
+_COLUMNS = (
+    (np.int64, ("indptr", "edge_from", "edge_to", "reverse_edge")),
+    (SEARCH_INDEX_DTYPE, ("target_state",)),
+    (np.float64, ("length_m", "cost", "seconds", "burden", "turn_burden", "step_ends")),
+    (EDGE_VALUE_DTYPE, ("turn_cost", "turn_seconds")),
+)
 
 
 @dataclass(frozen=True)
 class Closed:
-    """番号（区間か遷移）ごとの、着くと通れない時間（走り始めてからの秒）。`i`番の時間は`start[i]:start[i + 1]`。"""
+    """番号（区間か遷移）ごとの、着くと通れない時間（走り始めてからの秒）。`i`番の時間は`start[i]:start[i + 1]`。通れない時間が1つも無ければ、
+    どの列も空。"""
 
     start: np.ndarray
     begin: np.ndarray
@@ -30,13 +36,15 @@ class Closed:
     @classmethod
     def of(cls, count: int, index: np.ndarray, begin: np.ndarray, end: np.ndarray) -> "Closed":
         """`index`番に`begin`〜`end`秒に着くと通れない（並びは問わない）。番号は`count`個。"""
+        if not len(index):
+            return cls.never()
         order = np.argsort(index, kind="stable")
-        return cls(np.concatenate([[0], np.cumsum(np.bincount(index, minlength=count))]).astype(np.int64),
+        return cls(np.concatenate([[0], np.cumsum(np.bincount(index, minlength=count))]).astype(SEARCH_INDEX_DTYPE),
                    np.asarray(begin, dtype=np.float64)[order], np.asarray(end, dtype=np.float64)[order])
 
     @classmethod
-    def never(cls, count: int) -> "Closed":
-        return cls.of(count, np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0))
+    def never(cls) -> "Closed":
+        return cls(np.zeros(0, dtype=SEARCH_INDEX_DTYPE), np.zeros(0), np.zeros(0))
 
     @property
     def table(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -53,8 +61,8 @@ class ClosedAhead:
         self.known = until, self._tables(until)
 
     @classmethod
-    def never(cls, edges: int, turns: int) -> "ClosedAhead":
-        return cls(lambda _: (Closed.never(edges), Closed.never(turns)), np.inf)
+    def never(cls) -> "ClosedAhead":
+        return cls(lambda _: (Closed.never(), Closed.never()), np.inf)
 
     def cover(self, seconds: float) -> None:
         """`seconds`秒まで調べる。何倍先まで調べても、答えは同じ。"""
@@ -70,6 +78,8 @@ class ClosedAhead:
 @njit(cache=True, nogil=True)
 def _shut(closed, index, seconds):
     start, begin, end = closed
+    if not len(begin):
+        return False
     for k in range(start[index], start[index + 1]):
         if begin[k] <= seconds < end[k]:
             return True
@@ -116,7 +126,7 @@ class RoadCosts:
     closed: ClosedAhead
 
     def __post_init__(self) -> None:
-        for names, dtype in ((_INTEGERS, np.int64), (_REALS, np.float64)):
+        for dtype, names in _COLUMNS:
             for name in names:
                 object.__setattr__(self, name, kernel_array(getattr(self, name), dtype))
 
@@ -192,7 +202,7 @@ class RoadCosts:
         """重さの代わりに長さで比べるもの。どれかの刻みで通れれば、通れるとする。"""
         return self._weighed(np.where(np.isfinite(self.cost).any(axis=0), self.length_m, np.inf)[None],
                              np.where(np.isfinite(self.turn_cost).any(axis=0), 0.0, np.inf)[None], self.step_ends[:0],
-                             ClosedAhead.never(len(self.length_m), len(self.target_state)))
+                             ClosedAhead.never())
 
     def by_seconds(self) -> "RoadCosts":
         """重さの代わりに所要時間で比べるもの。"""
@@ -205,7 +215,7 @@ class RoadCosts:
         edges, turns = (np.argmax(np.isfinite(some), axis=0)[None] for some in (self.cost, self.turn_cost))
         cost, seconds, burden = (np.take_along_axis(some, edges, axis=0) for some in (self.cost, self.seconds, self.burden))
         return replace(self, cost=cost, seconds=seconds, burden=burden, turn_cost=np.take_along_axis(self.turn_cost, turns, axis=0),
-                       step_ends=self.step_ends[:0], closed=ClosedAhead.never(len(self.length_m), len(self.target_state)))
+                       step_ends=self.step_ends[:0], closed=ClosedAhead.never())
 
     def leaned(self, scale: np.ndarray) -> "RoadCosts":
         """区間の重さに`scale`を掛けたもの。"""
@@ -215,10 +225,9 @@ class RoadCosts:
         """区間`edge`を走り終えた所から始める時のもの。始めの区間の重さに、そこへの曲がりの重さを足し、曲がれない区間は通れないものとする。"""
         cost = self.cost.copy()
         turns = {int(self.target_state[turn]): turn for turn in range(self.indptr[edge], self.indptr[edge + 1])}
-        start, begin, end = self.closed.known[1][1]
         for first in self.leaving(int(self.edge_to[edge])).tolist():
             turn = turns.get(first)
-            shut = turn is None or any(begin[k] <= 0.0 < end[k] for k in range(start[turn], start[turn + 1]))
+            shut = turn is None or _shut(self.closed.known[1][1], turn, 0.0)
             cost[:, first] += np.inf if shut else self.turn_cost[0, turn]
         return replace(self, cost=cost)
 
@@ -302,7 +311,7 @@ def _walk(indptr, target_state, cost, seconds, turn_cost, turn_seconds, step_end
             value = reached + turn_cost[step, entry] + cost[step, target]
             if value < lightest[target] and not _shut(closed_edges, target, at) and not _shut(closed_turns, entry, at):
                 lightest[target], elapsed[target], before[target] = value, at + seconds[step, target], state
-                heapq.heappush(waiting, (value, target))
+                heapq.heappush(waiting, (value, np.int64(target)))
     return lightest, elapsed, before
 
 
