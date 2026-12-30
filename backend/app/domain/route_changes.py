@@ -29,6 +29,8 @@ class _Line:
     #: 置いた点に着く区間の番号。替える道は、置いた点をまたがない。
     fixed: np.ndarray
     unit: float
+    #: 置いた点の間ごとの、前に通った交差点へ戻る回数。
+    returns: list[int]
     #: 全部の区間ごとの、同じ道とみなすこのルートの区間の、一番小さい番号と一番大きい番号。
     lowest: np.ndarray
     highest: np.ndarray
@@ -58,7 +60,7 @@ class Change:
     piece: np.ndarray
 
 
-def changed(path: Sequence[int], changes: Iterable[Change]) -> np.ndarray:
+def changed(path: Sequence[int] | np.ndarray, changes: Iterable[Change]) -> np.ndarray:
     """区間の列`path`の、重ならない所を`changes`で替えたもの。"""
     parts, at = [], 0
     for change in sorted(changes, key=lambda change: change.first):
@@ -176,13 +178,10 @@ class RouteChanges:
         costs, path = self._costs, np.array(route.path, dtype=np.int64)
         ridden = costs.ride(path)
         along = np.concatenate([[0.0], np.cumsum(costs.length_m[path])])
-        fixed, at = [], 1
-        for index, node in enumerate(costs.edge_to[path].tolist() if len(self._stops) > 2 else ()):
-            if at < len(self._stops) - 1 and node == self._stops[at]:
-                fixed.append(index)
-                at += 1
+        fixed = costs.placed(path, self._stops)
         return _Line(path, np.concatenate([[0.0], ridden.spent]), along, along - np.concatenate([[0.0], np.cumsum(route.lost_m)]),
-                     np.array(fixed, dtype=np.int64), route.unit * float(ridden.spent[-1]) / route.cost, *indices_beside(path, self._dots.table, len(costs.length_m)))
+                     fixed, route.unit * float(ridden.spent[-1]) / route.cost, [costs.returns(gap) for gap in np.split(path, fixed + 1)],
+                     *indices_beside(path, self._dots.table, len(costs.length_m)))
 
     def _spots(self, line: _Line, route: MeasuredRoute, spacing_m: float) -> np.ndarray:
         """替える所の両端の候補: 等間隔の所と、余計に走った所の両端。値は区間の番号で、-1は出発地、区間の数は終点。"""
@@ -214,7 +213,8 @@ class RouteChanges:
     def _gainful(self, line: _Line, gain: np.ndarray, first: np.ndarray, last: np.ndarray, edges: np.ndarray, begin: np.ndarray, end: np.ndarray,
                  way: Callable[[int], np.ndarray], taken: Sequence[Change]) -> Iterator[Change]:
         """得の大きい順の替え方のうち、残す所と同じ道を走る分を除いても得なもの。`at`番の替え方は、得`gain`、前の区間`first`、後の区間`last`、必ず通る区間
-        `edges[begin:end]`、替える道`way(at)`。取り出したものが`taken`に入らなければ、同じ両端で、外れた道とは同じ道とみなさない所を通る、次に得なものを見る。"""
+        `edges[begin:end]`、替える道`way(at)`。取り出したものが`taken`に入らなければ、同じ両端で、外れた道とは同じ道とみなさない所を通る、次に得なものを見る。
+        置いた点の間で同じ交差点へ戻る回数が増えるものは、採らない。"""
         waiting = np.ones(len(gain), dtype=np.bool_)
         # 両端ごとの、もう見た道と同じ道とみなす区間か。
         failed: dict[tuple[int, int], np.ndarray] = {}
@@ -228,11 +228,29 @@ class RouteChanges:
             i, k, piece = int(first[at]), int(last[at]), way(at)
             if (i, k) not in failed:
                 failed[i, k] = np.zeros(len(self._costs.length_m), dtype=np.bool_)
-            mark_edges_beside(failed[i, k], piece, self._dots.table)
+            change = Change(float(gain[at]), i + 1, k, piece)
+            comes_back = self.comes_back(line, [*taken, change])
+            mark_edges_beside(failed[i, k], self._round_trip(piece) if comes_back else piece, self._dots.table)
             _pass_over(waiting, at + 1, i, k, first, last, edges, begin, end, failed[i, k])
-            if self._worth(line, float(gain[at]), i, k, piece):
-                yield Change(float(gain[at]), i + 1, k, piece)
+            if not comes_back and self._worth(line, change.gain, i, k, piece):
+                yield change
             at += 1
+
+    def comes_back(self, line: _Line, changes: Sequence[Change]) -> bool:
+        """`changes`の最後の替え方のある、置いた点の間で、同じ交差点へ戻る回数が増えるか。"""
+        gap = int(np.searchsorted(line.fixed, changes[-1].first))
+        begin, end = np.array([0, *(line.fixed + 1), len(line.path)])[gap:gap + 2].tolist()
+        some = [Change(change.gain, change.first - begin, change.last - begin, change.piece) for change in changes if begin <= change.first and change.last <= end]
+        return self._costs.returns(changed(line.path[begin:end], some)) > line.returns[gap]
+
+    def _round_trip(self, piece: np.ndarray) -> np.ndarray:
+        """`piece`の中で、初めて同じ交差点へ戻るまでの1周の区間。中では戻らなければ、`piece`の全部。"""
+        seen: dict[int, int] = {}
+        for at, node in enumerate(self._costs.nodes(piece).tolist()):
+            if node in seen:
+                return piece[seen[node]:at]
+            seen[node] = at
+        return piece
 
     def _joined(self, line: _Line, i: int, k: int, edge: int) -> np.ndarray:
         """`i`番の区間のあとから`k`番の区間の前まで、区間`edge`を通る一番軽い道。"""

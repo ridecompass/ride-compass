@@ -82,6 +82,8 @@ export function useRouteGeneration({
   // 経過時間は問い合わせの応答に依らず、画面の時計で1秒ごとに数える
   // （docs/modules/frontend/route-settings-and-results.md「生成を待つ時間・投げる回数の根拠」）。
   const [now, setNow] = useState(() => performance.now());
+  // 「結果を表示」を押してから、結果が届くまでか。
+  const [finishing, setFinishing] = useState(false);
   const runningSince = generation.status === "running" ? generation.startedAt : null;
   useEffect(() => {
     if (runningSince === null) return;
@@ -127,6 +129,7 @@ export function useRouteGeneration({
   async function generate() {
     const startedAt = performance.now();
     setNow(startedAt);
+    setFinishing(false);
     setGeneration({ status: "running", progress: null, startedAt });
     // 作っている間に押し直したら、前の生成はやめる（押し直した条件で作り直す）。
     runningAbort.current?.abort();
@@ -223,24 +226,37 @@ export function useRouteGeneration({
     clearNotice();
   }, [clearNotice]);
 
+  /** 検索を切り上げるよう頼む。結果が届くまでに同じ所をもう一度押すと、次の生成を頼んでしまうので、頼めなかった時だけ押せる形へ戻す。 */
+  async function showResult(finish: () => Promise<unknown>) {
+    setFinishing(true);
+    await finish().catch(() => setFinishing(false));
+  }
+
   const running = generation.status === "running";
   const queued = generation.status === "running" && generation.progress?.status === "queued";
   const outcome: GenerationNotice | null = generation.status === "idle" ? generation.notice : null;
-  const progressText = (key: "route.generation.running" | "route.generation.elapsed") =>
-    runningSince === null
-      ? undefined
-      : queued
-        ? t("route.generation.queued")
-        : t(key, { seconds: String(Math.round((now - runningSince) / SECOND_MS)) });
+  const seconds = runningSince === null ? undefined : String(Math.round((now - runningSince) / SECOND_MS));
+  const showable = generation.status === "running" ? (generation.progress?.showable ?? null) : null;
 
   return {
     submit,
     cancel,
     running,
     /** 実行中の進み方の文言（押してからの経過秒。実行中でなければundefined）。 */
-    progressLabel: progressText("route.generation.running"),
-    /** 実行中の進み方の短い文言（待っている間でなければ経過秒だけ。実行中でなければundefined）。 */
-    progressShortLabel: progressText("route.generation.elapsed"),
+    progressLabel:
+      seconds === undefined
+        ? undefined
+        : queued
+          ? t("route.generation.queued")
+          : t("route.generation.running", { seconds }),
+    /** 押してからの経過秒の短い文言（実行中でなければundefined）。 */
+    elapsedLabel: seconds === undefined ? undefined : t("route.generation.elapsed", { seconds }),
+    /** 実行中の、候補がどこまでできたかの文言。 */
+    stageLabel: showable
+      ? t("route.generation.showable", { count: String(showable.count) })
+      : t(queued ? "route.generation.queued" : "route.generation.making"),
+    /** 検索を切り上げて、見つけたルートを出す（まだ見せられるルートがそろっていない・もう頼んだならnull）。 */
+    showResult: showable && !finishing ? () => void showResult(showable.finish) : null,
     /** 押した「生成」の直近の案内（候補0件の理由か失敗）。候補が出たとき・実行中・まだ押していないときはnull。 */
     outcome,
     /** 今の条件で作れない理由（作れるならnull）。 */

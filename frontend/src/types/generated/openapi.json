@@ -114,6 +114,23 @@
               "default": 0,
               "title": "Wait Seconds"
             }
+          },
+          {
+            "name": "showable_routes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Showable Routes"
+            }
           }
         ],
         "responses": {
@@ -161,6 +178,37 @@
       },
       "delete": {
         "operationId": "cancel_generate_job_api_routes_generate__job_id__delete",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routes/generate/{job_id}/finish": {
+      "post": {
+        "operationId": "finish_generate_job_api_routes_generate__job_id__finish_post",
         "parameters": [
           {
             "name": "job_id",
@@ -6646,12 +6694,24 @@
               "running"
             ],
             "title": "Status"
+          },
+          "showable_routes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showable Routes"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "status"
+          "status",
+          "showable_routes"
         ],
         "title": "RouteGenerateJobPending"
       },

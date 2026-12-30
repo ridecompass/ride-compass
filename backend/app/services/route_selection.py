@@ -36,6 +36,8 @@ class SelectedRoutes:
     routes: list[SelectedRoute]
     of_length: bool
     summary: str
+    #: 目標距離のルートが1本も見つからないうちに、探すのを切り上げたか。
+    out_of_time: bool = False
     notices: list[str] = field(default_factory=list)
 
 
@@ -60,13 +62,15 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
         beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, places))
     shape_ms = elapsed_ms(started)
 
-    with SEARCH_CUT.get(SearchCut()).listened() as stopped:
+    cut = SEARCH_CUT.get(SearchCut())
+    with cut.listened() as stopped:
         search = RouteSearch(costs, roads, rules, stops=places, count=max_routes, finish_gap=finish_gap(context.tuning),
-                             workers=usable_processors(), stopped=stopped)
+                             workers=usable_processors(), stopped=stopped, showable=cut.showable)
         found = search.routes(target_m)
+        out_of_time = target_m is not None and stopped() and not found.routes
     routes = [SelectedRoute(_traced(context, stops, picked.route), picked.route.unit, picked.marks) for picked in found.routes]
     summary = f"made={found.made} picked={len(routes)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
-    return SelectedRoutes(routes, found.of_length, summary, found.notices)
+    return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices)
 
 
 def _places(context: RoadGraphContext, stops: PlacedStops) -> list[int]:

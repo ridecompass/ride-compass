@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
+import GenerationStatus, { type GenerationStatusProps } from "@/features/route/GenerateRouteActions/GenerationStatus";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
 import RouteProfilePicker from "@/features/route/RouteProfilePicker/RouteProfilePicker";
 import type { ProfileConditions } from "@/features/route/useProfileChoice";
@@ -32,7 +33,7 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay">
     ProfileConditions &
     Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput">;
   /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
-  generation: ComponentProps<typeof CreateRouteButton>["generation"];
+  generation: ComponentProps<typeof CreateRouteButton>["generation"] & GenerationStatusProps["generation"];
   /** プリセットの一覧の末から、詳細設定を開く。 */
   onOpenDetails: () => void;
   /** 旅程の札が変える走行条件。 */
@@ -75,7 +76,10 @@ export default function RouteForm({
         )}
       </div>
       {!isMobile && (
-        <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />
+        <SplitRow
+          start={<GenerationStatus generation={generation} />}
+          end={<GenerateSplitButton conditions={conditions} generation={generation} />}
+        />
       )}
     </>
   );

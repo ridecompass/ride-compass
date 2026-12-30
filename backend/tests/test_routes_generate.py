@@ -30,7 +30,7 @@ import pytest
 import pytest_asyncio
 
 from app.api import dependencies
-from app.services.generation_slots import GenerationSlots, run_step
+from app.services.generation_slots import SEARCH_CUT, GenerationSlots, SearchCut, run_step
 from app.config import settings
 from app.domain.cost_axes import EFFORT_AXES
 from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
@@ -45,6 +45,7 @@ from app.infrastructure import job_registry
 from app.infrastructure.job_registry import JOB_WAIT_MAX_SECONDS
 from app.main import app
 from app.services.graph_service import GraphService, SearchMemory
+from app.services.route_generation_job import run_route_generation_job
 from app.services.route_generation_setup import assemble_route_generation_setup
 from tests.road_class_fixture import classification, fact_is, map_layer, replaced_road_classes, road_classes
 from tests.cost_axes_fixture import BAD_AXIS, cost_axes, cost_axes_declared
@@ -395,16 +396,70 @@ async def test_a_poll_that_may_wait_returns_when_the_job_finishes_or_at_the_limi
     job_id = (await _post(client)).json()["job_id"]
     url = f"/api/routes/generate/{job_id}"
 
-    assert (await client.get(url, params={"wait_seconds": 1})).json() == {"status": "running"}
+    assert (await client.get(url, params={"wait_seconds": 1})).json() == {"status": "running", "showable_routes": None}
 
     # 上限を無くす。終わった合図で起きなければ、問い合わせは返らない。
-    wait = job_registry.wait_until_finished
-    monkeypatch.setattr(job_registry, "wait_until_finished", lambda some, _: wait(some, None))
+    wait = job_registry.wait_until_changed
+    monkeypatch.setattr(job_registry, "wait_until_changed", lambda some, showable, _: wait(some, showable, None))
     poll = asyncio.create_task(client.get(url, params={"wait_seconds": JOB_WAIT_MAX_SECONDS}))
     await asyncio.sleep(0.1)
     assert not poll.done()
     world.weather.gate.set()
     assert (await poll).json()["status"] == "done"
+
+
+async def test_a_waiting_poll_returns_at_once_when_the_number_of_routes_it_can_show_changes(client, world):
+    """見せられる本数を知らせた問い合わせは、それが変わるまで待つ（画面は、見せられるようになった時に押せる形へ変える）。"""
+    world.weather = GatedWeather()
+    job_id = (await _post(client)).json()["job_id"]
+    url = f"/api/routes/generate/{job_id}"
+    await asyncio.to_thread(world.weather.reached.wait, GATE_SECONDS)
+
+    poll = asyncio.create_task(client.get(url, params={"wait_seconds": JOB_WAIT_MAX_SECONDS}))
+    await asyncio.sleep(0.1)
+    assert not poll.done()
+    job_registry.set_showable(job_id, 3)
+    assert (await poll).json() == {"status": "running", "showable_routes": 3}
+    poll = asyncio.create_task(client.get(url, params={"wait_seconds": JOB_WAIT_MAX_SECONDS, "showable_routes": 3}))
+    await asyncio.sleep(0.1)
+    assert not poll.done()
+
+    world.weather.gate.set()
+    assert (await poll).json()["status"] == "done"
+
+
+async def test_a_job_is_cut_short_only_after_it_has_routes_to_show():
+    slots, cut = GenerationSlots(1, 0), SearchCut()
+    release = asyncio.Event()
+    slots.start("job", cut, release.wait)
+
+    with cut.listened() as stopped:
+        slots.finish("job")
+        assert not stopped()
+        cut.showable(2)
+        slots.finish("job")
+        assert stopped()
+    release.set()
+
+
+async def test_a_search_that_runs_too_long_is_cut_short_and_returns_what_it_found(monkeypatch):
+    """1件が枠をふさぎ続けると、待っている人が作れない。"""
+    monkeypatch.setattr(settings, "generate_search_seconds", 0.1)
+    job_id, cut, found = job_registry.create_job(), SearchCut(), object()
+
+    async def generate():
+        with SEARCH_CUT.get().listened() as stopped:
+            while not stopped():
+                await asyncio.sleep(0.01)
+        return found
+
+    await run_route_generation_job(job_id, GenerationSlots(1, 0), cut, "rider", lambda exc: None, generate)
+
+    assert job_registry.get_job(job_id).result is found
+
+
+async def test_asking_an_unknown_job_to_finish_is_not_refused(client):
+    assert (await client.post("/api/routes/generate/unknown/finish")).status_code == 204
 
 
 async def test_a_failed_job_says_so_without_leaking_its_internals(client, world, caplog):
@@ -429,7 +484,7 @@ async def test_jobs_beyond_the_concurrency_limit_wait_their_turn_and_beyond_the_
 
     refused = await _post_as(riders)
     last = accepted[-1].json()["job_id"]
-    assert (await client.get(f"/api/routes/generate/{last}")).json() == {"status": "queued"}
+    assert (await client.get(f"/api/routes/generate/{last}")).json()["status"] == "queued"
 
     world.weather.gate.set()
     for response in accepted:
@@ -471,7 +526,7 @@ async def test_a_cancelled_job_leaves_the_queue_at_once_and_a_running_one_gives_
     assert await asyncio.to_thread(world.weather.reached.wait, GATE_SECONDS)
     assert (await client.delete(f"/api/routes/generate/{running}")).status_code == 204
     await asyncio.sleep(0.1)
-    assert (await client.get(f"/api/routes/generate/{after}")).json() == {"status": "queued"}
+    assert (await client.get(f"/api/routes/generate/{after}")).json()["status"] == "queued"
 
     world.weather.gate.set()
     assert await _wait(client, running) == cancelled

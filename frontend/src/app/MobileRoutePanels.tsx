@@ -7,6 +7,7 @@ import { BackButton, Button, EDGE_START } from "@/components/ui/Button/Button";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import { Tabs } from "@/components/ui/Tabs/Tabs";
 import type { DetailsTab } from "@/features/route/RouteSettingsPanel/DetailsPicker";
+import GenerationStatus from "@/features/route/GenerateRouteActions/GenerationStatus";
 import { GenerateSplitButton } from "@/features/route/RouteForm/RouteForm";
 import { MobileRouteEditSheet } from "@/features/route/RouteEditPanel/RouteEditPanel";
 import { conditionsDirtyMark } from "@/features/route/GenerateRouteActions/conditionsDirtyMark";
@@ -38,8 +39,9 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         {t("route.panels.backToOutcomeCount", { count: String(results.routes.length) })}
       </BackButton>
     );
-    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置く。
-    header = <SplitRow start={backToOutcome || undefined} end={generate} />;
+    // どの段でも、一番上の行の右に「▼周回｜ルート生成」を置く。条件の顔は左に候補へ戻る口を置き、作っている間は進み方に替える。
+    const status = route.generation.running && <GenerationStatus generation={route.generation} />;
+    header = <SplitRow start={status || backToOutcome || undefined} end={generate} />;
   }
   const outcome = settingsFace ? null : outcomeParts(props);
   if (outcome) {
@@ -82,6 +84,7 @@ export function MobileRoutePanels(props: RoutePanelsProps) {
         gripStart={detailsFace && <DetailsBackButton onClose={onDetailsClose} />}
         gripEnd={detailsFace && <SheetOpenContent>{detailsTabs}</SheetOpenContent>}
         header={header}
+        busy={route.generation.running}
       >
         <div hidden={!settingsFace || detailsFace}>{conditionsBody}</div>
         {detailsFace && <SheetOpenContent>{detailsBody}</SheetOpenContent>}

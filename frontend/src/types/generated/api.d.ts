@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routes/generate/{job_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["finish_generate_job_api_routes_generate__job_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weather/warnings": {
         parameters: {
             query?: never;
@@ -2085,6 +2101,8 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running";
+            /** Showable Routes */
+            showable_routes: number | null;
         };
         /** RouteGenerateRequest */
         RouteGenerateRequest: {
@@ -2587,6 +2605,7 @@ export interface operations {
         parameters: {
             query?: {
                 wait_seconds?: number;
+                showable_routes?: number | null;
             };
             header?: never;
             path: {
@@ -2617,6 +2636,35 @@ export interface operations {
         };
     };
     cancel_generate_job_api_routes_generate__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_generate_job_api_routes_generate__job_id__finish_post: {
         parameters: {
             query?: never;
             header?: never;

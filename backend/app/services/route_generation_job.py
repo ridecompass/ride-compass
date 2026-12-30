@@ -130,13 +130,21 @@ def admit_route_generation(
     # ジョブ本体は`BackgroundTasks`ではなく`create_task`で起動する。`BackgroundTasks`は
     # レスポンス送出が完了してから実行されるため、送出中の失敗（クライアント切断・
     # ミドルウェアの例外）でジョブが一度も起動せず、記録したジョブが待ちのまま残る。
-    slots.start(job_id, partial(run_route_generation_job, job_id, slots, client, failure_reply, generate))
+    loop = asyncio.get_running_loop()
+
+    def on_showable(count: int) -> None:
+        # 探索はスレッドで走るので、ジョブの記録はイベントループへ戻して書く。
+        loop.call_soon_threadsafe(job_registry.set_showable, job_id, count)
+
+    cut = SearchCut(on_showable)
+    slots.start(job_id, cut, partial(run_route_generation_job, job_id, slots, cut, client, failure_reply, generate))
     return job_id
 
 
 async def run_route_generation_job(
     job_id: str,
     slots: GenerationSlots,
+    cut: SearchCut,
     client: str,
     failure_reply: Callable[[BaseException], tuple[int, str] | None],
     generate: Callable[[], Awaitable[RouteGenerateResponse]],
@@ -148,10 +156,10 @@ async def run_route_generation_job(
     クライアントは永久にポーリングし続けることになる。
 
     同時実行の枠が空くまで待ちの状態で待ち、`settings.generate_queue_wait_seconds`のうちに空かなければ混み合いとして
-    失敗にする。待ちと生成を合わせて、結果を持つ時間（`job_registry.JOB_TTL_SECONDS`）で打ち切る。その時に道を探していれば、
+    失敗にする。枠を取ってから`settings.generate_search_seconds`が過ぎたら、探すのを切り上げて見つけたルートを返す。待ちと生成を合わせて、結果を持つ時間（`job_registry.JOB_TTL_SECONDS`）で打ち切る。その時に道を探していれば、
     探すのを切り上げて見つけたルートを返し、ほかの段なら失敗にする。取り消された
     （`GenerationSlots.cancel`）ジョブは、やめたことを失敗の文として残す。"""
-    job, cut, expired, acquired = asyncio.current_task(), SearchCut(), False, False
+    job, expired, acquired = asyncio.current_task(), False, False
 
     def at_limit() -> None:
         nonlocal expired
@@ -159,7 +167,8 @@ async def run_route_generation_job(
             expired = True
             job.cancel()
 
-    limit = asyncio.get_running_loop().call_later(job_registry.JOB_TTL_SECONDS, at_limit)
+    loop = asyncio.get_running_loop()
+    limits = [loop.call_later(job_registry.JOB_TTL_SECONDS, at_limit)]
     SEARCH_CUT.set(cut)
     try:
         if not await slots.acquire(settings.generate_queue_wait_seconds):
@@ -169,6 +178,7 @@ async def run_route_generation_job(
             job_registry.set_failed(job_id, GENERATION_BUSY_MESSAGE)
             return
         acquired = True
+        limits.append(loop.call_later(settings.generate_search_seconds, cut.ask))
         job_registry.set_running(job_id)
         response = await generate()
         job_registry.set_done(job_id, response)
@@ -188,7 +198,8 @@ async def run_route_generation_job(
             message = "ルート生成に失敗しました。時間をおいて再度お試しください。"
         job_registry.set_failed(job_id, message)
     finally:
-        limit.cancel()
+        for limit in limits:
+            limit.cancel()
         if acquired:
             slots.release()
             # 生成が作って捨てた配列の領域を返す。返さないと、それまでで一番大きい生成の分が anon に残り、

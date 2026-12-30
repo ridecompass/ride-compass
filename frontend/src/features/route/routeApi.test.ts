@@ -52,7 +52,8 @@ function stubJob(polls: Response[] | ((request: SentRequest) => Promise<Response
   return sent;
 }
 
-const pending = (status: "queued" | "running") => Response.json({ status });
+const pending = (status: "queued" | "running", showable: number | null = null) =>
+  Response.json({ status, showable_routes: showable });
 const done = (routes = [makeRouteCandidate({ id: "r1" })], noCandidatesReason: string | null = null) =>
   Response.json({
     status: "done",
@@ -114,12 +115,12 @@ describe("generateRoutes", () => {
     // 待ってから返ったので、間をおかずに次を問い合わせる（1.5秒寝るなら2回目は待つ上限＋1.5秒）。
     await vi.advanceTimersByTimeAsync(100);
     expect(polled(sent)).toBe(2);
-    expect(onProgress).toHaveBeenNthCalledWith(1, { status: "running" });
+    expect(onProgress).toHaveBeenNthCalledWith(1, { status: "running", showable: null });
 
     // 待たずに返ったので、2回目を打ち始めてから1.5秒は次を問い合わせない。
     await vi.advanceTimersByTimeAsync(1300);
     expect(polled(sent)).toBe(2);
-    expect(onProgress).toHaveBeenLastCalledWith({ status: "queued" });
+    expect(onProgress).toHaveBeenLastCalledWith({ status: "queued", showable: null });
     await vi.advanceTimersByTimeAsync(200);
     expect(polled(sent)).toBe(3);
 
@@ -127,11 +128,32 @@ describe("generateRoutes", () => {
     expect(onProgress).toHaveBeenCalledTimes(2);
   });
 
+  it("見せられる本数を知らせ、次の問い合わせにその本数を添える。切り上げると、そのジョブに終えるよう頼む", async () => {
+    const finished = onBackend("POST", `${JOB_PATH}/finish`, () => new Response(null, { status: 204 }));
+    const sent = stubJob([pending("running", 8), done()]);
+    const onProgress = vi.fn<NonNullable<Parameters<typeof generateRoutes>[1]>>();
+    const result = generateRoutes(REQUEST, onProgress);
+
+    await vi.advanceTimersByTimeAsync(0);
+    const { showable } = onProgress.mock.calls[0]![0];
+    expect(showable?.count).toBe(8);
+    showable?.finish();
+    await vi.advanceTimersByTimeAsync(1500);
+    await result;
+
+    expect(finished).toHaveLength(1);
+    expect(sent.at(-1)?.query).toMatchObject({ showable_routes: "8" });
+  });
+
   it("問い合わせの失敗は取り直す", async () => {
     const sent = stubJob([...failures(2), done()]);
     const result = generateRoutes(REQUEST);
 
-    await vi.advanceTimersByTimeAsync(1500 * 2);
+    // 網の応答は止めた時計の外で返るので、問い合わせが届くのを待ってから次の間を進める。
+    for (const count of [1, 2]) {
+      await vi.waitUntil(() => polled(sent) === count, { interval: 0 });
+      await vi.advanceTimersByTimeAsync(1500);
+    }
     await expect(result).resolves.toMatchObject({ routes: [expect.objectContaining({ id: "r1" })] });
     expect(polled(sent)).toBe(3);
   });

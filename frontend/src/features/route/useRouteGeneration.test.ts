@@ -14,10 +14,10 @@
  * 差し替えたもの: 生成のジョブと画面の設定の応答（網の層。`testing/routeGeneration.ts`）。条件は
  * 本物の`useGenerationConditions`を同じ描画で通して作る。
  */
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies } from "@/testing/backendServer";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import {
   A,
   B,
@@ -136,7 +136,7 @@ describe("進み方", () => {
       translate("route.generation.running", { seconds: "3" }),
     );
 
-    await job.answer(0, Response.json({ status: "queued" }));
+    await job.answer(0, Response.json({ status: "queued", showable_routes: null }));
     await flush();
     expect(rendered.result.current.generation.progressLabel).toBe(translate("route.generation.queued"));
 
@@ -153,6 +153,27 @@ describe("進み方", () => {
     });
     expect(rendered.result.current.generation.running).toBe(false);
     expect(rendered.result.current.generation.progressLabel).toBeUndefined();
+  });
+});
+
+describe("途中の結果を見る", () => {
+  it("一度頼んだら、結果が届くまで続けて頼めない。頼めなかった時は、また頼める", async () => {
+    const rendered = renderGeneration();
+    const job = heldReplies();
+    backend.jobs.answerWith(job.reply);
+    const finish = heldReplies();
+    onBackend("POST", "/api/routes/generate/:job_id/finish", finish.reply);
+    const generation = () => rendered.result.current.generation;
+    act(() => void generation().submit());
+    await waitFor(() => expect(generation().running).toBe(true));
+    await job.answer(0, Response.json({ status: "running", showable_routes: 3 }));
+    await waitFor(() => expect(generation().showResult).not.toBeNull());
+
+    act(() => generation().showResult?.());
+    expect(generation().showResult).toBeNull();
+    await finish.answer(0, new Response(null, { status: 500 }));
+
+    await waitFor(() => expect(generation().showResult).not.toBeNull());
   });
 });
 

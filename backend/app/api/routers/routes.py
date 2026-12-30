@@ -119,6 +119,8 @@ class RouteGenerateJobCreatedResponse(StrictModel):
 
 class RouteGenerateJobPending(StrictModel):
     status: Literal["queued", "running"]
+    # 今切り上げれば（`POST /api/routes/generate/{job_id}/finish`）見せられるルートの本数。まだそろっていなければNone。
+    showable_routes: int | None
 
 
 class RouteGenerateJobDone(StrictModel):
@@ -172,10 +174,12 @@ async def generate_routes(
 @router.get("/api/routes/generate/{job_id}", response_model=RouteGenerateJobStatusResponse)
 async def get_generate_job(
     job_id: str,
-    # 終わるまで待つ上限（秒）。終われば待たずに返し、過ぎても終わらなければ待ちの応答を返す。0ならすぐ返す。
+    # 待つ上限（秒）。終わるか、見せられる本数が`showable_routes`から変われば待たずに返し、過ぎれば待ちの応答を返す。0ならすぐ返す。
     wait_seconds: Annotated[int, Query(ge=0, le=job_registry.JOB_WAIT_MAX_SECONDS)] = 0,
+    # 前の応答で受け取った、見せられる本数。
+    showable_routes: Annotated[int | None, Query(ge=0)] = None,
 ) -> RouteGenerateJobStatusResponse:
-    await job_registry.wait_until_finished(job_id, wait_seconds)
+    await job_registry.wait_until_changed(job_id, showable_routes, wait_seconds)
     record = job_registry.get_job(job_id)
     if record is None:
         raise HTTPException(
@@ -186,7 +190,14 @@ async def get_generate_job(
         return RouteGenerateJobDone(result=record.result)
     if isinstance(record, job_registry.JobFailed):
         return RouteGenerateJobFailed(error=record.error)
-    return RouteGenerateJobPending(status=record.status)
+    return RouteGenerateJobPending(status=record.status, showable_routes=record.showable)
+
+
+@router.post("/api/routes/generate/{job_id}/finish", status_code=204)
+async def finish_generate_job(job_id: str, slots: GenerationSlots = Depends(get_generation_slots)) -> None:
+    """探すのを切り上げ、そこまでに見つけたルートで終えるよう頼む。結果は、終わった時と同じ問い合わせで受け取る。見せられるルートが
+    まだそろっていない・終わった・知らないジョブなら何も起きず、どれも204を返す。"""
+    slots.finish(job_id)
 
 
 @router.delete("/api/routes/generate/{job_id}", status_code=204)
