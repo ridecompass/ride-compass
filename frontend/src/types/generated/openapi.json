@@ -3997,8 +3997,6 @@
                 "type": "string",
                 "enum": [
                   "elevator",
-                  "locked",
-                  "closed",
                   "cycle_barrier"
                 ]
               },

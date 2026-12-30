@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.batch import derive_cli
 from app.domain import elevation_profile, regulation_notes, road_inspection, road_network_build, road_regulation_notes
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
+from app.domain.material_catalog import CLOSING_POINT, ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
 from app.domain.traffic_regulation import RegulationKind
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
@@ -316,8 +316,8 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert vocab[0] is None
         assert [vocab[code] for code in network.categorical_codes[:, column]] == [
             expected.vocab[code] for code in expected.codes]
-    # 分類の材料は語彙ごとの番号なので上で読み比べ、ほかの列は値をそのまま比べる（断面から求める材料は配列を作るときに
-    # 求めるので、読み出しの値を持たない。`test_road_network.py`）。
+    # 分類の材料は語彙ごとの番号なので上で読み比べ、ほかの列は値をそのまま比べる（断面と区間の上の点から求める材料は配列を
+    # 作るときに求めるので、読み出しの値を持たない。`test_road_network.py`）。
     assert (network.numeric_ids, network.categorical_ids) == (materials.numeric_ids, materials.categorical_ids)
     # 長さと向きは単精度、中点は座標の単位で持つ。
     np.testing.assert_allclose(network.distance_m, materials.distance_m, rtol=1e-6)
@@ -326,7 +326,8 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         np.testing.assert_allclose(to_degrees(getattr(network, f"{name}_e7")), getattr(materials, name), rtol=0,
                                    atol=0.5 / COORDINATE_UNITS_PER_DEGREE, err_msg=name)
     # 1kmあたりにする材料（`MaterialSpec.per_km`）は、読み出した区間の量を配列が区間の長さで割る。
-    read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM)]
+    computed = (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM, CLOSING_POINT)
+    read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in computed]
     read_values = materials.numeric_values[:, read].astype(np.float64)
     for position, column in enumerate(read):
         if MATERIAL_CATALOG[network.numeric_ids[column]].per_km:

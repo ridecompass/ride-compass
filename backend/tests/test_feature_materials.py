@@ -107,7 +107,7 @@ def test_the_layer_values_of_a_road_surface_tile_are_served_per_feature_without_
     assert _painted(network, definitions) == {"10-0": {"k": "is_a"}, "20-0": {HARD_FILTER_PROPERTY: "motorway"}}
 
 
-#: 道30は東へ4区間（どれも約91m）。区間2だけが通行止め、区間3だけが自動車専用道路。
+#: 道30は東へ4区間（どれも約91m）。区間2だけが通行止め、区間3だけが自動車専用道路。区間0は降りて押せる柵、区間1は鍵のかかった門を持つ。
 _PARTIAL_COORDINATES = {30 + node: (35.0, 139.000 + node * 0.001) for node in range(5)}
 _PARTIAL_SEGMENTS = {(30, segment): (30 + segment, 31 + segment) for segment in range(4)}
 
@@ -117,12 +117,14 @@ def test_a_rule_on_a_part_of_a_road_is_drawn_only_on_that_part_at_every_zoom(z):
     """通行禁止は、当たる区間だけに付き、どのズームでも同じ範囲に出る（道1本にまとめると、1区間の通行止めが道全体の縞になる）。
     値の同じ続いた区間は1本につなぐ。"""
     network = road_network(_PARTIAL_COORDINATES, _PARTIAL_SEGMENTS, categorical={
-        RegulationKind.TRAFFIC_CLOSURE.value: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "motorroad": _by_edge({(30, 3): "yes"})})
+        RegulationKind.TRAFFIC_CLOSURE.value: _by_edge({(30, 2): BICYCLE_PROHIBITED}), "motorroad": _by_edge({(30, 3): "yes"})},
+        dismount_points={(30, 0): [(0.5, "cycle_barrier")], (30, 1): [(0.5, "locked")]})
 
     features, values = road_surface_features(network, z, rows_in_bbox(network, *_ALL), road_classes({}), None)
 
-    assert features.keys == ("30-0-1", "30-2", "30-3")
-    assert values == {"30-2": {HARD_FILTER_PROPERTY: "closure"}, "30-3": {HARD_FILTER_PROPERTY: "motorway"}}
+    assert features.keys == ("30-0", "30-1", "30-2", "30-3")
+    assert values == {"30-1": {HARD_FILTER_PROPERTY: "closing_point"}, "30-2": {HARD_FILTER_PROPERTY: "closure"},
+                      "30-3": {HARD_FILTER_PROPERTY: "motorway"}}
 
 
 def test_a_network_without_segments_has_no_features():

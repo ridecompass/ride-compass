@@ -178,7 +178,7 @@ async def test_dismount_points_are_kept_with_their_place_on_the_segment(counts_c
     async with AsyncSession(road_graph_engine) as session:
         points = await RoadGraphRepository(session).get_dismount_points()
     mid = LineString([zigzag_point(n) for n in (4, 2, 0, 1)]).project(Point(zigzag_point(2)), normalized=True)
-    assert [(kind, list(DISMOUNT_POINTS)[code], share) for kind, code, share in zip(
+    assert [(kind, DISMOUNT_POINTS[code], share) for kind, code, share in zip(
         points["dismount_key"].tolist(), points["dismount_kind"].tolist(), points["dismount_position"].tolist())] == [
         (edge_key(way, 0), kind, pytest.approx(share)) for way, kind, share in (
             (100, "closed", 0.0), (100, "locked", 0.0), (100, "elevator", 1.0), (200, "elevator", 0.0), (300, "elevator", 1.0),

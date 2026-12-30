@@ -337,8 +337,8 @@ class RouteTurn(StrictModel):
 
 #: 難所の種類: 自転車を降りる所（降りて進む道・自転車止めの柵）・転びやすい路面・幹線のトンネル。
 HardSpotKind = Literal["walk", "slip", "tunnel"]
-#: 自転車を降りるか、ほとんど止まって抜けるか、通れない点の種類。
-DismountPoint = Literal["elevator", "locked", "closed", "cycle_barrier"]
+#: 自転車を降りるか、ほとんど止まって抜ける点の種類。
+DismountPoint = Literal["elevator", "cycle_barrier"]
 #: 降りる理由: 降りる点か、自転車を担ぐか押して上げ下げする道（階段等）。
 Dismount = DismountPoint | Literal["carry"]
 

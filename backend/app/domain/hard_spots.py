@@ -6,6 +6,7 @@
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from itertools import groupby
+from typing import Literal
 
 import numpy as np
 
@@ -18,13 +19,16 @@ from app.domain.road_network import RoadNetwork, edge_key
 from app.domain.route import Dismount, DismountPoint, EdgeSegment, HardSpot, HardSpotKind
 from app.domain.traffic import BARRIER_TAG, BARRIER_VALUES
 
-#: 降りる点の種類 → 画面の名前。1つの点にいくつも当たれば、難所は先のものを言う。
-DISMOUNT_POINTS: dict[DismountPoint, str] = {
-    "elevator": "エレベーター",
-    "locked": "鍵のかかった門",
-    "closed": "自転車通行止め",
-    "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label,
-}
+#: 区間の上の点の種類: 自転車を降りる点と、自転車では通れない点。
+type EdgePoint = DismountPoint | Literal["locked", "closed"]
+#: 降りる点の種類 → 画面の名前。
+_DISMOUNT_NAMES: dict[DismountPoint, str] = {"elevator": "エレベーター", "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label}
+#: 自転車では通れない点の種類。難所には出さない。
+CLOSING_POINTS: tuple[EdgePoint, ...] = ("locked", "closed")
+#: 区間の上の点の種類の並び（道路網は種類をこの並びの番号で持つ）。1つの点に降りる点がいくつも当たれば、難所は先のものを言う。
+DISMOUNT_POINTS: tuple[EdgePoint, ...] = ("elevator", *CLOSING_POINTS, "cycle_barrier")
+#: 降りる点の、`DISMOUNT_POINTS`での番号 → 種類。
+_DISMOUNT_OF_CODE: dict[int, DismountPoint] = {DISMOUNT_POINTS.index(point): point for point in _DISMOUNT_NAMES}
 #: 難所に出す長さの下限（km）。短いトンネルは線路や道の下をくぐる所で、短い未舗装は歩道の継ぎ目等で、どちらもすぐ抜ける。
 _MIN_KM: dict[HardSpotKind, float] = {"tunnel": 0.05, "slip": 0.05}
 #: 同じ種類の難所の間がこの長さ（km）までなら、1つにまとめる。街を見渡す縮尺の地図で印どうしが重なる近さ。
@@ -34,17 +38,23 @@ _TOGETHER_KM = 0.1
 type _Label = tuple[Dismount | None, str]
 
 
-def dismount_points(tags: Mapping[str, str], conditionals: Conditionals) -> list[DismountPoint]:
-    """OSM の点のタグ`tags`（値は前後の空白を落とした小文字）と時間帯つきの値から決まる、当たる全部の降りる点の種類
+def dismount_points(tags: Mapping[str, str], conditionals: Conditionals) -> list[EdgePoint]:
+    """OSM の点のタグ`tags`（値は前後の空白を落とした小文字）と時間帯つきの値から決まる、当たる全部の点の種類
     （`DISMOUNT_POINTS`）。鍵のかかった柵等は、自転車を許すと書いてなければ通れない。"""
     barriers = value_members(tags.get(BARRIER_TAG, ""))
-    met: dict[DismountPoint, bool] = {
+    met: dict[EdgePoint, bool] = {
         "elevator": tags.get("highway") == "elevator",
         "locked": bool(barriers) and tags.get("locked") == "yes" and always_closed({**tags, "access": "no"}, conditionals),
         "closed": bool(barriers) and always_closed(tags, conditionals),
         "cycle_barrier": "cycle_barrier" in barriers,
     }
     return [kind for kind in DISMOUNT_POINTS if met[kind]]
+
+
+def closing_point_keys(dismount_key: np.ndarray, dismount_kind: np.ndarray) -> np.ndarray:
+    """自転車では通れない点（`CLOSING_POINTS`）がある区間の鍵（`domain/road_network.py: edge_key`）。`dismount_key`・`dismount_kind`は
+    `domain/road_network.py: RoadNetwork`の同じ名前の欄。"""
+    return np.asarray(dismount_key)[np.isin(dismount_kind, [DISMOUNT_POINTS.index(kind) for kind in CLOSING_POINTS])]
 
 
 def _hazard_of(edge: EdgeSegment, stairs: bool, definitions: RoadClassDefinitions) -> tuple[HardSpotKind | None, _Label]:
@@ -87,13 +97,14 @@ def hard_spots_of(edges: Sequence[EdgeSegment], network: RoadNetwork, rows: np.n
         codes: dict[float, int] = {}
         for at in range(first, last):
             share = float(network.dismount_position[at] if forward else 1 - network.dismount_position[at])
-            codes[share] = min(codes.get(share, len(DISMOUNT_POINTS)), int(network.dismount_kind[at]))
+            if (code := int(network.dismount_kind[at])) in _DISMOUNT_OF_CODE:
+                codes[share] = min(codes.get(share, code), code)
         for share, code in sorted(codes.items()):
-            point = list(DISMOUNT_POINTS)[code]
+            point = _DISMOUNT_OF_CODE[code]
             # 道の始まりにある点は、前の道の終わりで数えている。押して歩く道の上の自転車止めの柵は、もう降りている。
             if share > 0 and not (point == "cycle_barrier" and hazards[index][0] == "walk"):
                 km = along_km[index] + (along_km[index + 1] - along_km[index]) * share
-                found["walk", point].append((km, km, {(point, DISMOUNT_POINTS[point]): 0.0}))
+                found["walk", point].append((km, km, {(point, _DISMOUNT_NAMES[point]): 0.0}))
 
     spots = []
     for (kind, _), stretches in found.items():

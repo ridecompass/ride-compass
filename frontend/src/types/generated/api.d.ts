@@ -1227,7 +1227,7 @@ export interface components {
              */
             kind: "walk" | "slip" | "tunnel";
             /** Dismount */
-            dismount: ("elevator" | "locked" | "closed" | "cycle_barrier") | "carry" | null;
+            dismount: ("elevator" | "cycle_barrier") | "carry" | null;
             /** Name */
             name: string;
             /** Scattered */

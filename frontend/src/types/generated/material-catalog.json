@@ -18,6 +18,15 @@
     "road_fact": null
   },
   {
+    "material_id": "closing_point",
+    "label": "通れない門・柵 - closing_point",
+    "name": "通れない門・柵",
+    "value_labels": null,
+    "tile_property": null,
+    "not_applicable_values": [],
+    "road_fact": null
+  },
+  {
     "material_id": "built_percent",
     "label": "建物被覆率 - built_percent",
     "name": "建物被覆率",
