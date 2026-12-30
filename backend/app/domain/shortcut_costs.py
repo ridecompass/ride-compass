@@ -112,7 +112,7 @@ def _reversed(start, to):
         begin[value + 1] += 1
     for order in range(count):
         begin[order + 1] += begin[order]
-    free, low, at = begin.copy(), np.empty(len(to), dtype=np.int32), np.empty(len(to), dtype=np.int64)
+    free, low, at = begin.copy(), np.empty(len(to), dtype=np.int32), np.empty(len(to), dtype=np.int32)
     for order in range(count):
         for k in range(start[order], start[order + 1]):
             low[free[to[k]]], at[free[to[k]]] = order, k
@@ -271,7 +271,7 @@ def _spread(roots, root_costs, order_of, parent, depth, climbing, falling, light
 def _traced(lightest, roots, root_metres, transitions, turn_cost, cost, reverse_edge, to_root, length_m, longest_m):
     """`lightest`の重さで着く道をたどった、根に1つ近い区間・長さ・根に近いものが先に来る並び。`longest_m`より長い所は着けないものにする。
 
-    `transitions`は、区間ごとの、根に近い側の隣の範囲・隣の区間・遷移の番号。"""
+    `transitions`は、区間ごとの、根に近い側の隣の範囲・隣の区間・遷移の番号（`to_root`なら並びの位置が番号なので見ない）。"""
     begin, near, entry = transitions
     count = len(lightest)
     nearer, metres = np.full(count, -1, dtype=np.int32), np.full(count, np.float32(np.nan), dtype=np.float32)
@@ -291,7 +291,8 @@ def _traced(lightest, roots, root_metres, transitions, turn_cost, cost, reverse_
                 other = near[position]
                 # 丸めで、互いに相手を根に近いとする組を作らない。同じ道をすぐ戻る遷移は、表に無い。
                 if lightest[other] < lightest[at] and other != reverse_edge[at]:
-                    value = lightest[other] + turn_cost[entry[position]] + (cost[other] if to_root else 0.0)
+                    turn = np.float64(turn_cost[position if to_root else entry[position]])
+                    value = lightest[other] + turn + (cost[other] if to_root else 0.0)
                     if value < best:
                         best, found = value, other
             if found < 0:
@@ -551,8 +552,8 @@ class ShortcutCosts:
         self.costs = costs
         self.order_of = shape["shortcut_order"].astype(np.int64)
         self.parent = shape["shortcut_parent"].astype(np.int64)
-        up_start, up_to = shape["shortcut_up_start"].astype(np.int64), shape["shortcut_up_to"].astype(SEARCH_INDEX_DTYPE)
-        down_start, down_from = shape["shortcut_down_start"].astype(np.int64), shape["shortcut_down_from"].astype(SEARCH_INDEX_DTYPE)
+        up_start, up_to = shape["shortcut_up_start"].astype(np.int64), shape["shortcut_up_to"].astype(SEARCH_INDEX_DTYPE, copy=False)
+        down_start, down_from = shape["shortcut_down_start"].astype(np.int64), shape["shortcut_down_from"].astype(SEARCH_INDEX_DTYPE, copy=False)
         self.depth_of = _depths(self.parent)
         # 近道の上の端は必ず先祖なので、根から数えた段だけで決まる。段で引けば、計算の間に読む表が小さく済む。
         ends = (up_start, up_to), (down_start, down_from)
@@ -579,9 +580,9 @@ class ShortcutCosts:
         self._edge_of = np.full(len(self.parent), -1, dtype=np.int64)
         known = self.order_of >= 0
         self._edge_of[self.order_of[known]] = np.flatnonzero(known)
-        self._onward = (costs.indptr, costs.target_state.astype(np.int32), np.arange(len(costs.target_state), dtype=np.int32))
+        self._onward = costs.indptr, costs.target_state, np.zeros(0, dtype=np.int32)
         #: 区間ごとの、入ってくる遷移の範囲・前の区間・遷移の番号。
-        self.arriving = (arriving[0], arriving[1], arriving[2].astype(np.int32))
+        self.arriving = arriving
 
     def reach(self, roots: np.ndarray, root_costs: np.ndarray, root_metres: np.ndarray, longest_m: float, *, to_root: bool) -> Reach:
         """区間`roots`を走り終えた所から各区間を走り終えるまで。`to_root`なら逆に、各区間を走り終えた所から`roots`を走り終えるまで。

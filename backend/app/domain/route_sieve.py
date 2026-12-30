@@ -162,7 +162,7 @@ def _joined(edges, onward, at_of, cell, own, there, out, back, before, after, ar
                 other = near[position]
                 # 丸めで、互いに相手を根に近いとする組を作らない。
                 if at_of[other] >= 0 and onward[at_of[other]] < onward[at_of[at]] and other != reverse_edge[at]:
-                    value = onward[at_of[other]] + turn_cost[entry[position]] + cost[at]
+                    value = onward[at_of[other]] + np.float64(turn_cost[entry[position]]) + cost[at]
                     if value < best:
                         best, found = value, other
             at = found

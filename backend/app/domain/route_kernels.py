@@ -51,7 +51,7 @@ def compile_route_kernels() -> None:
         indptr=turns.indptr, target_state=turns.target_state, edge_from=turns.edge_from, edge_to=turns.edge_to, length_m=statics.edge_length_m,
         reverse_edge=statics.reverse_edge, cost=cost, seconds=cost, burden=cost, turn_cost=np.zeros((1, len(turns.target_state))),
         turn_seconds=turns.turn_seconds, turn_burden=turns.turn_seconds, uturn_cost=1.0, step_ends=np.zeros(0),
-        closed=ClosedAhead.never(edges, len(turns.target_state)))
+        closed=ClosedAhead.never())
     columns = shortcut_columns(graph.edge_from, graph.edge_to, road, x, y)
     for column in columns.values():
         column.setflags(write=False)
@@ -61,6 +61,6 @@ def compile_route_kernels() -> None:
     shapes.away_m(0.0, 0.0)
     begin, stop, goal = int(nodes[4, 4]), int(nodes[4, 7]), int(nodes[8, 8])
     dead = beyond_one_road(graph.edge_from, graph.edge_to, road, np.ones(edges, dtype=np.bool_), np.zeros(count, dtype=np.bool_), [begin])
-    roads = RoadMap(shapes, shortcuts_within(network, np.arange(edges)), None, dead)
+    roads = RoadMap(shapes, lambda: shortcuts_within(network, np.arange(edges)), None, dead)
     for stops, target_m in (([begin, begin], 4000.0), ([begin, stop, begin], 4000.0), ([begin, goal], None)):
         RouteSearch(costs, roads, RouteRules(0.15, 80.0), stops=stops, count=2, finish_gap=0.0, workers=2, stopped=lambda: False, showable=lambda count: None).routes(target_m)
