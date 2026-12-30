@@ -56,7 +56,7 @@ const pending = (status: "queued" | "running") => Response.json({ status });
 const done = (routes = [makeRouteCandidate({ id: "r1" })], noCandidatesReason: string | null = null) =>
   Response.json({
     status: "done",
-    result: { routes, conditions: CONDITIONS, no_candidates_reason: noCandidatesReason },
+    result: { routes, conditions: CONDITIONS, no_candidates_reason: noCandidatesReason, notices: [] },
   });
 
 const failure = () => new Response(null, { status: 503 });
@@ -81,6 +81,7 @@ describe("generateRoutes", () => {
       routes,
       conditions: CONDITIONS,
       noCandidatesReason: undefined,
+      notices: [],
     });
     expect(sent).toEqual([
       { method: "POST", path: "/api/routes/generate", query: {}, body: REQUEST },

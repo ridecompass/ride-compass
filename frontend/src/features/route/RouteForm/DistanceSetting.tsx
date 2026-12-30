@@ -11,10 +11,7 @@ import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
 import Ruler, { type RulerFrame } from "@/components/ui/Ruler/Ruler";
-import { useClientConfig } from "@/hooks/useClientConfig";
-import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
 import { cn } from "@/lib/cn";
-import { roundToDigits } from "@/lib/numberFormat";
 
 export type DistanceConditions = Pick<
   GenerationConditionsState,
@@ -47,19 +44,13 @@ export function distanceText(distanceTargeted: boolean, distanceInput: string): 
     : translate("route.routeForm.noDistance");
 }
 
-function toleranceNote(ratio: number): string {
-  return translate("route.routeForm.tolerance", { percent: String(roundToDigits(ratio * 100, 1)) });
-}
-
 /**
  * 距離の目盛り。目的地へ向かうときは、目盛りの左に「指定なし」を置き、選ぶと目盛りを薄くする。目盛りに触れると距離を決め直す
- * （周回はいつも長さを決めるので「指定なし」を持たない）。右の(i)の奥に、目標の意味と許容差を書く。
+ * （周回はいつも長さを決めるので「指定なし」を持たない）。右の(i)の奥に、目標の意味を書く。
  */
 export function DistanceSetting({ conditions }: { conditions: DistanceConditions }) {
   const t = useTranslations();
   const { loop, distanceTargeted, setDistanceTargeted, distanceInput, setDistanceInput } = conditions;
-  // 許容差は管理画面の較正値（目標の距離に対する割合）。引けない間は幅の文を出さない（較正したのとは別の数を出さない）。
-  const distanceToleranceRatio = clientTuningValue(useClientConfig(), CLIENT_TUNING_IDS.distanceToleranceRatio);
   const lengthName = t(loop ? "route.routeForm.loopLength" : "route.routeForm.routeLength");
   // 周回は「指定なし」を持たないので、決めた側の選択（目的地へ戻ったときに使う）を書き換えない。
   const target = () => !loop && setDistanceTargeted(true);
@@ -94,7 +85,6 @@ export function DistanceSetting({ conditions }: { conditions: DistanceConditions
       <InfoPopover triggerAriaLabel={t("common.infoOf", { name: lengthName })} triggerClassName="flex-none mb-1">
         <GuideText
           text={t("route.routeForm.distanceGuide", {
-            tolerance: distanceToleranceRatio === undefined ? "" : toleranceNote(distanceToleranceRatio),
             noDistance: t("route.routeForm.noDistance"),
           })}
         />

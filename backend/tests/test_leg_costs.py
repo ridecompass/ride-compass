@@ -1,4 +1,4 @@
-"""`domain/leg_costs.py`——探索範囲の材料の表・費用の軸の定義・0次フィルタ・風から、レグ（時刻・向き）ごとに区間の所要時間と
+"""`domain/leg_costs.py`——探索範囲の材料の表・費用の軸の定義・0次フィルタ・風から、レグごとに区間の所要時間と
 探索のコスト、区間の表示が読む値を合成する`LegCostComposer`。
 
 入口は`LegCostComposer`（`compose`・`values_at_rows`・`missing_travel_data_share`・`lazy_rows`）。材料の表は架空の材料で組む。
@@ -24,14 +24,11 @@ from app.domain.cost_axes import CostAxisDefinitions
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerParameters
 from app.domain.leg_costs import LegCostArrays, LegCostComposer, LegValues
-from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import MaterialFills
 from app.domain.map_marks import RideBandRows, ride_band_cost_multiplier
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
-from app.domain.route import Coordinates
-from app.domain.wind import ROUTE_DETOUR_RATIO
 from app.domain.wind_height import WindHeights
 from tests.weather_forecast import weather_forecast
 from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
@@ -83,9 +80,6 @@ def _matrix(n: int, *, distance=1000.0, gradient=0.0, bearing=NORTH, surface="pa
     )
 
 
-#: レグの基準点（既定の材料の表の区間の中点）と、規制の無いレグに渡す時間帯。
-START_POINT = Coordinates(latitude=35.0, longitude=139.0)
-NO_HOURS = (0.0, 0.0)
 #: 無風の予報（格子点1つ・2時刻）。
 CALM_SERIES = weather_forecast(START, [0.0, 0.0])
 
@@ -102,13 +96,14 @@ def _composer(matrix: SearchMaterials, *, levels: list[AvoidanceLevel] | None = 
         matrix, masks, series, START, CRUISE_KMH,
         np.arange(n) if lazy is None else np.asarray(lazy), material_fills=fills, burden_fills=burden_fills,
         settings=ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes() if axes is None else axes), parameters=parameters,
-        ride_bands=RideBandRows(hits=np.array([[False] * n if on_band is None else on_band]), multiplier=RIDE_BAND),
+        ride_bands=RideBandRows(begins=np.zeros((1, n)), ends=np.where([False] * n if on_band is None else on_band, matrix.distance_m, 0.0)[None],
+                                length_m=matrix.distance_m, multiplier=RIDE_BAND),
     )
 
 
 def _leg(composer: LegCostComposer) -> LegCostArrays:
-    """出発の時刻に、どの区間もそこにある基準点から出るレグ。"""
-    return composer.compose("leg", START_POINT, 0.0, +1, NO_HOURS)
+    """どの区間も、出発の時刻に走るレグ。"""
+    return composer.compose(0.0, 0.0)
 
 
 def _snapshot(matrix, **kwargs):
@@ -190,35 +185,29 @@ def test_the_avoidance_multiplier_scales_only_the_travel_time_in_the_cost():
     assert shown.preferred_seconds.tolist() == pytest.approx([0.0, 0.0, (PREFER - 1.0) * travel])
 
 
-def test_the_ride_band_multiplier_scales_the_whole_cost_but_not_the_travel_time():
-    """走りたい帯の倍率は、避け方の倍率を掛けた所要時間と代償の和（区間の費用）に掛かり、予想の所要時間には掛からない。区間の内訳の
-    帯の秒は、避け方の秒とは別に、その和を帯で下げた分で、所要時間と内訳の和が費用になる。"""
+def test_a_ride_band_lowers_only_the_travel_time_within_the_cost():
+    """マーカーの倍率は、費用のうちの所要時間にだけ掛かる。負荷にも、見せる所要時間にも掛けない。"""
     matrix = _matrix(2, categories={"class:surface_estimate": ["gravel"] * 2})
-    leg, shown = _shown(matrix, levels=["avoid", "pass"], on_band=[True, True], axes=VIBRATION_AXES,
-                        parameters=STRENGTH)
+    marked = _leg(_composer(matrix, on_band=[True, False], axes=VIBRATION_AXES, parameters=STRENGTH))
+    plain = _snapshot(matrix, axes=VIBRATION_AXES, parameters=STRENGTH)
 
-    travel = leg.travel_seconds_lazy[1]
-    penalty = 0.5 * 100.0 * 1.0  # つまみ × β × 重さ × km
-    assert leg.travel_seconds_lazy.tolist() == pytest.approx([travel] * 2)
-    assert leg.cost_lazy.tolist() == pytest.approx([RIDE_BAND * (AVOID * travel + penalty), RIDE_BAND * (travel + penalty)])
-    assert shown.avoided_seconds.tolist() == pytest.approx([(AVOID - 1.0) * travel, 0.0])
-    assert shown.ride_band_seconds.tolist() == pytest.approx(
-        [(RIDE_BAND - 1.0) * (AVOID * travel + penalty), (RIDE_BAND - 1.0) * (travel + penalty)])
+    travel = plain.travel_seconds_lazy[0]
+    assert marked.cost_lazy.tolist() == pytest.approx([plain.cost_lazy[0] - (1 - RIDE_BAND) * travel, plain.cost_lazy[1]])
+    assert marked.travel_seconds_lazy.tolist() == plain.travel_seconds_lazy.tolist()
 
 
 # --- 探索の行順 ---------------------------------------------------------------
 
 
-def test_the_search_order_holds_only_the_segments_on_the_search_graph():
-    """同じ2点を結ぶ区間が2本あると、探索のグラフには1本しか載らない（載らない区間は-1）。"""
+def test_the_values_follow_the_order_of_the_search_graph():
     matrix = _matrix(3, distance=[1000.0, 2000.0, 3000.0])
-    composer = _composer(matrix, lazy=[2, 0])
+    composer = _composer(matrix, lazy=[2, 0, 1])
     full = _snapshot(matrix).travel_seconds_lazy
 
     leg = _leg(composer)
 
-    assert leg.travel_seconds_lazy.tolist() == full[[2, 0]].tolist()
-    assert composer.lazy_rows(np.arange(3)).tolist() == [1, -1, 0]
+    assert leg.travel_seconds_lazy.tolist() == full[[2, 0, 1]].tolist()
+    assert composer.lazy_rows(np.arange(3)).tolist() == [1, 2, 0]
 
 
 # --- 区間を通る時刻 -----------------------------------------------------------
@@ -227,19 +216,15 @@ def test_the_search_order_holds_only_the_segments_on_the_search_graph():
 _RISING_WIND = weather_forecast(START, [float(hour) for hour in range(12)])
 
 
-@pytest.mark.parametrize(("direction", "expected_hours"), [
-    (+1, [2.0, 3.0]),  # 基準点から離れていくレグは、遠い区間ほど後に通る
-    (-1, [2.0, 1.0]),  # 基準点へ向かうレグは、遠い区間ほど先に通る
-])
-def test_each_segment_is_timed_with_the_wind_at_its_own_expected_passage(direction, expected_hours):
-    """基準点の上の区間と、直線距離×迂回率を巡航速度で1時間の所にある区間。"""
-    hour_away = START_POINT.latitude + CRUISE_KMH / ROUTE_DETOUR_RATIO / KM_PER_DEGREE_LATITUDE
-    composer = _composer(_matrix(2, mid_lat=[START_POINT.latitude, hour_away]), series=_RISING_WIND)
+def test_each_segment_is_timed_with_the_wind_at_its_own_passage():
+    composer = _composer(_matrix(1), series=_RISING_WIND)
 
-    leg = composer.compose("leg", START_POINT, 2.0, direction, NO_HOURS)
+    ends = composer.step_ends(3.0)
 
-    still = [_composer(_matrix(1), series=weather_forecast(START, [hour] * 2)) for hour in expected_hours]
-    assert leg.travel_seconds_lazy.tolist() == [_leg(each).travel_seconds_lazy[0] for each in still]
+    assert ends == pytest.approx([0.5, 1.5, 2.5], abs=1 / 30)
+    for hour, (begin, end) in enumerate(zip([0.0, *ends], ends, strict=False)):
+        still = _leg(_composer(_matrix(1), series=weather_forecast(START, [float(hour)] * 2)))
+        assert composer.compose(begin, end).travel_seconds_lazy.tolist() == still.travel_seconds_lazy.tolist()
 
 
 def test_values_recomposed_for_the_rows_on_the_route_match_the_composition_used_by_the_search():
@@ -247,7 +232,7 @@ def test_values_recomposed_for_the_rows_on_the_route_match_the_composition_used_
     和になる（探索コストと表示の一致）。"""
     matrix = _matrix(3, bearing=[NORTH, SOUTH, 90.0], gradient=[0.0, 3.0, -2.0])
     composer = _composer(matrix, parameters=STRENGTH, series=weather_forecast(START, [0.0, 6.0]))
-    leg = composer.compose("leg", START_POINT, 1.0, +1, NO_HOURS)
+    leg = composer.compose(0.6, 1.4)
 
     values = composer.values_at_rows(np.array([2, 0]), leg)
     whole = composer.values_at_rows(np.arange(3), leg)

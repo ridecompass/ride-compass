@@ -1,7 +1,7 @@
 /**
  * `RouteForm/RouteForm.tsx`——「ルート設定」の条件（ルートの形・距離の目標・地点の一覧）。
  *
- * 見るもの: 距離の目標の「指定なし」の押した状態と押して外すこと、周回の間は出さないこと、(i)の奥の許容差、ルーラーで値を上げ外していた
+ * 見るもの: 距離の目標の「指定なし」の押した状態と押して外すこと、周回の間は出さないこと、ルーラーで値を上げ外していた
  * 距離を決めること。
  *
  * ここで見ないもの: 条件と「ルート生成」・候補の並び、詳細設定の板の開き方と、閉じても中身を外さないこと → `app/page.layout.test.tsx`。距離の札の名前と、
@@ -18,9 +18,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { translate } from "@/i18n/config";
-import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { onBackend, serveClientConfig } from "@/testing/backendServer";
-import { clientConfigResponse } from "@/testing/clientConfig";
 import { button, renderForm } from "@/testing/routeForm";
 
 // 地点の一覧は置いた地点の辺りを引く。辺りを見ないテストには、辺り無しと答える（見るテストは後から応答を渡す）。
@@ -63,29 +61,6 @@ describe("RouteForm 距離の目標", () => {
     await renderDistance({ loop: true });
 
     expect(screen.queryByRole("button", { name: translate("route.routeForm.noDistance") })).toBeNull();
-  });
-
-  /** 距離の目標の(i)を開き、奥の説明の文を返す。 */
-  async function openDistanceGuide(clientTuning: Record<string, number>) {
-    serveClientConfig(clientConfigResponse({ client_tuning: clientTuning }));
-    await renderDistance({ distanceInput: "30" });
-    const info = translate("common.infoOf", { name: translate("route.routeForm.routeLength") });
-    // (i)の名前は、開いているかを表す語を後ろに足す。
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${info}`) }));
-    // 距離の札の吹き出しの上に、(i)の吹き出しが後から開く。
-    const dialogs = await screen.findAllByRole("dialog");
-    return dialogs[dialogs.length - 1].textContent ?? "";
-  }
-
-  it("(i)の奥に、画面の設定が配る許容差を割合で書く", async () => {
-    const tolerance = translate("route.routeForm.tolerance", { percent: "15" });
-    expect(await openDistanceGuide({ [CLIENT_TUNING_IDS.distanceToleranceRatio]: 0.15 })).toContain(tolerance);
-  });
-
-  it("許容差が配られなければ、どの割合でも許容差を書かない", async () => {
-    // 差し込む値の手前までの文で探し、既定の割合で書く壊れ方も落とす。
-    const head = translate("route.routeForm.tolerance", { percent: "\0" }).split("\0")[0];
-    expect(await openDistanceGuide({})).not.toContain(head);
   });
 
   it("ルーラーに触れると値を変えずに、1コマ動かすと隣の値を文字列のまま上げて、外していた距離を決める", async () => {

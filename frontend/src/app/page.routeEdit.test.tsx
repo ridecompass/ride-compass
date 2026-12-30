@@ -148,6 +148,7 @@ async function generateAndServeEdits(user: User) {
         routes: answers.get(url.split("/").at(-1)!),
         conditions: makeGenerationConditions(),
         no_candidates_reason: null,
+        notices: [],
       },
     }),
   );

@@ -22,8 +22,6 @@ export const PROFILE_PENALTY: PenaltyBreakdown = {
   axis_seconds: { ascent: 120, vibration: 90, headwind: 20 },
   preferred_seconds: 0,
   avoided_seconds: 0,
-  ride_band_seconds: 0,
-  turn_penalty_seconds: 0,
   total_seconds: 230,
   burden_seconds: 230,
 };

@@ -8,13 +8,14 @@
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.domain.attributes import CategoricalColumn
 from app.domain.landcover import LANDCOVER_CLASSES
 from app.domain.map_display import segment_series_layer
 from app.domain.road_network import RoadSlice
-from app.domain.timed_regulations import RegulationJudgement
+
 
 _LANDCOVER_LAYER = segment_series_layer("landcoverClass")
 
@@ -38,12 +39,12 @@ class SegmentClassReader:
             ),
         )
 
-    def values_at(self, index: int, judgement: RegulationJudgement | None) -> dict[str, str | None]:
-        """切り出しの中の`index`番目の区間の、分け方・「公園・水辺」→区分。分け方の値は、区間を通ったレグの交通規制の判定
-        `judgement`があればその値（時刻で変わる規制の区分を、ルートが避けた時間帯で出す）。"""
+    def values_at(self, index: int, judged: Mapping[str, str | None] | None) -> dict[str, str | None]:
+        """切り出しの中の`index`番目の区間の、分け方・「公園・水辺」→区分。`judged`は、着く時刻の交通規制を当てた分け方の値（規制の当たらない区間は
+        None。`domain/timed_regulations.py: RegulationsAlong.layers`）。"""
         row = int(self.road.rows[index])
         values: dict[str, str | None] = {key: column.value_at(row) for key, column in self.classes}
-        if judgement is not None and (judged := judgement.layer_values_at(index)) is not None:
+        if judged is not None:
             values.update(judged)
         values[_LANDCOVER_LAYER] = self._dominant_landcover(row)
         return values

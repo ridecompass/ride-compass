@@ -5,6 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.domain.shortcut_shape import shortcut_columns
+from tests.search_graph_world import road_keys
 
 _NODES = 9
 
@@ -30,15 +31,15 @@ def test_every_lightest_path_climbs_and_then_descends_the_shortcuts(roads, place
     すぐ戻らない道の一番軽い費用と等しい。離れた道・行き止まり・同じ2点を結ぶ並行の道・輪も、同じ約束に入る。"""
     tail, head = np.array(roads, dtype=np.int64).T
     x, y = np.array(places, dtype=np.float64).T
-    columns = shortcut_columns(tail, head, x, y)
+    keys = road_keys(tail, head)
+    columns = shortcut_columns(tail, head, keys, x, y)
     order = columns["shortcut_order"]
-    # 並行の区間は1本だけが順位を持つ。
-    assert sorted(order[order >= 0]) == list(range(len(set(roads))))
-    row = {int(order[k]): k for k in range(len(roads)) if order[k] >= 0}
+    assert sorted(order) == list(range(len(roads)))
+    row = {int(order[k]): k for k in range(len(roads))}
     count = len(row)
     random = np.random.default_rng(seed)
     links = {(a, b): float(random.integers(1, 20)) for a in range(count) for b in range(count)
-             if a != b and head[row[a]] == tail[row[b]] and head[row[b]] != tail[row[a]]}
+             if a != b and head[row[a]] == tail[row[b]] and keys[row[a]] != keys[row[b]]}
     truth = _lightest(count, links)
 
     rising, falling = {}, {}

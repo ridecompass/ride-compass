@@ -651,7 +651,7 @@ def main() -> None:
             "default_assumed_speed_kmh": ASSUMED_SPEED_KMH,
             # 画面は経由地をこの数まで置け、超える点は置かない。
             "max_waypoints": MAX_WAYPOINTS,
-            # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲。外れた要求は断る。
+            # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲（画面の操作だけが見る）。
             "max_map_marks": MAX_MAP_MARKS,
             "max_ride_band_points": MAX_RIDE_BAND_POINTS,
             "min_ride_band_width_m": MIN_RIDE_BAND_WIDTH_M,

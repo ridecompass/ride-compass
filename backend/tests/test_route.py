@@ -35,7 +35,7 @@ def _segments(distances: list[float], **fields_per_segment) -> list[EdgeSegment]
             distance_km=distance,
             **({"length_m": distance * 1000, "geometry": None, "point_distances_m": None, "point_grades_percent": None,
                 "sustained_gradient_percent": None, "average_gradient_percent": None, "estimated_arrival_time": "2026-09-22T08:10:00+09:00",
-                "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0, "ride_band_seconds": 0.0,
+                "axis_seconds": {}, "preferred_seconds": 0.0, "avoided_seconds": 0.0,
                 "deciding_row": None,
                 "road_classes": {}, "regulations": (), "regulation_margin": False, "stops": {}, "elevation_gain_m": None}
                | {name: values[i] for name, values in fields_per_segment.items()}),

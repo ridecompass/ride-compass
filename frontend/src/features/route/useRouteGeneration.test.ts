@@ -144,7 +144,7 @@ describe("進み方", () => {
       1,
       Response.json({
         status: "done",
-        result: { routes: [route("r1")], conditions: used(), no_candidates_reason: null },
+        result: { routes: [route("r1")], conditions: used(), no_candidates_reason: null, notices: [] },
       }),
     );
     await act(async () => {

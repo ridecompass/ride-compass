@@ -5,7 +5,7 @@
 同じ道路網と設定から同じ性質の経路が出ることを、このファイルが通り続けることで示す。
 
 ここで見ないもの:
-- 探索アルゴリズムそのもの（ダイクストラ・A*） → `test_routing.py`、ターンの費用 → `test_turn_structure.py`
+- 出てくるルートの長さ・重さ・並び → `test_route_requirements.py`、ターンの費用 → `test_turn_structure.py`
 - 候補の並べ方・周回の距離の幅・理由の文面・候補のidとラベル（戦略層） → `test_route_generator.py`。ここでは、エンジンが断った
   ときに候補が空になることまでを見る
 - 材料の値の求め方 → `test_material_values.py`
@@ -17,14 +17,14 @@
 
 import math
 from contextlib import ExitStack
-from itertools import accumulate, combinations
+from itertools import accumulate
 
 import numpy as np
 import pytest
 
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
-from app.domain.graph import node_key
-from app.domain.road_network import RoadNetwork
+from app.domain.graph import node_key, parse_edge_id
+from app.domain.road_network import RoadNetwork, edge_row_of
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.route import Coordinates
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
@@ -32,8 +32,6 @@ from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
 from tests.road_network_fixture import turns_prohibited
 from app.domain.route_request import FixedPoints
-from app.domain.route_search import LengthBand
-from app.domain.tuning import current_tuning
 from tests.route_world import (
     BAD_MATERIAL,
     CALM,
@@ -41,45 +39,44 @@ from tests.route_world import (
     BASE_LON,
     CENTER,
     DEPARTURE,
-    COORDINATES,
-    ISLAND_WAY,
     LATTICE,
     LAT_STEP,
     LON_STEP,
     NODE_OF,
     NORTH_EAST,
-    NO_POINTS,
     SOUTH_EAST,
     SOUTH_WEST,
     STRAIGHT_THROUGH_THE_CENTER,
-    WAYS,
     assert_connected,
     at,
     edges_of,
     fastest_of,
     generator_for,
     grid_network,
-    lattice_at,
-    lattice_network,
     TOWN_BLOCKS_PER_KM,
     town_coordinates,
     town_node,
+    lattice_at,
+    lattice_network,
     lattice_node,
     lattice_ways,
     node_point,
     nodes_of,
-    passes_in_order,
     road_network,
     straight_through_the_center_prohibited,
     ways_of,
 )
 
 
-
-
 #: 避けたい材料の道の、`avoid_weight` 1あたりの1kmあたりの重さ（道のストレスの軸`BAD_AXIS`）。重さ1の道1kmの代償は、標準の
 #: 強さ・βで時速20kmの1kmの所要時間の0.7倍。
 BAD_PER_KM_PER_WEIGHT = 1.0
+
+
+def town_road_km(network: RoadNetwork, candidate) -> list[float]:
+    """候補の区間ごとの長さ（km）。"""
+    rows = [edge_row_of(network, *parse_edge_id(edge_id)) for edge_id in candidate.edge_ids]
+    return (np.asarray(network.distance_m)[rows] / 1000).tolist()
 
 
 @pytest.fixture
@@ -145,32 +142,6 @@ async def test_a_turn_regulation_closes_the_prohibited_turn_while_it_applies(
     assert any(c.edge_ids[i:i + 2] == straight for c in candidates for i in range(len(c.edge_ids))) == rides_straight
 
 
-@pytest.mark.parametrize("slot", [
-    pytest.param(RegulationSlot(True, hours_from=8 * 60, hours_to=8 * 60 + 30), id="走り始めの頃だけの通行止め"),
-    pytest.param(RegulationSlot(True, hours_from=10 * 60 + 30, hours_to=11 * 60), id="帰る頃だけの通行止め"),
-])
-async def test_a_loop_never_rides_a_road_that_closes_while_it_is_ridden(engine_over, slot):
-    """時速4kmで3時間の周回は、走る間のいつか自転車通行止めになる道を、ほかの道より易しくても通らない。行きと帰りの替わる所は道を選ぶまで
-    決まらないので、半分ずつの時間帯で見ると、通行止めの時刻にその道を走る周回が出る。"""
-    size = 6
-    ways = lattice_ways(size)
-    closed = [way for way, ends in ways.items() if set(ends) <= {lattice_node(1, col) for col in range(size)}]
-    regulations = NetworkRegulations(
-        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)),
-        hit_way=np.array(closed), hit_segment=np.zeros(len(closed), dtype=int), hit_regulation=np.zeros(len(closed), dtype=int),
-        hit_forward=np.full(len(closed), HIT_BOTH_WAYS), slot_regulation=np.array([0]),
-        slot_values=np.array([slot.as_values()], dtype=np.int16))
-    network = lattice_network(size, bad_ways=set(ways) - set(closed), regulations=regulations)
-    generator = await engine_over(network, avoid_weight=1.0, assumed_speed_kmh=4.0)
-
-    candidates = (await generator.generate(
-        lattice_at(0, 2), NO_POINTS, LengthBand(12000, 2000), max_routes=5, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert not set(ways_of(candidate)) & set(closed)
-
-
 @pytest.mark.parametrize("destination", [None, (1, 5)], ids=["周回", "目的地"])
 @pytest.mark.parametrize(("point", "rideable"), [
     ("locked", False), ("closed", False), ("elevator", True), ("cycle_barrier", True),
@@ -186,7 +157,7 @@ async def test_a_route_never_rides_a_road_with_a_gate_a_bicycle_cannot_pass(engi
     fixed = FixedPoints(waypoints=[], destination=None if destination is None else lattice_at(*destination))
 
     candidates = (await generator.generate(
-        lattice_at(0, 2), fixed, LengthBand(12000, 2000) if destination is None else None, max_routes=5,
+        lattice_at(0, 2), fixed, 12.0 if destination is None else None, max_routes=5,
         start_time=DEPARTURE)).candidates
 
     assert candidates
@@ -197,7 +168,7 @@ async def test_a_route_never_rides_a_road_with_a_gate_a_bicycle_cannot_pass(engi
 
 
 async def test_the_fastest_route_stays_the_same_whatever_weight_the_penalties_have(engine_over):
-    """基準線は代償を一切使わない（対価として比べる相手のため）。避けたい道の重みを変えても、基準線の道と所要時間は変わらない。"""
+    """最速の印のルートは所要時間だけで選ぶ。避けたい道の重みを変えても、その道と所要時間は変わらない。"""
     async def fastest(weight: float):
         generator = await engine_over(grid_network(bad_ways={100}), avoid_weight=weight)
         return fastest_of((await generator.generate(
@@ -216,76 +187,6 @@ async def test_the_same_request_returns_the_same_routes(engine_over):
         at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(NORTH_EAST)), None, max_routes=5, start_time=DEPARTURE)).candidates
 
     assert [c.edge_ids for c in first] == [c.edge_ids for c in second]
-
-
-def _clustered_ring_network() -> tuple[RoadNetwork, Coordinates]:
-    """易しい道の先の点が1か所に数千点固まる道路網（住宅地の細かい網の形）と出発地。
-
-    出発地から16方向へ1km刻みの道を6kmまで延ばし、東の1本だけを易しい道にして、その先（4.6km）を中心に
-    1.1km四方の細かい格子（81×81点）を置く。ほかの15本は避けたい道で、6km目どうしを避けたい道の環でつなぐ（つながないと
-    行き止まりになり、途中の点に選ばれない）。"""
-    origin = (BASE_LAT, BASE_LON)
-    km_lon = km_per_degree_longitude(BASE_LAT)
-
-    def offset(north_km: float, east_km: float) -> tuple[float, float]:
-        return origin[0] + north_km / KM_PER_DEGREE_LATITUDE, origin[1] + east_km / km_lon
-
-    coordinates = {1: origin}
-    ways: dict[int, tuple[int, int]] = {}
-    bad_ways: list[int] = []
-    easy_bearing = 4
-    for spoke in range(16):
-        angle = math.radians(spoke * 22.5)
-        steps = [1.0, 2.0, 3.0, 4.0] if spoke == easy_bearing else [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-        previous = 1
-        for step, km in enumerate(steps):
-            node = 100 + spoke * 10 + step
-            coordinates[node] = offset(km * math.cos(angle), km * math.sin(angle))
-            ways[len(ways) + 1] = (previous, node)
-            if spoke != easy_bearing:
-                bad_ways.append(len(ways))
-            previous = node
-    rim = [100 + spoke * 10 + 5 for spoke in range(16) if spoke != easy_bearing]
-    for tail, head in zip(rim, rim[1:] + rim[:1]):
-        ways[len(ways) + 1] = (tail, head)
-        bad_ways.append(len(ways))
-    side, spacing_km = 81, 1.1 / 80
-
-    def patch_node(row: int, col: int) -> int:
-        return 10_000 + row * side + col
-
-    for row in range(side):
-        for col in range(side):
-            coordinates[patch_node(row, col)] = offset((row - 40) * spacing_km, 4.6 + (col - 40) * spacing_km)
-            if col + 1 < side:
-                ways[len(ways) + 1] = (patch_node(row, col), patch_node(row, col + 1))
-            if row + 1 < side:
-                ways[len(ways) + 1] = (patch_node(row, col), patch_node(row + 1, col))
-    ways[len(ways) + 1] = (100 + easy_bearing * 10 + 3, patch_node(40, 40))
-    return road_network(ways, coordinates, bad_ways=bad_ways), Coordinates(latitude=origin[0], longitude=origin[1])
-
-
-async def test_loops_come_in_the_requested_number_even_when_the_easiest_points_crowd_into_one_place(engine_over):
-    """易しい点が1か所に数千点固まっていても、その外の点を途中の点に選び、頼んだ数の周回が出る。軽い順の上位だけを試すと、
-    固まりへ行って戻る似た周回ばかりになり、候補が頼んだ数に届かない。"""
-    network, origin = _clustered_ring_network()
-    generator = await engine_over(network, avoid_weight=1.0)
-
-    candidates = (await generator.generate(origin, NO_POINTS, LengthBand(12000, 3000), max_routes=4, start_time=DEPARTURE)).candidates
-
-    assert len(candidates) == 4
-
-
-async def test_loop_never_drives_against_a_one_way_road(engine_over):
-    oneway = {101, 103, 105, 202, 205}  # 東側の横の道（西→東だけ）と東の縦の道（南→北だけ）
-    generator = await engine_over(grid_network(oneway_ways=oneway))
-
-    candidates = (await generator.generate(at(CENTER), NO_POINTS, LengthBand(4000, 1500), max_routes=5, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        assert_connected(candidate, CENTER, CENTER)
-        assert not [way for way, _, forward in edges_of(candidate) if way in oneway and not forward]
 
 
 #: `_dead_end_network`の袋小路のノード。東の1本道（途中の2点と行き止まり）・北の先に小さな輪のある1本道・西の1本道。
@@ -316,120 +217,10 @@ def _dead_end_network() -> RoadNetwork:
     return road_network(ways, coordinates, bad_ways=bad_ways)
 
 
-@pytest.mark.parametrize(
-    ("origin", "distance_km", "own_spur"),
-    [
-        pytest.param(town_node(0, 0), 12.0, (), id="格子の角から"),
-        pytest.param(WEST_SPUR[-1], 16.0, WEST_SPUR, id="袋小路の奥から"),
-    ],
-)
-async def test_loops_never_turn_back_in_a_dead_end(engine_over, origin, distance_km, own_spur):
-    """袋小路（行き止まり・その手前の1本道・先に輪のある1本道）がどれほど易しくても、周回はそこへ入らない。入ると
-    来た道を数km戻る周回が候補に混ざる。起点が袋小路の奥にあれば、起点から出る道を戻るのは避けられないので、
-    それでも周回は出る。"""
-    network = _dead_end_network()
-    generator = await engine_over(network, avoid_weight=1.0)
-
-    candidates = (await generator.generate(
-        node_point(network, origin), NO_POINTS, LengthBand(distance_km * 1000, 3000), max_routes=5, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    dead_ends = set(EAST_SPUR + NORTH_POCKET + WEST_SPUR) - set(own_spur)
-    for candidate in candidates:
-        assert candidate.node_ids[0] == candidate.node_ids[-1] == node_key(origin)
-        assert not dead_ends & set(nodes_of(candidate))
-
-
 # --- 経由地・目的地の扱い ---
 
 
 #: 置いた点（経由地・目的地）を通る生成を見る街。
-TOWN_SIDE_KM = 9
-TOWN = road_network(lattice_ways(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1), town_coordinates(TOWN_SIDE_KM))
-
-
-def town_at(north_km: float, east_km: float) -> Coordinates:
-    return node_point(TOWN, town_node(north_km, east_km))
-
-
-@pytest.mark.parametrize(
-    ("origin", "waypoints", "destination", "distance"),
-    [
-        pytest.param((3, 3), [(3, 6), (6, 6)], None, None, id="距離なし・経由地を通って出発地へ戻る"),
-        pytest.param((3, 3), [(4, 3)], (6, 5), None, id="距離なし・経由地を通って目的地へ"),
-        pytest.param((4, 4), [(4, 5), (5, 5)], None, (12.0, 2.0), id="距離あり・経由地を通って出発地へ戻る"),
-        pytest.param((3, 3), [], (6, 6), (10.0, 2.0), id="距離あり・目的地へ寄り道して"),
-        pytest.param((3, 3), [(3, 5)], (6, 6), (10.0, 2.0), id="距離あり・経由地を通って目的地へ"),
-    ],
-)
-async def test_routes_through_placed_points_keep_their_order_come_in_several_and_fit_the_distance(
-    engine_over, origin, waypoints, destination, distance,
-):
-    """経由地は置いた順に通り（夕食のあと銭湯、の順は利用者の意図）、終点は目的地か出発地。候補は1本に限らず
-    求めた数まで出て、距離を決めたときは全長が目標±許容に入る。最速の印はどの形でもちょうど1本に付く（目的地へ距離を
-    決めずに向かうときは所要時間だけで選んだ基準線、ほかは返す候補のうち所要時間がいちばん短い1本）。"""
-    generator = await engine_over(TOWN)
-    start, stops = town_node(*origin), [town_node(*point) for point in waypoints]
-    end = start if destination is None else town_node(*destination)
-    end_point = None if destination is None else town_at(*destination)
-
-    if distance is None:
-        candidates = (await generator.generate(
-            town_at(*origin), FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=end_point), None, max_routes=5, start_time=DEPARTURE)).candidates
-    else:
-        target, tolerance = distance
-        candidates = (await generator.generate(
-            town_at(*origin), FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=end_point), LengthBand(target * 1000, tolerance * 1000), max_routes=5, start_time=DEPARTURE)).candidates
-
-    assert len(candidates) >= 2
-    for candidate in candidates:
-        assert passes_in_order(candidate.node_ids, start, stops, end)
-        if distance is not None:
-            assert abs(candidate.distance_km - target) <= tolerance
-    assert sum(candidate.is_fastest for candidate in candidates) == 1
-
-
-@pytest.mark.parametrize(
-    ("waypoints", "destination"), [pytest.param([], (8, 8), id="目的地まで届かない"), pytest.param([(8, 8)], None, id="経由地まで行って戻れない")])
-async def test_a_distance_too_short_for_the_placed_points_is_answered_with_the_reason(engine_over, waypoints, destination):
-    generated = await (await engine_over(TOWN)).generate(
-        town_at(1, 1), FixedPoints(waypoints=[town_at(*point) for point in waypoints], destination=None if destination is None else town_at(*destination)), LengthBand(8000, 1000), max_routes=5, start_time=DEPARTURE)
-
-    assert generated.candidates == []
-    assert generated.no_candidates_reason is not None
-
-
-async def test_the_freely_chosen_part_hardly_rides_a_road_twice_and_the_placed_legs_stay_direct(engine_over):
-    """距離を決めた周回で、アプリが道を選ぶ部分（最後の経由地から先）は、出発地と経由地の間の素直な道が一番易しくても、同じ道を
-    2回走って長さを合わせず、ほかの候補とほとんど同じ道にもしない（どちらも較正値の上限まで）。置いた点どうしの区間は、長さを
-    合わせるための遠回りをしない。"""
-    easy_row = 4 * TOWN_BLOCKS_PER_KM
-    ways = lattice_ways(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1)
-    on_easy_row = {lattice_node(easy_row, col) for col in range(TOWN_SIDE_KM * TOWN_BLOCKS_PER_KM + 1)}
-    network = road_network(ways, town_coordinates(TOWN_SIDE_KM), bad_ways={w for w, ends in ways.items() if not set(ends) <= on_easy_row})
-    generator = await engine_over(network, avoid_weight=1.0)
-    origin, waypoint = town_node(4, 3), town_node(4, 6)
-
-    candidates = (await generator.generate(
-        town_at(4, 3), FixedPoints(waypoints=[town_at(4, 6)], destination=None), LengthBand(10000, 1500), max_routes=3, start_time=DEPARTURE)).candidates
-
-    assert len(candidates) == 3
-    ridden: list[list[frozenset[int]]] = []
-    for candidate in candidates:
-        assert passes_in_order(candidate.node_ids, origin, [waypoint], origin)
-        # 経由地が1つの周回は軽い向きで出るので、逆に回ると置いた点どうしの区間が最後に来る。
-        nodes = nodes_of(candidate)
-        direct = 3 * TOWN_BLOCKS_PER_KM
-        if not set(nodes[:direct + 1]) <= on_easy_row:
-            nodes = nodes[::-1]
-        assert set(nodes[:direct + 1]) <= on_easy_row and nodes[direct] == waypoint
-        chosen = [frozenset(pair) for pair in zip(nodes[direct:], nodes[direct + 1:])]
-        ridden_twice_km = (len(chosen) - len(set(chosen))) / TOWN_BLOCKS_PER_KM
-        assert ridden_twice_km <= 10.0 * current_tuning().value("search.retrace_max_ratio")
-        ridden.append(chosen)
-    for one, other in combinations(ridden, 2):
-        shared = min(sum(road in b for road in a) / len(a) for a, b in ((one, other), (other, one)))
-        assert shared <= current_tuning().value("search.loop_max_overlap_ratio")
 
 
 #: 1周8kmの輪。出発地Oから北のAを通って北東のWまで2km、反対回り（南西の4点）でWまで6km。O→A→Wの向きだけ
@@ -493,67 +284,6 @@ def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tupl
     return network, node_point(network, 1)
 
 
-@pytest.mark.parametrize(("turns", "rides_the_detour"), [
-    pytest.param((), False, id="付け根どうしを結ぶ短い道があるので、寄り道は遠回り"),
-    # 遠回りの確かめが曲がりの規制を見ないと、通れない道と比べて寄り道を遠回りとみなし、周回が出なくなる。
-    pytest.param(((3, 0, 1, 4, 0, 0), (3, 0, 0, 2, 0, 0)), True, id="結ぶ道の先へ曲がれないなら、寄り道を回る"),
-])
-async def test_a_loop_cuts_across_a_detour_unless_the_road_across_it_leads_into_a_prohibited_turn(
-        engine_over, turns, rides_the_detour):
-    """寄り道の先を途中の点に選んだ周回は、寄り道の付け根どうしを結ぶ道（A–B）を通れるなら遠回りになって候補に出ず、A–Bを走って
-    その先の5角の辺へ進む曲がり（どちら回りでも）が禁じられていれば寄り道を回り、禁止の曲がりを通らない。"""
-    network, origin = _relay_detour_network(turns_prohibited(RegulationSlot(True), *turns) if turns else None)
-    generator = await engine_over(network, avoid_weight=1.0)
-
-    candidates = (await generator.generate(
-        origin, NO_POINTS, LengthBand(12000, 1500), max_routes=2, start_time=DEPARTURE)).candidates
-
-    assert candidates
-    for candidate in candidates:
-        ways = ways_of(candidate)
-        assert (DETOUR_TIP in nodes_of(candidate)) == rides_the_detour
-        assert not {(way, exit_way) for way, _, _, exit_way, _, _ in turns} & set(zip(ways, ways[1:]))
-
-
-def _made_alike(candidates) -> list[tuple]:
-    """候補の作り方・種類・名前・逆回りが見える所（id・種類・名前・最速の印・通るノードの並び）。"""
-    return [(c.id, c.kind, c.direction_label, c.is_fastest, c.node_ids) for c in candidates]
-
-
-@pytest.mark.parametrize(
-    ("network", "origin", "waypoints", "distance"),
-    [
-        pytest.param(grid_network(), CENTER, [], (4.0, 1.5), id="距離あり・経由地なし"),
-        pytest.param(LATTICE, lattice_node(2, 2), [lattice_node(2, 3), lattice_node(3, 3)], (12.0, 2.0),
-                     id="距離あり・経由地を通って"),
-        # 逆に回ったほうが易しい輪（`RING`）で、逆回りも同じに出ることを見る。
-        pytest.param(RING, 1, [3], None, id="距離なし・経由地を通って"),
-    ],
-)
-async def test_a_destination_on_the_origin_makes_the_same_loops_as_no_destination(
-    engine_over, network, origin, waypoints, distance,
-):
-    """目的地を出発地に置いても、目的地を置かない周回と同じ候補（種類・方位の名前・逆回り・最速の印なし）を作る。
-    違うと、同じ周回を頼んだのに、目的地の置き方で名前・回る向き・候補が変わる。"""
-    generator = await engine_over(network, avoid_weight=1.0)
-    start = node_point(network, origin)
-    stops = [node_point(network, point) for point in waypoints]
-
-    async def generate(destination):
-        if distance is None:
-            return (await generator.generate(
-                start, FixedPoints(waypoints=stops, destination=destination), None, max_routes=3, start_time=DEPARTURE)).candidates
-        target, tolerance = distance
-        return (await generator.generate(
-            start, FixedPoints(waypoints=stops, destination=destination), LengthBand(target * 1000, tolerance * 1000), max_routes=3, start_time=DEPARTURE)).candidates
-
-    without = await generate(None)
-    on_origin = await generate(start)
-
-    assert without and {c.kind for c in without} == {"loop"}
-    assert _made_alike(on_origin) == _made_alike(without)
-
-
 @pytest.mark.parametrize(
     ("network", "origin", "waypoints"),
     [
@@ -603,58 +333,40 @@ async def test_a_point_on_roads_closed_to_bicycles_at_the_time_is_moved_to_a_roa
         assert node_key(SOUTH_WEST) not in candidate.node_ids
 
 
-def _stuck_by_north_east(east_deg: float) -> tuple[RoadNetwork, Coordinates]:
-    """格子と、北東の角から`east_deg`だけ東の点。その点の一番近い道は、格子とつながらない道。"""
-    end = (COORDINATES[NORTH_EAST][0], COORDINATES[NORTH_EAST][1] + east_deg)
-    ways = {**WAYS, ISLAND_WAY: (90, 91)}
-    coordinates = {**COORDINATES, 90: (end[0], end[1] - 0.004), 91: end}
-    return road_network(ways, coordinates), Coordinates(latitude=end[0], longitude=end[1])
+async def test_a_loop_on_a_single_road_turns_back_on_the_spot(engine_over):
+    """横道の無い一本道では、走った道をその場で折り返して戻る周回を出す。"""
+    road = road_network({100 + i: (i, i + 1) for i in range(16)}, {i: (35.60 + i * 0.0045, 139.60) for i in range(17)})
+    generator = await engine_over(road)
 
-
-@pytest.mark.parametrize("placed", ["origin_of_distance_loop", "waypoint"])
-async def test_a_point_whose_nearest_road_cannot_be_left_is_moved_to_the_nearest_road_that_can(engine_over, placed):
-    """出発地・経由地の一番近い道から格子へ出入りできないと、そこを通る経路は無い。すぐ近くの出入りできる道へ寄せて出す。"""
-    network, point = _stuck_by_north_east(0.008)
-    generator = await engine_over(network)
-
-    if placed == "origin_of_distance_loop":
-        candidates = (await generator.generate(point, NO_POINTS, LengthBand(6000, 1500), max_routes=3, start_time=DEPARTURE)).candidates  # 角から回れる長さ
-    else:
-        candidates = (await generator.generate(
-            at(SOUTH_WEST), FixedPoints(waypoints=[point], destination=None), None, max_routes=3, start_time=DEPARTURE)).candidates
+    candidates = (await generator.generate(
+        node_point(road, 0), FixedPoints(waypoints=[], destination=None), 10.0, max_routes=3, start_time=DEPARTURE)).candidates
 
     assert candidates
-    start = SOUTH_WEST if placed == "waypoint" else NORTH_EAST
     for candidate in candidates:
-        assert_connected(candidate, start, start)
-        assert node_key(NORTH_EAST) in candidate.node_ids
+        ways = ways_of(candidate)
+        assert ways == ways[::-1] and 8.5 <= candidate.distance_km <= 11.5
 
 
-@pytest.mark.parametrize(("nearest", "placed"), [
-    ("cannot_be_left", "origin"),
-    # 寄せる判断は1つで、置いた点の種類ごとには寄せていることを1行で見る。
-    ("far", "origin"),
-    ("far", "waypoint"),
-    ("far", "destination"),
-])
-async def test_a_point_with_no_road_it_can_ride_nearby_is_refused(engine_over, nearest, placed):
-    """出入りできる道が近くに無いなら、指した覚えのない遠くの道へ黙って寄せない。一番近い道が出入りできない
-    （`cannot_be_left`）ときも、一番近い道が格子の角で、それ自体が遠い（`far`。川・山の中を指した）ときも同じ。"""
-    if nearest == "cannot_be_left":
-        network, point = _stuck_by_north_east(0.03)  # 北東の角から約2.7km
-    else:
-        network = grid_network()
-        point = Coordinates(latitude=COORDINATES[NORTH_EAST][0], longitude=COORDINATES[NORTH_EAST][1] + 0.015)  # 約1.4km
-    generator = await engine_over(network)
+async def test_roads_that_close_during_the_ride_are_ridden_only_before_they_close(engine_over):
+    """街の道の4本に1本が、出発の15分後から通行止めになる。閉まる前に着く所は通ってよく、閉まった後（着くまでの時間の15%の余裕を含む）は、
+    どのルートも通らない。着く時刻は、止まらずに時速20kmで走った時刻より早くならない。"""
+    side_km = 5
+    ways = lattice_ways(side_km * TOWN_BLOCKS_PER_KM + 1)
+    closing = np.sort(np.random.default_rng(1).choice(sorted(ways), len(ways) // 4, replace=False))
+    closes = (DEPARTURE.hour * 60 + DEPARTURE.minute) + 15
+    regulations = NetworkRegulations(
+        regulation_count=1, regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TRAFFIC_CLOSURE)),
+        hit_way=closing, hit_segment=np.zeros(len(closing), dtype=int), hit_regulation=np.zeros(len(closing), dtype=int),
+        hit_forward=np.full(len(closing), HIT_BOTH_WAYS), slot_regulation=np.array([0]),
+        slot_values=np.array([RegulationSlot(True, hours_from=closes, hours_to=closes + 600).as_values()], dtype=np.int16))
+    town = road_network(ways, town_coordinates(side_km), regulations=regulations)
+    generator = await engine_over(town)
 
-    if placed == "origin":
-        generated = await generator.generate(point, NO_POINTS, LengthBand(6000, 1500), max_routes=3, start_time=DEPARTURE)  # 角から回れる長さ
-    elif placed == "waypoint":
-        generated = await generator.generate(
-            at(SOUTH_WEST), FixedPoints(waypoints=[point], destination=None), None, max_routes=3, start_time=DEPARTURE)
-    else:
-        generated = await generator.generate(
-            at(SOUTH_WEST), FixedPoints(waypoints=[], destination=point), None, max_routes=3, start_time=DEPARTURE)
+    candidates = (await generator.generate(
+        node_point(town, town_node(side_km / 2, side_km / 2)), FixedPoints(waypoints=[], destination=None), 9.0, max_routes=8, start_time=DEPARTURE)).candidates
 
-    assert generated.candidates == []
-    assert generated.no_candidates_reason
+    assert candidates
+    ridden_km = [before for candidate in candidates
+                 for way, before in zip(ways_of(candidate), [0.0, *accumulate(town_road_km(town, candidate))], strict=False) if way in closing]
+    assert ridden_km
+    assert all(before / 20.0 * 60 * 1.15 < 15.0 for before in ridden_km)

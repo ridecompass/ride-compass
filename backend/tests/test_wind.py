@@ -1,6 +1,6 @@
-"""`domain/wind.py`——格子点ごとの時別の予報、通過予定時刻の推定。
+"""`domain/wind.py`——格子点ごとの時別の予報。
 
-入口は`WeatherForecastSeries`・`estimate_passage_hours`。
+入口は`WeatherForecastSeries`。
 
 ここで見ないもの:
 - 予報を引くMSMの格子点の並び（`MsmBlock`） → `test_msm.py`
@@ -9,18 +9,12 @@
 """
 
 import dataclasses
-import math
 from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
 
-from app.domain.geo import EARTH_RADIUS_KM
-from app.domain.route import Coordinates
-from app.domain.wind import (
-    WeatherForecastSeries,
-    estimate_passage_hours,
-)
+from app.domain.wind import WeatherForecastSeries
 from tests.weather_forecast import weather_forecast
 
 # --- 時別の予報 ---
@@ -75,25 +69,3 @@ def test_a_ride_reading_hours_after_the_latest_run_is_told(latest_run_end, hours
     series = dataclasses.replace(_series(), latest_run_end=T0 + timedelta(hours=latest_run_end))
 
     assert series.previous_run_from(T0, hours) == (series.latest_run_end if expected else None)
-
-
-# --- 通過予定時刻 ---
-
-ANCHOR = Coordinates(latitude=35.0, longitude=139.0)
-#: 緯度1度の大円の長さ（km）。
-KM_PER_DEGREE = 2 * math.pi * EARTH_RADIUS_KM / 360
-
-
-@pytest.mark.parametrize(("direction", "expected"), [(1, 5.0), (-1, 1.0)], ids=["離れていく", "向かっていく"])
-def test_passage_hours_move_from_the_offset_by_the_detoured_ride_time(direction, expected):
-    """基準点から北へ緯度1度の道と基準点そのもの。緯度1度を1時間で進む速さ・迂回率2で、道までは2時間。"""
-    hours = estimate_passage_hours(
-        np.array([36.0, 35.0]), np.array([139.0, 139.0]), ANCHOR, 3.0, direction, KM_PER_DEGREE, 2.0
-    )
-
-    assert hours.tolist() == pytest.approx([expected, 3.0], rel=1e-4)
-
-
-def test_passage_hours_require_a_positive_speed():
-    with pytest.raises(ValueError):
-        estimate_passage_hours(np.array([35.0]), np.array([139.0]), ANCHOR, 0.0, 1, 0.0, 1.3)

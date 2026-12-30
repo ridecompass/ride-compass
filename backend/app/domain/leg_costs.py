@@ -12,7 +12,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import cast
 
 import numpy as np
@@ -35,7 +35,6 @@ from app.domain.geo import length_weighted_mean
 from app.domain.map_marks import RideBandRows
 from app.domain.model_settings import ModelSettings
 from app.domain.road_classes import class_rows
-from app.domain.route import Coordinates
 from app.domain.elevation_profile import FLAT, NO_GRADE_LIMIT, ElevationProfiles, ProfileSpans, along_fractions, profile_spans
 from app.domain.search_materials import SearchMaterials
 from app.domain.ledger_costs import LedgerCosts, LedgerParameters
@@ -50,9 +49,10 @@ from app.domain.traffic import (
     stop_count_material_ids,
     stop_event,
 )
-from app.domain.timed_regulations import RegulationJudgement, TimedRegulations
-from app.domain.tuning import REGULATION_MARGIN_MINUTES_ID, Tuning
-from app.domain.wind import ROUTE_DETOUR_RATIO, WeatherForecastSeries, estimate_passage_hours
+from app.domain.timed_regulations import Closings, RegulationJudgement, RegulationsAlong, TimedRegulations
+from app.domain.tuning import Tuning
+from app.domain.route_rules import safety_margin
+from app.domain.wind import WeatherForecastSeries
 from app.domain.wind_context import WeatherContext
 
 #: 所要時間の計算が値の無い区間をどう数えるかを、利用者に言う文（走行の模型が標高の欠けと公道としてありえない坂の間を道路網全体の坂の分布どおりの坂で走り、
@@ -75,8 +75,6 @@ class LegValues:
     penalty_by_axis: dict[str, np.ndarray]
     preferred_seconds: np.ndarray
     avoided_seconds: np.ndarray
-    # 走りたい帯の倍率が、区間の費用（避け方の倍率を掛けた所要時間と代償の和）から下げた秒（0以下。`domain/map_marks.py: RideBandRows`）。
-    ride_band_seconds: np.ndarray
     # 区間ごとの、避け方の倍率を決めた行の代表の鍵と組んだ段（`RoadAvoidanceMasks.deciding_at`。どの行にも当たらなければNone）。
     deciding_rows: list[tuple[str, AvoidanceLevel] | None]
 
@@ -162,44 +160,32 @@ def avoidance_seconds(cost_scale: float | np.ndarray, travel_seconds: float | np
 
 
 @njit(cache=True, nogil=True)
-def ride_band_seconds(band_scale: float | np.ndarray, cost_seconds: float | np.ndarray) -> float | np.ndarray:
-    """走りたい帯の倍率`band_scale`が、区間の費用`cost_seconds`（避け方の倍率を掛けた所要時間と代償の和）から下げる秒（0以下）。
-    帯は所要時間だけでなく代償にも掛ける（信号や交通量の重い道でも、帯に沿えば同じ割合で安くなる）。探索の費用（`_leg_costs`）と
-    区間の内訳（`LegCostComposer.values_at_rows`）が同じ式を読む。"""
-    return (band_scale - 1.0) * cost_seconds
-
-
-@njit(cache=True, nogil=True)
 def _leg_costs(
     travel_seconds: np.ndarray,
     wait_seconds: np.ndarray,
     excluded: np.ndarray,
     cost_scale: np.ndarray,
-    band_scale: np.ndarray,
     added_seconds: np.ndarray,
     full_row_index: np.ndarray,
     lazy_count: int,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """レグ1つの`(探索の行順の費用, 探索の行順の所要時間)`（どちらも`EDGE_VALUE_DTYPE`）。
+    """レグ1つの、探索の行順の`(費用, 所要時間)`（どちらも`EDGE_VALUE_DTYPE`）。
 
     所要時間は走行時間に停止の待ちを足したもの。探索から除く区間は所要時間も費用も
     無限大にする（探索から見た通行可否をコストの下地だけで表すため）。費用は所要時間に避け方の秒（`avoidance_seconds`）と代償の秒
-    （`domain/ledger_costs.py: LedgerCosts.edge_seconds`）を足し、帯の秒（`ride_band_seconds`）を足したもの。計算はfloat64で行い、
-    最後に`EDGE_VALUE_DTYPE`へ丸める。`full_row_index`は切り出した区間の行→探索の行（載らない区間は-1）。
+    （`domain/ledger_costs.py: LedgerCosts.edge_seconds`）を足したもの。計算はfloat64で行い、
+    最後に`EDGE_VALUE_DTYPE`へ丸める。`full_row_index`は切り出した区間の行→探索の行。
     """
     cost_lazy = np.empty(lazy_count, dtype=EDGE_VALUE_DTYPE)
     travel_lazy = np.empty(lazy_count, dtype=EDGE_VALUE_DTYPE)
     for row in range(len(travel_seconds)):
         lazy = full_row_index[row]
-        if lazy < 0:
-            continue
         if excluded[row]:
             seconds = np.inf
             cost = np.inf
         else:
             seconds = travel_seconds[row] + wait_seconds[row]
             cost = seconds + avoidance_seconds(cost_scale[row], seconds) + added_seconds[row]
-            cost += ride_band_seconds(band_scale[row], cost)
         cost_lazy[lazy] = cost
         travel_lazy[lazy] = seconds
     return cost_lazy, travel_lazy
@@ -207,28 +193,27 @@ def _leg_costs(
 
 def _leg_cost_arrays(
     travel_seconds: np.ndarray, wait_seconds: np.ndarray, excluded: np.ndarray, cost_scale: np.ndarray,
-    band_scale: np.ndarray, added_seconds: np.ndarray, full_row_index: np.ndarray, lazy_count: int,
+    added_seconds: np.ndarray, full_row_index: np.ndarray, lazy_count: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     """`_leg_costs`を、配列の型を揃えて呼ぶ（`domain/search_graph.py: kernel_array`）。"""
     return _leg_costs(
         kernel_array(travel_seconds, np.float64), kernel_array(wait_seconds, np.float64),
-        kernel_array(excluded, np.bool_), kernel_array(cost_scale, np.float64), kernel_array(band_scale, np.float64),
+        kernel_array(excluded, np.bool_), kernel_array(cost_scale, np.float64),
         kernel_array(added_seconds, np.float64), kernel_array(full_row_index, np.int64), lazy_count,
     )
 
 
 def compile_leg_cost_kernels(tuning: Tuning) -> None:
     """費用の組み立てのJIT（走行モデルと費用の仕上げ）を、本番と同じ引数の型で1回ずつ呼んでコンパイルする
-    （`domain/search_kernels.py: compile_search_kernels`がイメージの組み立てで呼ぶ）。"""
+    （`domain/route_kernels.py: compile_route_kernels`がイメージの組み立てで呼ぶ）。"""
     flat = ElevationProfiles(np.zeros(1, dtype=np.int64), np.full(1, 2, dtype=np.int32), np.ones(1, dtype=bool),
                              np.zeros(2, dtype=np.float32), along_fractions((), 2), FLAT, NO_GRADE_LIMIT)
     model = SegmentSpeedModel(RiderProfile.standard(20.0, tuning), profile_spans(flat, np.ones(1)), np.ones(1),
                               np.zeros(1), np.zeros(1), tuning)
     seconds = model.travel_seconds(np.zeros(1), np.zeros(1), np.full(1, STANDARD_TEMPERATURE_C))
     model.ride(np.zeros(1), np.zeros(1), np.full(1, STANDARD_TEMPERATURE_C), 1.0)
-    _leg_cost_arrays(seconds, np.zeros(1), np.zeros(1, dtype=bool), np.ones(1), np.ones(1), np.zeros(1), np.zeros(1, dtype=int), 1)
+    _leg_cost_arrays(seconds, np.zeros(1), np.zeros(1, dtype=bool), np.ones(1), np.zeros(1), np.zeros(1, dtype=int), 1)
     avoidance_seconds(np.ones(1), np.ones(1))  # 区間の内訳（`LegCostComposer.values_at_rows`）が配列で呼ぶ形
-    ride_band_seconds(np.ones(1), np.ones(1))
 
 
 class LegCostComposer:
@@ -253,7 +238,7 @@ class LegCostComposer:
     ) -> None:
         """`material_fills`は取込の範囲全体の材料の分布、`burden_fills`は道のストレスの軸id→取込の範囲全体の重さの平均
         （`burden_fills`。どちらも欠けた材料を埋める）。費用は費目の帳簿の式（`domain/ledger_costs.py`）で、`settings`の費用の軸と
-        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と倍率で、区間の費用（避け方の倍率を掛けた所要時間と代償の和）に掛ける。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
+        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と、その所要時間に掛ける倍率。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
         self._search_materials = search_materials
         self._material_fills = material_fills
         self._burden_fills = burden_fills
@@ -268,11 +253,9 @@ class LegCostComposer:
         # レグの判定が替わる）。倍率は所要時間に掛けて探索の費用にし、予想の所要時間と代償には掛けない。
         self._avoidance = search_masks
         self.ride_bands = ride_bands
-        # 探索の費用に掛ける倍率（切り出した区間の順）。
-        self._search_scale = ride_bands.cost_scale
-        #: 区間の費用が所要時間に対して下がる最小の倍率（好む側の段と走りたい帯の最小の倍率の積。どちらも無ければ1）。探索の見込み
-        #: （`domain/route_search.py: heuristic_seconds_per_m`）を、費用の下界に保つよう緩める。レグの規制の判定で下がれば、そこで緩める。
-        self.min_cost_scale = float(search_masks.cost_scale.min(initial=1.0)) * ride_bands.min_cost_scale
+        self._band_scale = ride_bands.cost_scale
+        #: 避けさせる道があれば、区間の費用に掛ける倍率（探索の行順）。
+        self.avoided_scale: np.ndarray | None = None
         self._weather_series = weather_series
         # 区間ごとに風と気温を引く入力（切り出した区間の順）。
         self._weather = WeatherContext.of(weather_series, search_materials)
@@ -280,20 +263,18 @@ class LegCostComposer:
         self.speed_kmh = speed_kmh
         self._lazy_row_index = lazy_row_index
         # 切り出した区間の行→探索の行の表（`_lazy_row_index`の逆）。
-        # `_lazy_row_index`は全単射ではない——同一Node間の並行Edgeは`build_lazy_road_graph`が
-        # 1本だけ採るため、探索用グラフに載らないEdgeがある。載らない行は-1にする。
-        self._full_row_index = np.full(len(search_materials.distance_m), -1, dtype=np.int64)
+        self._full_row_index = np.empty(len(search_materials.distance_m), dtype=np.int64)
         self._full_row_index[lazy_row_index] = np.arange(len(lazy_row_index))
         self._regulations = regulations
-        self._regulation_margin_hours = settings.tuning.checked(
-            REGULATION_MARGIN_MINUTES_ID, lambda v: v >= 0, "0以上") / 60.0
+        self._margin = safety_margin(settings.tuning)
 
     def avoiding(self, edges: np.ndarray) -> "LegCostComposer":
         """探索用グラフの区間`edges`を「なるべく避ける」探索の費用を合成する写し（表示の値は変えない）。`edges`には走りたい帯の割り引きを
         掛けない——帯の近くの道のうち、`edges`でない方を選ばせる。"""
         avoiding = copy.copy(self)
-        avoiding._search_scale = self._search_scale.copy()
-        avoiding._search_scale[self._lazy_row_index[edges]] = level_multipliers(self.settings.tuning)["avoid"]
+        avoiding._band_scale, avoiding.avoided_scale = self._band_scale.copy(), np.ones(len(self._lazy_row_index))
+        avoiding._band_scale[self._lazy_row_index[edges]] = 1.0
+        avoiding.avoided_scale[edges] = level_multipliers(self.settings.tuning)["avoid"]
         return avoiding
 
     @cached_property
@@ -312,55 +293,57 @@ class LegCostComposer:
         """区間ごとの、自転車を降りて進む（押して歩く・担いで運ぶ）か（切り出した区間の順）。"""
         return self._travel_inputs.model.on_foot
 
+    def cost_scale_of(self, leg: LegCostArrays) -> np.ndarray:
+        """`leg`で所要時間に掛けた倍率（探索の行順）。"""
+        return self._time_scale(leg.judgement.masks if leg.judgement is not None else self._avoidance)[self._lazy_row_index]
+
+    def _time_scale(self, avoidance: RoadAvoidanceMasks) -> np.ndarray:
+        """道の避け方と、走りたい帯の倍率を掛け合わせたもの（切り出した区間の順）。"""
+        return avoidance.cost_scale * self._band_scale
+
     def previous_run_from(self, hours: float) -> datetime | None:
         """出発から`hours`時間後までに前に出たrunの風を引くなら、その風に替わる時刻
         （`domain/wind.py: WeatherForecastSeries.previous_run_from`）。"""
         return self._weather_series.previous_run_from(self.start, hours)
 
-    def compose(
-        self, label: str, anchor: Coordinates, offset_hours: float, direction: int, regulation_hours: tuple[float, float],
-    ) -> LegCostArrays:
-        """区間ごとに、そこを通る見込みの時刻の風で合成する。時刻は基準点`anchor`からの直線距離で見込む: `direction=+1`なら出発から
-        `offset_hours`後に基準点を出て離れていくレグ、`-1`ならその時刻に基準点へ着くレグ（`domain/wind.py: estimate_passage_hours`）。
+    def step_ends(self, until_hours: float) -> list[float]:
+        """出発から`until_hours`時間後までの、引く予報の時刻が替わる所（出発からの時間、昇順）。"""
+        minutes = np.arange(int(np.ceil(until_hours * 60)) + 1) / 60
+        return minutes[1:][np.diff(self._weather_series.time_index(self.start, minutes)) != 0].tolist()
 
-        交通規制は、レグの見込みの時間帯`regulation_hours`（出発からの時間）を前後に較正値の幅だけ広げた間で1回判定し、全部の区間に
-        当てる。
-        """
+    def compose(self, begin: float, end: float) -> LegCostArrays:
+        """出発から`begin`〜`end`時間後に通る区間の値。風と気温は、その間で同じ時刻の予報を引く（`step_ends`で区切る）。交通規制は、その間
+        ずっと効くものだけを当てる（着く時刻で通れないかは`closings`）。"""
         started = start_timer()
         steps_ms: dict[str, int] = {}
-        judgement = self._judgement(regulation_hours)
+        middle = (begin + end) / 2
+        judgement = None if self._regulations is None else self._regulations.judge(self.start, (begin, end))
         avoidance = judgement.masks if judgement is not None else self._avoidance
-        forecast_index = self._weather_series.time_index(self.start, estimate_passage_hours(
-            self.mid_lat, self.mid_lon, anchor, offset_hours, direction, self.speed_kmh, ROUTE_DETOUR_RATIO))
+        forecast_index = np.full(len(self.distance_m), self._weather_series.time_index(self.start, middle))
         inputs = self._travel_inputs
         speed_started = start_timer()
         travel_seconds, added_seconds = self._ledger.edge_seconds(inputs.model, *self._weather.components(forecast_index))
         add_elapsed_ms(steps_ms, "speed", speed_started)
         finish_started = start_timer()
         cost, travel = _leg_cost_arrays(
-            travel_seconds, inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale, self._search_scale,
+            travel_seconds, inputs.wait_seconds, avoidance.excluded, self._time_scale(avoidance),
             added_seconds, self._full_row_index, len(self._lazy_row_index),
         )
         add_elapsed_ms(steps_ms, "finish", finish_started)
-        logger.info("compose_leg_costs leg=%s compose_ms=%d %s", label, elapsed_ms(started), steps_note(steps_ms))
+        logger.info("compose_leg_costs hours=%.2f-%.2f compose_ms=%d %s", begin, end, elapsed_ms(started), steps_note(steps_ms))
         return LegCostArrays(cost, travel, forecast_index, judgement)
 
-    def _judgement(self, hours: tuple[float, float]) -> RegulationJudgement | None:
-        """出発から`hours`の間を前後に較正値の幅だけ広げた間の、交通規制の判定。"""
-        if self._regulations is None:
-            return None
-        margin = timedelta(hours=self._regulation_margin_hours)
-        judgement = self._regulations.judge(self.start + timedelta(hours=hours[0]) - margin,
-                                            self.start + timedelta(hours=hours[1]) + margin)
-        if judgement is not None:
-            # 探索の見込みが費用の下界のままであるよう、好む側の段が規制で増えたら緩める。
-            self.min_cost_scale = min(self.min_cost_scale,
-                                      float(judgement.masks.cost_scale.min(initial=1.0)) * self.ride_bands.min_cost_scale)
-        return judgement
+    def closings(self, until: float) -> Closings | None:
+        """着く時刻しだいで、交通規制で通れない所と時間（出発から`until`時間後まで）。行は切り出した区間の順。"""
+        return None if self._regulations is None else self._regulations.closings(self.start, until, self._margin)
 
-    def excluded_during(self, hours: tuple[float, float]) -> np.ndarray:
-        """出発から`hours`の間（前後に較正値の幅を足す）に、探索から除く区間（切り出した区間の順）。時刻で変わる交通規制の除外も入る。"""
-        judgement = self._judgement(hours)
+    def regulated_along(self, rows: np.ndarray, hours: np.ndarray) -> RegulationsAlong | None:
+        """切り出した区間の行`rows`を順に、出発から`hours`時間後に着くルートの、交通規制の判定。"""
+        return None if self._regulations is None else self._regulations.along(self.start, rows, hours, self._margin)
+
+    def excluded_at(self, hours: float | None) -> np.ndarray:
+        """出発から`hours`時間後（無ければ、いつ通っても）に通れず、探索から除く区間（切り出した区間の順）。"""
+        judgement = None if self._regulations is None else self._regulations.judge(self.start, None if hours is None else (hours, hours))
         return (judgement.masks if judgement is not None else self._avoidance).excluded
 
     def values_at_rows(self, rows: np.ndarray, leg: LegCostArrays) -> LegValues:
@@ -371,16 +354,12 @@ class LegCostComposer:
         headwind, crosswind, temperature = self._weather.take(rows).components(leg.forecast_index[rows])
         inputs = self._travel_inputs
         travel_seconds, penalty_by_axis = self._ledger.row_seconds(inputs.model, headwind, crosswind, temperature, rows)
-        # 探索の費用（`_leg_costs`）のうち、避け方の倍率が所要時間から足し引きした分と、帯の倍率が区間の費用（避け方を掛けた
-        # 所要時間と代償の和）から下げた分。探索と同じ式で、float64で求める。
+        # 探索の費用（`_leg_costs`）のうち、避け方の倍率が所要時間から足し引きした分。探索と同じ式で、float64で求める。走りたい帯の割り引きは入れない。
         cost_scale = avoidance.cost_scale[rows].astype(np.float64)
         seconds = np.asarray(travel_seconds + inputs.wait_seconds[rows], dtype=np.float64)
         scaled = avoidance_seconds(cost_scale, seconds)
-        penalty = sum((np.asarray(axis, dtype=np.float64) for axis in penalty_by_axis.values()), np.zeros(len(rows)))
         return LegValues(penalty_by_axis=penalty_by_axis,
                          preferred_seconds=np.minimum(scaled, 0.0), avoided_seconds=np.maximum(scaled, 0.0),
-                         ride_band_seconds=np.asarray(ride_band_seconds(self.ride_bands.cost_scale[rows],
-                                                                        seconds + scaled + penalty)),
                          deciding_rows=avoidance.deciding_at(rows))
 
     @property
@@ -402,7 +381,7 @@ class LegCostComposer:
         return self._search_materials.mid_lon
 
     def lazy_rows(self, full_rows: np.ndarray) -> np.ndarray:
-        """切り出した区間の順の行番号（の配列）を、探索が使う行順（`cost_lazy`の並び）へ直す（探索用グラフに載らない行は-1）。"""
+        """切り出した区間の順の行番号（の配列）を、探索が使う行順（`cost_lazy`の並び）へ直す。"""
         return self._full_row_index[np.asarray(full_rows, dtype=np.int64)]
 
     def missing_travel_data_share(self, rows: np.ndarray) -> float:
@@ -440,6 +419,6 @@ class LegCostComposer:
         """曲がる所の漕ぎ出し`kickoffs`回の代償の秒（軸id → 秒。`LedgerCosts.turn_penalty_by_axis`）。"""
         return self._ledger.turn_penalty_by_axis(kickoffs)
 
-    def transition_costs(self, turn_search_seconds: np.ndarray, turn_kickoffs: np.ndarray) -> np.ndarray:
-        """曲がる所の費用（秒、遷移ごと）。探索の重み（時間に罰を足したもの）に漕ぎ出しの代償を足したもの。"""
-        return self._ledger.transition_costs(turn_search_seconds, turn_kickoffs)
+    def transition_costs(self, turn_seconds: np.ndarray, turn_kickoffs: np.ndarray) -> np.ndarray:
+        """曲がる所の費用（秒、遷移ごと）。曲がる時間に漕ぎ出しの代償を足したもの。"""
+        return self._ledger.transition_costs(turn_seconds, turn_kickoffs)

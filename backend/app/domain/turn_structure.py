@@ -13,7 +13,7 @@ from numba import njit
 from numba.extending import register_jitable
 
 from app.domain.geo import turn_deg
-from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, CsrGraphStructure, LazyRoadGraph, range_members
+from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, LazyRoadGraph, SearchGraphStatics, range_members
 from app.domain.stop_events import (
     MOVEMENTS,
     REFERENCE_PASSAGES,
@@ -39,7 +39,6 @@ class TurnCostSpec:
 
     slow_left: StopEvent
     slow_right: StopEvent
-    uturn: StopEvent
     # 走る道から押して歩く・担いで運ぶ道へ入る遷移の、降りて乗る出来事。
     dismount: StopEvent
     straight_max_deg: float
@@ -52,7 +51,6 @@ def turn_cost(tuning: Tuning) -> TurnCostSpec:
     return TurnCostSpec(
         slow_left=stop_event("turn", "slow_left", tuning),
         slow_right=stop_event("turn", "slow_right", tuning),
-        uturn=stop_event("turn", "uturn", tuning),
         dismount=stop_event("turn", "dismount", tuning),
         straight_max_deg=tuning.value("turn.straight_max_deg"),
         waits={**{passage: NO_EVENT for passage in REFERENCE_PASSAGES},
@@ -75,11 +73,10 @@ class TurnExpandedStructure:
     indptr: np.ndarray
     # 遷移先の状態（区間の番号）。
     target_state: np.ndarray
-    # 遷移ごとの曲がる所の時間（秒。割合 × 待ちの和）。予想時間と時刻の通過が読み、利用者の好みで変わらない。罰
-    # （`PENALTY_TURNS`）は実際に失う時間ではないので入れず、遷移の費用を組む所が種類から足す（`turn_search_seconds`）。
+    # 遷移ごとの曲がる所の時間（秒。割合 × 待ちの和）。予想時間と時刻の通過が読み、利用者の好みで変わらない。
     turn_seconds: np.ndarray
     # 遷移ごとの漕ぎ出しを、止まる出来事の回数に換えた期待値（体力の慣性の費目）。構造は利用者に依らない値だけを持ち、
-    # 費用は探索の呼び手が遷移ごとの配列として渡す（`domain/routing.py`の`transition_cost`）。
+    # 費用は探索の呼び手が遷移ごとの配列として渡す（`domain/road_costs.py: RoadCosts`の`turn_cost`）。
     turn_kickoffs: np.ndarray
     # 遷移ごとの、案内する曲がりの種類（`TurnKind`の値）。案内しない遷移は直進。
     turn_kind: np.ndarray
@@ -118,7 +115,7 @@ class TurnKind(IntEnum):
 
 
 def build_turn_expanded_structure(
-    csr: CsrGraphStructure,
+    statics: SearchGraphStatics,
     lazy_graph: LazyRoadGraph,
     start_bearing_deg: np.ndarray,
     end_bearing_deg: np.ndarray,
@@ -129,11 +126,11 @@ def build_turn_expanded_structure(
     node_branch_count: np.ndarray,
     on_foot: np.ndarray,
 ) -> TurnExpandedStructure:
-    """`CsrGraphStructure`から、状態＝有向Edgeの遷移構造を組む。
+    """`SearchGraphStatics`から、状態＝有向Edgeの遷移構造を組む。
 
     状態`e`の遷移先は「`e`の終点Nodeから出る有向Edge」で、遷移の数は
-    Σ(入次数×出次数)。`e`の始点へ戻る遷移はUターンとして扱う（禁止はしない——袋小路からの
-    折り返しに必要なため、罰（`PENALTY_TURNS`）で抑える）。
+    Σ(入次数×出次数)。同じ道を逆に戻る遷移はUターンとして扱う（禁止はしない——袋小路からの
+    折り返しに必要なため）。
 
     曲がりは、入る区間の終点のそばの向き`end_bearing_deg`と出る区間の始点のそばの向き`start_bearing_deg`
     （どちらも区間の番号順）の差で測る。頂点の階級`node_rank`は、そこに集まる区間の一番高い階級（道路網全体で数えたもの）。区間の端から端の向きで測ると、交差点から離れた所のカーブが
@@ -150,7 +147,7 @@ def build_turn_expanded_structure(
 
     `on_foot`は状態ごとの、自転車を降りて進む道（押して歩く・担いで運ぶ区分）か。降りて進まない状態から降りて進む状態への遷移に、降りて乗る出来事（`TurnCostSpec.dismount`）の時間を足す。乗り直す所は数えないので、降りて進む道が
     何本に分かれていても1回になる。漕ぎ出しは乗り直す1回で、入る所で止まる曲がりの漕ぎ出しは起きない（降りて歩き出す）ので、
-    曲がる所の漕ぎ出しと大きい方を数える。降りて進む道からの遷移（道の中と出る所）は、乗り直しを入る所で数え済みなので漕ぎ出しを数えず、歩いて曲がるので曲がりの
+    曲がる所の漕ぎ出しと大きい方を数える。降りて進む道からの遷移（道の中と出る所）は、乗り直しを入る所で数え済みなので漕ぎ出しを数えず（Uターンは1回分を数える）、歩いて曲がるので曲がりの
     減速も足さない（信号・一時停止の待ちは歩いていても要るので足す）。
 
     ターンの費用に要る入力はすべて引数で受け取り、**`None`を受け取らない**。既定を持たせても
@@ -162,7 +159,7 @@ def build_turn_expanded_structure(
     edge_to = np.asarray(lazy_graph.edge_to, dtype=np.int64)
     indptr = np.empty(state_count + 1, dtype=np.int64)
     indptr[0] = 0
-    out_start = np.asarray(csr.indptr, dtype=np.int64)
+    out_start = np.asarray(statics.csr.indptr, dtype=np.int64)
     np.cumsum(out_start[edge_to + 1] - out_start[edge_to], out=indptr[1:])
     total = int(indptr[-1])
     target_state = np.empty(total, dtype=SEARCH_INDEX_DTYPE)
@@ -171,7 +168,7 @@ def build_turn_expanded_structure(
     turn_kind = np.empty(total, dtype=np.int8)
     slowing_table, wait_table, kickoffs_table = _turn_tables(spec)
     _expand_turns(
-        out_start, np.asarray(csr.indices, dtype=np.int64),
+        out_start, np.asarray(statics.reverse_edge, dtype=np.int64),
         edge_from, edge_to,
         np.asarray(start_bearing_deg, dtype=np.float64), np.asarray(end_bearing_deg, dtype=np.float64),
         np.asarray(edge_rank, dtype=np.int64), np.asarray(node_signal_place, dtype=np.int64),
@@ -196,7 +193,7 @@ _KIND_COUNT = len(TurnKind)
 
 @njit(cache=True)
 def _expand_turns(
-    out_start, out_node, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
+    out_start, reverse_edge, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
     node_signal_place, node_rank, node_branch_count, on_foot, dismount_seconds, dismount_kickoffs,
     straight_max_deg, branch_threshold, major_rank,
     group_of_facts, inside, slowing_table, wait_table, kickoffs_table,
@@ -205,7 +202,7 @@ def _expand_turns(
     """状態ごとに、終点から出る区間への遷移の行き先・時間・漕ぎ出し・案内する曲がりを1回の走査で書く
     （引数の意味は`build_turn_expanded_structure`）。
 
-    待ちの分け方: 始点へ戻る遷移はUターン、分かれ道でない点を通る遷移は直進、分かれ道では方位差が直進とみなす幅の内なら
+    待ちの分け方: 同じ道を逆に戻る遷移はUターン、分かれ道でない点を通る遷移は直進、分かれ道では方位差が直進とみなす幅の内なら
     直進、外なら符号で左右（負＝反時計回り＝左折）。案内する曲がりは、待ちの分け方が直進でも、同じ状態からよりまっすぐに
     近い道へ進める遷移（浅いY字で道なりでない方へ入る所）を方位差の符号で左右にする。方位差が決まらない（NaN）遷移は、
     比べがすべて偽になる向きで右へ倒し、よりまっすぐな道の比べでは状態のすべての遷移を道なりとみなす。
@@ -221,12 +218,12 @@ def _expand_turns(
         in_place = signal and node_signal_place[before] == place and node_branch_count[before] >= branch_threshold
         straightest = np.inf
         for k in range(count):
-            if out_node[first + k] != before:
+            if first + k != reverse_edge[state]:
                 gap = abs(_turn_deg(end_bearing_deg[state], start_bearing_deg[first + k]))
                 straightest = np.nan if np.isnan(gap) or np.isnan(straightest) else min(straightest, gap)
         for k in range(count):
             target = first + k
-            uturn = out_node[first + k] == before
+            uturn = target == reverse_edge[state]
             delta = _turn_deg(end_bearing_deg[state], start_bearing_deg[target])
             side = _LEFT if delta < 0 else _RIGHT
             if uturn:
@@ -240,7 +237,7 @@ def _expand_turns(
             code = kind + _KIND_COUNT * group
             seconds, kickoffs = slowing_table[code] + wait_table[code], kickoffs_table[code]
             if on_foot[state]:
-                seconds, kickoffs = wait_table[code], 0.0
+                seconds, kickoffs = wait_table[code], kickoffs_table[code] if uturn else 0.0
             elif on_foot[target]:
                 seconds += dismount_seconds
                 kickoffs = max(kickoffs, dismount_kickoffs)
@@ -250,20 +247,13 @@ def _expand_turns(
             turn_kind[position + k] = side if branch and kind == _STRAIGHT and abs(delta) > straightest else kind
 
 
-#: 実際に時間を失う出来事ではなく、選ばせないための罰の曲がり。秒は探索の重みにだけ足し、予想の所要時間には入れない
-#: （Uターンは、禁じると行き止まりから出られないので、罰で行き止まりのほかでは選ばせない）。
-PENALTY_TURNS = frozenset({TurnKind.UTURN})
+#: Uターン。止まって向きを変え、漕ぎ出す。
+_UTURN_EVENT = StopEvent(share=1.0, wait_seconds=0.0, kickoffs=1.0)
 
 
 def _turn_events(spec: TurnCostSpec) -> tuple[StopEvent, ...]:
-    """曲がり方ごとの、曲がりの減速の層の出来事（`TurnKind`の順。直進は出来事が無く、Uターンは罰）。"""
-    return (NO_EVENT, spec.slow_left, spec.slow_right, spec.uturn)
-
-
-def _penalty_table(spec: TurnCostSpec) -> np.ndarray:
-    """曲がり方（`TurnKind`の値）を添字にした、罰の秒（罰の曲がりでなければ0）。"""
-    return np.array([event.expected_seconds if kind in PENALTY_TURNS else 0.0
-                     for kind, event in zip(TurnKind, _turn_events(spec), strict=True)], dtype=EDGE_VALUE_DTYPE)
+    """曲がり方ごとの、曲がりの減速の層の出来事（`TurnKind`の順。直進は出来事が無い）。"""
+    return (NO_EVENT, spec.slow_left, spec.slow_right, _UTURN_EVENT)
 
 
 #: 待ちの表の鍵（`domain/stop_events.py`の宣言の順）。表の添字は（信号, 大きさ, 立場）の組の並びの位置で、組の数の次の位置
@@ -283,33 +273,18 @@ _GROUP_OF_FACTS = np.array([[[np.ravel_multi_index(
 
 
 def _turn_tables(spec: TurnCostSpec) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """曲がり方（`TurnKind`の値）＋ 4 × 事実の組（`_GROUPS`の位置）を添字にした、曲がりの減速の時間（秒。罰の曲がりの罰は
-    入れない）・待ちの表の升の時間（秒）・漕ぎ出しの回数の表。遷移の時間は減速と待ちの和で、漕ぎ出しは同じ所で1回しか起きないので
+    """曲がり方（`TurnKind`の値）＋ 4 × 事実の組（`_GROUPS`の位置）を添字にした、曲がりの減速の時間（秒）・待ちの表の升の時間（秒）・漕ぎ出しの回数の表。遷移の時間は減速と待ちの和で、漕ぎ出しは同じ所で1回しか起きないので
     大きい方だけを数える。Uターンと同じ交差点の中は、待ちの表を引かない。"""
-    penalties = _penalty_table(spec)
     slowings, waits, kickoffs = [], [], []
     for group in (*_GROUPS, None):
         for kind, slowing in zip(TurnKind, _turn_events(spec), strict=True):
             wait = (NO_EVENT if group is None or kind.name.lower() not in MOVEMENTS
                     else spec.waits[(*group, kind.name.lower())])
-            slowings.append(slowing.expected_seconds - float(penalties[kind]))
+            slowings.append(slowing.expected_seconds)
             waits.append(wait.expected_seconds)
             kickoffs.append(max(slowing.kickoffs, wait.kickoffs))
     return (np.array(slowings, dtype=EDGE_VALUE_DTYPE), np.array(waits, dtype=EDGE_VALUE_DTYPE),
             np.array(kickoffs, dtype=EDGE_VALUE_DTYPE))
-
-
-def turn_search_seconds(structure: TurnExpandedStructure, spec: TurnCostSpec) -> np.ndarray:
-    """遷移ごとの探索の重み（秒、`structure`の遷移の並び）: 時間に、罰の曲がり（`PENALTY_TURNS`。曲がりの種類
-    `TurnExpandedStructure.turn_kind`で見分ける）の罰を足したもの。所要時間だけで選ぶ経路はこれを遷移の費用にし、費用で選ぶ経路は
-    これに漕ぎ出しの代償を足す（`domain/ledger_costs.py: LedgerCosts.transition_costs`）。探索ごとに組み、構造には持たない。"""
-    return structure.turn_seconds + _penalty_table(spec)[structure.turn_kind]
-
-
-def turn_penalties_along(structure: TurnExpandedStructure, entries: Sequence[int | None], spec: TurnCostSpec) -> list[float]:
-    """経路に沿った遷移ごとの罰の秒（`entries`は`TurnExpandedStructure.entries_along`。遷移が無ければ0）。"""
-    penalties = _penalty_table(spec)
-    return [0.0 if entry is None else float(penalties[structure.turn_kind[entry]]) for entry in entries]
 
 
 @dataclass(frozen=True)

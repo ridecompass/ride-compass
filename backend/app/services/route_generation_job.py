@@ -22,7 +22,7 @@ from app.domain.strict_model import StrictModel
 from app.infrastructure import job_registry
 from app.infrastructure.debug_log import error_type_label, record_rate_limit_rejection
 from app.infrastructure.heap_release import release_freed_heap
-from app.services.generation_slots import GenerationSlots
+from app.services.generation_slots import SEARCH_CUT, GenerationSlots, SearchCut
 from app.services.route_generation_setup import RouteGenerationSetup, generate_route_candidates
 
 logger = logging.getLogger("ridecompass.route_generation_job")
@@ -71,6 +71,8 @@ class RouteGenerateResponse(StrictModel):
     # routesが空のとき、原因の要約。サーバーログを見ずに利用者が原因を切り分けられるようにする。
     # routesが1件以上あるときは常にNone。
     no_candidates_reason: str | None
+    # 条件のとおりには出せなかったことの、利用者へ見せる知らせ（指定した距離では着けない等。無ければ空）。
+    notices: list[str]
 
 
 async def generate_route_response(
@@ -91,6 +93,7 @@ async def generate_route_response(
     return RouteGenerateResponse(
         routes=generated.candidates,
         no_candidates_reason=generated.no_candidates_reason,
+        notices=generated.notices,
         conditions=GenerationConditions(
             latitude=origin.latitude,
             longitude=origin.longitude,
@@ -145,30 +148,37 @@ async def run_route_generation_job(
     クライアントは永久にポーリングし続けることになる。
 
     同時実行の枠が空くまで待ちの状態で待ち、`settings.generate_queue_wait_seconds`のうちに空かなければ混み合いとして
-    失敗にする。待ちと生成を合わせて、結果を持つ時間（`job_registry.JOB_TTL_SECONDS`）で打ち切る。取り消された
+    失敗にする。待ちと生成を合わせて、結果を持つ時間（`job_registry.JOB_TTL_SECONDS`）で打ち切る。その時に道を探していれば、
+    探すのを切り上げて見つけたルートを返し、ほかの段なら失敗にする。取り消された
     （`GenerationSlots.cancel`）ジョブは、やめたことを失敗の文として残す。"""
-    deadline = asyncio.timeout(job_registry.JOB_TTL_SECONDS)
-    acquired = False
+    job, cut, expired, acquired = asyncio.current_task(), SearchCut(), False, False
+
+    def at_limit() -> None:
+        nonlocal expired
+        if job is not None and not cut.ask():
+            expired = True
+            job.cancel()
+
+    limit = asyncio.get_running_loop().call_later(job_registry.JOB_TTL_SECONDS, at_limit)
+    SEARCH_CUT.set(cut)
     try:
-        async with deadline:
-            if not await slots.acquire(settings.generate_queue_wait_seconds):
-                record_rate_limit_rejection(
-                    "generate-queue-wait", client, f"wait={settings.generate_queue_wait_seconds:.0f}s"
-                )
-                job_registry.set_failed(job_id, GENERATION_BUSY_MESSAGE)
-                return
-            acquired = True
-            job_registry.set_running(job_id)
-            response = await generate()
+        if not await slots.acquire(settings.generate_queue_wait_seconds):
+            record_rate_limit_rejection(
+                "generate-queue-wait", client, f"wait={settings.generate_queue_wait_seconds:.0f}s"
+            )
+            job_registry.set_failed(job_id, GENERATION_BUSY_MESSAGE)
+            return
+        acquired = True
+        job_registry.set_running(job_id)
+        response = await generate()
         job_registry.set_done(job_id, response)
     except asyncio.CancelledError:
-        # 取り消しはここで止める（このタスクを待つ者はいない）。打ち切りの時間切れは`asyncio.timeout`が TimeoutError に替える。
-        job_registry.set_failed(job_id, GENERATION_CANCELLED_MESSAGE)
+        # 取り消しはここで止める（このタスクを待つ者はいない）。
+        job_registry.set_failed(
+            job_id, f"ルート生成が{job_registry.JOB_TTL_SECONDS:.0f}秒のうちに終わりませんでした" if expired else GENERATION_CANCELLED_MESSAGE)
     # ジョブの例外は何であれジョブの失敗としてポーリングへ返す（握りつぶさない）。
     except Exception as exc:  # noqa: BLE001
-        if isinstance(exc, TimeoutError) and deadline.expired():
-            message = f"ルート生成が{job_registry.JOB_TTL_SECONDS:.0f}秒のうちに終わりませんでした"
-        elif (reply := failure_reply(exc)) is not None:
+        if (reply := failure_reply(exc)) is not None:
             message = reply[1]
         else:
             # 決め方に無い例外（実装の誤り等）は、文に接続先やSQLが混じりうるので決まった文を返す。ログにも例外の文は
@@ -178,6 +188,7 @@ async def run_route_generation_job(
             message = "ルート生成に失敗しました。時間をおいて再度お試しください。"
         job_registry.set_failed(job_id, message)
     finally:
+        limit.cancel()
         if acquired:
             slots.release()
             # 生成が作って捨てた配列の領域を返す。返さないと、それまでで一番大きい生成の分が anon に残り、

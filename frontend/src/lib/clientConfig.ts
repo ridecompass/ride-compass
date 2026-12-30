@@ -24,7 +24,6 @@ export const CLIENT_TUNING_IDS = {
   /** 下りの速度上限（km/h）。 */
   maxDescentKmh: "speed.max_descent_kmh",
   /** 距離の目標からの許容差（目標の距離に対する割合）。距離の目標の説明文に出す。 */
-  distanceToleranceRatio: "search.distance_tolerance_ratio",
 } as const satisfies Record<string, ClientTuningId>;
 
 /** 較正値を1つ引く。**引けなければ`undefined`**——ここで既定を作らない。既定を作ると、

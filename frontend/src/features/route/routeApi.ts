@@ -15,6 +15,8 @@ interface GenerateRoutesResult {
   conditions: GenerationConditions;
   /** routesが空のときに、backendが返した原因。 */
   noCandidatesReason?: string;
+  /** 条件のとおりには出せなかったことの、backendの知らせの文。 */
+  notices: string[];
 }
 
 /** ルート生成の進捗（待ちか実行中か）。 */
@@ -121,6 +123,7 @@ export async function generateRoutes(
         routes: result.routes,
         conditions: result.conditions,
         noCandidatesReason: result.no_candidates_reason ?? undefined,
+        notices: result.notices,
       };
     }
     if (status.status === "failed") {

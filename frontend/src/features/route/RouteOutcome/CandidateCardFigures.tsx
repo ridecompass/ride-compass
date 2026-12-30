@@ -5,85 +5,59 @@ import { useTranslations } from "next-intl";
 import {
   DistanceRouteIcon,
   FastestRouteIcon,
+  LeastBurdenRouteIcon,
   LightestRouteIcon,
-  RecommendedRouteIcon,
 } from "@/components/ui/icons/lucideIcons";
-import { candidateMeasure, type CandidateSort } from "@/features/route/routeTabLabel";
+import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences, type MetricDifference, type RouteFigures } from "@/features/route/routeEditDiff";
-import { DISTANCE_SHOWN, formatKm, formatMetric, roundToDigits } from "@/lib/numberFormat";
+import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { formatPenalty } from "@/lib/routePenalty";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { RouteCandidate } from "@/types/route";
 
-/** カードの上の縁の印。並びは印を載せる順。 */
-const CANDIDATE_MARKS = ["recommended", "fastest", "lightest", "distance"] as const;
-export type CandidateMark = (typeof CANDIDATE_MARKS)[number];
+/** カードの上の縁の印と、その印を付けるbackendの欄。並びは印を載せる順。 */
+const MARK_FIELDS = {
+  lightest: "is_lightest",
+  fastest: "is_fastest",
+  burden: "is_least_burden",
+  nearest: "is_closest",
+  shortest: "is_shortest",
+} as const satisfies Record<string, keyof RouteCandidate>;
+type CandidateMark = keyof typeof MARK_FIELDS;
+const CANDIDATE_MARKS = Object.keys(MARK_FIELDS) as CandidateMark[];
 
-/** 距離の印と並べ方の名前を、周回（頼んだ距離に近い）か、それ以外（短い）かで引き分ける。 */
+/** 距離の並べ方の名前を、周回（頼んだ距離に近い）か、それ以外（短い）かで引き分ける。 */
 export function distanceWord(distanceGoalKm: number | null): "nearest" | "shortest" {
   return distanceGoalKm === null ? "shortest" : "nearest";
 }
 
-/**
- * 生成した候補ごとの印。おすすめはbackendが返した並びの先頭、最速はbackendの最速の印。負荷・距離は、カードに出す文字で比べて
- * いちばん良い候補で、丸めて同じに見える候補は全部に付ける（片方だけに付けると、同じ数字の扱いが違って見える）。どの印も、
- * 生成した候補が1本だけなら比べる相手が無いので付けない。
- */
-export function candidateMarks(
-  generated: readonly RouteCandidate[],
-  distanceGoalKm: number | null,
-): ReadonlyMap<string, readonly CandidateMark[]> {
-  // 比べる値と、丸めて同じに見えるかを見る文字（負荷はカードに出す文字、距離は出した 0.1km 単位で測った差）。
-  const shown = (route: RouteCandidate, measure: "burden" | "distance") => {
-    if (measure === "burden") {
-      const seconds = route.penalty.burden_seconds;
-      return { value: seconds, text: formatPenalty(seconds) };
-    }
-    const km = roundToDigits(route.distance_km, DISTANCE_SHOWN.digits);
-    const value = candidateMeasure("distance", { ...route, distance_km: km }, distanceGoalKm);
-    return { value, text: formatKm(value) };
-  };
-  const bestOf = (measure: "burden" | "distance"): ReadonlySet<string> => {
-    if (generated.length < 2) return new Set();
-    const values = generated.map((route) => ({ id: route.id, ...shown(route, measure) }));
-    const least = values.reduce((a, b) => (b.value < a.value ? b : a));
-    return new Set(values.filter((entry) => entry.text === least.text).map((entry) => entry.id));
-  };
-  const compared = generated.length > 1;
-  const lightest = bestOf("burden");
-  const distance = bestOf("distance");
-  const has: Record<CandidateMark, (route: RouteCandidate, index: number) => boolean> = {
-    recommended: (_, index) => compared && index === 0,
-    fastest: (route) => compared && route.is_fastest,
-    lightest: (route) => lightest.has(route.id),
-    distance: (route) => distance.has(route.id),
-  };
-  return new Map(
-    generated.map((route, index) => [route.id, CANDIDATE_MARKS.filter((mark) => has[mark](route, index))]),
-  );
+/** 候補に付いた印。どれが一番かはbackendが決める（重すぎるルートを比べる相手に入れるかが、印ごとに違う）。 */
+function marksOf(route: RouteCandidate): CandidateMark[] {
+  return CANDIDATE_MARKS.filter((mark) => route[MARK_FIELDS[mark]]);
 }
 
 const MARK_ICONS = {
-  recommended: RecommendedRouteIcon,
-  fastest: FastestRouteIcon,
   lightest: LightestRouteIcon,
-  distance: DistanceRouteIcon,
+  fastest: FastestRouteIcon,
+  burden: LeastBurdenRouteIcon,
+  nearest: DistanceRouteIcon,
+  shortest: DistanceRouteIcon,
 } as const;
 
-/** 印の丸。おすすめは塗った丸、ほかは白地の丸に色の付いた図標。 */
+/** 印の丸。一番軽いルートは塗った丸、ほかは白地の丸に色の付いた図標。 */
 function MarkDisc({ mark }: { mark: CandidateMark }) {
   const Icon = MARK_ICONS[mark];
   return (
     <span
       className={cn(
         "inline-flex size-4 flex-none items-center justify-center rounded-full border",
-        mark === "recommended" ? "border-mark-recommended bg-mark-recommended text-white" : "border-neutral bg-surface",
+        mark === "lightest" ? "border-mark-lightest bg-mark-lightest text-white" : "border-neutral bg-surface",
         mark === "fastest" && "text-mark-fastest",
-        mark === "lightest" && "text-mark-lightest",
-        mark === "distance" && "text-mark-distance",
+        mark === "burden" && "text-mark-burden",
+        (mark === "nearest" || mark === "shortest") && "text-mark-distance",
       )}
     >
       <Icon size={10} />
@@ -92,16 +66,10 @@ function MarkDisc({ mark }: { mark: CandidateMark }) {
 }
 
 /** カードの上の縁に載せる印の並び。意味は読み上げの名前と指を置いたときの吹き出しに持つ（形と色だけで伝えない）。 */
-export function CandidateMarks({
-  marks,
-  distanceGoalKm,
-}: {
-  marks: readonly CandidateMark[];
-  distanceGoalKm: number | null;
-}) {
+export function CandidateMarks({ route }: { route: RouteCandidate }) {
   const t = useTranslations("route.outcome.mark");
-  return marks.map((mark) => {
-    const meaning = t(`meaning.${mark === "distance" ? distanceWord(distanceGoalKm) : mark}`);
+  return marksOf(route).map((mark) => {
+    const meaning = t(`meaning.${mark}`);
     return (
       <span key={mark} role="img" aria-label={meaning} title={meaning} className="inline-flex">
         <MarkDisc mark={mark} />
@@ -110,15 +78,15 @@ export function CandidateMarks({
   });
 }
 
-/** 印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添え、2つずつ2段に並べる（スマホの幅でも並べ方のボタンと同じ行に収める）。 */
-export function CandidateMarkLegend({ distanceGoalKm }: { distanceGoalKm: number | null }) {
+/** `routes`に付いた印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添え、2つずつ2段に並べる（スマホの幅でも並べ方のボタンと同じ行に収める）。 */
+export function CandidateMarkLegend({ routes }: { routes: readonly RouteCandidate[] }) {
   const t = useTranslations("route.outcome.mark");
   return (
     <span className="text-caption grid grid-cols-[auto_auto] gap-x-1.5 whitespace-nowrap text-muted">
-      {CANDIDATE_MARKS.map((mark) => (
+      {CANDIDATE_MARKS.filter((mark) => routes.some((route) => route[MARK_FIELDS[mark]])).map((mark) => (
         <span key={mark} className="inline-flex items-center gap-0.5">
           <MarkDisc mark={mark} />
-          {t(`legend.${mark === "distance" ? distanceWord(distanceGoalKm) : mark}`)}
+          {t(`legend.${mark}`)}
         </span>
       ))}
     </span>

@@ -71,28 +71,6 @@ def hard_filtered(columns: Mapping[str, MaterialColumn], n: int) -> np.ndarray:
     return _first_rule(ALWAYS_EXCLUDED_RULES, columns, n).codes != 0
 
 
-def compute_routable_nodes(
-    edge_from: np.ndarray,
-    edge_to: np.ndarray,
-    hard_filter_excluded: np.ndarray,
-    node_count: int,
-) -> np.ndarray:
-    """0次ハードフィルタで除外されなかった区間が1本以上あるノード（ノード番号順の真偽）。
-
-    探索用グラフ（`domain/search_graph.py: LazyRoadGraph`）はHard Constraintをグラフ構造では
-    なくコスト（`math.inf`）で表現するため、「実際に経路探索可能なNode」はここで別途
-    求める必要がある。
-
-    `hard_filter_excluded`は呼び出し元が探索コストを`inf`にするのに使うのと同じ配列を
-    そのまま渡す想定で、`edge_from`・`edge_to`と**同じ行順・同じ長さ**。
-    """
-    kept = ~np.asarray(hard_filter_excluded, dtype=bool)
-    routable = np.zeros(node_count, dtype=bool)
-    routable[np.asarray(edge_from)[kept]] = True
-    routable[np.asarray(edge_to)[kept]] = True
-    return routable
-
-
 def compute_search_exclusion(
     search_materials: "SearchMaterials",
     road_avoidance: Mapping[str, AvoidanceLevel],

@@ -6,29 +6,29 @@
 """
 
 import logging
+from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from functools import cached_property
-from itertools import accumulate
 from typing import NoReturn
 
 import numpy as np
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import connected_components
 
-from app.domain.errors import RoutingError
+from app.domain.errors import RoutingError, SearchAreaTooSmallError
+from app.domain.geo import plane_m
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.graph import LeanEdge, node_key, parse_edge_id
-from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at, shape_along
+from app.domain.region import BoundingBox, SearchDisc
+from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at
 from app.domain.route import (
     Coordinates,
     DISTANCE_KM_DECIMALS,
 )
-from app.domain.routing import Entries, PathSearch, Transitions
-from app.domain.route_search import heuristic_seconds_per_m
+from app.domain.road_shapes import RoadShapes
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics
-from app.domain.node_spatial_index import NodeSpatialIndex, snap_to_accessible_node
-from app.domain.wind import ROUTE_DETOUR_RATIO, cruise_hours, straight_line_hours
-from app.domain.tuning import SNAP_CORRECTION_ID, Tuning
-from app.domain.turn_structure import TurnCostSpec, TurnExpandedStructure, turn_search_seconds
+from app.domain.tuning import Tuning
+from app.domain.turn_structure import TurnExpandedStructure
 
 logger = logging.getLogger("ridecompass.graph")
 
@@ -41,19 +41,24 @@ class RoadGraphContext:
     road: RoadSlice
     # 起点のノード番号（`road`の切り出しの番号）。
     origin_node: int
-    # 1リクエスト内で繰り返す最寄りNodeの探索（prepareの起点・前段の
-    # 各経由地・目的地）を都度線形探索せず使い回すための索引。
-    node_index: NodeSpatialIndex
-    # 置いた点を寄せてよいNode（ノード番号順の真偽。`domain/connectivity.py: largest_strongly_connected_nodes`）。
+    # 区間の線（区間の番号順。出発地を原点にした平面のm）。
+    shapes: RoadShapes
+    # 置いた点を寄せてよいNode（ノード番号順の真偽。`mutually_reachable`）。
     # 起点・経由地・目的地をどれもこの中へ寄せるので、置いた点どうしは互いに行き来できる。
     accessible: np.ndarray
+    # 時刻に依らず通れる区間（区間の番号順の真偽）。
+    passable: np.ndarray
+    # 範囲の外にあるNode（ノード番号順の真偽）。範囲に掛かる区間の端だけが切り出しに入り、その先の区間は入っていない。
+    outside: np.ndarray
+    # 切り出した範囲。
+    area: BoundingBox | SearchDisc
     # 探索用グラフ（区間は番号、domain/search_graph.py: LazyRoadGraph参照）。
     lazy_graph: LazyRoadGraph
-    # レグごとのコスト配列を合成する部品と、合成済みのレグ配列（前段の区間ごとのレグのあとに、道を選ぶ部分のレグ）。
+    # 区間の値を合成する部品と、出発からの時間の順の、合成済みの値（値の変わらない時間ごと。`cover_hours`が足す）。
     # `TracedLoop.leg_of_edge`がこの添字を指す。
     composer: LegCostComposer
     legs: list[LegCostArrays]
-    # 置いた出発地の座標（周回では、終点へ着くレグの基準点にも使う）。
+    # 置いた出発地の座標。
     origin: Coordinates
     # ノード番号順の緯度・経度。
     node_lat: np.ndarray
@@ -63,17 +68,13 @@ class RoadGraphContext:
     # 状態＝有向Edge・辺＝ターンの遷移構造（`statics.csr`から導く。起点にもコストにも
     # 依存しないためリクエスト内で共有する）。
     turn_structure: TurnExpandedStructure
-    # 曲がる所の出来事（`turn_structure`を組んだのと同じもの）。罰の曲がりの罰の秒を、遷移の費用を組む所が種類から足す。
-    turn_spec: TurnCostSpec
     # 遷移ごとの曲がる所の費用（秒、`turn_structure`の遷移の並び）。区間の費用と同じく利用者ごとに変わりうる値なので、
-    # 構造ではなく文脈が持ち、探索へ値で渡す。時間に罰と漕ぎ出しの代償を足したもの。
+    # 構造ではなく文脈が持ち、探索へ値で渡す。時間に漕ぎ出しの代償を足したもの。
     transition_cost: np.ndarray
     # 較正値（`composer`を組んだのと同じもの）。探索の選び方の値を読む。
     tuning: Tuning
-    # 2点間の探索。
-    search: PathSearch
-    # 遷移の表（`leg_transitions`。効かせる判定の鍵の組と、所要時間で選ぶか→表）。
-    transitions: dict[tuple[tuple[bytes, ...], bool], Transitions] = field(default_factory=dict)
+    # `legs`のそれぞれが終わる時刻（出発からの時間）。
+    leg_ends: list[float] = field(default_factory=list)
     # 評価（`road_graph_candidates.py: evaluate_routes`と候補単位へのまとめ）の段ごとの所要時間（段の名前→ミリ秒、
     # 候補をまたいだ和）。生成器が評価の時間と一緒にログの行へ出す。
     evaluate_steps_ms: dict[str, int] = field(default_factory=dict)
@@ -82,64 +83,26 @@ class RoadGraphContext:
 
 
 @dataclass(frozen=True)
-class FixedLegs:
-    """前段（`road_graph_engine.py: RoadGraphEngine.trace_fixed_points`）の結果: 出発地から置いた経由地を置いた順に、区間ごとの最短でつないだ道と、
-    道の選びが向かう終点。
+class PlacedStops:
+    """道の選びが順に通る交差点（`road_graph_engine.py: RoadGraphEngine.place_stops`）。"""
 
-    戦略層はここから終点が出発地か（`closes`）だけを読み（置いた経由地の有無は要求の点から読む）、
-    ほかは受け取ったまま道の選びへ渡す。
-    """
-
-    # 区間（出発地→1つ目の経由地、…）ごとの、探索用グラフの区間の番号列。添字が`RoadGraphContext.legs`の添字になる。
-    segments: list[list[int]]
-    # 出発地と置いた経由地のノード番号（置いた順）。最後が最後の固定点。
+    # 出発地と、置いた順の経由地。
     nodes: list[int]
-    # 前段の道の実距離（m）。
-    length_m: float
-    # 終点（目的地を寄せたNode。目的地が無ければ出発地のNode）のノード番号と、終点へ向かう帰りのレグの基準点。
+    # 終点（目的地。無ければ出発地）。
     end_node: int
-    end_point: Coordinates
-    # 最初の区間が、選ばずにそのまま使う、もう決まっている道か。
-    ridden: bool = False
-
-    @property
-    def last_node(self) -> int:
-        return self.nodes[-1]
+    # 出発地からもう決まっている道の区間の番号列。道を選ぶのは、その先から。
+    ridden: tuple[int, ...] = ()
 
     @property
     def closes(self) -> bool:
         """終点が出発地か（周回）。目的地を置かない要求と、目的地が出発地と同じNodeへ寄った要求を同じに扱うため、
-        置いた点の有無ではなくNodeで決める。周回だけが、方位の名前と種類`loop`を持ち、逆に回れる。"""
+        置いた点の有無ではなくNodeで決める。周回だけが、方位の名前と種類`loop`を持つ。"""
         return self.end_node == self.nodes[0]
-
-    @cached_property
-    def edges(self) -> list[int]:
-        """前段の道の区間の番号列（区間をつないだもの）。"""
-        return [index for segment in self.segments for index in segment]
-
-    @property
-    def last_step(self) -> "LastStep | None":
-        """前段の道の最後の区間と、それを走ったレグ（前段の道が無ければNone）。"""
-        return last_step(self.segments)
-
-    @cached_property
-    def leg_of_edge(self) -> list[int]:
-        return [leg_index for leg_index, segment in enumerate(self.segments) for _ in segment]
-
-    @cached_property
-    def waypoint_offsets(self) -> list[int]:
-        """置いた経由地を通る所（`TracedLoop.waypoint_offsets`）。経由地は各区間の終わりにある。"""
-        return list(accumulate(len(segment) for segment in self.segments))
 
 
 def slice_row_of(context: RoadGraphContext, index: int) -> int:
     """区間の番号→切り出した区間の行（探索の材料の表・表示用配列の行）。"""
     return int(context.lazy_graph.edge_rows[index])
-
-
-def shape_of_path(context: RoadGraphContext, indices: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """区間の番号の列を順に走る道の形と標高（`domain/road_network.py: shape_along`）。"""
-    return shape_along(context.road.network, context.road.rows[context.lazy_graph.edge_rows[indices]])
 
 
 def network_row_of(context: RoadGraphContext, index: int) -> int:
@@ -166,28 +129,59 @@ def node_coordinates(context: RoadGraphContext, node: int) -> Coordinates:
     return Coordinates(latitude=float(context.node_lat[node]), longitude=float(context.node_lon[node]))
 
 
-def snap_point(context: RoadGraphContext, point: Coordinates) -> tuple[int, bool] | None:
-    """置いた点を、起点と同じく出て戻れるNodeへ寄せる（`domain/node_spatial_index.py: snap_to_accessible_node`）。"""
-    return snap_to_accessible_node(context.node_index, context.accessible, point, context.tuning.value(SNAP_CORRECTION_ID))
+def mutually_reachable(context: RoadGraphContext) -> np.ndarray:
+    """互いに行き来できるNodeの、一番大きい集まり（ノード番号順の真偽）。範囲の外へ出た道は、外でつながっているとみなす。"""
+    graph, count = context.lazy_graph, len(context.node_lat)
+    outside, usable = np.flatnonzero(context.outside), np.flatnonzero(context.passable)
+    beyond = np.full(len(outside), count)
+    start = np.concatenate([graph.edge_from[usable], outside, beyond])
+    end = np.concatenate([graph.edge_to[usable], beyond, outside])
+    _, group = connected_components(csr_matrix((np.ones(len(start), dtype=np.int8), (start, end)), shape=(count + 1, count + 1)), connection="strong")
+    return (group == np.bincount(group[:count]).argmax())[:count]
+
+
+def snap_point(context: RoadGraphContext, point: Coordinates, open_then: np.ndarray | None = None) -> tuple[int, bool] | None:
+    """置いた点を、一番近い行き来できる道（通れて、両端が`accessible`の区間）へ寄せ、その道の近いほうの端のNodeを返す。2つ目の値は、一番近い
+    通れる道が行き来できず、ほかの道へ寄せたか。道が無いか、道路網のある範囲の外の点ならNone。範囲の外にもっと近い道がありうるなら
+    `SearchAreaTooSmallError`。`open_then`は、点に居る時刻に通れる区間（区間の番号順の真偽。時刻で変わる規制を見ない時は渡さない）。"""
+    road, area, graph = context.road, context.area, context.lazy_graph
+    if not road.network.reaches(point):
+        return None
+    x, y = (float(at[0]) for at in plane_m(np.array([point.latitude]), np.array([point.longitude]), context.origin))
+    away_m = np.where(context.passable if open_then is None else open_then, context.shapes.away_m(x, y), np.inf)
+    reachable = np.where(context.accessible[graph.edge_from] & context.accessible[graph.edge_to], away_m, np.inf)
+    edge = int(np.argmin(reachable))
+    if not road.network.within(area) and reachable[edge] / 1000 > area.clear_km(point):
+        raise SearchAreaTooSmallError
+    if not np.isfinite(reachable[edge]):
+        return None
+    line = slice(context.shapes.start[edge], context.shapes.start[edge + 1])
+    ends = np.hypot(context.shapes.x[line][[0, -1]] - x, context.shapes.y[line][[0, -1]] - y)
+    return int((graph.edge_from if ends[0] <= ends[1] else graph.edge_to)[edge]), bool(away_m.min() < reachable[edge])
+
+
+def require_reach(context: RoadGraphContext, nodes: list[int], reach_km: float) -> None:
+    """通るNode`nodes`のどれからも`reach_km`先までが範囲に入っていなければ`SearchAreaTooSmallError`。"""
+    if not context.road.network.within(context.area) and min(
+            context.area.clear_km(node_coordinates(context, node)) for node in nodes) < reach_km:
+        raise SearchAreaTooSmallError
 
 
 @dataclass(frozen=True)
 class ResolvedEnd:
     """道の選びの終点（`resolve_end`）。生成とルート編集のどちらも、終点をここで決める。"""
 
-    # 終点のノード番号と、終点へ向かう帰りのレグの基準点。
+    # 終点のノード番号。
     node: int
-    point: Coordinates
     # 目的地を一番近いNodeでなく出て戻れる最寄りNodeへ寄せ直したときの、そのNodeの座標（利用者のピンを動かす）。
     # 寄せ直さなければNone。
     corrected_destination: Coordinates | None = None
 
 
 def resolve_end(context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
-    """道の選びの終点。目的地が無いか、目的地が出発地のNodeへ寄ったら出発地（周回。基準点も置いた出発地に揃え、目的地を
-    置かない周回と同じ候補を作る）、ほかは寄せたNodeと寄せたあとの地点。目的地を寄せられなければNone。"""
+    """道の選びの終点。目的地が無いか、目的地が出発地のNodeへ寄ったら出発地（周回）、ほかは寄せたNode。目的地を寄せられなければNone。"""
     if destination is None:
-        return ResolvedEnd(node=context.origin_node, point=context.origin)
+        return ResolvedEnd(node=context.origin_node)
     snapped = snap_point(context, destination)
     if snapped is None:
         logger.warning("destination has no accessible node nearby")
@@ -198,48 +192,36 @@ def resolve_end(context: RoadGraphContext, destination: Coordinates | None) -> R
         logger.warning(
             "corrected destination to nearest accessible node lat=%.2f lon=%.2f", corrected.latitude, corrected.longitude,
         )
-    point = context.origin if node == context.origin_node else corrected or destination
-    return ResolvedEnd(node=node, point=point, corrected_destination=corrected)
+    return ResolvedEnd(node=node, corrected_destination=corrected)
 
 
-def leg_name(leg_index: int) -> str:
-    """最後に置いた点から離れるレグの名前。経由地が無ければ出発地から離れるレグ。"""
-    return "outbound" if leg_index == 0 else f"leg{leg_index}"
+def cover_hours(context: RoadGraphContext, hours: float) -> None:
+    """出発から`hours`時間後までの区間の値を、値の変わらない時間ごとに`context.legs`へ足す（もうある分は作らない）。"""
+    if context.leg_ends and context.leg_ends[-1] > hours:
+        return
+    # 予報は1時間おきなので、1時間先まで見れば`hours`の入る間の終わりが分かる。無ければ、予報の最後の時刻が続く。
+    for end in [*context.composer.step_ends(hours + 1.0), np.inf][len(context.legs):]:
+        begin = context.leg_ends[-1] if context.leg_ends else 0.0
+        context.legs.append(context.composer.compose(begin, end if np.isfinite(end) else max(begin, hours)))
+        context.leg_ends.append(end)
+        if end > hours:
+            return
 
 
-def leg_anchor(context: RoadGraphContext, leg_index: int, node: int) -> Coordinates:
-    """`node`から離れるレグの基準点。最初のレグは置いた出発地そのもの（寄せたNodeではない）。"""
-    return context.origin if leg_index == 0 else node_coordinates(context, node)
-
-
-def leg_between(context: RoadGraphContext, leg_index: int, from_node: int, to_node: int, travelled_m: float) -> LegCostArrays:
-    """`from_node`から`to_node`へ向かうレグ: それまでに走った`travelled_m`ぶんの時刻に`from_node`を出る。交通規制は、両端の
-    直線距離×迂回率を巡航速度で走る間で判定する。"""
-    composer = context.composer
-    leaves = cruise_hours(travelled_m / 1000, composer.speed_kmh)
-    reach = straight_line_hours(node_coordinates(context, from_node), node_coordinates(context, to_node), composer.speed_kmh,
-                                ROUTE_DETOUR_RATIO)
-    return composer.compose(leg_name(leg_index), leg_anchor(context, leg_index, from_node), leaves, +1, (leaves, leaves + reach))
-
-
-def legs_of_length(
-    context: RoadGraphContext, leg_index: int, from_node: int, end_point: Coordinates, travelled_m: float, distance_km: float,
-    *, judged_by_half: bool = False,
-) -> list[LegCostArrays]:
-    """`from_node`から終点`end_point`まで、全長`distance_km`になるよう回って行くレグの2つ: `from_node`から離れるレグと、全長ぶんの時刻に
-    終点へ着くレグ。
-
-    交通規制は、どちらのレグも残りの時間の全部で判定する——2つのレグが替わる所は道を選ぶまで決まらず、時間の半分とは限らない。替わる所が
-    半分と決まっている経路なら、`judged_by_half`で前半と後半に分けて判定する。"""
-    composer = context.composer
-    leaves = cruise_hours(travelled_m / 1000, composer.speed_kmh)
-    arrives = max(cruise_hours(distance_km, composer.speed_kmh), leaves)
-    halfway = (leaves + arrives) / 2
-    first, second = ((leaves, halfway), (halfway, arrives)) if judged_by_half else ((leaves, arrives), (leaves, arrives))
-    return [
-        composer.compose(leg_name(leg_index), leg_anchor(context, leg_index, from_node), leaves, +1, first),
-        composer.compose("inbound", end_point, arrives, -1, second),
-    ]
+def legs_along(context: RoadGraphContext, path: Sequence[int]) -> tuple[list[int], list[float]]:
+    """経路`path`の区間ごとの、走り始める時刻の値（`context.legs`の添字）と、その時刻（出発からの時間）。時刻は、この経路を実際に走った時間で
+    決まる。"""
+    turns = context.turn_structure
+    waits = [*turns.turn_seconds[turns.transitions_between(path[:-1], path[1:])].tolist(), 0.0]
+    elapsed, legs, hours = 0.0, [], []
+    for edge, wait in zip(path, waits, strict=True):
+        hours.append(elapsed / 3600)
+        cover_hours(context, hours[-1])
+        legs.append(bisect_right(context.leg_ends, hours[-1]))
+        seconds = float(context.legs[legs[-1]].travel_seconds_lazy[edge])
+        # 通れない区間は、所要時間が無限大。
+        elapsed += (seconds if np.isfinite(seconds) else 0.0) + wait
+    return legs, hours
 
 
 def path_km(context: RoadGraphContext, path: list[int]) -> float:
@@ -252,7 +234,7 @@ def lean_edge(context: RoadGraphContext, index: int) -> LeanEdge:
 
 
 def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
-    """区間の文字列の鍵→区間の番号。道路網に無い・探索用グラフに載らない（並行区間の採られなかった側）区間はNone。
+    """区間の文字列の鍵→区間の番号。道路網に無い区間はNone。
 
     道路網にあるのに探索範囲の外の区間は`RuntimeError`——範囲は送られた区間を覆って作るので、外にあるのは範囲を作る側の誤りで、
     利用者への理由（つながっていない等）にすると原因を誤って伝える。"""
@@ -266,103 +248,20 @@ def lazy_index_of(context: RoadGraphContext, edge_id: str) -> int | None:
     position = int(np.searchsorted(rows, network_row))
     if position >= len(rows) or rows[position] != network_row:
         raise RuntimeError("道路網にある区間が探索範囲の外にある")
-    index = int(context.composer.lazy_rows(np.array([position]))[0])
-    return index if index >= 0 else None
-
-
-def origin_states(statics: SearchGraphStatics, node_index: int) -> np.ndarray:
-    """`node_index`から出る有向Edge（＝辺基準の木の始点となる状態）。"""
-    csr = statics.csr
-    return np.arange(csr.indptr[node_index], csr.indptr[node_index + 1], dtype=np.int64)
-
-
-
-def destination_states(statics: SearchGraphStatics, node_index: int) -> np.ndarray:
-    """`node_index`へ入る有向Edge（＝逆向きの辺基準木の始点となる状態）。"""
-    begin, edges = statics.csr.arriving
-    return edges[begin[node_index]:begin[node_index + 1]].astype(np.int64)
+    return int(context.composer.lazy_rows(np.array([position]))[0])
 
 
 _NO_TURNS = np.zeros(0, dtype=np.int64)
 
 
 def leg_turns(context: RoadGraphContext, leg: LegCostArrays) -> np.ndarray:
-    """レグ`leg`の交通規制の判定が通らない禁止の曲がりの遷移の位置。並行区間を解いて探索に載らなかった区間の曲がりと、遷移の無い
-    曲がりは落とす——経路はその区間を走らず、同じノードの組を結ぶ残った区間を走るので、効くのは残った区間の曲がりの禁止で、
-    落とした区間の禁止を残った区間へ写すと、残った区間が通れる腕のときに通れる曲がりを塞ぐ。"""
+    """レグ`leg`の交通規制の判定が通らない禁止の曲がりの遷移の位置。"""
     judgement = leg.judgement
     if judgement is None or len(judgement.turns) == 0:
         return _NO_TURNS
     turns = context.turn_transitions.get(judgement.key)
     if turns is None:
         states = context.composer.lazy_rows(judgement.turns)
-        kept = (states >= 0).all(axis=1)
-        found = context.turn_structure.transitions_between(states[kept, 0], states[kept, 1])
+        found = context.turn_structure.transitions_between(states[:, 0], states[:, 1])
         turns = context.turn_transitions[judgement.key] = found[found >= 0]
     return turns
-
-
-@dataclass(frozen=True)
-class LastStep:
-    """つなぎ目の手前で最後に走った区間と、それを走ったレグ（`context.legs`の添字）。"""
-
-    edge: int
-    leg_index: int
-
-
-def last_step(segments: Sequence[Sequence[int]]) -> LastStep | None:
-    """レグごとの区間の番号列`segments`（添字がレグ）で最後に走った区間（空のレグは飛ばす）。どのレグも空ならNone。"""
-    return next((LastStep(segment[-1], leg_index) for leg_index, segment in reversed(list(enumerate(segments))) if segment), None)
-
-
-def leg_transitions(context: RoadGraphContext, leg_indexes: Sequence[int], *, by_seconds: bool = False) -> Transitions:
-    """`context.legs`の`leg_indexes`番のレグの、どの判定が禁止した曲がりも通れない遷移の表。`by_seconds`なら、所要時間で選ぶ探索の
-    重み（`turn_search_seconds`）を遷移の費用にする。"""
-    legs = [context.legs[index] for index in dict.fromkeys(leg_indexes)]
-    turns = {leg.judgement.key: leg_turns(context, leg) for leg in legs if leg.judgement is not None}
-    key = (tuple(sorted(name for name, found in turns.items() if len(found))), by_seconds)
-    table = context.transitions.get(key)
-    if table is None:
-        cost = turn_search_seconds(context.turn_structure, context.turn_spec) if by_seconds else context.transition_cost
-        if key[0]:
-            cost = cost.copy()
-            cost[np.concatenate([turns[name] for name in key[0]])] = np.inf
-        table = context.transitions[key] = Transitions.of(context.turn_structure.indptr, context.turn_structure.target_state, cost)
-    return table
-
-
-def leg_entries(context: RoadGraphContext, node: int, previous: LastStep | None, leg_index: int, *, by_seconds: bool = False) -> Entries:
-    """`leg_index`番のレグが、つなぎ目`node`から走り出す区間と、手前で最後に走った区間`previous`からそこへ曲がる費用。手前を走ったレグか
-    このレグの判定が禁止した曲がりでは走り出さない。手前に走った区間が無ければ（`previous`がNone）、`node`から出る全部の区間。"""
-    if previous is None:
-        return Entries.of(origin_states(context.statics, node))
-    return Entries.of(*leg_transitions(context, [previous.leg_index, leg_index], by_seconds=by_seconds).leaving(previous.edge))
-
-
-def seconds_per_m(context: RoadGraphContext) -> float:
-    """直線距離1mあたりの費用の下界（`domain/route_search.py: heuristic_seconds_per_m`）。"""
-    return heuristic_seconds_per_m(context.composer.speed_kmh, context.composer.min_cost_scale, context.tuning)
-
-
-def shortest_edges(
-    context: RoadGraphContext, leg_index: int, node: int, goal: int, previous: LastStep | None, *, by_seconds: bool = False,
-) -> list[int] | None:
-    """`leg_index`番のレグで`node`から`goal`まで、費用（`by_seconds`なら所要時間）が最小の道の区間の番号。道が無ければNone。"""
-    leg = context.legs[leg_index]
-    found = context.search.shortest(
-        leg_transitions(context, [leg_index], by_seconds=by_seconds), leg.travel_seconds_lazy if by_seconds else leg.cost_lazy,
-        leg_entries(context, node, previous, leg_index, by_seconds=by_seconds), goal, seconds_per_m(context),
-    )
-    return None if found is None else found[0].tolist()
-
-
-def prohibited_turns_along(context: RoadGraphContext, path: Sequence[int], leg_of_edge: Sequence[int]) -> np.ndarray:
-    """経路`path`の隣り合う区間の曲がりごとに、前後の区間を通るレグ（`leg_of_edge`）の判定が禁止した曲がりか（区間の数−1個）。
-    探索の遷移の費用（`leg_transitions`）が無限大にする曲がりと同じ。"""
-    entries = context.turn_structure.transitions_between(path[:-1], path[1:])
-    legs = np.asarray(leg_of_edge, dtype=np.int64)
-    prohibited = np.zeros(len(entries), dtype=bool)
-    for leg_index in np.unique(legs).tolist():
-        touches = (legs[:-1] == leg_index) | (legs[1:] == leg_index)
-        prohibited |= touches & np.isin(entries, leg_turns(context, context.legs[leg_index]))
-    return prohibited

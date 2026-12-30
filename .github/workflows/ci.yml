@@ -265,11 +265,11 @@ jobs:
           key: mypy-${{ runner.arch }}-${{ github.sha }}
           restore-keys: mypy-${{ runner.arch }}-
       # 関数の宣言と違う型の値を渡す呼び出しを止める。対象と設定はbackend/mypy.ini。
-      # 同じ段で、探索のJIT（numba）を1回コンパイルしておく（backend/Dockerfileと同じ口）。結果はソースの隣の__pycache__に
+      # 同じ段で、ルート生成のJIT（numba）を1回コンパイルしておく（backend/Dockerfileと同じ口）。結果はソースの隣の__pycache__に
       # 残り、pytestのワーカーはそこから読む。しないと、ワーカーごとに最初のルート生成が同じコンパイルを約10秒ずつ払う。
       # どちらも1つのコアで走るので、並べて待ちを重ねる。
       - run: |
-          python -c "from app.domain.search_kernels import compile_search_kernels; compile_search_kernels()" &
+          python -c "from app.domain.route_kernels import compile_route_kernels; compile_route_kernels()" &
           python -m mypy
           wait $!
       - if: github.event_name == 'push'

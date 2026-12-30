@@ -16,7 +16,6 @@ from collections.abc import Sequence
 import numpy as np
 import pytest
 
-from app.domain.geo import KM_PER_DEGREE_LATITUDE
 from app.domain.graph import edge_id_of
 from app.domain.map_marks import RideBandMark
 from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON
@@ -25,7 +24,6 @@ from app.domain.route import Coordinates
 from app.domain.route_editing import RestoreChange, ReverseChange, RouteEdit, SectionChange, edited_bands, match_roads
 from app.domain.route_request import FixedPoints
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
-from tests.tuning_fixture import TUNING
 from tests.route_world import (
     CENTER,
     DEPARTURE,
@@ -78,14 +76,14 @@ async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS):
 
 
 @pytest.mark.parametrize(("slot", "refused"), [
-    pytest.param(RegulationSlot(True, hours_from=7 * 60, hours_to=8 * 60 + 30), False,
+    pytest.param(RegulationSlot(True, hours_from=7 * 60, hours_to=8 * 60 + 15), False,
                  id="走り始めの時間帯だけの禁止なら、後で通る曲がりを断らない"),
-    pytest.param(RegulationSlot(True, hours_from=9 * 60 + 30, hours_to=11 * 60), True,
+    pytest.param(RegulationSlot(True, hours_from=8 * 60 + 30, hours_to=11 * 60), True,
                  id="曲がりを通る時間帯の禁止なら断る"),
 ])
 async def test_an_edited_route_with_waypoints_checks_each_turn_at_the_hours_it_is_ridden(road_network_root, slot, refused):
-    """時速1kmで、南西→南の中央（経由地）→北の中央（経由地）→北東→東の中央と走る。中央の交差点の直進は出発（8:10）から
-    2時間ほどあとに通る。出発の頃の時間帯で照らすと、通れる経路を断る。"""
+    """歩く速さ（時速4.5km）で、南西→南の中央（経由地）→北の中央（経由地）→北東→東の中央と走る。中央の交差点の直進は出発（8:10）から
+    30分ほどあとに通る。出発の頃の時間帯で照らすと、通れる経路を断る。"""
     generator = await generator_for(road_network_root, straight_through_the_center_prohibited(slot), assumed_speed_kmh=1.0)
     through_the_center = [edge_id_of(100, 0, True), *STRAIGHT_THROUGH_THE_CENTER, edge_id_of(105, 0, True), edge_id_of(205, 0, False)]
 
@@ -130,11 +128,11 @@ def _closed(hours_from: int, hours_to: int) -> NetworkRegulations:
 
 @pytest.mark.parametrize(("roads", "refused"), [
     pytest.param({"motorway_ways": {205}}, True, id="いつも通れない道"),
-    pytest.param({"regulations": _closed(10 * 60 + 30, 12 * 60)}, True, id="着くころに閉まる道"),
-    pytest.param({"regulations": _closed(7 * 60, 8 * 60 + 30)}, False, id="出発（8:10）のときだけ閉まる道"),
+    pytest.param({"regulations": _closed(8 * 60 + 50, 12 * 60)}, True, id="着くころに閉まる道"),
+    pytest.param({"regulations": _closed(7 * 60, 8 * 60 + 15)}, False, id="出発（8:10）のときだけ閉まる道"),
 ])
 async def test_an_edited_route_is_refused_only_when_a_road_is_closed_while_it_is_ridden(road_network_root, roads, refused):
-    """時速1kmで、最後の区間（道205）は出発から3時間ほどあとに通る。通れない道を普通の道として所要時間を付けて返さず、通るころに
+    """歩く速さ（時速4.5km）で、最後の区間（道205）は出発から40分ほどあとに通る。通れない道を普通の道として所要時間を付けて返さず、通るころに
     開いている道は断らない。"""
     generator = await generator_for(road_network_root, grid_network(**roads), assumed_speed_kmh=1.0)
 
@@ -148,8 +146,8 @@ async def test_an_edited_route_is_refused_when_the_destination_cannot_be_snapped
     """終点を寄せられない目的地で照合を飛ばすと、目的地へ着かない経路がそのまま評価されて候補に並ぶ。"""
     generator = await generator_for(road_network_root, grid_network())
     corner = at(NORTH_EAST)
-    # 寄せてよい距離より北の、道の無い地点。
-    nowhere = Coordinates(latitude=corner.latitude + 2 * TUNING["search.max_snap_correction_km"] / KM_PER_DEGREE_LATITUDE, longitude=corner.longitude)
+    # 道路網のある範囲の外の地点。
+    nowhere = Coordinates(latitude=corner.latitude + 1.0, longitude=corner.longitude)
 
     assert (await _edited(
         generator, at(SOUTH_WEST), FixedPoints(waypoints=[], destination=nowhere), NORTH_ROAD, SOUTH_ROAD)).candidates == []

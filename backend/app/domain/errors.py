@@ -2,6 +2,10 @@ class RoutingError(Exception):
     pass
 
 
+class SearchAreaTooSmallError(Exception):
+    """探した範囲の外に、もっと軽いか早い道か、置いた点にもっと近い道がありうる。範囲を広げて探し直す。"""
+
+
 class SearchAreaTooLargeError(Exception):
     """探索範囲の道路が多すぎて、1回の生成に使えるメモリへ収まらない。
 

@@ -51,7 +51,6 @@ from app.domain.turn_structure import (
     TurnExpandedStructure,
     TurnKind,
     other_roads_at_turns,
-    turn_penalties_along,
     turns_along,
 )
 from app.domain.hard_spots import hard_spots_of
@@ -128,9 +127,6 @@ class _Ridden:
     entries: list[int | None]
     # 遷移ごとの曲がる所の漕ぎ出しの回数（`entries`と同じ並び）。費用と、区間の軸の秒が読む。
     turn_kickoffs: list[float]
-    # 曲がる所の罰（`domain/turn_structure.py: PENALTY_TURNS`）の秒の和。費用に入り所要時間に入らないので、候補の内訳の
-    # 罰の欄が読む。
-    turn_penalty_seconds: float
     passages: list[EdgePassage]
     # 経路の費用（`domain/route_search.py: route_cost`）。
     cost_seconds: float
@@ -144,15 +140,13 @@ def _ride(context: RoadGraphContext, traced: TracedLoop, edges_in_path: list[Lea
     path, leg_of_edge = traced.data, traced.leg_of_edge
     entries = context.turn_structure.entries_along(path)
     turn_waits = transition_values_along(context.turn_structure.turn_seconds, entries)
-    penalties = turn_penalties_along(context.turn_structure, entries, context.turn_spec)
     turn_kickoffs = transition_values_along(context.turn_structure.turn_kickoffs, entries)
     passages = route_passages(context.legs, turn_waits, path, leg_of_edge)
-    turn_search = [wait + penalty for wait, penalty in zip(turn_waits, penalties, strict=True)]
     rows = [slice_row_of(context, index) for index in path]
     distances_km = [round(edge.distance_m / 1000, DISTANCE_KM_DECIMALS) for edge in edges_in_path]
     return _Ridden(
-        edges_in_path, path, leg_of_edge, traced.waypoint_offsets, rows, entries, turn_kickoffs, sum(penalties), passages,
-        route_cost(passages, turn_search, turn_kickoffs, context.composer), _row_reads(context, rows, leg_of_edge), distances_km,
+        edges_in_path, path, leg_of_edge, traced.waypoint_offsets, rows, entries, turn_kickoffs, passages,
+        route_cost(passages, turn_waits, turn_kickoffs, context.composer), _row_reads(context, rows, leg_of_edge), distances_km,
         route_bin_slices(distances_km),
     )
 
@@ -192,9 +186,8 @@ def _build_candidate(
     turns = _route_turns(context.turn_structure, ridden, path_turns, along_km, context.composer.on_foot)
     add_elapsed_ms(context.evaluate_steps_ms, "segments", segments_started)
     bins_started = start_timer()
-    # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。曲がる所の罰は区間に置かないので、
-    # 罰の欄に入れる。
-    penalty = merge_penalty_breakdowns(segments, ridden.turn_penalty_seconds)
+    # 候補の内訳は丸める前の区間から足す（丸めたビンを足すと、丸めの分が候補の内訳へ積もる）。
+    penalty = merge_penalty_breakdowns(segments)
     # 返すsegmentsは集約する。Edge単位のままだとペイロードとフロントの描画費用が嵩む。
     bins = aggregate_segments_into_bins(segments, ridden.bin_slices)
     # 候補の獲得標高はビンの登りの和にする（ビンの登りを全部足すと、候補の値と丸めまで一致する）。
@@ -228,11 +221,11 @@ def _build_candidate(
         missing_travel_data_share=context.composer.missing_travel_data_share(np.asarray(ridden.rows, dtype=np.int64)),
         elevation_gain_m=elevation_gain_m,
         ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
-                      for km in context.composer.ride_bands.km_on(ridden.rows, context.composer.distance_m)],
+                      for km in context.composer.ride_bands.km_on(ridden.rows)],
     )
 
-#: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・帯で下げた秒・避け方の倍率を決めた行。
-_SegmentPenalty = tuple[dict[str, float], float, float, float, tuple[str, AvoidanceLevel] | None]
+#: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・避け方の倍率を決めた行。
+_SegmentPenalty = tuple[dict[str, float], float, float, tuple[str, AvoidanceLevel] | None]
 
 
 def _build_segment_details(
@@ -252,11 +245,12 @@ def _build_segment_details(
     # 遷移の漕ぎ出しの代償の秒は、遷移の先の区間（案内する曲がる所なら、その距離と地点を持つ区間）に置く。最初の区間の前に遷移は無い。
     kickoffs = [{}, *map(context.composer.turn_penalty_by_axis, ridden.turn_kickoffs)]
     road_classes = SegmentClassReader.of(context.road)
-    judgements = [context.legs[leg].judgement for leg in ridden.leg_of_edge]
+    regulated = context.composer.regulated_along(
+        np.asarray(ridden.rows, dtype=np.int64), np.array([passage.elapsed_seconds / 3600 for passage in ridden.passages]))
     elevation = [elevation_by_edge.get(edge.edge_id) for edge in ridden.edges]
     facts = facts_of_edges(
         ridden.edges, line, elevation,
-        [road_classes.values_at(row, judgement) for row, judgement in zip(ridden.rows, judgements, strict=True)],
+        [road_classes.values_at(row, None if regulated is None else regulated.layers[index]) for index, row in enumerate(ridden.rows)],
         regulation_notes_along(context.road.network, context.road.rows[ridden.rows].tolist(), directed=True),
     )
     # 止まる所の数。曲がる所は、漕ぎ出しと同じく曲がった先の区間に置く。
@@ -267,8 +261,7 @@ def _build_segment_details(
     turned = {turn.index for turn in path_turns if turn.kind != TurnKind.UTURN}
     segments = []
     for index, fact in enumerate(facts):
-        axis_seconds, preferred_seconds, avoided_seconds, ride_band_seconds, deciding_row = penalties[index]
-        judgement = judgements[index]
+        axis_seconds, preferred_seconds, avoided_seconds, deciding_row = penalties[index]
         for axis_id, seconds in kickoffs[index].items():
             axis_seconds[axis_id] = axis_seconds.get(axis_id, 0.0) + seconds
         segments.append(EdgeSegment(
@@ -277,9 +270,8 @@ def _build_segment_details(
             axis_seconds=axis_seconds,
             preferred_seconds=preferred_seconds,
             avoided_seconds=avoided_seconds,
-            ride_band_seconds=ride_band_seconds,
             deciding_row=deciding_row,
-            regulation_margin=judgement is not None and judgement.timed_at(ridden.rows[index]),
+            regulation_margin=regulated is not None and bool(regulated.timed[index]),
             stops={TURN_COUNT_LABEL: int(index in turned), **{label: counts[index] for label, counts in place_counts.items()}},
             elevation_gain_m=attribute.elevation_gain_m if (attribute := elevation[index]) is not None else None,
         ))
@@ -287,17 +279,16 @@ def _build_segment_details(
 
 
 def _segment_penalties(ridden: _Ridden) -> list[_SegmentPenalty]:
-    """区間ごとの代償の秒の内訳（通った道の分。`LegValues.penalty_by_axis`）。軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・
-    帯で下げた秒と、避け方の倍率を決めた行の組。"""
+    """区間ごとの代償の秒の内訳（通った道の分。`LegValues.penalty_by_axis`）。軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒と、
+    避け方の倍率を決めた行の組。"""
 
     def of(read: _RowRead) -> list[_SegmentPenalty]:
         values = read.values
         axis_lists = {axis_id: seconds.tolist() for axis_id, seconds in values.penalty_by_axis.items()}
         preferred, avoided = values.preferred_seconds.tolist(), values.avoided_seconds.tolist()
-        bands = values.ride_band_seconds.tolist()
         return [
             ({axis_id: seconds[position] for axis_id, seconds in axis_lists.items()}, preferred[position], avoided[position],
-             bands[position], values.deciding_rows[position])
+             values.deciding_rows[position])
             for position in range(len(read.indices))
         ]
 

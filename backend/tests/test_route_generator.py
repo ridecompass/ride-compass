@@ -9,7 +9,7 @@
 - 並びの鍵の中身（1kmあたりの費用・所要時間の無い候補を末尾へ回すこと） → `test_route_search.py`
 
 エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`create_autospec`）。応答を返すだけで、呼ばれ方を記録しない。
-代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`EvaluatedRoute`・`FixedLegs`・`ResolvedEnd`）で作る。
+代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`EvaluatedRoute`・`PlacedStops`・`ResolvedEnd`）で作る。
 探索の文脈（`context`）は段取りにとって中身を読まない値で、読むのは評価の段ごとの所要時間（`evaluate_steps_ms`）だけのため、その
 属性だけを持つ器で渡す。
 """
@@ -20,22 +20,20 @@ from types import SimpleNamespace
 import pytest
 
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
-from app.domain.loop_routing import LoopShape, TracedLoop
 from app.domain.model_settings import ModelSettings
 from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
-from app.domain.route_request import DEFAULT_MAX_ROUTES, FixedPoints
+from app.domain.route_request import FixedPoints
 from app.domain.route_editing import RestoreChange, RouteEdit
-from app.domain.route_search import LengthBand
 from app.domain.time_zone import JST
 from app.services import route_generator
-from app.services.road_graph_context import FixedLegs, ResolvedEnd
+from app.services.road_graph_context import PlacedStops, ResolvedEnd
 from app.services.road_graph_engine import RoadGraphEngine
 from app.services.route_generator import RouteGenerator
 from app.services.route_selection import SelectedRoutes
 from unittest.mock import create_autospec
 from tests.cost_axes_fixture import cost_axes
-from tests.route_world import NO_POINTS, evaluated_route
+from tests.route_world import evaluated_route
 from tests.tuning_fixture import TUNED
 
 ORIGIN = Coordinates(latitude=35.6789, longitude=139.7712)
@@ -44,7 +42,6 @@ DESTINATION = Coordinates(latitude=35.70, longitude=139.80)
 START = datetime(2026, 9, 24, 8, 0, tzinfo=JST)
 AREA_PHRASE = "候補を生成できませんでした。対応エリア外の可能性があります。"
 UNREACHABLE = "指定した経由地・目的地を通る経路が見つかりませんでした。地点や「道路」の設定を変えてお試しください。"
-RETRY = "距離や「道路」の設定を変えてお試しください。"
 
 
 def _candidate(key: str, penalty: float = 10.0, **fields) -> EvaluatedRoute:
@@ -54,21 +51,9 @@ def _candidate(key: str, penalty: float = 10.0, **fields) -> EvaluatedRoute:
                               "direction_label": f"方位-{key}", "edge_ids": [key], **fields})
 
 
-def _route(key: str, distance_km: float = 10.0, bearing: int | None = 0) -> TracedLoop:
-    return TracedLoop(bearing=bearing, distance_km=distance_km, data=[key], leg_of_edge=[0], waypoint_offsets=[])
-
-
-def _keys(candidates: list[RouteCandidate]) -> list[str]:
-    return [c.edge_ids[0] for c in candidates]
-
-
 def _identities(candidates: list[RouteCandidate]) -> list[tuple[str, str, str]]:
     """候補ごとの（id・種類・名前）。"""
     return [(c.id, c.kind, c.direction_label) for c in candidates]
-
-
-def _fastest(candidates: list[RouteCandidate]) -> list[str]:
-    return [c.edge_ids[0] for c in candidates if c.is_fastest]
 
 
 def _as_engine(fake):
@@ -98,35 +83,21 @@ class FakeEngine:
     @_as_engine
     def resolve_end(self, context, destination):
         closes = destination is None if self.closes is None else self.closes
-        return ResolvedEnd(node=0, point=ORIGIN) if closes else ResolvedEnd(node=1, point=DESTINATION)
+        return ResolvedEnd(node=0 if closes else 1)
 
     @_as_engine
-    async def trace_fixed_points(self, context, waypoints, end):
+    def place_stops(self, context, waypoints, end):
         if self.fixed_error is not None:
             raise self.fixed_error
-        count = len(waypoints)
-        return FixedLegs(segments=[[0]] * count, nodes=[0] * (count + 1), length_m=0.0,
-                         end_node=end.node, end_point=end.point)
+        return PlacedStops([0] * (len(waypoints) + 1), end.node)
 
     @_as_engine
-    async def select_routes(self, context, fixed, band, max_routes):
-        return SelectedRoutes(list(self.selected), "selected", self.fastest)
-
-    @_as_engine
-    def loop_shapes(self, context, traced):
-        return [LoopShape(repeated=0.0, reach=0.0, enclosed=0.0)] * len(traced)
+    async def select_routes(self, context, stops, target_m, max_routes):
+        return SelectedRoutes(list(self.selected), of_length=False, summary="selected")
 
     @_as_engine
     async def evaluate_loops(self, context, traced, start_time):
         return [self.routes[t.data[0]] for t in traced]
-
-
-async def _loops(
-    engine: FakeEngine | RouteGenerator, max_routes: int = DEFAULT_MAX_ROUTES, points: FixedPoints = NO_POINTS,
-):
-    """目標10km±1kmの距離ありの生成（`points`を省けば周回）。"""
-    generator = engine if isinstance(engine, RouteGenerator) else RouteGenerator(engine)
-    return await generator.generate(ORIGIN, points, LengthBand(10000, 1000), max_routes, START)
 
 
 async def _no_distance(engine: FakeEngine | RouteGenerator, waypoints, destination, max_routes: int = 3):
@@ -135,7 +106,6 @@ async def _no_distance(engine: FakeEngine | RouteGenerator, waypoints, destinati
 
 
 ENTRANCES = {
-    "loops": lambda generator: generator.generate(ORIGIN, NO_POINTS, LengthBand(10000, 1000), DEFAULT_MAX_ROUTES, START),
     "waypoints": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[WAYPOINT], destination=None), None, 1, START),
     "destination": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), None, 1, START),
     "edited": lambda generator: generator.edit(
@@ -153,8 +123,7 @@ def _warned(caplog) -> bool:
 
 @pytest.mark.parametrize(
     ("entrance", "phrase"),
-    [("loops", AREA_PHRASE), ("waypoints", AREA_PHRASE), ("destination", AREA_PHRASE),
-     ("edited", AREA_PHRASE)],
+    [("waypoints", AREA_PHRASE), ("destination", AREA_PHRASE), ("edited", AREA_PHRASE)],
 )
 async def test_no_road_data_gives_no_candidates_and_says_why(entrance, phrase, caplog):
     generator = RouteGenerator(FakeEngine(context=None))
@@ -185,71 +154,7 @@ async def test_a_search_area_that_cannot_be_used_gives_no_candidates_and_says_wh
     assert any(logged in r.getMessage() for r in caplog.records)
 
 
-# ---- 距離あり（周回） ----
-
-
-async def test_loops_without_a_route_say_so(caplog):
-    generator = RouteGenerator(FakeEngine())
-
-    with caplog.at_level(logging.WARNING, logger=route_generator.logger.name):
-        assert (result := await _loops(generator)).candidates == []
-
-    assert result.no_candidates_reason == f"出発地から回って全長10.0km前後で戻れる経路が見つかりませんでした。{RETRY}"
-    assert _warned(caplog)
-
-
-# ---- 距離あり・置いた点あり ----
-
-
-LOOPS_NAMED_BY_BEARING = [("loop-00", "loop", "方位-easy"), ("loop-01", "loop", "方位-hard")]
-
-
-@pytest.mark.parametrize(
-    ("points", "identities"),
-    [
-        # 出発地へ戻るなら周回と同じく方位の名前
-        (FixedPoints(waypoints=[WAYPOINT], destination=None), LOOPS_NAMED_BY_BEARING),
-        # 目的地で終わるなら目的地ルート
-        (FixedPoints(waypoints=[], destination=DESTINATION),
-         [("destination-00", "destination", "目的地ルート"), ("destination-01", "destination", "目的地ルート")]),
-    ],
-)
-async def test_distance_routes_through_placed_points_are_named_by_where_they_end(points, identities):
-    engine = FakeEngine(selected=[_route(k) for k in ("hard", "easy")],
-                        routes={"hard": _candidate("hard", 30.0), "easy": _candidate("easy", 10.0)})
-
-    result = (await _loops(engine, points=points)).candidates
-
-    # 距離を決めた生成は、所要時間が最短の1本を足さない（目標の距離と噛み合わない）
-    assert _identities(result) == identities
-
-
-async def test_distance_routes_through_placed_points_without_a_route_say_so(caplog):
-    generator = RouteGenerator(FakeEngine())
-
-    with caplog.at_level(logging.WARNING, logger=route_generator.logger.name):
-        assert (result := await _loops(generator, points=FixedPoints(waypoints=[WAYPOINT], destination=None))).candidates == []
-
-    assert result.no_candidates_reason == (
-        "置いた地点を通って全長10.0km前後になる経路が見つかりませんでした。距離や地点、「道路」の設定を変えてお試しください。")
-    assert _warned(caplog)
-
-
 # ---- 距離なし・経由地あり ----
-
-
-async def test_waypoint_routes_back_to_the_origin_mark_the_quickest_of_their_own_as_fastest():
-    """出発地へ戻るルートは、返す候補のうち所要時間がいちばん短い1本に最速の印を付ける。"""
-    engine = FakeEngine(selected=[_route(k, bearing=None) for k in ("hard", "easy", "mid")],
-                        routes={"hard": _candidate("hard", 30.0), "easy": _candidate("easy", 10.0),
-                                # 所要時間だけが短い（費用は時間の短い分だけ小さい）
-                                "mid": _candidate("mid", 20.0, estimated_duration_seconds=80.0, cost_seconds=100.0)})
-
-    result = (await _no_distance(engine, [WAYPOINT], None, max_routes=2)).candidates
-
-    # 費用の小さい順に並べ、大きい側から切る
-    assert _identities(result) == [("loop-00", "loop", "経由地ルート"), ("loop-01", "loop", "経由地ルート")]
-    assert (_keys(result), _fastest(result)) == (["mid", "easy"], ["mid"])
 
 
 @pytest.mark.parametrize("failing", ["fixed_error", "selected"])  # 置いた点どうし・最後の点から終点まで
@@ -268,38 +173,6 @@ async def test_waypoints_that_cannot_be_connected_give_no_candidates_and_say_why
 # ---- 距離なし・経由地なし（目的地ルート） ----
 
 
-def _destination_engine(fastest: str | None, /, **penalties: float) -> FakeEngine:
-    """代替経路は`penalties`の順に返り、`fastest`は所要時間だけで選んだ1本（代替経路と同じ鍵ならその経路）。鍵`fastest`の
-    経路は見積もりの所要時間もいちばん短い（費用は同じ代償のほかの候補と比べられるよう、時間の短い分を含めない）。"""
-    routes = {
-        k: _candidate(k, d, **({"estimated_duration_seconds": 80.0} if k == "fastest" else {}))
-        for k, d in penalties.items()
-    }
-    return FakeEngine(selected=[_route(k) for k in penalties if k != "fastest"],
-                      fastest=None if fastest is None else _route(fastest), routes=routes)
-
-
-@pytest.mark.parametrize(
-    ("fastest", "penalties", "max_routes", "expected", "marked"),
-    [
-        # 最速の経路を足し、費用の小さい順に並べる
-        ("fastest", {"hard": 30.0, "easy": 10.0, "fastest": 20.0}, 3, ["easy", "fastest", "hard"], ["fastest"]),
-        # 費用で最下位の基準線を残し、その次に高い候補を切る
-        ("fastest", {"hard": 30.0, "easy": 10.0, "fastest": 50.0}, 2, ["easy", "fastest"], ["fastest"]),
-        # 1本だけ返すときは基準線を残さない——軸の倍率が結果に現れなくなる
-        ("fastest", {"hard": 30.0, "easy": 10.0, "fastest": 50.0}, 1, ["easy"], []),
-        ("a", {"a": 10.0}, 3, ["a"], []),  # 比べる相手が無いので、印を付けない
-        # 最速の経路が引けなければ代替経路だけを返し、その中で所要時間がいちばん短い1本（同着は並びの先）に印を付ける
-        (None, {"a": 10.0, "b": 10.0}, 3, ["a", "b"], ["a"]),
-    ],
-)
-async def test_destination_routes_keep_the_fastest_among_the_cheapest_and_mark_the_quickest_returned(
-        fastest, penalties, max_routes, expected, marked):
-    result = (await _no_distance(_destination_engine(fastest, **penalties), [], DESTINATION, max_routes=max_routes)).candidates
-
-    assert (_keys(result), _fastest(result)) == (expected, marked)
-
-
 async def test_destination_without_alternatives_says_why(caplog):
     generator = RouteGenerator(FakeEngine())
 
@@ -313,7 +186,7 @@ async def test_destination_without_alternatives_says_why(caplog):
 
 async def test_a_destination_on_the_origin_without_a_distance_or_waypoints_is_refused_as_nothing_to_generate(caplog):
     """出発地のすぐ隣で折り返すだけの経路を出さない。目的地を置かない同じ要求（要求の検証が断る）と同じ文で断る。"""
-    generator = RouteGenerator(FakeEngine(selected=[_route("a", bearing=None)], routes={"a": _candidate("a")}, closes=True))
+    generator = RouteGenerator(FakeEngine(closes=True))
 
     with caplog.at_level(logging.WARNING, logger=route_generator.logger.name):
         assert (result := await _no_distance(generator, [], DESTINATION)).candidates == []

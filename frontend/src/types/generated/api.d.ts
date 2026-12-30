@@ -1538,10 +1538,6 @@ export interface components {
             preferred_seconds: number;
             /** Avoided Seconds */
             avoided_seconds: number;
-            /** Ride Band Seconds */
-            ride_band_seconds: number;
-            /** Turn Penalty Seconds */
-            turn_penalty_seconds: number;
             /** Total Seconds */
             readonly total_seconds: number;
             /** Burden Seconds */
@@ -2025,8 +2021,16 @@ export interface components {
              * @enum {string}
              */
             kind: "loop" | "destination" | "edited";
+            /** Is Lightest */
+            is_lightest: boolean;
+            /** Is Closest */
+            is_closest: boolean;
             /** Is Fastest */
             is_fastest: boolean;
+            /** Is Least Burden */
+            is_least_burden: boolean;
+            /** Is Shortest */
+            is_shortest: boolean;
             order: components["schemas"]["CandidateOrder"];
             /** Network Revision */
             network_revision: number | null;
@@ -2115,6 +2119,8 @@ export interface components {
             conditions: components["schemas"]["GenerationConditions"];
             /** No Candidates Reason */
             no_candidates_reason: string | null;
+            /** Notices */
+            notices: string[];
         };
         /** RouteProfile */
         "RouteProfile-Input": {
