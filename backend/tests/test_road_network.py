@@ -26,7 +26,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from app.domain.material_catalog import GRADIENT_PERCENT
+from app.domain.material_catalog import CLOSING_POINT, GRADIENT_PERCENT
 from app.domain.road_classes import class_material_id
 from app.domain.road_network_build import filled_bearings
 from app.domain.geo import KM_PER_DEGREE_LATITUDE, LatLonPoint, km_per_degree_longitude, to_degrees
@@ -176,6 +176,7 @@ def test_the_numeric_means_are_the_distance_weighted_means_of_the_whole_network(
         "num_a": (10 * 4 + 20 * 10 + 30 * 20 + 40 * 20) / 58,
         GRADIENT_PERCENT: 3.0 * 100 / sum(whole.distance_m[edge_row_of(whole, *edge)]
                                           for edge in ((10, 0, True), (10, 0, False), (30, 1, True))),
+        CLOSING_POINT: 0.0,  # 門・柵の点を置いていないので、どの区間も偽
     }, rel=1e-4)
 
 
