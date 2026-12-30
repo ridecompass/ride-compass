@@ -4,6 +4,7 @@
 """
 
 from dataclasses import dataclass, field
+from itertools import groupby
 
 import numpy as np
 
@@ -42,35 +43,39 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     """`stops`を順に通るルートを探して選ぶ。`target_m`は目標距離（指定が無ければNone）。"""
     started, rules = start_timer(), RouteRules.of(context.tuning)
     begins = 0.0 if not stops.ridden else _hours_to_ride(context, stops.ridden)
-    places = [int(context.lazy_graph.edge_to[stops.ridden[-1]]) if stops.ridden else stops.nodes[0], *stops.nodes[1:], stops.end_node]
+    places = _places(context, stops)
     costs = _road_costs(context, begins, _hours_ahead(context, begins, places, target_m, rules))
-    scale = context.composer.search_scale_lazy
-    if context.composer.always_scaled:
+    if context.composer.avoided_scale is not None:
         # 今の道を避けて選び直す時は、避ける分を掛けた重さで量って選ぶ。本当の重さで選ぶと、今の道がいつも一番軽くなる。
-        costs = costs.leaned(scale)
-        searched = [costs]
-    else:
-        searched = [costs, costs.leaned(scale)] if (scale != 1).any() else [costs]
+        costs = costs.leaned(context.composer.avoided_scale)
+    if stops.ridden:
+        costs = costs.after(stops.ridden[-1])
     costs_ms, started = elapsed_ms(started), start_timer()
     road, rows = context.road, context.road.rows[context.lazy_graph.edge_rows]
-    graph, slice_rows, bands = context.lazy_graph, context.lazy_graph.edge_rows, context.composer.ride_bands
-    along_markers = (bands.ends > bands.begins)[:, slice_rows]
+    graph = context.lazy_graph
     road_of_edge = edge_key(road.network.edge_way_id[rows], road.network.edge_segment[rows])
     roads = RoadMap(
         context.shapes, shortcuts_within(road.network, rows),
         None if road.network.within(context.area) else np.flatnonzero(context.outside[graph.edge_to]),
-        beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, [*places, *graph.edge_to[along_markers.any(axis=0)]]))
+        beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, places))
     shape_ms = elapsed_ms(started)
 
-    def marked_shares(route: MeasuredRoute) -> list[float]:
-        return [km * 1000 / route.length_m for km in bands.km_on(slice_rows[list(route.path)].tolist())] if len(bands.begins) else []
-
     with SEARCH_CUT.get(SearchCut()).listened() as stopped:
-        found = RouteSearch(costs, searched, roads, rules, stops=places, count=max_routes, along_markers=along_markers, marked_shares=marked_shares,
-                            finish_gap=finish_gap(context.tuning), workers=usable_processors(), stopped=stopped).routes(target_m)
+        search = RouteSearch(costs, roads, rules, stops=places, count=max_routes, finish_gap=finish_gap(context.tuning),
+                             workers=usable_processors(), stopped=stopped)
+        found = search.routes(target_m)
     routes = [SelectedRoute(_traced(context, stops, picked.route), picked.route.unit, picked.marks) for picked in found.routes]
     summary = f"made={found.made} picked={len(routes)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
     return SelectedRoutes(routes, found.of_length, summary, found.notices)
+
+
+def _places(context: RoadGraphContext, stops: PlacedStops) -> list[int]:
+    """道を選ぶ所の始まりから終点まで、順に通る交差点。続けて同じ交差点へ寄った点は1つにする（同じ交差点どうしを結ぶと、出て戻る道になる）。"""
+    begin = int(context.lazy_graph.edge_to[stops.ridden[-1]]) if stops.ridden else stops.nodes[0]
+    passed = [node for node, _ in groupby([begin, *stops.nodes[1:]])]
+    if len(passed) > 1 and passed[-1] == stops.end_node:
+        passed.pop()
+    return [*passed, stops.end_node]
 
 
 def _traced(context: RoadGraphContext, stops: PlacedStops, route: MeasuredRoute) -> TracedLoop:
@@ -90,13 +95,17 @@ def _hours_to_ride(context: RoadGraphContext, path: tuple[int, ...]) -> float:
 
 
 def _hours_ahead(context: RoadGraphContext, begins: float, places: list[int], target_m: float | None, rules: RouteRules) -> float:
-    """道の値を用意する、出発からの時間。目標距離があれば一番長いルートを平均の速さで、無ければ一番軽い道を、走り終えるまで。"""
+    """道の値を用意する、出発からの時間。目標距離があれば一番長いルートを平均の速さで、点を置いていれば（目標距離では着けない時に選ぶ）か目標距離が
+    無ければ一番軽い道を、走り終えるまで。"""
     cover_hours(context, begins)
     seconds, passable = context.legs[-1].travel_seconds_lazy, np.isfinite(context.legs[-1].travel_seconds_lazy)
+    ahead = 0.0
     if target_m is not None:
-        return begins + rules.longest_m(target_m) * float(seconds[passable].sum() / context.statics.edge_length_m[passable].sum()) / 3600
+        ahead = rules.longest_m(target_m) * float(seconds[passable].sum() / context.statics.edge_length_m[passable].sum()) / 3600
+        if len(set(places)) == 1:
+            return begins + ahead
     legs, _ = lightest_through(_road_costs(context, begins, begins).by_seconds(), places)
-    return begins + sum(float(seconds[leg].sum()) for leg in legs) * (1 + rules.margin) / 3600
+    return begins + max(ahead, sum(float(seconds[leg].sum()) for leg in legs) * (1 + rules.margin) / 3600)
 
 
 def _road_costs(context: RoadGraphContext, begins: float, hours: float) -> RoadCosts:

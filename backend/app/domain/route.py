@@ -399,7 +399,7 @@ class EvaluatedRoute(StrictModel):
 
 
 class CandidateOrder(StrictModel):
-    """生成の応答が候補を比べた値。応答は評価点の順に並ぶので、この値の順とは限らない。"""
+    """生成の応答が候補を比べた値。応答はこの値の小さい順に並ぶ。"""
 
     # 目標距離がある生成ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりにした秒（レンズの値と同じ桁へ
     # 丸めたもの）。無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用（`cost_seconds`）の合計。
@@ -439,7 +439,7 @@ class RouteEditResult(StrictModel):
 class RouteCandidate(EvaluatedRoute):
     """応答の1本のルート候補。
 
-    生成の応答は、評価点の高い順（周回は方向ごとに一番高いものが先）に並ぶ。
+    生成の応答は、軽い順（`order`の小さい順）に並ぶ。
     """
 
     # 応答の中で一意のid・種類・最速の印は、並べ終えた最後に`services/route_generator.py: _label`だけが付ける。

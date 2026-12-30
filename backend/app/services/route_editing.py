@@ -5,7 +5,6 @@ import heapq
 import logging
 from dataclasses import replace
 from datetime import datetime
-from itertools import groupby
 from operator import itemgetter
 
 import numpy as np
@@ -17,7 +16,7 @@ from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteEditResult, SectionFigures
 from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, SectionChange, figures_between, match_roads
 from app.domain.route_rules import RouteRules
-from app.services.road_graph_context import ResolvedEnd, RoadGraphContext, node_coordinates, snap_point
+from app.services.road_graph_context import ResolvedEnd, RoadGraphContext
 from app.services.road_graph_engine import RoadGraphEngine
 
 logger = logging.getLogger("ridecompass.generate")
@@ -76,18 +75,14 @@ class _Editor:
         # 今の道は、生成が一番軽いとして選んだ道なので、避けさせないとまた同じ道になる。
         roads = np.array(now[self.start:self.stop])
         back = context.statics.reverse_edge[roads]
-        search = replace(context, composer=context.composer.avoiding(np.concatenate([roads, back[back >= 0]])))
+        search = replace(context, composer=context.composer.avoiding(np.concatenate([roads, back[back >= 0]])), legs=[], leg_ends=[])
         nodes = context.lazy_graph.edge_to[roads]
         # 変更の経由地は並びの順を変えずに、今の道で一番近い所の順で、範囲の中の経由地の間へ入れる。
         kept = [(place, point) for place, point in zip(waypoint_places, self.waypoints, strict=True) if self.start < place < self.stop]
         added = [(self.start + int(haversine_distance_km_array(context.node_lat[nodes], context.node_lon[nodes], point).argmin()), point)
                  for point in change.waypoints]
-        first, end = ((node, node_coordinates(context, node)) for node in (int(context.lazy_graph.edge_from[roads[0]]), int(nodes[-1])))
-        stops = [((snap_point(context, point) or (None,))[0], point) for _, point in heapq.merge(kept, added, key=itemgetter(0))]
-        # 同じ交差点どうしを結ぶと、出て戻る道になる。続けて同じ交差点へ寄る点は1つにし、範囲の両端と同じ点は外す。
-        apart = groupby([first, *stops, end], key=itemgetter(0))
-        points = [next(same)[1] for _, same in apart][1:-1]
-        found = await self._through(search, now[:self.start], points, ResolvedEnd(end[0]), None, self.max_routes + 1)
+        points = [point for _, point in heapq.merge(kept, added, key=itemgetter(0))]
+        found = await self._through(search, now[:self.start], points, ResolvedEnd(int(nodes[-1])), None, self.max_routes + 1)
         return [road for road in (road + now[self.stop:] for road in found) if road != now][:self.max_routes] or NO_OTHER_ROAD_REASON
 
     def result(self, before: EvaluatedRoute, after: EvaluatedRoute, path: list[int]) -> RouteEditResult:
@@ -127,5 +122,11 @@ async def edited_routes(
     paths = await editor.paths(now.waypoint_offsets)
     if isinstance(paths, str):
         return paths
-    routes = [await evaluated(path, waypoints) for path in paths]
+    routes = []
+    for path in paths:
+        try:
+            routes.append(await evaluated(path, waypoints))
+        except RoutingError as exc:
+            # 替えた所から後は着く時刻が変わるので、通れなくなる道や曲がりがありうる。ほかの候補は出す。
+            logger.info("edited route is closed when ridden: %s", exc)
     return [(route, editor.result(before, route, traced.data)) for traced, route in routes] or UNEDITABLE_REASON

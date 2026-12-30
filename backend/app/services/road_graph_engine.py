@@ -111,7 +111,7 @@ class RoadGraphEngine:
         self._settings = settings
         # 避け方の段→区間の費用の倍率。
         self._avoidance_multipliers = level_multipliers(settings.tuning)
-        # 地図に描いた走りたい帯（要求の印の並び）と、寄せて探す時の倍率。
+        # 地図に描いた走りたい帯（要求の印の並び）と、所要時間に掛ける倍率。
         self._ride_bands = ride_bands
         self._ride_band_multiplier = ride_band_cost_multiplier(settings.tuning)
         # 交差点でのターンの費用（秒）。

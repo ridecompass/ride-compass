@@ -69,4 +69,3 @@ def test_a_ride_reading_hours_after_the_latest_run_is_told(latest_run_end, hours
     series = dataclasses.replace(_series(), latest_run_end=T0 + timedelta(hours=latest_run_end))
 
     assert series.previous_run_from(T0, hours) == (series.latest_run_end if expected else None)
-

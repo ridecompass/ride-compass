@@ -238,7 +238,7 @@ class LegCostComposer:
     ) -> None:
         """`material_fills`は取込の範囲全体の材料の分布、`burden_fills`は道のストレスの軸id→取込の範囲全体の重さの平均
         （`burden_fills`。どちらも欠けた材料を埋める）。費用は費目の帳簿の式（`domain/ledger_costs.py`）で、`settings`の費用の軸と
-        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と、寄せて探す時の倍率。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
+        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と、その所要時間に掛ける倍率。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
         self._search_materials = search_materials
         self._material_fills = material_fills
         self._burden_fills = burden_fills
@@ -253,9 +253,9 @@ class LegCostComposer:
         # レグの判定が替わる）。倍率は所要時間に掛けて探索の費用にし、予想の所要時間と代償には掛けない。
         self._avoidance = search_masks
         self.ride_bands = ride_bands
-        #: 道を探す時だけ区間の費用に掛ける倍率（切り出した区間の順）と、選ぶ時にも掛けるか（避けさせる道がある）。
-        self.search_scale = ride_bands.cost_scale
-        self.always_scaled = False
+        self._band_scale = ride_bands.cost_scale
+        #: 避けさせる道があれば、区間の費用に掛ける倍率（探索の行順）。
+        self.avoided_scale: np.ndarray | None = None
         self._weather_series = weather_series
         # 区間ごとに風と気温を引く入力（切り出した区間の順）。
         self._weather = WeatherContext.of(weather_series, search_materials)
@@ -272,8 +272,9 @@ class LegCostComposer:
         """探索用グラフの区間`edges`を「なるべく避ける」探索の費用を合成する写し（表示の値は変えない）。`edges`には走りたい帯の割り引きを
         掛けない——帯の近くの道のうち、`edges`でない方を選ばせる。"""
         avoiding = copy.copy(self)
-        avoiding.search_scale, avoiding.always_scaled = self.search_scale.copy(), True
-        avoiding.search_scale[self._lazy_row_index[edges]] = level_multipliers(self.settings.tuning)["avoid"]
+        avoiding._band_scale, avoiding.avoided_scale = self._band_scale.copy(), np.ones(len(self._lazy_row_index))
+        avoiding._band_scale[self._lazy_row_index[edges]] = 1.0
+        avoiding.avoided_scale[edges] = level_multipliers(self.settings.tuning)["avoid"]
         return avoiding
 
     @cached_property
@@ -293,8 +294,12 @@ class LegCostComposer:
         return self._travel_inputs.model.on_foot
 
     def cost_scale_of(self, leg: LegCostArrays) -> np.ndarray:
-        """`leg`で所要時間に掛けた、道の避け方の倍率（探索の行順）。"""
-        return (leg.judgement.masks if leg.judgement is not None else self._avoidance).cost_scale[self._lazy_row_index]
+        """`leg`で所要時間に掛けた倍率（探索の行順）。"""
+        return self._time_scale(leg.judgement.masks if leg.judgement is not None else self._avoidance)[self._lazy_row_index]
+
+    def _time_scale(self, avoidance: RoadAvoidanceMasks) -> np.ndarray:
+        """道の避け方と、走りたい帯の倍率を掛け合わせたもの（切り出した区間の順）。"""
+        return avoidance.cost_scale * self._band_scale
 
     def previous_run_from(self, hours: float) -> datetime | None:
         """出発から`hours`時間後までに前に出たrunの風を引くなら、その風に替わる時刻
@@ -321,7 +326,7 @@ class LegCostComposer:
         add_elapsed_ms(steps_ms, "speed", speed_started)
         finish_started = start_timer()
         cost, travel = _leg_cost_arrays(
-            travel_seconds, inputs.wait_seconds, avoidance.excluded, avoidance.cost_scale,
+            travel_seconds, inputs.wait_seconds, avoidance.excluded, self._time_scale(avoidance),
             added_seconds, self._full_row_index, len(self._lazy_row_index),
         )
         add_elapsed_ms(steps_ms, "finish", finish_started)
@@ -341,11 +346,6 @@ class LegCostComposer:
         judgement = None if self._regulations is None else self._regulations.judge(self.start, None if hours is None else (hours, hours))
         return (judgement.masks if judgement is not None else self._avoidance).excluded
 
-    @property
-    def search_scale_lazy(self) -> np.ndarray:
-        """`search_scale`を探索の行順にしたもの。"""
-        return self.search_scale[self._lazy_row_index]
-
     def values_at_rows(self, rows: np.ndarray, leg: LegCostArrays) -> LegValues:
         """経路上の行`rows`（切り出した区間の順の行番号）だけを、`leg`と同じ時刻・交通規制の判定で合成し直した表示の値。全区間ぶんの
         表示の値をレグごとに持つと、区間数×レグ数ぶん膨らむ。"""
@@ -354,7 +354,7 @@ class LegCostComposer:
         headwind, crosswind, temperature = self._weather.take(rows).components(leg.forecast_index[rows])
         inputs = self._travel_inputs
         travel_seconds, penalty_by_axis = self._ledger.row_seconds(inputs.model, headwind, crosswind, temperature, rows)
-        # 探索の費用（`_leg_costs`）のうち、避け方の倍率が所要時間から足し引きした分。探索と同じ式で、float64で求める。
+        # 探索の費用（`_leg_costs`）のうち、避け方の倍率が所要時間から足し引きした分。探索と同じ式で、float64で求める。走りたい帯の割り引きは入れない。
         cost_scale = avoidance.cost_scale[rows].astype(np.float64)
         seconds = np.asarray(travel_seconds + inputs.wait_seconds[rows], dtype=np.float64)
         scaled = avoidance_seconds(cost_scale, seconds)

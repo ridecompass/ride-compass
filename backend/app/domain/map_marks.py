@@ -4,7 +4,7 @@
 後ろへ進むので、数に入らない。
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Annotated, Literal
@@ -55,13 +55,13 @@ MapMarks = Annotated[list[RideBandMark], Field(max_length=MAX_MAP_MARKS), Before
 
 
 def ride_band_cost_multiplier(tuning: Tuning) -> float:
-    """寄せて探す時に、帯に沿って進む分の費用に掛ける倍率。"""
+    """帯に沿って進む分の所要時間に掛けて、費用にする倍率。"""
     return tuning.checked(RIDE_BAND_COST_MULTIPLIER_ID, lambda v: 0 < v <= 1, "0より大きく1以下")
 
 
 @dataclass(frozen=True)
 class RideBandRows:
-    """帯ごとの、区間が帯の線に沿って進む範囲と、寄せて探す時の倍率。"""
+    """帯ごとの、区間が帯の線に沿って進む範囲と、所要時間に掛ける倍率。"""
 
     #: (帯の数, 区間の数)の、線の始まりから測った、進み始めと進み終わり（m）。前へ進まない区間は、どちらも0。
     begins: np.ndarray
@@ -83,41 +83,24 @@ class RideBandRows:
     def take(self, rows: np.ndarray) -> "RideBandRows":
         return RideBandRows(self.begins[:, rows], self.ends[:, rows], self.length_m[rows], self.multiplier)
 
-    def __bool__(self) -> bool:
-        """帯に沿う区間が1つでもあるか。"""
-        return bool((self.ends > self.begins).any())
-
     @cached_property
     def cost_scale(self) -> np.ndarray:
-        """寄せて探す時に、区間の費用に掛ける倍率。帯に沿って進む分だけを割り引く（帯が重なっても1回だけ）。"""
+        """区間の所要時間に掛ける倍率。帯に沿って進む分だけを割り引く（帯が重なっても1回だけ）。"""
         with np.errstate(invalid="ignore", divide="ignore"):
             share = np.nan_to_num((self.ends - self.begins).max(axis=0, initial=0.0) / self.length_m)
         return 1.0 - (1.0 - self.multiplier) * share
 
-    def newly_along(self, path: Sequence[int] | np.ndarray) -> np.ndarray:
-        """`path`の順に走る時の、(帯の数, 区間の数)の、初めて沿って進む長さ（m）。"""
-        picked = np.asarray(path, dtype=np.int64)
-        return np.array([_newly_covered(zip(begins[picked].tolist(), ends[picked].tolist(), strict=True))
-                         for begins, ends in zip(self.begins, self.ends, strict=True)]).reshape(len(self.begins), len(picked))
-
     def km_on(self, path: Sequence[int]) -> list[float]:
         """`path`が帯ごとに沿って進む長さ（km。同じ所を2回走った分は1回。丸めない）。"""
-        return (self.newly_along(path).sum(axis=1) / 1000.0).tolist()
+        return [_covered_m(begins[path], ends[path]) / 1000 for begins, ends in zip(self.begins, self.ends, strict=True)]
 
 
-def _newly_covered(spans: Iterable[tuple[float, float]]) -> list[float]:
-    """範囲を順に塗る時に、それぞれが新しく塗る長さ。"""
-    covered: list[tuple[float, float]] = []
-    added = []
-    for begin, end in spans:
-        if end <= begin:
-            added.append(0.0)
-            continue
-        touching = [(a, b) for a, b in covered if a <= end and begin <= b]
-        added.append(end - begin - sum(min(b, end) - max(a, begin) for a, b in touching))
-        covered = [span for span in covered if span not in touching]
-        covered.append((min([begin, *(a for a, _ in touching)]), max([end, *(b for _, b in touching)])))
-    return added
+def _covered_m(begins: np.ndarray, ends: np.ndarray) -> float:
+    """進んだ範囲の、重なりを1回だけ数えた長さ（m）。"""
+    order = np.argsort(begins)
+    # 始まりの順に見て、それまでに進んだ一番先より前は、もう数えてある。
+    reached = np.maximum.accumulate(np.concatenate([[0.0], ends[order]]))
+    return float(np.maximum(ends[order] - np.maximum(begins[order], reached[:-1]), 0.0).sum())
 
 
 def _along_band(

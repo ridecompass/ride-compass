@@ -71,7 +71,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
     start_time: datetime
     # ルート編集: 今のルートを1か所変えた候補を、`max_routes`本まで返す。`waypoints`は変えたあとのルートが通る順に並べ、`distance_km`は使わない。
     edit: RouteEdit | None = None
-    # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、探す時に寄せるのと、並べる時の点に使う
+    # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、沿う道の所要時間を割り引いて数える
     # （`domain/map_marks.py`）。
     map_marks: MapMarks | None = None
 

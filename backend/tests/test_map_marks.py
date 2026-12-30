@@ -1,4 +1,4 @@
-"""ルートが走りたい帯に沿って進む長さと、寄せて探す時の割り引き（`domain/map_marks.py: RideBandRows`）。"""
+"""ルートが走りたい帯に沿って進む長さと、所要時間の割り引き（`domain/map_marks.py: RideBandRows`）。"""
 
 import numpy as np
 import pytest
@@ -48,7 +48,6 @@ def test_only_the_length_moved_forward_along_the_band_counts(start, end, along_m
 
     assert rows.km_on([0]) == [pytest.approx(along_m / 1000, abs=1e-6)]
     assert rows.cost_scale.tolist() == [pytest.approx(1 - 0.4 * along_m / length_m, abs=1e-5)]
-    assert bool(rows) == (along_m > 0)
 
 
 def test_the_same_stretch_ridden_twice_counts_once():
@@ -57,7 +56,7 @@ def test_the_same_stretch_ridden_twice_counts_once():
     rows = _rows([BAND], first, overlapping)
 
     assert rows.km_on([0, 0]) == [pytest.approx(0.2, abs=1e-5)]
-    assert rows.newly_along([0, 1, 0])[0].tolist() == pytest.approx([200, 100, 0], abs=0.01)
+    assert rows.km_on([1, 0, 1]) == [pytest.approx(0.3, abs=1e-5)]
 
 
 def test_roads_near_two_bands_are_lowered_once_and_counted_for_each_band():

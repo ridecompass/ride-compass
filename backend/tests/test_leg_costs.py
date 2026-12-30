@@ -185,16 +185,15 @@ def test_the_avoidance_multiplier_scales_only_the_travel_time_in_the_cost():
     assert shown.preferred_seconds.tolist() == pytest.approx([0.0, 0.0, (PREFER - 1.0) * travel])
 
 
-def test_a_ride_band_changes_only_the_cost_used_to_look_for_routes():
-    """マーカーの倍率は、寄せて探す時の費用にだけ掛かる。コストにも所要時間にも入れない。"""
+def test_a_ride_band_lowers_only_the_travel_time_within_the_cost():
+    """マーカーの倍率は、費用のうちの所要時間にだけ掛かる。負荷にも、見せる所要時間にも掛けない。"""
     matrix = _matrix(2, categories={"class:surface_estimate": ["gravel"] * 2})
-    composer = _composer(matrix, on_band=[True, False], axes=VIBRATION_AXES, parameters=STRENGTH)
-    marked = _leg(composer)
+    marked = _leg(_composer(matrix, on_band=[True, False], axes=VIBRATION_AXES, parameters=STRENGTH))
     plain = _snapshot(matrix, axes=VIBRATION_AXES, parameters=STRENGTH)
 
-    assert marked.cost_lazy.tolist() == plain.cost_lazy.tolist()
+    travel = plain.travel_seconds_lazy[0]
+    assert marked.cost_lazy.tolist() == pytest.approx([plain.cost_lazy[0] - (1 - RIDE_BAND) * travel, plain.cost_lazy[1]])
     assert marked.travel_seconds_lazy.tolist() == plain.travel_seconds_lazy.tolist()
-    assert composer.search_scale_lazy.tolist() == [RIDE_BAND, 1.0]
 
 
 # --- 探索の行順 ---------------------------------------------------------------

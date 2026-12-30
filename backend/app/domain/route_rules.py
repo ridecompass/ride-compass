@@ -18,7 +18,7 @@ def safety_margin(tuning: Tuning) -> float:
 
 
 def finish_gap(tuning: Tuning) -> float:
-    """探し終えてよい、一番軽いルートとの重さの差の割合。"""
+    """それ以上軽くしなくてよい、一番軽いルートとの重さの差の割合。"""
     return tuning.checked(FINISH_GAP_ID, lambda v: v >= 0, "0以上")
 
 
