@@ -1,5 +1,6 @@
 {
   "unmaintained": ["docs/records/"],
+  "vendored": [".claude/skills/yomiyasu/"],
   "scaffold": ["frontend/src/testing/", "frontend/src/structure/"],
   "generated": "frontend/src/types/generated/",
   "generatedWithoutNames": ["openapi.json", "api.d.ts"],

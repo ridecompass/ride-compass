@@ -38,6 +38,7 @@ from repo_population import (
     GENERATED_PREFIXES,
     SCAFFOLD_PREFIXES,
     UNMAINTAINED_PREFIXES,
+    VENDORED_PREFIXES,
     read_text,
     repository_files,
 )
@@ -225,6 +226,8 @@ def is_code(path: str) -> bool:
 
 def volume_kind(path: str) -> str | None:
     """総量を数える種別（実装・テスト・維持する文書）。数えないものはNone。"""
+    if path.startswith(VENDORED_PREFIXES):
+        return None
     if is_code(path):
         return "テスト" if is_test(path) else "実装"
     if is_maintained_doc(path):
