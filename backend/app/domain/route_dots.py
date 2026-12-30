@@ -40,10 +40,9 @@ class RoadDots:
         row = ((dot_y - dot_y.min()) // width_m).astype(np.int64) + 1
         columns = int(column.max()) + 2
         cell = row * columns + column
-        cells = columns * (int(row.max()) + 2)
-        return cls(dot_x, dot_y, first, edge, (length_m / dots)[edge].astype(np.float32), cell.astype(np.int32),
-                   np.concatenate([[0], np.cumsum(np.bincount(cell, minlength=cells))]), np.argsort(cell, kind="stable").astype(np.int32),
-                   columns, width_m)
+        cell_start = np.concatenate([[0], np.cumsum(np.bincount(cell, minlength=columns * (int(row.max()) + 2)))])
+        return cls(dot_x, dot_y, first, edge, (length_m / dots)[edge].astype(np.float32), cell.astype(np.int32), cell_start,
+                   _by_cell(cell, cell_start), columns, width_m)
 
     @property
     def table(self) -> tuple:
@@ -70,6 +69,17 @@ def _placed(x, y, start, first):
             dot_x[first[edge] + dot], dot_y[first[edge] + dot] = x[i] + (x[i + 1] - x[i]) * part, y[i] + (y[i + 1] - y[i]) * part
             of_edge[first[edge] + dot] = edge
     return dot_x, dot_y, of_edge
+
+
+@njit(cache=True, nogil=True)
+def _by_cell(cell, start):
+    """升ごとに続けて並べた点（升の中は番号の順）。`cell`は点ごとの升、`start`は升ごとの始まり。升の数は決まっているので、比べて並べず（`np.argsort`）、
+    数えて置く。"""
+    free, dots = start[:-1].copy(), np.empty(len(cell), dtype=np.int32)
+    for dot in range(len(cell)):
+        dots[free[cell[dot]]] = dot
+        free[cell[dot]] += 1
+    return dots
 
 
 @njit(cache=True, nogil=True)
