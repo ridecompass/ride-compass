@@ -17,7 +17,8 @@
 
 from typing import NamedTuple
 
-from app.domain.road_conditions import Condition, ConditionTerm
+from app.domain.material_catalog import CLOSING_POINT
+from app.domain.road_conditions import TRUE_FACT_VALUE, Condition, ConditionTerm
 from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind
 
 
@@ -47,6 +48,11 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "高速道路・自動車専用道路",
         "高速道路と、バイパスなど自動車専用の一般道。自転車は通れず、いつも外します。",
         [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
+    ),
+    "closing_point": LegalRule(
+        "通れない門や柵のある道",
+        "道の途中に、鍵のかかった門や、自転車の通行止めと書かれた柵・門がある道。自転車は通れず、いつも外します。",
+        [_fact_is(CLOSING_POINT, TRUE_FACT_VALUE)],
     ),
     "closure": _regulated(
         RegulationKind.TRAFFIC_CLOSURE,

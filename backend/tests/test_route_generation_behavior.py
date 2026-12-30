@@ -171,6 +171,28 @@ async def test_a_loop_never_rides_a_road_that_closes_while_it_is_ridden(engine_o
         assert not set(ways_of(candidate)) & set(closed)
 
 
+@pytest.mark.parametrize("destination", [None, (1, 5)], ids=["周回", "目的地"])
+@pytest.mark.parametrize(("point", "rideable"), [
+    ("locked", False), ("closed", False), ("elevator", True), ("cycle_barrier", True),
+], ids=["鍵のかかった門", "自転車通行止めの柵", "エレベーター", "自転車止めの柵"])
+async def test_a_route_never_rides_a_road_with_a_gate_a_bicycle_cannot_pass(engine_over, destination, point, rideable):
+    """門・柵の点のある道（北へ1つ目の横の列）は、ほかの道より易しくても、自転車では通れない点のときだけ周回にも目的地への道にも
+    使わない。降りて押せば通れる点の道は、これまでどおり使う。"""
+    size = 6
+    ways = lattice_ways(size)
+    marked = [way for way, ends in ways.items() if set(ends) <= {lattice_node(1, col) for col in range(size)}]
+    network = lattice_network(size, bad_ways=set(ways) - set(marked), dismounts_of={way: [(0.5, point)] for way in marked})
+    generator = await engine_over(network, avoid_weight=1.0)
+    fixed = FixedPoints(waypoints=[], destination=None if destination is None else lattice_at(*destination))
+
+    candidates = (await generator.generate(
+        lattice_at(0, 2), fixed, LengthBand(12000, 2000) if destination is None else None, max_routes=5,
+        start_time=DEPARTURE)).candidates
+
+    assert candidates
+    assert any(set(ways_of(candidate)) & set(marked) for candidate in candidates) == rideable
+
+
 # --- 候補の選び方 ---
 
 

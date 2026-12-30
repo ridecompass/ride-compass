@@ -1,13 +1,11 @@
 import { BumpyRoadIcon, CarTunnelIcon, StairsIcon, type MapIconComponent } from "@/components/ui/icons/icons";
-import { BanIcon, BarrierIcon, ElevatorIcon, FootpathIcon } from "@/components/ui/icons/lucideIcons";
+import { BarrierIcon, ElevatorIcon, FootpathIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
 import type { HardSpot } from "@/types/route";
 
 const DISMOUNT_ICONS: Record<NonNullable<HardSpot["dismount"]>, MapIconComponent> = {
   carry: StairsIcon,
   cycle_barrier: BarrierIcon,
-  locked: BanIcon,
-  closed: BanIcon,
   elevator: ElevatorIcon,
 };
 const KIND_ICONS: Record<HardSpot["kind"], MapIconComponent> = {

@@ -2,8 +2,8 @@
 
 道の事実から安く導ける値は、ここで取込範囲全体について1回だけ求める: 区間と頂点の階級、端のそばの向きの欠け、
 形の外接矩形、断面から決まる値（要約・点の間・標高の無い長さ・気圧を出す標高。勾配の規則は
-`domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（`domain/material_catalog.py: ProfileMaterial`の勾配と登りの量。読み出した
-行列の列は値を持たず、ここで埋める）、数値の材料の平均。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの
+`domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（`domain/material_catalog.py: ProfileMaterial`の勾配と登りの量）と
+区間の上の点から決まる材料（`domain/material_catalog.py: PointMaterial`。どちらも読み出した行列の列は値を持たず、ここで埋める）、数値の材料の平均。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの
 書き出しは、ここで出した値を読み、要求の中で求め直さない。値は区間ごとに持ち、道1本にまとめた値は持たない。
 
 組む途中の列は書き先（`NetworkColumns`）が持ち、ここは区間を道の境目に揃えた束ごとに読んで書く——道路網の全区間の値を一度に
@@ -26,7 +26,8 @@ from app.domain.elevation_profile import (
     profile_summaries,
 )
 from app.domain.geo import bearings_between, to_degrees
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
+from app.domain.hard_spots import closing_point_rows
+from app.domain.material_catalog import CLOSING_POINT, ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
 from app.domain.road_network import EDGE_POINT_RUNS, HIT_BOTH_WAYS, RoadNetwork, edge_key, is_edge_row_field
 from app.domain.search_graph import range_members, range_positions, run_starts
@@ -270,7 +271,9 @@ def build_road_network(
 
         batch_values = values[rows]
         for material_id, column in ((GRADIENT_PERCENT, summaries["average_grade"]),
-                                    (ELEVATION_GAIN_PER_KM, per_km(summaries["elevation_gain_m"], length))):
+                                    (ELEVATION_GAIN_PER_KM, per_km(summaries["elevation_gain_m"], length)),
+                                    (CLOSING_POINT, closing_point_rows(batch_way, columns["edge_segment"][rows], columns["dismount_key"],
+                                                                       columns["dismount_kind"]))):
             if material_id in numeric_ids:
                 batch_values[:, numeric_ids.index(material_id)] = column
         known = ~np.isnan(batch_values)

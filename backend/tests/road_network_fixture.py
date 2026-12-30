@@ -15,7 +15,7 @@ import numpy as np
 from app.domain.attributes import CategoricalColumn
 from app.domain.geo import bearings_between, haversine_distance_km_pairs, to_coordinate_units
 from app.domain.hard_spots import DISMOUNT_POINTS
-from app.domain.material_catalog import GRADIENT_PERCENT
+from app.domain.material_catalog import CLOSING_POINT, GRADIENT_PERCENT
 from app.domain.road_network import RoadNetwork, edge_key
 from tests.profile_fixture import MAX_GRADE
 from app.domain.road_network_build import NetworkRegulations, ReferenceRegulations, build_road_network, put, regulation_arrays
@@ -94,7 +94,7 @@ def road_network(
     profile_start = np.cumsum(profile_points, dtype=np.int64) - profile_points
 
     materials = {**{name: np.asarray(values(rows), dtype=np.float64) for name, values in (numeric or {}).items()},
-                 GRADIENT_PERCENT: np.full(len(directed), np.nan)}
+                 GRADIENT_PERCENT: np.full(len(directed), np.nan), CLOSING_POINT: np.full(len(directed), np.nan)}
     classes = {name: CategoricalColumn.encode(values(rows)) for name, values in (categorical or {}).items()}
     references = references or ReferenceRegulations.none()
     dismounts = [(edge, point) for edge, points in sorted((dismount_points or {}).items()) for point in points]
@@ -124,7 +124,7 @@ def road_network(
         "dismount_key": edge_key(np.array([way for (way, _), _ in dismounts], dtype=np.int64),
                                  np.array([segment for (_, segment), _ in dismounts], dtype=np.int64)),
         "dismount_position": np.array([position for _, (position, _) in dismounts], dtype=np.float32),
-        "dismount_kind": np.array([list(DISMOUNT_POINTS).index(kind) for _, (_, kind) in dismounts], dtype=np.int8),
+        "dismount_kind": np.array([DISMOUNT_POINTS.index(kind) for _, (_, kind) in dismounts], dtype=np.int8),
         "mid_lat_e7": to_coordinate_units((lat[tail] + lat[head]) / 2),
         "mid_lon_e7": to_coordinate_units((lon[tail] + lon[head]) / 2),
         "edge_profile_start": profile_start[owner], "edge_profile_points": profile_points[owner],

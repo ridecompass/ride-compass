@@ -348,11 +348,10 @@ class RoadGraphRepository:
     async def get_dismount_points(self) -> dict[str, np.ndarray]:
         """`RoadNetwork`の`dismount_*`の欄（当たった区間の鍵の昇順）。"""
         rows = (await self._session.execute(_DISMOUNT_POINTS_SQL)).all()
-        kinds = list(DISMOUNT_POINTS)
         return {"dismount_key": edge_key(np.array([row.osm_way_id for row in rows], dtype=np.int64),
                                          np.array([row.segment_index for row in rows], dtype=np.int64)),
                 "dismount_position": np.array([row.position for row in rows], dtype=np.float32),
-                "dismount_kind": np.array([kinds.index(row.kind) for row in rows], dtype=np.int8)}
+                "dismount_kind": np.array([DISMOUNT_POINTS.index(row.kind) for row in rows], dtype=np.int8)}
 
     async def get_reference_regulations(self, bbox: BoundingBox, *, points: bool
                                         ) -> tuple[list[ReferenceHit], dict[str, list[RegulationSlot]]]:

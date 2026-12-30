@@ -242,6 +242,18 @@ class ProfileMaterial(_Material):
     road_fact: ClassVar[None] = None
 
 
+class PointMaterial(_Material):
+    """道路網の配列を作るときに、区間の上の点（自転車を降りるか通れない点）から求める真偽の材料。"""
+
+    dtype: ClassVar[MaterialDType] = "boolean"
+    tile_property: ClassVar[None] = None
+    value_sql: ClassVar[None] = None
+    per_km: ClassVar[bool] = False
+    value_labels: ClassVar[dict[str, str]] = {}
+    not_applicable_values: ClassVar[frozenset[str]] = frozenset()
+    road_fact: ClassVar[None] = None
+
+
 class RegulationMaterial(_Material):
     """区間に当たった交通規制の組から、時刻を決めて求める分類の材料（`domain/traffic_regulation.py`）。配列の列の値は、時刻で変わらない組だけで決めた値。"""
 
@@ -268,7 +280,8 @@ class RoadClassMaterial(_Material):
 
 
 #: カタログに載る材料の宣言。
-CatalogMaterialSpec = DbNumericMaterial | DbBooleanMaterial | DbCategoricalMaterial | ProfileMaterial | RegulationMaterial
+CatalogMaterialSpec = (DbNumericMaterial | DbBooleanMaterial | DbCategoricalMaterial | ProfileMaterial | PointMaterial
+                       | RegulationMaterial)
 #: 材料の宣言。カタログの材料と、道の区分から作る材料。
 MaterialSpec = CatalogMaterialSpec | RoadClassMaterial
 
@@ -362,6 +375,7 @@ GRADIENT_PERCENT = "gradient_percent"
 ELEVATION_GAIN_PER_KM = "elevation_gain_m_per_km"
 HIGHWAY = "highway"
 ONEWAY = "oneway"
+CLOSING_POINT = "closing_point"
 
 
 #: 区間の標高の断面から求める材料の欠損（道路網の配列の値が無い区間。断面の点が足りない・急すぎて読み違いとした区間を含む）。
@@ -392,6 +406,16 @@ MATERIAL_CATALOG: dict[str, CatalogMaterialSpec] = {
         unit="m/km",
         primary_attribute=ATTR_ELEVATION,
         coverage=_PROFILE_COVERAGE,
+    ),
+    CLOSING_POINT: PointMaterial(
+        material_id=CLOSING_POINT,
+        label="通れない門・柵",
+        description="道の途中に、鍵のかかった門か、自転車の通行止めと書かれた柵・門（OSMの点のタグbarrierと、lockedまたはaccess・bicycle等）"
+                    "があるかどうか。自転車を許すと書かれた門・柵は数えません。",
+        coverage=CoverageExcluded(
+            reason="門・柵の点が無い区間は偽で、値が欠けることが無い",
+            missing_semantics="definite",
+        ),
     ),
     # --- 土地被覆のクラス別の割合。`domain/landcover.py: LANDCOVER_CLASSES`から生成する ---
     **{
