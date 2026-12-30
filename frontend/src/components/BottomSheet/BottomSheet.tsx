@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button/Button";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
+import { cn } from "@/lib/cn";
 import { TAP_SLOP_PX } from "@/lib/tapSlop";
 
 /** 板の止まる段。閉じるは見出しの行と主役の1行、開くはその続きまでを見せる。段ごとに何を出すかは中身が決め、
@@ -20,8 +21,14 @@ interface BottomSheetProps {
   title: string;
   level: SheetLevel;
   onLevelChange: (level: SheetLevel) => void;
+  /** つまみの行の左の端に重ねる操作（閉じた段でも押せる）。見出しの行を持たない顔が、高さを増やさずに出口を置く。 */
+  gripStart?: React.ReactNode;
+  /** つまみの行の右の端に重ねる操作（中身の切り替え）。 */
+  gripEnd?: React.ReactNode;
   /** つまみの下の見出しの行に置くもの（無ければ見出しの行を出さない）。 */
   header: React.ReactNode | null;
+  /** 板の上の縁に、続いている処理があることを示す流れる線を出すか。 */
+  busy?: boolean;
   children: React.ReactNode;
 }
 
@@ -31,11 +38,16 @@ function draggedHeightPx(level: SheetLevel, startHeightPx: number, startClientY:
   return level === "closed" ? Math.max(startHeightPx, px) : Math.min(startHeightPx, px);
 }
 
-const SheetLevelContext = createContext<SheetLevel | null>(null);
+const SheetContext = createContext<Pick<BottomSheetProps, "level" | "onLevelChange"> | null>(null);
+
+/** 中身が置かれた板の今の段と、段を変える口（板の外［PC］では null）。中身の開け閉めを板の段と1つにするときに使う。 */
+export function useSheet() {
+  return useContext(SheetContext);
+}
 
 /** 中身が置かれた板の今の段（板の外［PC］では null）。段ごとに何を出し、何を隠すかは中身がこれを読んで決める。 */
 export function useSheetLevel(): SheetLevel | null {
-  return useContext(SheetLevelContext);
+  return useSheet()?.level ?? null;
 }
 
 /** 板を閉じた段では隠す中身。隠すだけで残し、開き直したときに中の状態を失わない。 */
@@ -51,14 +63,25 @@ export function SheetOpenContent({ children }: { children: React.ReactNode }) {
 const COVERED_HEIGHT_PROPERTY = "--mobile-sheet-height";
 
 /**
- * モバイルの地図の下に置く板。閉じる・開くの2段で止まり、閉じても見出しの行と主役の1行は残す（地図だけにしても、開き直す口と
- * 主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
+ * モバイルの地図の下に置く板。閉じる・開くの2段で止まり、閉じてもつまみと見出しの行と主役の1行は残す（地図だけにしても、
+ * 開き直す口と主役の操作を失わない）。暗幕を敷かず、板の外を押しても何も変えない（出したまま地図を動かせる）。つまみと見出しの行は、引くか払うと
  * その向きの段へ動き、つまみを押すと閉じると開くを切り替える。
  */
-export default function BottomSheet({ title, level, onLevelChange, header, children }: BottomSheetProps) {
+export default function BottomSheet({
+  title,
+  level,
+  onLevelChange,
+  gripStart,
+  gripEnd,
+  header,
+  busy = false,
+  children,
+}: BottomSheetProps) {
   const t = useTranslations("common");
   const mapOverlayEdge = useMapOverlayEdge();
   const titleId = useId();
+  // つまみを引く間は板が動くたびに描き直すので、段が同じ間は同じ値を配り、中身を描き直さない。
+  const sheet = useMemo(() => ({ level, onLevelChange }), [level, onLevelChange]);
   const sectionRef = useRef<HTMLElement>(null);
   // つまんで引いている間の高さ。持ち主へ上げないので、動かす間に持ち主は描き直されない。
   const [draggingPx, setDraggingPx] = useState<number | null>(null);
@@ -144,47 +167,80 @@ export default function BottomSheet({ title, level, onLevelChange, header, child
   }
 
   return (
-    <section
-      ref={sectionRef}
-      className="fixed right-0 bottom-0 left-0 z-(--z-bottom-sheet) flex flex-col rounded-t-lg bg-background shadow-sheet"
-      aria-labelledby={titleId}
-      data-level={level}
-      {...mapOverlayEdge("bottom")}
-      style={{
-        maxHeight: `${MAX_HEIGHT_RATIO * 100}vh`,
-        height: draggingPx === null ? undefined : `${draggingPx}px`,
-      }}
-    >
-      <h2 id={titleId} className="sr-only">
-        {title}
-      </h2>
-      {/* つまみの帯は見た目を細く（24px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
+    <SheetContext value={sheet}>
+      <section
+        ref={sectionRef}
+        className="fixed right-0 bottom-0 left-0 z-(--z-bottom-sheet) flex flex-col rounded-t-lg bg-background shadow-sheet"
+        aria-labelledby={titleId}
+        data-level={level}
+        {...mapOverlayEdge("bottom")}
+        style={{
+          maxHeight: `${MAX_HEIGHT_RATIO * 100}vh`,
+          height: draggingPx === null ? undefined : `${draggingPx}px`,
+        }}
+      >
+        <h2 id={titleId} className="sr-only">
+          {title}
+        </h2>
+        {busy && (
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 overflow-hidden rounded-t-lg bg-accent/25 motion-reduce:hidden"
+          >
+            <div className="h-full w-2/5 animate-sweep rounded-full bg-accent-text" />
+          </div>
+        )}
+        {/* つまみの帯は見た目を細く（28px）し、押せる所は板の上の縁から地図の側へ見えない縁で広げて44pxを保つ（下へ広げると中身の頭の
           押す所に重なる）。 */}
-      <Button
-        usage={t("bottomSheet.handleUsage")}
-        variant="ghost"
-        size="bare"
-        className="relative h-6 min-h-6 w-full flex-shrink-0 cursor-ns-resize touch-none rounded-none border-0 before:h-1 before:w-9 before:rounded-sm before:bg-border-strong before:content-[''] after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']"
-        aria-label={t("bottomSheet.handle")}
-        aria-expanded={level === "open"}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onClick={handleClick}
-      />
-      {header !== null && (
-        <div
-          className="flex flex-shrink-0 flex-col gap-1 border-b border-border px-4 pb-1"
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
-          {header}
+        <div className="relative flex-shrink-0">
+          <Button
+            usage={t("bottomSheet.handleUsage")}
+            variant="ghost"
+            size="bare"
+            className={cn(
+              "relative w-full cursor-ns-resize touch-none rounded-none border-0 [&_svg]:h-2.5 [&_svg]:w-9 after:absolute after:inset-x-0 after:-top-5 after:bottom-0 after:content-['']",
+              // 操作を載せる行は、指で押せる高さにする。
+              gripStart || gripEnd ? "h-11" : "h-7",
+            )}
+            aria-label={t("bottomSheet.handle")}
+            aria-expanded={level === "open"}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onClick={handleClick}
+          >
+            {/* 押すとどちらへ動くかを、向きで見せる。 */}
+            <svg viewBox="0 0 36 10" aria-hidden="true" className="fill-none stroke-muted stroke-3">
+              <path
+                d={level === "open" ? "M4 2 18 8 32 2" : "M4 8 18 2 32 8"}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Button>
+          {gripStart && <div className="absolute inset-y-0 left-4 flex items-center">{gripStart}</div>}
+          {gripEnd && <div className="absolute inset-y-0 right-4 flex items-center">{gripEnd}</div>}
         </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-3">
-        <SheetLevelContext value={level}>{children}</SheetLevelContext>
-      </div>
-    </section>
+        {header !== null && (
+          <div
+            className="flex flex-shrink-0 touch-pan-x flex-col gap-1 border-b border-border px-4 pb-1"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
+            {header}
+          </div>
+        )}
+        {/* 閉じた段で中身を全部隠す顔では、見出しの行の下に余白だけを残さない。 */}
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain px-4 pb-3 not-has-[>:not([hidden])]:hidden",
+            header !== null && "pt-2",
+          )}
+        >
+          {children}
+        </div>
+      </section>
+    </SheetContext>
   );
 }

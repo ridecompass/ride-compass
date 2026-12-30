@@ -18,8 +18,11 @@ export function useRideGuidance({
   riding,
   results,
   appliedConditions,
+  voiceOn,
 }: {
   riding: ReturnType<typeof useRideMode>;
+  /** 音声案内を入れているか（走行中の画面が持ち、走り出すたびに切から）と、それを変える手続き。 */
+  voiceOn: { on: boolean; onChange: (on: boolean) => void };
   results: RouteResults;
   /** 表示中の候補を作った生成で backend が実際に使った条件（読み込み直して戻した候補には無く、null）。 */
   appliedConditions: GenerationConditions | null;
@@ -32,6 +35,7 @@ export function useRideGuidance({
     resting: riding.status === "resting",
     position: riding.map?.position ?? null,
     accuracyM: riding.accuracyM,
+    headingDeg: riding.headingDeg,
     onRestore: (session) => {
       results.replaceWithGenerated([session.route]);
       // 走りの記録も、読み込み直す前の走りを続ける（休んだまま戻すときも）。
@@ -51,7 +55,7 @@ export function useRideGuidance({
     if (ridingRoute !== null)
       recordRideTrackRoute(
         ridingRoute,
-        // 条件を残すのは生成した候補だけ（乗り換えで作った候補は、その条件から生まれていない）。
+        // 条件を残すのは生成した候補だけ（編集で作った候補は、その条件から生まれていない）。
         results.generated.includes(ridingRoute) ? appliedConditions : null,
         Date.now(),
       );
@@ -63,7 +67,7 @@ export function useRideGuidance({
     turn === null || track === null
       ? null
       : { ...turn, shape: turnShape(track, turn.alongKm, turn.otherRoadBearingsDeg) };
-  const voice = useTurnVoice(navigating, upcomingTurn, progress.offRoute);
+  const voice = useTurnVoice(navigating, upcomingTurn, progress.offRoute, voiceOn);
   return {
     progress,
     upcomingTurn,

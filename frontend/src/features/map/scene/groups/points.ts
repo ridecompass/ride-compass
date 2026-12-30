@@ -7,8 +7,7 @@
  * 点のソースは、配信される点のタイルの一覧（生成物`region-tile-config.json`の`point_layers`）から1つずつ作り、
  * レイヤーは自分の`tile_kind`のソースを読む。**同じタイルを2つ以上のレイヤーが分け合うときは、種別の集合で分ける**
  * ——分ける条件を持たないと互いの点が混ざる。その集合は源泉の表示の行（`display_axes`の値）から
- * 取る。行が種別を取りこぼすと、その種別の点は地図から消える——行と種別の一覧が一致することは
- * backendのテスト（`test_primary_attributes.py`）が全種別で確かめる。
+ * 取る。行が種別を取りこぼすと、その種別の点は地図から消える。
  *
  * 点の形も源泉が決める。点は先頭の軸の行が持つ絵記号（`glyph`。形は`components/PointIconSwatch/PointIconSwatch.tsx: POINT_GLYPHS`）
  * で描く。描き始める縮尺（`point_min_zoom`）と、重なったときどの層の印を残すか（`point_priority`）・同じ層の中でどの印を残すか
@@ -211,8 +210,6 @@ function pointImagesOf(layer: PointLayer): readonly MapSceneImage[] {
   }));
 }
 
-/** 束ねた点の数の字の大きさ（画素）。 */
-const COUNT_TEXT_SIZE_PX = 12;
 /** 数の字。基礎地図（OpenFreeMap の liberty）の字の置き場にある字体を名指す（無い字体は字が出ない）。 */
 const COUNT_TEXT_FONT = ["Noto Sans Bold"];
 
@@ -234,7 +231,7 @@ function pointLook(
       "icon-opacity": POINT.opacityByLayer[layer.attr_id] ?? 1,
       "text-color": palette.semantic.mark_glyph,
       "text-halo-color": palette.semantic.mark_halo,
-      "text-halo-width": 1.5,
+      "text-halo-width": POINT.countTextHaloWidthPx,
     },
     layout: {
       "icon-image": iconImageExpression(layer, glyphCategories(layer)),
@@ -242,9 +239,9 @@ function pointLook(
       "symbol-sort-key": sortKeyExpression(layer),
       "text-field": ["case", [">", COUNT, 1], ["to-string", COUNT], ""],
       "text-font": COUNT_TEXT_FONT,
-      "text-size": COUNT_TEXT_SIZE_PX,
+      "text-size": POINT.countTextSizePx,
       "text-anchor": "left",
-      "text-offset": ["literal", [POINT.iconSizePx / 2 / COUNT_TEXT_SIZE_PX, 0]],
+      "text-offset": ["literal", [POINT.iconSizePx / 2 / POINT.countTextSizePx, 0]],
     },
   };
 }

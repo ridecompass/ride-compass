@@ -10,15 +10,17 @@ import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { SplitRow } from "@/components/ui/SplitRow/SplitRow";
 import CreateRouteButton from "@/features/route/GenerateRouteActions/CreateRouteButton";
+import GenerationStatus, { type GenerationStatusProps } from "@/features/route/GenerateRouteActions/GenerationStatus";
 import RouteCountPicker from "@/features/route/GenerateRouteActions/RouteCountPicker";
-import { useStandardChanges, type ProfileConditions } from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import RouteProfilePicker from "@/features/route/RouteProfilePicker/RouteProfilePicker";
+import type { ProfileConditions } from "@/features/route/useProfileChoice";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import PointList from "./PointList";
 import { GoalFlagIcon, LoopRouteIcon } from "@/components/ui/icons/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
-import { ValueTile, ValueTileStrip } from "@/components/ValueChip/ValueChip";
-import { DisclosureMark, ForwardMark } from "@/components/ui/icons/marks";
+import { ValueTileStrip } from "@/components/ValueChip/ValueChip";
+import { DisclosureMark } from "@/components/ui/icons/marks";
 import type { DistanceConditions } from "./DistanceSetting";
 import { DistanceChip, ItineraryLine, type ItineraryRide } from "./Itinerary";
 
@@ -29,10 +31,10 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay">
   conditions: PointListProps["conditions"] &
     DistanceConditions &
     ProfileConditions &
-    Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput" | "bands" | "setDrawing">;
+    Pick<GenerationConditionsState, "switchShape" | "maxRoutesInput" | "setMaxRoutesInput">;
   /** 「ルート生成」が作る生成（PC は条件の下の「▼周回｜ルート生成」に渡す）。 */
-  generation: ComponentProps<typeof CreateRouteButton>["generation"];
-  /** 帯の「詳細設定」を押した。 */
+  generation: ComponentProps<typeof CreateRouteButton>["generation"] & GenerationStatusProps["generation"];
+  /** プリセットの一覧の末から、詳細設定を開く。 */
   onOpenDetails: () => void;
   /** 旅程の札が変える走行条件。 */
   ride: ItineraryRide;
@@ -40,28 +42,8 @@ interface RouteFormProps extends Omit<PointListProps, "conditions" | "underlay">
   closedItinerary: ReactNode;
 }
 
-/** 帯の終わりの「詳細設定」の区画。値は標準から変えたかを文字で出す（色の点だけで伝えない）。別の画面へ移るので先へ進む印を付ける。 */
-function DetailsTile({ conditions, onOpen }: { conditions: ProfileConditions; onOpen: () => void }) {
-  const t = useTranslations("route");
-  const value = useStandardChanges(conditions) > 0 ? t("routeForm.detailsChanged") : t("settings.standard");
-  return (
-    <ValueTile
-      caption={t("routeForm.details")}
-      value={
-        <>
-          {value}
-          <ForwardMark />
-        </>
-      }
-      aria-label={t("routeForm.detailsNamedValue", { value })}
-      usage={t("routeForm.detailsUsage")}
-      onClick={onOpen}
-    />
-  );
-}
-
 /**
- * 「ルート設定」の条件の顔: 地点の行を縦の線でつないだ旅程の下に、どう走るか（出発時刻・巡航速度・距離・候補数・詳細設定）を1本の帯に並べる。
+ * 「ルート設定」の条件の顔: 地点の行を縦の線でつないだ旅程の下に、どう走るか（出発時刻・巡航速度・距離・候補数・プリセット）を1本の帯に並べる。
  * スマホの閉じた段は横の1本の帯にする。形の切り替えと「ルート生成」（`GenerateSplitButton`）は、スマホは板の見出しが持ち、PC は条件の下に
  * 置く（条件を決めてから押す流れの順）。
  */
@@ -88,13 +70,16 @@ export default function RouteForm({
               {ride.speed}
               <DistanceChip conditions={conditions} />
               <RouteCountPicker routeCount={conditions} />
-              <DetailsTile conditions={conditions} onOpen={onOpenDetails} />
+              <RouteProfilePicker conditions={conditions} onOpenDetails={onOpenDetails} />
             </ValueTileStrip>
           </div>
         )}
       </div>
       {!isMobile && (
-        <SplitRow start={null} end={<GenerateSplitButton conditions={conditions} generation={generation} />} />
+        <SplitRow
+          start={<GenerationStatus generation={generation} />}
+          end={<GenerateSplitButton conditions={conditions} generation={generation} />}
+        />
       )}
     </>
   );

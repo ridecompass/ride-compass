@@ -16,6 +16,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | domain | `time_zone.py` | 日本標準時（`time_zone.py: JST`）の正準定義と時刻の読み方（タイムゾーンの無い時刻はJSTとして読む`time_zone.py: as_jst`、予報の系列の時刻＝タイムゾーンの無いJSTへ直す`time_zone.py: as_series_time`）と、応答へ書くタイムゾーンの無い時刻の形（`time_zone.py: jst_local_text`。画面と同じ形になることは生成物`time-expectations.json`の表を画面のテストが通して確かめる）。時刻を扱う全モジュールがここを参照する |
 | domain | `warning_levels.py` | 警戒度バッジ4段階（`warning_levels.py: WarningBadgeLevel`）の正準定義。JMA警報・WBGT・河川氾濫予報が判定根拠は別々のまま同じ語彙を返す |
 | domain | `stopwatch.py` | ログへ出す所要時間の測り方（測り始めの`stopwatch.py: start_timer`とミリ秒の整数の`stopwatch.py: elapsed_ms`）。測り始めと終わりは同じ時計で読む |
+| domain | `loaded_at_startup.py` | 起動で読み込むDBの定義（道の区分・費用の軸の定義・ひな形）をプロセス内に持つ入れ物（`loaded_at_startup.py: LoadedAtStartup`）。読み込む前に読むと止め、差し替えは全体を1回で替える |
 | domain | `strict_model.py` | 全Pydanticモデルの基底（`strict_model.py: StrictModel`）。未知のフィールドを黙って捨てず例外にする |
 | api | `admin_auth.py` | 管理API共通の認可境界 |
 | api | `failure_replies.py` | 想定した失敗（上流から取れない・DBに届かない等）を、どの口でも理由つきで返すアプリ単位の例外の扱い。ルート生成のジョブの失敗の文も同じ`api/failure_replies.py: failure_reply`で決める（下の「DB障害として扱う例外」・`fetch_upstream`の段） |
@@ -24,7 +25,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | api | `dependencies.py`（横断的な部分のみ、他は各モジュール参照） | DI工場（公開関数は注入の口だけ） |
 | api | `rate_limit.py` | per-IPレート制限（`rate_limit.py: enforce_rate_limit`集約・`rate_limit.py: client_id`） |
 | api/routers | `health.py` | `/health`・`/api/debug/stats` |
-| api/routers | `debug_admin.py` | `debug_admin.py: debug_mode`のランタイム切替・直近ログ取得 |
+| api/routers | `debug_admin.py` | `debug_admin.py: debug_mode`のランタイム切替 |
 | infrastructure | `database.py` | PostGIS接続（SQLAlchemy） |
 | infrastructure | `redis_client.py` | Redis共有クライアント |
 | infrastructure | `redis_json_cache.py` | Redisへ持つcache-asideの共通骨格（JSON・生のバイト列・Hash） |
@@ -36,7 +37,7 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | infrastructure | `media_types.py` | 自前で作って配るタイルのメディアタイプ（MVT・PNG）。作る側・配る側・gzipの対象の判定が同じ値を読む |
 | infrastructure | `data_paths.py` | backendがディスクへ置くものの根（本番ではホストのディレクトリを載せ、コンテナを入れ替えても残る）。取込が落とすファイルの置き場もここから組む |
 | infrastructure | `debug_log.py` | 外部I/O（外部API・タイル/標高キャッシュ）イベントのログと集計。集計の型（`debug_log.py: ExternalCallStats`）はプロセス内のカウンタと`/api/debug/stats`の応答が共有する（ヒット率・平均の計算元の回数・合計時間は応答に載せない） |
-| infrastructure | `debug_control.py` | `debug_control.py: debug_mode`のランタイム切替・直近ログの保持 |
+| infrastructure | `debug_control.py` | `debug_control.py: debug_mode`のランタイム切替 |
 | infrastructure | `host_markers.py` | 本番VMのホストの定期の仕組み（`ops/`）が最後に通ってからの時間（`/health`が返す）。下の「本番DBのバックアップ」「元の取り直し」 |
 | infrastructure | `job_registry.py` | 汎用の非同期ジョブレジストリ（プロセス内メモリのみ） |
 | domain | `ride_track.py` | 端末が送る走り（`POST /api/rides`の本文）の型と、自分の走りの一覧・1件の応答の型。一覧に出す要約（走った線の長さ（休んで途切れた線の間は数えない）とかかった時間を、保存する整数へ丸める） |
@@ -51,7 +52,8 @@ DB接続・Redis・HTTPクライアント・レート制限・ログ・デバッ
 | services | `ride_track_service.py` | 走り1回を書く取引。送り直し（同じ id の行がある）なら地形の標高を引かずに終え、無ければ標高を置き場の標高タイルから引いて（`infrastructure/dem_elevation.py: ground_elevations_m`。道から離れた点は値を持たない）GPX に直し、一覧に出す距離とかかった時間を1回だけ求めて書く。接続は1本を長く持つ工場のもの |
 | api | `ride_tracks.py` | 走りを受ける口`POST /api/rides`。ログインして今の版に同意した人の走りだけを受け、その人と受けたサーバーの版を添えて書く。gzip で縮めた本文は戻して読む（戻した大きさに上限） |
 | infrastructure | `tuning_overrides.py` | 較正値の値（宣言の全idの行をDBへ持つ。値の正本）の読み書き。プロセス内の値へは書かない |
-| services | `definitions_loading.py` | DBの定義（道の区分・軸定義・較正値）をプロセスへ読み込む1つの入口と、その順。起動時と、起動を通らない道具が呼ぶ |
+| infrastructure | `ground_m_srs.py` | 地面の m の投影を PostGIS の`spatial_ref_sys`の1行として置く（表を作るとき）・照らす（起動と派生の作り直しの頭）。アプリの利用者は表を読めるだけなので、今の DB へは DB の管理者が入れ、行が無い・投影が違えば打つ文を出して止める |
+| services | `definitions_loading.py` | DBの定義（道の区分・軸定義・較正値）をプロセスへ読み込む1つの入口と、その順。読んだあとに地面の m の投影の行を照らす。起動時と、起動を通らない道具が呼ぶ |
 | services | `tuning_service.py` | 較正値の書き込みの取引境界（構造仕様7）と、プロセス内の値への反映（起動時の読み込みと、書いた直後） |
 | api | `tuning_admin.py` | 較正値の一覧・更新（管理画面用、`api/admin_auth.py: require_admin_basic_auth`の内側）。並べる項目も、効き方ごとの見出しと並び順も宣言から導く。名前は`domain/tuning_labels.py: tuning_label`が付ける |
 | ops | `admin_data_backup.sh` | 本番VMのホストで、DBの全体を`pg_dump`し、Object Storageの非公開バケットの前の1個と入れ替え、置けた時刻を書く |
@@ -106,7 +108,8 @@ FastAPI(lifespan=lifespan)
         ├─ (1) services/definitions_loading.py: refresh_definitions を1回呼び、道の区分 → 費用の軸の定義
         │       （[費用・材料](evaluation-scoring.md)参照）→ 較正値（[ルーティングエンジン](routing-engine.md)参照）の
         │       順に読む。費用の軸は区分から作る材料を指せるので、区分が先。費用の軸の定義の行が無いか
-        │       通らないと、ここで捕捉されず起動自体が失敗する。較正値も、宣言にあるidの行が無ければ起動しない
+        │       通らないと、ここで捕捉されず起動自体が失敗する。較正値も、宣言にあるidの行が無ければ起動しない。
+        │       最後に地面の m の投影の行（`infrastructure/ground_m_srs.py: check_ground_m_srs`）を照らし、無い・違えば起動しない
         ├─ (1') 全体のGCを1回回してから`gc.freeze()`で、ここまでに読み込んだオブジェクト（モジュール・定義）を
         │       恒久の世代へ移す。世代2のGCは追う全オブジェクトを走査してその間イベントループを止めるので、
         │       長生きのものを外して1回を短くする。先に集めるのは、凍らせたゴミは二度と集められないため
@@ -133,8 +136,6 @@ FastAPI(lifespan=lifespan)
 ```
 
 - ログレベルは`debug_mode`の値でINFO/DEBUGを切り替える（`main.py`のlogging.basicConfig）。
-- `install_ring_buffer_handler()`（`debug_control.py`）をルートロガーへ追加し、
-  `debug_admin.py`経由でSSH無しに直近ログを取得できるようにする。
 - `httpx`ロガー自体はWARNING以上に抑制する（1リクエストごとのINFOでログが埋まるため。
   外部呼び出しの記録は`debug_log.py: log_external_call`が別途担う）。
 
@@ -208,6 +209,7 @@ DBの読み取りの失敗は、どの層でも空（空タイル・空dict・No
 `api/failure_replies.py`がアプリ単位の例外の扱いでこのタプルだけを503にする（口ごとに書くと、書き忘れた口だけが500になる。空へ
 倒すと応答は正常の形のまま「データなし」に見え、誰も気づかない）。実装の誤り（`TypeError`・`AttributeError`等）は
 捕まえず、500として表へ出す。
+利用者への文には例外の文を載せず（接続先やSQLが混じる）、原因は WARNING でサーバーのログに残す。
 
 中身はSQLAlchemy 2.1＋asyncpgで例外がどう届くかから決まっている（ソースで確認）:
 
@@ -270,19 +272,6 @@ frontend側（`src/proxy.ts`）も同じ資格情報を別のBasic認証チェ�
 
 `POST /api/admin/debug/mode`でdebug_modeをランタイム切替（`.env`は書き換えない、
 再起動不要。再起動・再デプロイのたびに環境変数の既定値へ自動的に戻る設計）。
-`GET /api/admin/debug/logs`でプロセス内メモリのリングバッファ（既定最大1000件）から
-直近ログを取得（`min_level`で「このレベル以上」に絞り込み・`contains`部分一致・`limit`
-件数、いずれも併用可でAND条件）。debug_modeがOFFの間はDEBUGレベルの行自体が記録
-されない（WARNING以上は常時記録される）。フロントの「開発者」タブ
-（`BackendLogsPanel.tsx`、[開発者ツール](../frontend/developer-tools.md)の
-管理APIの転送の口と同じBasic認証セッション再利用）がこのエンドポイントを叩く。
-
-`install_ring_buffer_handler()`（`debug_control.py`、`main.py`起動時に1回）が
-`_LogRingBufferHandler`（`deque(maxlen=1000)`）をルートロガーへ追加する。既存の
-標準出力ハンドラ（本番ではVMのjournalへ渡る。[tech-stack.md](../../architecture/tech-stack.md)「本番のログ」）はそのまま残るため、既存の
-常時ログ出力には影響しない。`_LogRingBufferHandler`は各行を`(levelno, 整形済み文字列)`
-のタプルで保持し、`min_level`フィルタは整形済み文字列を`[LEVELNAME]`のような
-部分文字列でパースせずこの数値で判定する。
 
 ## Redisのcache-aside（`redis_json_cache.py`）
 
@@ -385,10 +374,6 @@ Starlette側が付与する。
 
 ### ログ1行の書式と時刻（`LOG_FORMAT`・`JstLogFormatter`）
 
-書式はこのモジュールが1つだけ持ち、標準出力（`main.py`のルートハンドラ）と管理画面の
-リングバッファ（`debug_control.py`）の双方が同じものを使う。同じ行をそれぞれで組み立てると、
-片方だけ直したとき`docker logs`と管理画面で表記が食い違う。
-
 時刻は**JSTで、オフセット（`+0900`）を付けて**書く。コンテナはTZを設定していないため
 既定の整形はUTCの壁時計をオフセット無しで書き、ブラウザ側のデバッグログ（利用者の
 ローカル時刻）と9時間ずれる——**ずれていること自体より、行が自分の時間帯を名乗らないため
@@ -444,7 +429,7 @@ systemdのtimerが毎日、DBの全体を`pg_dump`（custom形式・圧縮あり
 上流と手元を比べて飛ばすことはしない。本番VMのsystemdのtimerが週1回打ち、急ぎのときは同じserviceを手で起こす。
 
 - **段は1つの別のコンテナの中で順に打つ**: 取得（`batch/fetch_cli.py`）→ 取込（`batch/ingest_cli.py`）→ 取込が入れた行を読む
-  取得（`fetch_cli.py --after-ingest`。標高タイルは取り込んだ道が通るものだけを取る）→ 作り直し（`batch/derive_cli.py`、全段）。
+  取得（`fetch_cli.py --after-ingest`。標高タイルは取り込んだ道が通るもの、国土地理院の道路中心線は橋・トンネルの近くのものだけを取る）→ 作り直し（`batch/derive_cli.py`、全段）。
   後ろの段は前の段の結果を読むので、どれかが落ちたらそこで止める。コンテナは稼働中のbackendとは
   別にメモリの上限を付けて立て（使い切っても止まるのはこのコンテナだけ）、名前を決めて付ける——前の回のコンテナが残っていれば
   起動が断られ、2回が重ならない。ログはVMのjournalへ送る（新しいログの置き場は作らない）。
@@ -468,22 +453,14 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
 完了（`JobDone`。結果）・失敗（`JobFailed`。理由）のうち終わった2つだけが終わった時刻を持つ。完了
 （done/failed）から`JOB_TTL_SECONDS`秒経過したジョブは、次の`create_job()`
 呼び出し時に掃除する（専用の定期タスクは新設せず、`rate_limiter.py`と同じ「呼ばれた
-ついでに掃除」方式）。ルート生成のジョブも同じ時間で打ち切る（`services/route_generation_job.py: run_route_generation_job`）。ジョブの失敗の文は、口と同じ`api/failure_replies.py: failure_reply`で決める（決め方に無い例外だけは、文に接続先やSQLが混じりうるので決まった文）。ルート生成に特化させず`result: Any`型で汎用化してあるため、
+ついでに掃除」方式）。ルート生成のジョブも同じ時間で打ち切る（`services/route_generation_job.py: run_route_generation_job`）。ジョブの失敗の文は、口と同じ`api/failure_replies.py: failure_reply`で決める（決め方に無い例外だけは、文に接続先やSQLが混じりうるので決まった文にし、原因はスタックトレースつきの ERROR でログに残す）。ルート生成に特化させず`result: Any`型で汎用化してあるため、
 本モジュール自体はルート生成の型を知らない（`routes.py`との循環import回避）。
 
-ジョブを打ち切る時間は、生成の最悪の所要を安全マージン込みで上回る値にする。根拠にする最悪ケースは本番の実測
-（2026-09、本番と同じイメージ・メモリ上限の使い捨てコンテナ、JITのコンパイル結果をイメージへ焼く前）:
+ジョブを打ち切る時間は、順番を待てる時間と1件の検索の上限の和に、検索の前後の段（道路網の切り出し・評価）の分を足しても収まる値にする
+（[routing-engine.md](routing-engine.md)「同時実行の枠と待ち行列」）。どちらかを延ばす時は、ここも見直す。
 
-| 場面 | 所要 |
-|---|---|
-| 同時に動く上限（2件）まで重ねる | 都心60km×2で29秒・都心80km×2で35秒 |
-| デプロイ直後の最初の生成（JITのコンパイル込み） | 都心60kmで21秒・都心80kmで24秒 |
-
-生成は探索範囲の区間数に比例して長くなり、区間数は読み込む量の上限（[道路網の配列と切り出し](road-network.md)
-「取得の入口」）で抑えられている。開発機の所要は根拠にしない（取込範囲が本番と違い、並行する処理で振れる）。
-
-終わるまで待つ問い合わせ（`wait_until_finished`）は、まだ終わっていないジョブごとの`asyncio.Event`を待ち、
-`set_done`・`set_failed`がそれを鳴らす。合図も台帳と同じプロセスの中にあるので、複数ワーカーにするときは
+待つ問い合わせ（`wait_until_changed`）は、まだ終わっていないジョブごとの`asyncio.Event`を待ち、
+`set_showable`・`set_done`・`set_failed`がそれを鳴らす（`asyncio.Event`はスレッドをまたいで鳴らせないので、スレッドで走る探索からはイベントループへ戻して呼ぶ）。合図も台帳と同じプロセスの中にあるので、複数ワーカーにするときは
 台帳と一緒に移す対象になる。
 
 **ジョブキュー（arq等）は使わない。** arqはジョブの列と結果をRedisに置き、ジョブは`arq`コマンドで起動する
@@ -501,10 +478,10 @@ push型更新と同じ前提）。`JobRecord`は状態ごとの型の共用体�
 ## ログ集計の詳細（`debug_log.py: log_external_call`）
 
 `log_external_call(category, **fields)`はコンテキストマネージャで、`yield`されたdictへ
-呼び出し元が`cache="hit"/"miss"`・`result="ok"/"error"`等を追記してから抜けると、
+呼び出し元が`cache="hit"/"miss"`等を追記してから抜けると、
 完了ログと`/api/debug/stats`の集計へ反映される。
 
-- 例外発生、または`fields["result"]=="error"`はWARNINGで**常時**出力する。
+- 例外発生、または`mark_failed`で記した失敗はWARNINGで**常時**出力する。
   例外を捕まえて既定値へ倒す呼び出し元は`mark_failed(fields, exc)`で失敗を記録する
   （結果・例外の詳細・種別のラベルをまとめて書く。警告は抜けるときにここが出す）。
 - 成功はDEBUG（`debug_mode`時のみ実質出力）。

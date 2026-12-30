@@ -56,7 +56,7 @@ export function Popover({
 }
 
 /** 押すと開くボタン。印（`data-usage-opens`）を持ち、説明を見る状態（`components/UsageGuide/UsageGuide.tsx`）は
- * この部品の説明に「中を見る」を出す。 */
+ * この部品の説明に「中を表示」を出す。 */
 export const PopoverTrigger = forwardRef<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof RadixPopover.Trigger>
@@ -84,12 +84,10 @@ const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3
       /** 使い方の説明。開いているほかの浮きパネルの上に出す。 */
       guide: "z-(--z-usage-guide)",
     },
-    /** `note`は(i)から開く短い説明。幅を絞り、文字を控えめな色にする。 */
     tone: {
       panel: "",
-      note: "max-w-64 text-muted",
-      /** 中身が自分で面を持つとき。面を二重にしない。 */
-      bare: "border-0 bg-transparent p-0 shadow-none",
+      /** 読むための文（(i)の説明・使い方の説明・ツールチップ・警報の内訳等）。部品の浮きパネルと見分ける知らせの面にする。 */
+      notice: cardVariants({ variant: "notice" }),
     },
     /** 中身が長くなりうる小窓。開いた向きに空いている高さ（Radix が測る変数）で止め、中を縦へ送る。 */
     scroll: {
@@ -101,10 +99,12 @@ const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3
 });
 
 interface PopoverContentProps
-  extends React.ComponentPropsWithoutRef<typeof RadixPopover.Content>, VariantProps<typeof contentVariants> {}
+  extends
+    Omit<React.ComponentPropsWithoutRef<typeof RadixPopover.Content>, "onInteractOutside">,
+    VariantProps<typeof contentVariants> {}
 
 export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
-  { className, layer, tone, scroll, sideOffset = 6, onInteractOutside, children, ...props },
+  { className, layer, tone, scroll, sideOffset = 6, children, ...props },
   ref,
 ) {
   const { open, close } = useContext(PopoverStateContext);
@@ -119,13 +119,8 @@ export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(fu
         collisionPadding={POPOVER_COLLISION_PADDING_PX}
         className={cn(contentVariants({ layer, tone, scroll }), className)}
         onInteractOutside={(event) => {
-          // 説明を見る状態の案内・説明の面へフォーカスが移っても閉じない（開いたまま、中の部品の説明を見られる）。呼ぶ側の受け口へも、
-          // 外の操作として渡さない。
-          if (isInUsageGuide(event.target)) {
-            event.preventDefault();
-            return;
-          }
-          onInteractOutside?.(event);
+          // 説明を見る状態の案内・説明の面へフォーカスが移っても閉じない（開いたまま、中の部品の説明を見られる）。
+          if (isInUsageGuide(event.target)) event.preventDefault();
         }}
         {...props}
       >

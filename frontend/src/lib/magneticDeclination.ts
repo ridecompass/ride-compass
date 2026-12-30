@@ -6,7 +6,7 @@ import type { Coordinates } from "@/types/route";
  * （https://vldb.gsi.go.jp/sokuchi/geomag/menu_04/index.html の「近似式から求める」。係数は分の単位、Δφ・Δλは北緯37度・
  * 東経138度からの差の度）。日本の磁場を大局で表した式で、地域の磁気異常は入らず、離島では精度が落ちる。
  */
-export function magneticDeclinationDeg({ latitude, longitude }: Coordinates): number {
+function magneticDeclinationDeg({ latitude, longitude }: Coordinates): number {
   const dPhi = latitude - 37;
   const dLambda = longitude - 138;
   const minutes =

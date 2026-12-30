@@ -5,26 +5,22 @@ import type { MapLens } from "@/lib/mapDisplay/mapLens";
 import {
   buildRangeSteppedMode,
   UNSELECTED_LENS_ID,
-  LENS_NEUTRAL_COLOR,
   ROUTE_LENS_SECONDS_PROPERTY,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
 import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
 import type { LensOption } from "@/features/map/LensControl/LensRow";
-import { formulaConditions } from "@/features/map/scene/wayValueFormula";
 
 type LensPresentation = CostLensCatalog["totalLens"];
 
 function mapLens(presentation: LensPresentation, ground: MapTheme): MapLens {
-  const conditions = presentation.mapLens.material_conditions;
   return {
     lensId: presentation.axisId,
     label: presentation.label,
     description: presentation.description,
     iconId: presentation.iconId,
-    conditions: [...new Set([...conditions, ...formulaConditions(presentation.mapLens.formula)])],
-    materialConditions: conditions,
+    materialConditions: presentation.mapLens.material_conditions,
     display: costLensPaint(presentation, ground),
     formula: presentation.mapLens.formula,
   };
@@ -61,7 +57,6 @@ export function costLensOptions(lenses: readonly MapLens[]): LensOption[] {
   return lenses.map((lens) => ({
     id: lens.lensId,
     label: lens.label,
-    color: LENS_NEUTRAL_COLOR,
     description: lens.description,
     iconId: lens.iconId,
   }));

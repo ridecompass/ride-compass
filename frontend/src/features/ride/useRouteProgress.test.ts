@@ -35,7 +35,8 @@ type Props = {
 
 function renderProgress(initialProps: Props) {
   return renderHook(
-    ({ route, position, accuracyM, startKm = null }: Props) => useRouteProgress(route, position, accuracyM, startKm),
+    ({ route, position, accuracyM, startKm = null }: Props) =>
+      useRouteProgress(route, position, accuracyM, null, startKm),
     { initialProps },
   );
 }
@@ -67,7 +68,6 @@ describe("useRouteProgress", () => {
   // 帰り道の3.5km（行きの0.5kmと同じ地点）で読み込み直した。
   it.each([
     { case: "現在地から続く側を選ぶ", position: QUARTER, expected: { km: expect.closeTo(3.5), offRoute: false } },
-    { case: "現在地がまだ無ければ、その距離を出す", position: null, expected: { km: 3.4, offRoute: false } },
   ])(
     "このルートで当てた位置がまだ無ければ、渡された距離（読み込み直す前に当てた位置）を前の位置にする: $case",
     ({ position, expected }) => {

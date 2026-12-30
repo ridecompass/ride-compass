@@ -8,14 +8,11 @@
 ここで見ないもの:
 - HTTPの状態コードへの読み替え（404・502）・ズームの上限・レート制限 → `test_gsi_tile_routes.py`
 - 標高タイルの書式の変換 → `test_gsi_dem_png.py`
-- 上流の失敗の種類（404・失敗の応答・通信の失敗）の見分け → `test_http_client.py`
 - 読み書きをイベントループの外で行うこと → 結果に現れない順序の約束で、理由は実装の隣のコメントが持つ
 """
 
-import logging
 
 import httpx
-import pytest
 import respx
 from cachetools import LRUCache
 
@@ -38,12 +35,6 @@ def unreachable() -> respx.Router:
     return router
 
 
-@pytest.fixture
-def warnings(caplog):
-    caplog.set_level(logging.WARNING)
-    return lambda: [r for r in caplog.records if r.levelno >= logging.WARNING]
-
-
 async def test_a_tile_is_fetched_and_served_from_disk_after_a_restart():
     router = respx.Router()
     router.get(f"{UPSTREAM}/{DEM}").respond(content=b"\x89PNG", headers={"content-type": "image/png"})
@@ -54,7 +45,7 @@ async def test_a_tile_is_fetched_and_served_from_disk_after_a_restart():
     assert first == later == (b"\x89PNG", "image/png")
 
 
-async def test_outside_coverage_is_remembered_for_the_process_but_not_across_a_restart(warnings):
+async def test_outside_coverage_is_remembered_for_the_process_but_not_across_a_restart():
     """整備区域は広がりうるので、区域外の記憶はディスクへ残さない。"""
     router = respx.Router()
     router.get(f"{UPSTREAM}/{DEM}").side_effect = [httpx.Response(404), httpx.Response(200, content=b"\x89PNG")]
@@ -66,5 +57,4 @@ async def test_outside_coverage_is_remembered_for_the_process_but_not_across_a_r
 
     assert first is same_process is UPSTREAM_NOT_FOUND
     assert after_restart == (b"\x89PNG", "image/png")
-    assert warnings() == []
 

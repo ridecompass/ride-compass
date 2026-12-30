@@ -17,8 +17,8 @@ import {
 } from "@/features/admin/adminApi";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
-import { cn } from "@/lib/cn";
 import { getQueryClient } from "@/lib/queryClient";
+import { PanelErrorCallout } from "./PanelErrorCallout";
 
 const ROUTE_PROFILES_QUERY_KEY = ["route-profiles"];
 
@@ -42,7 +42,6 @@ interface RouteProfilesPanelProps {
  * 全体はbackendが断り、その文をここに出す。 */
 export default function RouteProfilesPanel({ standard, renderSettingsEditor }: RouteProfilesPanelProps) {
   const t = useTranslations("admin");
-  const tRouteForm = useTranslations("route.routeForm");
   const client = getQueryClient();
   const query = useQuery({ queryKey: ROUTE_PROFILES_QUERY_KEY, queryFn: getRouteProfiles }, client);
   const saved = query.data ?? null;
@@ -73,7 +72,10 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
     setOpened(null);
   };
   const add = () => {
-    setDraft([...profiles, { name: newName(profiles), description: "", published: false, ...standard }]);
+    setDraft([
+      ...profiles,
+      { name: newName(profiles), short_label: null, description: "", published: false, ...standard },
+    ]);
     setOpened(profiles.length);
   };
 
@@ -83,7 +85,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         <span className="flex items-center gap-1">
           <h2 className={textVariants({ variant: "heading" })}>{t("tabs.routeProfiles")}</h2>
           <InfoPopover triggerAriaLabel={t("infoLabel", { name: t("tabs.routeProfiles") })}>
-            <p>{t("routeProfiles.info", { details: tRouteForm("details") })}</p>
+            <p>{t("routeProfiles.info")}</p>
           </InfoPopover>
         </span>
         {saved && (
@@ -105,16 +107,7 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
         {query.isFetching && <span className={textVariants({ variant: "note" })}>{t("loading")}</span>}
       </div>
 
-      {error && (
-        <p className={cn(textVariants({ variant: "error" }), "flex flex-wrap items-center gap-2")}>
-          {error}
-          {saved === null && (
-            <Button usage={null} className="flex-none" onClick={() => void query.refetch()}>
-              {t("reload")}
-            </Button>
-          )}
-        </p>
-      )}
+      <PanelErrorCallout error={error} onReload={saved === null ? () => void query.refetch() : null} />
 
       {saved && profiles.length === 0 && (
         <p className={textVariants({ variant: "hint" })}>{t("routeProfiles.empty")}</p>
@@ -133,6 +126,14 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
                 aria-label={t("routeProfiles.name")}
                 value={profile.name}
                 onChange={(event) => update(index, { name: event.target.value })}
+              />
+              {/* スマホの条件の帯に、点を添えても切れずに収まる字数。 */}
+              <Input
+                className="w-48 flex-none"
+                aria-label={t("routeProfiles.shortLabel")}
+                placeholder={t("routeProfiles.shortLabelPlaceholder")}
+                value={profile.short_label ?? ""}
+                onChange={(event) => update(index, { short_label: event.target.value || null })}
               />
               <label className="text-body flex items-center gap-1">
                 <Checkbox

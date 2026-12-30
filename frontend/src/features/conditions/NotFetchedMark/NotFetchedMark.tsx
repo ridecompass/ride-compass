@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 /** 上の帯の印から開く、詳しく見る小窓の形（警報の内訳・取得できない理由）。 */
 export const HEADER_DETAIL_PROPS = {
   layer: "header",
+  tone: "notice",
   scroll: true,
   className: "max-w-[min(90vw,20rem)]",
   side: "bottom",

@@ -27,6 +27,8 @@ export type Facility = {
   readonly lngLat: readonly [number, number];
   /** この行がまとめた点の数（1つの点なら1）。 */
   readonly count: number;
+  /** 束ねた点のうち、名前を並べなかった残りをまとめた行か。 */
+  readonly rest: boolean;
   /** ルートの上の位置（候補の始点からの道のりkm。画面には走行中の現在地から見た前後で出す）と、道からの距離（m）。
    * ルートを選んでいる間だけ持つ。 */
   readonly km: number | null;
@@ -45,19 +47,28 @@ export function facilityOf(
   member: PointMember,
   along: { km: number; offsetM: number } | null = null,
 ): Facility {
-  const { name, at: lngLat, count, sourceKey } = member;
+  const { name, at: lngLat, count, sourceKey, rest } = member;
   const first = pointCategoryOf(layer.display_axes[0], properties);
   const kindLabel = layer.display_axes
     .map((axis) => pointCategoryOf(axis, properties)?.label ?? translate("common.unknown"))
     .join(translate("common.listSeparator"));
   return {
-    key: [layer.attr_id, kindLabel, name ?? "", String(count), lngLat[0].toFixed(6), lngLat[1].toFixed(6)].join("|"),
+    key: [
+      layer.attr_id,
+      kindLabel,
+      name ?? "",
+      String(count),
+      String(rest),
+      lngLat[0].toFixed(6),
+      lngLat[1].toFixed(6),
+    ].join("|"),
     color: first !== undefined && "color" in first ? first.color : palette.semantic.no_data,
     glyph: first !== undefined && "glyph" in first ? first.glyph : "question",
     kindLabel,
     name,
     lngLat,
     count,
+    rest,
     km: along?.km ?? null,
     offsetM: along?.offsetM ?? null,
     informative: layer.point_name_property !== null,

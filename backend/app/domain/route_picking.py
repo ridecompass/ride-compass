@@ -1,0 +1,130 @@
+"""見つけたルートから、出すルートを選んで並べる。
+
+見つけたルートの値は、遠回りを見る所を減らした見積もりで、全部の継ぎ目で量った値と同じか軽い。値は量ると悪くなる一方なので、良い順に取り出し、
+先頭だけを量り直して、量った後も先頭ならそれに決める。
+"""
+
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from itertools import islice
+
+import numpy as np
+
+from app.domain.route_dots import beside_share, cells_around, share_at_most
+from app.domain.route_measure import MeasuredRoute
+from app.domain.route_rules import SAME_ROUTE_SHARE, RouteRules
+
+
+@dataclass(frozen=True)
+class PickedRoute:
+    route: MeasuredRoute
+    #: 付く印（`domain/route.py: RouteCandidate`の`is_…`の欄の名前）。
+    marks: frozenset[str]
+    #: 候補数のうちの1本か。違えば、印のために加わったもの。
+    counted: bool
+
+
+class Picking:
+    """1回の選び。"""
+
+    def __init__(self, rules: RouteRules, count: int, *, target_m: float | None,
+                 measure: Callable[[Sequence[MeasuredRoute]], Iterable[MeasuredRoute | None]], at_once: int):
+        """`measure`は見積もったルートを全部の継ぎ目で量る（`at_once`本ずつ渡す）。"""
+        self._rules, self._count, self._target_m = rules, count, target_m
+        self._measure, self._at_once = measure, at_once
+        #: この割合以上が同じ道なら、同じルートとみなす。距離の指定が無ければ、作るルートが少なく、軽い道は重なるので、全部が同じ道（逆向きを含む）の時だけ。
+        self._same_share = 1.0 if target_m is None else SAME_ROUTE_SHARE
+        self._exact: dict[tuple[int, ...], MeasuredRoute | None] = {}
+        #: 比べ終えた2本が、同じルートか。
+        self._same: dict[tuple[tuple[int, ...], tuple[int, ...]], bool] = {}
+        #: 比べたルートの、`route_dots.py: cells_around`の値。
+        self._cells: dict[tuple[int, ...], tuple[np.ndarray, np.ndarray, int, int, np.ndarray]] = {}
+
+    def pick(self, found: Sequence[MeasuredRoute]) -> list[PickedRoute]:
+        """`found`は、長さと通る所の条件を満たすルート。"""
+        return self._pick(found, back_and_forth=self.lightest(found)[1] is None)
+
+    def lightest(self, found: Sequence[MeasuredRoute]) -> tuple[MeasuredRoute | None, MeasuredRoute | None]:
+        """`found`のうち、量った値の一番軽いルートと、往復でない一番軽いルート（重さの条件に合わなければNone）。往復のルートは、後のものが無い時だけ出す。"""
+        lightest = self._best(found, lambda route: -route.unit, lambda route: np.isfinite(route.unit))
+        self._base = np.inf if lightest is None else lightest.unit
+        return lightest, self._best(found, lambda route: -route.unit, lambda route: self._light(route) and not self.goes_back(route))
+
+    def exact(self, routes: Sequence[MeasuredRoute]) -> list[MeasuredRoute]:
+        """`routes`を量った値。"""
+        return [route for at in range(len(routes)) if (route := self._measured(routes[at:])) is not None]
+
+    def apart(self, routes: Iterable[MeasuredRoute]) -> list[MeasuredRoute]:
+        """良い順の`routes`を、同じルートどうしで束ねた、それぞれの一番良いもの。"""
+        kept: list[MeasuredRoute] = []
+        for route in routes:
+            if not any(self._same_route(route, other) for other in kept):
+                kept.append(route)
+        return kept
+
+    def _same_route(self, one: MeasuredRoute, other: MeasuredRoute) -> bool:
+        """どちらに走るかは見ない。"""
+        pair = (one.path, other.path) if one.path < other.path else (other.path, one.path)
+        if pair not in self._same:
+            width = self._rules.same_place_m
+            for route in (one, other):
+                if route.path not in self._cells:
+                    self._cells[route.path] = cells_around(route.x, route.y, width)
+            # 升で先に見れば、離れた2本を細かく比べずに済む。
+            self._same[pair] = any(share_at_most(self._cells[a.path], self._cells[b.path]) >= self._same_share
+                                   and beside_share(a.x, a.y, b.x, b.y, width) >= self._same_share for a, b in ((one, other), (other, one)))
+        return self._same[pair]
+
+    def _light(self, route: MeasuredRoute) -> bool:
+        return route.unit <= self._base * (1 + self._rules.margin)
+
+    def _pick(self, found: Sequence[MeasuredRoute], *, back_and_forth: bool) -> list[PickedRoute]:
+        def usable(route: MeasuredRoute) -> bool:
+            return back_and_forth or not self.goes_back(route)
+
+        def light(route: MeasuredRoute) -> bool:
+            return self._light(route) and usable(route)
+
+        pool = [route for route in found if light(route)]
+        chosen, left = dict[tuple[int, ...], MeasuredRoute](), pool
+        while len(chosen) < self._count and (best := self._best(left, lambda route: -route.unit, light)) is not None:
+            chosen[best.path] = best
+            left = [route for route in left if not self._same_route(route, best)]
+        counted = set(chosen)
+        purposes: dict[str, Callable[[MeasuredRoute], float]] = {
+            "is_lightest": lambda route: -route.unit, "is_fastest": lambda route: -route.seconds, "is_least_burden": lambda route: -route.burden}
+        if self._target_m is None:
+            purposes["is_shortest"] = lambda route: -route.length_m
+            # 距離の指定が無ければ、一番速い道や短い道を必ず見つけられるので、選んだどれとも同じルートでなければ足す。
+            for value in purposes.values():
+                best = self._best(found, value, usable)
+                if best is not None and not any(self._same_route(best, route) for route in chosen.values()):
+                    chosen[best.path] = best
+        else:
+            target_m = self._target_m
+            purposes["is_closest"] = lambda route: -abs(route.length_m - target_m)
+        # 印は、出すルートの中で一番のものに付ける。
+        marks = {name: max(chosen.values(), key=value).path for name, value in purposes.items() if chosen}
+        return [PickedRoute(route, frozenset(name for name, path in marks.items() if path == route.path), route.path in counted)
+                for route in sorted(chosen.values(), key=lambda route: route.unit)]
+
+    def _best(self, among: Sequence[MeasuredRoute], value: Callable[[MeasuredRoute], float], fits: Callable[[MeasuredRoute], bool]) -> MeasuredRoute | None:
+        """`fits`に合うもののうち、`value`が一番大きいルートを量った値。"""
+        waiting = {route.path: self._exact.get(route.path, route) for route in among}
+        while left := [route for route in waiting.values() if route is not None and fits(route)]:
+            left.sort(key=lambda route: (-value(route), route.unit))
+            if left[0].path in self._exact:
+                return left[0]
+            self._measured(left)
+            waiting |= {route.path: self._exact.get(route.path, route) for route in left}
+        return None
+
+    def _measured(self, routes: Sequence[MeasuredRoute]) -> MeasuredRoute | None:
+        """先頭のルートを量った値。まだなら、続くルートのうちまだのものと一緒に量る。"""
+        if routes[0].path not in self._exact:
+            some = list(islice((route for route in routes if route.path not in self._exact), self._at_once))
+            self._exact |= zip((route.path for route in some), self._measure(some), strict=True)
+        return self._exact[routes[0].path]
+
+    def goes_back(self, route: MeasuredRoute) -> bool:
+        return self._target_m is not None and route.goes_back_and_forth(self._rules.margin)

@@ -34,7 +34,8 @@ from app.domain.tuning import (
 from app.infrastructure import dem_tile_store
 from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
 from app.domain.traffic_regulation import RegulationKind, RegulationShape
-from app.infrastructure.source_models import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, WAY_KIND_TAG, jartic_approach_wkb
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, jartic_approach_wkb
+from app.infrastructure.source_models import WAY_KIND_TAG
 from tests.conftest import raw_connection
 from tests.tile_images import encode
 from tests.tuning_fixture import TUNING
@@ -134,13 +135,13 @@ def abr_city_record(code: str, prefecture: str, city: str, lon: float, lat: floa
 
 
 def abr_town_record(code: str, town_id: str, town_type: str, city: tuple[str, str, str], lon: float, lat: float, *,
-                    oaza: str = "", chome: str = "", koaza: str = "") -> SourceRecord:
+                    oaza: str = "", chome: str = "") -> SourceRecord:
     """住所の生データ（`abr`）の町字1件。`code`は属す市区町村（区）のコード、`city`はその (都道府県, 市, 区) の名前。"""
     prefecture, city_name, ward = city
     return point_record(f"{code}:{town_id}", lon, lat, {
         "lg_code": code, "machiaza_id": town_id, "machiaza_type": town_type, "pref": prefecture, "county": "",
         "city": city_name, "ward": ward, "oaza_cho": oaza, "chome": chome,
-        "chome_number": standardize_address(chome).rstrip("-"), "koaza": koaza, "rsdt_addr_flg": "0",
+        "chome_number": standardize_address(chome).rstrip("-"), "koaza": "", "rsdt_addr_flg": "0",
         **_abr_place(lon, lat)})
 
 
@@ -153,13 +154,12 @@ def abr_block_record(town: SourceRecord, block_id: str, number: str, lon: float,
         "koaza": town.attrs["koaza"], "blk_num": number, "rsdt_addr_flg": "1", **_abr_place(lon, lat)})
 
 
-def isj_block_record(prefecture: str, city: str, oaza: str, number: str, lon: float, lat: float, *,
-                     koaza: str = "", residential: bool = False) -> SourceRecord:
+def isj_block_record(prefecture: str, city: str, oaza: str, number: str, lon: float, lat: float) -> SourceRecord:
     """街区レベル位置参照情報（`isj_block`）の1件。名前は配布の書き方（市区町村は郡・政令市の区を含む）。"""
-    attrs = {"都道府県名": prefecture, "市区町村名": city, "大字・丁目名": oaza, "小字・通称名": koaza,
-             "街区符号・地番": number, "緯度": str(lat), "経度": str(lon), "住居表示フラグ": "1" if residential else "0",
+    attrs = {"都道府県名": prefecture, "市区町村名": city, "大字・丁目名": oaza, "小字・通称名": "",
+             "街区符号・地番": number, "緯度": str(lat), "経度": str(lon), "住居表示フラグ": "0",
              "代表フラグ": "1", "更新前履歴フラグ": "0", "更新後履歴フラグ": "0"}
-    return SourceRecord(natural_key="|".join([prefecture, city, oaza, koaza, number]),
+    return SourceRecord(natural_key="|".join([prefecture, city, oaza, "", number]),
                         geom_wkb=shapely.to_wkb(Point(lon, lat)), attrs=attrs)
 
 
@@ -219,12 +219,9 @@ async def derive_elevation_at_default_step(conn: asyncpg.Connection, **tuning: f
     await derive_elevation.derive(conn, **stage_tuning("elevation", **tuning))
 
 
-async def derive_counts_at_default_tuning(conn: asyncpg.Connection, **tuning: float) -> None:
-    """数の派生の段を、テストの較正値（`tuning`で渡したものはその値）で流す。"""
-    await derive_counts.derive(conn, **{
-        "cluster_distance_m": TUNING[STOP_CLUSTER_DISTANCE_ID],
-        **tuning,
-    })
+async def derive_counts_at_default_tuning(conn: asyncpg.Connection) -> None:
+    """数の派生の段を、テストの較正値で流す。"""
+    await derive_counts.derive(conn, cluster_distance_m=TUNING[STOP_CLUSTER_DISTANCE_ID])
 
 
 #: 範囲の宣言の形（(min_lat, min_lon, max_lat, max_lon)）か、同じ範囲の`BoundingBox`。
@@ -247,23 +244,21 @@ def _profile(source: str, bbox: Area | None) -> SourceProfile:
 
 async def ingest_records(source: str, records: Iterable[SourceRecord], *,
                          conn: asyncpg.Connection | None = None,
-                         bbox: Area | None = None,
-                         origin: dict[str, Any] | None = None) -> int:
+                         bbox: Area | None = None) -> int:
     """`records`を`source`の生データとして取り込み、`run_id`を返す。
 
     `conn`はトランザクションの外の接続（取込の入口の求め）。渡さなければ自分で開いて閉じる——SQLAlchemyの
     セッションで書くテストは、取込を先に済ませてからセッションで読み書きする。`bbox`は取込の範囲の宣言で、
-    省けば本物の宣言の範囲。`origin`は取込が素性（`source_runs.origin`）へ足す、取得が記録したもの（例: 事故の年`years`）。
+    省けば本物の宣言の範囲。
     """
     async def read(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                    run_origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-        run_origin.update(origin or {})
         for record in records:
             yield record
 
     if conn is None:
         async with raw_connection() as connection:
-            return await ingest_records(source, records, conn=connection, bbox=bbox, origin=origin)
+            return await ingest_records(source, records, conn=connection, bbox=bbox)
     ADAPTERS[_ADAPTER] = RegisteredAdapter(read=read, rows=NoFields, grid=NoFields, inputs=no_files)
     try:
         return await ingest_source(conn, _profile(source, bbox), source)

@@ -8,8 +8,8 @@ from functools import partial
 import numpy as np
 import shapely
 
-from app.domain.road_features import RoadInspection
-from app.domain.map_display import FOOTPATH_TILE, REGULATION_REFERENCE_TILE, ROAD_SURFACE_TILE, RoadTileSource
+from app.domain.drawn_roads import undrawn_edges
+from app.domain.road_inspection import RoadInspection, feature_rows, feature_section
 from app.domain.region import (
     ROAD_AT_PROPERTIES,
     ROADS_AT_LIMIT,
@@ -26,8 +26,6 @@ from app.domain.road_network import RoadNetwork, rows_in_bbox, rows_in_bounds, s
 from app.domain.route import SectionFacts
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.road_features import (
-    feature_rows,
-    feature_section,
     drawn_regulation_variant,
     feature_lines,
     feature_materials,
@@ -41,18 +39,17 @@ from app.domain.road_features import (
     road_layer_columns,
     road_surface_tile,
     travel_rows,
-    undrawn_edges,
 )
 from app.domain.model_settings import current_model_settings
 from app.domain.road_class_catalog import RoadClassCatalog, road_class_catalog
 from app.domain.route_profiles import PublishedRouteProfile, current_route_profiles
 from app.domain.strict_model import StrictModel
-from app.domain.tuning import REBUILT_CLIENT_TUNING_IDS, client_tuning_values
+from app.domain.tuning import client_tuning_values
 from app.infrastructure.debug_log import log_external_call
 from app.infrastructure.footpath_tile_sql import FOOTPATH_TILE_MVT_SQL
 from app.infrastructure.point_tile_layers import PointTileLayer
 from app.infrastructure.road_graph_repository import RoadGraphRepository
-from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS, RoadTileLayer
+from app.infrastructure.road_tile_layers import RoadTileLayer
 from app.infrastructure import road_network_store
 from app.infrastructure.vector_tile import LENS_LAYER_NAME, encode_empty_tile
 from app.infrastructure.media_types import MVT_CONTENT_TYPE
@@ -73,7 +70,7 @@ class _InspectedRoad:
 
 
 class ClientConfigResponse(StrictModel):
-    # フロントが使う較正値（id → いま効いている値、`domain/tuning.py`が宣言。作り直しで効く値は作り直しに使った値）。
+    # フロントが使う較正値（id → 管理画面の今の値、`domain/tuning.py`が宣言）。
     client_tuning: dict[str, float]
     # 事故データの収録年（地図の点が読む取込の宣言そのもの）。地図の説明文が範囲を書くために使う。表示側に文字列で
     # 持つと、取り込み直したときに黙って食い違う。
@@ -159,7 +156,7 @@ class RegionService:
 
     async def get_regulation_reference_tile(self, layer: RoadTileLayer, z: int, x: int, y: int) -> bytes:
         """地図の参考の層（警察の台帳の交通規制）のタイル。一時停止と曲がる所の点は、密な点を載せるズーム（`domain/region.py: draws_dense_points`）だけに載せる。
-        そのズームの路面タイルが描かない区間（`domain/road_features.py: undrawn_edges`）の規制は載せない（自転車の通行規制の層と同じ道に描く）。"""
+        そのズームの路面タイルが描かない区間（`domain/drawn_roads.py: undrawn_edges`）の規制は載せない（自転車の通行規制の層と同じ道に描く）。"""
 
         async def read_tile(z: int, x: int, y: int, bbox: BoundingBox) -> bytes | None:
             hits, slots = await self._repository.get_reference_regulations(bbox, points=draws_dense_points(z))
@@ -183,8 +180,14 @@ class RegionService:
 
     async def get_road_tile(self, layer: RoadTileLayer, z: int, x: int, y: int, frame: str | None,
                             time_frames: TimeFrameService) -> bytes:
-        """道の線のタイル1つ。焼く口は層ごとに`_ROAD_TILE_READS`が決める。"""
-        return await _ROAD_TILE_READS[layer.tile](self, layer, z, x, y, frame, time_frames)
+        """道の線のタイル1つ。焼く口は層の名前で選ぶ（層を足して口を書き漏らすと、mypy が戻り値の無い道として落とす）。"""
+        match layer.tile.name:
+            case "road_surface":
+                return await self.get_road_surface_tile(layer, z, x, y, frame, time_frames)
+            case "regulation_reference":
+                return await self.get_regulation_reference_tile(layer, z, x, y)
+            case "footpath":
+                return await self.get_footpath_tile(layer, z, x, y)
 
     async def get_point_tile(self, layer: PointTileLayer, z: int, x: int, y: int) -> bytes:
         """点のレイヤー（`infrastructure/point_tile_layers.py`）のタイル。レイヤーの SQL 1本で焼く。"""
@@ -229,17 +232,14 @@ class RegionService:
                 for way_id, road in found]
 
     async def get_client_config(self) -> ClientConfigResponse:
-        """画面が起動のときに1回取る、再デプロイなしに変わる値。区分と較正値はプロセス内の値で、事故の収録年と作り直しで効く
-        較正値だけがDBを見る。"""
+        """画面が起動のときに1回取る、再デプロイなしに変わる値。区分と較正値はプロセス内の値で、事故の収録年だけがDBを見る。"""
         settings = current_model_settings()
-        with log_external_call("region:rebuilt-client-tuning"):
-            rebuilt = await self._repository.get_recorded_tuning(REBUILT_CLIENT_TUNING_IDS)
         # 事故の収録年の正本は、地図の点が読む取込の素性（`source_runs.origin`）だけにする。
         with log_external_call("region:accident-years-covered") as fields:
             years = await self._repository.get_accident_years()
             fields["years_covered"] = len(years)
         return ClientConfigResponse(
-            client_tuning={**client_tuning_values(settings.tuning), **rebuilt},
+            client_tuning=client_tuning_values(settings.tuning),
             accident_years=years,
             road_classes=road_class_catalog(settings.road_classes, settings.tuning),
             route_profiles=current_route_profiles().published(),
@@ -257,19 +257,6 @@ class RegionService:
             if area is None:
                 logger.warning("道路の取込が成功した記録が無く、対象範囲が決まらない")
             return area
-
-
-#: 道の線のタイルの系統→焼く口。
-_ROAD_TILE_READS: dict[RoadTileSource, Callable[[RegionService, RoadTileLayer, int, int, int, str | None, TimeFrameService],
-                                                Awaitable[bytes]]] = {
-    ROAD_SURFACE_TILE: lambda service, layer, z, x, y, frame, time_frames: service.get_road_surface_tile(layer, z, x, y, frame,
-                                                                                                         time_frames),
-    REGULATION_REFERENCE_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_regulation_reference_tile(
-        layer, z, x, y),
-    FOOTPATH_TILE: lambda service, layer, z, x, y, _frame, _time_frames: service.get_footpath_tile(layer, z, x, y),
-}
-if _ROAD_TILE_READS.keys() != {layer.tile for layer in ROAD_TILE_LAYERS.values()}:
-    raise ValueError("道の線のタイルの宣言と焼く口が合わない")
 
 
 def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: float, definitions: RoadClassDefinitions,
@@ -302,7 +289,7 @@ def _roads_at(network: RoadNetwork, lon: float, lat: float, z: int, radius_m: fl
 
 class RoadInspectorService:
     """道の窓。押したフィーチャー（押した線の区間）の道の一次属性（OSMのタグ）と、その区間をつないだ道の事実（ルートの区間と同じ
-    部品で作る。`domain/road_features.py: feature_section`）。"""
+    部品で作る。`domain/road_inspection.py: feature_section`）。"""
 
     def __init__(self, region_service: RegionService):
         self._region_service = region_service

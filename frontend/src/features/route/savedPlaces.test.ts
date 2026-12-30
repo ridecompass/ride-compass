@@ -1,11 +1,11 @@
 // @vitest-environment node
 /**
  * `features/route/savedPlaces.ts`——保存した地点の一覧を読む・一覧への入れ方・打った文字での絞り込みと、検索で選んだ地点の
- * 履歴への入れ方・消し方・出す件の絞り込み。同じ名前か同じ位置で
+ * 履歴への入れ方・出す件の絞り込み。同じ名前か同じ位置で
  * 保存すると置き換える。履歴は同じ位置を置き換え、上限を超えた古い件を捨て、保存した地点と同じ位置の件を出さない。
  *
  * ここで見ないもの:
- * - 一覧をどこに出し、選ぶと何が起きるか → `PlaceSearch/PointSearch.saved.test.tsx`
+ * - 一覧をどこに出し、選ぶと何が起きるか・履歴の消し方 → `PlaceSearch/PointSearch.saved.test.tsx`
  */
 import { describe, expect, it } from "vitest";
 
@@ -14,7 +14,6 @@ import {
   PLACE_HISTORY_LIMIT,
   savedPlacesMatching,
   withHistoryPlace,
-  withoutHistoryPlaceAt,
   withSavedPlace,
   type SavedPlace,
 } from "./savedPlaces";
@@ -66,10 +65,6 @@ describe("履歴", () => {
 
     expect(withHistoryPlace(full, again)).toEqual([again, ...full.slice(0, 3), ...full.slice(4)]);
     expect(withHistoryPlace(full, CAFE)).toEqual([CAFE, ...full.slice(0, -1)]);
-  });
-
-  it("消すと、その位置の件だけが無くなる", () => {
-    expect(withoutHistoryPlaceAt([CAFE, HOME], { latitude: HOME.latitude, longitude: HOME.longitude })).toEqual([CAFE]);
   });
 
   it("打った文字を名前に含み、保存した地点と同じ位置でないものだけを出す", () => {

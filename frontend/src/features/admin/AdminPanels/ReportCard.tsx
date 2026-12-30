@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button } from "@/components/ui/Button/Button";
 import { Card } from "@/components/ui/Card/Card";
 import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
@@ -45,7 +46,7 @@ export function ReportCard<T extends { computed_at: string }>({
   const fetchReport = useMutation({ mutationFn: load, onSuccess: setReport }, getQueryClient());
 
   return (
-    <Card className="flex flex-col gap-2">
+    <Card className="flex flex-col gap-2" role="region" aria-label={title}>
       <div className="flex items-center gap-1">
         <span className={textVariants({ variant: "heading" })}>{title}</span>
         <InfoPopover triggerAriaLabel={t("infoLabel", { name: title })}>{info}</InfoPopover>
@@ -61,9 +62,7 @@ export function ReportCard<T extends { computed_at: string }>({
         )}
       </div>
       {fetchReport.isError && (
-        <p className={textVariants({ variant: "error" })}>
-          {t("report.failed", { message: errorMessage(fetchReport.error) })}
-        </p>
+        <Callout tone="danger">{t("report.failed", { message: errorMessage(fetchReport.error) })}</Callout>
       )}
       {report && children(report)}
     </Card>

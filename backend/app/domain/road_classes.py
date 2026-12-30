@@ -1,4 +1,4 @@
-"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・引いた地図で描かない区分・区間の小窓で言わない区分・除外の設定）と、区分に道を振り分ける式。
+"""道の区分の全体（区分・地図の線の層・転がり抵抗・押して歩く区分・車道に付く区分・引いた地図で描かない区分・区間の小窓で言わない区分・難所の区分・除外の設定）と、区分に道を振り分ける式。
 
 正本は管理DBの表（`infrastructure/road_class_models.py`）で、コードは写しも既定も持たない——表が空なら区分は0件。
 型は表の行を写すだけで、表の制約が守る形（鍵の綴り・参照先の実在・並びの重なり）をもう一度確かめない。制約で表せない
@@ -14,8 +14,9 @@ from pydantic import Field
 
 from app.domain.attributes import CategoricalColumn, MaterialColumn, combined_value
 from app.domain.display_palette import NOMINAL_TONES
+from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.map_display import MAP_LAYER_CATEGORIES
-from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec
+from app.domain.material_catalog import MATERIAL_CATALOG, MaterialSpec, RoadClassMaterial
 from app.domain.material_coverage_spec import CoverageExcluded
 from app.domain.material_sql import reads_way_only
 from app.domain.strict_model import StrictModel
@@ -50,6 +51,8 @@ class RoadClassGroup(StrictModel):
 
 class RoadClassification(StrictModel):
     label: str
+    #: 狭い所に出す短い名前（`RoadClass.short_label`と同じ扱い）。
+    short_label: Annotated[str, Field(min_length=1)] | None
     description: str
     is_published: bool
     classes: dict[str, RoadClass]
@@ -137,12 +140,17 @@ class RoadClassDefinitions(StrictModel):
     attached_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     #: 分け方 → 引いた地図で描かない区分の鍵。どれかの分け方で当たる道（路地・札の無い遊歩道・階段等の細い道）は、
     #: `domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より引いた地図の道の線・レンズ・押した道の小窓に出さない
-    #: （`domain/road_features.py: drawn_rows`）。ルートの生成は読まない。空の分け方は表の行にならず読み戻せないので、型が断る。
+    #: （`domain/drawn_roads.py: drawn_rows`）。ルートの生成は読まない。空の分け方は表の行にならず読み戻せないので、型が断る。
     detail_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     #: 分け方 → 区間の小窓で言わない区分の鍵。言わなくても利用者が前提にしている区分（舗装した路面等）で、出しても区間の様子を
     #: 何も伝えない。画面の設定の区分の項（`domain/road_class_catalog.py: RoadClassView.assumed`）で配るだけで、振り分けにも
     #: ルートの生成にも効かない。空の分け方は表の行にならず読み戻せないので、型が断る。
     assumed_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    #: ルートの難所（`domain/hard_spots.py`）だけが読む区分。分け方 → 区分の鍵で、順に、転びやすい路面・幹線・トンネル（幹線にも
+    #: 当たるトンネルが難所）。どれも公開した分け方のものだけが効く。空の分け方は表の行にならず読み戻せないので、型が断る。
+    slippery_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    arterial_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
+    tunnel_classes: dict[str, Annotated[list[str], Field(min_length=1)]]
     avoidance_classifications: dict[str, AvoidanceClassification]
 
     def rolling_resistance_tuning_ids(self) -> dict[str, str]:
@@ -160,6 +168,9 @@ EMPTY_ROAD_CLASSES = RoadClassDefinitions(
     attached_classes={},
     detail_classes={},
     assumed_classes={},
+    slippery_classes={},
+    arterial_classes={},
+    tunnel_classes={},
     avoidance_classifications={},
 )
 
@@ -214,21 +225,10 @@ def undeclared_references(definitions: RoadClassDefinitions) -> list[str]:
     return problems
 
 
-#: プロセス内の道の区分。起動で読み込む（`services/road_class_service.py: refresh_road_classes`）までは None。
-_current: RoadClassDefinitions | None = None
-
-
-def current_road_classes() -> RoadClassDefinitions:
-    """プロセス内の道の区分。入口（services・batch・道具）だけが呼ぶ。読み込む前に読むのは起動の順の誤りなので、止める。"""
-    if _current is None:
-        raise RuntimeError("道の区分を読み込む前に読んだ（services/definitions_loading.py: refresh_definitions を先に通す）")
-    return _current
-
-
-def replace_road_classes(definitions: RoadClassDefinitions) -> None:
-    """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
-    global _current
-    _current = definitions
+#: プロセス内の道の区分。起動で読み込む（`services/road_class_service.py: refresh_road_classes`）。読むのは入口（services・batch・道具）だけ。
+_loaded = LoadedAtStartup[RoadClassDefinitions]("道の区分")
+current_road_classes = _loaded.current
+replace_road_classes = _loaded.replace
 
 
 def published_map_layers(definitions: RoadClassDefinitions) -> list[tuple[str, RoadMapLayer]]:
@@ -313,14 +313,11 @@ def layer_columns(
     return result
 
 
-def _class_material_spec(key: str, classification: RoadClassification) -> MaterialSpec:
-    return MaterialSpec(
+def _class_material_spec(key: str, classification: RoadClassification) -> RoadClassMaterial:
+    return RoadClassMaterial(
         material_id=class_material_id(key),
         label=classification.label,
         description=classification.description or classification.label,
-        dtype="categorical",
-        tile_property=None,
-        source="road_class",
         coverage=CoverageExcluded(reason="道の区分から都度作る値で、DBに静的な値を持たない", missing_semantics="unknown"),
         value_labels=class_labels(classification),
     )

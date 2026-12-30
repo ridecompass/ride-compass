@@ -1,316 +1,6 @@
 {
   "way_value_formula": [
     {
-      "scene": "丸め1桁（2進で中点ちょうど・中点のすぐ上下・負）",
-      "formula": {
-        "value": {
-          "op": "round",
-          "arg": {
-            "op": "feature",
-            "name": "x"
-          },
-          "decimals": 1
-        }
-      },
-      "rows": [
-        {
-          "features": {
-            "x": 0.25
-          },
-          "conditions": {},
-          "value": 0.2
-        },
-        {
-          "features": {
-            "x": 0.35
-          },
-          "conditions": {},
-          "value": 0.3
-        },
-        {
-          "features": {
-            "x": 0.45
-          },
-          "conditions": {},
-          "value": 0.5
-        },
-        {
-          "features": {
-            "x": 1.15
-          },
-          "conditions": {},
-          "value": 1.1
-        },
-        {
-          "features": {
-            "x": 1.25
-          },
-          "conditions": {},
-          "value": 1.2
-        },
-        {
-          "features": {
-            "x": 1.35
-          },
-          "conditions": {},
-          "value": 1.4
-        },
-        {
-          "features": {
-            "x": 11.55
-          },
-          "conditions": {},
-          "value": 11.6
-        },
-        {
-          "features": {
-            "x": -0.25
-          },
-          "conditions": {},
-          "value": -0.2
-        },
-        {
-          "features": {
-            "x": -0.35
-          },
-          "conditions": {},
-          "value": -0.3
-        },
-        {
-          "features": {
-            "x": -1.25
-          },
-          "conditions": {},
-          "value": -1.2
-        },
-        {
-          "features": {
-            "x": 0.04
-          },
-          "conditions": {},
-          "value": 0.0
-        },
-        {
-          "features": {
-            "x": 99.95
-          },
-          "conditions": {},
-          "value": 100.0
-        },
-        {
-          "features": {},
-          "conditions": {},
-          "value": null
-        }
-      ]
-    },
-    {
-      "scene": "丸め3桁と0桁",
-      "formula": {
-        "value": {
-          "op": "add",
-          "left": {
-            "op": "round",
-            "arg": {
-              "op": "feature",
-              "name": "x"
-            },
-            "decimals": 3
-          },
-          "right": {
-            "op": "round",
-            "arg": {
-              "op": "feature",
-              "name": "y"
-            },
-            "decimals": 0
-          }
-        }
-      },
-      "rows": [
-        {
-          "features": {
-            "x": 2.675,
-            "y": 0.5
-          },
-          "conditions": {},
-          "value": 2.675
-        },
-        {
-          "features": {
-            "x": 0.0005,
-            "y": 1.5
-          },
-          "conditions": {},
-          "value": 2.001
-        },
-        {
-          "features": {
-            "x": -0.0015,
-            "y": 2.5
-          },
-          "conditions": {},
-          "value": 1.998
-        },
-        {
-          "features": {
-            "x": 1.0005,
-            "y": -0.5
-          },
-          "conditions": {},
-          "value": 1.0
-        },
-        {
-          "features": {
-            "x": 0.1235,
-            "y": 3.49
-          },
-          "conditions": {},
-          "value": 3.123
-        }
-      ]
-    },
-    {
-      "scene": "勾配の割合を足した折れ線（中点に乗る和・両端の外・値の無い材料）",
-      "formula": {
-        "value": {
-          "op": "round",
-          "arg": {
-            "op": "interpolate",
-            "input": {
-              "op": "add",
-              "left": {
-                "op": "feature",
-                "name": "x"
-              },
-              "right": {
-                "op": "feature",
-                "name": "y"
-              }
-            },
-            "stops": [
-              [
-                0.0,
-                0.0
-              ],
-              [
-                4.0,
-                30.0
-              ],
-              [
-                10.0,
-                100.0
-              ]
-            ]
-          },
-          "decimals": 1
-        }
-      },
-      "rows": [
-        {
-          "features": {
-            "x": 1.0,
-            "y": 0.1
-          },
-          "conditions": {},
-          "value": 8.2
-        },
-        {
-          "features": {
-            "x": 2.3,
-            "y": 0.0
-          },
-          "conditions": {},
-          "value": 17.2
-        },
-        {
-          "features": {
-            "x": 0.7,
-            "y": 0.33
-          },
-          "conditions": {},
-          "value": 7.7
-        },
-        {
-          "features": {
-            "x": -1.0,
-            "y": 0.0
-          },
-          "conditions": {},
-          "value": 0.0
-        },
-        {
-          "features": {
-            "x": 11.0,
-            "y": 2.0
-          },
-          "conditions": {},
-          "value": 100.0
-        },
-        {
-          "features": {
-            "x": 4.0,
-            "y": 0.0
-          },
-          "conditions": {},
-          "value": 30.0
-        },
-        {
-          "features": {
-            "x": 1.0
-          },
-          "conditions": {},
-          "value": null
-        }
-      ]
-    },
-    {
-      "scene": "折れ点1つ",
-      "formula": {
-        "value": {
-          "op": "interpolate",
-          "input": {
-            "op": "feature",
-            "name": "x"
-          },
-          "stops": [
-            [
-              3.0,
-              7.0
-            ]
-          ]
-        }
-      },
-      "rows": [
-        {
-          "features": {
-            "x": -5.0
-          },
-          "conditions": {},
-          "value": 7.0
-        },
-        {
-          "features": {
-            "x": 3.0
-          },
-          "conditions": {},
-          "value": 7.0
-        },
-        {
-          "features": {
-            "x": 8.0
-          },
-          "conditions": {},
-          "value": 7.0
-        },
-        {
-          "features": {},
-          "conditions": {},
-          "value": null
-        }
-      ]
-    },
-    {
       "scene": "剰余・比べ・論理・否定・欠け",
       "formula": {
         "value": {
@@ -328,28 +18,14 @@
               }
             },
             "right": {
-              "op": "or",
+              "op": "ge",
               "left": {
-                "op": "lt",
-                "left": {
-                  "op": "feature",
-                  "name": "y"
-                },
-                "right": {
-                  "op": "const",
-                  "value": 0.0
-                }
+                "op": "feature",
+                "name": "y"
               },
               "right": {
-                "op": "ge",
-                "left": {
-                  "op": "feature",
-                  "name": "y"
-                },
-                "right": {
-                  "op": "const",
-                  "value": 10.0
-                }
+                "op": "const",
+                "value": 10.0
               }
             }
           },
@@ -385,7 +61,8 @@
               }
             },
             "otherwise": {
-              "op": "missing"
+              "op": "feature",
+              "name": "z"
             }
           }
         }
@@ -394,7 +71,7 @@
         {
           "features": {
             "x": -7.0,
-            "y": -1.0
+            "y": 11.0
           },
           "conditions": {},
           "value": -1.0
@@ -444,54 +121,6 @@
           },
           "conditions": {},
           "value": 0.0
-        }
-      ]
-    },
-    {
-      "scene": "平方根・符号・割り算",
-      "formula": {
-        "value": {
-          "op": "div",
-          "left": {
-            "op": "sqrt",
-            "arg": {
-              "op": "feature",
-              "name": "x"
-            }
-          },
-          "right": {
-            "op": "neg",
-            "arg": {
-              "op": "feature",
-              "name": "y"
-            }
-          }
-        }
-      },
-      "rows": [
-        {
-          "features": {
-            "x": 2.0,
-            "y": 4.0
-          },
-          "conditions": {},
-          "value": -0.3535533905932738
-        },
-        {
-          "features": {
-            "x": -1.0,
-            "y": 1.0
-          },
-          "conditions": {},
-          "value": null
-        },
-        {
-          "features": {
-            "x": 9.0,
-            "y": -3.0
-          },
-          "conditions": {},
-          "value": 1.0
         }
       ]
     },

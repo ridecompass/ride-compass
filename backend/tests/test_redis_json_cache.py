@@ -40,22 +40,19 @@ async def test_a_stored_json_value_comes_back_and_counts_as_a_hit(category, fake
 
 
 async def test_hashes_written_together_come_back_one_by_one_with_their_ttl(category, fake_redis):
-    """観測所ごとのHashを1往復でまとめて書き、1つずつ読む。TTLが付かないと、バッチが止まっても古い観測値が残り続ける。"""
+    """観測所ごとのHashを1往復でまとめて書き、1つずつ読む。TTLが付かないと、バッチが止まっても古い観測値が残り続ける。
+    書いていないキーは、解釈関数へ届かずにNoneになる。"""
     await redis_json_cache.set_hashes(
         {"sample:a": {"temp": "20.5", "wind": ""}, "sample:b": {"temp": "3"}}, ttl_seconds=TTL, category=category
     )
+
+    def never(fields: dict) -> dict:
+        raise AssertionError("未保存のキーで解釈関数が呼ばれた")
 
     assert await redis_json_cache.get_hash("sample:a", decode=dict, category=category) == {
         b"temp": b"20.5",
         b"wind": b"",
     }
+    assert await redis_json_cache.get_hash("sample:c", decode=never, category=category) is None
     assert [await fake_redis.ttl(key) for key in ("sample:a", "sample:b")] == [TTL, TTL]
-    assert stats(category).cache_hits == 1
-
-
-async def test_a_hash_never_stored_does_not_reach_the_decoder(category, fake_redis):
-    def decode(fields: dict) -> dict:
-        raise AssertionError("未保存のキーで解釈関数が呼ばれた")
-
-    assert await redis_json_cache.get_hash("sample:a", decode=decode, category=category) is None
-    assert stats(category).cache_misses == 1
+    assert (stats(category).cache_hits, stats(category).cache_misses) == (1, 1)

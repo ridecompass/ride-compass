@@ -21,7 +21,7 @@ from shapely.geometry.base import BaseGeometry
 
 from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.jma_area import NEAREST_LIMIT_DEG, ResolvedArea, resolve_area
-from app.infrastructure.data_paths import DATA_DIR
+from app.infrastructure.data_paths import DATA_DIR, write_replacing
 from app.infrastructure.jma_warning_client import fetch_area_data
 
 logger = logging.getLogger("ridecompass.jma_area_boundaries")
@@ -71,12 +71,9 @@ class AreaBoundaries:
 
 
 def write_boundaries(path: Path, areas: dict[str, BaseGeometry]) -> None:
-    """区域のコード→境界を`path`へ書く。書き終えるまでは別名に書き、読む側に書きかけを掴ませない。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".part")
+    """区域のコード→境界を`path`へ書く。"""
     payload = {code: shapely.to_wkb(geometry, hex=True) for code, geometry in areas.items()}
-    temporary.write_text(json.dumps(payload), encoding="utf-8")
-    temporary.replace(path)
+    write_replacing(path, json.dumps(payload).encode("utf-8"))
 
 
 @cached(cache=LRUCache(maxsize=1), lock=threading.Lock())

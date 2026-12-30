@@ -16,7 +16,7 @@ export function routeClock(plan: RoutePlan): ((km: number) => number) | null {
   const entries = plan.segments.map((segment) =>
     segment.estimated_arrival_time === null ? Number.NaN : Date.parse(segment.estimated_arrival_time),
   );
-  if (entries.some((at) => Number.isNaN(at)) || plan.estimated_duration_seconds === null) return null;
+  if (entries.some((at) => Number.isNaN(at))) return null;
   const finishedAt = entries[0] + plan.estimated_duration_seconds * 1000;
   return (km: number) => {
     // 終わりを越えた距離は、最後の区間で読む。

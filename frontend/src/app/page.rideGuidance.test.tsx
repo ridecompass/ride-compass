@@ -87,10 +87,10 @@ describe("走行モードの案内", () => {
     const mark = placed.element;
     expect(mark).toHaveAccessibleName(translate("map.turnMark", { label: RIGHT, onFoot: "false" }));
     expect(arrowPaths(mark)).toEqual(arrowPaths(card));
-    // 東へ進むルートなので、ルートの線は下から入って上へ抜け、北と南の道は左と右へ出る。
+    // 東へ進むルートなので、ルートの線は交差点（枠の真ん中）より下から入って上へ抜け、北と南の道は左と右へ出る。
     const [route] = [...card.querySelectorAll("svg > path")].map(endsOf);
-    expect(route.first.y).toBeGreaterThan(36);
-    expect(route.last.y).toBeLessThan(20);
+    expect(route.first.y).toBeGreaterThan(VIEW / 2);
+    expect(route.last.y).toBeLessThan(VIEW / 2);
     // ほかの道は交差点から枠の左右の縁まで、水平に伸びる。
     const otherRoads = [...card.querySelectorAll("g[opacity] path")]
       .map(endsOf)

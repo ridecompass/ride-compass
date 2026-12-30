@@ -49,6 +49,11 @@ export interface SelectedRouteSegment {
 }
 
 export type RouteGenerateRequest = Schemas["RouteGenerateRequest"];
+/** ルート編集で頼む、今のルートへの変更1つ。 */
+export type RouteChange = Schemas["RouteEdit"]["change"];
+/** 変更の前と後のルートで、対応する道の範囲（km）。 */
+export type RoadSpan = Schemas["RoadSpan"];
+export type HardSpot = Schemas["HardSpot"];
 export type RouteGenerateJobStatusResponse = GetJson<"/api/routes/generate/{job_id}">;
 
 export type RoadAvoidanceOverride = Schemas["RoadAvoidanceOverride"];

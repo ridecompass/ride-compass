@@ -1,7 +1,7 @@
 """JARTIC の規制1件を区間へ当てるかと、その条件の組の判断（`domain/jartic_acceptance.py`）。
 
 ここで見ないもの:
-- 配布の列と番号を読み替えること → `test_source_models.py`
+- 配布の列と番号を読み替えること → `test_jartic_regulation_source.py`
 - 受け入れた規制を区間へ当てること → `test_derive_traffic_regulations.py`
 """
 

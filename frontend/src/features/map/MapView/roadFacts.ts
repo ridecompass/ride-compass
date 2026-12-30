@@ -58,11 +58,11 @@ const FACT_MATERIALS = materialCatalog
   .sort((a, b) => a.fact.order - b.fact.order);
 
 /** 道路名。`name`（通称）と`ref`（路線番号）は独立したタグで、片方だけ持つwayが多い
- * （番号だけの国道・名前だけの市道）。両方あれば「名前[番号]」として1つに畳む。対訳表を持たない第三者編集の生値。 */
+ * （番号だけの国道・名前だけの市道）。両方あれば「名前（番号）」として1つに畳む。対訳表を持たない第三者編集の生値。 */
 export function roadDisplayName(properties: RoadAtProperties): string | null {
   const name = textColumn(properties, COLUMNS.name);
   const ref = textColumn(properties, COLUMNS.ref);
-  if (name && ref) return `${name}[${ref}]`;
+  if (name && ref) return `${name}（${ref}）`;
   return name ?? ref;
 }
 

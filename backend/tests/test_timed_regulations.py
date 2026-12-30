@@ -51,14 +51,40 @@ def _at(hour: int) -> datetime:
 def test_a_closure_excludes_its_edges_only_while_a_slot_is_active(kind):
     """通行止め・一方通行（行は当たった向きの行）は法の決まりなので、組が効く間だけ探索から除く（段は選べない）。組を持たない
     規制は、いつでも除く。"""
-    daytime = _regulations(kind=kind).judge(_at(9), _at(10))
-    night = _regulations(kind=kind).judge(_at(21), _at(22))
+    daytime = _regulations(kind=kind).judge(_at(9), (0.0, 0.0))
+    night = _regulations(kind=kind).judge(_at(21), (0.0, 0.0))
 
     assert daytime is not None and night is not None
     assert (daytime.masks.excluded.tolist(), daytime.masks.cost_scale.tolist()) == ([True, False, True, False, True], [1.0] * 5)
     assert (night.masks.excluded.tolist(), night.masks.cost_scale.tolist()) == ([False, False, False, False, True], [1.0] * 5)
-    # 応答の区間の`regulation_margin`は、時刻で変わる組を効くとみなした区間（いつでも効く規制は、時刻で変わらない）。
-    assert [daytime.timed_at(row) for row in range(5)] == [True, False, True, False, False]
+
+
+@pytest.mark.parametrize(("hours", "closed"), [(1.1, True), (0.8, False), (0.9, True), (2.3, True), (2.5, False)])
+def test_a_morning_closure_is_judged_by_the_hours_it_takes_to_arrive_with_the_margin(hours, closed):
+    """朝6時から7時の通行止めへ、5時に出て`hours`時間後に着く。着くまでの時間の前後15%のどこかで効けば、通れない。道を探す時に使う
+    通れない時間も、同じ答えになる。"""
+    regulations = _regulations()
+
+    closings = regulations.closings(_at(5), 24.0, 0.15)
+
+    assert regulations.along(_at(5), np.array([3, 1]), np.array([0.0, hours]), 0.15).closed is closed
+    assert bool(((closings.rows == 1) & (closings.begin <= hours) & (hours < closings.end)).any()) is closed
+
+
+def test_the_search_excludes_only_what_is_closed_throughout_the_interval():
+    """朝6時から7時の通行止めは、6時10分から50分の間はずっと通れず、6時半から7時半の間は通れる時もある。"""
+    regulations = _regulations()
+
+    assert regulations.judge(_at(5), (7 / 6, 11 / 6)).masks.excluded[1]
+    assert not regulations.judge(_at(5), (1.5, 2.5)).masks.excluded[1]
+
+
+def test_a_road_ridden_twice_is_judged_at_each_passage():
+    """1回目は6時前、2回目は6時半に通る道は、通れない。"""
+    path = np.array([1, 3, 1])
+
+    assert _regulations().along(_at(5), path, np.array([0.1, 0.5, 1.5]), 0.15).closed
+    assert not _regulations().along(_at(5), path, np.array([0.1, 0.2, 0.3]), 0.15).closed
 
 
 def test_a_map_layer_reading_a_timed_fact_takes_the_value_of_the_interval():
@@ -67,8 +93,8 @@ def test_a_map_layer_reading_a_timed_fact_takes_the_value_of_the_interval():
     closed = road_classes({"closed": classification({"closed": [fact_is(RegulationKind.TRAFFIC_CLOSURE.value, BICYCLE_PROHIBITED)]})},
                           map_layers={"closed": map_layer()})
 
-    judgement = _regulations(closed).judge(_at(9), _at(10))
+    along = _regulations(closed).along(_at(9), np.arange(5), np.zeros(5), 0.15)
 
-    assert judgement is not None
-    assert [judgement.layer_values_at(row) for row in range(5)] == [
-        {"closed": "closed"}, {"closed": None}, {"closed": "closed"}, None, {"closed": "closed"}]
+    assert along.layers == [{"closed": "closed"}, {"closed": None}, {"closed": "closed"}, None, {"closed": "closed"}]
+    # 応答の区間の`regulation_margin`は、時刻で変わる組を効くとみなした区間（いつでも効く規制は、時刻で変わらない）。
+    assert along.timed.tolist() == [True, False, True, False, False]

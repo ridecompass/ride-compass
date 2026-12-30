@@ -13,7 +13,7 @@
 |---|---|
 | domain | `road_network.py`（取込範囲全体の道路網を、有向の区間とノードの番号で引ける列の配列として持つ型。行の並び・分類の材料を語彙への番号で持つことはそのdocstringが持つ）・`road_network_build.py`（道の事実から道路網の配列を組み、事実から安く導ける値（区間と頂点の階級・端のそばの向きの欠け・形の外接矩形・断面から決まる値・材料の平均）を取込範囲全体について1回だけ求める）・`place_cells.py`（地図の場所の升目。外接矩形が入る升目と並べる順（段とヒルベルト曲線）、範囲に重なりうる升目の引き方） |
 | services | `graph_service.py`（探索範囲の切り出しと、同時に動く生成が分け合う読み込む量の上限） |
-| infrastructure | `road_graph_repository.py`（道路網・材料の読み出し専用）・`material_joins.py`（材料の式が読む別名`material_joins.py: em`・`material_joins.py: wm`を与える表の結び方）・`road_tile_sql.py`（道路網の配列から選んだフィーチャーを路面タイルに焼くSQLと、道の名前を読むSQLと、地図の参考の層が描く警察の台帳の規制の当たりを読むSQL）・`road_network_assembly.py`（道路網全体の配列をDBの事実から組む）・`road_network_columns.py`（組む途中の列を、書きかけの置き場の列ごとのファイルへ束ごとに書き、書いた分のページキャッシュを手放す）・`road_network_store.py`（組んだ配列をディスクへ置き、読む。形の署名を持つ）・`container_memory.py`（このプロセスのコンテナのメモリ上限。読み込む量の上限を導く）・`heap_release.py`（解放した割り当ての領域を OS へ返す。生成のジョブの終わりに呼ぶ） |
+| infrastructure | `road_graph_repository.py`（道路網・材料の読み出し専用）・`material_joins.py`（材料の式が読む別名`material_joins.py: em`・`material_joins.py: wm`を与える表の結び方）・`road_tile_sql.py`（道路網の配列から選んだフィーチャーを路面タイルに焼くSQLと、道の名前を読むSQLと、地図の参考の層が描く警察の台帳の規制の当たりを読むSQL）・`road_network_assembly.py`（道路網全体の配列をDBの事実から組む）・`road_network_columns.py`（組む途中の列を、書きかけの置き場の列ごとのファイルへ束ごとに書き、書いた分のページキャッシュを手放す）・`road_network_store.py`（組んだ配列をディスクへ置き、読む。形の署名を持つ）・`container_memory.py`（このプロセスのコンテナのメモリ上限。読み込む量の上限を導く）・`heap_release.py`（解放した割り当ての領域を OS へ返す。生成のジョブの終わりと、道路網を組む途中の読み終えた所で呼ぶ。組む前に、大きな割り当てを捨てたらすぐ返させる） |
 
 ## GraphService（`services/graph_service.py`）
 
@@ -37,12 +37,12 @@
    `SearchAreaTooLargeError`、ほかの生成が取っている分と合わせて収まらなければ`SearchMemoryBusyError`を送出する
    （WARNING常時ログ）。取った分は生成のジョブの開き方（`api/dependencies.py: get_route_generation_setup_opener`）が
    生成を終えて閉じるときに返す。同時の件数の枠（`generate_max_concurrent`）は別に効き、ふだんの距離は
-   その件数まで同時に作れる。都心の80〜100kmのように生成に回せるメモリの半分を超える範囲は、ほかの生成と合わせて
+   その件数まで同時に作れる。生成に回せるメモリの半分を超える範囲は、ほかの生成と合わせて
    収まるときだけ組む。上限は定数で持たない——メモリを増やすときに直すのはデプロイのメモリ上限の1か所だけで、
    分け合う量はそれに付いてくる。
-   1本あたりの値は、本番と同じ上限の使い捨てコンテナで都心の40・60・80kmを2件同時に流し、cgroupの退避できない
-   メモリ（anon）の最大を切り出した区間の合計で割った値の最大（約1.1KB）から決めてある。探索・評価の
-   配列の持ち方を変えたら測り直す。取り置きは本番の常駐分（地図タイルの配信を含む）と、生成のあとに返しきれずに残る領域に
+   1本あたりの値は、本番のイメージの使い捨てコンテナで都心の30km・50kmの周回を流し、cgroupの退避できない
+   メモリ（anon）の最大から道路網を読み終えた時点の値を引き、切り出した区間の数で割った値の最大に余裕を足して決めてある。
+   値は、巡航速度が遅いほど（値の変わる時刻の刻みが増える）大きくなり、場所でも変わる。探索・評価の配列の持ち方を変えたら測り直す。取り置きは本番の常駐分（地図タイルの配信を含む）と、生成のあとに返しきれずに残る領域に
    余裕を見た値。上限が付いていない環境（開発機）では断らない。
    上限は、生成が終わればそのメモリが戻る前提で導いている。glibc の割り当ては生成が捨てた配列の領域を抱えたまま
    OS へ返さず（抱える量はそれまでで一番大きい生成の大きさで決まる）、抱えた分も anon に数えられるので、生成のジョブは
@@ -64,7 +64,7 @@
 
 区間（`road_edges`）は**向きを持たない1本1行**で、有向の枝は道路網全体の配列を作るときに組む
 （`road_network_assembly.py`。物理で片向きの道は`way_directions.direction`を見て走れる向きの枝だけを
-作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——材料は区間ごとに1つの値なので、物理の向きだけでは標識の一方通行が見えない。道の区分はこの一日中の値で決める。地図の一方通行の向きと押した道の小窓は、コマの時刻に効く一方通行も重ねた値を出す（`domain/road_features.py: materials_at`））。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、道路網ごとに1回、道路網全体の行へ引いて持ち（`domain/road_network.py: RoadNetwork.turn_hit_rows`）、時刻で判定するとき・タイルに標識を焼くときは、範囲の行に当たるものだけを取る（`domain/timed_regulations.py: turn_rows`）。警察の台帳の規制（ルートは読まず、区間と道の小窓に参考として出す）は、普通自転車も対象の規制の当たりだけを、区間の鍵で並べた当たり・効く向き・曲がる所なら出る区間の鍵と、規制1件の文の番号で持つ（`domain/road_network_build.py: ReferenceRegulations`。DBから読むのは`road_graph_repository.py: RoadGraphRepository.get_reference_regulations_of_network`）。区間の並びに当たる規制は`domain/road_network.py: reference_notes_along`が引き、走る向きを決めたルートの区間では、走る向きに効くものと、次の区間へ実際に曲がる所のものだけを残す。引いた規制は地図で指す所を持つ——区間に当たる向きのある規制（一方通行等）は区間の真ん中と走れる向き、区間の終わり・曲がる所の規制は交差点と入る向き（曲がる所は出る向きも）で、向きの無い区間の規制は指す所を持たない。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
+作る。向きごとに通れるかは`domain/traffic.py: travel_allowed`が決める。標識の一方通行は交通規制の当たりとして、効く向きの枝にだけ付け（`domain/road_network_build.py: regulation_arrays`）、時刻で変わらず自転車も対象のものは一方通行の材料`oneway`にも重ねる（`domain/road_network_build.py: one_way_rows`）——材料は区間ごとに1つの値なので、物理の向きだけでは標識の一方通行が見えない。道の区分はこの一日中の値で決める。地図の一方通行の向きと押した道の小窓は、コマの時刻に効く一方通行も重ねた値を出す（`domain/road_features.py: materials_at`））。曲がる所の規制の当たりは、入る区間と出る区間の鍵の組で持ち（`domain/road_network_build.py: turn_fields`）、区間の行の並べ替えに依らないよう、道路網ごとに1回、道路網全体の行へ引いて持ち（`domain/road_network.py: RoadNetwork.turn_hit_rows`）、時刻で判定するとき・タイルに標識を焼くときは、範囲の行に当たるものだけを取る（`domain/timed_regulations.py: turn_rows`）。警察の台帳の規制（ルートは読まず、区間と道の小窓に参考として出す）は、普通自転車も対象の規制の当たりだけを、区間の鍵で並べた当たり・効く向き・曲がる所なら出る区間の鍵と、規制1件の文の番号で持つ（`domain/road_network_build.py: ReferenceRegulations`。DBから読むのは`road_graph_repository.py: RoadGraphRepository.get_reference_regulations_of_network`）。区間の並びに当たる規制は`domain/road_regulation_notes.py: regulation_notes_along`が、ルートが従う規制（区間の行と曲がる所の当たり）と警察の台帳の規制を合わせて引き（両方にある規制は、ルートが従うかのほかが同じ2件になり、道の事実に畳むときにルートが従う1件にする）、走る向きを決めたルートの区間では、走る向きに効くものと、次の区間へ実際に曲がる所のものだけを残す。引いた規制は地図で指す所を持つ——区間に当たる向きのある規制（一方通行等）は区間の真ん中と走れる向き、区間の終わり・曲がる所の規制は交差点と入る向き（曲がる所は出る向きも）で、向きの無い区間の規制は指す所を持たない。DBへ向きを伝えるのは`(osm_way_id, segment_index, forward)`の3つ組で、向きで変わる値の
 うち方位はSQLが逆向きの行で180°回して返し（`road_graph_repository.py: _EXTRA_MATERIAL_ARRAY_COLUMNS`）、標高は断面を逆に辿る。材料の値の
 求め方は`domain/material_sql.py`・`domain/material_catalog.py`が持ち、リポジトリは式が前提に
 する別名（`w`/`re`/`em`/`wm`）のFROM句を組み立てるだけで式を書かない（`em`・`wm`は`material_joins.py: material_from_clause`）。
@@ -120,6 +120,12 @@ ST_AsMVT丸ごと生成。層の値は道路網の配列から求める。[dynam
 写し元は束ごとに全体のあちこちを読むので、束ごとにメモリマップの写しだけを外し、ページキャッシュは残す（捨てると束ごとに
 ディスクから読み直す）。
 
+**最後に、近道の形を作る**（`domain/shortcut_shape.py: shortcut_columns`、`RoadNetwork`の`shortcut_*`の欄）。近道は、区間から離れた区間までを
+1歩で進む索引で、これがあると、ルート生成は途中の点から周りの区間までの重さを、道を1本ずつたどらずに引ける（Customizable Contraction
+Hierarchies）。形は道のつながりと場所だけで決まり、道の重さに依らないので、利用者の設定・天気・規制が変わっても作り直さない。生成は、探す範囲の
+区間の分だけを切り出し、今の重さを入れて使う（`domain/shortcut_costs.py`）。同じ道をすぐ戻る曲がりは近道に入らない——通れる曲がりは時刻と規制で
+変わるので、形は全部の曲がりを通れるものとして作り、通れない曲がりは重さを無限大にして入れる。近道の列は、配列の中で一番大きい。
+
 **座標は1e-7度の整数（int32）、長さ・向き・標高は単精度で持つ**（`domain/road_network.py: RoadNetwork`の欄の型）。1e-7度は
 OSMの座標の刻み（`domain/geo.py: COORDINATE_UNITS_PER_DEGREE`）で、取込の頂点の座標は丸めの誤差なくそのまま戻る。読む所は要る行だけを
 度・倍精度へ直してから計算する（範囲の切り出しは、範囲の端の方を座標の単位へ直して比べ、全区間の度の写しを作らない）。
@@ -135,7 +141,7 @@ OSMの座標の刻み（`domain/geo.py: COORDINATE_UNITS_PER_DEGREE`）で、取
 
 区間の端のそばの方位（交差点での曲がりを測る向き）は、読み出しの文が区間の形（`road_edges.geom`）から求め、
 折れ線の向きに進む行と逆に進む行のそれぞれへ渡す。風・勾配が読む区間の方位（端から端）とは別の列である。端から測る道のりは較正値（`turn.bearing_distance_m`）で、
-読み出しの文は派生を作り直したときに使った値（[静的道路属性](static-road-attributes.md)「派生」の作り直しに使った較正値）で描く。
+読み出しの文は配列を作るときの管理画面の値で描く。
 置き場の署名は既定の値で描いた文から作り、値を入れない——web は今の署名で世代が最も新しい置き場を開くので、署名に今の上書きを
 入れると、管理画面で値を変えた時点で作り直す前に開ける置き場を失う。値を変えて作り直すと、配列を作り直して新しい世代の置き場になる。
 

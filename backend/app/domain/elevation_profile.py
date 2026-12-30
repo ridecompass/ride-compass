@@ -16,7 +16,7 @@
 **標高の無い所は、全体の勾配の分布どおりの坂で走る**（分布の平均の1つの坂にしない）。点が2つ未満の区間と、どちらかの端に値の無い点の間と、公道としてありえない
 勾配の間（標高データの読み違い）は、区間ごとに長さを足し合わせ（`unknown_lengths_m`）、道路網全体の点の間の勾配の分布
 （距離の重み）どおりの坂で走る——平地とみなすと、標高の無い道が坂の無い速い道に見える。分布は道路網を組むときに1回だけ
-求め（`grade_distribution`）、探索の範囲には依らない。
+求め（`grade_weights`・`distribution_of`）、探索の範囲には依らない。
 """
 
 from dataclasses import dataclass
@@ -24,6 +24,8 @@ from dataclasses import dataclass
 import numpy as np
 from numba import njit
 from numpy.typing import ArrayLike
+
+from app.domain.search_graph import range_members
 
 #: 作った坂（標高データでない一様な坂。レンズの換算等）に渡す勾配の上限。読み違いを外す上限を当てない。
 NO_GRADE_LIMIT = float("inf")
@@ -185,11 +187,8 @@ class ProfileSpans:
 
     def flat(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """`(行, 長さ, 走る向きの勾配, 前の点の間から勢いを引き継ぐか)`の平らな並び（行はこの束の中の位置）。"""
-        count = np.asarray(self.count, dtype=np.int64)
-        # 行ごとの範囲 [始まり, 始まり＋数) をつないだ位置（行の先頭からの位置 ＋ 行の始まり）。
-        offset = np.asarray(self.start, dtype=np.int64) - (np.cumsum(count) - count)
-        taken = np.repeat(offset, count) + np.arange(int(count.sum()))
-        return (np.repeat(np.arange(len(count), dtype=np.int32), count),
+        row, taken = range_members(self.start, self.count)
+        return (row.astype(np.int32),
                 np.asarray(self.length_m[taken], dtype=np.float32), np.asarray(self.grade[taken], dtype=np.float32),
                 np.asarray(self.carries[taken], dtype=np.bool_))
 
@@ -217,48 +216,13 @@ SUMMARY_COLUMNS = ("start_elevation_m", "end_elevation_m", "elevation_gain_m", "
 
 
 @njit(cache=True, nogil=True)
-def _steepest_climb(elevation: np.ndarray, along: np.ndarray, min_interval_m: float, max_grade: float) -> float:
-    """点を並べた向きに走ったときの一番急な登り（%、0以上）。測れる候補が無ければNaN。
-
-    GraphHopper の`SlopeCalculator`の max_slope の式（https://github.com/graphhopper/graphhopper/blob/master/core/src/main/java/com/graphhopper/routing/util/SlopeCalculator.java）:
-    3点目からの点ごとに、1つ前の2点の標高の平均から今の点までの勾配（長さは今の間と前の間の半分の和）を、今の間と前の間が
-    どちらも数える間で、前の間が`min_interval_m`より長いときだけ候補にする。数える間の途切れない続きごとに、続きの両端の勾配も、
-    続きの長さが`min_interval_m`以上なら候補にする（欠けた所をまたいで均さない）。短い間ほど標高データの揺れが勾配を大きく揺らす。"""
-    best = np.nan
-    run_rise = 0.0
-    run_length = 0.0
-    previous_counted = False
-    for k in range(1, len(elevation) + 1):
-        counted = False
-        if k < len(elevation):
-            step = along[k] - along[k - 1]
-            counted = not np.isnan(interval_grade(elevation[k - 1], elevation[k], step, max_grade))
-        if counted:
-            rise = elevation[k] - elevation[k - 1]
-            if previous_counted and along[k - 1] - along[k - 2] > min_interval_m:
-                before = elevation[k - 1] - elevation[k - 2]
-                slope = max((rise + before / 2) / (step + (along[k - 1] - along[k - 2]) / 2) * 100.0, 0.0)
-                best = slope if np.isnan(best) else max(best, slope)
-            run_rise += rise
-            run_length += step
-        elif run_length > 0:
-            if run_length >= min_interval_m:
-                slope = max(run_rise / run_length * 100.0, 0.0)
-                best = slope if np.isnan(best) else max(best, slope)
-            run_rise = 0.0
-            run_length = 0.0
-        previous_counted = counted
-    return best
-
-
-@njit(cache=True, nogil=True)
 def profile_summaries(start: np.ndarray, points: np.ndarray, forward: np.ndarray, elevation_m: np.ndarray,
-                      position: np.ndarray, distance_m: np.ndarray, min_interval_m: float, max_grade: float) -> np.ndarray:
+                      position: np.ndarray, distance_m: np.ndarray, max_grade: float) -> np.ndarray:
     """区間の行ごとの、走る向きに見た要約（`(行, SUMMARY_COLUMNS)`の float64）。値のある点が2つ未満の行はどれもNaN。
 
     要約は、隣り合う2点の間のうち勾配として数える間（`interval_grade`）だけから出す。獲得・喪失は数える間の登りと下りの和
-    （数える間が無ければ0）、平均勾配（%）は（獲得−喪失）÷数える間の長さの和で、数える間が無ければNaN。一番急な登りと下りは
-    `_steepest_climb`を走る向きと逆の向きに並べた点に当てる（下りは、逆向きに走ったときの一番急な登り）。"""
+    （数える間が無ければ0）、平均勾配（%）は（獲得−喪失）÷数える間の長さの和、一番急な登りと下り（%、0以上）は数える間の勾配の最大で、
+    数える間が無ければNaN。"""
     summaries = np.full((len(points), 7), np.nan)
     for row in range(len(points)):
         count = points[row]
@@ -275,10 +239,15 @@ def profile_summaries(start: np.ndarray, points: np.ndarray, forward: np.ndarray
         gain = 0.0
         loss = 0.0
         counted_m = 0.0
+        climb = 0.0
+        descent = 0.0
         for k in range(1, count):
             step = along[k] - along[k - 1]
-            if not np.isnan(interval_grade(elevation[k - 1], elevation[k], step, max_grade)):
+            grade = interval_grade(elevation[k - 1], elevation[k], step, max_grade)
+            if not np.isnan(grade):
                 rise = elevation[k] - elevation[k - 1]
+                climb = max(climb, grade)
+                descent = max(descent, -grade)
                 gain += max(rise, 0.0)
                 loss += max(-rise, 0.0)
                 counted_m += step
@@ -288,8 +257,8 @@ def profile_summaries(start: np.ndarray, points: np.ndarray, forward: np.ndarray
         summaries[row, 3] = loss
         if counted_m > 0:
             summaries[row, 4] = (gain - loss) / counted_m * 100.0
-        summaries[row, 5] = _steepest_climb(elevation, along, min_interval_m, max_grade)
-        summaries[row, 6] = _steepest_climb(elevation[::-1].copy(), along[-1] - along[::-1], min_interval_m, max_grade)
+            summaries[row, 5] = climb * 100.0
+            summaries[row, 6] = descent * 100.0
     return summaries
 
 
@@ -321,7 +290,7 @@ def _known_grades(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray
 def grade_weights(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
                   distance_m: np.ndarray, max_grade: float) -> np.ndarray:
     """区間ごとに1行で渡した点の間の、順方向に読んだ勾配の階級ごとの道のり。区間を束に分けて足し合わせた和を
-    `distribution_of`へ渡すと、全区間を一度に渡した`grade_distribution`と同じ分布になる。"""
+    `distribution_of`へ渡すと、全区間を一度に渡したときと同じ分布になる。"""
     grades, lengths = _known_grades(np.asarray(start, dtype=np.int64), np.asarray(points, dtype=np.int64),
                                     np.asarray(elevation_m, dtype=np.float32), np.asarray(position, dtype=np.float32),
                                     np.asarray(distance_m, dtype=np.float64), max_grade)
@@ -338,8 +307,3 @@ def distribution_of(forward_weights: np.ndarray) -> GradeDistribution:
     used = weight > 0
     return GradeDistribution(GRADE_CLASSES[used], weight[used] / weight.sum())
 
-
-def grade_distribution(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
-                       distance_m: np.ndarray, max_grade: float) -> GradeDistribution:
-    """区間ごとに1行で渡した点の間の勾配の分布（道のりの重み。`distribution_of`）。"""
-    return distribution_of(grade_weights(start, points, elevation_m, position, distance_m, max_grade))

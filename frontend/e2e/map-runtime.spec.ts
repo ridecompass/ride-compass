@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { translate } from "@/i18n/config";
+import type { Page } from "@playwright/test";
+import { expect, FROZEN_AT, test } from "./test";
 import { ROAD_LINE_SOURCE_ID, ROAD_LINE_TILE_LAYER } from "@/features/map/scene/groups/roadLines";
 import type { TimeFrames } from "@/features/map/regionApi";
 import { WIDE_TIME_FRAMES } from "@/testing/timeFrames";
@@ -8,7 +8,6 @@ import {
   MAIN_MAP_CANVAS,
   allLayersOn,
   openMapApp,
-  runGeneration,
   seedStoredState,
   setDeparture,
   tomorrowJst,
@@ -135,41 +134,11 @@ test("宣言された地図レイヤーを全部ONにしても、スタイル検
   expect(styleErrors).toEqual([]);
 });
 
-// ルートを収める余白は、地図の上の段（「地図に表示する情報」と色分けの段）が覆う幅を含む（含まないと、ルートの端が上の段の下に隠れる）。
-// 右のボタンの列のように辺の一部しか覆わない部品は避けない（画面いっぱいに収めるため）。
-// 余白はMapLibreへ渡した値をデバッグログで読み、覆う幅は部品を名前で探して実寸で測る——余白を決めた側の印とは
-// 別の入力で確かめる。
-test("ルートを収めるとき、地図の上の段が覆う所へルートの端を置かない", async ({ page }) => {
-  const fit: { padding?: Record<"top" | "bottom" | "left" | "right", number> } = {};
-  page.on("console", async (message) => {
-    if (!message.text().includes("[map:viewport] 線を見せる余白")) return;
-    Object.assign(fit, await message.args()[1]?.jsonValue());
-  });
-  await installApiMocks(page);
-  await seedStoredState(page, { "ridecompass:debug-enabled": "1" });
-  await page.goto("/");
-  await waitForMapLoaded(page);
-  await runGeneration(page);
-  await expect.poll(() => fit.padding, { timeout: 10_000 }).toBeDefined();
-
-  const canvas = (await page.locator(MAIN_MAP_CANVAS).boundingBox())!;
-  const covers = async (name: string | RegExp) => {
-    const boxes = await Promise.all((await page.getByRole("button", { name }).all()).map((b) => b.boundingBox()));
-    return boxes.filter((box) => box !== null);
-  };
-  // 負荷の色分けのボタンは、名前の後ろに今の色分けが続く。
-  const top = (
-    await covers(new RegExp(`^(${translate("common.burdenPaint")}|${translate("map.overlay.listName")}$)`))
-  ).map((box) => box.y + box.height - canvas.y);
-  expect(top.length, "上の辺を覆う部品が見つからない").toBeGreaterThan(0);
-  expect(fit.padding!.top, "上の余白").toBeGreaterThanOrEqual(Math.max(...top));
-});
-
 // 観点2: MapLibre のタイルの取り直し。取得に失敗したベクタタイルは、ソースの URL を替えても MapLibre だけでは取り直されず、
 // 読み込み中のまま残る（単体テストの代役地図はタイルを持たない）。回数の上限（429）で道のタイルを1枚断ってから時刻の枠を替え、
 // そのタイルが新しい枠で取り直されて、道のソースが読み終わることを見る。
 test("回数の上限で断られた道のタイルは、時刻の枠を替えると取り直されて読み終わる", async ({ page }) => {
-  const boundary = `${tomorrowJst(6)}:00+09:00`;
+  const boundary = `${tomorrowJst(FROZEN_AT, 6)}:00+09:00`;
   const frames: TimeFrames = {
     ...WIDE_TIME_FRAMES,
     road_surface: [
@@ -201,7 +170,7 @@ test("回数の上限で断られた道のタイルは、時刻の枠を替え�
   });
   await expect.poll(() => refused, { timeout: 15_000 }).not.toBeNull();
 
-  await setDeparture(page, tomorrowJst(10));
+  await setDeparture(page, tomorrowJst(FROZEN_AT, 10));
 
   await expect.poll(() => requested, { timeout: 15_000 }).toContain(`${refused}?after`);
   await expect

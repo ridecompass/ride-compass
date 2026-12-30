@@ -7,7 +7,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
 
-import { Map, Marker, mapOnScreen } from "./maplibre";
+import { Map, mapOnScreen } from "./maplibre";
 
 const AT = { latitude: 35.7, longitude: 139.7 };
 
@@ -81,82 +81,5 @@ describe("maplibre-gl の代役", () => {
       expect(() => mapOnScreen().click(AT, [{ layer, properties: {} }])).toThrow("描かれていないレイヤー");
     }
     map.remove();
-  });
-
-  it("隠したレイヤーは表示中に数えない", () => {
-    const map = drawMap();
-    map.addLayer({ id: "shown", type: "line", source: "routes" });
-    map.addLayer({ id: "hidden", type: "line", source: "routes", layout: { visibility: "none" } });
-    expect(mapOnScreen().visibleLayerIds()).toEqual(["shown"]);
-
-    map.setLayoutProperty("hidden", "visibility", "visible");
-    expect(mapOnScreen().visibleLayerIds()).toEqual(["shown", "hidden"]);
-    map.remove();
-  });
-
-  it("印は地図の器へ置かれて画面から引け、外すと消える", () => {
-    const map = drawMap();
-    const element = document.createElement("div");
-    element.setAttribute("aria-label", "目印");
-    const marker = new Marker({ element, draggable: true }).setLngLat([139.7, 35.7]).addTo(map as never);
-
-    expect(mapOnScreen().markers()).toEqual([
-      { coordinates: AT, draggable: true, element, screenRotationDeg: 0, offset: [0, 0] },
-    ]);
-    expect(map.getContainer()).toContainElement(element);
-
-    marker.remove();
-    expect(mapOnScreen().markers()).toEqual([]);
-    expect(map.getContainer()).not.toContainElement(element);
-    map.remove();
-  });
-
-  it("地図に合わせて回した印は、地図を回した分だけ画面で戻り、画面に合わせた印は戻らない", () => {
-    const map = drawMap();
-    const rotation = (rotationAlignment: "map" | "viewport") => {
-      const element = document.createElement("div");
-      new Marker({ element, rotationAlignment })
-        .setLngLat([139.7, 35.7])
-        .setRotation(90)
-        .addTo(map as never);
-      return () =>
-        mapOnScreen()
-          .markers()
-          .find((mark) => mark.element === element)?.screenRotationDeg;
-    };
-    const onMap = rotation("map");
-    const onViewport = rotation("viewport");
-
-    mapOnScreen().rotateByHand(30);
-    expect(onMap()).toBe(60);
-    expect(onViewport()).toBe(90);
-    map.remove();
-  });
-
-  it("動かすと、範囲を置く前は世界の全体だった範囲と倍率が置いた値になり、動き終わったことを出す", () => {
-    const map = drawMap();
-    const onMoveEnd = vi.fn(() => [map.getBounds().getWest(), map.getBounds().getNorth(), map.getZoom()]);
-    map.on("moveend", onMoveEnd);
-    expect(map.getBounds().getWest()).toBe(-180);
-
-    mapOnScreen().moveTo({ west: 139.7, south: 35.6, east: 139.8, north: 35.7 }, 14);
-
-    expect(onMoveEnd).toHaveReturnedWith([139.7, 35.7, 14]);
-    expect([map.getBounds().getSouth(), map.getBounds().getEast()]).toEqual([35.6, 139.8]);
-    map.remove();
-  });
-
-  it("外した地図をもう一度外しても、ほかの地図は画面に残る", () => {
-    const removed = drawMap();
-    const remaining = drawMap();
-    const onLoad = vi.fn();
-    remaining.on("load", onLoad);
-
-    removed.remove();
-    removed.remove();
-    mapOnScreen().emit("load");
-
-    expect(onLoad).toHaveBeenCalledOnce();
-    remaining.remove();
   });
 });

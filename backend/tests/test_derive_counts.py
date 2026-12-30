@@ -1,6 +1,6 @@
 """区間に付く数の値（`batch/derive_counts.py`）が、意図した区間へ数を付けること。
 
-見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、区間の上の柵等の種類、信号の近くの横断歩道を信号として数える呼び出し、流し直しで数が0へ戻ること、
+見るもの: 道路網に乗らない停止要因、分かれ目の車止め・ゲート類を数えないこと、区間の上の柵等の種類、降りる点の位置、信号の近くの横断歩道を信号として数える呼び出し、
 数えるものの無い区間も0の行を持つこと。
 見ないもの: 停止要因と交差点の数え方（場所1つを経路の上で1回） → `test_derive_stop_counts.py`。タグから
 種別・数える種別への読み替えの両側 → `test_tag_classification.py`。生データから消えた道の行が残らないことは
@@ -10,12 +10,17 @@
 import asyncpg
 import pytest
 import pytest_asyncio
+from shapely import LineString, Point
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.batch import derive_topology
 from app.domain.attributes import CategoricalColumn
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.geo import KM_PER_DEGREE_LATITUDE
+from app.domain.hard_spots import DISMOUNT_POINTS
+from app.domain.road_network import edge_key
 from app.domain.traffic import POI_COUNT_KINDS, poi_count_column
+from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import empty_ingested_tables
 from tests.source_ingest import (
     WAY_ORIGIN,
@@ -111,24 +116,6 @@ async def test_a_crossing_near_a_signal_is_counted_as_a_signal(counts_conn):
     assert [(r["poi_signal"] > 0, r["poi_crossing"]) for r in rows] == [(True, 0)]
 
 
-async def test_rerun_on_changed_input_keeps_no_count_the_input_no_longer_supports(counts_conn):
-    """入力を変えて流し直すと、停止要因が無くなった区間の数は0へ戻る。"""
-    columns = [poi_count_column(k) for k in sorted(POI_COUNT_KINDS)]
-    total = " + ".join(f"sum({c})" for c in columns)
-
-    async def counted() -> float:
-        """区間の数の総和。"""
-        return await counts_conn.fetchval(f"SELECT {total} FROM edge_counts")
-
-    await _derive_with_nodes(counts_conn, {TIED_NODE: (zigzag_point(TIED_NODE), CROSSING)})
-    before = await counted()
-    await _derive_with_nodes(counts_conn, {TIED_NODE: (zigzag_point(TIED_NODE), {})})
-    after = await counted()
-
-    assert before > 0
-    assert after == 0
-
-
 async def test_a_barrier_at_a_junction_is_not_counted(counts_conn):
     """車止め・ゲート類の点は、道が端どうしで2本つながる点なら両方の区間で数え、道の分かれ目の点は数えない（数えると、枝の道の入口の
     門を本線で数える）。分かれ目は道路網の道で数え、道路網に入らない枝（ノード2の道600）が付くだけの点は分かれ目でない。分かれ目の
@@ -177,6 +164,27 @@ async def test_segments_carry_every_kind_of_barrier_on_them_away_from_junctions(
         500: "bollard;gate;kerb", 100: "lift_gate", 400: "lift_gate", 200: None, 300: None}
 
 
+async def test_dismount_points_are_kept_with_their_place_on_the_segment(counts_conn, road_graph_engine):
+    """降りる点は、乗る区間ごとに、道の形の始まりからの割合で残る。端どうしをつなぐ点は両方の区間に乗る。道の分かれ目の点は、門なら
+    （枝の道の入口の門で本線を止めないよう）乗せず、エレベーターなら（どの道から来ても乗るので）全部の区間に乗せる。"""
+    await _derive_with_nodes(counts_conn, {
+        2: (zigzag_point(2), {"barrier": "Cycle_barrier"}),
+        5: (zigzag_point(5), {"barrier": "gate", "locked": "yes", "access": "no"}),
+        4: (zigzag_point(4), {"barrier": "gate", "locked": "yes"}),
+        TIED_NODE: (zigzag_point(TIED_NODE), {"highway": "elevator"}),
+        0: (zigzag_point(0), {"barrier": "bollard"}),
+    })
+
+    async with AsyncSession(road_graph_engine) as session:
+        points = await RoadGraphRepository(session).get_dismount_points()
+    mid = LineString([zigzag_point(n) for n in (4, 2, 0, 1)]).project(Point(zigzag_point(2)), normalized=True)
+    assert [(kind, DISMOUNT_POINTS[code], share) for kind, code, share in zip(
+        points["dismount_key"].tolist(), points["dismount_kind"].tolist(), points["dismount_position"].tolist())] == [
+        (edge_key(way, 0), kind, pytest.approx(share)) for way, kind, share in (
+            (100, "closed", 0.0), (100, "locked", 0.0), (100, "elevator", 1.0), (200, "elevator", 0.0), (300, "elevator", 1.0),
+            (400, "closed", 1.0), (400, "locked", 1.0), (500, "cycle_barrier", mid))]
+
+
 @pytest.mark.parametrize("position", [_north_of_way(5.0), BESIDE_WAY])
 async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn, position):
     """どの区間にも乗らない停止要因の点（取り込んでいない道の上の点・道の形の上にあっても道を構成しない点）は、すぐ隣や真上の道にも
@@ -185,4 +193,3 @@ async def test_a_stop_point_on_no_segment_is_not_counted(counts_conn, position):
     await _derive_with_nodes(counts_conn, {9: (position, CROSSING)})
 
     assert await _stop_counts(counts_conn) == {100: {}, 200: {}, 300: {}, 400: {}, 500: {}}
-

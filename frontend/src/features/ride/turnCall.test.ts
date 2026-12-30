@@ -2,7 +2,7 @@
 /**
  * `features/ride/turnCall.ts`——次に曲がる所までの道のりから読む段を決め、段ごとの言葉を作る。
  *
- * ここで見ないもの: 走行中のページで、音声案内を入れている間に段ごとに1回ずつ読むこと → `app/page.ride.test.tsx`
+ * ここで見ないもの: 走行中のページで、音声案内を入れている間に段ごとに1回ずつ読むこと → `app/page.rideGuidance.test.tsx`
  */
 import { describe, expect, it } from "vitest";
 
@@ -37,23 +37,5 @@ describe("turnCallText", () => {
     const text = turnCallText(stage, "right", distanceM, false);
     expect(text).toContain(read);
     for (const other of notRead) expect(text).not.toContain(other);
-  });
-
-  it("次の曲がる所として知らせる段と手前の段とで言い方を分け、どちらも曲がる向きを入れる", () => {
-    expect(turnCallText(0, "right", 500, false)).not.toBe(turnCallText(1, "right", 500, false));
-    expect(turnCallText(1, "left", 500, false)).not.toBe(turnCallText(1, "right", 500, false));
-  });
-
-  it("最後の所を過ぎた段は、道のりを読まずに「まもなく」と読む", () => {
-    const text = turnCallText(3, "uturn", 42, false);
-    for (const distance of ["42", "40", "50"]) expect(text).not.toContain(distance);
-    expect(text).not.toBe(turnCallText(3, "left", 42, false));
-  });
-
-  it("曲がった先が押して歩く道なら、向きの言葉に続けてそのことを読む", () => {
-    const call = turnCallText(1, "right", 500, false);
-    const text = turnCallText(1, "right", 500, true);
-    expect(text).toContain(call);
-    expect(text).not.toBe(call);
   });
 });

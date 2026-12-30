@@ -8,7 +8,7 @@ import type { MapScene } from "@/features/map/scene/mapScene";
 import {
   ROUTE_HIT_TARGET_CANDIDATE,
   ROUTE_HIT_TARGET_SEGMENT,
-  ROUTE_HIT_TARGET_SPLICE_BAND,
+  ROUTE_HIT_TARGET_EDIT_OPTION,
 } from "@/features/map/scene/groups/routes";
 import { ROUTE_SEGMENT_INDEX_PROPERTY } from "@/features/map/scene/groups/routeSources";
 import { POINT_HIT_TARGET } from "@/features/map/scene/groups/points";
@@ -18,9 +18,10 @@ import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
 import type { MapPopupControls } from "@/features/map/MapView/useMapPopups";
 import { pointMembers } from "@/lib/mapDisplay/pointLayers";
-import { projectOnEdge, type EdgeProjection } from "@/lib/localPlane";
+import { nearestEdge } from "@/lib/localPlane";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import { MapGestures, type MapGestureAction } from "@/features/map/MapView/mapGestures";
+import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import { openableFeatureAmong, pointsAmong, type MapTapMode } from "@/features/map/MapView/mapTapHits";
 
 /** 押した所から道を拾う幅（画素）。指の幅ほどずれても、その道を押したとみなす。 */
@@ -54,34 +55,16 @@ export interface MapTapState {
   selectedRoute: { readonly segments: readonly RouteSegmentDetail[] } | null;
   /** 点の位置を、選んでいるルートに当てたルートの上の位置。ルートを選んでいない・ルートの形が無ければnull。 */
   sidePointAlong: (lngLat: readonly [number, number]) => { km: number; offsetM: number } | null;
-  onSpliceStretchSelect: (index: number) => void;
+  /** ルート編集の間に、ルートの線を押したとき（押した所）。 */
+  onEditRoutePress: (id: string, at: Coordinates) => void;
   onRouteSelect: (routeId: string) => void;
-  /** 地図に描いた帯を押したとき（0から数えた帯の番号）。描く間に帯の無い所を押したときはnull。 */
-  onBandSelect: (index: number | null) => void;
-}
-
-// 区間の当たり判定は見た目の線より広いため、区間の小窓を置く点を区間の線上の最寄りの点へ寄せる。区間の距離なら
-// 押した地点の緯度で平面へ落とした近似で足りる。
-function nearestPointOnLineString(
-  coordinates: readonly (readonly [number, number])[],
-  point: readonly [number, number],
-): [number, number] {
-  let best: EdgeProjection | null = null;
-  for (let i = 0; i < coordinates.length - 1; i++) {
-    const projected = projectOnEdge(point, coordinates[i], coordinates[i + 1]);
-    if (best === null || projected.offsetM < best.offsetM) best = projected;
-  }
-  if (best !== null) return best.point;
-  const [lng, lat] = coordinates[0] ?? point;
-  return [lng, lat];
+  /** 地図に描いた帯を押したとき（0から数えた帯の番号と、押した所）。描く間に帯の無い所を押したときは、番号がnull。 */
+  onBandPress: (index: number | null, at: Coordinates) => void;
 }
 
 /** 押した所（緯度経度と、地図の左上からの画素）。マウスの出来事も指の出来事も持つ。 */
 type PointedAt = Pick<MapMouseEvent, "lngLat" | "point">;
-
-/** 何も無い所のタップを受けるまで待つ時間（ms）。この間に利用者の操作で地図が動き出したら（MapLibre のダブルタップ・ダブルクリックの
- * 拡大）、受けない。MapLibre がダブルタップとみなす間（タップを数える部品の`MAX_TAP_INTERVAL`。公開の設定ではない）と同じ長さ。 */
-export const TAP_CONFIRM_MS = 500;
+const coordinatesOf = ({ lngLat }: PointedAt): Coordinates => ({ latitude: lngLat.lat, longitude: lngLat.lng });
 
 /** 地図を押す・なぞる操作を結ぶ。状態は押した瞬間に`current`から読む。外すときは返した関数を呼ぶ。
  *
@@ -91,26 +74,23 @@ export const TAP_CONFIRM_MS = 500;
  * と、利用者の操作かを示す`originalEvent`）。 */
 export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTapState }, popups: MapPopupControls) {
   const gestures = new MapGestures();
-  /** 受けるのを待っている何も無い所のタップ。 */
-  const waitingTaps = new Set<ReturnType<typeof setTimeout>>();
-  function cancelWaitingTaps() {
-    for (const timer of waitingTaps) clearTimeout(timer);
-    waitingTaps.clear();
+  /** 受けるのを待っているタップ。 */
+  let waitingTap: ReturnType<typeof setTimeout> | undefined;
+  function cancelWaitingTap() {
+    clearTimeout(waitingTap);
   }
 
   // 部品が返したことをする。タップですることは押した瞬間に決める。
   function act(action: MapGestureAction | null, e: PointedAt, tap?: () => void) {
     if (action === null || latest.current.tapsLocked) return;
+    // 確かめを待っている押しは、次の押しで捨てる（後の押しだけを受け、先の押しで後に開いた小窓を閉じない）。
+    cancelWaitingTap();
     if (action === "longPress") {
       if (latest.current.tapMode !== "band") handleLongPress(e);
     } else if (action === "tap") {
       handleTap(tap);
     } else {
-      const timer = setTimeout(() => {
-        waitingTaps.delete(timer);
-        handleTap(tap);
-      }, TAP_CONFIRM_MS);
-      waitingTaps.add(timer);
+      waitingTap = setTimeout(() => handleTap(tap), TAP_CONFIRM_MS);
     }
   }
 
@@ -139,13 +119,13 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     map.on("contextmenu", (e) => act(gestures.handle({ type: "contextmenu" }), e)),
     map.on("movestart", (e) => {
       const byUser = e.originalEvent !== undefined;
-      if (byUser) cancelWaitingTaps();
+      if (byUser) cancelWaitingTap();
       gestures.handle({ type: "movestart", byUser });
     }),
     map.on("moveend", () => gestures.handle({ type: "moveend" })),
   ];
 
-  // 長押しは、どの意味の間も、上に点や区間が描かれていても押した所に近い道を開く（どこにでも点が描かれる所で、道を
+  // 長押しは、帯を描く間を除き、上に点や区間が描かれていても押した所に近い道を開く（どこにでも点が描かれる所で、道を
   // 開けなくならないように）。近くに道が無ければ、開いている小窓をそのまま残す。
   function handleLongPress(e: PointedAt) {
     roadAsk += 1;
@@ -163,7 +143,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   }
 
   // その意味が開ける地物を開く。開ける物の無い所を押すと、描く間は帯の選びを外して描く前に開いた小窓を閉じ、ほかは小窓を開いている間は
-  // 閉じるだけにし、開いていなければ地点の意味の間は押した所へ選んでいる地点を置く（道の上を目的地にしたいこともある）。
+  // 閉じるだけにし、開いていなければ開く意味の間は押した所の地点の小窓を開く。
   /** タップですることと、それが開ける地物に当たったか。 */
   function tapAt(e: PointedAt): { hitsTarget: boolean; run: () => void } {
     const features = interactiveFeaturesAt(e.point);
@@ -175,7 +155,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
         hitsTarget: false,
         run: () => {
           popups.close();
-          latest.current.onBandSelect(null);
+          latest.current.onBandPress(null, coordinatesOf(e));
         },
       };
     }
@@ -241,12 +221,9 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     });
   }
 
-  // 乗り換えられる区間の帯を押したら、その区間の道を選ぶ（選ぶ操作の中心を地図へ置く）。
-  function openSpliceStretch(feature: MapGeoJSONFeature) {
-    const index = feature.properties.index;
-    if (typeof index !== "number") return;
+  function openEditOption(feature: MapGeoJSONFeature, e: PointedAt) {
     popups.close();
-    latest.current.onSpliceStretchSelect(index);
+    latest.current.onEditRoutePress(String(feature.properties.routeId), coordinatesOf(e));
   }
 
   // 押した区間は、選んでいる候補の同じ番号の区間（地図の区間の線は番号と塗る値だけを持つ）。
@@ -254,7 +231,10 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const index = feature.properties[ROUTE_SEGMENT_INDEX_PROPERTY];
     const segment = typeof index === "number" ? latest.current.selectedRoute?.segments[index] : undefined;
     if (segment === undefined) return;
-    const [snappedLng, snappedLat] = nearestPointOnLineString(segmentPath(segment), [e.lngLat.lng, e.lngLat.lat]);
+    // 区間の当たり判定は見た目の線より広いため、区間の小窓を置く点を区間の線上の最寄りの点へ寄せる。
+    const path = segmentPath(segment);
+    const tapped: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+    const [snappedLng, snappedLat] = nearestEdge(path, tapped)?.point ?? path[0] ?? tapped;
     latest.current.onRouteSegmentSelect({ segment, latitude: snappedLat, longitude: snappedLng });
   }
 
@@ -270,11 +250,15 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     string,
     (feature: MapGeoJSONFeature, e: PointedAt, features: readonly MapGeoJSONFeature[]) => void
   >([
-    [ROUTE_HIT_TARGET_SPLICE_BAND, openSpliceStretch],
+    [ROUTE_HIT_TARGET_EDIT_OPTION, openEditOption],
     [ROUTE_HIT_TARGET_SEGMENT, openRouteSegment],
     [ROUTE_HIT_TARGET_CANDIDATE, openRouteCandidate],
     [POINT_HIT_TARGET, openPoint],
-    [BAND_HIT_TARGET, (feature) => latest.current.onBandSelect(Number(feature.properties[BAND_NUMBER_PROPERTY]) - 1)],
+    [
+      BAND_HIT_TARGET,
+      (feature, e) =>
+        latest.current.onBandPress(Number(feature.properties[BAND_NUMBER_PROPERTY]) - 1, coordinatesOf(e)),
+    ],
   ]);
 
   function handleMouseMove(e: MapMouseEvent) {
@@ -284,7 +268,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
 
   subscriptions.push(map.on("mousemove", handleMouseMove));
   return () => {
-    cancelWaitingTaps();
+    cancelWaitingTap();
     for (const subscription of subscriptions) subscription.unsubscribe();
   };
 }

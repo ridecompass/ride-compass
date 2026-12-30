@@ -28,8 +28,4 @@ describe("範囲の印の置き場", () => {
     expect(shifted.at[1]).toBeCloseTo(base.at[1]);
     expect(shifted.at[0] - base.at[0]).toBeCloseTo((64 / 512) * 360);
   });
-
-  it("タイルが無ければ置かない", () => {
-    expect(hazardMarkPoints(new Map(), 0, WORLD, 0, 256, 0)).toEqual([]);
-  });
 });

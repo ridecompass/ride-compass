@@ -101,7 +101,7 @@ test("S3 時刻で変わる入力", async ({ page }) => {
             return;
           }
           const before = watch.lensTiles.length;
-          await setDeparture(page, tomorrowJst(hour));
+          await setDeparture(page, tomorrowJst(new Date(), hour));
           await settleMap(page);
           const received = () => watch.lensTiles.slice(before).filter((entry) => entry.lensId === lens.lensId);
           await expect.poll(() => received().length, { timeout: 15_000 }).toBeGreaterThan(0);

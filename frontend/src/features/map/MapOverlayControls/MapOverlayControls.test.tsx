@@ -11,8 +11,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { categoriesOf, chip, LIST_NAME, propsOf, ROAD, setup } from "@/testing/mapOverlayControls";
-import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
+import { chip, LIST_NAME, propsOf, setup } from "@/testing/mapOverlayControls";
 import MapOverlayControls from "./MapOverlayControls";
 import type { LegendFilterSummaryAxis } from "./LegendDetails";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
@@ -37,21 +36,10 @@ afterEach(() => {
 });
 
 describe("一覧の行", () => {
-  it("ONをチェックで表し、押すとレイヤーidと反転した値で知らせる", async () => {
-    const { user, props } = await setup([chip("shown", { on: true }), chip("other")]);
-
-    expect(screen.getByRole("checkbox", { name: "shown" })).toBeChecked();
-    await user.click(screen.getByRole("checkbox", { name: "shown" }));
-    await user.click(screen.getByRole("checkbox", { name: "other" }));
-    expect(props.onToggle.mock.calls).toEqual([
-      ["shown", false],
-      ["other", true],
-    ]);
-  });
-
-  it("▾は、凡例があればOFFでも出し（ONにすると何が出るかを先に確かめられる）、説明も凡例も無ければ出さない。押すと内訳を一覧の中の行の下に開き、もう一度押すと閉じる", async () => {
+  it("▾は、凡例か説明があればOFFでも出し（ONにすると何が出るかを先に確かめられる）、説明も凡例も無ければ出さない。押すと内訳を一覧の中の行の下に開き、もう一度押すと閉じる", async () => {
     const { user, list } = await setup([
       chip("member", { legendDetails: [legend("a", ["1"])] }),
+      chip("with_hint", { panelHint: "説明文" }),
       chip("empty", { on: true }),
     ]);
     expect(
@@ -66,17 +54,10 @@ describe("一覧の行", () => {
     expect(
       screen.queryByRole("region", { name: translate("map.legend.rowDetails", { label: "member" }) }),
     ).not.toBeInTheDocument();
-  });
-
-  it("説明は凡例と一緒に行の▾1つで行のすぐ下に開き、説明も凡例も無い行は▾を出さない", async () => {
-    const { user, list } = await setup([chip("with_hint", { panelHint: "説明文" }), chip("bare")]);
+    await user.click(screen.getByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }));
     expect(
-      within(list).queryByRole("button", { name: translate("map.legend.rowDetails", { label: "bare" }) }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      within(list).getByRole("button", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
-    );
-    expect(within(list).getByText("説明文")).toBeVisible();
+      within(list).getByRole("region", { name: translate("map.legend.rowDetails", { label: "with_hint" }) }),
+    ).toHaveTextContent("説明文");
   });
 });
 
@@ -92,18 +73,20 @@ describe("▾の凡例", () => {
     };
   }
 
-  it("絞り込める軸は、軸の名前の見出しを持ち、1行ずつと見出しでまとめて切り替えられる", async () => {
+  it("絞り込める軸は、軸の名前の見出しを持ち、隠していない行にチェックを付け、1行ずつと見出しでまとめて切り替えられる", async () => {
     const { user, props, panel } = await openDetails(
-      chip("layer", { on: true, legendDetails: [legend("a", ["1", "2"])] }),
+      chip("layer", { on: true, legendDetails: [legend("a", ["1", "2"], ["2"])] }),
     );
     expect(within(panel).getByText("軸a")).toBeInTheDocument();
-    await user.click(within(panel).getByRole("checkbox", { name: /項目1/ }));
+    expect(within(panel).getByRole("checkbox", { name: /項目1/ })).toBeChecked();
+    expect(within(panel).getByRole("checkbox", { name: /項目2/ })).not.toBeChecked();
+    await user.click(within(panel).getByRole("checkbox", { name: /項目2/ }));
     await user.click(
       within(panel).getByRole("checkbox", { name: translate("map.legend.toggleAllOf", { heading: "軸a" }) }),
     );
 
-    expect(props.onLegendEntryToggle).toHaveBeenCalledWith("a", "1");
-    expect(props.onLegendAxisSetHidden).toHaveBeenCalledWith("a", ["1", "2"]);
+    expect(props.onLegendEntryToggle).toHaveBeenCalledWith("a", "2");
+    expect(props.onLegendAxisSetHidden).toHaveBeenCalledWith("a", []);
   });
 
   it("絞り込めない軸（axisIdが無い）はチェックボックスを出さず、非表示の行に印を付ける", async () => {
@@ -171,7 +154,7 @@ describe("行の印", () => {
       chip("off", { dataStatus: "error", title: "説明" }),
       chip("normal", { on: true, title: "説明" }),
     ]);
-    expect(rowTitle("on")).toBe(`説明[${LAYER_DATA_STATUS_LABELS.empty}]`);
+    expect(rowTitle("on")).toBe(`説明（${LAYER_DATA_STATUS_LABELS.empty}）`);
     expect(rowTitle("off")).toBe("説明");
     expect(rowTitle("normal")).toBe("説明");
   });
@@ -210,29 +193,6 @@ describe("行の印", () => {
   });
 });
 
-describe("道路の色", () => {
-  const BY_CLASS = translate("map.overlay.roadColoringByClass");
-  const BY_AVOIDANCE = translate("map.overlay.roadColoringByAvoidance");
-  const OPEN_ROAD_TAB = translate("map.overlay.openRoadTab");
-  const layers = [chip("highway"), chip("elevation", { category: categoriesOf("environment")[0] })];
-  const group = (list: HTMLElement, key: string) =>
-    within(list).getByRole("region", { name: MAP_OVERLAY_GROUP_LABELS[key] });
-
-  it("避け方の行のある層を持つまとまりにだけ切り替えを置き、選ぶと知らせ、避け方ごとの間だけ「避け方を変える」で詳細設定の道路を開く", async () => {
-    const byClass = await setup(layers, { roadColoring: { value: "class", layerIds: ["highway"] } });
-    expect(within(group(byClass.list, ROAD)).getByRole("radio", { name: BY_CLASS })).toBeChecked();
-    expect(within(group(byClass.list, "environment")).queryByRole("radio", { name: BY_CLASS })).toBeNull();
-    expect(within(byClass.list).queryByRole("button", { name: OPEN_ROAD_TAB })).toBeNull();
-    await byClass.user.click(within(byClass.list).getByRole("radio", { name: BY_AVOIDANCE }));
-    expect(byClass.props.roadColoring.onChange).toHaveBeenCalledWith("avoidance");
-    byClass.unmount();
-
-    const byAvoidance = await setup(layers, { roadColoring: { value: "avoidance", layerIds: ["highway"] } });
-    await byAvoidance.user.click(within(group(byAvoidance.list, ROAD)).getByRole("button", { name: OPEN_ROAD_TAB }));
-    expect(byAvoidance.props.roadColoring.onOpenRoadSettings).toHaveBeenCalledOnce();
-  });
-});
-
 describe("見た目のタブ", () => {
   it.each([
     { routeOnly: false, choose: translate("map.look.routeOnly"), routeOnlyAfter: true },
@@ -246,13 +206,6 @@ describe("見た目のタブ", () => {
       expect(props.range.onChange).toHaveBeenCalledWith(routeOnlyAfter);
     },
   );
-
-  it("地図の色で「暗い」を選ぶと知らせる", async () => {
-    const { user, props, list } = await setup([]);
-    await user.click(within(list).getByRole("tab", { name: translate("map.overlay.lookTab") }));
-    await user.click(within(list).getByRole("radio", { name: translate("map.look.dark") }));
-    expect(props.mapTheme.onChange).toHaveBeenCalledWith("dark");
-  });
 });
 
 describe("まとめての操作", () => {

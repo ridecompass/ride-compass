@@ -75,7 +75,7 @@
 | モジュール | 内容 |
 |---|---|
 | [ルート生成エンジン・経路探索](backend/routing-engine.md) | road_graphエンジン（探索の土台・前段・仕上げの探索・候補の評価）・レグ別コスト配列・較正値・生成のAPI |
-| [戦略層・候補の並び](backend/route-strategy.md) | 生成の骨組みと距離の有無で分かれる仕上げの戦略、候補の並び順・id・種類・最速の印 |
+| [戦略層・候補の並び](backend/route-strategy.md) | 生成の骨組み、候補の決まりと選び方、候補の並び順・id・種類・最速の印 |
 | [道路網の配列と切り出し](backend/road-network.md) | 道路網全体の配列の組み立てと置き場・探索範囲の切り出しと読み込む量の上限・読み出し専用のリポジトリ |
 | [費用・材料](backend/evaluation-scoring.md) | 0次フィルタ・費目の帳簿の式・道の区分と費用の軸の管理DB・材料カタログ |
 | [レンズ・道ごとの値の配信](backend/dynamic-way-values.md) | 地図のレンズを路面タイルのフィーチャーの鍵で配り、路面タイルが焼く地図の線の層の値を求める層 |
@@ -90,6 +90,7 @@
 | モジュール | 内容 |
 |---|---|
 | [ルート設定・結果パネル](frontend/route-settings-and-results.md) | 負荷の倍率・候補一覧・負荷の内訳 |
+| [地点の指定と探す](frontend/route-points.md) | 地点の置き方・並べ替え・名前と辺り・住所と施設で探す・保存した地点・地図のピン |
 | [地図: 軸・ルート色分け](frontend/map-axis-coloring.md) | 式の木と道ごとの材料で塗るレンズの描画 |
 | [地図: 動的気象レイヤー](frontend/dynamic-weather-layers.md) | 降水・キキクル等の地図表示 |
 | [地図: 静的レイヤー・道路表示](frontend/static-map-layers.md) | 路面・道路種別・自転車レーン・POI・事故の地図表示（描く層の宣言） |

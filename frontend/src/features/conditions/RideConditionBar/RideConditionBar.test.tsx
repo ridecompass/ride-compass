@@ -1,13 +1,11 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
 import { jst } from "@/testing/jst";
 import { rideConditionsOf } from "@/testing/rideConditions";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-
-import { LENS_LINK_DESCRIPTION } from "@/lib/lensLink";
 
 import { DEPARTURE_STEPS, type DepartureStep } from "./departureTimeline";
 import type { RideConditionBarProps } from "./RideConditionBar";
@@ -35,12 +33,7 @@ function conditionButton(name: string) {
 
 beforeEach(() => {
   window.localStorage.clear();
-  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 type Props = RideConditionBarProps;
@@ -65,12 +58,13 @@ async function openRuler(step?: DepartureStep) {
 
 describe("走行条件の札 出発時刻", () => {
   it.each([
-    ["今日は時刻だけを1行", "2026-09-24T09:05", ["9:05"]],
-    ["別の日は日付と時刻を2行に分けて（列の幅に収める）", "2026-09-25T13:00", ["9/25", "13:00"]],
-  ])("出発時刻を、%s出す", (_case, departure, lines) => {
+    ["今日は時刻だけを", "2026-09-24T09:05", ["9:05"], ["9/24"]],
+    ["別の日は日付と時刻を", "2026-09-25T13:00", ["9/25", "13:00"], []],
+  ])("出発時刻を、%s出す", (_case, departure, shown, hidden) => {
     renderBar({ departureTime: jst(departure) });
     const button = conditionButton(DEPARTURE);
-    expect([...button.lastElementChild!.firstElementChild!.children].map((line) => line.textContent)).toEqual(lines);
+    for (const text of shown) expect(button).toHaveTextContent(text);
+    for (const text of hidden) expect(button).not.toHaveTextContent(text);
   });
 
   it("開くと、見出し「出発時刻」と日時の入力欄に日本時間で今の出発時刻を入れて出し、直接指定した日時を日本時間として渡す", async () => {
@@ -100,23 +94,18 @@ describe("走行条件の札 出発時刻", () => {
     expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-24T11:00"));
   });
 
-  it("刻みを切り替えると「今」へ戻し、選んだ刻みは画面を開き直しても残る", async () => {
-    const props = renderBar({ departureTime: jst("2026-09-24T11:00") });
+  it("刻みを切り替えると「今」へ戻し、開いたままの目盛りをその刻みに作り直し、選んだ刻みは画面を開き直しても残る", async () => {
+    const props = renderBar({ departureTime: jst("2026-09-24T09:05") });
     await openRuler("5min");
     expect(props.onDepartureNow).toHaveBeenCalled();
     expect(props.onDepartureTimeChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: timeSlider("nextLabel") }));
+    expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-24T09:10"));
     cleanup();
 
     renderBar();
     await openRuler();
     expect(screen.getByRole("radio", { name: stepName("5min") })).toBeChecked();
-  });
-
-  it("開いたまま刻みを5分へ切り替えると、目盛りを5分刻みに作り直す", async () => {
-    const props = renderBar({ departureTime: jst("2026-09-24T09:05") });
-    await openRuler("5min");
-    await userEvent.click(screen.getByRole("button", { name: timeSlider("nextLabel") }));
-    expect(props.onDepartureTimeChange).toHaveBeenCalledWith(jst("2026-09-24T09:10"));
   });
 
   it("閉じて開き直すと、開き直した時刻から目盛りを作り直す", async () => {
@@ -180,16 +169,5 @@ describe("走行条件の札 巡航速度", () => {
     expect(props.onSpeedKmhChange).toHaveBeenCalledWith(MAX);
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
     expect(screen.getByRole("button", badge)).toBeInTheDocument();
-  });
-});
-
-describe("走行条件の札 地図の塗りとの結び", () => {
-  it.each([
-    [{ linkedDeparture: true, linkedSpeed: false }, [LENS_LINK_DESCRIPTION, null]],
-    [{ linkedDeparture: false, linkedSpeed: true }, [null, LENS_LINK_DESCRIPTION]],
-  ])("いまの地図の塗りが決まっている条件（%j）のボタンにだけ、そう添える", (linked, descriptions) => {
-    renderBar(linked);
-    const buttons = [conditionButton(DEPARTURE), conditionButton(SPEED)];
-    expect(buttons.map((button) => button.getAttribute("aria-description"))).toEqual(descriptions);
   });
 });

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { createLiveValue } from "@/lib/liveValue";
 
 // 部品が付ける、説明を見る状態のための印と、説明を見る状態を出している間か。印を付け・間かを読むのは部品の層で、印を読み・間を知らせるのは
 // 説明を見る状態（`components/UsageGuide`）。
@@ -11,32 +12,20 @@ export function isInUsageGuide(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(`[${USAGE_GUIDE_ATTRIBUTE}]`) !== null;
 }
 
-/** 出している説明を見る状態の数と、その変わり目を聞く口。 */
-let shownGuides = 0;
-const shownListeners = new Set<() => void>();
-
-function subscribeShown(listener: () => void) {
-  shownListeners.add(listener);
-  return () => {
-    shownListeners.delete(listener);
-  };
-}
+/** 出している説明を見る状態の数。 */
+const shownGuides = createLiveValue(0);
 
 /** 説明を見る状態を出したと知らせる。返した関数で、出すのをやめたと知らせる。 */
 export function showUsageGuide(): () => void {
-  shownGuides += 1;
-  for (const listener of shownListeners) listener();
-  return () => {
-    shownGuides -= 1;
-    for (const listener of shownListeners) listener();
-  };
+  shownGuides.set(shownGuides.current() + 1);
+  return () => shownGuides.set(shownGuides.current() - 1);
 }
 
 /** 説明を見る状態を出している間か。 */
 export function useUsageGuideShown(): boolean {
   return useSyncExternalStore(
-    subscribeShown,
-    () => shownGuides > 0,
+    shownGuides.subscribe,
+    () => shownGuides.current() > 0,
     () => false,
   );
 }

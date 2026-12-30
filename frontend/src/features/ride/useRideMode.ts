@@ -36,14 +36,18 @@ interface RideOnMap {
    * 1秒に何十回も変わるので、描き直さずに読む口で渡す。 */
   facing: LiveValue<number | null>;
   following: boolean;
+  /** 地図を区間・小窓へ寄せるために追うのを休んでいる間か（小窓を閉じると追い直す）。 */
+  showing: boolean;
   /** 今の速さ（時速km）。分からなければnull。 */
   speedKmh: number | null;
   /** 進む向きを上にするか（偽なら北が上）。 */
   headingUp: boolean;
-  /** 利用者が地図を動かした・区間を選んだ（追うのを休む）。 */
+  /** 利用者が地図を動かした（追うのを休む）。 */
   onPause: () => void;
-  /** 区間の選びを外した（地図を動かして休んでいれば追い直す）。 */
+  /** 追い直す（休んでいれば）。 */
   onResume: () => void;
+  /** 地図を区間・小窓へ寄せる（追うのを休み、小窓を閉じると追い直す）。 */
+  onShow: () => void;
   /** 進む向きを上にするかを選んだ。 */
   onHeadingUpChange: (headingUp: boolean) => void;
   /** 追っている間の倍率。この走行でまだ決まっていなければnull（地図が走り始めのそのときの倍率を知らせる）。 */
@@ -65,6 +69,8 @@ interface UseRideModeResult {
   fixedAtMs: number | null;
   /** 最後に受けた位置の誤差（m、端末が返す95%の信頼の半径）。位置をまだ受けていない・走行モードでない間はnull。 */
   accuracyM: number | null;
+  /** 最後に受けた位置が持つ進む向き（真北0・時計回りの度）。位置の動きからは測らない。取れない・止まっている・走行モードでない間はnull。 */
+  headingDeg: number | null;
   /** 位置を受けている間、画面が自動で消えないよう頼めているか（画面が消えると位置も届かなくなる）。 */
   screenWakeLock: ScreenWakeLockStatus;
   /** スマホの向きを読む許しを、利用者の操作の中で求め直す口。操作の外（読み込み直しの始め直し）で求めて聞けなかった間だけ値がある。 */
@@ -91,11 +97,21 @@ const WATCH_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0
 /**
  * 走行モード: 休んでいる間を除いて現在地を受け取り続け、地図に追わせる。`plausibleMaxKmh`は走りとしてありえる速さの上限（時速km）で、受けた位置から
  * 出した速さがこれを超えたら、出どころを添えた警告をデバッグログに出す（デバッグログを警告で絞れば、外れた速さの行だけが残る）。
- * 分からなければ警告を出さない。`onEnd`は案内を終えて記録を止めたあとに呼ぶ。
+ * 分からなければ警告を出さない。`onBegin`は止まっている所から走り出したとき（休んだまま戻すときも）、`onEnd`は案内を終えて記録を
+ * 止めたあとに呼ぶ。`onLeave`は位置を受けるのをやめたとき（休む・止める）に、最後に受けた位置（無ければnull）を渡す。
  */
-export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => void): UseRideModeResult {
+export function useRideMode(
+  plausibleMaxKmh: number | undefined,
+  {
+    onBegin,
+    onEnd,
+    onLeave,
+  }: { onBegin?: () => void; onEnd?: () => void; onLeave?: (last: Coordinates | null) => void } = {},
+): UseRideModeResult {
   const t = useTranslations("ride.mode");
-  const [status, setStatus] = useState<RideStatus>("off");
+  // `showing`は、地図を区間・小窓へ寄せるために追うのを休んでいる間（小窓を閉じると追い直す）。外へは休んでいる間（`paused`）として見せる。
+  const [mode, setStatus] = useState<RideStatus | "showing">("off");
+  const status: RideStatus = mode === "showing" ? "paused" : mode;
   const [error, setError] = useState<string | null>(null);
   const [fix, setFix] = useState<Fix | null>(null);
   const [headingUp, setHeadingUp] = useState(false);
@@ -110,10 +126,14 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   // 位置を受ける口は始めたときに1度だけ渡すので、上限と終えたときの知らせは描くたびに移して最新を読む。
   const plausibleMax = useRef(plausibleMaxKmh);
   const ended = useRef(onEnd);
+  const began = useRef(onBegin);
+  const left = useRef(onLeave);
   useEffect(() => {
     plausibleMax.current = plausibleMaxKmh;
     ended.current = onEnd;
-  }, [plausibleMaxKmh, onEnd]);
+    began.current = onBegin;
+    left.current = onLeave;
+  }, [plausibleMaxKmh, onEnd, onBegin, onLeave]);
   useEffect(() => {
     recordRideStatus(status, Date.now());
   }, [status]);
@@ -134,6 +154,8 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
       stopWatching();
       setStatus(next);
       setFix(null);
+      // 位置を受ける口は始めたときの手続きを持つので、最後に受けた位置は参照から読む。
+      left.current?.(published.current?.position ?? null);
       motion.current = null;
       travelReading.current = null;
       published.current = null;
@@ -154,7 +176,7 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   const start = useCallback(() => {
     if (!navigator.geolocation) {
       setError(t("unavailable"));
-      return;
+      return false;
     }
     // iPhone は向きを読む許しを利用者の操作の中でしか求められないので、始めるボタンの操作の中で求める。
     requestHeading();
@@ -194,6 +216,7 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
           travel: travelReading.current,
           fixedAtMs: received.timestamp,
           accuracyM,
+          headingDeg: finiteOrNull(heading),
         };
         if (!shouldPublish(published.current, candidate)) return;
         published.current = candidate;
@@ -209,20 +232,26 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
       },
       WATCH_OPTIONS,
     );
+    return true;
   }, [stop, requestHeading, t]);
 
   const press = useCallback(() => {
-    if (status === "off") start();
-    else {
+    if (status === "off") {
+      if (start()) began.current?.();
+    } else {
       stop();
       debugLog("ride:mode", "止めた");
     }
   }, [status, start, stop]);
   const rest = useCallback(() => {
+    if (status === "off") began.current?.();
     leave("resting");
     debugLog("ride:mode", "休んだ");
-  }, [leave]);
-  const followAgain = useCallback(() => setStatus((current) => (current === "paused" ? "following" : current)), []);
+  }, [status, leave]);
+  const followAgain = useCallback(
+    () => setStatus((current) => (current === "paused" || current === "showing" ? "following" : current)),
+    [],
+  );
   const resume = useCallback(() => {
     if (status === "resting") start();
     else followAgain();
@@ -240,6 +269,10 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
   // 最初の位置を待つ間に地図を動かしても、届いた位置は受けて点を動かし、追い直すまで地図は動かさない。
   const pause = useCallback(
     () => setStatus((current) => (current === "off" || current === "resting" ? current : "paused")),
+    [],
+  );
+  const show = useCallback(
+    () => setStatus((current) => (current === "off" || current === "resting" ? current : "showing")),
     [],
   );
 
@@ -268,16 +301,18 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
             bearing: travel?.bearing ?? null,
             facing,
             following: status === "following",
+            showing: mode === "showing",
             speedKmh,
             headingUp,
             onPause: pause,
             onResume: followAgain,
+            onShow: show,
             onHeadingUpChange: setHeadingUp,
             zoomBase,
             onZoomBaseChange: setZoomBase,
             locked,
           },
-    [status, position, travel, facing, speedKmh, headingUp, pause, followAgain, zoomBase, locked],
+    [status, mode, position, travel, facing, speedKmh, headingUp, pause, followAgain, show, zoomBase, locked],
   );
 
   const screenWakeLock = useScreenWakeLock(receiving);
@@ -289,6 +324,7 @@ export function useRideMode(plausibleMaxKmh: number | undefined, onEnd?: () => v
     speedKmh,
     fixedAtMs: fix?.fixedAtMs ?? null,
     accuracyM: fix?.accuracyM ?? null,
+    headingDeg: fix?.headingDeg ?? null,
     screenWakeLock,
     requestHeadingAgain: device.requestAgain,
     press,

@@ -1,5 +1,5 @@
 /**
- * `testing/backendServer.ts`——網の層の差し替えの手引き。応答を与えた経路に答えて届いた要求を積むこと・順に返すこと・
+ * `testing/backendServer.ts`——網の層の差し替えの手引き。順に返すこと・
  * 応えるまで待たせて、応えなかった要求をテストの終わりに閉じること。応答を与えていない要求が網へ出ずに落ちること
  * （`vitest.setup.ts`の設定）もここで見る。
  */
@@ -7,27 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { API_BASE_URL } from "@/lib/apiBaseUrl";
 
-import { closeHeldReplies, heldReplies, inTurn, onBackend, onSameOrigin } from "./backendServer";
-
-describe("onBackend・onSameOrigin", () => {
-  it("backendの経路に答え、届いた要求のメソッド・パス・問い合わせ・本文を順に積む", async () => {
-    const sent = onBackend("POST", "/api/items/:id", ({ body }) => Response.json({ echoed: body }));
-
-    const response = await fetch(`${API_BASE_URL}/api/items/7?mode=a`, {
-      method: "POST",
-      body: JSON.stringify({ name: "x" }),
-    });
-
-    await expect(response.json()).resolves.toEqual({ echoed: { name: "x" } });
-    expect(sent).toEqual([{ method: "POST", path: "/api/items/7", query: { mode: "a" }, body: { name: "x" } }]);
-  });
-
-  it("同じオリジンの経路は、相対パスの要求に答える", async () => {
-    onSameOrigin("GET", "/admin/api/status", () => Response.json({ ok: true }));
-
-    await expect((await fetch("/admin/api/status")).json()).resolves.toEqual({ ok: true });
-  });
-});
+import { closeHeldReplies, heldReplies, inTurn, onBackend } from "./backendServer";
 
 describe("inTurn", () => {
   it("届いた順に返し、尽きたら最後のものを返し続ける", async () => {

@@ -7,10 +7,11 @@ from cachetools import TTLCache
 
 from app.domain.jma_warning import ActiveWarning, collect_active_warnings
 from app.domain.route import Coordinates
-from app.domain.valid_area import ValidArea, valid_area_of
-from app.infrastructure.jma_area_boundaries import OutsideAreas, area_shape, resolve_point_area
+from app.domain.valid_area import ValidArea
+from app.infrastructure.jma_area_boundaries import OutsideAreas, resolve_point_area
 from app.infrastructure.jma_warning_client import fetch_warning_documents
 from app.domain.strict_model import StrictModel
+from app.services.nearest_point_areas import class20_area
 
 
 class WeatherWarnings(StrictModel):
@@ -37,8 +38,7 @@ class WarningService:
 
         bulletins = await fetch_warning_documents(self._http_client, resolved.office_code, self._warning_cache)
 
-        shape = await area_shape(resolved.class20_code)
         return WeatherWarnings(
             warnings=collect_active_warnings(bulletins, resolved.class20_code, resolved.class10_code),
-            valid_area=None if shape is None else valid_area_of(shape, point),
+            valid_area=await class20_area(point, resolved.class20_code),
         )

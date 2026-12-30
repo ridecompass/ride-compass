@@ -10,33 +10,37 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
     id: "",
     kind: "loop",
     direction_label: "",
+    is_lightest: false,
+    is_closest: false,
     is_fastest: false,
+    is_least_burden: false,
+    is_shortest: false,
+    order: { per_km: false, seconds: 0 },
     network_revision: 1,
     distance_km: 0,
     geometry: { type: "LineString", coordinates: [] },
     point_distances_m: [],
     elevation_gain_m: null,
     segments: [],
-    estimated_duration_seconds: null,
+    estimated_duration_seconds: 0,
     wind_previous_run_from: null,
     cost_seconds: 0,
     penalty: {
       axis_seconds: {},
       preferred_seconds: 0,
       avoided_seconds: 0,
-      ride_band_seconds: 0,
-      turn_penalty_seconds: 0,
       total_seconds: 0,
       burden_seconds: 0,
     },
-    penalty_seconds_per_km: null,
-    missing_travel_data_share: null,
+    penalty_seconds_per_km: 0,
+    missing_travel_data_share: 0,
     edge_ids: [],
-    edge_point_offsets: [],
     node_ids: [],
     turns: [],
     waypoint_distances_km: [],
     ride_band_km: [],
+    hard_spots: [],
+    edit: null,
     ...overrides,
   };
 }
@@ -45,9 +49,9 @@ export function makeRouteCandidate(overrides: Partial<RouteCandidate> = {}): Rou
 export type Places = Readonly<Record<string, readonly [number, number]>>;
 
 /**
- * 地点を順に通る経路の形（`edge_ids`・`edge_point_offsets`・`node_ids`・`geometry`・`segments`）を、backendの契約
+ * 地点を順に通る経路の形（`edge_ids`・`node_ids`・`geometry`・`segments`）を、backendの契約
  * （`backend/app/domain/route.py: RouteCandidate`）どおりに組む。Edge idは両端の地点の名前を「-」でつないだもの、
- * Node idは地点の名前。Edgeごとに中間点を1つ挟むので、Edgeの境界の位置（`edge_point_offsets`）は座標の位置と食い違う。
+ * Node idは地点の名前。Edgeごとに中間点を1つ挟むので、`i`番目の地点は座標の`i * 2`番目になる。
  * 区間はEdge1本ずつで、長さはEdgeごとの`segmentKm`（省いたら形の大円距離）。点ごとの道のり（`point_distances_m`）は、
  * Edgeの始まりまでの長さの和に、中間点は長さの半分、終わりは長さを足したもの。
  */
@@ -55,10 +59,7 @@ export function routeThrough(
   places: Places,
   names: readonly string[],
   segmentKm?: readonly number[],
-): Pick<
-  RouteCandidate,
-  "edge_ids" | "edge_point_offsets" | "node_ids" | "geometry" | "point_distances_m" | "segments"
-> {
+): Pick<RouteCandidate, "edge_ids" | "node_ids" | "geometry" | "point_distances_m" | "segments"> {
   const coordinates: number[][] = [];
   const distances: number[] = [];
   const segments: RouteSegmentDetail[] = [];
@@ -98,7 +99,6 @@ export function routeThrough(
   });
   return {
     edge_ids: names.slice(1).map((name, index) => `${names[index]}-${name}`),
-    edge_point_offsets: names.map((_, index) => index * 2),
     node_ids: [...names],
     geometry: { type: "LineString", coordinates },
     point_distances_m: distances,
@@ -130,6 +130,7 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
   return {
     geometry: null,
     point_distances_m: null,
+    point_grades_percent: null,
     start_latitude: 0,
     start_longitude: 0,
     end_latitude: 0,
@@ -140,18 +141,18 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
       axis_seconds: {},
       preferred_seconds: 0,
       avoided_seconds: 0,
-      ride_band_seconds: 0,
-      turn_penalty_seconds: 0,
       total_seconds: 0,
       burden_seconds: 0,
     },
-    lens_seconds_per_km: null,
+    lens_seconds_per_km: {},
     regulations: [],
     average_gradient_percent: null,
     sustained_gradient_percent: null,
     road_classes: {},
     avoidance_stretches: [],
     regulation_margin: false,
+    stops: [],
+    elevation_gain_m: null,
     ...overrides,
   };
 }
@@ -190,8 +191,6 @@ export function penaltyFields(
       axis_seconds: axisSeconds,
       preferred_seconds: 0,
       avoided_seconds: avoidedSeconds,
-      ride_band_seconds: 0,
-      turn_penalty_seconds: 0,
       total_seconds: axisTotal + avoidedSeconds,
       burden_seconds: axisTotal,
     },
@@ -203,7 +202,7 @@ export function penaltyFields(
 }
 
 /** 候補の代償の内訳（`penalty`）と、backend がそれから導く和（`total_seconds`）とルート全体の1kmあたりの負担の秒
- * （`penalty_seconds_per_km`。避ける道で上乗せした秒は入れない。`backend/app/domain/route.py`）を対で返す。 */
+ * （`penalty_seconds_per_km`。負荷の設定が標準のときの値。避ける道で上乗せした秒は入れない。`backend/app/domain/route.py`）を対で返す。 */
 export function candidatePenaltyFields(
   axisSeconds: Record<string, number>,
   distanceKm: number,

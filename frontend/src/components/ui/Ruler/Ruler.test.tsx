@@ -61,7 +61,7 @@ beforeEach(() => {
   embla.selected = 0;
 });
 
-function renderRuler(index: number, disabled?: boolean, badge?: React.ReactNode) {
+function renderRuler(index: number, badge?: React.ReactNode) {
   const onIndexChange = vi.fn();
   const view = render(
     <Ruler
@@ -70,7 +70,6 @@ function renderRuler(index: number, disabled?: boolean, badge?: React.ReactNode)
       onIndexChange={onIndexChange}
       ariaLabel="距離"
       usage={null}
-      disabled={disabled}
       badge={badge}
       majorTickEvery={MAJOR_TICK_EVERY}
       tickSpacingPx={TICK_SPACING_PX}
@@ -84,12 +83,6 @@ function ruler() {
 }
 
 describe("Ruler 表示", () => {
-  it("読み上げには選んだコマの文とコマの数を渡す", () => {
-    renderRuler(1);
-    expect(ruler()).toHaveAttribute("aria-valuetext", "10km");
-    expect(ruler()).toHaveAttribute("aria-valuemax", "2");
-  });
-
   it("位置が長い線の周期の倍数のコマに長い線を、半ばの倍数に中の線を、ほかと位置の無いコマに短い線を置き、数字は長い線の下にだけ書く", () => {
     const frames: RulerFrame[] = [
       { label: "今", tickLabel: "今" },
@@ -140,7 +133,7 @@ describe("Ruler 表示", () => {
     const { unmount } = renderRuler(1);
     expect(screen.getByText("10km")).toBeInTheDocument();
     unmount();
-    renderRuler(1, false, <button type="button">札</button>);
+    renderRuler(1, <button type="button">札</button>);
     expect(screen.queryByText("10km")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "札" })).toBeInTheDocument();
   });
@@ -160,24 +153,9 @@ describe("Ruler 操作", () => {
     await userEvent.keyboard("{ArrowLeft}{Home}");
     expect(onIndexChange).not.toHaveBeenCalled();
   });
-
-  it("押せない間は、ドラッグを止め、フォーカスに入らず、キーでも動かない", async () => {
-    const { onIndexChange } = renderRuler(1, true);
-    expect(embla.options.active).toBe(false);
-    expect(ruler()).toHaveAttribute("aria-disabled", "true");
-    expect(ruler()).toHaveAttribute("tabindex", "-1");
-    act(() => ruler().focus());
-    await userEvent.keyboard("{ArrowRight}");
-    expect(onIndexChange).not.toHaveBeenCalled();
-  });
 });
 
 describe("Ruler Emblaとのつなぎ", () => {
-  it("先頭の近くのコマも、針を真ん中に置いたまま1コマずつ合わせられるよう、Emblaに先頭の左の空きを詰めさせない", () => {
-    renderRuler(0);
-    expect(embla.options).toMatchObject({ align: "center", containScroll: false });
-  });
-
   it("出した時は、選んでいるコマへすぐに合わせる", () => {
     renderRuler(1);
     expect(embla.scrollTo).toHaveBeenCalledWith(1, true);

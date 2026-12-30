@@ -1,8 +1,10 @@
 import asyncio
 import functools
 import hashlib
+import importlib
 import logging
 import os
+import pkgutil
 import re
 from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
@@ -23,7 +25,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.batch import derive_cli
+import app
 from app.batch.common import asyncpg_dsn
 from app.domain import stopwatch
 from app.infrastructure import (
@@ -33,13 +35,14 @@ from app.infrastructure import (
     jma_area_boundaries,
     rate_limiter,
     redis_client,
+    road_centerline,
     road_network_store,
     tile_cache,
 )
 from app.infrastructure.orm_base import derived_tables
 from app.infrastructure.orm_base import declared_metadata
 from app.infrastructure.source_models import SourceFeatureRow, SourceRunRow
-from app.infrastructure.derived_data_meta import DerivedDataMetaRow, replace_tuning
+from app.infrastructure.derived_data_meta import DerivedDataMetaRow
 from app.infrastructure.tuning_overrides import TuningOverrideStore
 from app.infrastructure.road_graph_repository import (
     REQUIRED_EXTENSIONS,
@@ -96,6 +99,14 @@ def dem_tile_root(monkeypatch, tmp_path) -> Path:
 
 
 @pytest.fixture
+def road_centerline_root(monkeypatch, tmp_path) -> Path:
+    """国土地理院の道路中心線の置き場（`road_centerline.TILE_ROOT`）を、テストごとの空の一時ディレクトリへ移したパス。"""
+    root = tmp_path / "gsi_road"
+    monkeypatch.setattr(road_centerline, "TILE_ROOT", root)
+    return root
+
+
+@pytest.fixture
 def raster_dir(monkeypatch, tmp_path) -> Path:
     """土地被覆のラスタの置き場（`data_paths.RASTER_DIR`）を、テストごとの空の一時ディレクトリへ移したパス。"""
     root = tmp_path / "raster"
@@ -142,24 +153,16 @@ def override_dependency(monkeypatch):
 UNREACHABLE_DATABASE_URL = "postgresql+asyncpg://user:password@127.0.0.1:1/unreachable"
 
 
-@asynccontextmanager
-async def app_database_at(monkeypatch: pytest.MonkeyPatch, url: str):
-    """ブロックの間だけ、アプリのセッション工場（`infrastructure/database.py`）を`url`へ向ける。
-
-    工場はプロセスに1つなので、本番の寿命の口（`dispose_engines`）で作り直してから始め、同じ口で閉じて終える。
-    テストDBへ向けるなら`app_on_test_database`を取る。ほかの宛先は、使う側のイベントループの範囲のfixtureの中で開く。
-    """
-    monkeypatch.setattr(settings, "database_url", url)
-    await database.dispose_engines()
-    try:
-        yield
-    finally:
-        await database.dispose_engines()
+# 時計を止めている間に初めて取り込まれたモジュールは`datetime`の名前に freezegun の偽物を掴んだまま残り、Pydantic のモデルなら
+# スキーマを作れずに落ちる。どのテストが先に回っても同じになるよう、appのモジュールは止める前（テストを集めるとき）に全部取り込む。
+for _module in pkgutil.walk_packages(app.__path__, "app."):
+    importlib.import_module(_module.name)
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def clock():
-    """時計を止める（freezegun）。`tick(秒)`で進めたぶんだけ進み、`move_to`でその時刻へ飛ぶ。
+    """どのテストも時計を止める（freezegun）。時刻を動かしたいテストは引数に取り、`tick(秒)`で進めたぶんだけ進み、`move_to`でその時刻へ飛ぶ。
+    止めないと、テストを回した時刻・日付しだいで結果が変わる（製品が今の時刻を読む所はテストからは見えない）。
 
     `time.time`・`time.monotonic`・`datetime.now`をまとめて止めるので、読む口がどれでも同じ時刻になる。
     イベントループは実時間のまま（`real_asyncio`）——止めると`asyncio.sleep`が永遠に明けない。
@@ -248,24 +251,19 @@ def _restore_tuning():
     TUNING_VALUES.update(before)
 
 
-_DISK_CACHES = {"tile_cache": tile_cache}
-
-
 @contextmanager
-def _disk_caches_in(patch: pytest.MonkeyPatch, directory_of):
+def _tile_cache_in(patch: pytest.MonkeyPatch, directory: Path):
     """ディスクのキャッシュの置き場を差し替え、差し替える前と抜けるときに開いたキャッシュを閉じる。
 
     キャッシュは最初に使われたときに開かれ、置き場を差し替えても開き直さない。閉じずに置き場を変えると、
     開いたままのSQLiteが次の置き場を使うはずの呼び出しへそのまま渡る。
     """
-    for name, module in _DISK_CACHES.items():
-        module.close()
-        patch.setattr(module, "CACHE_DIR", directory_of(name))
+    tile_cache.close()
+    patch.setattr(tile_cache, "CACHE_DIR", directory)
     try:
         yield
     finally:
-        for module in _DISK_CACHES.values():
-            module.close()
+        tile_cache.close()
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -279,7 +277,7 @@ def _keep_disk_caches_out_of_the_checkout(tmp_path_factory):
     落ちる。セッションスコープは関数スコープより必ず先にセットアップされ後に片付くため、
     ここで差し替えれば順序に関わらず共有の置き場へは届かない。
     """
-    with pytest.MonkeyPatch.context() as patch, _disk_caches_in(patch, tmp_path_factory.mktemp):
+    with pytest.MonkeyPatch.context() as patch, _tile_cache_in(patch, tmp_path_factory.mktemp("tile_cache")):
         yield
 
 
@@ -289,7 +287,7 @@ def _use_temp_disk_cache_dirs(tmp_path, monkeypatch, _keep_disk_caches_out_of_th
     これを引数に取ってから動く（同じスコープのautouseは宣言順ではなく名前順に
     セットアップされるため、順序は依存で書く）。
     """
-    with _disk_caches_in(monkeypatch, lambda name: tmp_path / name):
+    with _tile_cache_in(monkeypatch, tmp_path / "tile_cache"):
         yield
 
 
@@ -605,10 +603,8 @@ async def derived_revision(conn: asyncpg.Connection) -> int:
 
 
 async def _reset_app_rows(engine) -> None:
-    """アプリの表の全行を子の表から順に消し、較正値の行と作り直しに使った較正値の記録を、本番の書き口
-    （`TuningOverrideStore.set_value`・`derived_data_meta.replace_tuning`）でテストの値（`TUNING`）に置き直す（本番の表はいつも
-    宣言の全idの行を持ち、派生の表はそれを作った較正値の記録と一緒に入れ替わる）。派生の世代は行を残して0へ戻す。
-    1つのトランザクションで確定する。"""
+    """アプリの表の全行を子の表から順に消し、較正値の行を本番の書き口（`TuningOverrideStore.set_value`）でテストの値（`TUNING`）に
+    置き直す（本番の表はいつも宣言の全idの行を持つ）。派生の世代は行を残して0へ戻す。1つのトランザクションで確定する。"""
     deletes = "; ".join(
         str(table.delete().compile(dialect=engine.dialect)) for table in reversed(declared_metadata().sorted_tables)
         if table is not DerivedDataMetaRow.__table__
@@ -620,7 +616,6 @@ async def _reset_app_rows(engine) -> None:
         store = TuningOverrideStore(session)
         for param_id, value in TUNING.items():
             await store.set_value(param_id, value)
-        await replace_tuning(raw, {param_id: TUNING[param_id] for param_id in derive_cli.TUNING_USERS})
         await session.commit()
 
 
@@ -659,9 +654,16 @@ def on_test_db(test):
 
 @pytest_asyncio.fixture(loop_scope="module")
 async def app_on_test_database(road_graph_engine, monkeypatch):
-    """アプリのセッション工場を、表を作ったテストDBへ向ける（`app_database_at`）。"""
-    async with app_database_at(monkeypatch, postgis_database_url()):
+    """アプリのセッション工場（`infrastructure/database.py`）を、表を作ったテストDBへ向ける。
+
+    工場はプロセスに1つなので、本番の寿命の口（`dispose_engines`）で作り直してから始め、同じ口で閉じて終える。
+    """
+    monkeypatch.setattr(settings, "database_url", postgis_database_url())
+    await database.dispose_engines()
+    try:
         yield
+    finally:
+        await database.dispose_engines()
 
 
 @pytest_asyncio.fixture(loop_scope="module")

@@ -10,7 +10,7 @@
 import math
 from typing import Literal, NamedTuple
 
-from app.domain.registry import PrimaryAttributeSpec
+from app.domain.registry import NOMINAL_HUE_SLOTS, ColorAxisSpec, PrimaryAttributeSpec
 
 #: 明度の上限。**基礎地図の背景（`SEMANTIC_COLORS["basemap_ground"]`）に対してコントラスト比3:1を割らない明るさ**
 #: ——これより明るい分類色は「薄い＝対象外」の表現と見分けられない。
@@ -29,8 +29,7 @@ _ORDERED_CHROMA = 45.0
 
 #: 順序を持たない列挙。明度と彩度は軸の中で1つに固定し（軸の`tone`の段）、**軸の行へ色相環を等分して配る**——連番の
 #: 色相を当てると、同じ軸の行どうしが最も見分けにくい隣の色相になる。起点は軸が
-#: `hue_slot`（12分割の枠）で宣言する。
-NOMINAL_HUE_SLOTS = 12
+#: `hue_slot`で宣言する。
 _NOMINAL_START_HUE_DEG = 255.0
 _NOMINAL_CHROMA = 28.0
 #: 明度と彩度の段（軸の`tone`）。同時に出る点のレイヤーどうしは色相の起点を変えても色相環の上で
@@ -92,8 +91,6 @@ def ordered_colors(count: int, on_dark: bool = False) -> list[str]:
 def nominal_colors(hue_slot: int, count: int, tone: str | None, on_dark: bool = False) -> list[str]:
     """順序を持たない列挙の1軸ぶん。起点から色相環を行数で等分する。**同じ起点・同じ行数・同じ段なら
     常に同じ色**（行を足すと、その軸の色は配り直される）。`on_dark`は暗い地図の上に塗る色。"""
-    if not 0 <= hue_slot < NOMINAL_HUE_SLOTS:
-        raise ValueError(f"色相の起点は0〜{NOMINAL_HUE_SLOTS - 1}: {hue_slot}")
     start = _NOMINAL_START_HUE_DEG + (360.0 / NOMINAL_HUE_SLOTS) * hue_slot
     lightness, chroma = NOMINAL_TONES[tone]
     if on_dark:
@@ -103,6 +100,10 @@ def nominal_colors(hue_slot: int, count: int, tone: str | None, on_dark: bool = 
 
 #: 信号の停止の赤。自転車が関わる事故の印も同じ赤にし、その他の事故と見分ける。
 _STOP_RED = "#e2453c"
+
+#: ルート全体の難易度の色（軽い→重い）。細い線に1色ずつ塗って見比べるので、隣の段と色相で見分ける——明度だけを変えた赤を並べると、
+#: 重い側の段がどれも同じ赤に見える。赤の上は紫へ進める（雨の強さの色と同じ向き）。
+ROUTE_BURDEN_COLORS = ("#16a34a", "#84cc16", "#fde047", "#f59e0b", "#ea580c", "#dc2626", "#db2777", "#7c3aed")
 
 #: 役割ごとの色。名前は「どこで使うか」ではなく「何を意味するか」で付ける——使い場所で
 #: 名前を付けると、同じ意味の色が使い場所の数だけ増える。
@@ -115,22 +116,20 @@ SEMANTIC_COLORS: dict[str, str] = {
     "evaluation_extreme": "#7f1d1d",
     "no_data": "#9ca3af",
     "hidden": "rgba(0,0,0,0)",
-    # 利用者が作った線。基礎地図の主要道路（暖色系）に溶け込まない寒色を参考線に、
-    # 乗り換えと合成には暖色を使う。
+    # 利用者が作った線。参考線は、基礎地図の主要道路（暖色系）に溶け込まない寒色にする。
     "route_candidate": "#64748b",
     "route_selected_halo": "#1e3a8a",
     "route_casing": "rgba(15, 23, 42, 0.8)",
-    "route_splice": "#c2612b",
-    # 区間の入れ替えで、選んでいる入れ替え先へ入れ替えると外れる区間。ルートの線の上へ重ね、残る線より沈ませる。
-    "route_splice_replaced": "#d1d5db",
     "route_arrow": "#ffffff",
     "route_arrow_halo": "#111827",
-    # 走行ログで見返す、実際に走った線。予定の線（参考線・乗り換え・合成）と見分ける。
+    # 走行ログで見返す、実際に走った線。予定の線（参考線・候補）と見分ける。
     "ride_track": "#1d4ed8",
     # 利用者が地図に描いた走りたい所。半透明の太い帯にして下のルートの線を透かし、ルートの線（寒色の灰・暖色）と見分ける紫。
     # 帯の上の番号の丸と向きの矢印は、同じ色相の濃い紫。
     "ride_band": "#7f77dd",
     "ride_band_mark": "#3c3489",
+    # 描いた所を通る道が無かった帯。
+    "ride_band_refused": "#dc2626",
     # 記号の縁取り。天気の印（風の矢印・落雷）は、線の色の外に白い縁（mark_stroke）、その外に暗い細線（mark_halo）を引く。
     "mark_halo": "rgba(31, 41, 55, 0.85)",
     "mark_stroke": "#ffffff",
@@ -160,21 +159,21 @@ SEMANTIC_COLORS: dict[str, str] = {
     "pin_origin_unresolved": "#9ca3af",
     "pin_waypoint": "#2563eb",
     "pin_destination": "#059669",
-    # 道のりのグラフ・地図で選んだ区間の範囲の縁取り。ルートの線の下に敷いても線の色（評価・候補・乗り換え）に溶けない紫にする。
+    # 道のりのグラフ・地図で選んだ区間の範囲の縁取り。ルートの線の下に敷いても線の色（評価・候補）に溶けない紫にする。
     # 地図では外を白い縁（`selected_section_edge`）で囲み、周りの道の色分けの紫・青の線から切り離す。
     "selected_section": "#7c3aed",
     "selected_section_edge": "#ffffff",
-    # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫・乗り換えの橙と重ならない色にする。
+    # 道路タブで好む・避けるにした道の両脇の線。負荷の塗り（緑→赤）・選んだ区間の紫と重ならない色にする。
     "avoidance_preferred": "#0d9488",
     "avoidance_avoided": "#db2777",
     # 道路タブを地図で見ている間に、道路タブの段ごとに道を塗る線。基礎地図の道の白・灰の上で段を読ませるので、
-    # 好む＝緑・避ける＝橙・通らない＝赤の信号の並びにし、「少し」の段は同じ色相の明るい色にする（淡い色は地に溶けて見えない）。
-    # 「なるべく避ける」は通らないの赤・いつも通れない道の縞（`legal_stripe`）と離した濃い橙で、詳細を見ている道の強調（`inspected`）の黄みとも
-    # 離れる。色を持たない段（指定なし）の道は、色の付く段より沈む灰（`road_avoidance_unset`）で塗る（tasks#2007）。
+    # 避けるほうは黄→橙→赤と強いほど赤へ寄せ、好むほうは緑の明暗で分ける。避ける3段は色相で離す（同じ色相の明暗で分けると、画面が
+    # 暗い地へ混ぜて塗ったときに見分けられない）。どれも詳細を見ている道の強調（`inspected`）の黄みと離す。
+    # 色を持たない段（指定なし）の道は、色の付く段より沈む灰（`road_avoidance_unset`）で塗る。
     "road_avoidance_prefer": "#15803d",
     "road_avoidance_slight_prefer": "#22c55e",
-    "road_avoidance_slight_avoid": "#f97316",
-    "road_avoidance_avoid": "#c2410c",
+    "road_avoidance_slight_avoid": "#facc15",
+    "road_avoidance_avoid": "#f97316",
     "road_avoidance_exclude": "#dc2626",
     "road_avoidance_unset": "#9ca3af",
     # 自転車がいつも通れない道の縞（赤白。工事の柵と同じ模様で「入るな」と読ませる）と、一方通行の道の走れる向きの帯（一方通行の
@@ -223,8 +222,6 @@ SEMANTIC_COLORS_ON_DARK: dict[str, str] = {
     # 縞の隙間の白・曲がる所の白抜きの丸とも見分けられる明るさに留める。
     "regulation_reference": "#d946ef",
     "footpath": "#d6a77a",
-    # 暗い地では明るい灰が目に立つので、地に寄せて沈ませる。
-    "route_splice_replaced": "#475569",
 }
 
 MapGround = Literal["light", "dark"]
@@ -247,7 +244,8 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "evaluation_mid": GroundContrastExemption(("light",), "評価の中ほどの黄は、濃くすると良い側・悪い側と見分けにくくなる"),
     "inspected": GroundContrastExemption(("light",), "詳細を見ている道の黄は、濃くすると道路タブの避けるの橙に寄る"),
     "road_avoidance_slight_prefer": GroundContrastExemption(("light",), "「少し好む」は好むの濃い緑と見分ける明るい緑で、濃くすると好むと同じに見える"),
-    "road_avoidance_slight_avoid": GroundContrastExemption(("light",), "「少し避ける」はなるべく避けるの濃い橙と見分ける明るい橙で、濃くするとなるべく避けると同じに見える"),
+    "road_avoidance_slight_avoid": GroundContrastExemption(("light",), "「少し避ける」の黄は、濃くするとなるべく避けるの橙に寄る"),
+    "road_avoidance_avoid": GroundContrastExemption(("light",), "「なるべく避ける」の橙は、濃くすると通らないの赤に寄る"),
     "road_avoidance_unset": GroundContrastExemption(("light",), "指定の無い道は、色の付く段より沈ませる"),
     # 地に直に塗らない色。
     "no_data": GroundContrastExemption(("light",), "値が無い道は薄く描き、線が見える下限を別に持つ"),
@@ -258,9 +256,6 @@ GROUND_CONTRAST_EXEMPTIONS: dict[str, GroundContrastExemption] = {
     "hit": GroundContrastExemption(_BOTH_GROUNDS, "不透明度0で塗る当たり"),
     "basemap_ground": GroundContrastExemption(_BOTH_GROUNDS, "地そのものの色"),
     "route_casing": GroundContrastExemption(_BOTH_GROUNDS, "線の外の縁取りで、地との差は中の線との明暗が持つ"),
-    "route_splice_replaced": GroundContrastExemption(
-        _BOTH_GROUNDS, "入れ替えると外れる区間を沈ませる色で、残る線と入れ替え先より目立たせない"
-    ),
     "route_arrow_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い矢印の縁取り"),
     "selected_section_edge": GroundContrastExemption(_BOTH_GROUNDS, "選んだ区間の紫の縁取りの外の白い縁で、地との差は紫が持つ"),
     "mark_halo": GroundContrastExemption(_BOTH_GROUNDS, "白い縁の外の暗い細線"),
@@ -309,20 +304,18 @@ def cost_series_colors(count: int) -> list[str]:
 def resolved_display_axes(attr: PrimaryAttributeSpec) -> list[dict]:
     """行の色を解決した表示定義。**色は宣言に無い**ので、配る直前にここで決める。
 
-    色を持つのは`palette`を宣言した軸（先頭の軸）の行だけで、他の軸の行は`color`を持たない
+    色を持つのは色の軸の行だけで、大きさの軸の行は`color`を持たない
     ——地図が塗らない色を配ると、凡例がそれを色見本として出す。"""
     axes = []
     for axis in attr.display_axes:
         count = len(axis.categories)
-        if axis.palette == "ordered":
-            colors: list[str | None] = list(ordered_colors(count))
-        elif axis.palette == "nominal":
-            colors = list(nominal_colors(axis.hue_slot or 0, count, axis.tone))
+        if isinstance(axis, ColorAxisSpec):
+            colors: list[str | None] = list(nominal_colors(axis.hue_slot, count, axis.tone))
         else:
             colors = [None] * count
         axes.append(
             {
-                **axis.model_dump(exclude={"categories", "palette", "hue_slot", "tone"}),
+                **axis.model_dump(exclude={"categories", "hue_slot", "tone"}),
                 "categories": [
                     {**c.model_dump(exclude_none=True), **({} if color is None else {"color": color})}
                     for c, color in zip(axis.categories, colors, strict=True)

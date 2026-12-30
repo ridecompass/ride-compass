@@ -31,12 +31,12 @@
     {
       "value": 1.5,
       "label": "強め",
-      "color": "#c2410c"
+      "color": "#f97316"
     },
     {
       "value": 2.0,
       "label": "とても強め",
-      "color": "#c2410c"
+      "color": "#f97316"
     }
   ],
   "cost_multiplier_levels": [
@@ -53,7 +53,7 @@
     {
       "value": 2.0,
       "label": "重く見る",
-      "color": "#c2410c"
+      "color": "#f97316"
     }
   ],
   "disabled_label": "含めない",
@@ -65,11 +65,47 @@
   "avoidance_multiplier_wording": "所要時間に掛けて費用にする倍率",
   "missing_travel_data_heading": "道のりはデータが欠けていて、代わりの値で計算しています",
   "missing_travel_data_wording": "坂・止まる所・周りの様子が分からない所は、地域の平均的な値で計算しています。",
+  "candidate_order_wording": {
+    "per_km": "所要時間に、負荷と、好む・避ける道、走りたい所の分を足し引きした値を、1kmあたりにして少ない順です。余計に走った距離は数えません。",
+    "total": "所要時間に、負荷と、好む・避ける道、走りたい所の分を足し引きした値の少ない順です。"
+  },
   "lens_quantity_label": "1kmあたりの負荷",
   "lens_unit": "秒/km",
+  "route_burden_bands": [
+    {
+      "from": 0.0,
+      "color": "#16a34a"
+    },
+    {
+      "from": 65.0,
+      "color": "#84cc16"
+    },
+    {
+      "from": 80.0,
+      "color": "#fde047"
+    },
+    {
+      "from": 100.0,
+      "color": "#f59e0b"
+    },
+    {
+      "from": 130.0,
+      "color": "#ea580c"
+    },
+    {
+      "from": 180.0,
+      "color": "#dc2626"
+    },
+    {
+      "from": 260.0,
+      "color": "#db2777"
+    },
+    {
+      "from": 400.0,
+      "color": "#7c3aed"
+    }
+  ],
   "client_tuning": {
-    "speed.max_descent_kmh": null,
-    "search.distance_tolerance_ratio": null,
-    "splice.min_stretch_km": null
+    "speed.max_descent_kmh": null
   }
 }

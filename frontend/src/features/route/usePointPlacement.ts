@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { samePosition } from "@/lib/geoDistance";
+import { bandListEdits } from "@/lib/rideBand";
 import type { Coordinates, PinRole, PlaceCandidate, PointTarget, RideBand } from "@/types/route";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
@@ -62,19 +63,15 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
   }, []);
 
   // 走りたい所として描いた帯（描いた順）と、地図に描いている間か。
-  const [bands, setBands] = useState<RideBand[]>([]);
+  const [bands, setBands] = useState<readonly RideBand[]>([]);
   const [drawing, setDrawing] = useState(false);
-  // 描ける本数（backend が受ける印の数）を超えて描いた帯は足さない。
-  const addBand = useCallback(
-    (band: RideBand) => setBands((prev) => (prev.length >= routeGenerateConfig.max_map_marks ? prev : [...prev, band])),
-    [],
-  );
-  const removeBand = useCallback((index: number) => setBands((prev) => prev.filter((_, i) => i !== index)), []);
-  const undoBand = useCallback(() => setBands((prev) => prev.slice(0, -1)), []);
-  const clearBands = useCallback(() => setBands([]), []);
-  const reverseBand = useCallback(
-    (index: number) =>
-      setBands((prev) => prev.map((band, i) => (i === index ? { ...band, path: [...band.path].reverse() } : band))),
+  const bandEdits = useMemo(
+    () => ({
+      ...bandListEdits(setBands),
+      /** 最後の帯を消す。 */
+      onUndo: () => setBands((bands) => bands.slice(0, -1)),
+      onClear: () => setBands([]),
+    }),
     [],
   );
 
@@ -124,7 +121,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
     });
   }, []);
 
-  /** 置いた経由地と目的地（周回の間に覚えている目的地も）を消し、選んでいる地点を既定へ戻す。出発地は位置の持ち主が持つので残る。 */
+  /** 置いた経由地・目的地（周回の間に覚えている目的地も）・走りたい所を消し、選んでいる地点を既定へ戻す。出発地は位置の持ち主が持つので残る。 */
   const clearPoints = useCallback(() => {
     setWaypoints([]);
     setBands([]);
@@ -165,11 +162,7 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
 
   return {
     bands,
-    addBand,
-    removeBand,
-    undoBand,
-    clearBands,
-    reverseBand,
+    bandEdits,
     drawing,
     setDrawing,
     waypoints,

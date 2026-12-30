@@ -65,7 +65,7 @@ export function placeDestination({ result }: RenderedGeneration, at: Coordinates
   act(() => result.current.conditions.setDestination(at));
 }
 
-export function route(id: string, seconds: number | null = null): RouteCandidate {
+export function route(id: string, seconds = 0): RouteCandidate {
   return makeRouteCandidate({ id, estimated_duration_seconds: seconds });
 }
 
@@ -89,8 +89,13 @@ export function serveRouteGeneration() {
   const jobs = serveGenerationJobs();
   return {
     jobs,
-    respond(routes: RouteCandidate[], conditions: GenerationConditions = used(), noCandidatesReason?: string) {
-      jobs.respond(routes, conditions, noCandidatesReason);
+    respond(
+      routes: RouteCandidate[],
+      conditions: GenerationConditions = used(),
+      noCandidatesReason?: string,
+      notices?: string[],
+    ) {
+      jobs.respond(routes, conditions, noCandidatesReason, notices);
     },
     /** 最後に出された生成の要求の中身。 */
     sentRequest: () => jobs.submitted.at(-1)?.body,

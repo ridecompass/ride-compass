@@ -43,15 +43,6 @@ async def test_get_forecasts_returns_empty_when_the_point_is_in_no_area(boundary
     assert result.valid_area is None
 
 
-async def test_get_forecasts_carries_the_area_the_same_forecasts_hold_for(boundary_path):
-    """同じ予報が当たる範囲（地点を含む区域）を添える。"""
-    result = await _service(area_lookup_upstream(boundary_path, flood_documents=[])).get_forecasts(CHIYODA_POINT)
-
-    assert result is not None and result.valid_area is not None
-    assert holds(result.valid_area, CHIYODA_POINT)
-    assert not holds(result.valid_area, OFFSHORE_POINT)
-
-
 async def test_get_forecasts_collects_every_active_forecast_and_leaves_out_the_rest(boundary_path):
     documents = [
         _bulletin(),
@@ -73,3 +64,6 @@ async def test_get_forecasts_collects_every_active_forecast_and_leaves_out_the_r
         ("830304004400", "severe_warning", "神田川氾濫危険警報"),
         ("830304004900", "advisory", "善福寺川氾濫注意報"),
     ]
+    # 同じ中身が当たる範囲（地点を含む区域）を添える。画面は今の地点がこの中にある間は取り直さない。
+    assert holds(result.valid_area, CHIYODA_POINT)
+    assert not holds(result.valid_area, OFFSHORE_POINT)

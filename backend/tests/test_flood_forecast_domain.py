@@ -39,3 +39,9 @@ def _bulletin(level: WarningBadgeLevel | None, class20_codes, class10_codes) -> 
 def test_the_forecast_applies_when_either_the_area_or_its_subdivision_is_covered(class20_codes, class10_codes, applies):
     bulletin = _bulletin(ACTIVE, class20_codes=class20_codes, class10_codes=class10_codes)
     assert (extract_active_flood_forecast(bulletin, "1310100", "130010") is not None) is applies
+
+
+def test_a_lifted_forecast_applies_nowhere():
+    """解除の電文（段が無い）を発表中と取ると、もう出ていない洪水予報を出発地点に出し続ける。"""
+    bulletin = _bulletin(None, class20_codes=("1310100",), class10_codes=("130010",))
+    assert extract_active_flood_forecast(bulletin, "1310100", "130010") is None

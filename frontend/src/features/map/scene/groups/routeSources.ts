@@ -1,6 +1,6 @@
-/** ルートの線のソース（候補・選択中・区間・入れ替え先の帯・外れる区間とその両端・選んだ区間）。どのレイヤーがどのソースを
+/** ルートの線のソース（候補・選択中・区間・ルート編集で押せる候補と囲む区間・選んだ区間）。どのレイヤーがどのソースを
  * どの順に描くかは`scene/groups/routes.ts: routeGroup`が決める。 */
-import type { Feature, LineString, Point, Position } from "geojson";
+import type { Feature, LineString, Position } from "geojson";
 
 import type { SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 import { sceneSourceId, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
@@ -17,20 +17,17 @@ export const ROUTE_SEGMENT_INDEX_PROPERTY = "index";
 export const ROUTE_SEGMENT_PREFERRED_PROPERTY = "preferred";
 export const ROUTE_SEGMENT_AVOIDED_PROPERTY = "avoided";
 
-/** 入れ替え先の帯の地物が持つ、選んでいる入れ替え先か。 */
-export const SPLICE_BAND_FOCUSED_PROPERTY = "focused";
-/** 外れる区間の端の地物が持つ、地点のピンと重なるか。 */
-export const SPLICE_END_ON_PIN_PROPERTY = "onPin";
+/** 区間の線の地物が持つ、薄めて描くか（走り終えた所と、ルート編集で選んでいない道）。 */
+export const ROUTE_SEGMENT_FADED_PROPERTY = "faded";
 
-type RouteLine = { readonly routeId: string; readonly path: RoutePath };
+export type RouteLine = { readonly routeId: string; readonly path: RoutePath };
 
 export const ROUTE_SOURCE = {
   candidates: sceneSourceId("route-candidates"),
   selected: sceneSourceId("route-selected"),
   segments: sceneSourceId("route-segments"),
-  spliceBands: sceneSourceId("route-splice-bands"),
-  spliceReplaced: sceneSourceId("route-splice-replaced"),
-  spliceEnds: sceneSourceId("route-splice-ends"),
+  editOptions: sceneSourceId("route-edit-options"),
+  ringed: sceneSourceId("route-ringed"),
   selectedSection: sceneSourceId("route-selected-section"),
 } as const;
 
@@ -42,7 +39,7 @@ function line(path: RoutePath, properties: Readonly<Record<string, unknown>> = {
   };
 }
 
-function geojsonSource(id: SceneSourceId, features: readonly Feature<LineString | Point>[]): SceneSourceEntry {
+function geojsonSource(id: SceneSourceId, features: readonly Feature<LineString>[]): SceneSourceEntry {
   return { id, spec: { type: "geojson" }, data: { type: "FeatureCollection", features: [...features] } };
 }
 
@@ -51,29 +48,26 @@ export function routeSourceEntries(parts: {
   readonly references: readonly RouteLine[];
   readonly selected: RouteLine | null;
   readonly segments: readonly RouteShape[];
-  readonly spliceBands: readonly RouteShape[];
-  readonly spliceReplaced: readonly RouteShape[];
-  readonly spliceEnds: readonly { readonly point: Position; readonly onPin: boolean }[];
+  /** ルート編集の候補。 */
+  readonly editOptions: readonly RouteLine[];
+  /** ルート編集で囲む区間。 */
+  readonly ringed: readonly RoutePath[];
   readonly selectedSection: RoutePath | null;
 }): readonly SceneSourceEntry[] {
-  const shapes = (list: readonly RouteShape[]) => list.map((s) => line(s.path, s.properties));
+  const routes = (list: readonly RouteLine[]) => list.map(({ routeId, path }) => line(path, { routeId }));
+  const only = (path: RoutePath | null) => (path === null ? [] : [line(path)]);
   return [
+    geojsonSource(ROUTE_SOURCE.candidates, routes(parts.references)),
+    geojsonSource(ROUTE_SOURCE.selected, only(parts.selected?.path ?? null)),
     geojsonSource(
-      ROUTE_SOURCE.candidates,
-      parts.references.map((c) => line(c.path, { routeId: c.routeId })),
+      ROUTE_SOURCE.segments,
+      parts.segments.map((s) => line(s.path, s.properties)),
     ),
-    geojsonSource(ROUTE_SOURCE.selected, parts.selected === null ? [] : [line(parts.selected.path)]),
-    geojsonSource(ROUTE_SOURCE.segments, shapes(parts.segments)),
-    geojsonSource(ROUTE_SOURCE.spliceBands, shapes(parts.spliceBands)),
-    geojsonSource(ROUTE_SOURCE.spliceReplaced, shapes(parts.spliceReplaced)),
+    geojsonSource(ROUTE_SOURCE.editOptions, routes(parts.editOptions)),
     geojsonSource(
-      ROUTE_SOURCE.spliceEnds,
-      parts.spliceEnds.map(({ point: [lng, lat], onPin }) => ({
-        type: "Feature",
-        geometry: { type: "Point", coordinates: [lng, lat] },
-        properties: { [SPLICE_END_ON_PIN_PROPERTY]: onPin },
-      })),
+      ROUTE_SOURCE.ringed,
+      parts.ringed.map((path) => line(path)),
     ),
-    geojsonSource(ROUTE_SOURCE.selectedSection, parts.selectedSection === null ? [] : [line(parts.selectedSection)]),
+    geojsonSource(ROUTE_SOURCE.selectedSection, only(parts.selectedSection)),
   ];
 }

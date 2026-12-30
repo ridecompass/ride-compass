@@ -4,9 +4,8 @@
 コード（置き場の読み書き・掃除）を置かない。
 """
 
-import ctypes
+import asyncio
 import logging
-import sys
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -30,8 +29,9 @@ from app.domain.road_network_build import (
 from app.domain.search_graph import EDGE_VALUE_DTYPE, run_starts
 from app.domain.traffic import highway_rank, travel_allowed
 from app.domain.traffic_regulation import REGULATION_VOCABS
-from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID
+from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID
 from app.infrastructure.container_memory import memory_note
+from app.infrastructure.heap_release import release_freed_heap, return_large_buffers_at_once
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 
 logger = logging.getLogger("ridecompass.road_network")
@@ -45,14 +45,13 @@ _MATERIAL_BATCH = 200_000
 async def build(repository: RoadGraphRepository, revision: int, columns: NetworkColumns, ordered: NetworkColumns
                 ) -> RoadNetwork:
     """DBから道路網全体の事実を読んで`columns`へ書き、場所の順に並べ替えて`ordered`へ写した`revision`の世代の`RoadNetwork`を
-    組む（`domain/road_network_build.py`）。
-    較正値は、読む表を作り直したときに使った値で読む。"""
+    組む（`domain/road_network_build.py`）。較正値は管理画面の今の値で読む。"""
     started = time.monotonic()
-    _return_large_buffers_at_once()
+    return_large_buffers_at_once()
     await _read_nodes(repository, columns)
     tuning = await repository.get_network_tuning()
     await _read_directed_edges(repository, columns, tuning)
-    _release_freed_memory()
+    await asyncio.to_thread(release_freed_heap)
     topology_s = time.monotonic() - started
     way, segment, forward = columns["edge_way_id"], columns["edge_segment"], columns["edge_forward"]
     logger.info(
@@ -68,14 +67,14 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
         columns.settle()
         logger.info("材料 %d/%d", materials.filled, len(way))
     await _read_profiles(repository, columns)
-    _release_freed_memory()
+    await asyncio.to_thread(release_freed_heap)
     read_s = time.monotonic() - started
     logger.info("道路網の材料を読みました 有向の区間=%d %.0f秒 %s", len(way), read_s - topology_s, memory_note())
 
     regulation_fields, regulation_codes = regulation_arrays(
         np.asarray(way), np.asarray(segment), np.asarray(forward), await repository.get_network_regulations())
     references = await repository.get_reference_regulations_of_network()
-    for name, values in (regulation_fields | references.fields()).items():
+    for name, values in (regulation_fields | references.fields() | await repository.get_dismount_points()).items():
         put(columns, name, values)
     ids = materials.result()
     vocab = list(ids["categorical_vocab"])
@@ -90,32 +89,16 @@ async def build(repository: RoadGraphRepository, revision: int, columns: Network
     network = build_road_network(columns, ordered, revision=revision, numeric_ids=ids["numeric_ids"],
                                  categorical_ids=ids["categorical_ids"], categorical_vocab=tuple(vocab),
                                  reference_notes=references.notes,
-                                 max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0,
-                                 steepest_min_interval_m=tuning[STEEPEST_MIN_INTERVAL_ID])
+                                 max_grade=tuning[MAX_PLAUSIBLE_GRADE_ID] / 100.0)
     logger.info("道路網の配列を組みました %.0f秒 %s", time.monotonic() - started - read_s, memory_note())
     return network
-
-
-def _release_freed_memory() -> None:
-    """読み終えたDBの行の分を、OSへ返す。glibcのmallocは、捨てた小さな割り当ての分を返さずに抱え、上限付きのコンテナでは
-    それも上限に数えられる。"""
-    if sys.platform == "linux":
-        ctypes.CDLL("libc.so.6").malloc_trim(0)
-
-
-def _return_large_buffers_at_once() -> None:
-    """このプロセスの以後の、境目より大きい割り当てをヒープの外に置かせ、捨てたらすぐOSへ返させる。glibcは既定では、大きな割り当てを
-    捨てるたびに境目を引き上げるので、組む途中の数十MBの一時の配列がヒープに溜まって返されず、上限付きのコンテナではそれも上限に
-    数えられる。境目を明示して置くと、引き上げが止まる。"""
-    if sys.platform == "linux":
-        ctypes.CDLL("libc.so.6").mallopt(-3, 128 * 1024)  # M_MMAP_THRESHOLDを、glibcの既定の初めの値に置く
 
 
 #: `RoadNetwork`の欄 → (ノードの行の列, 型)。
 _NODE_COLUMNS = {
     "node_osm_id": ("osm_node_id", np.int64), "node_lat_e7": ("latitude", np.float64),
     "node_lon_e7": ("longitude", np.float64), "node_signal_place": ("signal_place", np.int32),
-    "node_branch_count": ("branch_count", np.int16),
+    "node_branch_count": ("branch_count", np.int16), "node_stop_kinds": ("stop_kinds", np.uint8),
 }
 _NODE_COORDINATES = ("node_lat_e7", "node_lon_e7")
 #: 有向の区間の欄 → 型。

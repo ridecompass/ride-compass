@@ -60,7 +60,9 @@ class Settings(BaseSettings):
     generate_max_concurrent: int = 2
     # 同時実行の枠を待てる生成の数と、待てる時間（秒）。根拠は docs/modules/backend/routing-engine.md「同時実行の枠と待ち行列」。
     generate_max_queued: int = 8
-    generate_queue_wait_seconds: float = 50.0
+    generate_queue_wait_seconds: float = 240.0
+    # 枠を取ってから、ルートを探し続けてよい時間（秒）。過ぎたら探すのを切り上げ、見つけたルートを返す。根拠は同じ節。
+    generate_search_seconds: float = 60.0
     # タイル処理の律速はDB側の同時クエリ負荷とSQLAlchemyの接続プール
     # （既定pool_size=5+max_overflow=10=最大15接続）。地域タイル（路面・点）は1つの同時実行上限を
     # 共有し、それがこのプール上限に収まるようにする（ルート生成は別エンジン・別プールで取り合わない）。
@@ -108,12 +110,8 @@ class Settings(BaseSettings):
 
     @property
     def cors_allowed_origins_list(self) -> list[str]:
-        return _comma_separated(self.cors_allowed_origins)
-
-
-def _comma_separated(value: str) -> list[str]:
-    """カンマ区切りの設定値を、前後の空白と空の要素を落として分ける（手で書いた`.env`の「a, b」や末尾のカンマ）。"""
-    return [item for item in (part.strip() for part in value.split(",")) if item]
+        """カンマ区切りを、前後の空白と空の要素を落として分ける（手で書いた`.env`の「a, b」や末尾のカンマ）。"""
+        return [item for item in (part.strip() for part in self.cors_allowed_origins.split(",")) if item]
 
 
 settings = Settings()

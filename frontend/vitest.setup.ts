@@ -3,7 +3,20 @@ import { CompressionStream, DecompressionStream } from "node:stream/web";
 import { BroadcastChannel } from "node:worker_threads";
 import type { RenderHookOptions, RenderOptions } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+
+// どのテストも日付（`Date`）を同じ時刻に止める（止めないと、回した時刻・日付しだいで結果が変わる）。タイマーは止めない。
+// 時刻を動かしたいテストは`vi.setSystemTime`で動かす。`vi.useFakeTimers`に`toFake`を渡すと渡さなかった`Date`は実時間に戻り、
+// `vi.useRealTimers`も`Date`を実時間に戻すので、どちらも`Date`をその時の時刻で止めたままにする口へ包む。
+const FROZEN_AT = new Date("2026-01-01T00:00:00Z");
+const timers = { fake: vi.useFakeTimers, real: vi.useRealTimers };
+vi.useFakeTimers = (config) =>
+  timers.fake(config?.toFake ? { ...config, toFake: [...new Set([...config.toFake, "Date" as const])] } : config);
+vi.useRealTimers = () => {
+  const at = vi.getMockedSystemTime() ?? FROZEN_AT;
+  return timers.real().setSystemTime(at);
+};
+beforeEach(() => void vi.setSystemTime(FROZEN_AT));
 
 // 本番は `app/layout.tsx` の `NextIntlClientProvider` が全部の部品へ辞書を配る。テストでも同じに置くため、Testing Library の
 // 描く口を本物の辞書の包みで包む。

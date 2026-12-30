@@ -1,3 +1,4 @@
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { Callout } from "@/components/ui/Callout/Callout";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -46,13 +47,22 @@ export function StatusRowList({
           : []),
         ...group.rows.map((row) => (
           <li key={row.name}>
-            <details className="border-b border-border">
-              <summary className="flex cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden">
-                <Dot tone={row.flagged ? "error" : "neutral"} aria-hidden="true" />
-                <span className={cn(textVariants({ variant: "code" }), "text-body min-w-0 flex-auto")}>{row.name}</span>
-                <span className={cn(textVariants({ variant: "note" }), "flex-none tabular-nums")}>{row.scale}</span>
-                <span className="sr-only">{row.flagged ? flaggedLabel : okLabel}</span>
-              </summary>
+            <Disclosure
+              className="border-b border-border"
+              triggerClassName="group flex items-center gap-2 py-2"
+              usage={null}
+              summary={
+                <>
+                  <DisclosureChevron />
+                  <Dot tone={row.flagged ? "error" : "neutral"} aria-hidden="true" />
+                  <span className={cn(textVariants({ variant: "code" }), "text-body min-w-0 flex-auto")}>
+                    {row.name}
+                  </span>
+                  <span className={cn(textVariants({ variant: "note" }), "flex-none tabular-nums")}>{row.scale}</span>
+                  <span className="sr-only">{row.flagged ? flaggedLabel : okLabel}</span>
+                </>
+              }
+            >
               <dl className="mb-2 flex flex-col gap-0.5 pl-4">
                 {row.detail.map((item) => (
                   <div key={item.label} className="text-body flex flex-wrap gap-2">
@@ -62,7 +72,7 @@ export function StatusRowList({
                 ))}
               </dl>
               {row.note && <p className={cn(textVariants({ variant: "note" }), "mb-2 pl-4")}>{row.note}</p>}
-            </details>
+            </Disclosure>
           </li>
         )),
       ])}

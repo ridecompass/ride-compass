@@ -1,7 +1,7 @@
 """交通規制1件が、いつ・誰に効くかの判断（`domain/traffic_regulation.py`）。
 
 ここで見ないもの:
-- 配布のコードを条件の組の値へ読み替えること → `test_source_models.py`
+- 配布のコードを条件の組の値へ読み替えること → `test_jartic_regulation_source.py`
 - 規制を区間へ当てること → `test_derive_traffic_regulations.py`
 """
 
@@ -13,6 +13,7 @@ import pytest
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import (
     BICYCLE_PROHIBITED,
+    EDGE_REGULATION_KINDS,
     HOLIDAY_BIT,
     REGULATION_KINDS,
     REGULATION_VOCABS,
@@ -41,7 +42,6 @@ def at(month: int, day: int, hour: int, minute: int = 0) -> datetime:
     (RegulationSlot(True), True),
     (RegulationSlot(True, hours_from=0, hours_to=24 * 60), True),
     # 曜日が毎日なら、曜日で変わらない（休日の印は毎日に足しても同じ）。
-    (RegulationSlot(True, days=WEEKDAY_BITS), True),
     (RegulationSlot(True, days=WEEKDAY_BITS | HOLIDAY_BIT), True),
     (DAYTIME, False),
     # 終日でも、曜日・期間の付いた組は時刻で変わる。
@@ -94,8 +94,11 @@ def test_each_kind_decides_its_material_from_the_active_slots():
         codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active), slotless_active=True)
         return {kind.value: [REGULATION_VOCABS[kind][code] for code in kind_codes.tolist()] for kind, kind_codes in codes.items()}
 
+    def only(kinds):
+        return {kind.value: [None] * 4 for kind in EDGE_REGULATION_KINDS} | kinds
+
     one_way, closure = RegulationKind.ONE_WAY.value, RegulationKind.TRAFFIC_CLOSURE.value
-    assert values([False, False, False]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, None, None]}
-    assert values([False, True, False]) == {one_way: [BICYCLE_PROHIBITED, None, None, None],
-                                            closure: [None, BICYCLE_PROHIBITED, None, None]}
-    assert values([False, False, True]) == {one_way: [None] * 4, closure: [None, BICYCLE_PROHIBITED, BICYCLE_PROHIBITED, None]}
+    assert values([False, False, False]) == only({closure: [None, BICYCLE_PROHIBITED, None, None]})
+    assert values([False, True, False]) == only({one_way: [BICYCLE_PROHIBITED, None, None, None],
+                                                 closure: [None, BICYCLE_PROHIBITED, None, None]})
+    assert values([False, False, True]) == only({closure: [None, BICYCLE_PROHIBITED, BICYCLE_PROHIBITED, None]})

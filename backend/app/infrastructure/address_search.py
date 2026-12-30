@@ -27,7 +27,7 @@ from app.domain.address_area import (
 )
 from app.domain.geo import LatLon
 from app.domain.material_sql import like_escaped_sql
-from app.domain.place_search import PLACE_PREDICTION_LIMIT, PLACE_PREDICTION_MIN_LENGTH, PlaceCandidate
+from app.domain.place_search import PLACE_PREDICTION_LIMIT, PLACE_PREDICTION_MIN_LENGTH, PlaceCandidate, PlaceMatchLevel
 from app.infrastructure.derived_models import CONTINUABLE_KEY_SQL
 
 #: 上限までの区画（`found`）ごとに、祖先を都道府県から自分まで並べた名前（`names`）の配列を1行ずつ出す。
@@ -126,6 +126,7 @@ class AddressSearchQuery:
 def _candidate(row: RowMapping) -> PlaceCandidate:
     """区画か、番地まで当たった街区・地番の候補。"""
     name = area_label(row["names"])
-    level, label = (row["level"], name) if row["number"] is None else ("block", block_label(name, row["number"], row["kind"]))
+    level: PlaceMatchLevel = row["level"] if row["number"] is None else "block"
+    label = name if row["number"] is None else block_label(name, row["number"], row["kind"])
     return PlaceCandidate(kind="address", level=level, name=label, area=None,
                           latitude=row["latitude"], longitude=row["longitude"])

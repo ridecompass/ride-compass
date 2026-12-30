@@ -54,11 +54,18 @@ function pointPlaceName(
   return typeof name === "string" && name !== "" ? name : null;
 }
 
-/** 点が表す1か所か、名前の無い点をまとめた数か所（名前・位置・数と、1か所なら元データの鍵）。 */
-export type PointMember = { name: string | null; at: [number, number]; count: number; sourceKey: string | null };
+/** 点が表す1か所か、まとめた数か所（名前・位置・数と、1か所なら元データの鍵）。`rest`は、束ねた代表点のうち名前を並べなかった
+ * 残り（名前の無い点と、並べる上限を超えた名前のある点）をまとめたものか。 */
+export type PointMember = {
+  name: string | null;
+  at: [number, number];
+  count: number;
+  sourceKey: string | null;
+  rest: boolean;
+};
 
-/** 点が表す中身。束ねた代表点は、名前のある点（`mapDisplay.point.membersProperty`の値）を1か所ずつ並べ、束ねた数
- * （`mapDisplay.point.countProperty`）に足りない分を名前の無い点として代表点の位置`at`に1つにまとめる。名前のある点を
+/** 点が表す中身。束ねた代表点は、名前のある点（`mapDisplay.point.membersProperty`の値。数に上限がある）を1か所ずつ並べ、束ねた数
+ * （`mapDisplay.point.countProperty`）に足りない分を残りとして代表点の位置`at`に1つにまとめる。名前のある点を
  * 束ねていない点は、自分（名前が無ければnull）を束ねた数で1つ。 */
 export function pointMembers(
   layer: { point_name_property: string | null },
@@ -75,12 +82,13 @@ export function pointMembers(
         at: [at[0], at[1]],
         count,
         sourceKey: typeof sourceKey === "string" ? sourceKey : null,
+        rest: false,
       },
     ];
   }
   const named = (JSON.parse(members) as [string, number, number, string][]).map(
-    ([name, lng, lat, sourceKey]): PointMember => ({ name, at: [lng, lat], count: 1, sourceKey }),
+    ([name, lng, lat, sourceKey]): PointMember => ({ name, at: [lng, lat], count: 1, sourceKey, rest: false }),
   );
-  const unnamed = count - named.length;
-  return unnamed > 0 ? [...named, { name: null, at: [at[0], at[1]], count: unnamed, sourceKey: null }] : named;
+  const rest = count - named.length;
+  return rest > 0 ? [...named, { name: null, at: [at[0], at[1]], count: rest, sourceKey: null, rest: true }] : named;
 }

@@ -5,7 +5,7 @@
 
 ここで見ないもの:
 - 規制を区間へ当てる派生 → その段のテスト
-- 配布元から手元へ写す取得 → `test_fetch_jartic_regulations.py`
+- 配布元から手元へ写す取得 → `test_fetch_address_sources.py`
 """
 
 import csv
@@ -18,7 +18,8 @@ from app.batch.common import write_fetch_record
 from app.batch.ingest import ingest_source
 from app.batch.source_adapters import abr, jartic_regulation
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace, RegulationShape
-from app.infrastructure.source_models import REGULATION_KIND_CODES, Source
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
+from app.infrastructure.source_models import Source
 from tests.source_ingest import profile_within
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
@@ -52,7 +53,7 @@ REGULATIONS = [
     ("outside", PEDESTRIAN, "2", _coordinates((139.90, 35.70), (139.91, 35.70))),
     # 辺が交わる（8の字の）面。閉じない並び。
     ("bowtie", PEDESTRIAN, "3", _coordinates((139.70, 35.68), (139.71, 35.69), (139.71, 35.68), (139.70, 35.69))),
-    ("other_kind", "99", "1", _coordinates((139.70, 35.68))),
+    ("other_kind", str(max(map(int, REGULATION_KIND_CODES)) + 1), "1", _coordinates((139.70, 35.68))),
     ("turn", TURN, "1", _coordinates((139.70, 35.68)), *TURN_COORDINATES),
     ("point", POINT_KIND, "1", _coordinates((139.70, 35.68))),
     # 歩行者用道路は点を宣言しない。

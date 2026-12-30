@@ -1,7 +1,8 @@
 "use client";
 
+import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import type { Coordinates, PinRole, SpotPlacement, SpotState } from "@/types/route";
 import { PinMark } from "@/components/PinMark/PinMark";
@@ -11,8 +12,7 @@ import {
   useFacilityLink,
   PopupHeader,
   PopupHeaderAction,
-  PopupMapMarks,
-  type PopupMapMark,
+  PopupTab,
 } from "@/components/MapPopup/MapPopupParts";
 import { facilityPosition, type Facility } from "@/components/MapPopup/facilityRows";
 import { PointIconSwatch } from "@/components/PointIconSwatch/PointIconSwatch";
@@ -48,12 +48,14 @@ export interface MapPopupContentProps {
   /** 小窓から出発地・経由地・目的地に置けるか（地図のピンを出している間）。置けない間は、区間の小窓は置く・保存を出さず、
    * ほかの小窓は保存だけを出す。 */
   placing: boolean;
-  /** 中身が地図に出す番号の印を頼む（空の並びで消す）。 */
-  onMapMarks: (marks: readonly PopupMapMark[]) => void;
+  /** 区間・道の小窓のタブの選び（どの小窓も同じタブで開く）。 */
+  tab: string;
+  /** 利用者がタブを選び直したとき。 */
+  onTabChange: (tab: string) => void;
 }
 
 /**
- * 地図の小窓の中身: 押した物ごとの中身と「この地点を地図の中心に表示」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
+ * 地図の小窓の中身: 押した物ごとの中身と「地図をこの場所へ移動」。寄せる操作の置き場は docs/modules/frontend/map-popups.md
  * 「地図を押したときと地図の小窓」の「小窓はいつも1つで、作りは同じ」。
  */
 export default function MapPopupContent({
@@ -68,11 +70,13 @@ export default function MapPopupContent({
   onSpotPlace,
   spotState,
   placing,
-  onMapMarks,
+  tab,
+  onTabChange,
 }: MapPopupContentProps) {
   const t = useTranslations("map.popup");
   // 置く・保存のボタンは、どの小窓でも同じ置き方・保存の口を持つ。
   const spot = { onSpotPlace, spotState, placing };
+  const tabs = useMemo(() => ({ tab, onTabChange }), [tab, onTabChange]);
   // 上の帯では虫眼鏡だけにする（名前は読み上げと長押しの説明が出す`aria-label`が持つ）——文字を並べると、上の帯の幅が小窓を押し広げる。
   const focus =
     shape !== null && shape.length > 0 ? (
@@ -91,7 +95,7 @@ export default function MapPopupContent({
     // すると横も切り取られるので、端に接する見本の枠（箱の1px外に描く`ring`）が欠けないよう、四辺に1pxの余白を置く。
     <div className="text-body max-h-[min(24rem,50vh)] overflow-y-auto p-px">
       <PopupHeaderAction.Provider value={focus}>
-        <PopupMapMarks.Provider value={onMapMarks}>
+        <PopupTab.Provider value={tabs}>
           {popup.kind === "road" ? (
             <RoadInspectorPopup properties={popup.properties} tracks={popup.tracks} section={roadSection} />
           ) : popup.kind === "segment" ? (
@@ -119,14 +123,14 @@ export default function MapPopupContent({
               spot={spot}
             />
           )}
-        </PopupMapMarks.Provider>
+        </PopupTab.Provider>
       </PopupHeaderAction.Provider>
     </div>
   );
 }
 
 /** 点の中身。上の帯に地図と同じ印と区分、その下に名前のある点の一覧（行を押すとその点を選ぶ。点が1つなら初めから選んでいる）と
- * 名前の無い点の数、選んだ点を置く・保存するボタン、畳んだ元データの鍵（選んだ点が1か所のときだけ）。地点の情報（一覧・位置・数）は、名前を持ちうる点の層だけが
+ * 名前を並べなかった残りの数、選んだ点を置く・保存するボタン、畳んだ元データの鍵（選んだ点が1か所のときだけ）。地点の情報（一覧・位置・数）は、名前を持ちうる点の層だけが
  * 見せる。区間を選んでいる間に開いたなら、上の帯に区間の中身へ戻る操作を置く。 */
 function PointContent({
   popup,
@@ -155,11 +159,16 @@ function PointContent({
   ];
   const separator = useTranslations("common")("listSeparator");
   // 名前の無い点の行に添える語。種類は上の帯と同じなら書かず、添える語が無ければ行を出さない（上の帯が種類を言う）。
+  // 束ねた点の残りは、名前を並べた行の「ほか」の数として言い、位置を添えない（残りは升の中に散らばり、行の位置は代表点のもの）。
   const unnamedLine = (facility: Facility) =>
     [
       ...(kinds.length > 1 ? [facility.kindLabel] : []),
-      ...(facility.count > 1 ? [tCommon("facilityCount", { count: String(facility.count) })] : []),
-      ...positionOf(facility),
+      ...(facility.rest
+        ? [tCommon("facilityRest", { count: facility.count })]
+        : [
+            ...(facility.count > 1 ? [tCommon("facilityCount", { count: String(facility.count) })] : []),
+            ...positionOf(facility),
+          ]),
     ].join(separator);
   const rows = listed.filter((facility) => facility.name !== null || unnamedLine(facility).length > 0);
   const hint = textVariants({ variant: "hint" });
@@ -187,7 +196,7 @@ function PointContent({
                     variant="ghost"
                     size="sm"
                     aria-pressed={facility.key === chosen?.key}
-                    className="min-w-0 flex-1 justify-start text-left text-foreground aria-pressed:bg-accent-soft aria-pressed:font-bold"
+                    className="min-w-0 flex-1 justify-start text-left whitespace-normal text-foreground aria-pressed:bg-accent-soft aria-pressed:font-bold"
                     usage={t("chooseFacilityUsage")}
                     onClick={() => setChosenKey(facility.key)}
                   >
@@ -209,12 +218,19 @@ function PointContent({
       )}
       <SpotActions at={chosen === null ? null : atOf(chosen)} name={chosen?.name ?? null} {...spot} />
       {sourceKey !== null && (
-        <details className="border-t border-border pt-1 [&_summary]:cursor-pointer">
-          <summary className={hint} data-usage={t("sourceKeyUsage")}>
-            {t("sourceKey")}
-          </summary>
+        <Disclosure
+          className="border-t border-border pt-1"
+          triggerClassName={cn(hint, "group flex items-center gap-1")}
+          usage={t("sourceKeyUsage")}
+          summary={
+            <>
+              <DisclosureChevron />
+              {t("sourceKey")}
+            </>
+          }
+        >
           <p className="m-0 font-mono text-caption wrap-anywhere">{sourceKey}</p>
-        </details>
+        </Disclosure>
       )}
     </div>
   );

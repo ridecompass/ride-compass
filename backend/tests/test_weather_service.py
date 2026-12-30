@@ -11,6 +11,7 @@ domainの計算は本物を通す。
 """
 
 from datetime import datetime
+from unittest.mock import create_autospec
 
 import numpy as np
 
@@ -23,7 +24,6 @@ from app.infrastructure.msm_client import (
     MsmWeatherGridSeries,
 )
 from app.services.weather_service import WeatherService
-from tests.bound_fake import bound
 from tests.msm_grid import MSM_GRID
 
 POINT = Coordinates(latitude=35.7597, longitude=139.7387)
@@ -49,7 +49,7 @@ async def test_the_point_gets_today_at_its_nearest_grid_point(monkeypatch):
             latest_run_end=datetime(2026, 10, 9, 0, 0),
         )
 
-    monkeypatch.setattr(msm_client, "read_grid_points", bound(msm_client.read_grid_points, read_grid_points))
+    monkeypatch.setattr(msm_client, "read_grid_points", create_autospec(msm_client.read_grid_points, side_effect=read_grid_points))
 
     today = await WeatherService().get_grid_point_today(POINT)
 
@@ -72,7 +72,7 @@ async def test_the_map_grid_gives_each_grid_point_its_rounded_wind_and_rain_with
             latest_run_end=datetime(2026, 10, 9, 0, 0),
         )
 
-    monkeypatch.setattr(msm_client, "read_weather_grid", bound(msm_client.read_weather_grid, read_weather_grid))
+    monkeypatch.setattr(msm_client, "read_weather_grid", create_autospec(msm_client.read_weather_grid, side_effect=read_weather_grid))
 
     forecast = await WeatherService().get_msm_grid(BBOX)
 
@@ -89,7 +89,7 @@ async def test_the_map_grid_refuses_a_range_wider_than_one_read_without_reading(
     async def read_weather_grid(south, west, north, east, max_points):
         raise AssertionError("読まない")
 
-    monkeypatch.setattr(msm_client, "read_weather_grid", bound(msm_client.read_weather_grid, read_weather_grid))
+    monkeypatch.setattr(msm_client, "read_weather_grid", create_autospec(msm_client.read_weather_grid, side_effect=read_weather_grid))
     side = MSM_GRID_MAX_AREA_SQ_DEG**0.5 + 0.01
 
     assert await WeatherService().get_msm_grid(

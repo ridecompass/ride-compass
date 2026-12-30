@@ -21,7 +21,7 @@ DBから組むテストは、道とノードを取込の入口から入れ、派
 """
 
 import importlib
-import inspect
+import linecache
 import math
 import os
 import shutil
@@ -33,14 +33,14 @@ from shapely.geometry import LineString
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.batch import derive_cli
-from app.domain import elevation_profile, road_network_build
+from app.domain import elevation_profile, regulation_notes, road_inspection, road_network_build, road_regulation_notes
 from app.domain.attributes import CategoricalColumn, EdgeMaterialArrays
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
+from app.domain.material_catalog import CLOSING_POINT, ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT, MATERIAL_CATALOG, ONEWAY
 from app.domain.traffic_regulation import RegulationKind
 from app.domain.geo import COORDINATE_UNITS_PER_DEGREE, to_degrees
 from app.domain.road_network_build import per_km
 from app.domain.road_network import RoadNetwork, edge_shape
-from app.domain.traffic import highway_rank
+from app.domain.traffic import SIGNAL_COUNT_KIND, highway_rank, stop_kind_bit
 from app.infrastructure import road_network_assembly, road_network_store
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from tests.conftest import on_test_db, postgis_database_url, raw_connection
@@ -144,16 +144,6 @@ async def test_the_newest_revision_of_the_current_shape_is_read(store):
     assert road_network_store.current().revision == 2
 
 
-async def test_a_newer_revision_placed_by_the_batch_is_read_on_the_next_call():
-    await place_road_network(_network(revision=2))
-    first = road_network_store.current()
-    assert road_network_store.current() is first
-
-    await place_road_network(_network(revision=3, east_lon=139.002))
-
-    assert road_network_store.current().revision == 3
-
-
 async def test_cleaning_up_after_start_removes_only_networks_of_other_shapes(store):
     await place_road_network(_network(revision=2))
     _place(store, _other_shape(1), size=10)
@@ -168,18 +158,29 @@ async def test_cleaning_up_after_start_removes_only_networks_of_other_shapes(sto
         [road_network_store.directory_name(2), "not-a-network", _other_shape(3)])
 
 
-@pytest.mark.parametrize("module", [road_network_assembly, road_network_build, elevation_profile])
-def test_the_shape_changes_when_the_code_that_builds_the_network_changes(module):
-    """事実から配列を組むコードを直すと、置き場の形の署名が変わる。変わらないと、直したコードのデプロイが、直す前のコードで
-    組んだ置き場を読み続ける。"""
+@pytest.mark.parametrize(("module", "changes"), [
+    (road_network_assembly, True),
+    (road_network_build, True),
+    (elevation_profile, True),
+    (regulation_notes, True),
+    (road_inspection, False),
+    (road_regulation_notes, False),
+])
+def test_the_shape_changes_only_when_the_code_that_builds_the_network_changes(module, changes):
+    """事実から配列を組むコードに補助の関数を足すと、置き場の形の署名が変わる。変わらないと、直したコードのデプロイが、直す前の
+    コードで組んだ置き場を読み続ける。置いた配列を読むだけのコード（道の小窓・規制の読み出し）を変えても署名は変わらない（変わると、
+    見せ方だけの変更のデプロイで道路網を組み直す）。ソースの読み出し（`linecache`）だけを差し替えて、直した版を作る。"""
     before = road_network_store.NETWORK_SHAPE
-    real = inspect.getsource
+    path = module.__file__
+    lines = [*linecache.getlines(path), "\n", "def added_helper() -> int:\n", "    return 1\n"]
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(inspect, "getsource", lambda obj: real(obj) + "# 直した" if obj is module else real(obj))
+        # 更新の時刻を持たない行は、`linecache.checkcache`がディスクと照らさずに使う。
+        patch.setitem(linecache.cache, path, (sum(map(len, lines)), None, lines, path))
         changed = importlib.reload(road_network_store).NETWORK_SHAPE
+    linecache.checkcache(path)
     importlib.reload(road_network_store)
 
-    assert changed != before
+    assert (changed != before) is changes
     assert road_network_store.NETWORK_SHAPE == before
 
 
@@ -266,6 +267,7 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert network.node_lon_e7.tolist() == [_units(_NODES[n][0]) for n in sorted(_NODES)]
         assert network.node_lat_e7.tolist() == [_units(_NODES[n][1]) for n in sorted(_NODES)]
         assert (network.node_signal_place >= 0).tolist() == [n == _SIGNAL_NODE for n in sorted(_NODES)]
+        assert network.node_stop_kinds.tolist() == [stop_kind_bit(SIGNAL_COUNT_KIND) if n == _SIGNAL_NODE else 0 for n in sorted(_NODES)]
 
         # 区間ごとに走れる向きだけ。取り込まれていないノード9を端に持つ道400・600の区間も入る。
         osm = network.node_osm_id
@@ -314,8 +316,8 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         assert vocab[0] is None
         assert [vocab[code] for code in network.categorical_codes[:, column]] == [
             expected.vocab[code] for code in expected.codes]
-    # 分類の材料は語彙ごとの番号なので上で読み比べ、ほかの列は値をそのまま比べる（断面から求める材料は配列を作るときに
-    # 求めるので、読み出しの値を持たない。`test_road_network.py`）。
+    # 分類の材料は語彙ごとの番号なので上で読み比べ、ほかの列は値をそのまま比べる（断面と区間の上の点から求める材料は配列を
+    # 作るときに求めるので、読み出しの値を持たない。`test_road_network.py`）。
     assert (network.numeric_ids, network.categorical_ids) == (materials.numeric_ids, materials.categorical_ids)
     # 長さと向きは単精度、中点は座標の単位で持つ。
     np.testing.assert_allclose(network.distance_m, materials.distance_m, rtol=1e-6)
@@ -324,7 +326,8 @@ async def test_the_network_is_built_from_the_derived_tables_with_one_row_per_dri
         np.testing.assert_allclose(to_degrees(getattr(network, f"{name}_e7")), getattr(materials, name), rtol=0,
                                    atol=0.5 / COORDINATE_UNITS_PER_DEGREE, err_msg=name)
     # 1kmあたりにする材料（`MaterialSpec.per_km`）は、読み出した区間の量を配列が区間の長さで割る。
-    read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM)]
+    computed = (GRADIENT_PERCENT, ELEVATION_GAIN_PER_KM, CLOSING_POINT)
+    read = [i for i, material_id in enumerate(network.numeric_ids) if material_id not in computed]
     read_values = materials.numeric_values[:, read].astype(np.float64)
     for position, column in enumerate(read):
         if MATERIAL_CATALOG[network.numeric_ids[column]].per_km:

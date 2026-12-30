@@ -26,7 +26,10 @@ export const SLOW = route("slow", { distance_km: 20, estimated_duration_seconds:
 
 export function resultsOf(
   state: Partial<
-    Pick<RouteResults, "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment">
+    Pick<
+      RouteResults,
+      "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment" | "sort" | "distanceGoalKm"
+    >
   > = {},
 ): RouteResults {
   const generated = state.generated ?? [];
@@ -35,13 +38,18 @@ export function resultsOf(
   const selectedRouteId = state.selectedRouteId ?? null;
   const selectedCandidate = routes.find((candidate) => candidate.id === selectedRouteId) ?? null;
   const edit = edits.find((item) => item.route.id === selectedRouteId);
-  const entries = routeListEntries(generated, edits);
+  const sort = state.sort ?? "recommended";
+  const distanceGoalKm = state.distanceGoalKm ?? null;
+  const entries = routeListEntries(generated, edits, sort, distanceGoalKm);
   return {
     routes,
     hasRoutes: routes.length > 0,
     generated,
     edits,
     entries,
+    sort,
+    setSort: vi.fn(),
+    distanceGoalKm,
     nameOf: (routeId) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     selectedRouteId,
     reusedRouteId: state.reusedRouteId ?? null,
@@ -51,8 +59,8 @@ export function resultsOf(
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment: state.selectedRouteSegment ?? null,
     selectSegment: vi.fn(),
-    routeFocus: null,
-    segmentFocus: null,
+    focusedSpots: [],
+    focusSpot: vi.fn(),
     setSegmentOutsideMap: vi.fn(),
     segmentOnMap: { outside: false, onShow: vi.fn() },
     replaceWithGenerated: vi.fn(),
@@ -68,29 +76,19 @@ export function resultsOf(
 export type Generation = ComponentProps<typeof RouteOutcome>["generation"];
 
 export function generationOf(overrides: Partial<Generation> = {}): Generation {
-  return { ...IDLE_GENERATION, destinationCorrected: false, ...overrides };
+  return { ...IDLE_GENERATION, destinationCorrected: false, notices: [], ...overrides };
 }
-
-export type Splice = ComponentProps<typeof RouteOutcome>["splice"];
 
 export function renderOutcome({
   results = resultsOf(),
   generation = generationOf(),
-  splice = { panel: null },
 }: {
   results?: RouteResults;
   generation?: Generation;
-  splice?: Splice;
 } = {}) {
-  render(
-    <RouteOutcome
-      results={results}
-      generation={generation}
-      splice={splice}
-      profileLayers={{ ids: ["elevation"], avoidance: { levels: [], rows: [] }, toggle: vi.fn() }}
-      lens="unselected"
-      mapTheme="light"
-    />,
-  );
-  return { results, splice };
+  const ui = (shown: RouteResults) => <RouteOutcome results={shown} generation={generation} edit={{ panel: null }} />;
+  const view = render(ui(results));
+  /** 結果を差し替えて描き直す（候補を選び直したときのように、部品の状態は持ち越す）。 */
+  const rerender = (next: RouteResults) => view.rerender(ui(next));
+  return { results, rerender };
 }

@@ -4,17 +4,17 @@ import { pressable } from "@/components/ui/Button/Button";
 
 import { cn } from "@/lib/cn";
 
-// 1つを選ぶカードの横の並び（候補の一覧）。一覧の項目ごとに「選ぶ」ボタン（`aria-pressed`）を置き、群の区切りの線と、カードの下の帯を
-// 項目と並べて持つ。選んだものへの操作は、並びの外に置く。
+// 1つを選ぶカードの横の並び（候補の一覧）。一覧の項目ごとに「選ぶ」ボタン（`aria-pressed`）を置き、群の区切りの線と、カードの上の縁の名前と印・
+// 下の帯を項目と並べて持つ。選んだものへの操作は、並びの外に置く。
 
-/** カードの並び。幅に収まらない分は横へ送り、右端を薄くして続きがあることを示す。右の余白は薄めた幅と同じで、送り切ると最後の
- * カードが薄まらずに見える。 */
+/** カードの横1列の並び。幅に収まらない分は横へ送り、右端を薄くして続きがあることを示す。右の余白は薄めた幅と同じで、送り切ると最後の
+ * 1つが薄まらずに見える。上の余白は、カードの上の縁からはみ出す名前と印の分（横へ送る並びは縦にはみ出した所も切る）。 */
 export const ChoiceCards = forwardRef<HTMLUListElement, Omit<ComponentPropsWithoutRef<"ul">, "className">>(
   function ChoiceCards(props, ref) {
     return (
       <ul
         ref={ref}
-        className="m-0 flex list-none gap-1.5 overflow-x-auto py-0 pr-6 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]"
+        className="m-0 flex list-none gap-1.5 overflow-x-auto pt-2.5 pr-6 pb-0 pl-0 [mask-image:linear-gradient(to_right,black_calc(100%_-_1.5rem),transparent)] [scrollbar-width:none]"
         {...props}
       />
     );
@@ -32,20 +32,24 @@ interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "chil
   usage: string;
   /** 選ぶボタンの中身（カードの数字）。 */
   children: ReactNode;
-  /** カードのいちばん下に引く細い帯の色。帯は見た目だけで、同じことを数字でも出しておく。 */
-  bandColor: string;
+  /** カードのいちばん下に引く細い帯の色。帯は見た目だけで、同じことを数字でも出しておく。色が無ければ、帯の高さだけを空ける。 */
+  bandColor: string | undefined;
+  /** カードの上の縁の左に載せる名前。 */
+  name: string;
+  /** 名前の右に並べる印（無ければ載せない）。意味は印の側が読み上げの名前に持つ。 */
+  marks?: ReactNode;
 }
 
 /** 1枚のカード。幅は中身に合わせ、選んだカードは枠を消して地の色と文字の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。`ref`は選ぶボタン。 */
 export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(function ChoiceCard(
-  { selected, usage, bandColor, children, ...props },
+  { selected, usage, bandColor, name, marks, children, ...props },
   ref,
 ) {
   return (
     <li
       // 中身の幅で並べる（縮めず、収まらない分は横へ送る）。
       className={cn(
-        "flex flex-none flex-col overflow-hidden rounded-sm border",
+        "flex flex-none flex-col rounded-sm border",
         selected ? "border-transparent bg-accent-bg" : "border-border",
       )}
     >
@@ -57,13 +61,26 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         className={cn(
           "text-heading",
           pressable,
-          "min-h-9 flex-col items-stretch justify-center border-0 bg-transparent px-3 text-left font-bold text-muted tabular-nums aria-pressed:text-accent-text",
+          "min-h-9 flex-col items-stretch justify-center rounded-t-sm border-0 bg-transparent px-2.5 pt-2.5 text-left font-bold text-muted tabular-nums aria-pressed:text-accent-text",
         )}
         {...props}
       >
+        {/* 名前と印はボタンの中に置き、読み上げの名前に含める。上の縁へは負の余白で
+            引き上げ、カードの幅に数える（印の多いカードが、隣の名前に重ならない）。 */}
+        <span className="-mx-1 -mt-5 flex items-center gap-0.5 [&_svg]:size-auto">
+          <span
+            className={cn(
+              "text-caption inline-flex h-5 min-w-5 items-center justify-center rounded-full border px-1.5",
+              selected ? "border-accent bg-accent text-white" : "border-neutral bg-surface text-foreground",
+            )}
+          >
+            {name}
+          </span>
+          {marks}
+        </span>{" "}
         {children}
       </button>
-      <span aria-hidden className="mt-auto h-1 flex-none" style={{ backgroundColor: bandColor }} />
+      <span aria-hidden className="mt-auto h-1 flex-none rounded-b-sm" style={{ backgroundColor: bandColor }} />
     </li>
   );
 });

@@ -12,17 +12,17 @@ Population = Literal["way", "edge"]
 MissingSemantics = Literal["unknown", "definite"]
 
 
-def labeled_every_value[K: str, V](literal_type: object, labels: dict[K, V]) -> dict[K, V]:
-    """`Literal`の値の全部に見出しを付けた表を、そのまま返す。過不足があれば`ValueError`。
+def _population_label(population: Population) -> str:
+    """母集団の表示名（管理画面の欠損率）。母集団を足して書き漏らすと、mypy が戻り値の無い道として落とす。"""
+    match population:
+        case "way":
+            return "Way"
+        case "edge":
+            return "Edge"
 
-    管理画面の欠損率は母集団と欠損の扱いで束ねて見出しを付けるので、見出しの無い値の材料は表から落ちる。"""
-    if set(labels) != set(get_args(literal_type)):
-        raise ValueError(f"見出しが値と食い違う: {sorted(set(labels) ^ set(get_args(literal_type)))}")
-    return labels
 
+POPULATION_LABELS: dict[Population, str] = {population: _population_label(population) for population in get_args(Population)}
 
-#: 母集団の表示名（管理画面の欠損率）。
-POPULATION_LABELS: dict[Population, str] = labeled_every_value(Population, {"way": "Way", "edge": "Edge"})
 
 class _MissingSemanticsDisplay(NamedTuple):
     title: str
@@ -31,18 +31,26 @@ class _MissingSemanticsDisplay(NamedTuple):
     affects_evaluation: bool
 
 
-#: 欠損の扱いの見出しと説明（管理画面の欠損率）。意味が正反対のため、画面は同じ表へ並べず見出しで分ける。
-#: 並びが画面の並び順。
-MISSING_SEMANTICS_DISPLAY: dict[MissingSemantics, _MissingSemanticsDisplay] = labeled_every_value(MissingSemantics, {
-    "unknown": _MissingSemanticsDisplay(
-        "データの欠けになる材料",
-        "元データが無い区間は値が分からない。費用はその区間を、取込の範囲全体の分布の平均で埋めて数える。",
-        True,
-    ),
-    "definite": _MissingSemanticsDisplay(
-        "タグ不在を「該当なし」と読む材料（参考）", "タグが無いのは「該当なし」で、データの欠けではない。", False
-    ),
-})
+def _missing_semantics_display(semantics: MissingSemantics) -> _MissingSemanticsDisplay:
+    """欠損の扱いの見出しと説明（管理画面の欠損率）。意味が正反対のため、画面は同じ表へ並べず見出しで分ける。
+    扱いを足して書き漏らすと、mypy が戻り値の無い道として落とす。"""
+    match semantics:
+        case "unknown":
+            return _MissingSemanticsDisplay(
+                "データの欠けになる材料",
+                "元データが無い区間は値が分からない。費用はその区間を、取込の範囲全体の分布の平均で埋めて数える。",
+                True,
+            )
+        case "definite":
+            return _MissingSemanticsDisplay(
+                "タグ不在を「該当なし」と読む材料（参考）", "タグが無いのは「該当なし」で、データの欠けではない。", False
+            )
+
+
+#: 並びが画面の並び順（`MissingSemantics`の並び）。
+MISSING_SEMANTICS_DISPLAY: dict[MissingSemantics, _MissingSemanticsDisplay] = {
+    semantics: _missing_semantics_display(semantics) for semantics in get_args(MissingSemantics)
+}
 
 
 @dataclass(frozen=True)
@@ -76,7 +84,7 @@ class EdgeMaterialCoverageSpec:
 @dataclass(frozen=True)
 class NetworkMaterialCoverageSpec:
     """道路網の配列の区間（区間ごとに一番若い行）を母集団とし、配列の値が無い（NaN）区間を欠損に数える材料。DBに列を持たず、
-    配列を作るときに求める材料（`domain/material_catalog.py: MaterialSpec.source`が`profile`）に使う。"""
+    配列を作るときに求める材料（`domain/material_catalog.py: ProfileMaterial`）に使う。"""
 
     source: str
     missing_semantics: MissingSemantics

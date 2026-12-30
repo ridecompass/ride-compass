@@ -9,8 +9,8 @@
 - 倍率は軸ごと（費目と1対1）の利用者の値で、書いていない軸は標準の1。数えない軸（`LedgerParameters.counts`）は組まず、その費目は
   費用にも内訳にも入らない。つまみは代償の全体に掛ける利用者の強さ。α・βは標準の人の好みの交換比（定義）、γは体力の
   重みの曲がり方で、どれも全部の軸に共通なので較正値。避け方の倍率（`domain/road_avoidance.py: level_multipliers`）は
-  所要時間にだけ掛け、代償には掛けない。代償の項はどれも0以上で、費用が所要時間を下回るのは、避け方の倍率が1より小さい
-  「好む」の区間だけ（探索の見込みはその倍率で緩める、`domain/route_search.py: heuristic_seconds`）。
+  所要時間にだけ掛け、代償には掛けない。代償の項はどれも0以上で、費用が所要時間を下回るのは、所要時間を割り引く
+  「好む」の区間だけ。
 """
 
 from collections.abc import Callable, Mapping
@@ -43,6 +43,10 @@ class LedgerParameters:
 
     def multiplier(self, axis_id: str) -> float:
         return self.multipliers.get(axis_id, STANDARD_COST_FACTOR)
+
+    def standard_seconds(self, axis_seconds: Mapping[str, float]) -> float:
+        """この値で求めた軸ごとの代償の秒`axis_seconds`の和を、つまみと倍率が標準の人の秒に直したもの（数えない軸は入らないまま）。"""
+        return sum(seconds / (self.strength * self.multiplier(axis_id)) for axis_id, seconds in axis_seconds.items())
 
 
 def ledger_parameters(preference: CostPreference, tuning: Tuning) -> LedgerParameters:
@@ -122,16 +126,15 @@ class LedgerCosts:
         うち通る道筋で決まる分で、軸と別の行を持たない。その軸が無効なら空。"""
         return {} if self._kickoff_axis_id is None else {self._kickoff_axis_id: kickoffs * self._kickoff_seconds}
 
-    def bin_seconds(self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray,
+    def edge_seconds(self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray,
                     temperature_c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """風の成分と気温で走ったときの、区間ごとの`(走行時間, 代償の秒)`（体力の重みは式の`γ`で掛ける）。"""
         ride = model.ride(headwind_ms, crosswind_ms, temperature_c, self._weight_exponent)
         return ride.seconds, self.penalty_seconds(ride)
 
-    def transition_costs(self, turn_search_seconds: np.ndarray, turn_kickoffs: np.ndarray) -> np.ndarray:
-        """曲がる所の費用（秒、遷移ごと。`turn_search_seconds`の型のまま）: 探索の重み（時間に罰を足したもの。
-        `domain/turn_structure.py: turn_search_seconds`）に、漕ぎ出しの回数 × 漕ぎ出し1回の代償を足したもの。
+    def transition_costs(self, turn_seconds: np.ndarray, turn_kickoffs: np.ndarray) -> np.ndarray:
+        """曲がる所の費用（秒、遷移ごと。`turn_seconds`の型のまま）: 曲がる時間に、漕ぎ出しの回数 × 漕ぎ出し1回の代償を足したもの。
         区間の止まる出来事と同じ換算。"""
         if self._kickoff_seconds == 0.0:
-            return turn_search_seconds
-        return turn_search_seconds + turn_kickoffs * turn_search_seconds.dtype.type(self._kickoff_seconds)
+            return turn_seconds
+        return turn_seconds + turn_kickoffs * turn_seconds.dtype.type(self._kickoff_seconds)

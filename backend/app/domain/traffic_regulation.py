@@ -2,7 +2,7 @@
 
 規制は条件の組をいくつか持ち、組ごとに対象の時間・曜日・期間と、除外の時間・曜日・期間と、普通自転車も対象かを持つ。
 組を持たない規制は、毎日いつでも全部の車両に効く。組の欄は JARTIC の配布元の説明書（交通規制情報（拡張版_K_2.1）の説明書、
-別記2「共通コード表」）の欄に倣う。書式の読み替えは、JARTIC の配布は`infrastructure/source_models.py: jartic_slots`、OSM の
+別記2「共通コード表」）の欄に倣う。書式の読み替えは、JARTIC の配布は`infrastructure/jartic_regulation_source.py: jartic_slots`、OSM の
 時間帯つきの値は`infrastructure/osm_conditional.py: time_slots`が持ち、読み替えた値から組にする判断は`domain/jartic_acceptance.py`と
 `domain/osm_regulations.py`が持つ。
 
@@ -10,15 +10,16 @@
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, astuple, dataclass, fields
+from dataclasses import astuple, dataclass, fields
 from enum import StrEnum
 from datetime import date, datetime, timedelta
 from functools import cache
+from typing import Any
 
 import holidays
 import numpy as np
 
-from app.domain.search_graph import range_positions
+from app.domain.search_graph import range_members
 from app.domain.time_zone import JST, as_jst
 
 MINUTES_PER_DAY = 24 * 60
@@ -191,15 +192,10 @@ class RegulationSlot:
         return cls(bool(bicycle), *(None if v == _NONE else v for v in rest))
 
 
-def except_fields(slot: RegulationSlot) -> dict[str, int | None]:
+def except_fields(slot: RegulationSlot) -> dict[str, Any]:
     """組`slot`の当たる時間を、ほかの組の除外の欄にしたもの。"""
     return {"except_hours_from": slot.hours_from, "except_hours_to": slot.hours_to, "except_days": slot.days,
             "except_period_from": slot.period_from, "except_period_to": slot.period_to}
-
-
-def excepting(slot: RegulationSlot, other: RegulationSlot) -> RegulationSlot:
-    """組`slot`に、組`other`の当たる時間を除外として持たせたもの。"""
-    return RegulationSlot(**{**asdict(slot), **except_fields(other)})
 
 
 def excepts_bicycles(slots: Sequence[RegulationSlot]) -> bool:
@@ -233,8 +229,7 @@ def _in_period(start: int | None, end: int | None, day: date) -> bool:
 def _windows(hours: tuple[int | None, int | None], days: int | None, period: tuple[int | None, int | None],
              first: date, last: date) -> list[tuple[datetime, datetime]]:
     """`first`〜`last`の日に始まる、条件が当たる時間（日をまたぐ時間の曜日と期間は、始まる日で決める）。"""
-    start = hours[0] if hours[0] is not None else 0
-    end = hours[1] if hours[1] is not None else MINUTES_PER_DAY
+    start, end = hours[0] or 0, hours[1] or MINUTES_PER_DAY
     if end <= start:
         end += MINUTES_PER_DAY
     found = []
@@ -247,25 +242,25 @@ def _windows(hours: tuple[int | None, int | None], days: int | None, period: tup
     return found
 
 
-def _subtract(windows: list[tuple[datetime, datetime]], removed: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
-    for cut_start, cut_end in removed:
-        windows = [piece for start, end in windows
-                   for piece in ((start, min(end, cut_start)), (max(start, cut_end), end)) if piece[0] < piece[1]]
-    return windows
-
-
 def active_between(slot: RegulationSlot, start: datetime, end: datetime) -> bool:
     """組が`start`〜`end`（両端を含む。時刻帯の無い時刻はJSTの時刻として読む）のどこかで効くか。"""
     if slot.time_invariant:
         return True
     start, end = as_jst(start), as_jst(end)
+    return any(window_start <= end and start < window_end for window_start, window_end in _active_windows(slot, start, end))
+
+
+def _active_windows(slot: RegulationSlot, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+    """組が効く時間のうち、`start`〜`end`に掛かりうるもの。"""
     # 前の日に始まって日をまたぐ時間も見る。
     first, last = start.date() - timedelta(days=1), end.date()
     windows = _windows((slot.hours_from, slot.hours_to), slot.days, (slot.period_from, slot.period_to), first, last)
     if slot.excludes:
-        windows = _subtract(windows, _windows((slot.except_hours_from, slot.except_hours_to), slot.except_days,
-                                              (slot.except_period_from, slot.except_period_to), first, last))
-    return any(window_start <= end and start < window_end for window_start, window_end in windows)
+        for cut_start, cut_end in _windows((slot.except_hours_from, slot.except_hours_to), slot.except_days,
+                                           (slot.except_period_from, slot.except_period_to), first, last):
+            windows = [piece for left, right in windows
+                       for piece in ((left, min(right, cut_start)), (max(left, cut_end), right)) if piece[0] < piece[1]]
+    return windows
 
 
 def change_minutes(slots: Sequence[RegulationSlot]) -> list[int]:
@@ -279,8 +274,6 @@ def _judge_slots(slot_values: np.ndarray, judge: Callable[[RegulationSlot], bool
     """組の行（`SLOT_FIELDS`の並びの2次元の配列）ごとの`judge`。同じ条件の組は1回だけ判断する（規制の多くは、同じ時間・曜日の
     組を持つ）。"""
     values = np.asarray(slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
-    if not len(values):
-        return np.zeros(0, dtype=bool)
     unique, inverse = np.unique(values, axis=0, return_inverse=True)
     return np.array([judge(RegulationSlot.from_values(row)) for row in unique], dtype=bool)[inverse.reshape(-1)]
 
@@ -288,6 +281,32 @@ def _judge_slots(slot_values: np.ndarray, judge: Callable[[RegulationSlot], bool
 def active_slots(slot_values: np.ndarray, start: datetime, end: datetime) -> np.ndarray:
     """組の行ごとに、`start`〜`end`のどこかで効くか。"""
     return _judge_slots(slot_values, lambda slot: active_between(slot, start, end))
+
+
+def active_slots_during(slot_values: np.ndarray, start: datetime, begin_hours: np.ndarray, end_hours: np.ndarray, *, throughout: bool) -> np.ndarray:
+    """組の行ごとに、`start`から`begin_hours`〜`end_hours`時間後（行ごと。両端を含む）の、どこかで（`throughout`なら、その間ずっと）効くか。"""
+    values = np.asarray(slot_values, dtype=np.int16).reshape(-1, len(SLOT_FIELDS))
+    active = np.zeros(len(values), dtype=bool)
+    if not len(values):
+        return active
+    unique, inverse = np.unique(values, axis=0, return_inverse=True)
+    by_slot = np.split(np.argsort(inverse.reshape(-1), kind="stable"), np.cumsum(np.bincount(inverse.reshape(-1)))[:-1])
+    for row, picked in zip(unique, by_slot, strict=True):
+        slot = RegulationSlot.from_values(row)
+        if slot.time_invariant:
+            active[picked] = True
+            continue
+        begins, ends = begin_hours[picked], end_hours[picked]
+        for opens, closes in active_hours(slot, start, float(begins.min()), float(ends.max())):
+            active[picked] |= (opens <= begins) & (ends < closes) if throughout else (opens <= ends) & (begins < closes)
+    return active
+
+
+def active_hours(slot: RegulationSlot, start: datetime, begin: float, end: float) -> list[tuple[float, float]]:
+    """組が効く時間のうち、`start`から`begin`〜`end`時間後に掛かりうるものの、始まりと終わり（`start`からの時間）。"""
+    start = as_jst(start)
+    return [((opens - start).total_seconds() / 3600, (closes - start).total_seconds() / 3600)
+            for opens, closes in _active_windows(slot, start + timedelta(hours=begin), start + timedelta(hours=end))]
 
 
 def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
@@ -311,19 +330,22 @@ def regulation_codes(
     regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, slot_active: np.ndarray, slotless_active: bool,
 ) -> dict[RegulationKind, np.ndarray]:
     """区間の行`rows`ごとの、区間に当たる規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。組の効き方の読み方は
-    `regulation_reach`。並びは道路網の配列の
-    規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
+    `regulation_reach`。並びは道路網の配列の規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
     regulation_active = regulation_reach(regulation_slot_count, slot_active, slotless_active=slotless_active)
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]
-    owner = np.repeat(np.arange(len(rows)), count)
-    regulation = np.asarray(edge_regulations, dtype=np.int64)[range_positions(first, count)]
-    kind_of_hit = np.asarray(regulation_kind, dtype=np.int64)[regulation]
+    owner, hits = range_members(first, count)
+    regulation = np.asarray(edge_regulations, dtype=np.int64)[hits]
+    return codes_of_hits(len(rows), owner, np.asarray(regulation_kind, dtype=np.int64)[regulation], regulation_active[regulation])
+
+
+def codes_of_hits(row_count: int, owner: np.ndarray, kind_of_hit: np.ndarray, hit_active: np.ndarray) -> dict[RegulationKind, np.ndarray]:
+    """規制の当たりごとの、当たった区間`owner`・種類・効いているかから、区間ごとの規制の種類の材料の番号（`REGULATION_VOCABS`）。"""
     codes = {}
     for kind in EDGE_REGULATION_KINDS:
         of_kind = kind_of_hit == REGULATION_KINDS.index(kind)
-        row_active = np.zeros(len(rows), dtype=bool)
-        np.logical_or.at(row_active, owner[of_kind], regulation_active[regulation[of_kind]])
+        row_active = np.zeros(row_count, dtype=bool)
+        np.logical_or.at(row_active, owner[of_kind], hit_active[of_kind])
         codes[kind] = np.where(row_active, REGULATION_VOCABS[kind].index(BICYCLE_PROHIBITED), 0).astype(np.int16)
     return codes

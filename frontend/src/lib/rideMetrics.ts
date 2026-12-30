@@ -7,6 +7,7 @@ import { translate } from "@/i18n/config";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { MINUTE_MS } from "@/lib/duration";
+import { roundToDigits } from "@/lib/numberFormat";
 import {
   observePerformance,
   renderReasons,
@@ -121,18 +122,17 @@ function freshMinute(nowMs: number): Counting {
   };
 }
 
-const round1 = (value: number) => Math.round(value * 10) / 10;
 const average = (values: readonly number[]) =>
-  values.length === 0 ? null : round1(values.reduce((sum, value) => sum + value, 0) / values.length);
+  values.length === 0 ? null : roundToDigits(values.reduce((sum, value) => sum + value, 0) / values.length, 1);
 
 function heapMb(): number | null {
   const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
-  return memory === undefined ? null : round1(memory.usedJSHeapSize / 1024 / 1024);
+  return memory === undefined ? null : roundToDigits(memory.usedJSHeapSize / 1024 / 1024, 1);
 }
 
 function mapState(map: MapLibreMap | null): { zoom: number | null; layers: number | null } {
   if (map === null) return { zoom: null, layers: null };
-  return { zoom: round1(map.getZoom()), layers: map.getLayersOrder().length };
+  return { zoom: roundToDigits(map.getZoom(), 1), layers: map.getLayersOrder().length };
 }
 
 /** いまの1分を1行にして足し、端末に書く。 */
@@ -152,8 +152,8 @@ function closeMinute(nowMs: number): void {
     charging: recording.battery?.charging ?? null,
     fixes: minute.fixes,
     accuracyAvgM: average(minute.accuracies),
-    accuracyMaxM: minute.accuracies.length === 0 ? null : round1(Math.max(...minute.accuracies)),
-    fixGapMaxS: minute.fixGapMaxMs === null ? null : round1(minute.fixGapMaxMs / 1000),
+    accuracyMaxM: minute.accuracies.length === 0 ? null : roundToDigits(Math.max(...minute.accuracies), 1),
+    fixGapMaxS: minute.fixGapMaxMs === null ? null : roundToDigits(minute.fixGapMaxMs / 1000, 1),
     speedAvgKmh: average(minute.speeds),
     ...minute.counts,
     renderReasons: minute.renderReasons,
@@ -175,7 +175,7 @@ function closeMinute(nowMs: number): void {
   recording.minute = next;
 }
 
-/** 走行モードを始めたとき。前の走行の記録を消して記録を始める。 */
+/** 走行モードを始めたとき。前の走行中の動作ログを消して記録を始める。 */
 export function startRideMetrics(): void {
   if (recording !== null || typeof window === "undefined") return;
   const nowMs = Date.now();
@@ -276,7 +276,7 @@ export function bindRideMetrics(map: MapLibreMap): () => void {
   };
 }
 
-/** 端末に残した、直近の1回の走行の記録。無ければ null。読めなければ投げる。 */
+/** 端末に残した、直近の1回の走行中の動作ログ。無ければ null。読めなければ投げる。 */
 export function readRideMetrics(): RideMetricsLog | null {
   return readStored<RideMetricsLog>(STORAGE_KEY, LABEL);
 }

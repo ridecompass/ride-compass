@@ -114,6 +114,23 @@
               "default": 0,
               "title": "Wait Seconds"
             }
+          },
+          {
+            "name": "showable_routes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Showable Routes"
+            }
           }
         ],
         "responses": {
@@ -161,6 +178,37 @@
       },
       "delete": {
         "operationId": "cancel_generate_job_api_routes_generate__job_id__delete",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/routes/generate/{job_id}/finish": {
+      "post": {
+        "operationId": "finish_generate_job_api_routes_generate__job_id__finish_post",
         "parameters": [
           {
             "name": "job_id",
@@ -1486,7 +1534,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CostAxisDefinitions"
+                  "$ref": "#/components/schemas/CostAxisDefinitions-Output"
                 }
               }
             }
@@ -1507,7 +1555,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CostAxisDefinitions"
+                "$ref": "#/components/schemas/CostAxisDefinitions-Input"
               }
             }
           },
@@ -1519,7 +1567,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CostAxisDefinitions"
+                  "$ref": "#/components/schemas/CostAxisDefinitions-Output"
                 }
               }
             }
@@ -1732,103 +1780,6 @@
             "HTTPBasic": []
           }
         ]
-      }
-    },
-    "/api/admin/debug/logs": {
-      "get": {
-        "tags": [
-          "debug-admin"
-        ],
-        "operationId": "read_recent_logs_api_admin_debug_logs_get",
-        "security": [
-          {
-            "HTTPBasic": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "exclusiveMinimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "contains",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Contains"
-            }
-          },
-          {
-            "name": "min_level",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "DEBUG",
-                    "INFO",
-                    "WARNING",
-                    "ERROR",
-                    "CRITICAL"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Min Level"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "title": "Response Read Recent Logs Api Admin Debug Logs Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/derived-database": {
@@ -2584,13 +2535,25 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "key",
-          "label"
+          "label",
+          "short_label"
         ],
         "title": "AvoidanceSectionView"
       },
@@ -2631,12 +2594,24 @@
         ],
         "title": "AvoidanceStretch"
       },
-      "AxisPresentation": {
+      "AxisPresentation-Input": {
         "properties": {
           "label": {
             "type": "string",
             "minLength": 1,
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           },
           "description": {
             "type": "string",
@@ -2660,6 +2635,48 @@
         ],
         "title": "AxisPresentation"
       },
+      "AxisPresentation-Output": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "icon_id": {
+            "type": "string",
+            "title": "Icon Id"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/LensScale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "short_label",
+          "description",
+          "icon_id",
+          "scale"
+        ],
+        "title": "AxisPresentation"
+      },
       "Binary": {
         "properties": {
           "op": {
@@ -2668,14 +2685,11 @@
               "add",
               "sub",
               "mul",
-              "div",
               "mod",
               "lt",
               "le",
-              "gt",
               "ge",
-              "and",
-              "or"
+              "and"
             ],
             "title": "Op"
           },
@@ -2683,9 +2697,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -2701,12 +2712,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Left",
@@ -2720,23 +2725,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -2745,9 +2742,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -2763,12 +2757,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Right",
@@ -2782,23 +2770,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -2813,12 +2793,24 @@
         ],
         "title": "Binary"
       },
-      "BurdenAxis": {
+      "BurdenAxis-Input": {
         "properties": {
           "label": {
             "type": "string",
             "minLength": 1,
             "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           },
           "description": {
             "type": "string",
@@ -2861,6 +2853,86 @@
         ],
         "title": "BurdenAxis"
       },
+      "BurdenAxis-Output": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Label"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "icon_id": {
+            "type": "string",
+            "title": "Icon Id"
+          },
+          "scale": {
+            "$ref": "#/components/schemas/LensScale"
+          },
+          "burden": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CategoricalBurden"
+              },
+              {
+                "$ref": "#/components/schemas/LinearBurden"
+              }
+            ],
+            "title": "Burden",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "categorical": "#/components/schemas/CategoricalBurden",
+                "linear": "#/components/schemas/LinearBurden"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "short_label",
+          "description",
+          "icon_id",
+          "scale",
+          "burden"
+        ],
+        "title": "BurdenAxis"
+      },
+      "CandidateOrder": {
+        "properties": {
+          "per_km": {
+            "type": "boolean",
+            "title": "Per Km"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "per_km",
+          "seconds"
+        ],
+        "title": "CandidateOrder"
+      },
       "Case": {
         "properties": {
           "op": {
@@ -2875,9 +2947,6 @@
                 "$ref": "#/components/schemas/Constant"
               },
               {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
                 "$ref": "#/components/schemas/FeatureValue"
               },
               {
@@ -2891,12 +2960,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "When",
@@ -2910,23 +2973,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -2935,9 +2990,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -2953,12 +3005,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Then",
@@ -2972,23 +3018,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -2997,9 +3035,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -3015,12 +3050,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Otherwise",
@@ -3034,23 +3063,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -3305,6 +3326,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -3330,6 +3362,7 @@
           "axis_id",
           "ledger",
           "label",
+          "short_label",
           "description",
           "icon_id",
           "color",
@@ -3359,24 +3392,53 @@
         ],
         "title": "CostAxisCatalogResponse"
       },
-      "CostAxisDefinitions": {
+      "CostAxisDefinitions-Input": {
         "properties": {
           "effort": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/AxisPresentation"
+              "$ref": "#/components/schemas/AxisPresentation-Input"
             },
             "type": "object",
             "title": "Effort"
           },
           "burden": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/BurdenAxis"
+              "$ref": "#/components/schemas/BurdenAxis-Input"
             },
             "type": "object",
             "title": "Burden"
           },
           "total_lens": {
-            "$ref": "#/components/schemas/AxisPresentation"
+            "$ref": "#/components/schemas/AxisPresentation-Input"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "effort",
+          "burden",
+          "total_lens"
+        ],
+        "title": "CostAxisDefinitions"
+      },
+      "CostAxisDefinitions-Output": {
+        "properties": {
+          "effort": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AxisPresentation-Output"
+            },
+            "type": "object",
+            "title": "Effort"
+          },
+          "burden": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BurdenAxis-Output"
+            },
+            "type": "object",
+            "title": "Burden"
+          },
+          "total_lens": {
+            "$ref": "#/components/schemas/AxisPresentation-Output"
           }
         },
         "additionalProperties": false,
@@ -3966,6 +4028,70 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HardSpot": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "walk",
+              "slip",
+              "tunnel"
+            ],
+            "title": "Kind"
+          },
+          "dismount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "elevator",
+                  "cycle_barrier"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "carry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dismount"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "scattered": {
+            "type": "boolean",
+            "title": "Scattered"
+          },
+          "start_km": {
+            "type": "number",
+            "title": "Start Km"
+          },
+          "end_km": {
+            "type": "number",
+            "title": "End Km"
+          },
+          "axis_id": {
+            "type": "null",
+            "title": "Axis Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "dismount",
+          "name",
+          "scattered",
+          "start_km",
+          "end_km",
+          "axis_id"
+        ],
+        "title": "HardSpot"
+      },
       "ImportRunEntry": {
         "properties": {
           "label": {
@@ -4004,104 +4130,6 @@
           "note"
         ],
         "title": "ImportRunEntry"
-      },
-      "Interpolate": {
-        "properties": {
-          "op": {
-            "type": "string",
-            "const": "interpolate",
-            "title": "Op",
-            "default": "interpolate"
-          },
-          "input": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
-                "$ref": "#/components/schemas/FeatureValue"
-              },
-              {
-                "$ref": "#/components/schemas/Condition"
-              },
-              {
-                "$ref": "#/components/schemas/Unary"
-              },
-              {
-                "$ref": "#/components/schemas/Binary"
-              },
-              {
-                "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
-              }
-            ],
-            "title": "Input",
-            "discriminator": {
-              "propertyName": "op",
-              "mapping": {
-                "abs": "#/components/schemas/Unary",
-                "add": "#/components/schemas/Binary",
-                "and": "#/components/schemas/Binary",
-                "case": "#/components/schemas/Case",
-                "condition": "#/components/schemas/Condition",
-                "const": "#/components/schemas/Constant",
-                "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
-                "feature": "#/components/schemas/FeatureValue",
-                "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
-                "is_missing": "#/components/schemas/Unary",
-                "le": "#/components/schemas/Binary",
-                "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
-                "mod": "#/components/schemas/Binary",
-                "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
-                "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
-                "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
-                "sub": "#/components/schemas/Binary"
-              }
-            }
-          },
-          "stops": {
-            "items": {
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "type": "array",
-              "maxItems": 2,
-              "minItems": 2
-            },
-            "type": "array",
-            "minItems": 1,
-            "title": "Stops"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "op",
-          "input",
-          "stops"
-        ],
-        "title": "Interpolate"
       },
       "JmaTileIndexAvailable": {
         "properties": {
@@ -4615,22 +4643,6 @@
         ],
         "title": "MaterialCoverageReport"
       },
-      "Missing": {
-        "properties": {
-          "op": {
-            "type": "string",
-            "const": "missing",
-            "title": "Op",
-            "default": "missing"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "op"
-        ],
-        "title": "Missing"
-      },
       "MsmFreshnessResponse": {
         "properties": {
           "last_run_at": {
@@ -4929,14 +4941,6 @@
             "type": "number",
             "title": "Avoided Seconds"
           },
-          "ride_band_seconds": {
-            "type": "number",
-            "title": "Ride Band Seconds"
-          },
-          "turn_penalty_seconds": {
-            "type": "number",
-            "title": "Turn Penalty Seconds"
-          },
           "total_seconds": {
             "type": "number",
             "title": "Total Seconds",
@@ -4954,8 +4958,6 @@
           "axis_seconds",
           "preferred_seconds",
           "avoided_seconds",
-          "ride_band_seconds",
-          "turn_penalty_seconds",
           "total_seconds",
           "burden_seconds"
         ],
@@ -5090,6 +5092,18 @@
             "minLength": 1,
             "title": "Name"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5117,6 +5131,7 @@
         "type": "object",
         "required": [
           "name",
+          "short_label",
           "description",
           "cost_preference",
           "road_avoidance"
@@ -5183,6 +5198,10 @@
               }
             ],
             "title": "Exit Bearing Deg"
+          },
+          "followed": {
+            "type": "boolean",
+            "title": "Followed"
           }
         },
         "additionalProperties": false,
@@ -5194,7 +5213,8 @@
           "latitude",
           "longitude",
           "bearing_deg",
-          "exit_bearing_deg"
+          "exit_bearing_deg",
+          "followed"
         ],
         "title": "RegulationNote"
       },
@@ -5206,6 +5226,46 @@
           "turn"
         ],
         "title": "RegulationPlace"
+      },
+      "RestoreChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "restore",
+            "title": "Kind"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "index"
+        ],
+        "title": "RestoreChange"
+      },
+      "ReverseChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "reverse",
+            "title": "Kind"
+          },
+          "band": {
+            "$ref": "#/components/schemas/RideBandMark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "band"
+        ],
+        "title": "ReverseChange"
       },
       "RideBandMark": {
         "properties": {
@@ -5800,6 +5860,39 @@
             "type": "object",
             "title": "Assumed Classes"
           },
+          "slippery_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Slippery Classes"
+          },
+          "arterial_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Arterial Classes"
+          },
+          "tunnel_classes": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "minItems": 1
+            },
+            "type": "object",
+            "title": "Tunnel Classes"
+          },
           "avoidance_classifications": {
             "additionalProperties": {
               "$ref": "#/components/schemas/AvoidanceClassification"
@@ -5820,6 +5913,9 @@
           "attached_classes",
           "detail_classes",
           "assumed_classes",
+          "slippery_classes",
+          "arterial_classes",
+          "tunnel_classes",
           "avoidance_classifications"
         ],
         "title": "RoadClassDefinitions"
@@ -5938,6 +6034,18 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5965,6 +6073,7 @@
         "type": "object",
         "required": [
           "label",
+          "short_label",
           "description",
           "is_published",
           "classes",
@@ -6079,6 +6188,50 @@
         ],
         "title": "RoadMapLayerView"
       },
+      "RoadSpan": {
+        "properties": {
+          "same": {
+            "type": "boolean",
+            "title": "Same"
+          },
+          "before": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Before"
+          },
+          "after": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "After"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "same",
+          "before",
+          "after"
+        ],
+        "title": "RoadSpan"
+      },
       "RoadsAtRequest": {
         "properties": {
           "longitude": {
@@ -6129,91 +6282,6 @@
           "radius_m"
         ],
         "title": "RoadsAtRequest"
-      },
-      "Round": {
-        "properties": {
-          "op": {
-            "type": "string",
-            "const": "round",
-            "title": "Op",
-            "default": "round"
-          },
-          "arg": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
-                "$ref": "#/components/schemas/FeatureValue"
-              },
-              {
-                "$ref": "#/components/schemas/Condition"
-              },
-              {
-                "$ref": "#/components/schemas/Unary"
-              },
-              {
-                "$ref": "#/components/schemas/Binary"
-              },
-              {
-                "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
-              }
-            ],
-            "title": "Arg",
-            "discriminator": {
-              "propertyName": "op",
-              "mapping": {
-                "abs": "#/components/schemas/Unary",
-                "add": "#/components/schemas/Binary",
-                "and": "#/components/schemas/Binary",
-                "case": "#/components/schemas/Case",
-                "condition": "#/components/schemas/Condition",
-                "const": "#/components/schemas/Constant",
-                "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
-                "feature": "#/components/schemas/FeatureValue",
-                "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
-                "is_missing": "#/components/schemas/Unary",
-                "le": "#/components/schemas/Binary",
-                "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
-                "mod": "#/components/schemas/Binary",
-                "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
-                "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
-                "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
-                "sub": "#/components/schemas/Binary"
-              }
-            }
-          },
-          "decimals": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Decimals"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "op",
-          "arg",
-          "decimals"
-        ],
-        "title": "Round"
       },
       "RouteAreaTimeline": {
         "properties": {
@@ -6313,15 +6381,15 @@
             "type": "array",
             "title": "Segments"
           },
+          "hard_spots": {
+            "items": {
+              "$ref": "#/components/schemas/HardSpot"
+            },
+            "type": "array",
+            "title": "Hard Spots"
+          },
           "estimated_duration_seconds": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Estimated Duration Seconds"
           },
           "wind_previous_run_from": {
@@ -6343,25 +6411,11 @@
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
           "penalty_seconds_per_km": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Penalty Seconds Per Km"
           },
           "missing_travel_data_share": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "number",
             "title": "Missing Travel Data Share"
           },
           "edge_ids": {
@@ -6370,13 +6424,6 @@
             },
             "type": "array",
             "title": "Edge Ids"
-          },
-          "edge_point_offsets": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Edge Point Offsets"
           },
           "node_ids": {
             "items": {
@@ -6415,13 +6462,32 @@
             "enum": [
               "loop",
               "destination",
-              "spliced"
+              "edited"
             ],
             "title": "Kind"
+          },
+          "is_lightest": {
+            "type": "boolean",
+            "title": "Is Lightest"
+          },
+          "is_closest": {
+            "type": "boolean",
+            "title": "Is Closest"
           },
           "is_fastest": {
             "type": "boolean",
             "title": "Is Fastest"
+          },
+          "is_least_burden": {
+            "type": "boolean",
+            "title": "Is Least Burden"
+          },
+          "is_shortest": {
+            "type": "boolean",
+            "title": "Is Shortest"
+          },
+          "order": {
+            "$ref": "#/components/schemas/CandidateOrder"
           },
           "network_revision": {
             "anyOf": [
@@ -6433,6 +6499,16 @@
               }
             ],
             "title": "Network Revision"
+          },
+          "edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RouteEditResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -6444,6 +6520,7 @@
           "point_distances_m",
           "elevation_gain_m",
           "segments",
+          "hard_spots",
           "estimated_duration_seconds",
           "wind_previous_run_from",
           "cost_seconds",
@@ -6451,17 +6528,107 @@
           "penalty_seconds_per_km",
           "missing_travel_data_share",
           "edge_ids",
-          "edge_point_offsets",
           "node_ids",
           "turns",
           "waypoint_distances_km",
           "ride_band_km",
           "id",
           "kind",
+          "is_lightest",
+          "is_closest",
           "is_fastest",
-          "network_revision"
+          "is_least_burden",
+          "is_shortest",
+          "order",
+          "network_revision",
+          "edit"
         ],
         "title": "RouteCandidate"
+      },
+      "RouteEdit": {
+        "properties": {
+          "edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Edge Ids"
+          },
+          "base_edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Base Edge Ids"
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SectionChange"
+              },
+              {
+                "$ref": "#/components/schemas/ReverseChange"
+              },
+              {
+                "$ref": "#/components/schemas/RestoreChange"
+              }
+            ],
+            "title": "Change",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "restore": "#/components/schemas/RestoreChange",
+                "reverse": "#/components/schemas/ReverseChange",
+                "section": "#/components/schemas/SectionChange"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "edge_ids",
+          "base_edge_ids",
+          "change"
+        ],
+        "title": "RouteEdit"
+      },
+      "RouteEditResult": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/RoadSpan"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/RoadSpan"
+            },
+            "type": "array",
+            "title": "Spans"
+          },
+          "before": {
+            "$ref": "#/components/schemas/SectionFigures"
+          },
+          "after": {
+            "$ref": "#/components/schemas/SectionFigures"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changes",
+          "spans",
+          "before",
+          "after"
+        ],
+        "title": "RouteEditResult"
       },
       "RouteGenerateJobCreatedResponse": {
         "properties": {
@@ -6527,12 +6694,24 @@
               "running"
             ],
             "title": "Status"
+          },
+          "showable_routes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showable Routes"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "status"
+          "status",
+          "showable_routes"
         ],
         "title": "RouteGenerateJobPending"
       },
@@ -6611,21 +6790,15 @@
             "format": "date-time",
             "title": "Start Time"
           },
-          "spliced_edge_ids": {
+          "edit": {
             "anyOf": [
               {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array",
-                "maxItems": 5000,
-                "minItems": 1
+                "$ref": "#/components/schemas/RouteEdit"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Spliced Edge Ids"
+            ]
           },
           "map_marks": {
             "anyOf": [
@@ -6677,6 +6850,13 @@
               }
             ],
             "title": "No Candidates Reason"
+          },
+          "notices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notices"
           }
         },
         "additionalProperties": false,
@@ -6684,7 +6864,8 @@
         "required": [
           "routes",
           "conditions",
-          "no_candidates_reason"
+          "no_candidates_reason",
+          "notices"
         ],
         "title": "RouteGenerateResponse"
       },
@@ -6694,6 +6875,18 @@
             "type": "string",
             "minLength": 1,
             "title": "Name"
+          },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
           },
           "description": {
             "type": "string",
@@ -6740,6 +6933,18 @@
             "minLength": 1,
             "title": "Name"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -6771,6 +6976,7 @@
         "type": "object",
         "required": [
           "name",
+          "short_label",
           "description",
           "cost_preference",
           "road_avoidance",
@@ -6858,6 +7064,27 @@
             ],
             "title": "Point Distances M"
           },
+          "point_grades_percent": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Grades Percent"
+          },
           "start_latitude": {
             "type": "number",
             "title": "Start Latitude"
@@ -6932,17 +7159,10 @@
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
           "lens_seconds_per_km": {
-            "anyOf": [
-              {
-                "additionalProperties": {
-                  "type": "number"
-                },
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
             "title": "Lens Seconds Per Km"
           },
           "avoidance_stretches": {
@@ -6955,6 +7175,24 @@
           "regulation_margin": {
             "type": "boolean",
             "title": "Regulation Margin"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/StopCount"
+            },
+            "type": "array",
+            "title": "Stops"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
           }
         },
         "additionalProperties": false,
@@ -6962,6 +7200,7 @@
         "required": [
           "geometry",
           "point_distances_m",
+          "point_grades_percent",
           "start_latitude",
           "start_longitude",
           "end_latitude",
@@ -6975,7 +7214,9 @@
           "penalty",
           "lens_seconds_per_km",
           "avoidance_stretches",
-          "regulation_margin"
+          "regulation_margin",
+          "stops",
+          "elevation_gain_m"
         ],
         "title": "RouteSegmentDetail"
       },
@@ -7062,6 +7303,51 @@
         ],
         "title": "RouteWarningTimeline"
       },
+      "SectionChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "section",
+            "title": "Kind"
+          },
+          "start_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start Km"
+          },
+          "stop_km": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Stop Km"
+          },
+          "waypoints": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Waypoints"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/RideBandMark"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Bands"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "start_km",
+          "stop_km",
+          "waypoints",
+          "bands"
+        ],
+        "title": "SectionChange"
+      },
       "SectionFacts": {
         "properties": {
           "geometry": {
@@ -7107,6 +7393,27 @@
               }
             ],
             "title": "Point Distances M"
+          },
+          "point_grades_percent": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Grades Percent"
           },
           "start_latitude": {
             "type": "number",
@@ -7173,6 +7480,7 @@
         "required": [
           "geometry",
           "point_distances_m",
+          "point_grades_percent",
           "start_latitude",
           "start_longitude",
           "end_latitude",
@@ -7184,6 +7492,49 @@
           "regulations"
         ],
         "title": "SectionFacts"
+      },
+      "SectionFigures": {
+        "properties": {
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "estimated_duration_seconds": {
+            "type": "number",
+            "title": "Estimated Duration Seconds"
+          },
+          "burden_seconds": {
+            "type": "number",
+            "title": "Burden Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "distance_km",
+          "estimated_duration_seconds",
+          "burden_seconds"
+        ],
+        "title": "SectionFigures"
+      },
+      "StopCount": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "StopCount"
       },
       "SucceededRunCounts": {
         "properties": {
@@ -7405,6 +7756,17 @@
             "type": "string",
             "title": "Label"
           },
+          "short_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Label"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -7425,6 +7787,7 @@
         "required": [
           "lens_id",
           "label",
+          "short_label",
           "description",
           "icon_id",
           "lens",
@@ -7514,11 +7877,9 @@
           "op": {
             "type": "string",
             "enum": [
-              "neg",
               "abs",
               "sin",
               "cos",
-              "sqrt",
               "not",
               "is_missing"
             ],
@@ -7528,9 +7889,6 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Constant"
-              },
-              {
-                "$ref": "#/components/schemas/Missing"
               },
               {
                 "$ref": "#/components/schemas/FeatureValue"
@@ -7546,12 +7904,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Arg",
@@ -7565,23 +7917,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }
@@ -7675,9 +8019,6 @@
                 "$ref": "#/components/schemas/Constant"
               },
               {
-                "$ref": "#/components/schemas/Missing"
-              },
-              {
                 "$ref": "#/components/schemas/FeatureValue"
               },
               {
@@ -7691,12 +8032,6 @@
               },
               {
                 "$ref": "#/components/schemas/Case"
-              },
-              {
-                "$ref": "#/components/schemas/Interpolate"
-              },
-              {
-                "$ref": "#/components/schemas/Round"
               }
             ],
             "title": "Value",
@@ -7710,23 +8045,15 @@
                 "condition": "#/components/schemas/Condition",
                 "const": "#/components/schemas/Constant",
                 "cos": "#/components/schemas/Unary",
-                "div": "#/components/schemas/Binary",
                 "feature": "#/components/schemas/FeatureValue",
                 "ge": "#/components/schemas/Binary",
-                "gt": "#/components/schemas/Binary",
-                "interpolate": "#/components/schemas/Interpolate",
                 "is_missing": "#/components/schemas/Unary",
                 "le": "#/components/schemas/Binary",
                 "lt": "#/components/schemas/Binary",
-                "missing": "#/components/schemas/Missing",
                 "mod": "#/components/schemas/Binary",
                 "mul": "#/components/schemas/Binary",
-                "neg": "#/components/schemas/Unary",
                 "not": "#/components/schemas/Unary",
-                "or": "#/components/schemas/Binary",
-                "round": "#/components/schemas/Round",
                 "sin": "#/components/schemas/Unary",
-                "sqrt": "#/components/schemas/Unary",
                 "sub": "#/components/schemas/Binary"
               }
             }

@@ -11,6 +11,7 @@
 |---|---|
 | `features/map/scene/mapSceneGroups.ts` | 家族（面・道路の線・点・レンズの線・ルート・気象）を「いまの状態から、載っているべきレイヤーの並びを返す」1つの形で宣言する型と、それらを1つのsceneへ畳む`features/map/scene/mapSceneGroups.ts: composeScene`（同じソースを名乗る家族を1本へまとめる） |
 | `features/map/scene/sceneBuilders.ts` | sceneを組み立てる道具のうち、どの家族でも同じ形になるもの（ソース名・レイヤーidを作る唯一の口。型で縛り、手で文字列を組み立てられないようにする）等 |
+| `lib/mapDisplay/interpolation.ts` | 地図の補間の式（`interpolate`）を、地図の外で値へ当てる（天気の記号の大きさ・背景の地図の道の太さを式から読み直す所が使う）。式の評価器は開発の依存にしか無いので、画面に積まずに自前で持つ |
 | `features/map/scene/buildScene.ts` | 地図に載るもの全部を1つのsceneへ組み立てる唯一の口（`features/map/scene/buildScene.ts: buildMapScene`）。受け取るのは実行時にしか決まらない値だけで、見た目の値は各グループが持つ。家族を1つ足すのはここの並びへ1行足すこと |
 | `features/map/scene/applyToMap.ts` | 画面の状態を地図へ当てる唯一の入口（状態→各家族の入力`features/map/scene/sceneInputs.ts: sceneInputsFrom`→`buildMapScene`→`features/map/scene/applyToMap.ts: applyScene`）。作り直しも同じ道を通り、空から当て直すだけが違う。**再描画で失われる表示状態（filter・visibility）を持つ描画は、ここから辿れる位置へ置く**——辿れないものは`setStyle()`後に作り直されない |
 | `features/map/scene/sceneInputs.ts` | 画面の状態（`features/map/scene/sceneInputs.ts: SceneLook`）から、各家族の入力を組み、どのレイヤーを出すか・家族ごとの隠した行を導く。**入力の型はsceneの側で宣言する**（`MapView`のpropsから借りると、sceneと`MapView`が互いをimportし合う） |
@@ -70,7 +71,7 @@ DOM/MapLibreを一切知らない。`MapView.tsx`は画面の状態をsceneの�
 
 差し込み位置は**基礎地図が道路網を描き始める最初のレイヤー**として導く。道路網は
 `source-layer`が`transportation`のレイヤー群（OpenMapTilesスキーマの語彙で、基礎地図は
-このスキーマのタイルを配る）で、**並び順やレイヤーidからは導かない**——スタイルの配色や
+このスキーマのタイルを配る。名前は`features/map/layers/basemapRoadWidth.ts: ROAD_NETWORK_SOURCE_LAYER`だけが持つ）で、**並び順やレイヤーidからは導かない**——スタイルの配色や
 見せ方が変わってもスキーマの名前は変わらないのに対し、並び順は相関でしかない。
 
 導出を並び順に頼ると2通りに外れる。「最後に面を描いたレイヤーの次」では、基礎地図が道路より
@@ -156,7 +157,7 @@ MapLibreがタイルのズームとその1つ上でだけ求めて間を結ぶ�
 **暗黙の前提**: 宣言から辿れない描画は作り直されず、そのレイヤーは押した人の地図から
 消えたまま戻らない（次にそのpropが変わるまで復旧しない）。**対象はsource/layerの追加に
 限らず、filter・visibilityで持つ表示状態も同じ**——たとえば詳細を見ている
-道の強調（`scene/groups/roadLines.ts: inspected`）はレイヤーのfilterとvisibilityだけで表され、ポップアップは
+道の強調（`scene/groups/inspected.ts: inspectedGroup`）はレイヤーのfilterとvisibilityだけで表され、ポップアップは
 開いたままなので、復元しないと「どの線の話か」だけが失われる。そのため
 詳細を見ている道（コンポーネントのstate由来）も宣言の入力に含める。**再描画で失われる
 副作用を持つもの**（source/layerの追加・filter・visibilityの設定）は、

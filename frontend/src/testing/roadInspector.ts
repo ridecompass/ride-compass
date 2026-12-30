@@ -11,6 +11,7 @@ const ROAD_SECTION: NonNullable<RoadInspection["section"]> = {
     ],
   },
   point_distances_m: [0, 90],
+  point_grades_percent: [null, 0],
   start_latitude: 35.68,
   start_longitude: 139.7,
   end_latitude: 35.68,

@@ -137,7 +137,7 @@ describe("ルートを作る", () => {
     expect(await generate(user)).toMatchObject({ assumed_speed_kmh: 25, start_time: departure.toISOString() });
   });
 
-  it("詳細設定の「負荷」で選んだ総合の割合と無効にした軸が、生成の要求に載る", async () => {
+  it("詳細設定の「負荷」で選んだ総合の割合と無効にした軸が生成の要求に載り、無効にした軸は「負荷の色分け」の一覧に出ない", async () => {
     serveCostAxisCatalog();
     const { user } = renderHome();
     await openDetails(user);
@@ -147,6 +147,15 @@ describe("ルートを作る", () => {
       }),
     );
     await user.click(within(await vibrationScale()).getByRole("radio", { name: DISABLED_LABEL }));
+    await backToConditions(user);
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
+    const names = within(await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") }))
+      .getAllByRole("radio")
+      .map((row) => row.textContent ?? "")
+      .join(" ");
+    expect(names).not.toContain("振動");
+    expect(names).toContain("登坂");
+    await user.keyboard("{Escape}");
 
     jobs.respond([FIRST], LOOP_CONDITIONS);
     expect((await generate(user)).cost_preference).toEqual({
@@ -156,20 +165,21 @@ describe("ルートを作る", () => {
     });
   });
 
-  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、段を変えるとカスタムが押された形で一覧の末に出て、「標準」で両方とも標準に戻る", async () => {
+  it("プリセットの一覧で選ぶと負荷と道路の段がまとめてその設定になって生成の要求に載り、段を変えても選んだまま件数だけが付いて、元に戻す・「標準」でその設定に戻る", async () => {
     serveCostAxisCatalog();
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [avoidanceRow("surface.gravel", "surface")],
           },
         }),
         route_profiles: [
           {
             name: "夜",
+            short_label: "暗",
             description: "",
             cost_preference: { strength: 1.5, multipliers: { vibration: 2 }, disabled_axes: [] },
             road_avoidance: { "surface.gravel": "avoid" },
@@ -197,15 +207,22 @@ describe("ルートを作る", () => {
     expect(request.cost_preference).toEqual({ strength: 1.5, multipliers: { vibration: 2 }, disabled_axes: [] });
     expect(request.road_avoidance).toEqual({ "surface.gravel": "avoid" });
 
-    // 夜から総合の段を変えると、どのプリセットとも違い、標準からは総合・振動・砂利の3件が違う。
+    // 夜から総合の段を1つ変える（標準からは総合・振動・砂利の3件が違うが、数えるのは自分で変えた1件）。
     await user.click(
       within(await totalScale()).getByRole("radio", {
         name: costLevelLabel(COST_STRENGTH_LEVELS, 2),
       }),
     );
-    await user.click(await picker(translate("route.profilePicker.custom")));
-    expect(pressed()).toHaveAccessibleName(translate("route.profilePicker.customChanged", { count: "3" }));
+    const changed = translate("route.profilePicker.changedName", { name: "夜", count: "1" });
+    expect(await picker(changed)).toHaveTextContent("暗");
+    await user.click(await picker(changed));
+    expect(pressed()).toHaveAccessibleName(changed);
+    await user.click(screen.getByRole("button", { name: translate("route.profilePicker.revert", { count: "1" }) }));
+    expect(screen.queryByRole("radiogroup", { name: listName })).toBeNull();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    expect((await generate(user)).cost_preference).toEqual(request.cost_preference);
 
+    await user.click(await picker("夜"));
     await user.click(profiles().getByRole("radio", { name: translate("route.settings.standard") }));
     jobs.respond([FIRST], LOOP_CONDITIONS);
     const reset = await generate(user);
@@ -213,46 +230,68 @@ describe("ルートを作る", () => {
     expect(reset.road_avoidance).toEqual({});
   });
 
-  // 管理で消した費用の軸の id が、端末の保存値に残った形（今の一覧`TWO_COST_AXES`に無い）。
-  const REMOVED_AXIS = "retired_axis";
-  it.each([
-    {
-      stored: "選んだレンズ",
-      key: "ridecompass:route-style-mode",
-      value: REMOVED_AXIS,
-      sentPreference: { strength: 1, multipliers: {}, disabled_axes: [] },
-    },
-    {
-      stored: "軸ごとの倍率と無効",
-      key: "ridecompass:cost-preference",
-      value: { strength: 1, multipliers: { ascent: 2, [REMOVED_AXIS]: 2 }, disabled_axes: [REMOVED_AXIS, "vibration"] },
-      sentPreference: { strength: 1, multipliers: { ascent: 2 }, disabled_axes: ["vibration"] },
-    },
-  ])(
-    "端末に残った保存値（$stored）が今の費用の軸の一覧に無い軸を指していても、その鍵を画面に出さず、生成の要求に載せない（今ある軸の選びは載る）",
-    async ({ key, value, sentPreference }) => {
-      localStorage.setItem(key, JSON.stringify(value));
-      const { user } = renderHome();
+  it("選んだプリセットを覚えていない端末では、保存した設定と同じプリセットを選んだことにし、変えても別のプリセットへ移らない", async () => {
+    const cost_preference = { strength: 1, multipliers: { vibration: 2 }, disabled_axes: [] };
+    localStorage.setItem("ridecompass:cost-preference", JSON.stringify(cost_preference));
+    serveCostAxisCatalog();
+    serveClientConfig(
+      clientConfigResponse({
+        route_profiles: [{ name: "夜", short_label: null, description: "", cost_preference, road_avoidance: {} }],
+      }),
+    );
+    const { user } = renderHome();
+    await screen.findByRole("button", { name: translate("route.profilePicker.value", { name: "夜" }) });
 
-      // 一覧が届いて選べるレンズが並んでも、どれも選んでいない状態のまま。
-      await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
-      const options = await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") });
-      expect(await within(options).findAllByRole("radio")).not.toHaveLength(0);
-      expect(within(options).queryByRole("radio", { checked: true })).toBeNull();
-      await user.keyboard("{Escape}");
-      expect(
-        screen.getByRole("button", { name: translate("map.lens.pill", { name: translate("common.burdenPaint") }) }),
-      ).toBeInTheDocument();
-      // 軸ごとの値は詳細設定の「負荷」が出すので、詳細設定を開いて軸が並んでから見る。
-      await openDetails(user);
-      await vibrationScale();
-      expect(document.body.textContent).not.toContain(REMOVED_AXIS);
-      await backToConditions(user);
+    await openDetails(user);
+    await user.click(
+      within(await totalScale()).getByRole("radio", { name: costLevelLabel(COST_STRENGTH_LEVELS, 1.5) }),
+    );
 
-      jobs.respond([FIRST], LOOP_CONDITIONS);
-      expect((await generate(user)).cost_preference).toEqual(sentPreference);
-    },
-  );
+    expect(
+      screen.getByRole("button", {
+        name: translate("route.profilePicker.value", {
+          name: translate("route.profilePicker.changedName", { name: "夜", count: "1" }),
+        }),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("端末に残った保存値（選んだレンズ・軸ごとの倍率と無効）が今の費用の軸の一覧に無い軸を指していても、その鍵を画面に出さず、生成の要求に載せない（今ある軸の選びは載る）", async () => {
+    // 管理で消した費用の軸の id が、端末の保存値に残った形（今の一覧`TWO_COST_AXES`に無い）。
+    const removedAxis = "retired_axis";
+    localStorage.setItem("ridecompass:route-style-mode", JSON.stringify(removedAxis));
+    localStorage.setItem(
+      "ridecompass:cost-preference",
+      JSON.stringify({
+        strength: 1,
+        multipliers: { ascent: 2, [removedAxis]: 2 },
+        disabled_axes: [removedAxis, "vibration"],
+      }),
+    );
+    const { user } = renderHome();
+
+    // 一覧が届いて選べるレンズが並んでも、どれも選んでいない状態のまま。
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
+    const options = await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") });
+    expect(await within(options).findAllByRole("radio")).not.toHaveLength(0);
+    expect(within(options).queryByRole("radio", { checked: true })).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(
+      screen.getByRole("button", { name: translate("map.lens.pill", { name: translate("common.burdenPaint") }) }),
+    ).toBeInTheDocument();
+    // 軸ごとの値は詳細設定の「負荷」が出すので、詳細設定を開いて軸が並んでから見る。
+    await openDetails(user);
+    await vibrationScale();
+    expect(document.body.textContent).not.toContain(removedAxis);
+    await backToConditions(user);
+
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    expect((await generate(user)).cost_preference).toEqual({
+      strength: 1,
+      multipliers: { ascent: 2 },
+      disabled_axes: ["vibration"],
+    });
+  });
 
   it("ルートの後に選ばずに塗る総合の名前は、費用の軸の一覧の名前で出る", async () => {
     const catalog = costAxisCatalog(costAxisEntry("first", { label: "甲" }), costAxisEntry("second", { label: "乙" }));
@@ -268,23 +307,7 @@ describe("ルートを作る", () => {
     ).toBeInTheDocument();
   });
 
-  it("詳細設定の「負荷」で無効にした軸は、「負荷の色分け」の一覧に出ない", async () => {
-    const { user } = renderHome();
-    await openDetails(user);
-    await user.click(within(await vibrationScale()).getByRole("radio", { name: DISABLED_LABEL }));
-    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
-    await user.click(screen.getByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }));
-    const options = await screen.findByRole("radiogroup", { name: translate("common.burdenPaint") });
-    const names = within(options)
-      .getAllByRole("radio")
-      .map((row) => row.textContent ?? "")
-      .join(" ");
-
-    expect(names).not.toContain("振動");
-    expect(names).toContain("登坂");
-  });
-
-  it("詳細設定の道路の「地図に表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で詳細設定を開く", async () => {
+  it("詳細設定の道路の「避け方の色で表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で詳細設定を開く", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -297,7 +320,7 @@ describe("ルートを作る", () => {
           ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "surface", label: "路面" }],
+            sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [
               avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" }),
               avoidanceRow("surface.paved", "surface", { label: "舗装" }),
@@ -312,7 +335,7 @@ describe("ルートを作る", () => {
     const coloring = (key: "roadColoringByClass" | "roadColoringByAvoidance") =>
       within(list()).getByRole("radio", { name: translate(`map.overlay.${key}`) });
 
-    // 詳細設定の道路は避け方を選ぶだけで、出していても地図を塗らない。「地図に表示」を押している間は一覧を開かずに避け方ごとに塗り、
+    // 詳細設定の道路は避け方を選ぶだけで、出していても地図を塗らない。「避け方の色で表示」を押している間は一覧を開かずに避け方ごとに塗り、
     // 避け方の層を出していなければ、塗る行のある層を出す。もう一度押すか、詳細設定を閉じると元の色に戻り、保存した地図の設定は変わらない。
     await openDetails(user);
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false);
@@ -333,7 +356,7 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(onMap());
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
-    // 押している間に一覧で層を隠すと、「地図に表示」が外れて一覧の設定が効く。
+    // 押している間に一覧で層を隠すと、「避け方の色で表示」が外れて一覧の設定が効く。
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(within(list()).getByRole("checkbox", { name: "路面" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));

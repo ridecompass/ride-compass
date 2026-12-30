@@ -33,10 +33,10 @@
 何も読み込まれていない。
 段へ渡るのは`STAGES`が宣言した較正値と、宣言した段への道の区分だけである。
 
-**作り直しの記録（作った取込・使った較正値。`derived_data_meta.py`）は、鍵（取込のソース・較正値）ごとに、
-それを使う段が全部流れたときだけ今の値にし、ほかは前回の記録を残す**（`_carried_over`）——流さなかった段の表は前回の取込・
-較正値で作ったままなので、今の値を書くと記録を読む所（地図の点のタイル等）が表と食い違う。
-道路網の配列が読む較正値は、配列（`NETWORK`）が毎回流れるので毎回今の値になる。
+**作り直しの記録（作った取込。`derived_data_meta.py`）は、取込のソースごとに、それを読む段が全部流れたときだけ今の取込にし、
+ほかは前回の記録を残す**（`_carried_over`）——流さなかった段の表は前回の取込で作ったままである。
+較正値は記録しない。段は作り直しを始めるときの、道路網の配列は配列を作るときの管理画面の値で作り、派生の外の読み手も管理画面の今の値を読む
+（`docs/architecture/design-principles.md`の構造仕様19）。
 """
 
 import argparse
@@ -48,7 +48,6 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from types import ModuleType
-from typing import TypeVar
 
 import asyncpg
 from sqlalchemy import text
@@ -72,12 +71,12 @@ from app.batch.common import (
     format_duration,
     run_batch_cli,
 )
+from app.infrastructure.ground_m_srs import check_ground_m_srs
 from app.infrastructure.road_class_repository import read_road_classes
 from app.infrastructure.tuning_overrides import load_tuning_values
 from app.infrastructure import (
     derived_data_meta, derived_database_export, region_tile_cache, road_network_assembly, road_network_store)
 from app.domain.road_classes import RoadClassDefinitions
-from app.domain.stop_place import CONTACT_MERGE_GROUPS
 from app.domain.tuning import (
     DIVIDED_BEARING_TOLERANCE_ID,
     DIVIDED_GEOMETRIC_GAP_ID,
@@ -85,9 +84,7 @@ from app.domain.tuning import (
     LANDCOVER_MIN_VALID_PIXELS_ID,
     PLACE_CHAIN_MERGE_ID,
     PLACE_HERITAGE_MERGE_ID,
-    STRUCTURE_GROUND_SEARCH_ID,
-    STRUCTURE_SLOPE_FLOOR_ID,
-    place_contact_merge_id,
+    PLACE_SCENIC_CONTACT_MERGE_ID,
     ELEVATION_PROFILE_STEP_ID,
     ELEVATION_PROFILE_TOLERANCE_ID,
     LANDCOVER_RING_INNER_ID,
@@ -98,7 +95,7 @@ from app.domain.tuning import (
     SIGNAL_MATCH_RADIUS_ID,
     STOP_CLUSTER_DISTANCE_ID,
 )
-from app.infrastructure.road_graph_repository import NETWORK_TUNING, RoadGraphRepository
+from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.source_models import LATEST_SUCCEEDED_RUNS_SQL, Source
 
 logger = logging.getLogger("ridecompass.derive_cli")
@@ -113,8 +110,8 @@ class DeriveStage:
     module: ModuleType
     #: 読むソース。流したとき、作り直しの記録のこのソースの取込を今の取込にする。
     sources: frozenset[Source]
-    #: 前の段（名前。この段より前にあるもの）。挙げる基準は冒頭。
-    after: tuple[str, ...]
+    #: 前の段。定義そのものを指すので、後ろの段は指せない。挙げる基準は冒頭。
+    after: tuple["DeriveStage", ...]
     #: 書く派生の表。
     tables: tuple[str, ...]
     #: `derive`の引数の名前 → 渡す較正値のid。
@@ -133,31 +130,31 @@ class DeriveStage:
 STAGES: tuple[DeriveStage, ...] = (
     # 区間を作る段は、道の区分の車道に付く区分に当たる道を外す。区分の定義は取り込まないので作り直しの記録に無く、書き換えは
     # この段からの作り直しで効く。
-    DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (),
-                ("road_edges", "road_ways", "road_nodes"), reads_road_classes=True),
-    DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), ("topology",),
-                ("node_kinds", "signal_places", "signal_place_nodes"),
-                {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
+    (_topology := DeriveStage("topology", derive_topology, frozenset({Source.OSM_WAY}), (),
+                              ("road_edges", "road_ways", "road_nodes"), reads_road_classes=True)),
+    (_nodes := DeriveStage("nodes", derive_nodes, frozenset({Source.OSM_NODE}), (_topology,),
+                           ("node_kinds", "signal_places", "signal_place_nodes"),
+                           {"signal_radius_m": SIGNAL_MATCH_RADIUS_ID, "cluster_distance_m": STOP_CLUSTER_DISTANCE_ID})),
     DeriveStage("counts", derive_counts, frozenset({Source.OSM_NODE, Source.OSM_WAY}),
-                ("topology", "nodes"), ("edge_counts",),
+                (_topology, _nodes), ("edge_counts", "stop_place_nodes", "edge_dismount_points"),
                 {"cluster_distance_m": STOP_CLUSTER_DISTANCE_ID}),
-    # 標高の段は、道から区間が橋かトンネルかだけを読み、標高は置き場の標高タイル（取り込まないので作り直しの記録に無い）から引いて、
+    # 標高の段は、道から区間が橋かトンネルかと階段かだけを読み、標高は置き場の標高タイルと道路中心線（取り込まないので作り直しの記録に無い）から引いて、
     # その値を区間ごとに表へ残す。
-    DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), ("topology",), ("edge_elevation",),
-                {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID,
-                 "structure_ground_search_m": STRUCTURE_GROUND_SEARCH_ID, "structure_slope_floor": STRUCTURE_SLOPE_FLOOR_ID}),
-    DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), ("topology",), ("edge_landcover",),
+    DeriveStage("elevation", derive_elevation, frozenset({Source.OSM_WAY}), (_topology,), ("edge_elevation",),
+                {"profile_step_m": ELEVATION_PROFILE_STEP_ID, "profile_tolerance_m": ELEVATION_PROFILE_TOLERANCE_ID}),
+    DeriveStage("landcover", derive_landcover, frozenset({Source.LULC}), (_topology,), ("edge_landcover",),
                 {"ring_outer_m": LANDCOVER_RING_OUTER_ID, "ring_inner_m": LANDCOVER_RING_INNER_ID,
                  "min_valid_pixels": LANDCOVER_MIN_VALID_PIXELS_ID}),
-    DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), ("topology",), ("way_directions",),
-                {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
-                 "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID}),
-    DeriveStage("bicycle_routes", derive_bicycle_routes, frozenset({Source.OSM_BICYCLE_ROUTE}), ("topology",),
+    (_directions := DeriveStage("directions", derive_way_directions, frozenset({Source.OSM_WAY}), (_topology,),
+                                ("way_directions",),
+                                {"named_gap_m": DIVIDED_NAMED_GAP_ID, "geometric_gap_m": DIVIDED_GEOMETRIC_GAP_ID,
+                                 "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID})),
+    DeriveStage("bicycle_routes", derive_bicycle_routes, frozenset({Source.OSM_BICYCLE_ROUTE}), (_topology,),
                 ("way_bicycle_routes",)),
     # 交通規制の段は、道の物理の通行方向を向きの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_RESTRICTION}),
-                ("topology", "directions"),
+                (_topology, _directions),
                 ("traffic_regulation_kinds", "traffic_regulations", "traffic_regulation_slots", "edge_traffic_regulations"),
                 {"edge_share": REGULATION_EDGE_SHARE_ID, "match_radius_m": REGULATION_MATCH_RADIUS_ID,
                  "bearing_tolerance_deg": REGULATION_BEARING_TOLERANCE_ID}),
@@ -169,7 +166,7 @@ STAGES: tuple[DeriveStage, ...] = (
                 frozenset({Source.OVERTURE_PLACE, Source.BUNKA_HERITAGE, Source.ESTAT_SMALL_AREA}), (),
                 ("places",),
                 {"chain_merge_radius_m": PLACE_CHAIN_MERGE_ID, "heritage_merge_radius_m": PLACE_HERITAGE_MERGE_ID,
-                 **{f"contact_merge_radius_m_{group}": place_contact_merge_id(group) for group in CONTACT_MERGE_GROUPS}}),
+                 "scenic_contact_merge_radius_m": PLACE_SCENIC_CONTACT_MERGE_ID}),
 )
 
 
@@ -178,29 +175,14 @@ STAGE_NAMES: tuple[str, ...] = tuple(stage.name for stage in STAGES)
 NETWORK = "network"
 
 
-def _check_order(stages: Sequence[DeriveStage]) -> None:
-    """前の段（`after`）がどれも前にあること。`stages_to_run`は段の順に1度なめて後ろの段を足すので、これが崩れると黙って落とす。"""
-    seen: set[str] = set()
-    for stage in stages:
-        if missing := set(stage.after) - seen:
-            raise RuntimeError(f"段 {stage.name} の前の段が前に無い: {sorted(missing)}")
-        seen.add(stage.name)
-
-
-_check_order(STAGES)
-
-
 def stages_to_run(names: Sequence[str] | None) -> list[DeriveStage]:
     """選んだ段（Noneか空なら全部の段）と、その出力を読む後ろの段（`after`をたどった先も）を、段の順に並べる。
     `NETWORK`だけを選べば段は流さない（配列はどのときも作る）。"""
     if not names:
         return list(STAGES)
-    unknown = sorted(set(names) - {*STAGE_NAMES, NETWORK})
-    if unknown:
-        raise ValueError(f"知らない段: {unknown}（段は {', '.join((*STAGE_NAMES, NETWORK))}）")
     chosen = set(names) - {NETWORK}
     for stage in STAGES:
-        if chosen & set(stage.after):
+        if chosen & {before.name for before in stage.after}:
             chosen.add(stage.name)
     return [stage for stage in STAGES if stage.name in chosen]
 
@@ -212,20 +194,15 @@ def _users(pairs: Iterable[tuple[str, str]]) -> dict[str, frozenset[str]]:
     return {key: frozenset(names) for key, names in users.items()}
 
 
-#: 作り直しの記録の鍵ごとの、その鍵を使う段（道路網の配列は`NETWORK`）。
+#: 取込のソースごとの、そのソースを読む段。
 SOURCE_USERS = _users((source, stage.name) for stage in STAGES for source in stage.sources)
-TUNING_USERS = _users([*((param, stage.name) for stage in STAGES for param in stage.tuning.values()),
-                       *((param, NETWORK) for param in NETWORK_TUNING)])
-
-_V = TypeVar("_V")
 
 
-def _carried_over(previous: Mapping[str, _V], current: Mapping[str, _V], users: Mapping[str, frozenset[str]],
-                 ran: Iterable[str]) -> dict[str, _V]:
-    """作り直しの記録に書く値（鍵は`users`の鍵）: 使う段が全部流れた鍵は今の値、ほかは前回の記録。前回に無ければ書かない——
-    読み手は記録の無い較正値を読めない（読む段を流し直す）。"""
-    done = {*ran, NETWORK}
-    result: dict[str, _V] = {}
+def _carried_over(previous: Mapping[str, int], current: Mapping[str, int], users: Mapping[str, frozenset[str]],
+                 ran: Iterable[str]) -> dict[str, int]:
+    """作り直しの記録に書く値（鍵は`users`の鍵）: 使う段が全部流れた鍵は今の値、ほかは前回の記録。前回に無ければ書かない。"""
+    done = set(ran)
+    result: dict[str, int] = {}
     for key, used_by in users.items():
         if key in current and used_by <= done:
             result[key] = current[key]
@@ -320,9 +297,10 @@ async def _swap(conn: asyncpg.Connection, tables: list[str]) -> None:
 
 
 async def _read_definitions(database_url: str) -> tuple[dict[str, float], RoadClassDefinitions]:
-    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。"""
+    """いま効くべき較正値と道の区分（webアプリが起動時に読むのと同じ値）。読む前に地面の m の投影の行を照らす。"""
     async with batch_session_factory(database_url) as session_factory:
         async with session_factory() as session:
+            await check_ground_m_srs(session)
             return await load_tuning_values(session), await read_road_classes(session)
 
 
@@ -338,14 +316,12 @@ async def run(database_url: str, stages: Sequence[str] | None = None) -> int:
     started = time.perf_counter()
     try:
         runs = {row["source"]: row["run_id"] for row in await conn.fetch(LATEST_SUCCEEDED_RUNS_SQL)}
-        previous = await derived_data_meta.read_records(conn)
-        # 作った取込・較正値の記録も作業用のスキーマで書く——作業用のスキーマから作る道路網の配列も、記録した較正値で読むため。
-        # どの記録も派生の表と一緒に入れ替わる。
-        tables = [*(table for stage in ran for table in stage.tables), *derived_data_meta.RECORD_TABLES]
+        previous = await derived_data_meta.read_source_runs(conn)
+        # 作った取込の記録も作業用のスキーマで書き、派生の表と一緒に入れ替える。
+        tables = [*(table for stage in ran for table in stage.tables), derived_data_meta.DerivedSourceRunRow.__tablename__]
         await _create_work_tables(conn, tables)
-        done = [stage.name for stage in ran]
-        await derived_data_meta.replace_source_runs(conn, _carried_over(previous.runs, runs, SOURCE_USERS, done))
-        await derived_data_meta.replace_tuning(conn, _carried_over(previous.tuning, tuning, TUNING_USERS, done))
+        await derived_data_meta.replace_source_runs(
+            conn, _carried_over(previous, runs, SOURCE_USERS, [stage.name for stage in ran]))
         for index, stage in enumerate(ran, 1):
             stage_started = time.perf_counter()
             logger.info("段 %s を開始（%d/%d）", stage.name, index, len(ran))
@@ -396,7 +372,7 @@ async def _derive_and_export(database_url: str, stages: Sequence[str] | None) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="生データから派生を作り直す（選んだ段と、それを読む後ろの段。選ばなければ全部の段）")
-    parser.add_argument("--stages", nargs="+", metavar="段",
+    parser.add_argument("--stages", nargs="+", choices=(*STAGE_NAMES, NETWORK), metavar="段",
                         help=f"作り直す段（{', '.join(STAGE_NAMES)}）。その出力を読む後ろの段も流す。"
                              f"{NETWORK}は段を流さず道路網の配列だけを作る")
     return run_batch_cli(parser, lambda args, database_url: _derive_and_export(database_url, args.stages))

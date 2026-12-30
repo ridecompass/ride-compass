@@ -34,14 +34,14 @@ export function revealPath(map: MapLibreMap, path: readonly Position[], reserveB
   });
 }
 
-/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある（寄る上限は`maxZoom`。渡さなければ地図の上限）。 */
-export function fitPaths(map: MapLibreMap, paths: readonly (readonly Position[])[], maxZoom?: number) {
-  const bounds = computePathBounds(paths);
+/** 線を全部、見えている所に収める。`revealPath`と違い、今より寄ることもある。 */
+export function fitPath(map: MapLibreMap, path: readonly Position[]) {
+  const bounds = computePathBounds([path]);
   if (bounds === null) return;
   runWhenStyleReady(map, () => {
     const padding = cameraPadding(map.getCanvas());
     debugLog("map:viewport", "線を見せる余白", { padding });
-    map.fitBounds(bounds, { padding, ...(maxZoom === undefined ? {} : { maxZoom }) });
+    map.fitBounds(bounds, { padding });
   });
 }
 
@@ -70,11 +70,20 @@ export function pathInView(map: MapLibreMap, path: readonly Position[]): boolean
   return path.some((point) => onScreen(map, point, visible));
 }
 
-/** 地図に見せる地点。`evenIfVisible`なら、見えている所の中にあっても真ん中へ寄せる。 */
-export type PointFocus = { point: Coordinates; evenIfVisible: boolean };
-
-/** 地図を寄せる拡大率（中心は動かさない）。 */
-export type ZoomFocus = { zoom: number };
+/**
+ * 地図を寄せる頼み。寄せるのは利用者の操作が原因のときだけで、その操作の手続きが新しい頼みを置く（値の移り変わりから寄せない）。
+ * 地図は頼みが替わるたびに、その操作の更新を描いたあとで1回寄せる。地図をまだ作っていなければ何もしない。
+ * - `point`: 点を見せる。`evenIfVisible`なら、見えている所の中にあっても真ん中へ動かす。
+ * - `route`: ルートの線を収める。`fill`なら今より寄る場合も含めて見えている所いっぱいに、でなければ全部は入っていないときだけ今より
+ *   寄らずに収める。走行中に追っている間は収めない（追う側が地図を動かす）。
+ * - `section`: 選んでいる区間を見せる（走行中は追うのを休み、小窓を閉じると追い直す）。
+ * - `zoom`: 中心を動かさずにその拡大率へ寄せる。
+ */
+export type CameraRequest =
+  | { kind: "point"; point: Coordinates; evenIfVisible?: boolean }
+  | { kind: "route"; path: readonly Position[]; fill: boolean }
+  | { kind: "section" }
+  | { kind: "zoom"; zoom: number };
 
 /**
  * 地点を倍率を変えずに見えている所の真ん中へ動かす。`evenIfVisible`でなければ、見えている所の中にあるときは動かさない。

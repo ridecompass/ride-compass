@@ -51,14 +51,9 @@ NOT_DEPLOYED = (
     # 変更が本番へ届かなくなる。
     "backend/scripts/export_openapi.py",
     "backend/scripts/cross_language_expectations.py",
-    # 本番でルートを作る確かめ。デプロイのあとと定時に、ランナーから本番を外から叩く（像の中では動かさない）。
-    "backend/scripts/prod_route_check.py",
-    # 本番の点のタイルの確かめ。デプロイのあとと定時に、ランナーから本番を外から叩く（像の中では動かさない）。
-    "backend/scripts/prod_point_tile_check.py",
-    # 本番VMのホストの定期の仕組みの止まりの見張り。定時に、ランナーから本番の`/health`を読む（像の中では動かさない）。
-    "backend/scripts/prod_marker_check.py",
-    # 本番の予報（MSM）の配信の止まりの見張り。定時に、ランナーから本番の`/api/debug/stats`を読む（像の中では動かさない）。
-    "backend/scripts/prod_msm_check.py",
+    # 本番の確かめ・見張り。デプロイのあとや定時に、ランナーから本番を外から叩く（像の中では動かさない）。
+    # 名前の形で当て、確かめを足したときに一覧への書き足しを要らなくする。
+    "backend/scripts/prod_*_check.py",
     "backend/app/domain/warning_display.py",
 )
 

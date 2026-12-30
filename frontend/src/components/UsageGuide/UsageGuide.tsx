@@ -155,6 +155,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
       </div>
       {target && highlight?.element === target.element && (
         <div
+          {...{ [USAGE_GUIDE_ATTRIBUTE]: "frame" }}
           aria-hidden="true"
           className="pointer-events-none fixed z-(--z-usage-guide) rounded-sm outline-2 outline-offset-2 outline-accent-strong"
           style={{
@@ -178,6 +179,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
           {...{ [USAGE_GUIDE_ATTRIBUTE]: "" }}
           side="bottom"
           layer="guide"
+          tone="notice"
           className="flex max-w-72 flex-col gap-1"
           aria-label={t("usageGuide.popover")}
         >

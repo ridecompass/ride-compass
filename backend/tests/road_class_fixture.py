@@ -29,6 +29,7 @@ def classification(classes: Mapping[str, list[Condition]]) -> RoadClassification
     """区分の鍵→条件から、公開した分け方を作る。並びは`classes`の順。"""
     return RoadClassification(
         label="分け方",
+        short_label=None,
         description="",
         is_published=True,
         classes={

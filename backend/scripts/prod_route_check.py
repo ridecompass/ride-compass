@@ -1,10 +1,10 @@
-"""本番のbackendと本番の実データで、ルートを作れるかと、候補を乗り換えた経路を評価できるかを見る
+"""本番のbackendと本番の実データで、ルートを作れるかと、作ったルートを編集できるかを見る
 （`.github/workflows/deploy-backend.yml`がデプロイのあとに、`.github/workflows/prod-route-check.yml`が1日1回呼ぶ）。
 
     python backend/scripts/prod_route_check.py
 
-利用者の画面と同じAPIを外から通す: 画面の既定の条件で生成を1回 → 終わるまで結果を聞く → 候補どうしを乗り換えた経路の評価を
-1回 → 終わるまで結果を聞く。候補が0件か、乗り換えた経路の評価が返らなければ、理由を出して終了コード1で終わる。応答の中身
+利用者の画面と同じAPIを外から通す: 画面の既定の条件で生成を1回 → 終わるまで結果を聞く → 1本目の候補を逆回りに
+する編集を1回 → 終わるまで結果を聞く。候補が0件か、逆回りのルートが返らなければ、理由を出して終了コード1で終わる。応答の中身
 （区間の値・内訳）はコードだけで決まるので CI のテストが見て、ここでは見ない。本番には書き込まない（生成の結果はbackendのメモリに置かれ、期限が来ると消える）。
 何を見るか・上限の根拠は docs/architecture/tech-stack.md「本番でルートを作る確かめ」。
 """
@@ -16,18 +16,20 @@ import sys
 import time
 import urllib.request
 from datetime import datetime
-from itertools import permutations
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.domain.map_marks import MAX_RIDE_BAND_POINTS
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES
 from app.domain.time_zone import JST
 
 #: 起点（緯度, 経度）。取込範囲の中の決まった地点で、毎回同じ所を作る。
 START_POINT = (35.7597, 139.7387)
 DISTANCE_KM = 15.0
-#: 最初の生成を頼んでから、乗り換えた経路の評価の結果が出るまで待つ上限（秒）。超えたら失敗にする。
+#: 逆回りで、元のルートに沿って引く走りたい所の幅（m）。
+BAND_WIDTH_M = 300
+#: 最初の生成を頼んでから、編集の結果が出るまで待つ上限（秒）。超えたら失敗にする。
 GENERATION_LIMIT_SECONDS = 120
 POLL_INTERVAL_SECONDS = 1.0
 #: 1回の要求の上限（秒）。backendが応答しないまま止まったときに、待ちの上限を越えて待たない。
@@ -48,40 +50,22 @@ def generation_request(now: datetime) -> dict:
     }
 
 
-def splice_request(now: datetime, edge_ids: list[str]) -> dict:
-    """候補を乗り換えて組んだ経路の評価の要求。画面と同じく、生成の要求に組んだ区間の列を足す。"""
-    return {**generation_request(now), "spliced_edge_ids": edge_ids}
+def edit_request(now: datetime, edge_ids: list[str], line: list[list[float]]) -> dict:
+    """ルート（区間の列`edge_ids`・線`line`の[経度, 緯度]）を逆回りにする要求。"""
+    step = -(-len(line) // MAX_RIDE_BAND_POINTS)
+    path = [{"latitude": latitude, "longitude": longitude} for longitude, latitude, *_ in line[::-step]]
+    band = {"kind": "ride_band", "path": path, "width_m": BAND_WIDTH_M}
+    return {
+        **generation_request(now),
+        "edit": {"edge_ids": edge_ids, "base_edge_ids": edge_ids, "change": {"kind": "reverse", "band": band}},
+    }
 
 
-def spliced_edge_ids(routes: list[dict]) -> list[str] | None:
-    """2本の候補が共に通る途中の地点で、片方の前半ともう片方の後半をつないだ区間の列。どちらの候補とも違う経路になる
-    組が無ければNone。前半も後半も出発地を端に持つので、出発地から出て戻る列になる。"""
-    for first, second in permutations(routes, 2):
-        position_in_second: dict[str, int] = {}
-        for index, node in enumerate(second["node_ids"][1:-1], start=1):
-            position_in_second.setdefault(node, index)
-        for index, node in enumerate(first["node_ids"][1:-1], start=1):
-            other = position_in_second.get(node)
-            if other is None:
-                continue
-            head, tail = first["edge_ids"][:index], second["edge_ids"][other:]
-            if head != second["edge_ids"][:other] and tail != first["edge_ids"][index:]:
-                return head + tail
-    return None
-
-
-def splice_problems(result: dict) -> list[str]:
-    """乗り換えた経路の評価のうち、利用者に見える壊れ（評価が返らない）。"""
+def problems(result: dict, subject: str) -> list[str]:
+    """生成の結果のうち、利用者に見える壊れ（`subject`が返らない）。"""
     if result["routes"]:
         return []
-    return [f"乗り換えた経路を評価できない（理由: {result.get('no_candidates_reason')}）"]
-
-
-def problems(result: dict) -> list[str]:
-    """生成の結果のうち、利用者に見える壊れ（候補が無い）。"""
-    if not result["routes"]:
-        return [f"候補が0件（理由: {result.get('no_candidates_reason')}）"]
-    return []
+    return [f"{subject}が返らない（理由: {result.get('no_candidates_reason')}）"]
 
 
 def _request(method: str, url: str, body: dict | None = None) -> dict:
@@ -98,7 +82,7 @@ def generate(origin: str, body: dict, deadline: float) -> dict:
     polls = 0
     while True:
         if time.monotonic() > deadline:
-            raise RuntimeError(f"生成と乗り換えの評価が{GENERATION_LIMIT_SECONDS}秒で終わらない（この要求の結果を聞いた回数 {polls}）")
+            raise RuntimeError(f"生成と編集が{GENERATION_LIMIT_SECONDS}秒で終わらない（この要求の結果を聞いた回数 {polls}）")
         time.sleep(POLL_INTERVAL_SECONDS)
         state = _request("GET", f"{origin}/api/routes/generate/{job['job_id']}")
         polls += 1
@@ -117,20 +101,17 @@ def main() -> int:
     deadline = time.monotonic() + GENERATION_LIMIT_SECONDS
     try:
         result = generate(backend, generation_request(now), deadline)
-        found = problems(result)
-        edge_ids = spliced_edge_ids(result["routes"])
-        if edge_ids is None:
-            found.append(f"乗り換えを試せる候補の組が無い（候補 {len(result['routes'])} 件）")
-        else:
-            found += splice_problems(generate(backend, splice_request(now, edge_ids), deadline))
+        found = problems(result, "候補")
+        for route in result["routes"][:1]:
+            request = edit_request(now, route["edge_ids"], route["geometry"]["coordinates"])
+            found += problems(generate(backend, request, deadline), "逆回りのルート")
     except RuntimeError as error:
         found = [str(error)]
     for line in found:
         print(f"失敗: {line}")
     if found:
         return 1
-    assert edge_ids is not None  # 乗り換えを試せる組が無ければ found に載って上で返っている
-    print(f"通った: 候補 {len(result['routes'])} 件で、乗り換えた経路（区間 {len(edge_ids)} 本）も評価が返る")
+    print(f"通った: 候補 {len(result['routes'])} 件で、逆回りのルートも返る")
     return 0
 
 

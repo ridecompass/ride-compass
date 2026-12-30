@@ -9,7 +9,7 @@ import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 import { footpathLegendAxes } from "../legends";
 import { FOOTPATH, FOOTPATH_KINDS, footpathGroup, type FootpathState } from "./footpaths";
-import { roadTilesFrom } from "./roadLines";
+import { roadTilesFrom } from "./roadTiles";
 
 const TILES = roadTilesFrom(regionTileConfig.road_layers, null)[FOOTPATH.roadLayer];
 const KINDS = FOOTPATH_KINDS.map(([kind]) => kind);

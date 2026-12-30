@@ -1,7 +1,9 @@
 """探索用グラフ（区間の番号の並び）と、同じ番号を持つCSRの構造。"""
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
+from numba import njit
 from numpy.typing import ArrayLike, NDArray
 
 
@@ -11,8 +13,7 @@ class LazyRoadGraph:
 
     Node・区間とも番号で扱う。区間の番号（`edge_rows`の添字）は探索の状態でもあり、
     `(始点, 終点)`の昇順に並ぶ。コストは持たない——リクエストごとに変わるため、探索へは別に
-    合成した配列を渡す。同じノード対を結ぶ並行区間は、元の行（`edge_rows`の値）が最も小さい
-    1本だけを残す。
+    合成した配列を渡す。同じノード対を結ぶ道が何本あっても、全部を別の区間として持つ（元の行の順に並ぶ）。
     """
 
     node_count: int
@@ -24,23 +25,48 @@ class LazyRoadGraph:
 
 def build_lazy_road_graph(edge_from: np.ndarray, edge_to: np.ndarray, node_count: int) -> LazyRoadGraph:
     """区間の始点・終点（元の行の順）から`LazyRoadGraph`を組む（Hard Constraint自体は
-    評価しない。除外は呼び出し元がcost=math.infで表現する）。
-
-    並行区間の解消はコストに依らず決める——コストはリクエストごとに変わるため、トポロジを
-    組む時点では決められない。
-    """
+    評価しない。除外は呼び出し元がcost=math.infで表現する）。"""
     tail = np.asarray(edge_from, dtype=np.int64)
     head = np.asarray(edge_to, dtype=np.int64)
-    keys = tail * node_count + head
-    order = np.lexsort((np.arange(len(keys)), keys))
-    kept = order[run_starts(keys[order])]
-    return LazyRoadGraph(node_count=node_count, edge_rows=kept, edge_from=tail[kept], edge_to=head[kept])
+    order = np.argsort(tail * node_count + head, kind="stable")
+    return LazyRoadGraph(node_count=node_count, edge_rows=order, edge_from=tail[order], edge_to=head[order])
 
 
 def range_positions(start: np.ndarray, counts: np.ndarray) -> np.ndarray:
     """範囲`[start[i], start[i] + counts[i])`を順につないだ位置。"""
     start, counts = np.asarray(start, dtype=np.int64), np.asarray(counts, dtype=np.int64)
     return np.repeat(start - (np.cumsum(counts) - counts), counts) + np.arange(int(counts.sum()), dtype=np.int64)
+
+
+def range_members(start: np.ndarray, counts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """範囲を順につないだときの、（何番目の範囲か, 位置）。"""
+    return np.repeat(np.arange(len(counts)), counts), range_positions(start, counts)
+
+
+def row_starts(rows: np.ndarray, count: int) -> np.ndarray:
+    """行の番号`rows`（0〜`count`-1）の順に並べたときの、行ごとの範囲の境目（`count`+1個）。"""
+    return np.concatenate([[0], np.cumsum(np.bincount(rows, minlength=count))])
+
+
+@njit(cache=True, nogil=True)
+def reversed_rows(start: np.ndarray, to: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """行ごとに行き先を並べた表を、行き先から引く表へ直した`(行き先ごとの範囲, 元の行, 元の並びでの位置)`。元の行は昇順。"""
+    begin = np.zeros(len(start), dtype=np.int64)
+    for row in to:
+        begin[row + 1] += 1
+    begin = np.cumsum(begin)
+    at = begin.copy()
+    source, position = np.empty(len(to), dtype=np.int32), np.empty(len(to), dtype=np.int32)
+    for row in range(len(start) - 1):
+        for k in range(start[row], start[row + 1]):
+            source[at[to[k]]], position[at[to[k]]] = row, k
+            at[to[k]] += 1
+    return begin, source, position
+
+
+def kept_rows(start: np.ndarray, values: np.ndarray, keep: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """行ごとに並べた表`(範囲, 値)`の、`keep`が真の値だけの表。"""
+    return np.concatenate([[0], np.cumsum(keep)])[start], values[keep]
 
 
 def run_starts(sorted_values: np.ndarray) -> np.ndarray:
@@ -65,7 +91,7 @@ def kernel_array(values: ArrayLike, dtype: type) -> np.ndarray:
     """JIT（numba）へ渡す配列を、1つの型（dtype・C順・書き込み可）へ揃える。揃っている配列は写さない。
 
     numbaは引数の型（dtype・並び・読み取り専用か）ごとに別々にコンパイルする。揃えずに渡すと、
-    イメージの組み立てで焼いたコンパイル結果（`domain/search_kernels.py: compile_search_kernels`）と型の違う呼び出しが、
+    イメージの組み立てで焼いたコンパイル結果（`domain/route_kernels.py: compile_route_kernels`）と型の違う呼び出しが、
     本番の最初のルート生成でコンパイルを払う。呼び手から受けた配列をJITへ渡す所は、どれもこれを通す（JITが返した配列は
     型が決まっているので、そのまま渡してよい）。
     """
@@ -77,39 +103,40 @@ def kernel_array(values: ArrayLike, dtype: type) -> np.ndarray:
 class CsrGraphStructure:
     """`LazyRoadGraph`と同じNode/区間の番号を持つCSR（圧縮行格納）表現の**構造のみ**。
 
-    Edge重み（コスト）はリクエストごとに変わるため持たず、`entry_edge_index`が
-    CSRエントリ順とコスト配列の行順を結ぶ。各行の中は終点の昇順（`edge_index_between`が二分探索する）。
+    Edge重み（コスト）はリクエストごとに変わるため持たない。区間は`(始点, 終点)`の昇順に並ぶので、CSRのエントリの位置が
+    そのまま区間の番号（コスト配列の行）で、各行の中は終点の昇順。
     """
 
-    node_count: int
-    # 標準CSR: 行（from Node index）ごとのエントリ範囲。長さnode_count+1。
+    # 標準CSR: 行（from Node index）ごとのエントリ範囲。長さはNodeの数+1。
     indptr: np.ndarray
     # CSRエントリ順のto Node index（各行内で昇順）。
     indices: np.ndarray
-    # CSRエントリ順→区間の番号（コスト配列の並べ替えに使う）。
-    entry_edge_index: np.ndarray
+
+    @cached_property
+    def arriving(self) -> tuple[np.ndarray, np.ndarray]:
+        """Nodeごとの範囲と、そこへ着く区間の番号（各行内で昇順）。"""
+        begin, _, edges = reversed_rows(self.indptr, self.indices)
+        return begin, edges
 
 
 def _build_csr_structure(lazy_graph: LazyRoadGraph) -> CsrGraphStructure:
     """`LazyRoadGraph`（区間は`(始点, 終点)`の昇順）からCSR構造を組む。"""
-    node_count = lazy_graph.node_count
-    indptr = np.zeros(node_count + 1, dtype=SEARCH_INDEX_DTYPE)
-    np.cumsum(np.bincount(lazy_graph.edge_from, minlength=node_count), out=indptr[1:])
     return CsrGraphStructure(
-        node_count=node_count,
-        indptr=indptr,
+        indptr=row_starts(lazy_graph.edge_from, lazy_graph.node_count).astype(SEARCH_INDEX_DTYPE),
         indices=lazy_graph.edge_to.astype(SEARCH_INDEX_DTYPE),
-        entry_edge_index=np.arange(len(lazy_graph.edge_to), dtype=SEARCH_INDEX_DTYPE),
     )
 
 
-def edge_index_between(csr: CsrGraphStructure, tail: int, head: int) -> int | None:
-    """`tail`→`head`の区間の番号。無ければNone（一方通行の逆向き等）。"""
-    start, stop = int(csr.indptr[tail]), int(csr.indptr[tail + 1])
-    position = start + int(np.searchsorted(csr.indices[start:stop], head))
-    if position < stop and csr.indices[position] == head:
-        return int(csr.entry_edge_index[position])
-    return None
+def reverse_edge_indices(lazy_graph: LazyRoadGraph, road_key: np.ndarray) -> np.ndarray:
+    """区間ごとの、同じ道を逆に走る区間の番号（無ければ-1。一方通行等）。`road_key`は元の行の順の、道の番号（行きと帰りの2本だけが
+    同じ番号を持つ。`domain/road_network.py: edge_key`）。"""
+    key = np.asarray(road_key)[lazy_graph.edge_rows]
+    order = np.argsort(key, kind="stable")
+    paired = np.flatnonzero(key[order][1:] == key[order][:-1])
+    there, back = order[paired], order[paired + 1]
+    reverse = np.full(len(key), -1, dtype=SEARCH_INDEX_DTYPE)
+    reverse[there], reverse[back] = back, there
+    return reverse
 
 
 @dataclass
@@ -117,14 +144,16 @@ class SearchGraphStatics:
     """探索用グラフの静的な派生物一式。リクエストごとに変わる値（コスト配列）は含めない。"""
 
     csr: CsrGraphStructure
-    # 区間の番号順の実距離（m）。一対全木に沿った実距離の積算
-    # （`TurnExpandedTree.state_length_m`）と重複率（`route_diversity.py: EdgeSetOverlap`）に使う。
+    # 区間の番号順の実距離（m）。
     edge_length_m: np.ndarray
+    # 区間ごとの、同じ道を逆に走る区間の番号（無ければ-1。`reverse_edge_indices`）。
+    reverse_edge: np.ndarray
 
 
-def build_search_graph_statics(lazy_graph: LazyRoadGraph, distance_m: np.ndarray) -> SearchGraphStatics:
-    """探索用の静的な派生物一式を組む。`distance_m`は元の行の順の区間の長さ。"""
+def build_search_graph_statics(lazy_graph: LazyRoadGraph, distance_m: np.ndarray, road_key: np.ndarray) -> SearchGraphStatics:
+    """探索用の静的な派生物一式を組む。`distance_m`と`road_key`（`reverse_edge_indices`）は元の行の順。"""
     return SearchGraphStatics(
         csr=_build_csr_structure(lazy_graph),
         edge_length_m=np.asarray(distance_m, dtype=float)[lazy_graph.edge_rows],
+        reverse_edge=reverse_edge_indices(lazy_graph, road_key),
     )

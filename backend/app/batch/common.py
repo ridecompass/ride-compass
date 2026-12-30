@@ -121,6 +121,11 @@ class FetchError(RuntimeError):
     """上流が宣言どおりのものを置いていない等、取りに行っても取れないと分かった失敗。"""
 
 
+class NothingServed(Exception):
+    """上流が取るものを1つも出さなかった（予告なく終わりうる配信が終わった等）。取得の入口は警告し、その置き場の前のものを残して
+    ほかの取得へ進む。"""
+
+
 #: 取得が置き場に残す、取ったものの記録の名前。
 FETCH_RECORD_NAME = "fetched.json"
 

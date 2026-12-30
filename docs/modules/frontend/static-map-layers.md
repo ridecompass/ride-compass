@@ -11,9 +11,11 @@
 
 | ファイル | 責務 |
 |---|---|
-| `lib/mapDisplay/roadTracks.ts` | 道の線の層（画面の設定が配る`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）と、道の区分が入る行（`lib/mapDisplay/roadTracks.ts: roadTrackRowOf`）。地図の線・地図の凡例・道のりのグラフの帯が同じ行を読むので、同じ道が地図と帯で同じ色・呼び名になる |
+| `lib/mapDisplay/roadTracks.ts` | 道の線の層（画面の設定が配る`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）と、道の区分が入る行（`lib/mapDisplay/roadTracks.ts: roadTrackRowOf`）。地図の線・地図の凡例・区間の小窓の区分が同じ行を読むので、同じ道が地図と小窓で同じ色・呼び名になる |
 | `lib/valueMembers.ts` | 1つの区間が並べて持つ値（区分の組・タグに並んだ値）を区切りで分ける（`lib/valueMembers.ts: valueMembers`）のと、地図のタイルの値が並んだ値のどれかを持つかの式（`lib/valueMembers.ts: hasMemberExpression`）。区切りはbackendの生成物から読む |
-| `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路の色を避け方ごとにしている間に詳細設定の道路の避け方を塗る線（下記「詳細設定の道路の避け方」）と、詳細を見ている1本の強調。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
+| `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路の色を避け方ごとにしている間に詳細設定の道路の避け方を塗る線（下記「詳細設定の道路の避け方」）。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
+| `features/map/scene/groups/roadTiles.ts` | 道の区間の線のタイル（生成物`region-tile-config.json`の`road_layers`の層ごと）の配信先と地図のソースの宣言。同じタイルを読む部品はソースを分け合う |
+| `features/map/scene/groups/inspected.ts` | 詳細を見ている1本の道の強調と、地点・点の小窓が指す所の印。押した道の答えの線の形を自分のソースで描き、道のタイルを読まない |
 | `features/map/scene/groups/regulationLayers.ts` | 道に規制を描く層（下の「道に規制を描く層」）。どの層も宣言（`lib/mapDisplay/regulationLayers.ts: REGULATION_LAYERS`）を読む同じ部品で、縞（通れない道）・帯（一方通行の通れる向き）・曲がる所の印・一時停止の丸を描き |
 | `lib/mapDisplay/regulationLayers.ts` | 道に規制を描く層の宣言（backend の`mapDisplay.regulation`）の形と並びと、宣言の行から描く値を引く判断。地図の描き方と凡例が同じ宣言を読む |
 | `features/map/scene/groups/footpaths.ts` | 歩行者用の道の層（backend の`mapDisplay.footpath`）。ルートに使わない歩道・階段・歩道橋等を、道の種類ごとに線の形（太さ・破線・薄さ）を変えて、地の明るさで選ぶ1色で描く。道路の色を避け方ごとにしている間は、宣言の段（`avoidanceLevel`）の色で描く。凡例の行は`features/map/scene/legends.ts: footpathLegendAxes`が同じ宣言から作る |
@@ -33,7 +35,7 @@
 | `features/map/layers/basemapRoadWidth.ts` | 背景の地図が道を描く太さ（道の種類ごとの式）を、路面タイルの道の種別で引く1つの式にまとめる（縞・帯と詳細設定の道路の段の線の太さと、参考の層を道の縁の外へずらす量）。背景の地図の道の種類の対応（背景の地図の決まりの写し）を持つ |
 | `features/map/layers/regulationPatterns.ts` | 道に規制を描く層の絵: 通れない道の縞と、一方通行の帯の模様（線に沿って繰り返す絵）と、曲がる所の標識の絵（通れる向きの組ごと）と、種類を描く絵ごとの凡例の見本。色と寸法は層の宣言から作る。**単体テストは持たない**（`sdfIcon.ts`と同じく、テスト環境のcanvasは2D描画を実装しない） |
 | `features/map/layers/sdfIcon.ts` | 地図の記号に使う単色シルエット（例: ルート矢印・落雷の記号）の描画の土台。白で塗った絵を`sdf: true`で登録し、色はicon-colorで付ける。canvasの2D描画が使えなければ投げる——空の絵を黙って返すと記号が地図から消えるだけで誰も気づけない。**単体テストは持たない**（テスト環境のcanvasは2D描画を実装しない。絵の中身は座標の宣言そのもので、写してもなにも守らない） |
-| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤーはどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名も同じ一覧から読む。道の区間の線のレイヤーは一覧の値ごとに配り始めるズーム・出典・時刻で変わるかを持ち、`features/map/scene/groups/roadLines.ts: roadTilesFrom`が一覧を回して配信先を作る（出発時刻を含む路面タイルのコマの印は、時刻で変わるレイヤーのURLにだけ載せる）。層を足しても frontend の手書きは要らない |
+| `features/map/regionApi.ts`（`features/map/regionApi.ts: roadTileUrl`/`features/map/regionApi.ts: pointTileUrl`） | ベクタタイルのURLテンプレート（`features/map/regionApi.ts: lensTileUrl`は[地図: レンズ・ルート色分け](map-axis-coloring.md)の管轄）。道の区間の線のレイヤーはどれも1つの配信（backend `GET /api/region/road-tiles/{layer}/...`）で、点のレイヤーもどれも1つの配信（backend `GET /api/region/point-tiles/{layer}/...`）。どちらもURLはレイヤー名（生成物`region-tile-config.json`の`region-tile-config.json: road_layers`・`region-tile-config.json: point_layers`の鍵）で組み、source-layer名も同じ一覧から読む。道の区間の線のレイヤーは一覧の値ごとに配り始めるズーム・出典・時刻で変わるかを持ち、`features/map/scene/groups/roadTiles.ts: roadTilesFrom`が一覧を回して配信先を作る（出発時刻を含む路面タイルのコマの印は、時刻で変わるレイヤーのURLにだけ載せる）。層を足しても frontend の手書きは要らない |
 | `lib/tileBaseUrl.ts` | タイル配信元オリジンの決定（既定はフロント自身のオリジン＝rewrites経由、`lib/tileBaseUrl.ts: NEXT_PUBLIC_TILE_BASE_URL`設定時はbackend直接）。路面/POI/事故タイル・国土地理院の標高タイル（地形の陰影）・JMA動的タイル（[動的気象レイヤー](dynamic-weather-layers.md)）が共通に使う |
 | `lib/backendRewrites.ts` | rewritesの向け先の組み立て（タイル類は`BACKEND_INTERNAL_URL`へ）と、開発機の画面を本番のデータで開く切り替えの判断（切り替えが入った開発サーバーのときだけ、タイルとAPIの`/prod/…`を本番のbackendへ向ける）・同じ Wi-Fi の端末から開くときの開発機の LAN の住所 |
 | `next.config.ts`（`frontend/`直下） | フロント自身のオリジンへ来たタイル類（路面・POI・事故等）の要求をbackendへ転送するrewrites（向け先は`lib/backendRewrites.ts`）と、その転送を打ち切るまでの時間（`experimental.proxyTimeout`）。開発機の画面を本番のデータで開く切り替え（[setup.md](../../architecture/setup.md)「開発機の画面を本番のデータで開く」）も読む。e2eのビルドで型の検査を外す設定（`typescript`）も持つ（[run-checks/SKILL.md](../../../.claude/skills/run-checks/SKILL.md)「E2E・画面の撮影の走らせ方」） |
@@ -80,7 +82,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 
 ## レイヤーを1枚足すときに触る場所
 
-源泉（backendの`domain/map_display.py: _LAYER_SPECS`）へ描き方以外の宣言（種別・情報源・性質・名前・説明・(i)の文・最初に隠す行。
+源泉（backendの`domain/map_display.py: _LAYER_SPECS`）へ描き方以外の宣言（種別・情報源・性質・名前・説明・(i)の文。
 一次属性を描くレイヤーの名前は属性の名前で、書かない）を1件、
 アイコンの表（`components/ui/icons/mapLayerIcons.ts: MAP_LAYER_ICONS`）へ1行足し（表示専用の凡例があれば`readOnlyLegends.ts`の`READ_ONLY_LEGENDS`へも）、そのレイヤーの描き方を
 家族の宣言（`features/map/scene/groups/*.ts`。道路の線なら`roadLines.ts`、点なら`points.ts`、
@@ -91,10 +93,9 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 レイヤーidの対応表を持たない**——対応表に書き足す形だと、忘れても汎用の既定値で描けて
 しまい「他のレイヤーと見分けが付かないアイコン」「状態ドットが永久に出ない」「初回描画だけ
 重なりがずれる」という、画面を細かく見ないと気づけない壊れ方になる。アイコンの表はレイヤーの名前を
-全部持つ型（`Record`）のため、書き忘れは型検査が落とす。源泉の宣言の過不足と説明の書き忘れは生成の時点で落ちる
-（`map_display.py: MAP_LAYERS`）。
+全部持つ型（`Record`）のため、書き忘れは型検査が落とす。
 
-**描き方の宣言の書き忘れだけは機械が検知しない**。記述子だけ足すと、一覧の行はONになり凡例も
+**描き方の宣言の書き忘れは機械が検知しない**（源泉の説明の書き忘れも同じ）。記述子だけ足すと、一覧の行はONになり凡例も
 出るのに地図には何も出ない。
 
 ## 説明文に実行時の名前を書き込まない
@@ -136,7 +137,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 選べない行（0次ハードフィルタ。いつも通れない道。行の`section`は路面タイルの`hard-filter`）も同じ式で通らないの色に塗る。この行は道の線の
 層に無いので、区分を塗っている層が1つでもある間は、どの区分の道でも塗る（道の凡例には並べない。
 `lib/roadAvoidance.ts: avoidanceChoiceOf`・`features/map/view/useRoadAvoidanceColoring.ts`）。道の区分と規制の決まりを名前で結ばない。自転車の通行規制の縞は上に重なるので、縞を出している間は縞が見える。
-太さは背景の地図がその道を描く太さに、横に並べた道の線の層を覆う幅を足す（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
+太さは背景の地図がその道を描く太さ（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
 チェックした行が1つでもある間だけ塗る（`features/map/view/useRoadAvoidanceColoring.ts`）。一覧の段ごとのチェックを外した段は、組んだ段がその段になる道を
 塗らない（[地図: オーバーレイ・凡例](map-overlay-controls.md)「道路の色」）。
 
@@ -153,7 +154,9 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 密な点なので、寄せた縮尺（`features/map/regionApi.ts: DENSE_POINT_MIN_ZOOM`）からだけ描く。道の線の層・レンズの線より上の段
 （`restriction`）に、宣言の並びで描き、道の両側の線（ルートの好む・避けるの区間の印）と破線（値の無い道・つなぎ目）は使わない。
 参考の層は、時間を決めた規制も時刻によらず描く。規制の線と印は押しても開かず、規制の中身は道と区間の小窓の「規制」のタブが出す（[地図: 押したときと地図の小窓](map-popups.md)）。
-出典はその層のタイルのソースに付け、層を出している間だけ出る。凡例は層ごとに絞り込める行で、どの種類の値でもない縞の行（宣言の`rest`。
+出典はその層のタイルのソースに付け、層を出している間だけ出る。小窓が規制を出している間は、層を出していなくても、同じ出典を付けた
+何も描かない空のソースを読むレイヤーを出して出典を出す（`features/map/scene/groups/regulationLayers.ts: regulationGroup`。タイルのソースを読む
+レイヤーで出すと、層を出していない間もタイルを引く）。凡例は層ごとに絞り込める行で、どの種類の値でもない縞の行（宣言の`rest`。
 ルートが守る規制の、いつも通れない道）と、種類ごとの行を並べる（`scene/legends.ts: regulationLegendAxes`）。種類の行の名前は種類の
 宣言が持ち、見本と説明は種類を描く絵が持つ。見本は地図と同じ色と形の模様を見本の高さへ縮めて繰り返す（標識・丸の行は、地図と同じ形を
 地図と同じ大きさで見せる）。行を隠すと、縞と点の印は隠した種類の値を絞り込みで落とし（どの種類の値でもない縞の行は、どの種類の値でもない
@@ -185,7 +188,7 @@ basemapRoadWidthExpression`。道の種類ごとに層を分けると、層の�
 どれかをOFFにすると残りが自動で中央（実際の道路の位置）へ寄り直す。間隔は線の太さより
 狭くして隣どうしをわずかに重ねる（離すと1本の道が複数に見える）。
 
-## 出典表記（`domain/map_display.py: ALWAYS_SHOWN_ATTRIBUTIONS`）
+## 出典表記（`domain/attributions.py: ALWAYS_SHOWN_ATTRIBUTIONS`）
 
 MapLibreはソースへ渡した`attribution`を**そのソースが地図に載っている間だけ**出す。レンズ・
 ルートの計算・常設の表示（ヘッダーの天気・警戒度バッジ）へ常時使っているデータ（道路網・標高・事故・土地被覆・
@@ -198,13 +201,13 @@ backendの同じ場所で出典も足す。ソース側の`attribution`に
 
 地理院・警察庁・気象庁の公共データ利用規約（PDL1.0）は、出典とは別に**加工した旨**の記載を求める。
 MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ライセンスへのリンク・変更した旨を求める。
-立ち寄り先（Overture Mapsの地点）の出典も同じ一覧に置く。出どころごとの表示が要り、行は出どころの表（`domain/map_display.py: OVERTURE_PLACE_SOURCES`）の全部から組む（取り込んだ版に無い出どころも並ぶが、多く出す側にだけ外れる）。FoursquareのApache 2.0が求める
+立ち寄り先（Overture Mapsの地点）の出典も同じ一覧に置く。出どころごとの表示が要り、行は出どころの表（`domain/attributions.py: OVERTURE_PLACE_SOURCES`）の全部から組む（取り込んだ版に無い出どころも並ぶが、多く出す側にだけ外れる）。FoursquareのApache 2.0が求める
 ライセンスの写しとNOTICEの全文は、`frontend/public/licenses/`に置いたファイル（`/licenses/…`で配られる）へ行からリンクする。
 標高タイルからは勾配を、事故点からは区間ごとの件数を、アメダスの観測と推計気象分布からは常設ヘッダーの天気を導き、警報の区域の境界は簡略化し、気象庁の配信タイルは欠けたズームを隣のズームから
 補い、降水のタイルは色をアプリの段の色へ塗り替え、MSMの格子は地点・時刻へ補間しているため、常時表記はこの文言を含む。暑さ指数は最寄りの地点の予測値と
 提供元のサイトが掲げる指針の段階で出す（値を変えない）ので、出典だけを書く。規約が示す書き方は記載例で、
 書式（括弧・語順）は定めていない（警察庁ウェブサイト利用規約の「出典記載例」。2026-09-27に確認）ので、表記の括弧は
-画面の文言の決まり（半角の`[]`）に従う。
+画面の文言の決まり（短い名前の補足は「（）」。`docs/architecture/design-principles.md`「UI仕様」）に従う。
 
 基礎地図（OpenFreeMap / OpenMapTiles）は常時表記へ書かない——配信元のTileJSONが`attribution`を
 持っており、MapLibreが同じ場所へ出す。書くと同じ出典が2回並ぶ。
@@ -231,7 +234,7 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 色・呼び名は管理DBの道の区分が持ち、画面の設定の`road_classes.map_layers`で配られる。画面は区分の条件をタイルの値へ当てて
 線を塗り、層をグループへ入れる鍵（中分類）とアイコンの鍵も配られた値から引く——知らない中分類の層はどのグループにも入れず、
 知らないアイコンの鍵には道路の絵を出す。区分を取れるまでは道の線の層を出さない。
-地図の凡例・道のりのグラフの凡例・区間の小窓（「道路」のタブ）は、区分の略名（配られた`short_label`。無い区分は名前）を見せ、読み上げは名前のままにする
+地図の凡例・区間の小窓（「道路」のタブ）は、区分の略名（配られた`short_label`。無い区分は名前）を見せ、読み上げは名前のままにする
 （`components/ui/ShortLabel/ShortLabel.tsx`）。道の小窓・条件の板の道路タブ・（i）の説明は名前で出す。
 
 **線で描く分類を足すときは、「他の分類と独立して決まる事実」であること。** 粒度違い・合成の
@@ -261,17 +264,16 @@ MSMを配るOpen-MeteoのCC BY 4.0も、リンク付きのクレジット・ラ�
 分類値の一覧はbackendが正で、フロントは色とラベルを与えるだけ。**backendが種別を1つ足した
 のにフロントが古いままだと、その地物は`baseFilter`に弾かれて地図から完全に消える**（凡例にも
 出ないため「データが無い」としか見えない）ため、分ける条件は源泉の表示の行（生成物
-`types/generated/primaryAttributes.ts: display_axes`の値）から導き、行と種別の一覧が一致することはbackendが
-読み込みの時点に全種別で確かめる（`domain/primary_attributes.py: check_point_rows`）。凡例の行は種別と1対1ではない——利用者から見て区別する意味の無い種別（車道用の踏切と
+`types/generated/primaryAttributes.ts: display_axes`の値）から導く（行が種別を取りこぼすと、その種別の点は地図から消える）。凡例の行は種別と1対1ではない——利用者から見て区別する意味の無い種別（車道用の踏切と
 歩道・自転車道用の踏切）は1行へまとめる。色分け式には各種別がそのまま載るため、地図の
 見た目とポップアップの語彙は種別ごとに正しく出る。
 
-**点の形も源泉が決める。** 点は先頭の軸の行が持つ絵記号の名前（`domain/registry.py: DisplayCategorySpec.glyph`。点の先頭の軸の行の全部が持つ）で描く。
+**点の形も源泉が決める。** 点は先頭の軸の行が持つ絵記号の名前（`domain/registry.py: GlyphCategorySpec.glyph`。点の先頭の軸の行の全部が持つ）で描く。
 名前のプロパティを持つレイヤー（補給・休憩等）は、行の色の枠に白い線の絵記号を載せる（例: コンビニ＝袋・トイレ＝WC）。
 名前のプロパティを持たないレイヤー（停止要因・事故）は
 枠を持たない、日本の道路標識に似せた絵で描く（例: 一時停止＝赤い逆三角に「止」、踏切＝黄色のひし形に電車。
 絵の形は`components/PointIconSwatch/PointIconSwatch.tsx: POINT_GLYPHS`が持ち、色は`domain/display_palette.py: SEMANTIC_COLORS`の標識の色を読む）。
-この層は、宣言した描き始める縮尺（`domain/registry.py: PrimaryAttributeSpec.point_min_zoom`）より引いた縮尺では描かない——道に沿って並ぶ
+この層は、宣言した描き始める縮尺（`domain/registry.py: PointAttributeSpec.point_min_zoom`）より引いた縮尺では描かない——道に沿って並ぶ
 信号や事故を引いた縮尺で描くと、地図が絵で埋まる。
 事故の「死亡事故か」は絵の大きさで示し（`lib/mapDisplay/pointLayers.ts: pointIconScales`。凡例の見本も同じ倍率を読む）、凡例の見本も地図と同じ絵で出す。
 絵は行ごとにsceneの絵として宣言し（`scene/groups/points.ts: pointImagesOf`。出している層の分だけ宣言するので、隠した層の絵は描かない）、記号は行の値から絵の名前を引く——丸のレイヤー（`circle`）は
@@ -280,14 +282,14 @@ MapLibre の重なりの判定に加わらないので、点はどれも絵の�
 **重なる印は地図が省く**: 点の層は MapLibre の重なりの既定（ほかの記号とぶつかる印は描かない）を上書きしない（`scene/groups/points.ts: pointLook`）。
 束ねは層ごと・凡例の行ごとなので、層をいくつも出すと1つの升に行の数だけ代表点が重なるが、地図はそのうち先に置いた印だけを描く。
 省いた点は寄せて重ならなくなると出て、押せるのは描かれた点だけである。印は上に積んだ層から置かれるので、宣言の残す順
-（`domain/registry.py: PrimaryAttributeSpec.point_priority`）の大きい層を上に積む（`scene/groups/points.ts: STACKED_POINT_LAYERS`）。
+（`domain/registry.py: PointAttributeSpec.point_priority`）の大きい層を上に積む（`scene/groups/points.ts: STACKED_POINT_LAYERS`）。
 層どうしは停止要因 → 補給 → 立ち寄り先 → 事故の順に残す（走る前に知りたいのは、どこで止まるか）。
-同じ層の中は、残す順の鍵（`symbol-sort-key`。小さい鍵の印から置かれる）で決める。宣言した軸（`domain/registry.py: PrimaryAttributeSpec.point_priority_axes`）が
+同じ層の中は、残す順の鍵（`symbol-sort-key`。小さい鍵の印から置かれる）で決める。宣言した軸（`domain/registry.py: PointAttributeSpec.point_priority_axes`）が
 あればその行の順（事故は死亡事故を先、その中で自転車の事故を先。補給の点は種類の行の順で、引いた地図でも自販機の束がコンビニを隠さない）、軸で決まらなければ束ねた点の数の多い印を先に残す（`scene/groups/points.ts: sortKeyExpression`）。
 鍵が式なので、地図は層のタイルをまたいで鍵の順に置く（MapLibre の `src/style/pauseable_placement.ts` が、鍵が定数でない層のタイルの印をまとめて並べる）。
 点は基礎地図の文字とも重なりを判定し、基礎地図より前面に積まれるので、点の印を残す。
 2点以上を束ねた代表点には点の右へ数を出す（同じ印の文字なので、印が省かれれば数も出ない。数は押せない）。絵記号は点の先頭の軸の行の全部に、行ごとに違う絵で付ける——絵の無い行は描けず、一部の行だけ形が違うと、形が分類の意味を
-持ってしまう（backendの`test_registry.py`が確かめる）。地図が行の値ごとに見本と同じ色・同じ絵記号の絵を引くことは
+持ってしまう。地図が行の値ごとに見本と同じ色・同じ絵記号の絵を引くことは
 `scene/legends.test.ts`が確かめる。
 
 **点の不透明度はレイヤーごとに源泉が宣言する**（一次属性の行の`point_opacity`、無ければ既定。`domain/map_display.py: POINT_OPACITY_BY_ATTR`。生成物`mapDisplay.point.opacityByLayer`）。
@@ -358,7 +360,7 @@ backendの宣言で別の呼び方をすることになる）。
 - `routeArrowIcon.ts`（周回ルートの順回り/逆回り矢印、選択中ルートにのみ描画）は
   「選択中ルート」に紐づく動的データを扱う。対象ファイル表に含まれているが、責務としては
   [ページ構成](page-composition.md)・[地図: レンズ・ルート色分け](map-axis-coloring.md)に近い。
-  区間クリック時の詳細の中身（到達予想・標高・負荷・道路のタブ）は区間の小窓の中身
+  区間クリック時の詳細の中身（到達予想と標高・負荷・道路・規制のタブ）は区間の小窓の中身
   （`features/route/SegmentDetail/SegmentDetail.tsx`。[ルート設定・結果パネル](route-settings-and-results.md)「区間クリック詳細」）が持ち、
   地図上は、押された区間を`features/map/MapView/mapTaps.ts: openRouteSegment`が選んだ区間として渡し、
   `scene/groups/routes.ts`が区間の範囲を縁取る。押された区間から読み戻す`feature.properties`は、負荷の内訳等の
@@ -368,6 +370,6 @@ backendの宣言で別の呼び方をすることになる）。
   [動的気象レイヤー](dynamic-weather-layers.md)の`WeatherPanel`からも
   使われる、地図関連UI全体で共有するアイコン集である。天気・警告・操作のような意味の決まった
   汎用の形はlucide-reactの形を同じ呼び方（`size`だけ・既定16px）と同じ線の太さの比へ包んで書き出し、
-  費用の軸・レイヤー・区間の乗り換えのようなこのアプリ固有の概念の形だけを自前のSVGで持つ。組になって
-  見分け方を決めている形（「戻す」と「すべて元に戻す」、一括操作の「重なり＋×」「漏斗＋×」「筆＋×」等）は、
+  費用の軸・レイヤー・ルート編集のようなこのアプリ固有の概念の形だけを自前のSVGで持つ。組になって
+  見分け方を決めている形（「1つ戻す」と「全部戻す」、一括操作の「重なり＋×」「漏斗＋×」「筆＋×」等）は、
   片方だけをlucideへ替えると組の意匠が崩れるので、組ごと自前に置く。

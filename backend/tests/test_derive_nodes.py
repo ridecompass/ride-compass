@@ -1,7 +1,7 @@
 """ノードの種別と信号の交差点（`batch/derive_nodes.py`）の、点を交差点へ入れる判定と、流し直したときの値。
 
 見ないもの: タグから種別・信号への読み替えの両側 → `test_tag_classification.py`。管理画面で変えた半径が
-この段へ渡ること → `test_derive_cli.py`。
+この段へ渡ること → `test_derive_stages.py`。
 """
 
 import asyncpg

@@ -17,9 +17,6 @@ export const textVariants = cva("", {
       hint: "text-hint text-muted",
       /** 小: 目盛り・件数・地図の部品の名前。 */
       note: "text-caption text-muted",
-      error: "text-body text-danger-text",
-      /** 表示中の値について注意を促す文。誤り（`error`）と違い、操作を止めない。 */
-      warning: "text-body text-warning-strong",
       /** 識別子・コマンド・ログのような、そのまま読む文字列。 */
       code: "font-mono text-caption wrap-anywhere",
     },

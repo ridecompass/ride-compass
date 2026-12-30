@@ -16,39 +16,33 @@ npm run generate:apiを実行して生成物を同じコミットに含めるこ
 """
 
 import json
-from typing import get_args
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS, MAX_RIDE_BAND_WIDTH_M, MIN_RIDE_BAND_WIDTH_M
+from app.domain.route import MAX_WAYPOINTS
 from app.domain.route_request import (
     ASSUMED_SPEED_KMH,
     DEFAULT_MAX_ROUTES,
     MAX_ASSUMED_SPEED_KMH,
     MAX_ROUTE_DISTANCE_KM,
     MAX_ROUTES,
-    MAX_WAYPOINTS,
     MIN_ASSUMED_SPEED_KMH,
     MIN_ROUTES,
 )
-from app.api.routers.debug_admin import LogLevelName
 from app.api.routers.derived_database import DERIVED_DATABASE_PATH
-from app.infrastructure.source_models import REGULATION_KIND_CODES, SOURCE_RUN_STATUS_LABELS
+from app.infrastructure.jartic_regulation_source import REGULATION_KIND_CODES
+from app.infrastructure.source_models import SOURCE_RUN_STATUS_LABELS
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.vector_tile import LENS_LAYER_NAME
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.main import app
-from app.domain.address_area import ADDRESS_AREA_LEVELS
 from app.domain.geo import COMPASS_LABELS, EARTH_RADIUS_KM
 from app.domain.place_search import (
-    PLACE_KIND_LABELS,
-    PLACE_MATCH_LEVEL_LABELS,
     PLACE_PREDICTION_DELAY_SECONDS,
     PLACE_PREDICTION_MIN_LENGTH,
-    PlaceKind,
-    PlaceMatchLevel,
 )
 from cross_language_expectations import EXPECTATIONS
 from app.domain.weather_elements import (
@@ -63,8 +57,8 @@ from app.domain.weather_elements import (
 from app.domain.cycling_speed import CRUISE_SPEED_LABEL, TRAVEL_MODEL_WORDING
 from app.domain.road_classes import NO_DATA_VALUE
 from app.domain.attributes import VALUE_SEPARATOR
+from app.domain.attributions import ALWAYS_SHOWN_ATTRIBUTIONS
 from app.domain.map_display import (
-    ALWAYS_SHOWN_ATTRIBUTIONS,
     MODEL_VALUE_DISCLAIMER,
     AXIS_LAYER_SPECS,
     LayerText,
@@ -74,14 +68,16 @@ from app.domain.map_display import (
     map_layer_label,
     MapLayerSpec,
     ROUTE_ARROW_HALO_SCALE,
+    RIDE_BAND_DISPLAY,
     ROUTE_ARROW_SIZE_BY_ZOOM,
     ROUTE_ARROW_SPACING_PX,
     ROUTE_CASING_WIDTHS_PX,
     ROUTE_LINE_OPACITIES,
+    SLOPE_GAP_SEGMENTS,
+    SLOPE_GRADE_STEPS_PERCENT,
+    SLOPE_MIN_SECONDS,
+    SLOPE_SEGMENT_MIN_SECONDS,
     ROUTE_LINE_WIDTHS_PX,
-    ROUTE_SPLICE_DASH,
-    ROUTE_SPLICE_END_PX,
-    ROUTE_SPLICE_FIT_MAX_ZOOM,
     AREA_OPACITY,
     ELEVATION_SATURATION,
     LANDCOVER_OPACITY,
@@ -89,6 +85,8 @@ from app.domain.map_display import (
     FLOOD_LINE_WIDTH_BY_ZOOM,
     RAINBAND_OUTLINE_CASING_WIDTH_PX,
     RAINBAND_OUTLINE_WIDTH_PX,
+    WEATHER_MARK_FRAME_PX,
+    HAZARD_MARK_SPACING_PX,
     HILLSHADE_EXAGGERATION,
     HILLSHADE_HIGHLIGHT_COLOR,
     HILLSHADE_ILLUMINATION_DEG,
@@ -102,12 +100,16 @@ from app.domain.map_display import (
     POINT_OPACITY_BY_ATTR,
     POINT_RADIUS_PX,
     POINT_ICON_SIZE_PX,
+    POINT_COUNT_TEXT_HALO_WIDTH_PX,
+    POINT_COUNT_TEXT_SIZE_PX,
     POINT_COUNT_PROPERTY,
     POINT_MEMBERS_PROPERTY,
     POINT_SOURCE_KEY_PROPERTY,
     POINT_STROKE_WIDTH_PX,
     SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
     ROAD_INSPECTED_WIDTH_PX,
+    ROAD_INSPECTED_POINT_PX,
+    ROAD_INSPECTED_RING_STROKES_PX,
     AVOIDANCE_RAIL_WIDTH_PX,
     AVOIDANCE_RAIL_GAP_PX,
     AVOIDANCE_AVOIDED_DASH,
@@ -157,8 +159,8 @@ from app.domain.landcover import (
     LANDCOVER_TILE_SIZE_PX,
 )
 from app.infrastructure.cache_identity import LANDCOVER_TILE_VERSION
-from app.domain.jma_tile_specs import JMA_ELEMENTS, JMA_RASTER_TILE_SIZE_PX, JMA_TILE_MIN_ZOOM, effective_max_zoom
-from app.domain.material_catalog import MATERIAL_CATALOG, display_axis_missing_semantics
+from app.domain.jma_tile_specs import JMA_RASTER_TILE_SIZE_PX, JMA_TILE_MIN_ZOOM, effective_max_zoom
+from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.material_coverage_spec import MISSING_SEMANTICS_DISPLAY, POPULATION_LABELS
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.region import (
@@ -169,8 +171,9 @@ from app.domain.region import (
     ROAD_TILE_MIN_ZOOM,
 )
 from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
+from app.domain.route_search import CANDIDATE_ORDER_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
-from app.domain.cost_axes import LENS_QUANTITY_LABEL, LENS_UNIT
+from app.domain.cost_axes import EFFORT_AXES, LENS_QUANTITY_LABEL, LENS_UNIT, ROUTE_BURDEN_BANDS
 from app.config import Settings
 from app.domain.cost_preference import COST_MULTIPLIER_LEVELS, COST_STRENGTH_LEVELS, DISABLED_LABEL, STANDARD_COST_FACTOR
 from app.domain.tuning import client_tuning_ids
@@ -300,8 +303,6 @@ def _weather_element_entry(element: WeatherElement) -> dict:
                 "reader": delivery.reader,
                 "refreshIntervalMs": delivery.refresh_interval_seconds * 1000,
                 "dataDelayMinutes": delivery.data_delay_minutes,
-                # 予測が届く先（分）。凡例が「実況〜N分先」と書く。
-                "forecastMinutes": JMA_ELEMENTS[delivery.element_id].forecast_minutes,
             }
             for delivery in weather_element_deliveries(element)
         ],
@@ -422,7 +423,7 @@ def main() -> None:
                 for source in MAP_LAYER_DATA_SOURCES
             ],
             "layerDataNatures": list(MAP_LAYER_DATA_NATURES),
-            # 地図に載るものの、描き方以外の宣言（種別・情報源・性質・最初に隠す行）。
+            # 地図に載るものの、描き方以外の宣言（種別・情報源・性質）。
             "layers": [
                 {
                     "id": layer_id,
@@ -430,7 +431,6 @@ def main() -> None:
                     **_map_layer_entry(spec),
                     "description": _layer_text(spec.description),
                     "panelHint": _layer_text(spec.panel_hint) or None,
-                    "hideMissingRows": spec.hide_missing_rows,
                     "segmentSeries": spec.segment_series,
                 }
                 for layer_id, spec in MAP_LAYERS
@@ -457,6 +457,8 @@ def main() -> None:
                 "knownOpacity": ROAD_KNOWN_OPACITY,
                 "unknownOpacity": ROAD_UNKNOWN_OPACITY,
                 "inspectedWidthPx": ROAD_INSPECTED_WIDTH_PX,
+                "inspectedPointPx": ROAD_INSPECTED_POINT_PX,
+                "inspectedRingStrokesPx": ROAD_INSPECTED_RING_STROKES_PX,
                 # 地図の線の層の値で「データなし」。
                 "noDataValue": NO_DATA_VALUE,
             },
@@ -474,6 +476,8 @@ def main() -> None:
                 "radiusPx": POINT_RADIUS_PX,
                 "strokeWidthPx": POINT_STROKE_WIDTH_PX,
                 "iconSizePx": POINT_ICON_SIZE_PX,
+                "countTextSizePx": POINT_COUNT_TEXT_SIZE_PX,
+                "countTextHaloWidthPx": POINT_COUNT_TEXT_HALO_WIDTH_PX,
                 "opacityByLayer": POINT_OPACITY_BY_ATTR,
                 "segmentNearbyMaxDistanceM": SEGMENT_NEARBY_POINT_MAX_DISTANCE_M,
                 "countProperty": POINT_COUNT_PROPERTY,
@@ -500,6 +504,8 @@ def main() -> None:
                 "floodLineWidthByZoom": [list(pair) for pair in FLOOD_LINE_WIDTH_BY_ZOOM],
                 "rainbandOutlineWidthPx": RAINBAND_OUTLINE_WIDTH_PX,
                 "rainbandOutlineCasingWidthPx": RAINBAND_OUTLINE_CASING_WIDTH_PX,
+                "markFramePx": WEATHER_MARK_FRAME_PX,
+                "hazardMarkSpacingPx": HAZARD_MARK_SPACING_PX,
                 # MSMの予報を読む先の長さ（時間）。出発時刻を選べる先の長さがこれを読む。
                 "msmForecastHours": MSM_FORECAST_HOURS,
             },
@@ -507,12 +513,17 @@ def main() -> None:
                 "lineWidthsPx": ROUTE_LINE_WIDTHS_PX,
                 "casingWidthsPx": ROUTE_CASING_WIDTHS_PX,
                 "opacities": ROUTE_LINE_OPACITIES,
-                "spliceDash": list(ROUTE_SPLICE_DASH),
-                "spliceEndPx": ROUTE_SPLICE_END_PX,
-                "spliceFitMaxZoom": ROUTE_SPLICE_FIT_MAX_ZOOM,
                 "arrowSpacingPx": ROUTE_ARROW_SPACING_PX,
                 "arrowHaloScale": ROUTE_ARROW_HALO_SCALE,
                 "arrowSizeByZoom": [list(pair) for pair in ROUTE_ARROW_SIZE_BY_ZOOM],
+            },
+            "band": RIDE_BAND_DISPLAY,
+            # 坂とみなす区切り（区間の小窓の勾配の段と、道のりのグラフが塗る坂の登坂の秒）。
+            "slope": {
+                "gradeStepsPercent": list(SLOPE_GRADE_STEPS_PERCENT),
+                "segmentMinSeconds": SLOPE_SEGMENT_MIN_SECONDS,
+                "gapSegments": SLOPE_GAP_SEGMENTS,
+                "minSeconds": SLOPE_MIN_SECONDS,
             },
         },
     )
@@ -527,20 +538,15 @@ def main() -> None:
             },
             "weatherCategories": [{"key": c.key, "label": c.label, "codes": list(c.codes)} for c in WEATHER_CATEGORIES],
             "materialPopulations": [{"key": key, "label": label} for key, label in POPULATION_LABELS.items()],
-            # backendのログのレベル（軽い順）。画面の絞り込みの選択肢と、ログ行からレベルを読む正規表現がこの並びを使う。
-            "logLevels": list(get_args(LogLevelName)),
             "materialMissingSemantics": [
                 {"key": key, **display._asdict()} for key, display in MISSING_SEMANTICS_DISPLAY.items()
             ],
             # 取込のrunの状態の呼び名（DB状態の「最後の取込」）。宣言に無い状態は画面が生のまま出す。
             "sourceRunStatuses": [{"key": key, "label": label} for key, label in SOURCE_RUN_STATUS_LABELS.items()],
-            # 地点の検索の候補の種類と、当たった段（粗い→細かい）の呼び名。
-            "placeKinds": [{"key": key, "label": PLACE_KIND_LABELS[key]} for key in get_args(PlaceKind)],
-            # `area`は住所の区画の段で、位置は区画の代表点（行きたい所から離れうる）。
-            "placeMatchLevels": [
-                {"key": key, "label": PLACE_MATCH_LEVEL_LABELS[key], "area": key in ADDRESS_AREA_LEVELS}
-                for key in get_args(PlaceMatchLevel)
-            ],
+            # 道のりのグラフが標高の図に塗る負荷の軸（坂を上る重力の費目を持つ体力の軸）。
+            "climbAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity"),
+            # 区間の小窓が止まる所の数を添える負荷の軸（漕ぎ出しの費目を持つ体力の軸）。
+            "stoppingAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "inertia"),
         },
     )
     # 気象の値を色へ写す段（domain/weather_display.py）。危険度・雷・竜巻は配信元が
@@ -606,7 +612,6 @@ def main() -> None:
                 "value_labels": dict(spec.value_labels) if spec.value_labels else None,
                 # 路面タイルがこの材料を載せる属性の名前（載せない材料はnull）。
                 "tile_property": spec.tile_property,
-                "osm_key": spec.osm_key,
                 "not_applicable_values": sorted(spec.not_applicable_values),
                 "road_fact": spec.road_fact.model_dump() if spec.road_fact else None,
             }
@@ -624,16 +629,12 @@ def main() -> None:
         "primaryAttributes",
         # 一次属性カタログ（地図レイヤー階層の次数反転）。宣言
         # （`domain/primary_attributes.py: PRIMARY_ATTRIBUTES`）だけから決まり、DBを読まない。
-        # 宣言をそのまま配る。色だけは宣言に無いので`resolved_display_axes`が決め、値が欠けたときの意味は
-        # その値を載せる材料の宣言から引く（地図の凡例が「不明」を出すかを決める）。
+        # 宣言をそのまま配る。色だけは宣言に無いので`resolved_display_axes`が決める。
         [
             {
                 # 点の不透明度は地図の見た目の宣言として`mapDisplay`の`point.opacityByLayer`が配る。
                 **attr.model_dump(exclude={"display_axes", "point_opacity"}),
-                "display_axes": [
-                    {**axis, "missing_semantics": display_axis_missing_semantics(attr, axis["property"])}
-                    for axis in resolved_display_axes(attr)
-                ],
+                "display_axes": resolved_display_axes(attr),
             }
             for attr in PRIMARY_ATTRIBUTES
         ],
@@ -650,7 +651,7 @@ def main() -> None:
             "default_assumed_speed_kmh": ASSUMED_SPEED_KMH,
             # 画面は経由地をこの数まで置け、超える点は置かない。
             "max_waypoints": MAX_WAYPOINTS,
-            # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲。外れた要求は断る。
+            # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲（画面の操作だけが見る）。
             "max_map_marks": MAX_MAP_MARKS,
             "max_ride_band_points": MAX_RIDE_BAND_POINTS,
             "min_ride_band_width_m": MIN_RIDE_BAND_WIDTH_M,
@@ -676,9 +677,13 @@ def main() -> None:
             # データが欠けた道のりの割合（百分率）に続ける注意の文と、所要時間の計算が値の無い区間をどう数えるかの文。
             "missing_travel_data_heading": MISSING_TRAVEL_DATA_HEADING,
             "missing_travel_data_wording": MISSING_TRAVEL_DATA_WORDING,
+            # 生成した候補を返す並び（おすすめ順）の比べ方を言う文（周回と、目的地へ行く経路）。
+            "candidate_order_wording": CANDIDATE_ORDER_WORDING,
             # 地図のレンズ（総合と費用の軸ごと）の量の名前と単位。レンズを述べる画面の文が差し込む。
             "lens_quantity_label": LENS_QUANTITY_LABEL,
             "lens_unit": LENS_UNIT,
+            # 候補のカードの帯の色の段（候補全体の1kmあたりの負担の秒の下限と色。昇順）。
+            "route_burden_bands": [{"from": lower, "color": color} for lower, color in ROUTE_BURDEN_BANDS.items()],
             # フロントが使う較正値のid（値は持たない。フロントはidの型にだけ使う）。効いている値はGET /api/client-configが
             # 返し、取れるまではその値を使う機能を出さない。
             "client_tuning": dict.fromkeys(client_tuning_ids()),

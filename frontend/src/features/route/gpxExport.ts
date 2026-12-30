@@ -1,4 +1,4 @@
-import { DISTANCE_SHOWN, formatMetric } from "@/features/route/routeFigures";
+import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
 import { translate } from "@/i18n/config";
 import { METERS_PER_DEGREE, closestPointOnSegment, longitudeScale, type PlanePoint } from "@/lib/localPlane";
 import type { RouteCandidate } from "@/types/route";

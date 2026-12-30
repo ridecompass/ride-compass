@@ -12,6 +12,8 @@ export const dotVariants = cva("inline-block size-2 shrink-0 rounded-full", {
       empty: "border border-current opacity-70",
       error: "bg-danger",
       warning: "bg-warning-strong",
+      /** 選んだものから自分で変えた所（段の色と紛れない文字の色）。 */
+      changed: "bg-foreground",
       neutral: "bg-border",
       /** 場所だけ取って何も描かない（行の頭をそろえる）。 */
       none: "bg-transparent",

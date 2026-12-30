@@ -8,7 +8,7 @@ from cachetools import TTLCache
 
 from app.domain.geo import SIXTEEN_POINT_LABELS
 from app.domain.jma_amedas import WindDirection
-from app.domain.time_zone import JST
+from app.domain.time_zone import as_jst
 from app.infrastructure.simple_api_client import UnexpectedShapeError, cached_fetch, get_json
 
 AMEDAS_STATION_TABLE_URL = "https://www.jma.go.jp/bosai/amedas/const/amedastable.json"
@@ -132,7 +132,7 @@ async def fetch_observation_map(
     client: httpx.AsyncClient, observed_at: datetime
 ) -> dict[str, AmedasReading]:
     """指定時刻の全観測所ぶんの観測値（観測所id → 観測値）を取得する。"""
-    timestamp = observed_at.astimezone(JST).strftime("%Y%m%d%H%M%S")
+    timestamp = as_jst(observed_at).strftime("%Y%m%d%H%M%S")
 
     async def fetch() -> dict[str, AmedasReading]:
         payload = await get_json(

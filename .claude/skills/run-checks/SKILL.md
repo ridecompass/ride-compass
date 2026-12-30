@@ -50,7 +50,7 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 |---|---|---|
 | 手元 | 上の「手元の検査の回し方」 | CIの失敗の再現・書いているテストの動作・怪しいところの念押し（どれも届く範囲だけ） |
 | 作業ブランチ（`orch/**`）のCI | 必須チェックのワークフロー（名前と、変更ごとにどのジョブを走らせるかの決め方は[tech-stack.md](../../../docs/architecture/tech-stack.md)「CIの実行枠（リポジトリがpublicである間の前提）」。Pull Requestで走り、作業ブランチへのpushでは走らない） | 静的検査とフルスイート（Linuxでの結果）。masterと合わせた版で、masterへ入れてよいかの判定 |
-| masterのCI | 同じワークフロー | 作業ブランチで個別に通ったコミットを組み合わせた木の検査。`ci.yml`の`ci-ok`（文書とゲートの検査も含む全部の結論）が通るまでbackend・frontendのデプロイは起動しない |
+| masterのCI | 同じワークフロー | 作業ブランチで個別に通ったコミットを組み合わせた木の検査。`ci.yml`の`ci-ok`（文書とゲートの検査も含む全部の結論。文書・コメントの名指しの検査だけは数えない）が通るまでbackend・frontendのデプロイは起動しない |
 | 本番 | `backend/scripts/prod_route_check.py`（backendを出したあとと毎日1回。[tech-stack.md](../../../docs/architecture/tech-stack.md)「本番でルートを作る確かめ」） | 本物の応答で、ルートを作ってレンズを替える操作が壊れていないか。デプロイを伴わない本番の値の変化も拾う |
 | 本番 | `backend/scripts/prod_point_tile_check.py`（backendを出したあとと毎日1回。[tech-stack.md](../../../docs/architecture/tech-stack.md)「本番の点のタイルの確かめ」） | 点の密な所の点のタイルが、上限の中で空でなく返るか。テストのDBに無い本番の規模の点で、タイルを作る時間を見る |
 
@@ -60,6 +60,10 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 
 **masterの結論は、masterの最新コミットに対するものを読む。** masterが赤いままの間は、「CIが通った」を完了の根拠にしない。
 実行中の実行は赤に数えない。打ち切り・時間切れで終わった実行は「通った」に数えない。
+
+**ジョブのログを`gh api repos/ridecompass/ride-compass/actions/jobs/<id>/logs`で読むときは、`--allow-escape-sequences`を付ける。**
+ログはJSONでない本文で、制御文字（色の指定等）が入っていると、`gh`は出力の先が端末でもパイプでも本文を出さずにエラーで終える
+（`gh`のソースの`pkg/cmd/api/api.go`）。
 
 **masterへのpushで実行が作られなかったら**（`gh run list -R ridecompass/ride-compass -w ci.yml --commit <完全なsha>`が15分たっても0件で、
 GitHubの稼働状況が正常）、手動で`ci.yml`を起こしても検査しか走らない（デプロイとゲートの公開のジョブはpushの実行でだけ走る）。
@@ -85,6 +89,7 @@ GitHubの稼働状況が正常）、手動で`ci.yml`を起こしても検査し
 - **対象はapp・scriptsで、testsは入れない**（テストの偽物を本物の型の引数へ渡す書き方が誤検知になる）。
 - **型注釈の無い関数の中身も見る**（`check_untyped_defs`。見ないと、注釈の無い呼び出し側の食い違いが止まらない）。
 - **ファイルやモジュールを検査から外さない。**
+- **pydantic のモデルを作る引数を、欄の型で照らす**（`[pydantic-mypy]`の`init_typed`。既定では引数が`Any`になり、`Literal`の欄へ無い値や、型を分けた宣言の別の型の値を渡しても止まらない）。
 - 型情報（`py.typed`）を配っていないライブラリは、まず型のスタブ（typeshedの`types-*`等）を探し、
   あれば本体の版に合わせて`requirements-dev.txt`へ固定する。無いものだけを設定の`ignore_missing_imports`の節へ足す
   （そのライブラリへの呼び出しは照合されなくなる）。
@@ -96,10 +101,10 @@ GitHubの稼働状況が正常）、手動で`ci.yml`を起こしても検査し
 - **`mypy.ini`はASCIIだけで書く**（OSの既定の文字コードで読むので、日本語のWindows（cp932）では非ASCIIの1文字で起動に失敗する）。
 - 解析結果は`backend/.mypy_cache/`に残り、2回目以降は変わったファイルだけを見直す（開発機で、作業ツリーごとの初回は40〜70秒、2回目以降は2〜4秒）。
 
-### 宣言していない依存と使われない export（knip）
+### 宣言していない依存・使われない export・読まれないファイル（knip）
 
 frontendで、`package.json`に宣言せずに読んでいる依存（別の依存が偶然入れているもの。それが外れると本番のビルドが壊れる）と、
-どこからも読まれない export・型（読み手を消したあとの取り残し）を止める。使われないファイルは見ない。設定は`frontend/knip.json`、
+どこからも読まれない export・型・ファイル（読み手を消したあとの取り残し）を止める。設定は`frontend/knip.json`、
 実行は`frontend/`で`npm run knip`。
 
 ### 読み手の無い辞書の鍵
@@ -270,7 +275,7 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
   （`frontend/capture/context.ts: CaptureScript`）に分かれ、手元で起動する版には本番と同じ組の環境変数を渡す（渡していなければ撮る前に止まる）。
   見せたい状態（位置・レイヤー・レンズ・凡例・応答の差し替え等）は引数でなく脚本で書く。脚本は受け取る口だけを使い何も読み込まない（だから作業ツリーの外に置ける）。
   地図を開く・レンズを選ぶ・読み終わりを待つ段取りは`e2e-live/mapReads.ts`、画面を進める段取りは
-  `e2e/fixtures.ts`・`e2e/states.ts`を使い、書き直さない。地図に描かれた、押すと開くもの（点・ルートの区間・乗り換えの帯等）は、
+  `e2e/fixtures.ts`・`e2e/states.ts`を使い、書き直さない。地図に描かれた、押すと開くもの（点・ルートの区間・ルート編集の候補の線等）は、
   経度・緯度を渡さずに`e2e/liveMap.ts: clickFeature`で押し、道は`e2e/liveMap.ts: longPressRoad`で長押しする。撮れる対象・呼べる段取りを増やすときは口を変えず、地図の当たり判定の
   宣言（scene の`hitTargets`）か、e2e の段取りと応答の雛形（`e2e/fixtures.ts`・`e2e/apiMocks.ts`・`e2e/mockResponses.ts`・`e2e/states.ts`・`src/testing/costAxes.ts`・`src/testing/clientConfig.ts`）へ足す。
 

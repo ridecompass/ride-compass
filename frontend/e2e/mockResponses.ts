@@ -37,7 +37,6 @@ function makeSegment(index: number, coordinates: [number, number][], secondsEach
 }
 
 // geometryは往復可能な閉じたループの体裁のみ整える（実座標としての精度は問わない）。
-// 所要時間は本物の生成が必ず付ける（無いと候補の行の所要時間が描かれず、走査がその配置を見ない）。
 function makeRouteCandidate(
   id: string,
   directionLabel: string,
@@ -79,6 +78,8 @@ function makeRouteCandidate(
       ),
     ],
     ...candidatePenaltyFields({ ascent: 70 }, distanceKm),
+    // 距離を指定した周回の応答なので、1kmあたりで並べた値（費用は既定の0）。
+    order: { per_km: true, seconds: 0 },
   });
 }
 
@@ -95,6 +96,7 @@ export function routeGenerateResponseFixture(): DoneJob["result"] {
   return {
     routes: [makeRouteCandidate("route-1", "北", 20.3, 66 * 60), makeRouteCandidate("route-2", "南", 19.8, 60 * 60)],
     no_candidates_reason: null,
+    notices: [],
     conditions: makeGenerationConditions({
       latitude: 35.7597,
       longitude: 139.7387,
@@ -162,7 +164,7 @@ const E2E_ROAD_CLASSES = roadClassCatalog({
   map_layers: E2E_ROAD_LAYERS,
   avoidance: {
     levels: AVOIDANCE_LEVELS,
-    sections: [{ key: "surface", label: "路面" }],
+    sections: [{ key: "surface", label: "路面", short_label: null }],
     rows: [avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" })],
   },
 });

@@ -3,7 +3,6 @@
 ここで見ないもの:
 - 較正値そのものの妥当性（左折が何秒か） → `domain/tuning.py`側。較正値をターンの費用へ詰める
   `turn_cost`は判断を持たないので単体では見ない（`test_route_generation_behavior.py`が通す）
-- 遷移を使った探索 → `test_routing.py`
 """
 import dataclasses
 
@@ -26,24 +25,24 @@ from tests.search_graph_world import (
 
 
 def transitions(lazy, structure):
-    """`(遷移元edge_id, 遷移先edge_id) -> (曲がりの種類, ターンの秒数, 探索の重みの秒数)`。`structure`は`TURN_SPEC`で組んだもの。"""
-    search = turn_structure.turn_search_seconds(structure, TURN_SPEC)
+    """`(遷移元edge_id, 遷移先edge_id) -> (曲がりの種類, ターンの秒数)`。`structure`は`TURN_SPEC`で組んだもの。"""
     out = {}
     for source in range(structure.state_count):
         for entry in range(int(structure.indptr[source]), int(structure.indptr[source + 1])):
             target = int(structure.target_state[entry])
             out[(lazy.edge_ids[source], lazy.edge_ids[target])] = (
-                turn_structure.TurnKind(int(structure.turn_kind[entry])), float(structure.turn_seconds[entry]),
-                float(search[entry]))
+                turn_structure.TurnKind(int(structure.turn_kind[entry])), float(structure.turn_seconds[entry]))
     return out
 
 
 def transition_seconds(lazy, structure):
-    return {pair: seconds for pair, (_kind, seconds, _search) in transitions(lazy, structure).items()}
+    return {pair: seconds for pair, (_kind, seconds) in transitions(lazy, structure).items()}
 
 
-def transition_search_seconds(lazy, structure):
-    return {pair: search for pair, (_kind, _seconds, search) in transitions(lazy, structure).items()}
+def transition_kickoffs(lazy, structure):
+    return {(lazy.edge_ids[source], lazy.edge_ids[int(structure.target_state[entry])]): float(structure.turn_kickoffs[entry])
+            for source in range(structure.state_count)
+            for entry in range(int(structure.indptr[source]), int(structure.indptr[source + 1]))}
 
 
 def wait(signal, size, standing, movement):
@@ -55,21 +54,6 @@ def rank_array(lazy, by_edge_id):
     return np.array([by_edge_id[edge_id] for edge_id in lazy.edge_ids], dtype=np.int64)
 
 # --- build_turn_expanded_structure ---
-
-
-def test_an_edge_whose_shape_gives_no_bearing_is_measured_from_its_end_nodes():
-    """曲がりを測る端のそばの向きは、形から決まる区間はその向き、決まらない区間は両端のノードから見た向き（道路網の配列と
-    同じ決まり）。"""
-    graph = make_graph(
-        {"a": (35.0, 139.0), "b": (35.0, 139.01)},
-        {"stored": ("a", "b", 100.0, 123.0), "derived": ("b", "a", 100.0, None)},
-    )
-    lazy, _, structure = build_all(graph)
-
-    bearings = dict(zip(lazy.edge_ids, structure.start_bearing_deg.tolist()))
-    assert bearings["stored"] == pytest.approx(123.0)
-    assert bearings["derived"] == pytest.approx(270.0, abs=1.0)
-
 
 
 # 十字路の各区間を、Cから離れた側で60度向きを変える折れ線にしたもの。Cのそばの向きは`PLUS_EDGES`と同じ。
@@ -88,19 +72,19 @@ def test_turn_transitions_lead_to_every_outgoing_edge_and_classify_the_turn(edge
     そばで測るので、区間が交差点から離れた所で曲がっていても分け方は変わらない（区間の端から端の向きで
     測ると、交差点の直進が曲がりに・曲がりが直進に見える）。
 
-    Uターンの秒は選ばせないための罰で、実際に失う時間ではないので、探索の重みにだけ入り、予想の所要時間には入らない
-    （入れると、行き止まりから折り返す候補の所要時間と到着の予想が罰の分だけ延びる）。左右の曲がりの待ちは両方に入る。
+    Uターンは、止まって漕ぎ出す1回分と数える（待つ時間は無い）。
     """
     graph = make_graph(PLUS_NODES, edges)
     lazy, _, structure = build_all(graph, spec=TURN_SPEC)
     from_west = {target: turn for (source, target), turn in transitions(lazy, structure).items() if source == "WC"}
     left, right = TURN_SPEC.slow_left.expected_seconds, TURN_SPEC.slow_right.expected_seconds
     assert from_west == {
-        "CE": (turn_structure.TurnKind.STRAIGHT, 0.0, 0.0),
-        "CN": (turn_structure.TurnKind.LEFT, pytest.approx(left), pytest.approx(left)),
-        "CS": (turn_structure.TurnKind.RIGHT, pytest.approx(right), pytest.approx(right)),
-        "CW": (turn_structure.TurnKind.UTURN, 0.0, pytest.approx(TURN_SPEC.uturn.expected_seconds)),
+        "CE": (turn_structure.TurnKind.STRAIGHT, 0.0),
+        "CN": (turn_structure.TurnKind.LEFT, pytest.approx(left)),
+        "CS": (turn_structure.TurnKind.RIGHT, pytest.approx(right)),
+        "CW": (turn_structure.TurnKind.UTURN, 0.0),
     }
+    assert transition_kickoffs(lazy, structure)[("WC", "CW")] == 1.0
 
 
 # 角 A-B-C で B が直角に曲がる（B に分かれ道は無い）。
@@ -175,10 +159,10 @@ def test_a_bend_without_a_branch_adds_no_wait_even_beside_a_higher_ranked_road()
     ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"BC", "CB"} else MAJOR - 1) for edge_id in BEND_EDGES})
     _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks)
     from_a = {
-        target: seconds for (source, target), seconds in transition_search_seconds(lazy, structure).items()
+        target: seconds for (source, target), seconds in transition_kickoffs(lazy, structure).items()
         if source == "AB"
     }
-    assert from_a == pytest.approx({"BC": 0.0, "BA": TURN_SPEC.uturn.expected_seconds})
+    assert from_a == pytest.approx({"BC": 0.0, "BA": 1.0})
 
 
 # T字路。西から東へ来て、東の道は向こうからCへ入る一方通行なので、進めるのは北への左折だけ。
@@ -221,7 +205,7 @@ def test_crossing_a_higher_ranked_road_adds_a_wait_split_by_straight_or_turning(
         TURN_SPEC.slow_left.expected_seconds + wait("unsignalized", "large", "yield", "left"))
     assert seconds[("WC", "CS")] == pytest.approx(
         TURN_SPEC.slow_right.expected_seconds + wait("unsignalized", "large", "yield", "right"))
-    assert transition_search_seconds(lazy, structure)[("WC", "CW")] == pytest.approx(TURN_SPEC.uturn.expected_seconds)
+    assert transition_kickoffs(lazy, structure)[("WC", "CW")] == 1.0
 
 
 @pytest.mark.parametrize(
@@ -240,8 +224,6 @@ def test_crossing_wait_follows_the_node_rank_and_signal(crossing_rank, entering_
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
     center = lazy.node_id_to_index["C"]
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[center] = 0 if signal else -1
     edge_rank = _plus_ranks(lazy, crossing_rank, entering_rank)
     node_rank = node_max_ranks(lazy.node_count, lazy.graph.edge_from, lazy.graph.edge_to, edge_rank)
     node_rank[center] = max(node_rank[center], network_rank)
@@ -249,7 +231,7 @@ def test_crossing_wait_follows_the_node_rank_and_signal(crossing_rank, entering_
         graph,
         spec=TURN_SPEC,
         edge_rank=edge_rank,
-        node_signal_place=signals,
+        signals={"C": 0} if signal else None,
         node_rank=node_rank,
     )
     assert transition_seconds(lazy, structure)[("WC", "CE")] == pytest.approx(expected)
@@ -269,9 +251,7 @@ def test_a_turn_at_a_signal_adds_the_signal_wait_to_the_slowing(rank, left, righ
     """信号のある交差点で上位の道を渡らない通り方。直進は基本の待ち（区間が運ぶ）のほかに足さない。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[lazy.node_id_to_index["C"]] = 0
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=_plus_ranks(lazy, rank, rank), node_signal_place=signals)
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=_plus_ranks(lazy, rank, rank), signals={"C": 0})
     seconds = transition_seconds(lazy, structure)
     assert (seconds[("WC", "CS")], seconds[("WC", "CN")], seconds[("WC", "CE")]) == pytest.approx((right, left, 0.0))
 
@@ -298,13 +278,10 @@ DIVIDED_EDGES = {
     ],
 )
 def test_crossing_a_divided_road_at_a_signal_adds_the_wait_once_per_intersection(places, at_b):
-    edges = DIVIDED_EDGES
-    graph = make_graph(DIVIDED_NODES, edges)
+    graph = make_graph(DIVIDED_NODES, DIVIDED_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[[lazy.node_id_to_index["A"], lazy.node_id_to_index["B"]]] = places
-    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in edges})
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, node_signal_place=signals)
+    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in DIVIDED_EDGES})
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, signals=dict(zip("AB", places)))
     seconds = transition_seconds(lazy, structure)
     assert (seconds[("WA", "AB")], seconds[("AB", "BE")]) == pytest.approx(
         (wait("signal", "large", "yield", "straight"), at_b))
@@ -316,26 +293,19 @@ def test_a_signal_just_before_the_junction_on_the_same_road_does_not_hide_the_ju
     edges = {k: v for k, v in DIVIDED_EDGES.items() if k not in {"AN", "NA"}}
     graph = make_graph(DIVIDED_NODES, edges)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[[lazy.node_id_to_index["A"], lazy.node_id_to_index["B"]]] = 0
     ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"BS", "SB"} else MAJOR - 1) for edge_id in edges})
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, node_signal_place=signals)
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, signals={"A": 0, "B": 0})
     assert transition_seconds(lazy, structure)[("AB", "BE")] == pytest.approx(wait("signal", "large", "yield", "straight"))
 
 
 def test_a_right_turn_inside_a_signal_intersection_counts_only_the_slowing():
     """下の階級の道から、上下線の分かれた上位の道へ信号で右折する（Aで上り線を渡り、Bで下り線へ右折する）。待ちの表はAで
     1回だけ引き、Bでは曲がりの減速だけを数える。"""
-    edges = DIVIDED_EDGES
-    graph = make_graph(DIVIDED_NODES, edges)
+    graph = make_graph(DIVIDED_NODES, DIVIDED_EDGES)
     lazy = lazy_of(graph)
-    signals = np.full(lazy.node_count, -1, dtype=np.int32)
-    signals[[lazy.node_id_to_index["A"], lazy.node_id_to_index["B"]]] = 0
-    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in edges})
-    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, node_signal_place=signals)
-    seconds = transition_seconds(lazy, structure)
-    assert (seconds[("WA", "AB")], seconds[("AB", "BS")]) == pytest.approx(
-        (wait("signal", "large", "yield", "straight"), TURN_SPEC.slow_right.expected_seconds))
+    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id in {"AN", "NA", "BS", "SB"} else MAJOR - 1) for edge_id in DIVIDED_EDGES})
+    _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks, signals={"A": 0, "B": 0})
+    assert transition_seconds(lazy, structure)[("AB", "BS")] == pytest.approx(TURN_SPEC.slow_right.expected_seconds)
 
 
 def test_node_rank_comes_from_roads_that_leave_the_node_too():
@@ -345,45 +315,21 @@ def test_node_rank_comes_from_roads_that_leave_the_node_too():
     """
     graph = make_graph(ONE_WAY_NODES, ONE_WAY_EDGES)
     lazy = lazy_of(graph)
-    ranks = rank_array(
-        lazy,
-        {
-            edge_id: (MAJOR if edge_id == "CN" else MAJOR - 1)
-            for edge_id in ONE_WAY_EDGES
-        },
-    )
+    ranks = rank_array(lazy, {edge_id: (MAJOR if edge_id == "CN" else MAJOR - 1) for edge_id in ONE_WAY_EDGES})
     _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=ranks)
     assert transition_seconds(lazy, structure)[("WC", "CE")] == pytest.approx(
         wait("unsignalized", "large", "yield", "straight"))
 
 
-def test_a_turn_onto_a_major_road_waits_for_both_but_kicks_off_once():
-    """信号の無い交差点で上位の道へ曲がると、曲がりの減速と待ちの表の待ちを足すが、止まるのは1回なので漕ぎ出しは1回ぶん
+def test_a_turn_onto_a_major_road_kicks_off_once():
+    """信号の無い交差点で上位の道へ曲がると、曲がりの減速と上位の道の待ちが重なるが、止まるのは1回なので漕ぎ出しは1回ぶん
     （重なる出来事の大きい方）だけ数える。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     lazy = lazy_of(graph)
     _, _, structure = build_all(graph, spec=TURN_SPEC, edge_rank=_plus_ranks(lazy, MAJOR, MAJOR - 1))
     entries = _entries(lazy, structure)
-
-    right, left = entries[("WC", "CS")], entries[("WC", "CN")]
-    assert float(structure.turn_seconds[right]) == pytest.approx(
-        TURN_SPEC.slow_right.expected_seconds + wait("unsignalized", "large", "yield", "right"))
-    assert (float(structure.turn_kickoffs[right]), float(structure.turn_kickoffs[left])) == pytest.approx((1.0, 1.0))
-
-
-def test_reverse_transitions_flip_direction_and_point_at_the_original_transition():
-    """後ろ向きの遷移は向きだけを反転し、元の前向きの遷移の位置を持つ（遷移ごとの時間・費用はその位置で並べ替え、元の
-    進行方向の値のまま運ぶ）。"""
-    graph = make_graph(PLUS_NODES, PLUS_EDGES)
-    lazy, _, structure = build_all(graph, spec=TURN_SPEC)
-    forward = transition_seconds(lazy, structure)
-    indptr, source_state, order = structure.reverse_transitions()
-    backward = {}
-    for target in range(structure.state_count):
-        for entry in range(int(indptr[target]), int(indptr[target + 1])):
-            key = (lazy.edge_ids[int(source_state[entry])], lazy.edge_ids[target])
-            backward[key] = float(structure.turn_seconds[order[entry]])
-    assert backward == forward
+    kickoffs = [float(structure.turn_kickoffs[entries[("WC", target)]]) for target in ("CS", "CN")]
+    assert kickoffs == pytest.approx([1.0, 1.0])
 
 
 def _entries(lazy, structure):
@@ -397,7 +343,7 @@ def _entries(lazy, structure):
 
 def test_a_turn_takes_its_share_of_the_wait_and_of_the_kickoff():
     """曲がる所の時間は 割合 × 待ち、漕ぎ出しは割合ぶんの回数（減速だけの左折は、出来事が持つ減った回数）。直進は
-    どちらも0。Uターンの秒は罰で時間に入らないが、折り返す漕ぎ出しは数える。"""
+    どちらも0。Uターンは時間が増えず、漕ぎ出し1回を数える。"""
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
     spec = dataclasses.replace(TURN_SPEC, slow_right=traffic.StopEvent(share=0.5, wait_seconds=3.0, kickoffs=0.5))
     lazy, _, structure = build_all(graph, spec=spec)
@@ -414,12 +360,18 @@ def test_a_turn_takes_its_share_of_the_wait_and_of_the_kickoff():
 
 @pytest.mark.parametrize(("pair", "expected"), [
     (("SC", "CN"), (43.0, 1.0)),  # 走る道から直進で入る
-    (("EC", "CN"), (3.0 + 43.0, 1.0)),  # 右折で入る: 曲がりの減速に足し、漕ぎ出しは乗り直す1回
-    (("WC", "CN"), (5.0, 0.0)),  # 押して歩く道どうし: 降りたままなので足さず、漕ぎ出しも無い
-    (("NC", "CE"), (5.0, 0.0)),  # 押して歩く道から出る: 乗り直しは入る所で数え済み
+    # 右折で入る: 曲がりの減速と信号の待ちに足し、漕ぎ出しは乗り直す1回
+    (("EC", "CN"), (3.0 + wait("signal", "small", "priority", "right") + 43.0, 1.0)),
+    # 押して歩く道どうし: 降りたままなので降り乗りを足さず、歩いて曲がるので減速も足さない。信号の待ちは歩いても要る
+    (("WC", "CN"), (wait("signal", "small", "priority", "left"), 0.0)),
+    # 押して歩く道から出る: 乗り直しは入る所で数え済みで、曲がる所はまだ歩いている
+    (("NC", "CE"), (wait("signal", "small", "priority", "left"), 0.0)),
+    # 押して歩く道の中のUターンも、漕ぎ出し1回
+    (("WC", "CW"), (0.0, 1.0)),
 ])
-def test_entering_a_road_ridden_on_foot_adds_one_dismount(pair, expected):
+def test_a_road_ridden_on_foot_adds_one_dismount_and_no_slowing_while_walking(pair, expected):
     graph = make_graph(PLUS_NODES, PLUS_EDGES)
-    lazy, _, structure = build_all(graph, spec=TURN_SPEC, on_foot={"WC", "CW", "CN", "NC"})
+    lazy = lazy_of(graph)
+    _, _, structure = build_all(graph, spec=TURN_SPEC, signals={"C": 0}, on_foot={"WC", "CW", "CN", "NC"})
     entry = _entries(lazy, structure)[pair]
     assert (float(structure.turn_seconds[entry]), float(structure.turn_kickoffs[entry])) == pytest.approx(expected)

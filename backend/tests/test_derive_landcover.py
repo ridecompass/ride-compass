@@ -1,6 +1,6 @@
 """土地被覆の派生（`derive_landcover.derive`）を流し直したときの値。
 
-見るのは、帯の画素だけを数えること・流し直すと前の値が残らないこと。
+見るのは、帯の画素だけを数えること。
 
 ここで見ないもの:
 - 割合の出し方そのもの（有効画素の下限・クラスの割合）→ `test_landcover.py`
@@ -98,49 +98,22 @@ async def prepared_conn(derive_conn):
     return derive_conn
 
 
-@pytest_asyncio.fixture(loop_scope="module")
-async def landcover_conn(prepared_conn):
-    """テストごとにタイルを1クラス一色へ戻す。画素を変えて取り込み直すテストがあるため。"""
-    await _ingest_tile(prepared_conn, _raster(next(iter(LULC_CLASS_PIXELS.values()))))
-    return prepared_conn
-
-
-async def test_rerun_on_pixels_left_out_keeps_no_share_on_segments(landcover_conn):
-    """画素が欠測になって流し直すと、区間は割合を持たない（有効画素が足りない）。"""
-    first = landcover_key(next(iter(LULC_CLASS_PIXELS)))
-
-    async def shares() -> list[float | None]:
-        """区間ごとの、塗ったクラスの割合。"""
-        return [r[f"lc_{first}"] for r in await landcover_conn.fetch(
-            f"SELECT lc_{first} FROM road_edges LEFT JOIN edge_landcover USING (osm_way_id, segment_index)"
-            " WHERE osm_way_id = $1", WAY_ID)]
-
-    await derive_landcover.derive(landcover_conn, **_DEFAULT_RING)
-    before = await shares()
-    await _ingest_tile(landcover_conn, _raster(NODATA))
-    await derive_landcover.derive(landcover_conn, **_DEFAULT_RING)
-
-    # 前提: 1回目は区間に値が付いている。
-    assert before == [pytest.approx(100)]
-    assert await shares() == [None]
-
-
 #: 既定の帯と、外・内の幅を両方変えた帯。変えた帯は既定の帯の内径・外径をまたぐ。
 _RINGS = [_DEFAULT_RING, stage_tuning("landcover", ring_inner_m=30.0, ring_outer_m=60.0)]
 
 
 @pytest.mark.parametrize("band", _RINGS, ids=["既定の帯", "幅を変えた帯"])
-async def test_only_pixels_in_the_band_around_the_road_are_counted(landcover_conn, band):
+async def test_only_pixels_in_the_band_around_the_road_are_counted(prepared_conn, band):
     """数えるのは中心線から渡した帯の内径〜外径の画素だけ。路面そのもの（内径より内側）と、
     外径より外側の画素は、区間の割合に入らない。"""
     classes = list(LULC_CLASS_PIXELS.items())[:3]
-    await _ingest_tile(landcover_conn, _ring_raster(*(value for _, value in classes),
+    await _ingest_tile(prepared_conn, _ring_raster(*(value for _, value in classes),
                                                     inner_m=band["ring_inner_m"], outer_m=band["ring_outer_m"]))
     inside, ring, outside = (landcover_key(name) for name, _ in classes)
 
-    await derive_landcover.derive(landcover_conn, **band)
+    await derive_landcover.derive(prepared_conn, **band)
 
-    rows = await landcover_conn.fetch(
+    rows = await prepared_conn.fetch(
         f"SELECT lc_{inside} AS inside, lc_{ring} AS ring, lc_{outside} AS outside"
         " FROM edge_landcover WHERE osm_way_id = $1", WAY_ID)
     assert [(r["inside"], r["ring"], r["outside"]) for r in rows] == [(0, 100, 0)]

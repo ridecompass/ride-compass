@@ -25,6 +25,10 @@ import ProfileChart from "./ProfileChart";
 import type { ProfileWaypoint } from "./ProfileMarks";
 import { useProfileScale } from "./profileScale";
 
+/** 選んだ区間の帯（調べている所の色で塗る）。 */
+const selectedBand = (slider: Element | null) =>
+  slider?.querySelector(`rect[fill="${palette.semantic.inspected}"]`) ?? null;
+
 // 北緯35度の上を東へ1kmずつ進む2区間（道なりの形は持たず、始点と終点を結ぶ直線の上で地点を引く）。
 const FIRST = makeRouteSegment({
   distance_km: 1,
@@ -216,13 +220,13 @@ describe("ProfileChart", () => {
     expect(slider).toHaveAttribute("aria-valuemax", "2");
     expect(slider).toHaveAttribute("aria-valuenow", "0");
     expect(slider).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "0.0" }));
-    expect(slider?.querySelector("rect")).toBeNull();
+    expect(selectedBand(slider)).toBeNull();
 
     rerender(<Chart {...chartProps({ selected: selection(MISSING) })} />);
     expect(slider).toHaveAttribute("aria-valuenow", "1");
     expect(slider).toHaveAttribute("aria-valuetext", translate("route.profileChart.position", { km: "1.0" }));
-    expect(slider?.querySelector("rect")).toHaveAttribute("x", "500");
-    expect(slider?.querySelector("rect")).toHaveAttribute("width", "500");
+    expect(selectedBand(slider)).toHaveAttribute("x", "500");
+    expect(selectedBand(slider)).toHaveAttribute("width", "500");
   });
 
   it("Home・Endで道のりの始点・終点を選び、矢印・Home・End以外のキーでは選ばない", () => {

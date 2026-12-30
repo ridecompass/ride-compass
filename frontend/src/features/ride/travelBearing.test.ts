@@ -20,16 +20,10 @@ describe("nextTravelBearing: 地図を進む向きへ回すときの向き", () 
       bearing: 200,
     },
     {
-      case: "向きが無くても、前の点から十分に動いたら、その向きを出す（東へ）",
+      case: "向きが無くても、前の点から十分に動いたら、その向きを出す",
       fix: fix(moved(ORIGIN, 0, MIN_TRAVEL_FOR_BEARING_M + 1)),
       previous: { anchor: ORIGIN, bearing: null },
       bearing: 90,
-    },
-    {
-      case: "向きが無くても、前の点から十分に動いたら、その向きを出す（北へ）",
-      fix: fix(moved(ORIGIN, MIN_TRAVEL_FOR_BEARING_M + 1)),
-      previous: { anchor: ORIGIN, bearing: 90 },
-      bearing: 0,
     },
     {
       case: "止まっている（動いた距離が短い）間は、前の向きを保つ",

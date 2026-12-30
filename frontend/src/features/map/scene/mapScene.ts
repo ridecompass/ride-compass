@@ -123,9 +123,7 @@ export function hiddenBasemapPois(scene: MapScene): BasemapPoiKinds {
 
 /** 押せるレイヤーの id。MapLibre へ渡すのは呼び出し側で、ここは宣言から導くだけ。 */
 export function interactiveSceneLayerIds(scene: MapScene): readonly string[] {
-  return orderedSceneLayers(scene)
-    .filter((layer) => layer.hitTargets.length > 0)
-    .map((layer) => layer.spec.id);
+  return scene.layers.filter((layer) => layer.hitTargets.length > 0).map((layer) => layer.spec.id);
 }
 
 /** 押された地物のレイヤーが拾う対象。scene に無いレイヤーは何も拾わない。 */

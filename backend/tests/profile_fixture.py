@@ -12,12 +12,11 @@ from app.domain.elevation_profile import (
     profile_spans,
     profile_summaries,
 )
-from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, STEEPEST_MIN_INTERVAL_ID
+from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID
 from tests.tuning_fixture import TUNING
 
-#: テストの較正値の、点の間の勾配（小数）の上限と、一番急な所を測る最短の長さ（m）。
+#: テストの較正値の、点の間の勾配（小数）の上限。
 MAX_GRADE = TUNING[MAX_PLAUSIBLE_GRADE_ID] / 100.0
-STEEPEST_MIN_INTERVAL_M = TUNING[STEEPEST_MIN_INTERVAL_ID]
 
 
 def profiles(*rows: list[float | None], forward=None, distribution: GradeDistribution = FLAT,
@@ -47,5 +46,5 @@ def summarize_profile(elevations: list[float | None], along_m: list[float]) -> d
     summary = profile_summaries(
         np.zeros(1, dtype=np.int64), np.array([len(elevations)], dtype=np.int64), np.ones(1, dtype=np.bool_),
         np.array([np.nan if e is None else e for e in elevations], dtype=np.float32),
-        along_fractions(positions, len(elevations)), positions[-1:], STEEPEST_MIN_INTERVAL_M, MAX_GRADE)[0]
+        along_fractions(positions, len(elevations)), positions[-1:], MAX_GRADE)[0]
     return {name: None if np.isnan(value) else float(value) for name, value in zip(SUMMARY_COLUMNS, summary, strict=True)}

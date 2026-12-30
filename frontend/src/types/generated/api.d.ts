@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routes/generate/{job_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["finish_generate_job_api_routes_generate__job_id__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weather/warnings": {
         parameters: {
             query?: never;
@@ -532,22 +548,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/debug/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["read_recent_logs_api_admin_debug_logs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/derived-database": {
         parameters: {
             query?: never;
@@ -822,6 +822,8 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
         };
         /** AvoidanceStretch */
         AvoidanceStretch: {
@@ -838,9 +840,23 @@ export interface components {
             seconds: number;
         };
         /** AxisPresentation */
-        AxisPresentation: {
+        "AxisPresentation-Input": {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label?: string | null;
+            /** Description */
+            description: string;
+            /** Icon Id */
+            icon_id: string;
+            scale: components["schemas"]["LensScale"];
+        };
+        /** AxisPresentation */
+        "AxisPresentation-Output": {
+            /** Label */
+            label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -853,16 +869,18 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            op: "add" | "and" | "div" | "ge" | "gt" | "le" | "lt" | "mod" | "mul" | "or" | "sub";
+            op: "add" | "and" | "ge" | "le" | "lt" | "mod" | "mul" | "sub";
             /** Left */
-            left: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            left: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
             /** Right */
-            right: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            right: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** BurdenAxis */
-        BurdenAxis: {
+        "BurdenAxis-Input": {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label?: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -870,6 +888,27 @@ export interface components {
             scale: components["schemas"]["LensScale"];
             /** Burden */
             burden: components["schemas"]["CategoricalBurden"] | components["schemas"]["LinearBurden"];
+        };
+        /** BurdenAxis */
+        "BurdenAxis-Output": {
+            /** Label */
+            label: string;
+            /** Short Label */
+            short_label: string | null;
+            /** Description */
+            description: string;
+            /** Icon Id */
+            icon_id: string;
+            scale: components["schemas"]["LensScale"];
+            /** Burden */
+            burden: components["schemas"]["CategoricalBurden"] | components["schemas"]["LinearBurden"];
+        };
+        /** CandidateOrder */
+        CandidateOrder: {
+            /** Per Km */
+            per_km: boolean;
+            /** Seconds */
+            seconds: number;
         };
         /** Case */
         Case: {
@@ -879,11 +918,11 @@ export interface components {
              */
             op: "case";
             /** When */
-            when: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            when: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
             /** Then */
-            then: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            then: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
             /** Otherwise */
-            otherwise: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            otherwise: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** CategoricalBurden */
         CategoricalBurden: {
@@ -983,6 +1022,8 @@ export interface components {
             ledger: "effort" | "burden";
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -999,16 +1040,28 @@ export interface components {
             total_lens: components["schemas"]["TotalLens"];
         };
         /** CostAxisDefinitions */
-        CostAxisDefinitions: {
+        "CostAxisDefinitions-Input": {
             /** Effort */
             effort: {
-                [key: string]: components["schemas"]["AxisPresentation"];
+                [key: string]: components["schemas"]["AxisPresentation-Input"];
             };
             /** Burden */
             burden: {
-                [key: string]: components["schemas"]["BurdenAxis"];
+                [key: string]: components["schemas"]["BurdenAxis-Input"];
             };
-            total_lens: components["schemas"]["AxisPresentation"];
+            total_lens: components["schemas"]["AxisPresentation-Input"];
+        };
+        /** CostAxisDefinitions */
+        "CostAxisDefinitions-Output": {
+            /** Effort */
+            effort: {
+                [key: string]: components["schemas"]["AxisPresentation-Output"];
+            };
+            /** Burden */
+            burden: {
+                [key: string]: components["schemas"]["BurdenAxis-Output"];
+            };
+            total_lens: components["schemas"]["AxisPresentation-Output"];
         };
         /** CostPreference */
         "CostPreference-Input": {
@@ -1182,6 +1235,26 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HardSpot */
+        HardSpot: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "walk" | "slip" | "tunnel";
+            /** Dismount */
+            dismount: ("elevator" | "cycle_barrier") | "carry" | null;
+            /** Name */
+            name: string;
+            /** Scattered */
+            scattered: boolean;
+            /** Start Km */
+            start_km: number;
+            /** End Km */
+            end_km: number;
+            /** Axis Id */
+            axis_id: null;
+        };
         /** ImportRunEntry */
         ImportRunEntry: {
             /** Label */
@@ -1192,21 +1265,6 @@ export interface components {
             needs_attention: boolean;
             /** Note */
             note: string;
-        };
-        /** Interpolate */
-        Interpolate: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            op: "interpolate";
-            /** Input */
-            input: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
-            /** Stops */
-            stops: [
-                number,
-                number
-            ][];
         };
         /** JmaTileIndexAvailable */
         JmaTileIndexAvailable: {
@@ -1397,14 +1455,6 @@ export interface components {
             /** Materials */
             materials: (components["schemas"]["MaterialCoverageCounted"] | components["schemas"]["MaterialCoverageExcluded"])[];
         };
-        /** Missing */
-        Missing: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            op: "missing";
-        };
         /** MsmFreshnessResponse */
         MsmFreshnessResponse: {
             /** Last Run At */
@@ -1504,10 +1554,6 @@ export interface components {
             preferred_seconds: number;
             /** Avoided Seconds */
             avoided_seconds: number;
-            /** Ride Band Seconds */
-            ride_band_seconds: number;
-            /** Turn Penalty Seconds */
-            turn_penalty_seconds: number;
             /** Total Seconds */
             readonly total_seconds: number;
             /** Burden Seconds */
@@ -1553,6 +1599,8 @@ export interface components {
         PublishedRouteProfile: {
             /** Name */
             name: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             cost_preference: components["schemas"]["CostPreference-Output"];
@@ -1576,12 +1624,33 @@ export interface components {
             bearing_deg: number | null;
             /** Exit Bearing Deg */
             exit_bearing_deg: number | null;
+            /** Followed */
+            followed: boolean;
         };
         /**
          * RegulationPlace
          * @enum {string}
          */
         RegulationPlace: "edge" | "edge_end" | "turn";
+        /** RestoreChange */
+        RestoreChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "restore";
+            /** Index */
+            index: number;
+        };
+        /** ReverseChange */
+        ReverseChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reverse";
+            band: components["schemas"]["RideBandMark"];
+        };
         /** RideBandMark */
         RideBandMark: {
             /**
@@ -1772,6 +1841,18 @@ export interface components {
             assumed_classes: {
                 [key: string]: string[];
             };
+            /** Slippery Classes */
+            slippery_classes: {
+                [key: string]: string[];
+            };
+            /** Arterial Classes */
+            arterial_classes: {
+                [key: string]: string[];
+            };
+            /** Tunnel Classes */
+            tunnel_classes: {
+                [key: string]: string[];
+            };
             /** Avoidance Classifications */
             avoidance_classifications: {
                 [key: string]: components["schemas"]["AvoidanceClassification"];
@@ -1814,6 +1895,8 @@ export interface components {
         RoadClassification: {
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Is Published */
@@ -1863,6 +1946,21 @@ export interface components {
             /** Classes */
             classes: components["schemas"]["RoadClassView"][];
         };
+        /** RoadSpan */
+        RoadSpan: {
+            /** Same */
+            same: boolean;
+            /** Before */
+            before: [
+                number,
+                number
+            ];
+            /** After */
+            after: [
+                number,
+                number
+            ];
+        };
         /** RoadsAtRequest */
         RoadsAtRequest: {
             /** Longitude */
@@ -1875,18 +1973,6 @@ export interface components {
             radius_m: number;
             /** Frame */
             frame?: string | null;
-        };
-        /** Round */
-        Round: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            op: "round";
-            /** Arg */
-            arg: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
-            /** Decimals */
-            decimals: number;
         };
         /** RouteAreaTimeline */
         RouteAreaTimeline: {
@@ -1921,21 +2007,21 @@ export interface components {
             elevation_gain_m: number | null;
             /** Segments */
             segments: components["schemas"]["RouteSegmentDetail"][];
+            /** Hard Spots */
+            hard_spots: components["schemas"]["HardSpot"][];
             /** Estimated Duration Seconds */
-            estimated_duration_seconds: number | null;
+            estimated_duration_seconds: number;
             /** Wind Previous Run From */
             wind_previous_run_from: string | null;
             /** Cost Seconds */
             cost_seconds: number;
             penalty: components["schemas"]["PenaltyBreakdown"];
             /** Penalty Seconds Per Km */
-            penalty_seconds_per_km: number | null;
+            penalty_seconds_per_km: number;
             /** Missing Travel Data Share */
-            missing_travel_data_share: number | null;
+            missing_travel_data_share: number;
             /** Edge Ids */
             edge_ids: string[];
-            /** Edge Point Offsets */
-            edge_point_offsets: number[];
             /** Node Ids */
             node_ids: string[];
             /** Turns */
@@ -1950,11 +2036,39 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "loop" | "destination" | "spliced";
+            kind: "loop" | "destination" | "edited";
+            /** Is Lightest */
+            is_lightest: boolean;
+            /** Is Closest */
+            is_closest: boolean;
             /** Is Fastest */
             is_fastest: boolean;
+            /** Is Least Burden */
+            is_least_burden: boolean;
+            /** Is Shortest */
+            is_shortest: boolean;
+            order: components["schemas"]["CandidateOrder"];
             /** Network Revision */
             network_revision: number | null;
+            edit: components["schemas"]["RouteEditResult"] | null;
+        };
+        /** RouteEdit */
+        RouteEdit: {
+            /** Edge Ids */
+            edge_ids: string[];
+            /** Base Edge Ids */
+            base_edge_ids: string[];
+            /** Change */
+            change: components["schemas"]["SectionChange"] | components["schemas"]["ReverseChange"] | components["schemas"]["RestoreChange"];
+        };
+        /** RouteEditResult */
+        RouteEditResult: {
+            /** Changes */
+            changes: components["schemas"]["RoadSpan"][];
+            /** Spans */
+            spans: components["schemas"]["RoadSpan"][];
+            before: components["schemas"]["SectionFigures"];
+            after: components["schemas"]["SectionFigures"];
         };
         /** RouteGenerateJobCreatedResponse */
         RouteGenerateJobCreatedResponse: {
@@ -1987,6 +2101,8 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running";
+            /** Showable Routes */
+            showable_routes: number | null;
         };
         /** RouteGenerateRequest */
         RouteGenerateRequest: {
@@ -2010,8 +2126,7 @@ export interface components {
              * Format: date-time
              */
             start_time: string;
-            /** Spliced Edge Ids */
-            spliced_edge_ids?: string[] | null;
+            edit?: components["schemas"]["RouteEdit"] | null;
             /** Map Marks */
             map_marks?: components["schemas"]["RideBandMark"][] | null;
         };
@@ -2022,11 +2137,15 @@ export interface components {
             conditions: components["schemas"]["GenerationConditions"];
             /** No Candidates Reason */
             no_candidates_reason: string | null;
+            /** Notices */
+            notices: string[];
         };
         /** RouteProfile */
         "RouteProfile-Input": {
             /** Name */
             name: string;
+            /** Short Label */
+            short_label?: string | null;
             /** Description */
             description: string;
             cost_preference: components["schemas"]["CostPreference-Input"];
@@ -2041,6 +2160,8 @@ export interface components {
         "RouteProfile-Output": {
             /** Name */
             name: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             cost_preference: components["schemas"]["CostPreference-Output"];
@@ -2071,6 +2192,8 @@ export interface components {
             } | null;
             /** Point Distances M */
             point_distances_m: number[] | null;
+            /** Point Grades Percent */
+            point_grades_percent: (number | null)[] | null;
             /** Start Latitude */
             start_latitude: number;
             /** Start Longitude */
@@ -2097,11 +2220,15 @@ export interface components {
             /** Lens Seconds Per Km */
             lens_seconds_per_km: {
                 [key: string]: number;
-            } | null;
+            };
             /** Avoidance Stretches */
             avoidance_stretches: components["schemas"]["AvoidanceStretch"][];
             /** Regulation Margin */
             regulation_margin: boolean;
+            /** Stops */
+            stops: components["schemas"]["StopCount"][];
+            /** Elevation Gain M */
+            elevation_gain_m: number | null;
         };
         /** RouteTimelineRequest */
         RouteTimelineRequest: {
@@ -2131,6 +2258,22 @@ export interface components {
             /** Areas */
             areas: components["schemas"]["RouteAreaTimeline"][];
         };
+        /** SectionChange */
+        SectionChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /** Start Km */
+            start_km: number;
+            /** Stop Km */
+            stop_km: number;
+            /** Waypoints */
+            waypoints: components["schemas"]["Coordinates"][];
+            /** Bands */
+            bands: components["schemas"]["RideBandMark"][];
+        };
         /** SectionFacts */
         SectionFacts: {
             /** Geometry */
@@ -2141,6 +2284,8 @@ export interface components {
             } | null;
             /** Point Distances M */
             point_distances_m: number[] | null;
+            /** Point Grades Percent */
+            point_grades_percent: (number | null)[] | null;
             /** Start Latitude */
             start_latitude: number;
             /** Start Longitude */
@@ -2161,6 +2306,22 @@ export interface components {
             };
             /** Regulations */
             regulations: components["schemas"]["RegulationNote"][];
+        };
+        /** SectionFigures */
+        SectionFigures: {
+            /** Distance Km */
+            distance_km: number;
+            /** Estimated Duration Seconds */
+            estimated_duration_seconds: number;
+            /** Burden Seconds */
+            burden_seconds: number;
+        };
+        /** StopCount */
+        StopCount: {
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
         };
         /** SucceededRunCounts */
         SucceededRunCounts: {
@@ -2250,6 +2411,8 @@ export interface components {
             lens_id: string;
             /** Label */
             label: string;
+            /** Short Label */
+            short_label: string | null;
             /** Description */
             description: string;
             /** Icon Id */
@@ -2292,9 +2455,9 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            op: "abs" | "cos" | "is_missing" | "neg" | "not" | "sin" | "sqrt";
+            op: "abs" | "cos" | "is_missing" | "not" | "sin";
             /** Arg */
-            arg: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            arg: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** ValidArea */
         ValidArea: {
@@ -2322,7 +2485,7 @@ export interface components {
         /** WayValueFormula */
         WayValueFormula: {
             /** Value */
-            value: components["schemas"]["Constant"] | components["schemas"]["Missing"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"] | components["schemas"]["Interpolate"] | components["schemas"]["Round"];
+            value: components["schemas"]["Constant"] | components["schemas"]["FeatureValue"] | components["schemas"]["Condition"] | components["schemas"]["Unary"] | components["schemas"]["Binary"] | components["schemas"]["Case"];
         };
         /** WbgtReading */
         WbgtReading: {
@@ -2442,6 +2605,7 @@ export interface operations {
         parameters: {
             query?: {
                 wait_seconds?: number;
+                showable_routes?: number | null;
             };
             header?: never;
             path: {
@@ -2472,6 +2636,35 @@ export interface operations {
         };
     };
     cancel_generate_job_api_routes_generate__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_generate_job_api_routes_generate__job_id__finish_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3262,7 +3455,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CostAxisDefinitions"];
+                    "application/json": components["schemas"]["CostAxisDefinitions-Output"];
                 };
             };
         };
@@ -3276,7 +3469,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CostAxisDefinitions"];
+                "application/json": components["schemas"]["CostAxisDefinitions-Input"];
             };
         };
         responses: {
@@ -3286,7 +3479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CostAxisDefinitions"];
+                    "application/json": components["schemas"]["CostAxisDefinitions-Output"];
                 };
             };
             /** @description Validation Error */
@@ -3453,39 +3646,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DebugModeResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_recent_logs_api_admin_debug_logs_get: {
-        parameters: {
-            query?: {
-                limit?: number | null;
-                contains?: string | null;
-                min_level?: ("DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL") | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
                 };
             };
             /** @description Validation Error */

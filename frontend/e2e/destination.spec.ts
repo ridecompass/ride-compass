@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { translate } from "@/i18n/config";
 import {
   chooseShape,
@@ -24,7 +25,7 @@ const SEARCH_BOX = translate("route.search.input", { title: DESTINATION });
 const SEARCH_DIALOG = translate("route.search.find", { title: DESTINATION });
 const SEARCH_RESULTS = translate("route.search.candidates");
 
-// 地点を探して置く操作の、実ブラウザでしか出ない挙動（パターン4 観点1・2）。
+// 地点を探して置く操作と地点の小窓の、実ブラウザでしか出ない挙動（パターン4 観点1・2・3）。
 
 // 目的地を探して置いた地点は、実際の地図のその位置にピンとして立ち、ピンを実際につかんで動かすと地点が動く（パターン4 観点2）。
 // 単体テストの代役地図はピンの位置もドラッグも持たないため、ここで見る。置いた・動かした位置は、生成の要求に載る目的地で読む
@@ -96,6 +97,35 @@ test("探す小窓を開いたまま地図を押すと小窓を閉じるだけ�
 
   await page.mouse.click(at.x, at.y);
   await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
+});
+
+// 観点3（カスケードの勝ち負け）: 地点の小窓の三角は、明るい画面でも暗い画面でも本文の器と同じ面の色で塗られ、MapLibre の既定の白に
+// 負けない。どちらが勝つかは MapLibre の CSS とアプリの CSS の詳細度と出力順で決まり、実ブラウザでしか決まらない。
+test("地点の小窓の三角は、明るい画面でも暗い画面でも本文の器と同じ色で出る", async ({ page }) => {
+  await openMapApp(page);
+  const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
+  const spot = page.locator(".maplibregl-popup");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await expect(spot.getByRole("button", { name: translate("map.popup.spotDestination"), exact: true })).toBeVisible();
+    const colors = await spot.evaluate((popup) => {
+      // 三角は、向きの名前（`maplibregl-popup-anchor-<向き>`の先頭の語）の逆の辺の枠で描かれる。
+      const anchor = [...popup.classList].find((name) => name.startsWith("maplibregl-popup-anchor-"))!;
+      const side = { top: "bottom", bottom: "top", left: "right", right: "left" }[
+        anchor.slice("maplibregl-popup-anchor-".length).split("-")[0]
+      ]!;
+      const tip = popup.querySelector<HTMLElement>(".maplibregl-popup-tip")!;
+      const content = popup.querySelector<HTMLElement>(".maplibregl-popup-content")!;
+      return {
+        tip: getComputedStyle(tip).getPropertyValue(`border-${side}-color`),
+        content: getComputedStyle(content).backgroundColor,
+      };
+    });
+    expect(colors.tip, colorScheme).toBe(colors.content);
+    await page.keyboard.press("Escape");
+    await expect(spot).toHaveCount(0);
+  }
 });
 
 /**
@@ -191,8 +221,12 @@ test("モバイル: 小窓を開いている間の「戻る」は小窓だけを
   await expect(page).toHaveURL("about:blank");
 });
 
-// 観点1（押せる）: 生成を待つ間に開いた地点の検索（スマホは全面の画面、PC は小窓）があっても、押した「生成」の結果の窓は
-// その前に出て、閉じられる。閉じたあとも、地点の検索は開いたまま残る。
+/** 候補0件の理由。1行に収まらない長さにして、折り返した全体が見えるかを見る（本番の文は使わない）。 */
+const LONG_NO_CANDIDATES_REASON =
+  "出発地の近くに、条件に合う道路がありませんでした。距離を変えるか、除外した道路の種類を減らしてから試してください。";
+
+// 観点1（収まる・押せる）: 生成を待つ間に開いた地点の検索（スマホは全面の画面、PC は小窓）があっても、押した「生成」の結果の窓は
+// その前に、長い理由の文でも画面に収まって出て、閉じられる。閉じたあとも、地点の検索は開いたまま残る。
 for (const [layout, viewport] of [
   ["スマホ", MOBILE_VIEWPORT],
   ["PC", null],
@@ -208,7 +242,11 @@ for (const [layout, viewport] of [
         page.route("**/api/routes/generate/*", async (route) => {
           await jobReleased;
           await route.fulfill({
-            json: doneJobFixture({ ...routeGenerateResponseFixture(), routes: [], no_candidates_reason: "候補なし" }),
+            json: doneJobFixture({
+              ...routeGenerateResponseFixture(),
+              routes: [],
+              no_candidates_reason: LONG_NO_CANDIDATES_REASON,
+            }),
           });
         }),
     });
@@ -234,6 +272,22 @@ for (const [layout, viewport] of [
       return hit !== null && el.contains(hit);
     });
     expect(onTop).toBe(true);
+    const reason = await notice.getByText(LONG_NO_CANDIDATES_REASON).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      // 文は行ごとの箱に分かれ、行の間の余白は文に当たらないので、字のある箱（幅0の改行の位置を除く）ごとの中央で重なりを見る。
+      const lines = [...el.getClientRects()].filter((line) => line.width > 0);
+      return {
+        withinWidth: box.left >= 0 && box.right <= window.innerWidth && el.scrollWidth <= el.clientWidth,
+        withinHeight: box.top >= 0 && box.bottom <= window.innerHeight,
+        onTop:
+          lines.length > 0 &&
+          lines.every((line) => {
+            const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+            return hit !== null && el.contains(hit);
+          }),
+      };
+    });
+    expect(reason).toEqual({ withinWidth: true, withinHeight: true, onTop: true });
     // 窓が開いている間は後ろの当たり判定が切られ（`pointer-events: none`）、重ならない所の小窓は当たり判定では見えないので、
     // 描く順で比べる。body の直下へ出た層どうしは、計算後の`z-index`、同じなら並びの後ろが前に描かれる。
     const drawOrder = (el: Element) => {

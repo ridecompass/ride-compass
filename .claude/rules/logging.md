@@ -38,12 +38,12 @@ paths:
 ### 外部API・キャッシュアクセス → `log_external_call`
 
 `app/infrastructure/debug_log.py: log_external_call(category, **fields)`で囲む。
-成功はDEBUG、失敗（例外 or `fields["result"]="error"`）はWARNINGが自動で出て、
+成功はDEBUG、失敗（例外 or `mark_failed`で記したもの）はWARNINGが自動で出て、
 `/api/debug/stats`の統計（呼び出し数・エラー数・キャッシュヒット率・平均/最大所要時間）と、10分ごとに種類ごとの1行のINFO（`debug_log.py: log_window_summary`）にも自動集計される。
 
 - カテゴリ名は`ドメイン:サービス名`形式（例: `msm:read`, `weather:jma-tile`）。
 - キャッシュを挟む場合は`fields["cache"] = "hit" / "miss"`を必ず設定する。
-- 失敗は`fields["result"] = "error"`で示す（例外を捕まえて倒すときは下の`mark_failed`）。集計が失敗として
+- 失敗は下の`mark_failed`で記す（`fields["result"]`を直に`"error"`へ書かない。集計は種別のラベル`error_type`も読む）。集計が失敗として
   数えるのはこれと捕まえずに送り出した例外だけで、ほかは成功に数える。`"ok"`等の状態は、ログに
   残したいときだけ書く。HTTPステータスは`fields["status"]`、クォータ系ヘッダがあれば`fields["quota_remaining"]`等で残す。
 - 「取得できないのが正常」なケース（GSIの整備区域外等）は`fields["result"]`を`"error"`にせず
@@ -77,7 +77,7 @@ paths:
 ### 処理ステージのサマリ
 
 複数ステージからなる高コスト処理（ルート生成等）は、ステージ別所要時間と
-**中間結果の減り方**（折返し点候補→trace成功→距離フィルタ通過→上位n件）を1行のINFOに
+**中間結果の減り方**（組んだ道→確かめた道→落とした理由ごとの数→採った道）を1行のINFOに
 まとめる（`route_generator.py`参照）。ユーザーに何も返せない結果（候補0件等）は
 WARNINGへ昇格し、原因の内訳（どの段で減ったか）を同じ行に含める。
 

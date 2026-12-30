@@ -13,8 +13,6 @@ import {
   type JmaStage,
 } from "./weatherSources";
 
-const frame = (validtime: string) => ({ basetime: validtime, member: "none", validtime });
-
 /** 配信元の段。配信要素のidだけで見分ける（idは架空）。 */
 const jmaStage = (id: string): JmaStage => ({
   origin: "jma",
@@ -30,20 +28,6 @@ const jmaRef = (ref: StageFrameRef) => {
 const stageOf = (ref: StageFrameRef) => jmaRef(ref).delivery.id;
 
 describe("sourceTimeline（段を1本の時系列へつなぐ）", () => {
-  it("段の順に、前の段の最後より後の時刻だけを継ぐ", () => {
-    const timeline = sourceTimeline([
-      jmaStageFrames(jmaStage("a"), [frame("20260924000000"), frame("20260924010000")]),
-      jmaStageFrames(jmaStage("b"), [frame("20260924010000"), frame("20260924020000")]),
-      jmaStageFrames(jmaStage("c"), [frame("20260924020000"), frame("20260924030000")]),
-    ]);
-    expect(timeline.map(({ time, ref }) => [time.toISOString(), stageOf(ref)])).toEqual([
-      ["2026-09-24T00:00:00.000Z", "a"],
-      ["2026-09-24T01:00:00.000Z", "a"],
-      ["2026-09-24T02:00:00.000Z", "b"],
-      ["2026-09-24T03:00:00.000Z", "c"],
-    ]);
-  });
-
   it("各段が最初に描くコマはbackendの表（段が重なる・途中の段が空・全段が空等）と同じ", () => {
     const rows = jmaExpectations.stage_first_frames;
     expect(rows.length).toBeGreaterThan(0);
@@ -60,25 +44,44 @@ describe("sourceTimeline（段を1本の時系列へつなぐ）", () => {
 
 describe("selectFrame（選んだ時刻に描くコマ）", () => {
   const now = new Date("2026-09-24T00:00:00Z");
-  const minutes = (value: number) => new Date(now.getTime() + value * 60_000);
+  const seconds = (value: number) => new Date(now.getTime() + value * 1000);
+  const minutes = (value: number) => seconds(value * 60);
   // 0分・10分・20分の3コマ。
   const frames = [0, 10, 20].map((value) => ({ time: minutes(value), ref: value }));
-  const pick = (rule: FrameRule, at: Date) => selectFrame(rule, frames, at, now)?.ref;
+  const nearest: FrameRule = { kind: "nearest", windowMinutes: null };
+  const latestObservation: FrameRule = { kind: "latestObservation", windowMinutes: 20 };
+  const windowed: FrameRule = { kind: "current", windowMinutes: 180 };
 
-  it("一番近いコマ: 最も近いコマ", () => {
-    expect(pick({ kind: "nearest", windowMinutes: null }, minutes(6))).toBe(10);
-  });
-
-  it("最新の観測: 最新の観測から窓の幅までは最新の観測を出し、それより先では描かない", () => {
-    const rule: FrameRule = { kind: "latestObservation", windowMinutes: 20 };
-    expect(pick(rule, minutes(40))).toBe(20);
-    expect(pick(rule, minutes(41))).toBeUndefined();
-  });
-
-  it("現在: 窓が無ければ選んだ時刻によらず現在のコマ、窓があれば現在から窓の幅の間だけ", () => {
-    expect(pick({ kind: "current", windowMinutes: null }, minutes(24 * 60))).toBe(0);
-    const windowed: FrameRule = { kind: "current", windowMinutes: 180 };
-    expect(pick(windowed, minutes(180))).toBe(0);
-    expect(pick(windowed, minutes(181))).toBeUndefined();
+  // コマの端と窓の今の側は、1秒の揺れまで範囲内。
+  it.each([
+    ["一番近いコマ: 範囲内なら最も近いコマ", nearest, frames, minutes(6), 10],
+    ["一番近いコマ: 最初のコマの前は1秒の揺れまで", nearest, frames, seconds(-1), 0],
+    [
+      "一番近いコマ: 最初のコマより前は描かない（過ぎた時刻に最初のコマを出し続けない）",
+      nearest,
+      frames,
+      minutes(-1),
+      undefined,
+    ],
+    ["一番近いコマ: 最後のコマの後は1秒の揺れまで", nearest, frames, seconds(20 * 60 + 1), 20],
+    ["一番近いコマ: 最後のコマより後は描かない", nearest, frames, seconds(20 * 60 + 1.001), undefined],
+    ["一番近いコマ: コマが無ければ描かない", nearest, [], now, undefined],
+    ["最新の観測: 観測の範囲内は最も近いコマ", latestObservation, frames, minutes(12), 10],
+    ["最新の観測: 最新の観測から窓の幅までは最新の観測", latestObservation, frames, minutes(40), 20],
+    ["最新の観測: 窓の幅より先では描かない", latestObservation, frames, seconds(40 * 60 + 1), undefined],
+    ["最新の観測: 観測が無ければ描かない", latestObservation, [], now, undefined],
+    [
+      "現在: 窓が無ければ選んだ時刻によらず現在のコマ",
+      { kind: "current", windowMinutes: null },
+      frames,
+      minutes(24 * 60),
+      0,
+    ],
+    ["現在: 窓の今の側は1秒の揺れまで", windowed, frames, seconds(-1), 0],
+    ["現在: 今より前は描かない", windowed, frames, seconds(-1.001), undefined],
+    ["現在: 窓の幅ちょうどまで", windowed, frames, minutes(180), 0],
+    ["現在: 窓の幅より先では描かない", windowed, frames, seconds(180 * 60 + 1), undefined],
+  ] as const)("%s", (_scene, rule, given, at, expected) => {
+    expect(selectFrame(rule, given, at, now)?.ref).toBe(expected);
   });
 });

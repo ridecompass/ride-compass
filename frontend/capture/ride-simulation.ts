@@ -50,7 +50,7 @@ function pointAlong(line: readonly Point[], alongM: number): { at: Point; bearin
   return { at: line[last], bearing: last > 0 ? bearingDeg(line[last - 1], line[last]) : 0 };
 }
 
-const script: CaptureScript = async ({ page, fixtures, open, shot, expect }) => {
+const script: CaptureScript = async ({ page, fixtures, open, shot, expect, translate }) => {
   const minutes = Number(process.env.RIDE_SIM_MINUTES ?? 3);
   const speedKmh = Number(process.env.RIDE_SIM_SPEED_KMH ?? 20);
   const slowdown = Number(process.env.RIDE_SIM_CPU_SLOWDOWN ?? 1);
@@ -91,7 +91,8 @@ const script: CaptureScript = async ({ page, fixtures, open, shot, expect }) => 
 
   const [startLng, startLat] = line[0];
   await page.context().setGeolocation({ latitude: startLat, longitude: startLng, accuracy: ACCURACY_M });
-  await page.getByRole("button", { name: "走行モード" }).click();
+  const rideMode = page.getByRole("button", { name: translate("ride.mode.label") });
+  await rideMode.click();
   const zoom = process.env.RIDE_SIM_ZOOM === undefined ? null : Number(process.env.RIDE_SIM_ZOOM);
   if (zoom !== null) await page.evaluate((z) => window.__liveMap().zoomTo(z, { duration: 0 }), zoom);
   const before = await metricsOf();
@@ -128,12 +129,15 @@ const script: CaptureScript = async ({ page, fixtures, open, shot, expect }) => 
   const after = await metricsOf();
   await page.evaluate(() => window.clearInterval((window as unknown as { __simTimer: number }).__simTimer));
   await shot("模擬走行の終わり");
-  await page.getByRole("button", { name: "走行モード" }).click();
-  await page.getByRole("dialog", { name: "走行モードの続け方" }).getByRole("button", { name: "案内を終える" }).click();
-  // 走行中の動作ログは、利用者と同じくメニューの「走行中の動作ログをコピー」で写して読む。
+  await rideMode.click();
+  await page
+    .getByRole("dialog", { name: translate("ride.mode.choice") })
+    .getByRole("button", { name: translate("ride.mode.end") })
+    .click();
+  // 走行中の動作ログは、利用者と同じくメニューのコピーのボタンで写して読む。
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("button", { name: "メニュー" }).click();
-  await page.getByRole("button", { name: "走行中の動作ログをコピー" }).click();
+  await page.getByRole("button", { name: translate("common.headerMenu.label") }).click();
+  await page.getByRole("button", { name: translate("common.headerMenu.rideMetrics", { copied: "false" }) }).click();
   const record = await page.evaluate(() => navigator.clipboard.readText());
   const cpu = Object.fromEntries(
     ["TaskDuration", "ScriptDuration", "LayoutDuration", "RecalcStyleDuration", "JSHeapUsedSize"].map((name) => [

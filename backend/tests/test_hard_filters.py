@@ -15,7 +15,6 @@ from app.domain.hard_filters import compute_search_exclusion
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
 from app.domain.road_avoidance import level_multipliers
-from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind
 from app.domain.wind_height import WindHeights
 from tests.profile_fixture import grade_spans
 from tests.tuning_fixture import TUNED
@@ -40,8 +39,7 @@ MULTIPLIERS = level_multipliers(TUNED)
 @pytest.mark.parametrize(
     ("levels", "excluded", "scaled_by", "deciding"),
     [
-        ({"kind.national": "pass"}, False, "pass", None),
-        ({"kind.national": "avoid"}, False, "avoid", ("kind.national", "avoid")),
+        # 段ごとの倍率と理由の行は`test_road_avoidance.py`が見る。ここは区分の行が道に当たって探索へ届くこと。
         ({"kind.national": "exclude"}, True, "pass", ("kind.national", "exclude")),
         # 1つの道が2つの分け方の行に当たれば、段を組んだ段（組み方は`test_road_avoidance.py`）。
         ({"kind.national": "slight_prefer", "surface.gravel": "prefer"}, False, "prefer", ("surface.gravel", "prefer")),
@@ -64,10 +62,7 @@ def test_the_combined_level_of_the_rows_of_a_road_decides_how_its_segments_are_s
     ({"highway": "motorway"}, True),
     ({"highway": "trunk", "motorroad": "yes"}, True),
     ({"highway": "trunk"}, False),
-    # 通行止め・一方通行は、OSM のタグから作った交通規制の材料（組が効く区間）で決まる。
-    ({RegulationKind.TRAFFIC_CLOSURE.value: BICYCLE_PROHIBITED}, True),
-    ({RegulationKind.ONE_WAY.value: BICYCLE_PROHIBITED}, True),
-], ids=["高速道路", "自動車専用道路", "標識の無い国道", "通行止め", "一方通行の逆向き"])
+], ids=["高速道路", "自動車専用道路", "標識の無い国道"])
 def test_only_the_roads_cyclists_may_not_ride_are_always_excluded(tags, excluded):
     """自動車専用道路・通行止め・一方通行の逆向きを通るルートを作ると走れず、標識の無い国道まで外すと遠回りになる。法の決まりなので、
     避け方の段では変わらない。"""

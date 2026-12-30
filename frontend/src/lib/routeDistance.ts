@@ -1,12 +1,12 @@
 // ルートの上の距離（km）と、地図の地点の行き来。
 //
 // ルートの上の距離は、線の点ごとの道のり（応答の`point_distances_m`。backendが測った、ルートの始まりからの道のり）を読む
-// ——道のりのグラフの距離・地図の上の地点・現在地の位置・曲がる所・乗り換えが、どれも同じ物差しで行き来する。点の間は、
+// ——道のりのグラフの距離・地図の上の地点・現在地の位置・曲がる所・ルート編集が、どれも同じ物差しで行き来する。点の間は、
 // 両端の道のりを形の上で直線に割り振る。形の無い区間（点ごとの道のりも無い）だけは、前の区間の終わりから区間の長さ
 // （`distance_km`）を始点と終点を結ぶ直線に置く。
 
-import { projectOnEdge } from "@/lib/localPlane";
-import type { Coordinates, RouteCandidate, RouteSegmentDetail } from "@/types/route";
+import { bearingDeg, projectOnEdge } from "@/lib/localPlane";
+import type { Coordinates, RouteSegmentDetail } from "@/types/route";
 
 export type RouteSegmentShape = Pick<
   RouteSegmentDetail,
@@ -36,6 +36,13 @@ export function routeStretches<S extends RouteSegmentShape>(segments: readonly S
     km = kms[kms.length - 1];
     return { segment, startKm: kms[0], endKm: km };
   });
+}
+
+/** 区間の並び`segments`のうち、ルートの上の距離`fromKm`から`toKm`までに掛かる区間を、その範囲で切ったもの。 */
+export function stretchesBetween<S extends RouteSegmentShape>(segments: readonly S[], fromKm: number, toKm: number) {
+  return routeStretches(segments)
+    .map((s) => ({ ...s, startKm: Math.max(fromKm, s.startKm), endKm: Math.min(toKm, s.endKm) }))
+    .filter(({ startKm, endKm }) => startKm < endKm);
 }
 
 /**
@@ -84,11 +91,6 @@ export function splitSegmentAt(segment: RouteSegmentShape, fraction: number): { 
   return { before: [...path.slice(0, index + 1), point], after: [point, ...path.slice(index + 1)] };
 }
 
-/** Edgeの境界ごとのルートの上の距離（km。`edgePointOffsets`と同じ並び）。候補の線の点ごとの道のりを、Edgeの境界の位置で引く。 */
-export function routeEdgeKms(route: Pick<RouteCandidate, "point_distances_m" | "edge_point_offsets">): number[] {
-  return route.edge_point_offsets.map((offset) => route.point_distances_m[offset] / 1000);
-}
-
 /** 道なりの形の辺1本と、その両端のルートの上の距離。 */
 export type RouteTrackEdge = {
   readonly from: LngLat;
@@ -129,6 +131,10 @@ export function trackBetween(track: readonly RouteTrackEdge[], fromKm: number, t
   ];
 }
 
+/** ルートの道なりの形`track`の上の、始まりから`km`の地点。 */
+export const pointAtKm = (track: readonly RouteTrackEdge[], km: number): LngLat =>
+  trackBetween(track, 0, km).at(-1) ?? track[0].from;
+
 /**
  * ルートの道なりの形の上に、始まりから`stepKm`おきに置いた点と、そのルートの上の距離。終わりの点も必ず含む。
  */
@@ -156,12 +162,18 @@ export interface TrackProjection {
   offsetM: number;
 }
 
-/** 辺ごとの、`position`に最も近い点（`TrackProjection`）。並びは`track`の順。 */
-export function projectOnTrack(track: readonly RouteTrackEdge[], position: Coordinates): TrackProjection[] {
+/** 辺1つへの射影（`TrackProjection`）と、その辺の進む向き`bearing`（`bearingDeg`。長さ0の辺は向きを持たないので null）。 */
+export interface EdgeProjection extends TrackProjection {
+  bearing: number | null;
+}
+
+/** 辺ごとの、`position`に最も近い点（`EdgeProjection`）。並びは`track`の順。 */
+export function projectOnTrack(track: readonly RouteTrackEdge[], position: Coordinates): EdgeProjection[] {
   const at: LngLat = [position.longitude, position.latitude];
   return track.map(({ from, to, fromKm, toKm }) => {
     const { fraction, offsetM } = projectOnEdge(at, from, to);
-    return { km: fromKm + (toKm - fromKm) * fraction, offsetM };
+    const still = from[0] === to[0] && from[1] === to[1];
+    return { km: fromKm + (toKm - fromKm) * fraction, offsetM, bearing: still ? null : bearingDeg(from, to) };
   });
 }
 
@@ -170,6 +182,17 @@ function nearestOnTrack(track: readonly RouteTrackEdge[], position: Coordinates)
   const projections = projectOnTrack(track, position);
   const nearest = projections.reduce((best, p) => (p.offsetM < best.offsetM ? p : best), projections[0]);
   return nearest ?? { km: 0, offsetM: 0 };
+}
+
+/** 同じ所とみなす、地点からの隔たりの差（m）。 */
+const SAME_PLACE_M = 1;
+
+/** 地点`position`に一番近い、道なりの形`track`の上の距離（km）。同じ道を2度通る所では、通る順に全部。 */
+export function kmsAtPoint(track: readonly RouteTrackEdge[], position: Coordinates): number[] {
+  const { offsetM } = nearestOnTrack(track, position);
+  return projectOnTrack(track, position)
+    .filter((projection) => projection.offsetM <= offsetM + SAME_PLACE_M)
+    .map(({ km }) => km);
 }
 
 /** 地点`position`を区間`segment`の道なりの形に当てた点の、区間の始まりからの距離（km）と、地点からの隔たり（m）。 */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { UpcomingTurn } from "./nextTurn";
 import { turnCallStage, turnCallText, type TurnCallStage } from "./turnCall";
@@ -26,10 +26,13 @@ function speak(wakeText: string, text: string) {
  * 既定は切で、案内を終えると切に戻る（覚えない）。iPhone の Safari は最初の読み上げを利用者の操作の中でしか始めないので、
  * 入れる操作の中で入れたことを読み、その後の読み上げを操作の外でも始められるようにする。
  */
-export function useTurnVoice(navigating: boolean, turn: UpcomingTurn | null, offRoute: boolean) {
+export function useTurnVoice(
+  navigating: boolean,
+  turn: UpcomingTurn | null,
+  offRoute: boolean,
+  { on, onChange }: { on: boolean; onChange: (on: boolean) => void },
+) {
   const t = useTranslations("ride.voice");
-  const [on, setOn] = useState(false);
-  if (!navigating && on) setOn(false);
   // 曲がる所（ルートの上の距離）ごとに、読んだうちでいちばん近い段。同じ段か、近い段を読んだ後の遠い段（位置の揺れ）は読まない。
   const spoken = useRef(new Map<number, TurnCallStage>());
   // 最後に知った、ルートを外れているか。切っている間も追い、入れたときの状態を外れた・戻ったと読まない。
@@ -58,13 +61,13 @@ export function useTurnVoice(navigating: boolean, turn: UpcomingTurn | null, off
 
   const toggle = useCallback(() => {
     if (on) {
-      setOn(false);
+      onChange(false);
       return;
     }
     spoken.current = new Map();
-    setOn(true);
+    onChange(true);
     speak(t("label"), t("turnedOn"));
-  }, [on, t]);
+  }, [on, onChange, t]);
 
   // 端末が読み上げ（Web Speech API）を持つ間だけ、入り切りを出す。
   const available = navigating && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;

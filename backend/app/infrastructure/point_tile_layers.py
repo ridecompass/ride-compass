@@ -1,42 +1,49 @@
 """点データのタイル（停止要因・補給休憩のPOI・事故・立ち寄り先）のレイヤーの宣言。
 
-レイヤーごとに違うのは焼き込むSQLとsource-layer名だけで、点のレイヤーを足すのはここへ1エントリ足すことだけである。
+レイヤーごとに違うのは焼き込むSQLとsource-layer名だけで、点のレイヤーを足すのは`domain/registry.py: PointTileKind`へ系統を足し、ここへレイヤーを書くことである。
 
 どのSQLも`(covered, tile)`の1行を返す。取込範囲を判定するレイヤーは`source_models.py: COVERAGE_SQL`を
 読み、判定しないレイヤー（事故・立ち寄り先は対象範囲を一括で取り込むため「範囲の一部だけ取得済み」が無い）は`covered`を
 常に真にする。`:layer_name`・`:extent`・タイル座標（`:z`・`:x`・`:y`・`:xmin`等）は読み出しの側が渡す。
 
 どのレイヤーも、タイルの中の近い点を凡例の行ごとに1つの代表点へ束ねて焼き、代表点は束ねた点の数
-（`domain/map_display.py: POINT_COUNT_PROPERTY`）と、2点以上なら束ねた名前のある点の名前と位置と元データの鍵
+（`domain/map_display.py: POINT_COUNT_PROPERTY`）と、2点以上なら束ねた名前のある点（上限まで）の名前と位置と元データの鍵
 （`domain/map_display.py: POINT_MEMBERS_PROPERTY`）、1点だけなら元データの鍵（`domain/map_display.py: POINT_SOURCE_KEY_PROPERTY`）を持つ。
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
+from typing import get_args
 
 from sqlalchemy import BindParameter, Float, Integer, Text, TextClause, bindparam, text
 from sqlalchemy.dialects.postgresql import ARRAY
 
 from app.domain.accident import BICYCLE_SQL, FATAL_SQL
-from app.domain.geo import degrees_covering_m
-from app.domain.map_display import POINT_CLUSTER_CELLS_PER_TILE, point_cluster_sql
+from app.domain.geo import COORDINATE_DECIMALS, degrees_covering_m
+from app.domain.map_display import (
+    POINT_CLUSTER_CELLS_PER_TILE,
+    POINT_COUNT_PROPERTY,
+    POINT_MEMBERS_LIMIT,
+    POINT_MEMBERS_PROPERTY,
+    POINT_SOURCE_KEY_PROPERTY,
+)
 from app.domain.primary_attributes import SUPPLY_PLACE_GROUPS, stop_poi_map_group_sql
-from app.domain.registry import PrimaryAttributeSpec, TileKind
+from app.domain.registry import PointTileKind
 from app.domain.stop_place import StopPlaceGroup
 from app.domain.traffic import SIGNAL_KIND, STOP_CLUSTER_REACH_STEPS, STOP_POI_KINDS, stop_cluster_sql, stop_kind_sql
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from app.infrastructure.cache_identity import shape_digest
-from app.infrastructure.derived_data_meta import recorded_tuning_sql
 from app.infrastructure.derived_models import grouped_place_sql
 from app.infrastructure.source_models import COVERAGE_SQL, NODES_SOURCE_SQL, Source, accidents_within_sql
+from app.infrastructure.tuning_overrides import TuningOverrideRow
 from app.infrastructure.vector_tile import TILE_BUFFER
 
 
 @dataclass(frozen=True)
 class PointTileLayer:
     #: 配信のパス・キャッシュのパスに入る名前。一次属性の`tile_kind`はこの名前を指す。
-    name: TileKind
+    name: PointTileKind
     #: タイルの中のレイヤー名（MapLibreのsource-layer）。空タイルもこの名前を名乗る。
     source_layer: str
     sql: TextClause
@@ -62,8 +69,68 @@ _CLUSTER_PARAMS = (bindparam("cluster_cells", value=POINT_CLUSTER_CELLS_PER_TILE
 _TILE_ENVELOPE = "ST_TileEnvelope(:z, :x, :y)"
 
 
+def point_cluster_sql(points: str, envelope: str, cells: str, rows: tuple[str, ...], properties: tuple[str, ...],
+                      preference: str, place: Callable[[str], str]) -> str:
+    """タイルの中の点を、凡例の行ごと・升目ごとに1つの代表点へ束ねた行を返すSQL。
+
+    `points`はタイルの中の点の行を返すSQLで、列`geom`（経度・緯度の点）・`name`（名前。無ければNULL）・`source_key`
+    （元データの鍵。`POINT_SOURCE_KEY_PROPERTY`の形）と、`rows`
+    （凡例の行を決める列）・`properties`（代表点が出す列）・`preference`（代表点の選び順の式。列は`celled.`で読む）が読む列を持つ。
+    升目はタイル`envelope`（EPSG:3857の矩形の式）の一辺を`cells`（式）等分したもの。返す行は、列`geom`（代表点の EPSG:3857 の
+    点の式を`place`へ通したもの）・`properties`・`name`と、束ねた点の数`POINT_COUNT_PROPERTY`・束ねた点`POINT_MEMBERS_PROPERTY`・
+    1点だけなら元データの鍵`POINT_SOURCE_KEY_PROPERTY`を持つ。
+
+    行をまたいで束ねない——凡例で行を隠したときに、代表点ごと消えたり件数が合わなくなったりする。代表点は束ねた点の1つで、
+    重心へ動かさない（名前と位置で外の地図を開く）。選び順が同じ点は、経度・緯度の小さい方を選ぶ。束ねた点に並べる名前のある点も、
+    同じ選び順（同じ所なら名前・元データの鍵の順）の先頭から`POINT_MEMBERS_LIMIT`件までを選び、名前の順に並べる。
+    """
+    row_columns = ", ".join(f"celled.{c}" for c in rows)
+    selected = ", ".join(f"celled.{c} AS {c}" for c in properties)
+    return f"""
+        WITH points AS ({points}),
+        grid AS (
+            SELECT {envelope} AS env, {cells} AS cells
+        ),
+        gridded AS (
+            SELECT points.*, m.geom AS geom_3857,
+                   floor((ST_X(m.geom) - ST_XMin(grid.env)) * grid.cells
+                         / (ST_XMax(grid.env) - ST_XMin(grid.env))) AS cell_x,
+                   floor((ST_Y(m.geom) - ST_YMin(grid.env)) * grid.cells
+                         / (ST_YMax(grid.env) - ST_YMin(grid.env))) AS cell_y
+            FROM points CROSS JOIN grid CROSS JOIN LATERAL (SELECT ST_Transform(points.geom, 3857) AS geom) m
+        ),
+        celled AS (
+            SELECT celled.*,
+                   row_number() OVER (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y, celled.name IS NULL
+                                      ORDER BY {preference}, ST_X(celled.geom), ST_Y(celled.geom),
+                                               celled.name, celled.source_key) AS member_rank
+            FROM gridded celled
+        )
+        -- 升ごとの件数と中身は、升の点の行へ窓関数で載せる。升の集計と点を結び付け直すと、凡例の行（NULLを含みうる）を
+        -- IS NOT DISTINCT FROM で比べることになり、PostgreSQL は総当たりでしか結べず、点の密なタイルで時間切れになる。
+        SELECT DISTINCT ON ({row_columns}, celled.cell_x, celled.cell_y)
+            {place("celled.geom_3857")} AS geom,
+            {selected},
+            celled.name AS name,
+            count(*) OVER cell AS {POINT_COUNT_PROPERTY},
+            CASE WHEN count(*) OVER cell = 1 THEN celled.source_key END AS {POINT_SOURCE_KEY_PROPERTY},
+            CASE WHEN count(*) OVER cell > 1 THEN
+                (json_agg(json_build_array(celled.name, round(ST_X(celled.geom)::numeric, {COORDINATE_DECIMALS}),
+                                           round(ST_Y(celled.geom)::numeric, {COORDINATE_DECIMALS}),
+                                           celled.source_key))
+                     FILTER (WHERE celled.name IS NOT NULL AND celled.member_rank <= {POINT_MEMBERS_LIMIT}) OVER members)::text
+            END AS {POINT_MEMBERS_PROPERTY}
+        FROM celled
+        WINDOW cell AS (PARTITION BY {row_columns}, celled.cell_x, celled.cell_y),
+               members AS (cell ORDER BY celled.name, ST_X(celled.geom), ST_Y(celled.geom)
+                           ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+        ORDER BY {row_columns}, celled.cell_x, celled.cell_y,
+                 {preference}, ST_X(celled.geom), ST_Y(celled.geom)
+"""
+
+
 def _clustered_mvt_sql(points: str, rows: tuple[str, ...], properties: tuple[str, ...], preference: str) -> str:
-    """タイルの中の点`points`を代表点へ束ねて（`domain/map_display.py: point_cluster_sql`）1タイルへ焼くSQL式。"""
+    """タイルの中の点`points`を代表点へ束ねて（`point_cluster_sql`）1タイルへ焼くSQL式。"""
     clustered = point_cluster_sql(
         points, _TILE_ENVELOPE, ":cluster_cells", rows, properties, preference,
         place=lambda geom: f"ST_AsMVTGeom({geom}, {_TILE_ENVELOPE}, :extent, {TILE_BUFFER}, true)")
@@ -82,7 +149,7 @@ _POI_GROUP_EXPR = stop_poi_map_group_sql("nm", "sp.place_id")
 _DEGREES_PER_M = degrees_covering_m(1.0)
 
 # 停止要因POI・補給POIを1タイルへ焼き込む。信号は交差点の段の信号の交差点（`signal_places`）に1点で出し、ほかの停止要因は
-# 派生を作り直したときのまとめる距離で`domain/traffic.py: stop_cluster_sql`でまとめてから、ほかの点と同じく升目で束ねる。タイル境界で塊が切れると
+# 管理画面の今のまとめる距離で`domain/traffic.py: stop_cluster_sql`でまとめてから、ほかの点と同じく升目で束ねる。タイル境界で塊が切れると
 # 同じ交差点が隣り合うタイルで別々の点になるので、境目の外をまとめる距離の`domain/traffic.py: STOP_CLUSTER_REACH_STEPS`倍まで読む（式の間隔は地面のmを
 # 下回らないので、地面のmで覆えば足りる）。
 _POI_POINTS_SQL = f"""
@@ -129,10 +196,13 @@ _POI_POINTS_SQL = f"""
 
 _POI_CLUSTERED_SQL = _clustered_mvt_sql(_POI_POINTS_SQL, rows=("map_group",), properties=("kind",), preference="celled.kind")
 
+#: 点のタイルを焼くSQLが読む較正値のid。この値を保存したら、前の値で焼いたタイルを捨てる。
+TILE_TUNING_IDS = frozenset({STOP_CLUSTER_DISTANCE_ID})
+
 _POI_TILE_MVT_SQL = text(
     f"""
     WITH coverage AS ({COVERAGE_SQL}),
-    cluster AS (SELECT {recorded_tuning_sql(STOP_CLUSTER_DISTANCE_ID)} AS eps_m)
+    cluster AS (SELECT value AS eps_m FROM {TuningOverrideRow.__tablename__} WHERE param_id = '{STOP_CLUSTER_DISTANCE_ID}')
     SELECT
         coverage.covered,
         CASE WHEN coverage.covered THEN {_POI_CLUSTERED_SQL} END AS tile
@@ -188,30 +258,17 @@ _STOP_PLACE_TILE_MVT_SQL = text(
     """
 ).bindparams(_place_groups_param(set(StopPlaceGroup) - SUPPLY_PLACE_GROUPS), *_CLUSTER_PARAMS)
 
+
+def _point_tile_layer(kind: PointTileKind) -> PointTileLayer:
+    """系統`kind`の点のレイヤー。系統を足してレイヤーを書き漏らすと、mypy が戻り値の無い道として落とす。"""
+    match kind:
+        case "poi":
+            return PointTileLayer(kind, source_layer="stop_poi", sql=_POI_TILE_MVT_SQL)
+        case "accident":
+            return PointTileLayer(kind, source_layer="accidents", sql=_ACCIDENT_TILE_MVT_SQL)
+        case "stop_place":
+            return PointTileLayer(kind, source_layer="stop_places", sql=_STOP_PLACE_TILE_MVT_SQL)
+
+
 #: 名前→点のレイヤー。
-POINT_TILE_LAYERS: dict[str, PointTileLayer] = {
-    layer.name: layer
-    for layer in (
-        PointTileLayer(name="poi", source_layer="stop_poi", sql=_POI_TILE_MVT_SQL),
-        PointTileLayer(name="accident", source_layer="accidents", sql=_ACCIDENT_TILE_MVT_SQL),
-        PointTileLayer(name="stop_place", source_layer="stop_places", sql=_STOP_PLACE_TILE_MVT_SQL),
-    )
-}
-
-
-def check_point_tile_layers(layers: Mapping[str, PointTileLayer], attributes: Iterable[PrimaryAttributeSpec],
-                            road_source_layers: Iterable[str]) -> None:
-    """点の一次属性を配らない・タイルの中のレイヤーを取り違える宣言を断る。`road_source_layers`は道の区間の線のタイルの
-    source-layer名の全部。
-
-    地図に点として出す一次属性が指す系統が宣言に無いと、画面はその点のタイルを要求できない。source-layer名を道の区間の線の
-    タイルや別のレイヤーと同じにすると、画面がタイルの中のレイヤーを取り違える。
-    """
-    unserved = {
-        a.tile_kind for a in attributes if a.geometry == "point" and a.tile_kind is not None and a.tile_kind not in layers
-    }
-    if unserved:
-        raise ValueError(f"点の一次属性が指す系統{unserved}を配るレイヤーが無い")
-    names = [*road_source_layers, *(layer.source_layer for layer in layers.values())]
-    if len(set(names)) != len(names):
-        raise ValueError(f"source-layer名が重なる: {names}")
+POINT_TILE_LAYERS: dict[str, PointTileLayer] = {kind: _point_tile_layer(kind) for kind in get_args(PointTileKind)}

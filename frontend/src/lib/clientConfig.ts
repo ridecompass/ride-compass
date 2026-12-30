@@ -21,12 +21,9 @@ type ClientTuningId = keyof (typeof import("@/types/generated/route-generate-con
 /** フロントが読む較正値のid。**ここに並んだidは、ビルド時生成物に在るものだけを型が通す**——backendの宣言から
  * 消す/綴りを変えると、フロントは引けないまま、その値を使う機能を黙って出さなくなるため。 */
 export const CLIENT_TUNING_IDS = {
-  /** 区間を割る下限（km）。これ未満の共有区間では割らない。 */
-  minStretchKm: "splice.min_stretch_km",
   /** 下りの速度上限（km/h）。 */
   maxDescentKmh: "speed.max_descent_kmh",
   /** 距離の目標からの許容差（目標の距離に対する割合）。距離の目標の説明文に出す。 */
-  distanceToleranceRatio: "search.distance_tolerance_ratio",
 } as const satisfies Record<string, ClientTuningId>;
 
 /** 較正値を1つ引く。**引けなければ`undefined`**——ここで既定を作らない。既定を作ると、

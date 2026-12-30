@@ -21,9 +21,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, attribute_keyed_dict, mapped_column, relationship
 
-from app.domain.display_palette import NOMINAL_HUE_SLOTS
 from app.domain.material_sql import sql_literals
-from app.domain.registry import DISPLAY_PALETTES
+from app.domain.registry import DISPLAY_PALETTES, NOMINAL_HUE_SLOTS
 from app.domain.road_avoidance import AVOIDANCE_LEVELS
 from app.infrastructure.orm_base import Base
 from app.infrastructure.tuning_overrides import TuningOverrideRow
@@ -70,6 +69,8 @@ class RoadClassificationRow(Base):
 
     classification_key: Mapped[str] = mapped_column(String, primary_key=True)
     label: Mapped[str] = mapped_column(String, nullable=False)
+    #: 狭い所に出す短い名前。Noneは名前をそのまま出す。
+    short_label: Mapped[str | None] = mapped_column(String, nullable=True)
     description: Mapped[str] = mapped_column(String, nullable=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False)
     classes: Mapped[dict[str, "RoadClassRow"]] = _children("class_key", "RoadClassRow.class_key")
@@ -207,7 +208,7 @@ class RoadRollingResistanceClassRow(Base):
 
 
 #: 区分の役割。役割`<role>`の区分は`domain/road_classes.py: RoadClassDefinitions`の欄`<role>_classes`へ読む。
-ROAD_CLASS_ROLES = ("walking", "carrying", "attached", "detail", "assumed")
+ROAD_CLASS_ROLES = ("walking", "carrying", "attached", "detail", "assumed", "slippery", "arterial", "tunnel")
 
 
 class RoadClassRoleRow(Base):

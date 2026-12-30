@@ -41,10 +41,12 @@ interface PinMarkProps {
   size: number | string;
   /** 出発地の記号の色（位置が取れていない間の灰色を渡す）。ほかの役割は役割の色。 */
   originColor?: string;
+  /** 置く所の例か。印の丸の縁を破線にして、置いた印と見分ける。 */
+  example?: boolean;
 }
 
 /** 印の中身（丸の中の記号）。パネルの地点と、地図のピン（Markerの要素へportalで差し込む）が使う。 */
-export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin }: PinMarkProps) {
+export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin, example }: PinMarkProps) {
   const color = role === "origin" ? originColor : PIN_MARK_COLOR[role];
   const length = typeof size === "number" ? `${size}px` : size;
   return (
@@ -54,6 +56,7 @@ export function PinMark({ role, label, size, originColor = PIN_MARK_COLOR.origin
       style={{ color, fontSize: `round(calc(${length} * 0.8), 1px)`, "--pin-size": length } as CSSProperties}
     >
       {role === "origin" ? <StartFlagIcon /> : role === "destination" ? <GoalFlagIcon /> : label}
+      {example && <span className="absolute inset-0 rounded-full border-2 border-dashed border-current" />}
     </span>
   );
 }

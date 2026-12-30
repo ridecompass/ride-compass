@@ -57,7 +57,7 @@ describe("useMapView", () => {
     expect(result.current.look.surroundingsShown).toBe(true);
   });
 
-  it("塗っているレンズだけタイルを読み、塗りに効く走る条件と、タイルを取れなかったことをレンズに出す", async () => {
+  it("塗っているレンズだけタイルを読み、タイルを取れなかったことをレンズに出す", async () => {
     serve();
     const { result } = renderMapView();
     await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
@@ -66,7 +66,6 @@ describe("useMapView", () => {
     await waitFor(() => expect(result.current.look.lensTileUrl).toContain("/api/region/lens-tiles/ascent/"));
     act(() => result.current.look.onLayerDataStatusChange({ [lensMapLayerId("ascent")]: "error" }));
 
-    expect(result.current.lensConditions).toEqual(["at", "speed_kmh"]);
     expect(result.current.lensControl.dataStatus).toBe("error");
   });
 
@@ -115,7 +114,7 @@ describe("useMapView", () => {
     },
   );
 
-  it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの負荷の秒を巡航速度と出発時刻の路面のコマつきで取り、凡例の下に段の境目の目安を出す", async () => {
+  it("レンズは総合と費用の軸の順に並び、選んだレンズの1kmあたりの負荷の秒を巡航速度と出発時刻の路面のコマつきで取る", async () => {
     serve(
       undefined,
       costAxisCatalog(
@@ -200,10 +199,8 @@ describe("useMapView", () => {
     await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
     expect(result.current.look.lensTileUrl).toBe(fetched);
 
-    expect(result.current.lensConditions).not.toContain("bearing_deg");
     rerender({ riding: { bearingDeg: 183, speedKmh: 15 } });
     expect(result.current.look.wayConditions).toEqual({ bearing_deg: 180, speed_kmh: 15 });
-    expect(result.current.lensConditions).toContain("bearing_deg");
   });
 
   it("「絞り込みをすべて解除」が押せるのは地図に出しているものの凡例で隠している間だけで、出していないレイヤーの最初に隠す行は数えない", async () => {
@@ -231,8 +228,8 @@ describe("useMapView", () => {
             avoidance: {
               levels: AVOIDANCE_LEVELS,
               sections: [
-                { key: "legal", label: "決まり" },
-                { key: "surface", label: "路面" },
+                { key: "legal", label: "決まり", short_label: null },
+                { key: "surface", label: "路面", short_label: null },
               ],
               rows: [
                 avoidanceRow("fixed.motorway", "fixed", { heading: "legal", default: "exclude", selectable: false }),

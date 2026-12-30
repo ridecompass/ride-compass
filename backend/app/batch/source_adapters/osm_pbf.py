@@ -37,12 +37,12 @@ from shapely.geometry import LineString, Point, Polygon
 
 from app.batch.common import fetch_file
 from app.batch.ingest import AdapterInputs, Fetcher, SourceRecord, register_adapter
-from app.batch.source_profile import SourceProfile, SourceProfileError, SourceSpec
+from app.batch.source_profile import SourceProfile, SourceSpec
 from app.domain.bicycle_routes import is_route, takes_relation
 from app.domain.osm_regulations import VIA_ROLE, takes_restriction
 from app.domain.traffic import has_supply_poi_tag, is_route_network_way
 from app.infrastructure import data_paths
-from app.infrastructure.source_models import WAY_KIND_TAG, SourceFeatureRow
+from app.infrastructure.source_models import SourceFeatureRow
 
 if TYPE_CHECKING:
     from app.batch.pbf_source import NodePositions, RelationAnchor
@@ -71,16 +71,10 @@ class OsmWayRows:
     """`osm_pbf_way`の`rows`。"""
 
     #: 採るwayの条件。どれか1つに合えば採る。1つの条件はタグ名→許容値（`*`は値を問わない）のAND。
-    #: どの条件も道の種別（`WAY_KIND_TAG`）を含む——含まない条件は種別の無い道を採りうる。
+    #: どの条件も道の種別（`infrastructure/source_models.py: WAY_KIND_TAG`）を含める——含まない条件は種別の無い道を採りうる。
     any_of: list[dict[str, Any]] = field(default_factory=list)
     #: 読むPBF（`data/pbf/`の下）。
     file: str = "kanto-latest.osm.pbf"
-
-    def __post_init__(self) -> None:
-        lacking = [rule for rule in self.any_of if WAY_KIND_TAG not in rule]
-        if lacking:
-            raise SourceProfileError(
-                f"rows.any_of の条件はどれも {WAY_KIND_TAG} を含む必要があります（含まない条件: {lacking}）")
 
     def matches(self, tags: dict[str, str]) -> bool:
         """wayを採るか。"""

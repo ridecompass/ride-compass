@@ -89,7 +89,7 @@ sources:
   # 日本道路交通情報センター（JARTIC）の交通規制情報（都道府県警察の交通規制。範囲に掛かる都道府県のもの）。
   - name: jartic_regulation
     adapter: jartic_regulation
-    # 取り込む共通規制種別コードは、種類の読み替え（infrastructure/source_models.py: REGULATION_KIND_CODES）が決める。
+    # 取り込む共通規制種別コードは、種類の読み替え（infrastructure/jartic_regulation_source.py: REGULATION_KIND_CODES）が決める。
 
   # --- ラスタ ---------------------------------------------------------------
   # ズームは元データの分解能から導く。UIの都合で決めない。
@@ -104,6 +104,10 @@ sources:
         dem5b: 15          # 5mメッシュ（写真測量）
         dem5c: 15          # 5mメッシュ（写真測量）
         dem: 14            # 10mメッシュ（DEM10B）。7.73 m/画素
+
+  # 国土地理院の道路中心線。標高を使わない範囲を、OSM の橋・トンネルの端より外まで同じ構造物が続く所で延ばすのに使う（batch/structure_gaps.py）。
+  - name: gsi_road
+    adapter: gsi_road_tile
 
   # ラスタ（UTMゾーン・年）は、取得が範囲に掛かるゾーンごとの最新の年を取る（地図のラスタタイルと共有）。
   - name: lulc

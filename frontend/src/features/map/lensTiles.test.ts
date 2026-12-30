@@ -43,11 +43,6 @@ describe("lensTileUrlOf", () => {
       roadSurfaceFrame: "7-abc",
       query: { frame: "v1-2026092409", road_surface_frame: "7-abc", speed_kmh: "20" },
     },
-    {
-      conditions: ["speed_kmh"] as const,
-      roadSurfaceFrame: "7-abc",
-      query: { road_surface_frame: "7-abc", speed_kmh: "20" },
-    },
     { conditions: [] as const, roadSurfaceFrame: "7-abc", query: { road_surface_frame: "7-abc" } },
     { conditions: [] as const, roadSurfaceFrame: null, query: {} },
   ])(

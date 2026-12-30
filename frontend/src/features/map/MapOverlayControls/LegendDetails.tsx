@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { LEGEND_SWATCH_RING_CLASS, legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
-import LegendCheckboxList from "@/features/map/LegendCheckboxList/LegendCheckboxList";
+import LegendCheckboxList, { FALLBACK_ROW_CLASS } from "@/features/map/LegendCheckboxList/LegendCheckboxList";
 import LegendRow from "@/features/map/LegendCheckboxList/LegendRow";
 import { cn } from "@/lib/cn";
 import { List } from "@/components/ui/List/List";
@@ -70,9 +70,6 @@ function renderSwatch(entry: LegendEntry) {
   );
 }
 
-// 「不明・他」等の受け皿は他の項目と同列の判定値ではないため、上の行との間の線を破線にして見分ける。
-const FALLBACK_ROW_CLASS = "border-dashed";
-
 /** ▾の中の内訳。軸の全カテゴリを並べ、`axisId`を持つ軸はその場で絞り込める。持たない軸は非表示分を薄く見せる。 */
 export default function LegendDetails({
   axes,
@@ -98,7 +95,6 @@ export default function LegendDetails({
               onToggle={(key) => onEntryToggle(axisId, key)}
               onSetHidden={(hiddenKeys) => onAxisSetHidden(axisId, hiddenKeys)}
               heading={axis.label}
-              rowFallbackClassName={FALLBACK_ROW_CLASS}
               renderSwatch={renderSwatch}
               onZoomToShow={onZoomToShow}
             />

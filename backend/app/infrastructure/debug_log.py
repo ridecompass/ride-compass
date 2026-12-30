@@ -158,7 +158,7 @@ def _record(category: str, elapsed_ms: int, fields: dict, error: bool) -> None:
         stats.calls += 1
         if error:
             stats.errors += 1
-            error_type = fields.get("error_type") or "unknown"
+            error_type = fields["error_type"]
             stats.error_types[error_type] = stats.error_types.get(error_type, 0) + 1
             stats.last_error = LastError(type=error_type, at=datetime.now(UTC).isoformat())
         cache = fields.get("cache")
@@ -221,8 +221,8 @@ def log_external_call(category: str, **fields: object) -> Iterator[dict]:
     """外部API呼び出し・キャッシュアクセスをカテゴリ単位でログ・集計する。
 
     `fields`はログ用の付帯情報(座標・パス等)。呼び出し元は`yield`されたdictに
-    結果情報(cache="hit"/"miss", result="error", status等)を追記してから抜けると、
-    完了ログと統計にそれも反映される。失敗(例外、またはresult=="error")はWARNING、成功はDEBUGで出す。
+    結果情報(cache="hit"/"miss"、status等)を追記してから抜けると、完了ログと統計にそれも反映される。
+    失敗(例外、または`mark_failed`で記したもの)はWARNING、成功はDEBUGで出す。
     """
     started = start_timer()
     logger.debug("[%s] start %s", category, fields)

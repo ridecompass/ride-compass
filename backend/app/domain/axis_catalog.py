@@ -23,6 +23,7 @@ class TotalLens(StrictModel):
 
     lens_id: str
     label: str
+    short_label: str | None
     description: str
     icon_id: str
     lens: LensBands
@@ -43,7 +44,7 @@ def cost_axis_catalog_response(settings: ModelSettings) -> CostAxisCatalogRespon
     return CostAxisCatalogResponse(
         axes=[CostAxisCatalogItem(**entry.model_dump(), map_lens=map_lens(conditions[entry.axis_id], settings.tuning))
               for entry in cost_axis_catalog(definitions, bands)],
-        total_lens=TotalLens(lens_id=TOTAL_LENS_ID, label=total.label, description=total.description,
-                             icon_id=total.icon_id, lens=bands[TOTAL_LENS_ID],
+        total_lens=TotalLens(lens_id=TOTAL_LENS_ID, label=total.label, short_label=total.short_label,
+                             description=total.description, icon_id=total.icon_id, lens=bands[TOTAL_LENS_ID],
                              map_lens=map_lens(conditions[TOTAL_LENS_ID], settings.tuning)),
     )

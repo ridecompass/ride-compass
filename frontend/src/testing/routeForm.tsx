@@ -41,7 +41,9 @@ export const IDLE_GENERATION = {
   conditionsDirty: false,
   running: false,
   progressLabel: undefined,
-  progressShortLabel: undefined,
+  elapsedLabel: undefined,
+  stageLabel: "",
+  showResult: null,
   submit: () => Promise.resolve(),
   cancel: () => {},
 } satisfies Props["generation"];
@@ -54,8 +56,8 @@ const BASE = {
   maxRoutesInput: "8",
   costPreference: STANDARD_PROFILE_SETTINGS.cost_preference,
   roadAvoidance: STANDARD_PROFILE_SETTINGS.road_avoidance,
+  chosenProfile: null,
   waypoints: [],
-  bands: [],
   destination: null,
   origin: ORIGIN,
   originManual: false,
@@ -113,11 +115,9 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
     setMaxRoutesInput: vi.fn(),
     setCostPreference: vi.fn(),
     setRoadAvoidance: vi.fn(),
+    setChosenProfile: vi.fn(),
     switchShape: vi.fn(),
     removeWaypoint: vi.fn(),
-    setDrawing: vi.fn(),
-    removeBand: vi.fn(),
-    reverseBand: vi.fn(),
     reorderPoints: vi.fn(),
     clearDestination: vi.fn(),
     onOriginReset: vi.fn(),
@@ -171,7 +171,7 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             originManual={originManual}
             originLocated={originLocated}
             originAtHere={originAtHere}
-            originAsks={0}
+            originAsked={false}
             originRowRef={{ current: null }}
             onOriginReset={onOriginReset}
             originFound={originFound}

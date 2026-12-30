@@ -1,11 +1,10 @@
 [
   {
     "material_id": "gradient_percent",
-    "label": "勾配[符号付き] - gradient_percent",
-    "name": "勾配[符号付き]",
+    "label": "勾配（符号付き） - gradient_percent",
+    "name": "勾配（符号付き）",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -15,7 +14,15 @@
     "name": "登りの量",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
+    "not_applicable_values": [],
+    "road_fact": null
+  },
+  {
+    "material_id": "closing_point",
+    "label": "通れない門・柵 - closing_point",
+    "name": "通れない門・柵",
+    "value_labels": null,
+    "tile_property": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -25,7 +32,6 @@
     "name": "建物被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -35,7 +41,6 @@
     "name": "樹木被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -45,7 +50,6 @@
     "name": "農地被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -55,7 +59,6 @@
     "name": "草地被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -65,7 +68,6 @@
     "name": "水面被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -75,7 +77,6 @@
     "name": "湿地被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -85,7 +86,6 @@
     "name": "裸地被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -95,7 +95,6 @@
     "name": "雪氷被覆率",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -105,7 +104,6 @@
     "name": "交差点密度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -115,7 +113,6 @@
     "name": "一方通行",
     "value_labels": null,
     "tile_property": "oneway",
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": {
       "order": 5,
@@ -128,7 +125,6 @@
     "name": "制限速度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -138,7 +134,6 @@
     "name": "車線数",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -159,7 +154,7 @@
       "tertiary_link": "2車線の道の連絡路",
       "unclassified": "未区分の道路",
       "residential": "住宅街の道路",
-      "living_street": "住宅街の道[歩行者優先]",
+      "living_street": "住宅街の道（歩行者優先）",
       "service": "施設内通路",
       "road": "種別不明の道路",
       "cycleway": "自転車専用道",
@@ -171,7 +166,6 @@
       "track": "農道・林道"
     },
     "tile_property": "highway",
-    "osm_key": "highway",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -181,32 +175,31 @@
     "name": "路面種別",
     "value_labels": {
       "asphalt": "アスファルト",
-      "paved": "舗装[種別不明]",
+      "paved": "舗装（種別不明）",
       "chipseal": "チップシール舗装",
       "concrete": "コンクリート",
       "concrete:plates": "コンクリート版",
-      "concrete:lanes": "コンクリート帯[タイヤの通る所だけ舗装]",
-      "paving_stones": "石畳[切石]",
+      "concrete:lanes": "コンクリート帯（タイヤの通る所だけ舗装）",
+      "paving_stones": "石畳（切石）",
       "bricks": "レンガ舗装",
       "compacted": "固めた砂利",
       "fine_gravel": "細砂利",
       "gravel": "砂利",
       "pebblestone": "小石敷き",
       "rock": "岩盤",
-      "unpaved": "未舗装[種別不明]",
+      "unpaved": "未舗装（種別不明）",
       "dirt": "土",
-      "ground": "地面[土・砂利混合]",
-      "earth": "土[地表面]",
+      "ground": "地面（土・砂利混合）",
+      "earth": "土（地表面）",
       "mud": "泥",
       "sand": "砂",
       "grass": "芝・草地",
       "woodchips": "ウッドチップ",
-      "sett": "石畳[玉石]",
+      "sett": "石畳（玉石）",
       "cobblestone": "玉石舗装",
-      "unhewn_cobblestone": "玉石舗装[未加工]"
+      "unhewn_cobblestone": "玉石舗装（未加工）"
     },
     "tile_property": "surface",
-    "osm_key": "surface",
     "not_applicable_values": [],
     "road_fact": {
       "order": 0,
@@ -219,7 +212,6 @@
     "name": "サイクリングルートに入る",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -229,7 +221,6 @@
     "name": "MTBのルートに入る",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -244,7 +235,6 @@
       "lcn": "地元のサイクリングルート"
     },
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -256,7 +246,6 @@
       "bicycle": "規制中（自転車も通れない）"
     },
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -268,7 +257,6 @@
       "bicycle": "規制中（自転車もこの向きに通れない）"
     },
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -286,7 +274,6 @@
       "no": "なし"
     },
     "tile_property": "lit",
-    "osm_key": "lit",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -301,7 +288,6 @@
       "culvert": "道の下の水路"
     },
     "tile_property": "tunnel",
-    "osm_key": "tunnel",
     "not_applicable_values": [
       "no"
     ],
@@ -326,7 +312,6 @@
       "low_water_crossing": "沈下橋"
     },
     "tile_property": "bridge",
-    "osm_key": "bridge",
     "not_applicable_values": [
       "no"
     ],
@@ -337,11 +322,10 @@
   },
   {
     "material_id": "maxspeed",
-    "label": "制限速度[タグの値] - maxspeed",
-    "name": "制限速度[タグの値]",
+    "label": "制限速度（タグの値） - maxspeed",
+    "name": "制限速度（タグの値）",
     "value_labels": null,
     "tile_property": "maxspeed",
-    "osm_key": "maxspeed",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -351,7 +335,6 @@
     "name": "道幅",
     "value_labels": null,
     "tile_property": "width",
-    "osm_key": "width",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -370,7 +353,6 @@
       "private": "関係者だけ"
     },
     "tile_property": "motor_vehicle",
-    "osm_key": "motor_vehicle",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -389,7 +371,6 @@
       "private": "関係者だけ"
     },
     "tile_property": "bicycle",
-    "osm_key": "bicycle",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -408,7 +389,6 @@
       "private": "関係者だけ"
     },
     "tile_property": "foot",
-    "osm_key": "foot",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -421,7 +401,6 @@
       "no": "歩行者と混ざって通る"
     },
     "tile_property": "segregated",
-    "osm_key": "segregated",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -434,7 +413,6 @@
       "no": "自動車専用でない"
     },
     "tile_property": "motorroad",
-    "osm_key": "motorroad",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -449,7 +427,6 @@
       "lane": "車道に塗った歩行者の帯"
     },
     "tile_property": "footway",
-    "osm_key": "footway",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -465,7 +442,6 @@
       "emergency_access": "緊急車両の通路"
     },
     "tile_property": "service",
-    "osm_key": "service",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -479,7 +455,6 @@
       "separate": "斜面を別の道として描いた"
     },
     "tile_property": "ramp",
-    "osm_key": "ramp",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -493,7 +468,6 @@
       "no": "自転車の溝なし"
     },
     "tile_property": "ramp_bicycle",
-    "osm_key": "ramp:bicycle",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -506,7 +480,6 @@
       "no": "ベビーカーの溝なし"
     },
     "tile_property": "ramp_stroller",
-    "osm_key": "ramp:stroller",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -520,11 +493,10 @@
       "1": "選ぶとよい",
       "0": "ほかの道と変わらない",
       "-1": "ほかの道を選ぶほうがよい",
-      "-2": "目的地へ行くときだけ使う[向かない]",
+      "-2": "目的地へ行くときだけ使う（向かない）",
       "-3": "どうしても避ける"
     },
     "tile_property": "class_bicycle",
-    "osm_key": "class:bicycle",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -562,19 +534,18 @@
       "turnstile": "回転式の改札",
       "wall": "壁",
       "wicket_gate": "人だけが通る小門",
-      "yes": "柵・車止め等[種類不明]"
+      "yes": "柵・車止め等（種類不明）"
     },
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "cycleway",
-    "label": "自転車レーン・帯[cycleway] - cycleway",
-    "name": "自転車レーン・帯[cycleway]",
+    "label": "自転車レーン・帯（cycleway） - cycleway",
+    "name": "自転車レーン・帯（cycleway）",
     "value_labels": {
-      "track": "自転車道[車道と分離]",
+      "track": "自転車道（車道と分離）",
       "lane": "自転車レーン",
       "shared_lane": "車と共用の帯",
       "share_busway": "バスと共用の帯",
@@ -585,16 +556,15 @@
       "no": "なし"
     },
     "tile_property": "cycleway",
-    "osm_key": "cycleway",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "cycleway_left",
-    "label": "自転車レーン・帯[cycleway:left] - cycleway_left",
-    "name": "自転車レーン・帯[cycleway:left]",
+    "label": "自転車レーン・帯（cycleway:left） - cycleway_left",
+    "name": "自転車レーン・帯（cycleway:left）",
     "value_labels": {
-      "track": "自転車道[車道と分離]",
+      "track": "自転車道（車道と分離）",
       "lane": "自転車レーン",
       "shared_lane": "車と共用の帯",
       "share_busway": "バスと共用の帯",
@@ -605,16 +575,15 @@
       "no": "なし"
     },
     "tile_property": "cycleway_left",
-    "osm_key": "cycleway:left",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "cycleway_right",
-    "label": "自転車レーン・帯[cycleway:right] - cycleway_right",
-    "name": "自転車レーン・帯[cycleway:right]",
+    "label": "自転車レーン・帯（cycleway:right） - cycleway_right",
+    "name": "自転車レーン・帯（cycleway:right）",
     "value_labels": {
-      "track": "自転車道[車道と分離]",
+      "track": "自転車道（車道と分離）",
       "lane": "自転車レーン",
       "shared_lane": "車と共用の帯",
       "share_busway": "バスと共用の帯",
@@ -625,16 +594,15 @@
       "no": "なし"
     },
     "tile_property": "cycleway_right",
-    "osm_key": "cycleway:right",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "cycleway_both",
-    "label": "自転車レーン・帯[cycleway:both] - cycleway_both",
-    "name": "自転車レーン・帯[cycleway:both]",
+    "label": "自転車レーン・帯（cycleway:both） - cycleway_both",
+    "name": "自転車レーン・帯（cycleway:both）",
     "value_labels": {
-      "track": "自転車道[車道と分離]",
+      "track": "自転車道（車道と分離）",
       "lane": "自転車レーン",
       "shared_lane": "車と共用の帯",
       "share_busway": "バスと共用の帯",
@@ -645,7 +613,6 @@
       "no": "なし"
     },
     "tile_property": "cycleway_both",
-    "osm_key": "cycleway:both",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -658,14 +625,13 @@
       "no": "自転車のための指定なし"
     },
     "tile_property": "bicycle_road",
-    "osm_key": "bicycle_road",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "sidewalk",
-    "label": "歩道[sidewalk] - sidewalk",
-    "name": "歩道[sidewalk]",
+    "label": "歩道（sidewalk） - sidewalk",
+    "name": "歩道（sidewalk）",
     "value_labels": {
       "both": "両側にある",
       "left": "左側にある",
@@ -676,14 +642,13 @@
       "no": "なし"
     },
     "tile_property": "sidewalk",
-    "osm_key": "sidewalk",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "sidewalk_left",
-    "label": "歩道[sidewalk:left] - sidewalk_left",
-    "name": "歩道[sidewalk:left]",
+    "label": "歩道（sidewalk:left） - sidewalk_left",
+    "name": "歩道（sidewalk:left）",
     "value_labels": {
       "both": "両側にある",
       "left": "左側にある",
@@ -694,14 +659,13 @@
       "no": "なし"
     },
     "tile_property": "sidewalk_left",
-    "osm_key": "sidewalk:left",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "sidewalk_right",
-    "label": "歩道[sidewalk:right] - sidewalk_right",
-    "name": "歩道[sidewalk:right]",
+    "label": "歩道（sidewalk:right） - sidewalk_right",
+    "name": "歩道（sidewalk:right）",
     "value_labels": {
       "both": "両側にある",
       "left": "左側にある",
@@ -712,14 +676,13 @@
       "no": "なし"
     },
     "tile_property": "sidewalk_right",
-    "osm_key": "sidewalk:right",
     "not_applicable_values": [],
     "road_fact": null
   },
   {
     "material_id": "sidewalk_both",
-    "label": "歩道[sidewalk:both] - sidewalk_both",
-    "name": "歩道[sidewalk:both]",
+    "label": "歩道（sidewalk:both） - sidewalk_both",
+    "name": "歩道（sidewalk:both）",
     "value_labels": {
       "both": "両側にある",
       "left": "左側にある",
@@ -730,7 +693,6 @@
       "no": "なし"
     },
     "tile_property": "sidewalk_both",
-    "osm_key": "sidewalk:both",
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -739,7 +701,7 @@
     "label": "路面の状態 - smoothness",
     "name": "路面の状態",
     "value_labels": {
-      "excellent": "非常に良好[ロードバイク推奨]",
+      "excellent": "非常に良好（ロードバイク推奨）",
       "good": "良好",
       "intermediate": "普通",
       "bad": "悪い",
@@ -749,7 +711,6 @@
       "impassable": "通行不能"
     },
     "tile_property": "smoothness",
-    "osm_key": "smoothness",
     "not_applicable_values": [],
     "road_fact": {
       "order": 2,
@@ -762,13 +723,12 @@
     "name": "農道・林道の荒れ具合",
     "value_labels": {
       "grade1": "1 舗装・固く締まる",
-      "grade2": "2 砂利[未舗装]",
+      "grade2": "2 砂利（未舗装）",
       "grade3": "3 砂利と土が半々",
       "grade4": "4 土・草が主",
       "grade5": "5 土・草・砂"
     },
     "tile_property": "tracktype",
-    "osm_key": "tracktype",
     "not_applicable_values": [],
     "road_fact": {
       "order": 1,
@@ -781,7 +741,6 @@
     "name": "信号の密度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -791,7 +750,6 @@
     "name": "横断歩道(信号なし)の密度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -801,7 +759,6 @@
     "name": "一時停止・徐行の密度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -811,7 +768,6 @@
     "name": "踏切の密度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   },
@@ -821,7 +777,6 @@
     "name": "車止め・減速構造の密度",
     "value_labels": null,
     "tile_property": null,
-    "osm_key": null,
     "not_applicable_values": [],
     "road_fact": null
   }

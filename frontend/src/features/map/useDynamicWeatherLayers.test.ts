@@ -290,7 +290,7 @@ describe("useDynamicWeatherLayers", () => {
     expect([notice.startsWith(head), notice.endsWith(tail)]).toEqual([true, true]);
   });
 
-  it("表示範囲が少し動くだけなら格子点を取り直さず、矢印を描き直さない。大きく動けば取り直す", async () => {
+  it("格子点は表示範囲を覆う範囲で取り、表示範囲が少し動くだけなら取り直さず、矢印を描き直さない。大きく動けば取り直す", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const sent = onBackend("GET", "/api/weather/msm-grid", () =>
       Response.json({
@@ -314,6 +314,14 @@ describe("useDynamicWeatherLayers", () => {
     const { result, rerender } = render({ windVector: true }, {}, viewport);
     await vi.waitFor(() => expect(arrows()).toBeDefined());
     const drawn = arrows();
+    // 取る範囲は表示範囲を覆う（四辺の項目を取り違えると覆わない）。
+    const [{ query }] = sent;
+    expect([
+      Number(query.min_lon) <= viewport.west,
+      Number(query.min_lat) <= viewport.south,
+      Number(query.max_lon) >= viewport.east,
+      Number(query.max_lat) >= viewport.north,
+    ]).toEqual([true, true, true, true]);
 
     // 走行中に地図が現在地へ寄せ直すたびの、100mほどのずれ。取り直すと backend の回数の上限に当たり、断られた間は矢印が消える。
     rerender({ viewport: shifted(0.001) });

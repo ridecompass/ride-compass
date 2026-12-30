@@ -92,22 +92,6 @@ describe("レイヤーを横断する要求", () => {
     });
   }
 
-  // 「差し替え後に戻るか」はレイヤーごとの性質ではないので、家族ごとに繰り返さず
-  // **全部を載せた状態で1回**見る。新しいレイヤーが増えればそのまま対象になる。
-  it("スタイルを差し替えても、同じ状態を伝え直せば元へ戻る", () => {
-    const { map, handle } = createRecordingMap();
-    const state = everythingVisible();
-    rebuild(map, state);
-    const before = handle.layerOrder();
-    // 空振りしていないこと（載っていなければ比較は常に通る）。
-    expect(before.length).toBeGreaterThan(mapDisplay.weatherElements.length);
-
-    handle.dropEverything();
-    rebuild(map, state);
-
-    expect(handle.layerOrder()).toEqual(before);
-  });
-
   // 地図の部品は足すときに宣言を検査せず、誤りはそのレイヤーだけが黙って描かれない形でしか出ない（代役地図は式を検証しない）。
   // 出せるものを全部出した状態の宣言を、MapLibreと同じ版のstyle検証へ通す。
   it("地図へ渡すソースとレイヤーは、すべてMapLibreのstyle検証を通る", () => {

@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { translate } from "@/i18n/config";
+import { TWO_COST_AXES } from "@/testing/costAxes";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -12,11 +13,14 @@ import {
 /** 道のりのグラフの、なぞって地点を選ぶ図の名前（後ろに今の地点が付く）。 */
 const STARTS_WITH_PROFILE_CHART = new RegExp(`^${translate("route.profile.chart")}`);
 const SHOW_SEGMENT = translate("route.segment.showOnMap");
+/** 負荷の札のうち登坂のもの（名前の先頭が、試しの費用の軸の一覧の登坂の名前）。 */
+const CLIMB_CHIP = new RegExp(`^${TWO_COST_AXES.axes.find((axis) => axis.axis_id === "ascent")!.label}`);
 
 // 生成した「ルートの候補」の、地図とグラフの置き方（パターン4 観点1〜3）。地図で押した区間の小窓は`e2e/segment-popup.spec.ts`が見る。
 
-// 観点1（収まる）: 生成したルートを地図へ収めると、地図の下の「ルートの候補」の板に隠れず、その上の見えている所に描かれる。
-// 地図がどこまで覆われているかは実寸でしか決まらない（板の高さは画面の高さの割合で決まる）。
+// 観点1（収まる）: 生成したルートを地図へ収めると、地図の下の「ルートの候補」の板にも、地図の上の段（「地図に表示する情報」と
+// 色分けの段）にも隠れず、その間の見えている所に描かれる。右のボタンの列のように辺の一部しか覆わない部品は避けない（画面いっぱいに
+// 収めるため）。地図がどこまで覆われているかは実寸でしか決まらない（板の高さは画面の高さの割合で決まる）。
 // ルートは南北に長くする。東西に長いと幅で倍率が決まり、覆う物を避けなくても地図の中ほどの細い帯に収まってしまう。
 const NORTH_SOUTH_ROUTE: [number, number][] = [
   [139.7387, 35.74],
@@ -24,7 +28,7 @@ const NORTH_SOUTH_ROUTE: [number, number][] = [
   [139.7387, 35.74],
 ];
 
-test("モバイル: 生成したルートを地図へ収めると、「ルートの候補」の板にも画面の外にも出ずに描かれる", async ({
+test("モバイル: 生成したルートを地図へ収めると、「ルートの候補」の板にも地図の上の段にも隠れず、画面の外にも出ずに描かれる", async ({
   page,
 }) => {
   const generated = routeGenerateResponseFixture();
@@ -54,31 +58,44 @@ test("モバイル: 生成したルートを地図へ収めると、「ルート
       return { x: Math.round(box.left + x), y: Math.round(box.top + y) };
     });
   }, NORTH_SOUTH_ROUTE);
+  // 負荷の色分けのボタンは、名前の後ろに今の色分けが続く。
+  const covers = await Promise.all(
+    (
+      await page
+        .getByRole("button", {
+          name: new RegExp(`^(${translate("common.burdenPaint")}|${translate("map.overlay.listName")}$)`),
+        })
+        .all()
+    ).map((button) => button.boundingBox()),
+  );
+  const coverBottoms = covers.filter((box) => box !== null).map((box) => box.y + box.height);
+  expect(coverBottoms.length, "上の段の部品が見つからない").toBeGreaterThan(0);
+  const coverBottom = Math.max(...coverBottoms);
   const sheetTop = sheetBox?.y ?? 0;
-  expect(onScreen.filter(({ x, y }) => x < 0 || x > MOBILE_VIEWPORT.width || y < 0 || y > sheetTop)).toEqual([]);
+  expect(onScreen.filter(({ x, y }) => x < 0 || x > MOBILE_VIEWPORT.width || y < coverBottom || y > sheetTop)).toEqual(
+    [],
+  );
+  // ルートが上の段の近くまで届いていること（届かなければ、上の段を避けなくても通る）。
+  const routeTop = Math.min(...onScreen.map(({ y }) => y));
+  expect(routeTop - coverBottom, "ルートの上端が上の段から離れすぎている").toBeLessThan((sheetTop - coverBottom) / 4);
 });
 
-// 観点1（収まる）: 標高グラフの図は、結果の板では見出しの「情報」のボタンに隠れず、走行中の図は画面に収まる。
-// 「走行開始」は板からはみ出さない。重なりと収まりは実寸でしか決まらない。
-test("モバイル: 標高グラフの図は見出しのボタンに隠れず、走るボタンは板に収まり、走行中の図は画面に収まる", async ({
-  page,
-}) => {
+// 観点1（収まる）: 標高と負荷のグラフの図は、結果の板では負荷の札の行に隠れず、走行中の図は画面に収まる。札は板の右からはみ出さない
+// （札の行は外を切るので、全状態の走査は切られた札を見ない）。重なりと収まりは実寸でしか決まらない。
+test("モバイル: 標高と負荷のグラフの図は札の行に隠れず、札は板に収まり、走行中の図は画面に収まる", async ({ page }) => {
   await openMobileApp(page);
   const sheet = await generateRoutes(page);
   await expandMobileSheet(sheet);
   const sheetBox = (await sheet.boundingBox())!;
-  const ride = sheet.getByRole("button", { name: translate("route.candidate.ride") });
-  const rideBox = (await ride.boundingBox())!;
-  expect(rideBox.x + rideBox.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
   // スマホのグラフは、候補の顔の開いた段のカードの下にある。
   const resultGraph = (await sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART }).boundingBox())!;
-  const picker = (await sheet.getByRole("button", { name: translate("route.profile.layerPicker") }).boundingBox())!;
-  // 見出しのボタンは図の上の段にあり、板の右端からはみ出さない。
-  expect(picker.y + picker.height).toBeLessThanOrEqual(resultGraph.y);
-  expect(picker.x + picker.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
+  // 候補の登坂（1分以上）の札。図の上の段にあり、板の右端からはみ出さない。
+  const chip = (await sheet.getByRole("button", { name: CLIMB_CHIP, pressed: true }).boundingBox())!;
+  expect(chip.y + chip.height).toBeLessThanOrEqual(resultGraph.y);
+  expect(chip.x + chip.width).toBeLessThanOrEqual(sheetBox.x + sheetBox.width);
 
-  await ride.click();
+  await sheet.getByRole("button", { name: translate("route.candidate.ride") }).click();
   const rideGraph = (await page
     .getByRole("region", { name: translate("ride.bottom.profile") })
     .getByRole("slider", { name: STARTS_WITH_PROFILE_CHART })
@@ -86,8 +103,8 @@ test("モバイル: 標高グラフの図は見出しのボタンに隠れず、
   expect(rideGraph.y + rideGraph.height).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
 });
 
-// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸び、試しの中身は
-// それより低いので、上限が中身より低くなる低さの画面で開き、本文に送る分を作る。
+// グラフの上から縦になぞると板の本文が動き、横になぞると地点を選ぶ（観点2）。板は中身の高さで画面の6割まで伸びるので、
+// 画面の高さを本文の中身の高さ以下にして、本文に送る分を作る（中身の高さは測って使い、決め打ちしない）。
 // touch-actionはタッチの始点の要素と祖先で決まり、計算後のCSSの値を読むだけでは効いているかが分からないので、
 // 実際に1本指のタッチを送って見る。
 test.describe("タッチ端末", () => {
@@ -99,7 +116,6 @@ test.describe("タッチ端末", () => {
   }) => {
     test.skip(browserName !== "chromium", "1本指のタッチの列はCDP（Chromiumだけの口）でしか送れない");
     await openMobileApp(page);
-    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: 320 });
     const sheet = await generateRoutes(page);
     await expandMobileSheet(sheet);
     const graph = sheet.getByRole("slider", { name: STARTS_WITH_PROFILE_CHART });
@@ -110,11 +126,13 @@ test.describe("タッチ端末", () => {
           (el) => getComputedStyle(el).overflowY === "auto",
         );
         if (body && to !== undefined) body.scrollTop = to;
-        return body?.scrollTop ?? -1;
+        return { top: body?.scrollTop ?? -1, content: body?.scrollHeight ?? 0 };
       }, to);
-    const scrollTopOfBody = () => scrollBody();
+    const { content } = await scrollBody();
+    await page.setViewportSize({ ...MOBILE_VIEWPORT, height: Math.min(MOBILE_VIEWPORT.height, Math.floor(content)) });
+    const scrollTopOfBody = async () => (await scrollBody()).top;
     // 本文を下端まで送る（グラフは見えたまま）。
-    const scrolled = await scrollBody(Number.MAX_SAFE_INTEGER);
+    const scrolled = (await scrollBody(Number.MAX_SAFE_INTEGER)).top;
     await expect(graph).toBeInViewport();
     expect(scrolled).toBeGreaterThan(0);
 

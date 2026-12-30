@@ -42,7 +42,7 @@ export interface CaptureContext {
   expect: typeof expect;
   /** e2e/fixtures.ts の段取りと応答（openMobileSheet・generateRoutes・doneJobFixture 等）。 */
   fixtures: typeof fixtures;
-  /** e2e/states.ts の全状態の走査の段取り（installScanMocks・splice 等）。 */
+  /** e2e/states.ts の全状態の走査の段取り（installScanMocks・editRoute 等）。 */
   states: typeof states;
   /** src/testing/costAxes.ts の費用の軸の一覧の雛形（costAxisCatalog・costAxisEntry 等）。モックの一覧を組むときに使う（画面の設定は
    * fixtures.clientConfigFixture）。 */
@@ -56,9 +56,9 @@ export interface CaptureContext {
    * backend は撮影用の資格情報を通さない）。選べなければ、選べるタブを並べて止まる。
    */
   openAdmin(options?: OpenAdminOptions): Promise<Locator>;
-  /** 「難所を色で見る」で選べるレンズの名前（一覧の並び順）。一覧は閉じた状態で返す。 */
+  /** 「負荷の色分け」で選べるレンズの名前（一覧の並び順）。一覧は閉じた状態で返す。 */
   lenses(): Promise<string[]>;
-  /** 「難所を色で見る」のレンズを名前で選び（null は選んでいない状態へ戻す）、読み終わりまで待つ。選べなければ、選べる名前を並べて止まる。 */
+  /** 「負荷の色分け」のレンズを名前で選び（null は選んでいない状態へ戻す）、読み終わりまで待つ。選べなければ、選べる名前を並べて止まる。 */
   chooseLens(label: string | null): Promise<void>;
   /**
    * 「地図に表示する情報」の一覧の行の名前で凡例の内訳を開き、その内訳を返す。一覧が閉じていれば開く。`row` を渡せば、その行の説明も開く。
@@ -70,7 +70,7 @@ export interface CaptureContext {
   /** 地図の見えている所（部品に覆われていない所）へ経度・緯度の点を寄せてから押す。点が画面の外や部品の下に来うるときに使う。 */
   clickVisible(lngLat: [number, number]): Promise<void>;
   /**
-   * 地図に描かれた、押すと開くもの（点の詳細・ルートの区間・乗り換えの帯等）を、経度・緯度を渡さずに1つ押す。
+   * 地図に描かれた、押すと開くもの（点の詳細・ルートの区間・編集の候補の線等）を、経度・緯度を渡さずに1つ押す。
    * `target` は地図の当たり判定の対象の名前（例: "point"）で、いまの地図に無い名前を渡すと押せる名前を並べて止まる。持つレイヤーが
    * 非表示・画面に描かれていないときも止まるので、open の layers・位置・倍率で描かれる状態にしてから呼ぶ。
    */

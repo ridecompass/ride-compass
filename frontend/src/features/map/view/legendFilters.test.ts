@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { hiddenAfterToggleAll, presentHiddenKeys, toggleHiddenKey } from "./legendFilters";
+import { hiddenAfterToggleAll, toggleHiddenKey } from "./legendFilters";
 
 describe("凡例で隠した行の保存先", () => {
   it("行を押すたびに隠す・戻すが入れ替わり、他の軸を残し、空にした軸も空の並びとして残す（最初に隠す行へ戻さない）", () => {
@@ -16,9 +16,5 @@ describe("凡例で隠した行の保存先", () => {
     { case: "1つでも隠れていれば、全部出す", hidden: ["step-0"], after: [] },
   ])("見出しのチェックは両方向を兼ねる: $case", ({ hidden, after }) => {
     expect(hiddenAfterToggleAll([{ key: "step-0" }, { key: "step-1" }], hidden)).toEqual(after);
-  });
-
-  it("いまの凡例に無い鍵（段の綴りや段数が変わる前の保存値）は、隠した行に数えない", () => {
-    expect(presentHiddenKeys([{ key: "x" }, { key: "y" }], ["y", "gone"])).toEqual(["y"]);
   });
 });

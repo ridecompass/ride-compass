@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, newFrozenContext, test } from "./test";
 import { installApiMocks } from "./apiMocks";
 import { installMapFinder } from "./liveMap";
 import { scanPinch, scanSpacingUtilities } from "./componentScans";
@@ -13,7 +13,7 @@ import {
   installScanMocks,
   openApp,
   resetPhase,
-  splice,
+  editRoute,
   traverse,
 } from "./states";
 
@@ -21,7 +21,7 @@ import {
 // （幅 × 段階とスマホ幅の板の顔を土台に、最前面で押せる開閉の部品を押せる限り）。配置の検査は状態ごと、部品の検査は
 // 土台ごとに各部品1回。観点2（ピンチ）はタッチの文脈（モバイル幅）だけで見る。
 // 土台ごとに1本にしてあり、CIでは幅ごとのジョブの中で土台を別の worker で並べて走らせる。
-// 各土台は開き直したページで、前の段階と同じ段取り（生成・乗り換え）と顔へ移る段取りを踏んでから辿る。
+// 各土台は開き直したページで、前の段階と同じ段取り（生成・ルート編集）と顔へ移る段取りを踏んでから辿る。
 
 for (const base of BASES) {
   test(`全状態の走査: ${base.name}`, async ({ browser }) => {
@@ -29,7 +29,7 @@ for (const base of BASES) {
     const started = Date.now();
     const { width, phase, face } = base;
     const touch = width === "mobile";
-    const context = await browser.newContext({ viewport: WIDTHS[width], isMobile: touch, hasTouch: touch });
+    const context = await newFrozenContext(browser, { viewport: WIDTHS[width], isMobile: touch, hasTouch: touch });
     const page = await context.newPage();
     await page.addInitScript(installPageHelpers);
     await page.addInitScript(installMapFinder);
@@ -46,8 +46,8 @@ for (const base of BASES) {
 
     await openApp(page);
     await assertWidthsStraddleBreakpoint(page);
-    if (phase !== "生成前") await generate(page, width);
-    if (phase === "乗り換え後") await splice(page, width);
+    if (phase === "生成後") await generate(page, width);
+    if (phase === "編集の候補") await editRoute(page, width);
     if (face) await enterFace(page, face);
     await resetPhase(page);
     const phaseStarted = Date.now();

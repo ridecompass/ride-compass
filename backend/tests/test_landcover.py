@@ -3,7 +3,6 @@
 入口は次のとおり。
 - `batch/derive_landcover.py: class_percentages_sql`: 区間ごとのクラス別の画素数から割合の行を返すSQL（PostGISで実行して確かめる）
 - `domain/landcover.py: LandcoverPercentages`: その行を受け取るモデル
-- `domain/landcover.py: check_landcover_classes`: クラスの宣言を、読む所のどこでも1つのクラスに決まらなければ断る（架空の宣言で見る。本番の宣言は読み込みの時点でこれを通る）
 
 ここで見ないもの:
 - 道の周りの帯から画素を数えること → `test_derive_landcover.py`
@@ -51,40 +50,23 @@ async def percentages(session, counts: list[tuple[int, int, int, int]]) -> list[
 
 
 @on_postgis
-async def test_no_data_and_clouds_are_left_out_of_the_denominator(road_graph_session):
-    [row] = await percentages(
-        road_graph_session, [(1, 0, FIRST, 30), (1, 0, NO_DATA, 500), (1, 0, CLOUDS, 500)]
-    )
+async def test_each_segment_has_the_shares_of_its_valid_pixels_when_it_has_enough(road_graph_session):
+    """割合は区間ごとに、No Data と Clouds を除いた画素を分母にして出す。有効な画素がちょうど下限の区間は行を持ち、下限に
+    満たない区間は行を持たない。"""
+    enough = int(MIN_VALID_PIXELS)
+    rows = await percentages(road_graph_session, [
+        (1, 0, FIRST, enough), (1, 0, NO_DATA, 500), (1, 0, CLOUDS, 500),
+        (1, 1, SECOND, enough),
+        (2, 0, FIRST, 10), (2, 0, SECOND, 30),
+        (3, 0, FIRST, enough - 1),
+    ])
 
-    assert row["valid_pixels"] == 30
-    assert row[field_of(FIRST)] == pytest.approx(100.0)
-
-
-@on_postgis
-async def test_a_segment_with_too_few_valid_pixels_has_no_row(road_graph_session):
-    enough = MIN_VALID_PIXELS
-    rows = await percentages(
-        road_graph_session,
-        [
-            (1, 0, FIRST, enough),  # ちょうど下限は行を持つ
-            (2, 0, FIRST, enough - 1),
-        ],
-    )
-
-    assert [row["osm_way_id"] for row in rows] == [1]
-
-
-@on_postgis
-async def test_segments_are_counted_separately(road_graph_session):
-    rows = await percentages(
-        road_graph_session,
-        [(1, 0, FIRST, 20), (1, 1, SECOND, 20), (2, 0, FIRST, 10), (2, 0, SECOND, 30)],
-    )
-
-    by_segment = {(row["osm_way_id"], row["segment_index"]): row for row in rows}
-    assert by_segment[(1, 0)][field_of(FIRST)] == pytest.approx(100.0)
-    assert by_segment[(1, 1)][field_of(SECOND)] == pytest.approx(100.0)
-    assert by_segment[(2, 0)][field_of(FIRST)] == pytest.approx(25.0)
+    assert {(row["osm_way_id"], row["segment_index"]): (row["valid_pixels"], row[field_of(FIRST)], row[field_of(SECOND)])
+            for row in rows} == {
+        (1, 0): (enough, pytest.approx(100.0), pytest.approx(0.0)),
+        (1, 1): (enough, pytest.approx(0.0), pytest.approx(100.0)),
+        (2, 0): (40, pytest.approx(25.0), pytest.approx(75.0)),
+    }
 
 
 @on_postgis
@@ -100,22 +82,3 @@ async def test_every_class_in_the_declaration_is_counted_and_the_row_fits_the_mo
 
     for cls in landcover.LANDCOVER_CLASSES:
         assert getattr(percentages_row, cls.percent_field) == pytest.approx(100.0 * counts.get(LULC_CLASS_PIXELS[cls.percent_field], 0) / total)
-
-
-def _class(field="a_percent", label="甲", color="#000001", description="d") -> landcover.LandcoverClass:
-    return landcover.LandcoverClass(field, label, color, description)
-
-
-@pytest.mark.parametrize(
-    "classes",
-    [
-        pytest.param((_class(), _class(label="乙", color="#000002")), id="割合列が重なる"),
-        pytest.param((_class(), _class(field="b_percent", color="#000002")), id="表示名が重なる"),
-        pytest.param((_class(), _class(field="b_percent", label="乙")), id="色が重なる"),
-        pytest.param((_class(field="a"),), id="割合列が接尾辞で終わらない"),
-        pytest.param((_class(description=" "),), id="説明が空"),
-    ],
-)
-def test_classes_that_cannot_be_told_apart_where_read_are_refused(classes):
-    with pytest.raises(ValueError, match="土地被覆"):
-        landcover.check_landcover_classes(classes)

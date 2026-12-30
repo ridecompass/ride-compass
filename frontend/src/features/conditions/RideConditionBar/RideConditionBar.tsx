@@ -33,9 +33,6 @@ export interface RideConditionBarProps {
   /** 巡航速度（km/h）。 */
   speedKmh: number;
   onSpeedKmhChange: (speedKmh: number) => void;
-  /** いまの「負荷の色分け」の周りの道の塗りが、出発時刻・巡航速度で決まっている。 */
-  linkedDeparture: boolean;
-  linkedSpeed: boolean;
 }
 
 const subscribeNothing = () => () => {};

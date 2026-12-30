@@ -17,6 +17,7 @@ export interface RouteProgress {
 /**
  * 現在地`position`の、ルート`segments`の上の距離（km）。前に当てた位置を覚えて、往復で続く側を選ぶのに使う。このルートで
  * まだ当てていなければ`startKm`（読み込み直す前に当てた位置。無ければnull）を前に当てた位置として使う。
+ * `headingDeg`は位置が持つ進む向き（無ければnull）で、往復で続く側を選ぶのに使う。
  * ルートを外れている間（`accuracyM`は位置の誤差）は外れる前に当てた距離で止め、ルートへ戻ったら戻った点から続ける。
  * 現在地が無い間（休んでいる間・最初の位置を待つ間）は前に当てた位置を出す。ルートが無ければ距離はnull。
  */
@@ -24,6 +25,7 @@ export function useRouteProgress(
   segments: readonly RouteSegmentShape[] | null,
   position: Coordinates | null,
   accuracyM: number | null,
+  headingDeg: number | null,
   startKm: number | null,
 ): RouteProgress {
   const track = useMemo(() => (segments === null ? null : routeTrack(segments)), [segments]);
@@ -37,8 +39,8 @@ export function useRouteProgress(
   );
   const away = useMemo(() => projected !== null && offRoute(projected, accuracyM), [projected, accuracyM]);
   const km = useMemo(
-    () => (projected === null || away ? null : locateOnRoute(projected, previousKm)),
-    [projected, away, previousKm],
+    () => (projected === null || away ? null : locateOnRoute(projected, previousKm, headingDeg)),
+    [projected, away, previousKm, headingDeg],
   );
   if (track !== null && km !== null && km !== previousKm) setLast({ track, km });
   if (track === null) return { km: null, offRoute: false };

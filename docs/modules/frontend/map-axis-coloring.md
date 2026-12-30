@@ -18,15 +18,14 @@
 | `features/map/mapCatalog.ts`・`features/map/useMapCatalog.ts` | 画面の設定と費用の軸の一覧のうち、地図だけが読むもの（`features/map/mapCatalog.ts: MapCatalog`。レンズ・ルートの線のモード・事故の収録年・較正値・道の線の層・地図に載るものの一覧）。届くまで・失敗の間はどれも無い |
 | `lib/mapDisplay/costLensPaint.ts` | 費用のレンズの段の塗りの宣言（`lib/mapDisplay/costLensPaint.ts: costLensPaint`）と、レンズの値と事実の数の書き方。地図の道・ルートの線・道の窓が同じ段と同じ書き方にする |
 | `hooks/useCostAxisCatalog.ts` | 費用の軸の一覧（`GET /api/cost-axes`）を画面が読む形で共有する取得（`services/costAxisCatalogApi.ts: getCostAxisCatalog`） |
-| `lib/mapDisplay/valueScale.ts` | 地図が値を塗る宣言（`lib/mapDisplay/valueScale.ts: MapPaintDeclaration`）・段の並び（`lib/mapDisplay/valueScale.ts: valueBands`）・値が段に入るかの式（`lib/mapDisplay/valueScale.ts: bandCondition`・`lib/mapDisplay/valueScale.ts: bandStep`）。ルート前の道の線・ルート後の色分け・凡例が共有する（下記「valueScale.ts」） |
+| `lib/mapDisplay/valueScale.ts` | 地図が値を塗る宣言（`lib/mapDisplay/valueScale.ts: MapPaintDeclaration`）・段の並び（`lib/mapDisplay/valueScale.ts: valueBands`）・値が入る段を選ぶ式（`lib/mapDisplay/valueScale.ts: bandStep`）。ルート前の道の線・ルート後の色分け・凡例が共有する（下記「valueScale.ts」） |
 | `features/map/scene/groups/axisLines.ts` | ルート確定前にレンズの値で道を塗る線の宣言。塗っているレンズのタイルのソースと、値のある道の段の色の実線・値の無い道の破線（下記「レンズの線」） |
 | `features/map/scene/wayValueFormula.ts` | 式の木をMapLibreの式へ置き換える唯一の所（下記「レンズの線」）。木の中身は持たず、節の種類ごとの置き換え方だけを持つ |
-| `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）が同じ式を通る |
+| `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標とその逆・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）・災害の範囲の印の格子（`hazardRanges.ts`）が同じ式を通る |
 | `lib/mapDisplay/mapColorLegend.ts` | 地図上の色分け凡例（`lib/mapDisplay/mapColorLegend.ts: MapColorLegendBand`型・`lib/mapDisplay/mapColorLegend.ts: buildRangeLegendBands`・`lib/mapDisplay/mapColorLegend.ts: rangeStepLabel`）の共通ロジックと、値が無い行（`lib/mapDisplay/mapColorLegend.ts: NO_DATA_LEGEND_BAND`）。凡例を作る関数（`features/map/view/lens.ts`）・道の属性の凡例（`features/map/scene/legends.ts`）が使う |
 | `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
 | `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の帯（段の数に依らない固定の幅）を示し（帯に数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）、タップで縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの帯の色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
 | `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「地図に表示する情報」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を行のすぐ下に開く |
-| `lib/lensLink.ts` | 走る条件のボタン（地図の向きの方位磁針・出発時刻・巡航速度）に付ける、いまの周りの道の塗りがその条件で決まっている印（輪と読み上げ）。下記「周りの道の色が拠る走る条件」 |
 | `features/map/layers/mapLayers.ts` | レンズの層（`features/map/layers/mapLayers.ts: isLensLayer`。記述子の印で判定。地図上チップの一覧`overlayChips`が除くのに使う） |
 | `features/map/MapView/MapView.tsx`（レンズの線の箇所のみ） | 画面の状態を宣言の入力へ渡すだけの配線（下記「MapView.tsx側の配線」）。レンズごとの処理は持たない |
 | `features/map/scene/groups/routes.ts` | 色分け線そのものを引く側。レンズの配色式と「値が無い」の式を受け取ってMapLibreの線レイヤーへ流す |
@@ -59,8 +58,8 @@
   （`features/map/useMapCatalog.ts: useMapCatalog`）に載る。式の木（backendがレンズごとの`map_lens.formula`で配る。走行方位で変わらないレンズは向きを選ばない木）・段・
   凡例・取得の状態はどのレンズも同じ部品が持つ。
 - **段**: backend が色の物差しを事実の値で刻んで配る段（名前は事実の値の範囲）をそのまま塗る。その道の本当の事実は道を押したときの窓に出す。
-- **ルートの線**: backendは区間に代償の内訳（`penalty`）と、地図のレンズと同じ量（`lens_seconds_per_km`。レンズid→1kmあたりの
-  代償の秒）を載せる。ルートの線のモードはこの値を地図と同じ段で塗る。長さ0の区間は値を持たず、「データなし」の破線になる。
+- **ルートの線**: backendは区間に代償の内訳（`penalty`）と、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。レンズid→1kmあたりの
+  代償の秒。区間で曲がる所の漕ぎ出しも入る）を載せる。ルートの線のモードはこの値を地図と同じ段で塗る。
 - **一覧が届く前**（ルートの線のモードが0件の間）と**数える軸が1つも無い間**は、ルートの線を値に依らず中立色の1色で引く
   （`features/map/scene/sceneInputs.ts`）。何も数えていないのに総合で塗ると、評価して1色になったように読める。
 
@@ -74,12 +73,9 @@
 **レンズを選んでいない状態は`UNSELECTED_LENS_ID`で表す**: ルート前は道を塗らず（ピルは画面の名前の短い形（辞書`frontend/messages/ja.json`の`common.burdenPaintShort`）を出し、読み上げは画面の名前（辞書の`common.burdenPaint`））、ルート後はルートの
 線を総合のレンズで塗る（ピルは費用の軸の一覧の総合の名前）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「地図に表示する情報」で消せる。
 
-**周りの道の色が拠る走る条件は、その条件を決めるボタンに印を付けて見せる**（`features/map/view/useLensControl.ts: lensConditions`を`useMapView`から
-`app/HomeMapPane.tsx`が地図の右の列の方位磁針へ、`app/page.tsx`が旅程の出発時刻・巡航速度の札へ渡し、ボタンは`lib/lensLink.ts`の輪と読み上げを付ける）。
-周りの道を塗っている間、そのレンズが変わる条件（`MapLens.conditions`。材料の要求へ載せる条件と、式の木の条件の節が読む条件）の
-ボタンにだけ付ける。走る向きは走行中の進む向きだけを木へ渡すので、方位磁針の印も走行中だけ付く（ルートの前は木がどの道も
-両向きのきつい向きで塗り、地図を回しても色は変わらない）。走行中の進む向きは保存されない——印が無いと、見えない条件で同じ道の
-色が変わる。
+**周りの道の色が走る条件（出発時刻・巡航速度・走る向き）で変わることは、条件の部品の説明の文で述べ、条件のボタンに印を付けない。**
+条件の札は色分けから離れた板の中にあり、印だけでは何を指すかが読めず、選んでいる・入力を求めていると読まれる。
+走る向きは走行中の進む向きだけを木へ渡す（ルートの前は木がどの道も両向きのきつい向きで塗り、地図を回しても色は変わらない）。
 
 **レンズ状態は1つ**（`features/map/view/useLensControl.ts: lens`。localStorageキーは`ridecompass:route-style-mode`。選択肢に無い値は
 `UNSELECTED_LENS_ID`へ戻す——費用の軸の一覧が届いてから読み直す）。ルート前は全道路、ルート後はルート線をこの1つの値から
@@ -99,11 +95,10 @@
 - `valueBands(paint)`: 塗る宣言から求める段の並び（低い段から、段ごとに鍵・下限・範囲の文字・色）。
   **ルート前の道の線（`scene/sceneInputs.ts`）・ルート後のルート線（`routeStyleModes.ts`）・凡例（`features/map/view/lens.ts`）が
   すべてこの1つの関数を通る**ため、同じレンズの同じ段はどこでも同じ鍵・色になる。
-- `bandCondition(bands, index, value)`: 値（MapLibreの式）が段に入るときに真になる式（`>= 下限`・`< 次の下限`）。
-  ルート後のルート線の色はこれで段を引き、ルート前の道の線の色は下の`bandStep`で引く。どれも
-  `>= 下限`で分けるので、**境界ちょうどの値はどこでも上の段に入る**。値が無い場合は呼ぶ側が先に分ける（欠損との大小比較は評価時エラーになる）。
-- `bandStep(bands, value, output)`: 値が入る段の出力を、値を1回だけ読む`step`で選ぶ式。ルート前の道の値の式は木を
-  置き換えた大きな式で、MapLibre は式を読む所ごとに写して運ぶため、段ごとに値を読む`bandCondition`を使わない。
+- `bandStep(bands, value, output)`: 値（MapLibreの式）が入る段の出力を、値を1回だけ読む`step`で選ぶ式。ルート前の道の線と
+  ルート後のルート線の色はどちらもこれで段を引き、画面の部品が段の色を引く`bandAt`も同じ`>= 下限`で分けるので、
+  **境界ちょうどの値はどこでも上の段に入る**。ルート前の道の値の式は木を置き換えた大きな式で、MapLibre は式を読む所ごとに
+  写して運ぶため、段ごとに値を読む式にしない。値が無い場合は呼ぶ側が先に分ける（`step`は NaN を受けると評価が止まる）。
 - **配色**: 段の色は評価の配色（緑→黄→赤→暗赤。中継点の色はbackendの`SEMANTIC_COLORS`の`evaluation_*`）の上にHSL色空間で
   置く。固定の色配列を持たないため、しきい値の個数が変わっても色が自動追従する。**緑は一番下の段だけ**——2段目から上は緑と黄の
   中間から暗赤までを均等に分ける。全部の段を均等に置くと、段が細かいほど下の数段がどれも緑に見え、「楽」に見える道が増える。
@@ -124,9 +119,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
   `features/map/mapHeading.ts: WAY_BEARING_STEP_DEG`刻みへ、走行中の速さは`features/ride/useRideWayConditions.ts: RIDING_SPEED_STEP_KMH`
   刻みへ丸める。丸めないと、向き・速さが揺れるたびに塗り直し・取り直しになる。
 - **式の木を地図の式へ置き換えるのは`scene/wayValueFormula.ts: wayValueExpression`だけ。** 値の無いことはNaN
-  （`["/", 0, 0]`）で表し、木の値の約束（backend `domain/way_value_formula.py`の先頭）に合わせる。丸め（`round`）と
-  折れ線（`interpolate`）は、MapLibreの同名の式を使わずに書く——MapLibreの`round`は中点を0から遠い側へ倒し、`interpolate`は
-  NaNで評価が止まり計算の順もnumpyと違う。段の境界で色が分かれるので、最下位の桁のずれがbackendと違う色になる。
+  （`["/", 0, 0]`）で表し、木の値の約束（backend `domain/way_value_formula.py`の先頭）に合わせる。段の境界で色が
+  分かれるので、最下位の桁のずれがbackendと違う色になる。
   backendと同じ値になることは、backendが出す表（`types/generated/way-value-expectations.json`）を
   `scene/wayValueFormula.test.ts`が通して確かめる。
 - **置き換えた式は、材料を読む所を少なく保つ。** MapLibreは`let`で束ねた式を、`var`で読む所ごとに評価し、描画の裏の処理へ
@@ -158,7 +152,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 - **候補は地図では選ばない**: 未選択候補の線（役割`candidateLine`、細い参考線）は当たり判定を
   持たず、押すと下の道の詳細が開く。候補の切り替えは一覧のタブだけで行う——複数の候補が同じ道を
   通る所で、区間の詳細を見ようとして別の候補へ切り替わらないようにする。ルートの当たり判定は
-  選択中候補の区間（役割`detailHit`）と乗り換えの帯（役割`spliceBandHit`）だけで、押した所で一番上に
+  選択中候補の区間（役割`detailHit`）とルート編集の候補（役割`editOptionHit`）だけで、押した所で一番上に
   描かれた地物だけを開くので、ルートの上を押しても下の道のポップアップは開かない。
 - **地図上の重ね順**（`scene/groups/routes.ts`が背面から前面の順に宣言し、
   `applyMapScene`がその順へ当てる）:
@@ -174,12 +168,14 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
   衝突判定を無効（`icon-allow-overlap`/`icon-ignore-placement: true`）にしてある——
   MapLibreは上のレイヤーから順にシンボルを配置するため、衝突判定を有効にすると主層の矢印と
   同位置・大きめのハロー層が全て落ち、色分け線が紺系の段では同色の矢印が線に沈む。
-- **選んだ区間の範囲の縁取り**（役割`selectedSection`）は、ルートの段のいちばん後ろに置く。選んでいる候補の縁取り
-  （役割`selectedHalo`）より太い不透明の紫の線で、どのルートの線にも隠されない外側へはみ出た所で範囲を示し、そのさらに後ろに
-  一回り太い白い縁（役割`selectedSectionEdge`）を敷く。半透明の帯だけでは、下に透ける道の色分けの紫・青の線に紛れる（中身は
+- **選んだ区間の範囲の縁取り**（役割`selectedSection`）は、選択中候補の区間の線（両脇の線まで）の上に、区間の線の縁取りより太い不透明の
+  紫の線で敷き、その外を一回り太い白い縁（役割`selectedSectionEdge`）で囲み、その上に選んだ区間の線だけを描き直す（役割
+  `selectedSectionCasing`→`selectedSectionLine`→両脇の線）。区間の線の外側へはみ出た所で範囲を示し、区間の色分けは帯の上に見える。
+  帯を区間の線の後ろに敷くと、同じ道を折り返す所で隣に並ぶ帰りの線が帯を覆い、半透明の帯だけでは下に透ける道の色分けの紫・青の線に
+  紛れる。矢印は、その上に置く（中身は
   [ルート設定・結果パネル](route-settings-and-results.md)「区間クリック詳細（selectedRouteSegment）」）。
 - **走り終えた所は薄める**: 走行モードの間、選択中候補の区間を走り終えた地点（刻みへ切り下げる）で分け、手前の色分け線と縁取りを
-  `mapDisplay.route.opacities.travelled`の濃さにする（区間の属性`travelled`で見分ける）。距離の決め方はpage-composition.md「走行モード」。
+  `mapDisplay.route.opacities.travelled`の濃さにする（区間の属性`faded`で見分ける。ルート編集で選んでいない道も同じ属性で薄める）。距離の決め方はpage-composition.md「走行モード」。
 - **進行方向の矢印は、本体を白・縁を濃色にする。** 区間の色分けは段で変わるため、線と同系色になりうる有彩色を本体に使わない。
   濃色の縁が線と基礎地図の双方から矢印を切り離す。
 - **矢印の大きさはズームに追従させる。** 画面上の固定ピクセルのままだと、拡大するほど周囲の
@@ -187,8 +183,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 - **選択中候補のハローは、候補線より下に敷く。** ハローは「いまどれを選んでいるか」を背後から
   示すもので、候補線より前へ出すと薄い暗色が線にかぶり、レンズの配色が濁る。
 - **当たり判定どうしの前後は、重なった場所で押したときにどちらが勝つかで決める。** 区間の
-  当たり判定は太く（幅24px）ルート全体を覆うため、乗り換え区間の帯の当たり判定はその前面へ
-  置く——後ろだと帯を一度も押せない。
+  当たり判定は太く（幅24px）ルート全体を覆うため、ルート編集の候補の当たり判定はその前面へ
+  置く——後ろだと候補を一度も押せない。
 
 ## lensTiles.ts（レンズのタイルのURL）
 

@@ -1,37 +1,42 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
 import FirstVisitIntro, { type useFirstVisitIntro } from "@/components/FirstVisitIntro/FirstVisitIntro";
+import { originMarkColor } from "@/components/PinMark/PinMark";
 import UsageGuide from "@/components/UsageGuide/UsageGuide";
 import LensControl from "@/features/map/LensControl/LensControl";
 import LocateButton from "@/features/map/LocateButton/LocateButton";
 import MapOverlayControls from "@/features/map/MapOverlayControls/MapOverlayControls";
 import MapOverview from "@/features/map/MapOverview/MapOverview";
 import { anyWeatherShown, overviewShown } from "@/features/map/MapOverview/overview";
+import { pointPin, type MapPin } from "@/features/map/MapView/MapPin";
 import MapView from "@/features/map/MapView/MapView";
-import type { PointFocus } from "@/features/map/MapView/mapCamera";
+import type { CameraRequest } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
-import { initialAim, type PlacedAim } from "@/features/map/StreetViewAim/streetViewAim";
+import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
+import type { usePagePanels } from "./usePagePanels";
+import { routeOnlyLook } from "@/features/map/view/mapLook";
+import { useRouteEditLook } from "@/features/route/useRouteEditLook";
+import { useRouteMarks } from "@/features/route/useRouteMarks";
 import type { useMapView } from "@/features/map/view/useMapView";
 import RideBottom from "@/features/ride/RideBottom/RideBottom";
 import RideDarkScreen, { RideDarkScreenButton } from "@/features/ride/RideDarkScreen/RideDarkScreen";
 import RideLockButton from "@/features/ride/RideLockButton/RideLockButton";
-import RideKeepCard from "@/features/ride/RideKeepCard/RideKeepCard";
 import RideModeButton from "@/features/ride/RideModeButton/RideModeButton";
 import RideVoiceButton from "@/features/ride/RideVoiceButton/RideVoiceButton";
 import TurnCard from "@/features/ride/TurnCard/TurnCard";
-import type { RideKeep } from "@/features/ride/useRideKeep";
 import type { useRideMode } from "@/features/ride/useRideMode";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
-import { useChosenProfileLayers, type ProfileLayerSelection } from "@/features/route/RouteProfile/useProfileLayers";
+import { profileLayers } from "@/features/route/RouteProfile/profileLayers";
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import { useClientConfig } from "@/hooks/useClientConfig";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
@@ -48,34 +53,27 @@ interface HomeMapPaneProps {
   riding: ReturnType<typeof useRideMode>;
   guidance: ReturnType<typeof useRideGuidance>;
   mapView: ReturnType<typeof useMapView>;
-  profileLayers: ProfileLayerSelection;
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
   rideArrivalClock: ((km: number) => number) | null;
   tapMode: MapTapMode;
   /** 地図に地点のピンと走りたい所の帯を出すか。 */
   routeMarksShown: boolean;
-  /** 地図に出した一時の選択（選んだ区間・小窓）の持ち主のパネル。 */
-  selectionOwner: string | null;
-  /** 地図に見せる地点（住所の検索で置いた地点・取り直した現在地）。 */
-  focusPoint: PointFocus | null;
-  onFocusPoint: (focus: PointFocus) => void;
+  /** ページの画面の状態（開いた小窓・Street View の矢印・走行中の黒い画面）と、それを変える操作。 */
+  panels: ReturnType<typeof usePagePanels>;
+  /** 寄せの頼みと、置く操作（ページが持つ）。 */
+  camera: { request: CameraRequest | null; show: (request: CameraRequest) => void };
   isMobile: boolean;
   /** スマホで地図の下の板を開いているか。 */
   sheetExpanded: boolean;
-  /** 地図でルートの区間を押して選んだ。 */
-  onRouteSegmentPick: () => void;
   usageGuideActive: boolean;
   onUsageGuideEnd: () => void;
   firstVisitIntro: ReturnType<typeof useFirstVisitIntro>;
-  rideKeep: RideKeep;
   /** 地図の小窓のボタンで、押した所を出発地・経由地・目的地に置く・保存する。 */
   onSpotPlace: (at: Coordinates, name: string | null, as: SpotPlacement) => void;
   /** 押した所`at`の、小窓のボタンが要る状態（保存しているか・経由地をまだ足せないか）。 */
   spotState: (at: Coordinates) => SpotState;
   /** ピンをつかんで動かしたあと。 */
   onPointMove: () => void;
-  /** 地図の左上の段に積む札（スマホで、詳細設定の道路の「地図に表示」で地図へ出た間）。 */
-  mapNotice: ReactNode;
 }
 
 /** 地図と、地図の上に重ねる操作。 */
@@ -86,128 +84,148 @@ export default function HomeMapPane({
   riding,
   guidance,
   mapView,
-  profileLayers,
   rideArrivalClock,
   tapMode,
   routeMarksShown,
-  selectionOwner,
-  focusPoint,
-  onFocusPoint,
+  panels,
+  camera,
   isMobile,
   sheetExpanded,
-  onRouteSegmentPick,
   usageGuideActive,
   onUsageGuideEnd,
   firstVisitIntro,
-  rideKeep,
   onSpotPlace,
   spotState,
   onPointMove,
-  mapNotice,
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
   const tBand = useTranslations("map.band");
   const mapOverlayEdge = useMapOverlayEdge();
-  const { results, splice } = route;
+  const { results, edit } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
   const navigating = riding.status !== "off";
-  // ほぼ黒の画面を出しているか。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。案内を終えると閉じる。
-  const [dark, setDark] = useState(false);
+  // ほぼ黒の画面を出しているか（走行中の画面）。入るのは音声案内を入れている間だけで、出したあとは音声案内を切っても出したまま。
+  const dark = panels.screen.ride.dark;
+  const setDark = (on: boolean) => panels.updateRide({ dark: on });
+  const streetViewAim = panels.screen.aim;
+  const setStreetViewAim = panels.placeAim;
   const [rideNoticeHost, setRideNoticeHost] = useState<HTMLDivElement | null>(null);
-  if (!navigating && dark) setDark(false);
-  // Street View を開く地点と向きの矢印。走り出したらしまう（右の列の出すボタンは、走っていない間だけ出す）。
-  const [streetViewAim, setStreetViewAim] = useState<PlacedAim | null>(null);
   // 「負荷の色分け」が「地図に表示する情報」の横に収まらない間は、下の段へ下げる。
   const lensRowRef = useCramped<HTMLDivElement>();
-  if (navigating && streetViewAim !== null) setStreetViewAim(null);
   const selected = results.selectedCandidate;
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
-  // 区間の小窓の「道路」のタブが組む、グラフに重ねられる層の全部（グラフで選んでいるかによらない）。
-  const segmentLayers = useChosenProfileLayers(profileLayers).available;
+  // 区間の小窓の「道路」のタブが組む、道の区分の層の全部。
+  const roadLayers = useClientConfig().roadClasses.map_layers;
+  const segmentLayers = useMemo(
+    () => profileLayers(roadLayers, mapView.look.roadAvoidance),
+    [roadLayers, mapView.look.roadAvoidance],
+  );
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
+  const editing = edit.editingRoute !== null;
+  const editLook = useRouteEditLook(edit.panel);
+  // 走行中と、走りたい所を描いている間は、難所の印を出さない（描く指を印が受けてしまう）。
+  const spotMarks = useRouteMarks(navigating || tapMode === "band" ? null : selected, {
+    spots: selected?.hard_spots ?? [],
+    focus: results.focusedSpots,
+    onFocus: results.focusSpot,
+  });
+  const look = useMemo(() => (editing ? routeOnlyLook(mapView.look) : mapView.look), [editing, mapView.look]);
+  const movedPoint = (place: (point: Coordinates) => void) => (point: Coordinates) => {
+    place(point);
+    onPointMove();
+  };
+  const conditionPins = (): MapPin[] => [
+    {
+      ...pointPin("origin", place.location, movedPoint(place.setManualLocation)),
+      originColor: originMarkColor(place.locationSource !== "default"),
+    },
+    ...conditions.waypoints.map((at, index) =>
+      pointPin(
+        "waypoint",
+        at,
+        movedPoint((point) => conditions.moveWaypoint(index, point)),
+        index,
+      ),
+    ),
+    ...(conditions.destination === null
+      ? []
+      : [pointPin("destination", conditions.destination, movedPoint(conditions.setDestination))]),
+  ];
+  const { places, onMove } = edit.draw.waypoints;
+  const editPins = (): MapPin[] => [
+    ...edit.pins,
+    ...edit.hints,
+    ...places.map((at, index) => pointPin("waypoint", at, (point) => onMove(index, point), index)),
+  ];
+  const pins = editing ? editPins() : routeMarksShown ? conditionPins() : [];
   const overview =
     viewport !== null &&
     overviewShown({
-      weatherShown: anyWeatherShown(mapView.look.dynamicWeather),
+      weatherShown: anyWeatherShown(look.dynamicWeather),
       zoom: viewport.zoom,
       sheetExpanded,
     }) ? (
-      <MapOverview
-        viewport={viewport}
-        dynamicWeather={mapView.look.dynamicWeather}
-        theme={mapView.look.mapTheme}
-        paneRef={paneRef}
-      />
+      <MapOverview viewport={viewport} dynamicWeather={look.dynamicWeather} theme={look.mapTheme} paneRef={paneRef} />
     ) : null;
 
   return (
     <div ref={paneRef} className="app-map-pane relative min-h-0 flex-1">
       <MapView
         routes={route.mapRoutes}
-        {...splice.map}
+        edit={editLook}
+        marks={editLook ?? spotMarks}
+        pins={pins}
+        onEditRoutePress={edit.onRoutePress}
         selectedRouteId={results.selectedRouteId}
-        selectedRouteName={results.selectedRouteId === null ? null : results.nameOf(results.selectedRouteId)}
+        selectedRouteName={results.selectedRouteId === null || editing ? null : results.nameOf(results.selectedRouteId)}
         location={place.location}
-        locationSource={place.locationSource}
-        look={mapView.look}
-        compassLinked={mapView.lensConditions.includes("bearing_deg")}
+        look={look}
         selectedRouteSegment={results.selectedRouteSegment}
-        routeFocus={results.routeFocus}
-        onRouteSegmentSelect={(segment) => {
-          results.selectSegment(segment);
-          if (segment !== null) onRouteSegmentPick();
-        }}
-        segmentFocus={results.segmentFocus}
+        onRouteSegmentSelect={results.selectSegment}
         onSegmentOutsideChange={results.setSegmentOutsideMap}
         // 選んでいる区間の小窓（道のりのグラフの表示の断面）。
         segmentDetail={
           selection !== null && selected !== null ? (
-            <SegmentDetail segment={selection.segment} layers={segmentLayers} />
+            <SegmentDetail segment={selection.segment} layers={segmentLayers} mapTheme={mapView.look.mapTheme} />
           ) : null
         }
         // 押した所の地点の小窓の題: 探して置いた地点のピンならその名前、ほかは辺り。
         spotArea={(at, render) => <PlaceAreaOf at={at} found={conditions.foundAt(at)} render={render} />}
         // 押した道の小窓の中身（区間の小窓と同じ部品で、道の事実だけを描く）。
         roadSection={(section, label, lead, facts) => (
-          <SegmentDetail segment={section} layers={segmentLayers} label={label} facts={facts}>
+          <SegmentDetail
+            segment={section}
+            layers={segmentLayers}
+            mapTheme={mapView.look.mapTheme}
+            label={label}
+            facts={facts}
+          >
             {lead}
           </SegmentDetail>
         )}
         onRouteSelect={results.selectRoute}
-        waypoints={conditions.waypoints}
-        bandEditing={{
-          bands: conditions.bands,
-          drawing: conditions.drawing,
-          onDrawn: conditions.addBand,
-          onUndo: conditions.undoBand,
-          onClear: conditions.clearBands,
-          onFinish: () => conditions.setDrawing(false),
-          onReverse: conditions.reverseBand,
-          onRemove: conditions.removeBand,
-        }}
-        destination={conditions.destination}
+        bandEditing={
+          editing
+            ? edit.draw
+            : {
+                bands: conditions.bands,
+                drawing: conditions.drawing,
+                refused: false,
+                ...conditions.bandEdits,
+                onStart: () => conditions.setDrawing(true),
+                onFinish: () => conditions.setDrawing(false),
+              }
+        }
         tapMode={tapMode}
         routeMarksShown={routeMarksShown}
-        selectionOwner={selectionOwner}
+        popup={panels.screen.popup}
+        onPopupChange={panels.openPopup}
         onSpotPlace={onSpotPlace}
         spotState={spotState}
-        onOriginMove={(point) => {
-          place.setManualLocation(point);
-          onPointMove();
-        }}
-        onWaypointMove={(index, point) => {
-          conditions.moveWaypoint(index, point);
-          onPointMove();
-        }}
-        onDestinationMove={(point) => {
-          conditions.setDestination(point);
-          onPointMove();
-        }}
-        focusPoint={focusPoint}
-        zoomFocus={mapView.zoomFocus}
+        cameraRequest={camera.request}
         // 出発地のピンが現在地にあって出ているときは、ピンが現在地を示すので点を重ねない。
         here={place.originAtHere && routeMarksShown ? null : place.here}
         ride={riding.map}
@@ -223,8 +241,7 @@ export default function HomeMapPane({
         {...mapOverlayEdge("top")}
         className="pointer-events-none absolute top-(--map-top-left-inset) left-(--map-top-left-inset) z-(--z-map-control) flex flex-col items-start gap-(--map-top-left-gap)"
       >
-        <MapOverlayControls {...mapView.overlayControls} />
-        {mapNotice}
+        {!editing && <MapOverlayControls {...mapView.overlayControls} />}
         {streetViewAim !== null && <StreetViewAimBar aim={streetViewAim} onEnd={() => setStreetViewAim(null)} />}
         {upcomingTurn !== null && (
           <TurnCard
@@ -264,17 +281,12 @@ export default function HomeMapPane({
           {overview}
         </div>
       )}
-      {/* 案内を終えた走りを送った結果のカードは、走行中のほかは初回の案内と同じ所に出し、出している間は初回の案内を出さない。
-          初回の案内は走行中も出す。 */}
-      {!navigating && rideKeep.step !== "hidden" ? (
-        <RideKeepCard rideKeep={rideKeep} />
-      ) : (
-        <FirstVisitIntro
-          shown={firstVisitIntro.shown}
-          onClose={firstVisitIntro.close}
-          originLocateFailed={place.locationFailure !== null}
-        />
-      )}
+      {/* 初回の案内は走行中も出す。 */}
+      <FirstVisitIntro
+        shown={firstVisitIntro.shown}
+        onClose={firstVisitIntro.close}
+        originLocateFailed={place.locationFailure !== null}
+      />
 
       {usageGuideActive && <UsageGuide onEnd={onUsageGuideEnd} />}
 
@@ -306,32 +318,44 @@ export default function HomeMapPane({
               locating={place.locating}
               error={place.locateError}
               onDismissError={place.dismissLocateError}
-              onLocate={() => place.locateMe((point) => onFocusPoint({ point, evenIfVisible: true }))}
+              onLocate={() => place.locateMe((point) => camera.show({ kind: "point", point, evenIfVisible: true }))}
             />
-            <StreetViewAimButton
-              aiming={streetViewAim !== null}
-              disabled={viewport === null}
-              onToggle={() =>
-                setStreetViewAim((shown) =>
-                  shown !== null || viewport === null
-                    ? null
-                    : initialAim(viewport, (selected?.geometry.coordinates as [number, number][] | undefined) ?? null),
-                )
-              }
-            />
+            {!editing && (
+              <StreetViewAimButton
+                aiming={streetViewAim !== null}
+                disabled={viewport === null}
+                onToggle={() =>
+                  setStreetViewAim(
+                    streetViewAim !== null || viewport === null
+                      ? null
+                      : initialAim(
+                          viewport,
+                          (selected?.geometry.coordinates as [number, number][] | undefined) ?? null,
+                        ),
+                  )
+                }
+              />
+            )}
           </>
         )}
-        <RideModeButton
-          status={riding.status}
-          error={riding.error}
-          onDismissError={riding.dismissError}
-          screenWakeLock={riding.screenWakeLock}
-          onRequestHeading={riding.requestHeadingAgain}
-          onPress={riding.press}
-          onRest={riding.rest}
-          onResume={riding.resume}
-          noticeHost={navigating ? rideNoticeHost : null}
-        />
+        {/* 走行中は、編集していても走行を休む・終えられるようにする。 */}
+        {(navigating || !editing) && (
+          <RideModeButton
+            status={riding.status}
+            error={riding.error}
+            onDismissError={riding.dismissError}
+            screenWakeLock={riding.screenWakeLock}
+            onRequestHeading={riding.requestHeadingAgain}
+            onPress={riding.press}
+            onRest={riding.rest}
+            onResume={riding.resume}
+            noticeHost={navigating ? rideNoticeHost : null}
+            choosing={panels.screen.ride.menu}
+            onChoosingChange={(menu) => panels.updateRide({ menu })}
+            wakeNoticeClosed={panels.screen.ride.wakeNoticeClosed}
+            onWakeNoticeClose={() => panels.updateRide({ wakeNoticeClosed: true })}
+          />
+        )}
         {navigating && <RideLockButton locked={riding.locked} onLock={riding.lock} onUnlock={riding.unlock} />}
         {voice.available && <RideVoiceButton on={voice.on} onToggle={voice.toggle} />}
         {voice.on && <RideDarkScreenButton onEnter={() => setDark(true)} />}
@@ -359,15 +383,12 @@ export default function HomeMapPane({
                 catalog={costCatalog}
                 penalty={profile.penalty}
                 elevationGainM={profile.elevation_gain_m}
-                lens={mapView.look.lens}
-                mapTheme={mapView.look.mapTheme}
                 progressKm={progress.km}
                 waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}
                 selected={results.selectedRouteSegment}
                 onSelect={results.selectSegment}
                 segmentOnMap={results.segmentOnMap}
-                layers={profileLayers}
                 riding
               />
             ) : null

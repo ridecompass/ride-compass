@@ -32,14 +32,14 @@ const triggerVariants = cva(
   cn(
     "text-hint",
     pressable,
-    "min-h-9 border-0 bg-transparent font-bold text-muted data-[state=active]:text-accent-text disabled:text-border",
+    "min-h-9 border-0 bg-transparent font-bold text-muted data-[state=active]:text-accent-text",
   ),
   {
     variants: {
       variant: {
         underline:
           "-mb-px flex-none rounded-t-sm border-b-2 border-transparent px-3 data-[state=active]:border-accent-strong data-[state=active]:bg-accent-bg",
-        segmented: "flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
+        segmented: "min-h-7 flex-none rounded-sm px-2 data-[state=active]:bg-accent-bg data-[state=active]:shadow-sm",
       },
     },
     defaultVariants: { variant: "underline" },

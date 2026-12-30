@@ -9,7 +9,6 @@ import Home from "@/app/page";
 import { ACCOUNT_KEY } from "@/hooks/useAccountStatus";
 import { translate } from "@/i18n/config";
 import { getQueryClient } from "@/lib/queryClient";
-import { CLIENT_TUNING_IDS } from "@/lib/clientConfig";
 import { accountStatus } from "@/testing/accountStatus";
 import {
   onBackend,
@@ -21,7 +20,7 @@ import {
 import { clientConfigResponse, roadClass, roadClassCatalog, roadMapLayer } from "@/testing/clientConfig";
 import { serveGenerationJobs } from "@/testing/generationJobs";
 import { installGeolocation } from "@/testing/geolocation";
-import { TAP_CONFIRM_MS } from "@/features/map/MapView/mapTaps";
+import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteCandidate, makeRouteSegment } from "@/testing/routeFixtures";
 import type { Coordinates, RouteCandidate, SpotPlacement } from "@/types/route";
@@ -37,7 +36,6 @@ export const FAR_VIEW = { west: 140, south: 36, east: 140.1, north: 36.1 } as co
 export const ROAD_CLASS_COLOR = { light: "#123456", dark: "#abcdef" } as const;
 
 const CLIENT_CONFIG = clientConfigResponse({
-  client_tuning: { [CLIENT_TUNING_IDS.minStretchKm]: 0.1 },
   // 道路のレイヤーは画面の設定が配る道の線の層で、一覧から出せる層が1つあればよい。
   road_classes: roadClassCatalog({
     map_layers: [
@@ -109,16 +107,14 @@ export function serveHome() {
 
 /** 地図で押した所に近い道を問われたら、押した所が`at`の道を返す（ほかの所は道が無い）。道の形は`at`から東へ延ばした線。
  * 届いた問いを順に積む配列を返す。 */
-export function serveRoadsAt(
-  roads: readonly { at: Coordinates; properties: Record<string, unknown>; layers?: Record<string, string> }[],
-) {
+export function serveRoadsAt(roads: readonly Coordinates[]) {
   return onBackend("POST", "/api/region/roads-at", ({ body }) => {
     const pressed = body as { longitude: number; latitude: number };
-    const found = roads.filter(({ at }) => at.longitude === pressed.longitude && at.latitude === pressed.latitude);
+    const found = roads.filter((at) => at.longitude === pressed.longitude && at.latitude === pressed.latitude);
     return Response.json(
-      found.map(({ at, properties, layers }) => ({
-        properties,
-        layers: layers ?? {},
+      found.map((at) => ({
+        properties: { feature_key: "1-0" },
+        layers: {},
         shape: [
           [at.longitude, at.latitude],
           [at.longitude + 0.001, at.latitude],
@@ -219,10 +215,10 @@ export function clickMap(at: Coordinates, features: PointedFeature[] = []) {
 }
 
 /** 地図の同じ所を続けて2回タップする。MapLibre はダブルクリックで地図の拡大を始め、利用者の操作で動いた出来事を出す。 */
-export function doubleClickMap(at: Coordinates, features: PointedFeature[] = []) {
+export function doubleClickMap(at: Coordinates) {
   pressMap(() => {
-    mapOnScreen().click(at, features);
-    mapOnScreen().click(at, features);
+    mapOnScreen().click(at);
+    mapOnScreen().click(at);
     mapOnScreen().emit("movestart", { originalEvent: new MouseEvent("dblclick") });
     mapOnScreen().emit("moveend");
   });
@@ -326,25 +322,25 @@ export function candidateCards() {
     .filter((button) => button.hasAttribute("aria-pressed"));
 }
 
-/** 「その他（⋮）」を開き、その奥の項目を押す。`scope`はその他のボタンを探す所（いくつも出ている画面で絞る）。 */
-export async function chooseMore(user: User, name: string, scope: HTMLElement = document.body) {
-  await user.click(within(scope).getByRole("button", { name: translate("common.moreMenu") }));
-  await user.click(await screen.findByRole("button", { name }));
-}
-
 /** 候補の見出しの「クリア」を押し、確認の窓で「クリア」を押す。 */
 export async function clearAll(user: User, scope: HTMLElement = document.body) {
-  await user.click(within(scope).getByRole("button", { name: translate("route.outcome.clear") }));
+  await user.click(within(scope).getByRole("button", { name: translate("common.moreMenu") }));
+  await user.click(screen.getByRole("button", { name: translate("route.outcome.clear") }));
   const dialog = screen.getByRole("dialog", { name: translate("route.outcome.clearTitle") });
   await user.click(within(dialog).getByRole("button", { name: translate("route.outcome.clearConfirm") }));
 }
 
-/** 条件の帯の「詳細設定」の区画（読み上げの名前は値まで含むので、頭で当てる）。 */
-export const DETAILS_TILE_NAME = new RegExp(`^${translate("route.routeForm.details")} `);
-
-/** 「詳細設定」の区画を押して、詳細設定（PC は2枚目の板、スマホは窓）を開く。 */
+/** 条件の帯の「プリセット」の一覧の末から、詳細設定（PC は2枚目の板、スマホは地図の下の板の顔）を開く。 */
 export async function openDetails(user: User) {
-  await user.click(screen.getByRole("button", { name: DETAILS_TILE_NAME }));
+  // 区画の読み上げの名前は今のプリセットの名前まで含むので、頭で当てる。
+  await user.click(
+    screen.getByRole("button", { name: new RegExp(`^${translate("route.profilePicker.value", { name: "" })}`) }),
+  );
+  await user.click(
+    screen.getByRole("button", {
+      name: translate("route.profilePicker.openDetails", { details: translate("route.routeForm.details") }),
+    }),
+  );
 }
 
 /** 2枚目の板の「条件へ戻る」を押す（PC）。 */

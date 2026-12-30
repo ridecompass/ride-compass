@@ -106,9 +106,9 @@ export const DEPARTURE = new RegExp(
   `^${translate("conditions.bar.withValue", { name: translate("conditions.departure.name"), value: "" })}`,
 );
 
-/** 翌日の日本時間`hour`時（datetime-localの値）。予報の範囲に収まり、実行した時刻に左右されない。 */
-export function tomorrowJst(hour: number): string {
-  const tomorrow = toJstLocalValue(new Date(Date.now() + 24 * HOUR_MS)).slice(0, "YYYY-MM-DD".length);
+/** `now`の翌日の日本時間`hour`時（datetime-localの値）。 */
+export function tomorrowJst(now: Date, hour: number): string {
+  const tomorrow = toJstLocalValue(new Date(now.getTime() + 24 * HOUR_MS)).slice(0, "YYYY-MM-DD".length);
   return `${tomorrow}T${String(hour).padStart(2, "0")}:00`;
 }
 
@@ -147,12 +147,12 @@ export async function expandMobileSheet(sheet: Locator) {
 }
 
 /** 箱の位置は小数の px で返るので、箱の中かを比べるときに許す丸めの分。 */
-export const BOX_SLACK = 0.5;
+const BOX_SLACK = 0.5;
 
-/** `frame`の中の操作（ボタン・リンク）のうち、`frame`の箱から出ているものの名前。操作が1つも無ければ落とす。 */
+/** `frame`の中の見えている操作（ボタン・リンク）のうち、`frame`の箱から出ているものの名前。操作が1つも無ければ落とす。 */
 export async function controlsOutside(frame: Locator): Promise<string[]> {
   const outer = (await frame.boundingBox())!;
-  const controls = await frame.locator("button, a").all();
+  const controls = await frame.locator("button:visible, a:visible").all();
   expect(controls.length).toBeGreaterThan(0);
   const outside: string[] = [];
   for (const control of controls) {
@@ -167,12 +167,16 @@ export async function controlsOutside(frame: Locator): Promise<string[]> {
   return outside;
 }
 
-/** 地図の下の板を「ルート設定」の顔の開いた段にし、「詳細設定」を押して、開いた詳細設定の窓を返す。 */
+/** 地図の下の板を「ルート設定」の顔の開いた段にし、「プリセット」の一覧の末から開いた詳細設定の板を返す。 */
 export async function openMobileDetails(page: Page): Promise<Locator> {
   const sheet = await openMobileSheet(page, "settings");
   await expandMobileSheet(sheet);
-  await sheet.getByRole("button", { name: new RegExp(`^${translate("route.routeForm.details")} `) }).click();
-  const details = page.getByRole("dialog", { name: translate("route.routeForm.details") });
+  await sheet
+    .getByRole("button", { name: new RegExp(`^${translate("route.profilePicker.value", { name: "" })}`) })
+    .click();
+  const name = translate("route.routeForm.details");
+  await page.getByRole("button", { name: translate("route.profilePicker.openDetails", { details: name }) }).click();
+  const details = page.getByRole("region", { name });
   await expect(details).toBeVisible();
   return details;
 }

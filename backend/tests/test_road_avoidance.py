@@ -13,13 +13,12 @@ import pytest
 from app.domain.attributes import CategoricalColumn
 from app.domain.road_avoidance import (
     AvoidanceLevel,
-    avoidance_rows,
     level_multipliers,
     level_strengths,
     resolve_road_avoidance,
     road_avoidance_masks,
 )
-from app.domain.road_classes import EMPTY_ROAD_CLASSES, AvoidanceClassification, AvoidanceOverride
+from app.domain.road_classes import AvoidanceClassification, AvoidanceOverride
 from app.domain.tuning import Tuning
 from tests.road_class_fixture import classification, map_layer, road_classes
 
@@ -49,11 +48,8 @@ DEFINITIONS = road_classes(
     ids=["省いた行は既定", "今の行の段", "選べない・公開していない・知らない行は読まない"],
 )
 def test_requested_levels_are_aligned_to_the_current_rows(requested, expected):
-    """選んだ段を落とすと、避けたはずの道を通る。選べない行を読むと、画面に出ない段が探索に効く。管理DBの分け方の行だけを比べる
-    （コードが持つ行は、管理DBに依らずいつも並ぶ）。"""
-    code_rows = {row.key for row in avoidance_rows(EMPTY_ROAD_CLASSES)}
-    resolved = resolve_road_avoidance(requested, DEFINITIONS)
-    assert {key: level for key, level in resolved.items() if key not in code_rows} == expected
+    """選んだ段を落とすと、避けたはずの道を通る。選べない行を読むと、画面に出ない段が探索に効く。"""
+    assert resolve_road_avoidance(requested, DEFINITIONS) == expected
 
 
 def multipliers(avoid: float, prefer: float) -> dict[AvoidanceLevel, float]:

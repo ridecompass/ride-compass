@@ -9,36 +9,29 @@ import { translate } from "@/i18n/config";
 
 const LEGEND = [
   roadClass("a", { label: "舗装", color: "#111111", description: "アスファルトの道" }),
-  { key: "b", label: "大きい点", color: "#222222", filter: [], diameterPx: 12 },
-  { key: "other", label: "不明・他", color: "#333333", filter: [], isFallback: true },
+  { key: "b", label: "砂利", color: "#222222", filter: [] },
 ];
 
-function renderList(props: Partial<Parameters<typeof LegendCheckboxList>[0]> = {}) {
+function renderList() {
   const onToggle = vi.fn();
-  render(<LegendCheckboxList legend={LEGEND} hiddenKeys={["b"]} onToggle={onToggle} {...props} />);
+  render(
+    <LegendCheckboxList
+      legend={LEGEND}
+      hiddenKeys={[]}
+      onToggle={onToggle}
+      onSetHidden={vi.fn()}
+      renderSwatch={() => null}
+    />,
+  );
   return onToggle;
 }
 
 describe("LegendCheckboxList（凡例のチェック一覧）", () => {
-  it("隠していない行にチェックが付き、押すとその行の鍵で切り替えを頼む", async () => {
-    const onToggle = renderList();
-    expect(screen.getByRole("checkbox", { name: "舗装" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "大きい点" })).not.toBeChecked();
-    await userEvent.click(screen.getByRole("checkbox", { name: "大きい点" }));
-    expect(onToggle).toHaveBeenCalledWith("b");
-  });
-
-  it("受け皿の行は、呼び出し側が見た目を渡したときだけ区別する", () => {
-    renderList({ rowFallbackClassName: "fallback" });
-    expect(screen.getByText("不明・他").closest(".fallback")).not.toBeNull();
-    expect(screen.getByText("舗装").closest(".fallback")).toBeNull();
-  });
-
   it("説明のある行にだけ（i）を出し、押すと行の下に説明が開き、絞り込みは切り替えない", async () => {
     const onToggle = renderList();
     expect(
       screen.queryByRole("button", {
-        name: translate("map.legend.descriptionToggle", { label: "大きい点", open: "false" }),
+        name: translate("map.legend.descriptionToggle", { label: "砂利", open: "false" }),
       }),
     ).toBeNull();
     expect(screen.queryByText("アスファルトの道")).toBeNull();

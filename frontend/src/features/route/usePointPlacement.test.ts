@@ -1,11 +1,11 @@
 /**
- * 地点（`usePointPlacement.ts`。出発地以外）——役を指して置くこと（経由地は足すか、何番目を置き直すか）と、経由地・目的地を
- * 動かす・消すこと、出発地・経由地・目的地の通る順の入れ替えと選んでいる行、検索・名前のある点で置いた地点の候補（その位置のままの
+ * 地点（`usePointPlacement.ts`。出発地以外）——経由地の上限、経由地・目的地を動かす・消すこと、出発地・経由地・目的地の通る順の入れ替えと選んでいる行、検索・名前のある点で置いた地点の候補（その位置のままの
  * 間だけ）と、周回の間に覚えておく目的地。
  *
  * ここで見ないもの:
  * - 置いた出発地を位置の持ち主が受け取ったあと → `hooks/useLocation.test.ts`
  * - 地図の小窓から置く場面 → `app/page.map.test.tsx`
+ * - 探して役を指して置くこと（出発地・経由地の足しと置き直し・目的地）と置いた地点の候補の名前 → `app/page.places.test.tsx`
  * - 条件を生成へ送る形 → `useRouteGeneration.test.ts`
  */
 import { act, renderHook } from "@testing-library/react";
@@ -213,23 +213,5 @@ describe("地点", () => {
     expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 1 });
     rerender({ loop: false });
     expect(result.current.destination).toEqual(D);
-  });
-
-  it("地点はその役割で置く（経由地は番号を指せばそれを置き直し、指さなければ足してその経由地を選ぶ）", () => {
-    const { result, onOriginPlace } = renderPoints();
-    const originShop = candidateAt(A, "出発の店");
-    act(() => result.current.placePoint("origin", A, originShop, null));
-    expect(onOriginPlace).toHaveBeenCalledWith(A);
-    expect(result.current.foundAt({ ...A })).toEqual(originShop);
-
-    act(() => result.current.placePoint("waypoint", B, candidateAt(B, "寄る店"), null));
-    expect(result.current.waypoints).toEqual([B]);
-    expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 0 });
-
-    act(() => result.current.placePoint("destination", C, candidateAt(C, "着く店"), null));
-    expect(result.current.destination).toEqual(C);
-
-    act(() => result.current.placePoint("waypoint", A, candidateAt(A, "寄り直す店"), 0));
-    expect(result.current.waypoints).toEqual([A]);
   });
 });

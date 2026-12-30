@@ -21,6 +21,7 @@ from collections import Counter
 
 import json
 
+import httpx
 import mapbox_vector_tile
 import pytest
 
@@ -28,14 +29,16 @@ from app.batch import derive_places
 from app.domain.map_display import (
     POINT_CLUSTER_CELLS_PER_TILE,
     POINT_COUNT_PROPERTY,
+    POINT_MEMBERS_LIMIT,
     POINT_MEMBERS_PROPERTY,
     POINT_SOURCE_KEY_PROPERTY,
 )
-from app.domain.region import ROAD_TILE_MAX_ZOOM, BoundingBox, tile_bounds_lonlat, tile_position, tiles_covering_bbox
+from app.domain.region import ROAD_TILE_MAX_ZOOM, BoundingBox, tile_bounds_lonlat, tiles_covering_bbox
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
-from app.infrastructure import derived_data_meta
 from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.infrastructure.road_graph_repository import RoadGraphRepository
+from app.main import app as main_app
+from tests.admin_auth import AUTH_HEADERS
 from tests.conftest import raw_connection
 from tests.source_ingest import (
     accident_record,
@@ -48,7 +51,7 @@ from tests.source_ingest import (
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
-Z = 16
+Z = ROAD_TILE_MAX_ZOOM + 1
 [(X, Y)] = tiles_covering_bbox(
     BoundingBox(min_latitude=35.6501, min_longitude=139.7001, max_latitude=35.6502, max_longitude=139.7002), Z)
 TILE = tile_bounds_lonlat(Z, X, Y)
@@ -57,6 +60,8 @@ CELL = (TILE.max_longitude - TILE.min_longitude) / POINT_CLUSTER_CELLS_PER_TILE
 #: タイルの真ん中の升目の中の点。経度・緯度とも升目の境目から升目の幅の1/4ずつ離す（緯度の升目の高さは経度の幅に近い）。
 LON = (TILE.min_longitude + TILE.max_longitude) / 2 + CELL / 4
 LAT = (TILE.min_latitude + TILE.max_latitude) / 2 + CELL / 4
+#: 配信の口が受ける一番細かいズーム（`Z`より1つ粗く、`Z`のタイルを含むのは`(X // 2, Y // 2)`）。升目は`Z`の倍の幅で、`LON`・`LAT`と`NEAR`だけずらした点は同じ升目に入る。
+SERVED_Z = ROAD_TILE_MAX_ZOOM
 #: まとめる距離（40m）より十分に近い／遠いずれ（度）。経度0.0001度は約9mで、束ねる升目の幅より狭い。0.002度は約180m。
 NEAR = 0.0001
 FAR = 0.002
@@ -115,19 +120,6 @@ async def test_a_poi_tile_outside_the_imported_roads_is_not_baked(road_graph_rep
     assert await _tile(road_graph_repository, "poi") is None
 
 
-async def test_each_poi_is_a_point_named_by_its_kind(road_graph_repository):
-    await _ingest_pois([
-        (LON, LAT, SIGNAL),
-        (LON + FAR, LAT, CROSSING),
-        (LON - FAR, LAT, STOP),
-        (LON, LAT + FAR, TOILETS),
-        (LON, LAT - FAR, {"name": "種別の付かないノード"}),
-    ])
-
-    assert _kinds(await _tile(road_graph_repository, "poi")) == Counter(
-        {"traffic_signals": 1, "crossing": 1, "stop": 1, "toilets": 1})
-
-
 async def test_a_crossing_beside_a_signal_is_drawn_as_the_signal(road_graph_repository):
     """信号の付いた交差点の横断歩道は信号として数えるので、地図でも信号の点に入る。点はまとめた元データの鍵を全部持ち、
     点の情報が違うとき、OpenStreetMap の側で同じ点を引ける。"""
@@ -140,30 +132,36 @@ async def test_a_crossing_beside_a_signal_is_drawn_as_the_signal(road_graph_repo
 
 
 async def test_nearby_stop_pois_merge_only_within_the_same_legend_row(road_graph_repository):
-    """凡例の同じ行（車道の踏切と歩道の踏切）は見分けられないので1点、別の行（一時停止と徐行）は近くても別の点。"""
+    """凡例の同じ行（車道の踏切と歩道の踏切）は見分けられないので1点、別の行（一時停止と徐行）は近くても別の点。点は種別の
+    名前を持ち、種別の付かないノードは点にしない。"""
     await _ingest_pois([
         (LON, LAT, LEVEL_CROSSING),
         (LON + NEAR, LAT, RAIL_FOOT_CROSSING),
         (LON + FAR, LAT, STOP),
         (LON + FAR + NEAR, LAT, GIVE_WAY),
+        (LON, LAT - FAR, {"name": "種別の付かないノード"}),
     ])
 
     assert _kinds(await _tile(road_graph_repository, "poi")) == Counter(
         {"level_crossing": 1, "stop": 1, "give_way": 1})
 
 
-async def test_stop_pois_merge_within_the_distance_the_counts_were_built_with(road_graph_repository):
-    """停止の点は、管理画面の今の上書きではなく、派生を作り直したときのまとめる距離でまとめる。地図の点の数が、停止回数として
-    数えた数と食い違わない。"""
-    await _ingest_pois([(LON, LAT, BOLLARD), (LON + CELL, LAT, BOLLARD)])
-    async with raw_connection() as conn:
-        await derived_data_meta.replace_tuning(conn, {STOP_CLUSTER_DISTANCE_ID: 5.0})
-        try:
-            tile = await _tile(road_graph_repository, "poi")
-        finally:
-            await derived_data_meta.replace_tuning(conn, {})
+async def test_stop_pois_merge_within_the_distance_set_on_the_admin_page(
+        road_graph_repository, app_on_test_database, admin_credentials):
+    """管理画面でまとめる距離を変えると、作り直さなくても、配る点のタイルのまとめ方がその値に変わる（前の値で焼いて置いた
+    タイルも配らない）。同じ升目の2つの停止の点は、まとめる距離の内なら1つの所、外なら2つの所として数える。"""
+    await _ingest_pois([(LON, LAT, BOLLARD), (LON + NEAR, LAT, BOLLARD)])
+    url = f"/api/region/point-tiles/poi/{SERVED_Z}/{X // 2}/{Y // 2}.pbf"
 
-    assert _kinds(tile) == Counter({"barrier": 2})
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=main_app), base_url="http://test") as client:
+        before = (await client.get(url)).content
+        response = await client.put(f"/api/admin/tuning/{STOP_CLUSTER_DISTANCE_ID}", json={"value": 5.0},
+                                    headers=AUTH_HEADERS)
+        after = (await client.get(url)).content
+
+    assert response.status_code == 200
+    assert [f["properties"][POINT_COUNT_PROPERTY] for f in _features(before, "poi")] == [1]
+    assert [f["properties"][POINT_COUNT_PROPERTY] for f in _features(after, "poi")] == [2]
 
 
 async def test_supply_pois_are_not_merged_into_one_place(road_graph_repository):
@@ -194,6 +192,21 @@ async def test_points_of_the_same_legend_row_in_one_cell_become_one_point_counti
     assert POINT_SOURCE_KEY_PROPERTY not in props
 
 
+async def test_a_cell_lists_named_points_only_up_to_the_limit_and_counts_the_rest(road_graph_repository):
+    """名前のある点が上限より多い升は、選び順（確からしさが同じなら経度の小さい方）の先頭から上限までを並べ、残りは数にだけ入れる。
+    小窓は並べた点を1行ずつ出し、残りを数で出す。"""
+    total = POINT_MEMBERS_LIMIT + 1
+    await _ingest_places([
+        overture_place_record(i, LON + CELL / 2 * i / total, LAT, f"店{i:02d}") for i in range(total)])
+
+    [feature] = _features(await _tile(road_graph_repository, "stop_place"), "stop_place")
+
+    props = feature["properties"]
+    assert props[POINT_COUNT_PROPERTY] == total
+    assert [name for name, *_ in json.loads(props[POINT_MEMBERS_PROPERTY])] == [
+        f"店{i:02d}" for i in range(POINT_MEMBERS_LIMIT)]
+
+
 async def test_points_of_different_legend_rows_in_one_cell_stay_apart(road_graph_repository):
     """凡例で行を隠したときに、ほかの行の点ごと消えない。"""
     await ingest_records("accident", [
@@ -205,23 +218,6 @@ async def test_points_of_different_legend_rows_in_one_cell_stay_apart(road_graph
 
     assert sorted((f["properties"]["fatal"], f["properties"][POINT_COUNT_PROPERTY]) for f in features) == [
         (False, 1), (True, 1)]
-
-
-async def test_the_most_zoomed_tile_is_cut_into_cells_as_wide_as_the_zoomed_out_ones(road_graph_repository):
-    """一番寄った縮尺のタイルも、引いた縮尺と同じ数の升目で束ねる。それより寄った地図はこのタイルを引き伸ばして描くので、
-    升目が細かいと隣り合う升目の代表点の絵が重なって描かれる。"""
-    x, y = (int(i) for i in tile_position(LON, LAT, ROAD_TILE_MAX_ZOOM))
-    tile = tile_bounds_lonlat(ROAD_TILE_MAX_ZOOM, x, y)
-    width = (tile.max_longitude - tile.min_longitude) / POINT_CLUSTER_CELLS_PER_TILE
-    lat = tile.min_latitude + width / 4
-    await ingest_records("accident", [
-        accident_record(1, tile.min_longitude + width / 4, lat),
-        accident_record(2, tile.min_longitude + width * 3 / 4, lat),
-    ])
-
-    [merged] = _features(await _tile(road_graph_repository, "accident", x, z=ROAD_TILE_MAX_ZOOM, y=y), "accident")
-
-    assert merged["properties"][POINT_COUNT_PROPERTY] == 2
 
 
 async def test_convenience_stores_come_from_the_stop_places_with_their_names_and_not_from_openstreetmap(
@@ -259,13 +255,6 @@ async def test_a_merged_point_on_a_tile_edge_is_drawn_once(road_graph_repository
 
 
 # --- 事故 --------------------------------------------------------------------
-
-
-async def test_accident_tiles_do_not_depend_on_the_imported_roads(road_graph_repository):
-    """事故は対象範囲を一括で取り込むので、道を取り込んでいない所でも範囲の外にしない。タイルの外の事故は出ない。"""
-    await ingest_records("accident", [accident_record(1, LON, LAT), accident_record(2, LON + 10 * FAR, LAT)])
-
-    assert len(_features(await _tile(road_graph_repository, "accident"), "accident")) == 1
 
 
 @pytest.mark.parametrize(

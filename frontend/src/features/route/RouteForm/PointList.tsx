@@ -49,9 +49,9 @@ export interface PointListProps {
   originLocated: boolean;
   /** 出発地が、最後に取れた現在地にあるか（真なら「出発地を現在地に戻す」を押せなくする）。 */
   originAtHere: boolean;
-  /** 出発地が仮の地点のまま「生成」を押した回数（0なら求めていない）。求めている間は出発地の行を強調し、`originRowRef`の行が
+  /** 出発地が仮の地点のまま「生成」を押し、まだ出発地が分からないか。真の間は出発地の行を強調し、`originRowRef`の行が
    * フォーカスを受けられるようにする。 */
-  originAsks: number;
+  originAsked: boolean;
   /** 出発地の行（求めたときに呼ぶ側がフォーカスを移す）。 */
   originRowRef: RefObject<HTMLLIElement | null>;
   /** 出発地を現在地へ戻す（現在地の取得もこの操作が兼ねる）。 */
@@ -84,7 +84,7 @@ export default function PointList({
   originManual,
   originLocated,
   originAtHere,
-  originAsks,
+  originAsked,
   originRowRef,
   onOriginReset,
   originFound,
@@ -189,7 +189,7 @@ export default function PointList({
           const title = pointTitle(target);
           const name = rowNames[index];
           const isOrigin = target.role === "origin";
-          const asked = isOrigin && originAsks > 0;
+          const asked = isOrigin && originAsked;
           const row = (
             <PointRow
               key={index}

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MoreMenu, MoreMenuItem } from "@/components/MoreMenu/MoreMenu";
+import { Callout } from "@/components/ui/Callout/Callout";
 import { Button, buttonVariants } from "@/components/ui/Button/Button";
 import { LogIcon } from "@/components/ui/icons/icons";
 import {
@@ -17,7 +18,6 @@ import {
   TermsIcon,
 } from "@/components/ui/icons/lucideIcons";
 import { textVariants } from "@/components/ui/Text/Text";
-import { Toggle } from "@/components/ui/Toggle/Toggle";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { cn } from "@/lib/cn";
 import { getQueryClient } from "@/lib/queryClient";
@@ -73,16 +73,12 @@ export default function HeaderMenu({
         {t("privacy")}
       </Link>
       <RideMetricsCopy />
+      {/* 開いたログの板はメニューの下に重なるので、これもメニューを閉じきってから開け閉めする。 */}
       {debugEnabled && (
-        <Toggle
-          variant="menu"
-          onClick={onToggleDebugConsole}
-          pressed={debugConsoleOpen}
-          usage={t("headerMenu.debugConsoleUsage")}
-        >
+        <MoreMenuItem afterClose onSelect={onToggleDebugConsole} usage={t("headerMenu.debugConsoleUsage")}>
           <LogIcon />
           {t("headerMenu.debugConsole", { shown: String(debugConsoleOpen) })}
-        </Toggle>
+        </MoreMenuItem>
       )}
       {/* 描き直しは表示が欠けたときの直しで、ふだんの操作と分けて下に置く。 */}
       <hr className="my-0.5 border-border" />
@@ -94,7 +90,7 @@ export default function HeaderMenu({
   );
 }
 
-/** 直近の走行の記録（`lib/rideMetrics.ts`）を写す行。メニューを開いたときに読む（走り終えてから開いて写す）。写したことは行の名前で見せるので、押しても閉じない。 */
+/** 直近の走行中の動作ログ（`lib/rideMetrics.ts`）を写す行。メニューを開いたときに読む（走り終えてから開いて写す）。写したことは行の名前で見せるので、押しても閉じない。 */
 function RideMetricsCopy() {
   const t = useTranslations("common.headerMenu");
   const { copied, error, copy } = useCopyToClipboard();
@@ -106,7 +102,7 @@ function RideMetricsCopy() {
         <CopyIcon />
         {t("rideMetrics", { copied: String(copied) })}
       </Button>
-      {error !== null && <p className={textVariants({ variant: "error" })}>{error}</p>}
+      {error !== null && <Callout tone="danger">{error}</Callout>}
     </>
   );
 }
@@ -122,7 +118,7 @@ function AppIdentity() {
   return (
     <div className="flex flex-col px-2 pt-1 pb-1.5">
       <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{t("appName")}</p>
-      {error && <p className={cn(textVariants({ variant: "error" }), "m-0")}>{error.message}</p>}
+      {error && <Callout tone="danger">{error.message}</Callout>}
       {!data && !error && (
         <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{t("headerMenu.versionLoading")}</p>
       )}

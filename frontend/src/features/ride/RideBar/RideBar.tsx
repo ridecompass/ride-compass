@@ -3,6 +3,7 @@
 import { HeaderStat, StatValue, WindValue, type HeaderWind } from "@/components/HeaderStat/HeaderStat";
 import { GoalFlagIcon, OffRouteIcon } from "@/components/ui/icons/icons";
 import { BicycleIcon, ClockIcon } from "@/components/ui/icons/lucideIcons";
+import { formatKm } from "@/lib/numberFormat";
 import { formatJstHourMinute } from "@/lib/time";
 import { useTranslations } from "next-intl";
 
@@ -39,7 +40,7 @@ export default function RideBar({ remaining, offRoute, mapBearingDeg, speedKmh, 
           <HeaderStat>
             <GoalFlagIcon size={16} />
             <span className="sr-only">{t("bar.remaining")}</span>
-            <StatValue unit="km">{remaining.remainingKm === null ? "—" : remaining.remainingKm.toFixed(1)}</StatValue>
+            <StatValue unit="km">{remaining.remainingKm === null ? "—" : formatKm(remaining.remainingKm)}</StatValue>
           </HeaderStat>
           <HeaderStat>
             <ClockIcon size={16} />

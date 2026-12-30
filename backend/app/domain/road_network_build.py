@@ -2,8 +2,8 @@
 
 道の事実から安く導ける値は、ここで取込範囲全体について1回だけ求める: 区間と頂点の階級、端のそばの向きの欠け、
 形の外接矩形、断面から決まる値（要約・点の間・標高の無い長さ・気圧を出す標高。勾配の規則は
-`domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（出どころが`profile`の勾配と登りの量。読み出した
-行列の列は値を持たず、ここで埋める）、数値の材料の平均。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの
+`domain/elevation_profile.py: interval_grade`の1つ）、断面から決まる材料（`domain/material_catalog.py: ProfileMaterial`の勾配と登りの量）と
+区間の上の点から決まる材料（`domain/material_catalog.py: PointMaterial`。どちらも読み出した行列の列は値を持たず、ここで埋める）、数値の材料の平均。ルート生成と地図（レンズ・区分の層・押した道の小窓）と派生データベースの
 書き出しは、ここで出した値を読み、要求の中で求め直さない。値は区間ごとに持ち、道1本にまとめた値は持たない。
 
 組む途中の列は書き先（`NetworkColumns`）が持ち、ここは区間を道の境目に揃えた束ごとに読んで書く——道路網の全区間の値を一度に
@@ -26,10 +26,12 @@ from app.domain.elevation_profile import (
     profile_summaries,
 )
 from app.domain.geo import bearings_between, to_degrees
-from app.domain.material_catalog import ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
+from app.domain.hard_spots import closing_point_keys
+from app.domain.material_catalog import CLOSING_POINT, ELEVATION_GAIN_PER_KM, GRADIENT_PERCENT
 from app.domain.place_cells import cells_of
 from app.domain.road_network import EDGE_POINT_RUNS, HIT_BOTH_WAYS, RoadNetwork, edge_key, is_edge_row_field
-from app.domain.search_graph import range_positions, run_starts
+from app.domain.search_graph import range_members, range_positions, run_starts
+from app.domain.shortcut_shape import shortcut_columns
 from app.domain.traffic_regulation import SLOT_FIELDS, RegulationKind, invariant_slots, regulation_codes
 
 
@@ -111,9 +113,7 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
     row_key = edge_key(edge_way_id, edge_segment)
     hit_key = edge_key(regulations.hit_way, regulations.hit_segment)
     low, high = np.searchsorted(row_key, hit_key, "left"), np.searchsorted(row_key, hit_key, "right")
-    per_hit = high - low
-    row = range_positions(low, per_hit)
-    hit = np.repeat(np.arange(len(hit_key)), per_hit)
+    hit, row = range_members(low, high - low)
     wanted = np.asarray(regulations.hit_forward)[hit]
     keep = (wanted == HIT_BOTH_WAYS) | (np.asarray(edge_forward)[row] == (wanted == 1))
     row, hit = row[keep], hit[keep]
@@ -182,14 +182,13 @@ _BATCH_ROWS = 200_000
 def build_road_network(
     columns: NetworkColumns, ordered: NetworkColumns, *, revision: int, numeric_ids: tuple[str, ...], categorical_ids: tuple[str, ...],
     categorical_vocab: tuple[tuple[str | None, ...], ...], reference_notes: tuple[tuple[str, str, str], ...], max_grade: float,
-    steepest_min_interval_m: float,
 ) -> RoadNetwork:
     """`columns`に書いた道の事実から、導く列を同じ`columns`へ書き、道を地図の場所の順に並べ替えて`ordered`へ写した
     `RoadNetwork`を組む。
 
-    書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_branch_count`）、区間（`edge_way_id`から
+    書いてある列: 頂点（`node_osm_id`・座標・`node_signal_place`・`node_stop_kinds`・`node_branch_count`）、区間（`edge_way_id`から
     `edge_shape_points`までの道の事実と、端のそばの向き。形から決まらない向きはNaN）、形の点、材料（`numeric_values`・
-    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、規制の欄（台帳の写しの規制の当たりも。その文は
+    `categorical_codes`・`distance_m`・`bearing_deg`・中点）、断面の点と、区間の上の点（`dismount_key`・`dismount_kind`）と、規制の欄（台帳の写しの規制の当たりも。その文は
     `reference_notes`）。区間の行は道・区間の番号順で、形と断面の
     点は区間ごとに道の順方向に1回だけ、区間の行の順に隙間なく並べ、両向きの行が同じ点を指す。`numeric_values`の断面から
     決まる列と、端のそばの向きの欠けは、書いてある列の中で埋める。
@@ -223,6 +222,7 @@ def build_road_network(
     weighted, known_length = np.zeros(len(numeric_ids)), np.zeros(len(numeric_ids))
     span_count = 0
     shape_ends = _point_ends(shape_start, batches, len(columns["shape_lon_e7"]))
+    closing_keys = closing_point_keys(columns["dismount_key"], columns["dismount_kind"])
 
     for (a, b), p1, s1 in zip(itertools.pairwise(batches), profile_ends, shape_ends, strict=True):
         rows = slice(a, b)
@@ -265,15 +265,16 @@ def build_road_network(
         derived["unknown_elevation_m"][rows] = spans.unknown_m
         derived["mean_elevation_m"][rows] = spans.mean_elevation_m
         summaries = dict(zip(SUMMARY_COLUMNS, profile_summaries(
-            start, points.astype(np.int64), forward, batch_elevation, batch_position, length, steepest_min_interval_m,
-            max_grade).T, strict=True))
+            start, points.astype(np.int64), forward, batch_elevation, batch_position, length, max_grade).T, strict=True))
         for name, column in summaries.items():
             if name != "average_grade":
                 derived[name][rows] = column
 
         batch_values = values[rows]
         for material_id, column in ((GRADIENT_PERCENT, summaries["average_grade"]),
-                                    (ELEVATION_GAIN_PER_KM, per_km(summaries["elevation_gain_m"], length))):
+                                    (ELEVATION_GAIN_PER_KM, per_km(summaries["elevation_gain_m"], length)),
+                                    (CLOSING_POINT, np.isin(edge_key(batch_way, np.asarray(columns["edge_segment"][rows])),
+                                                            closing_keys).astype(np.float64))):
             if material_id in numeric_ids:
                 batch_values[:, numeric_ids.index(material_id)] = column
         known = ~np.isnan(batch_values)
@@ -298,7 +299,7 @@ _NOT_ARRAYS = frozenset({"revision", "numeric_ids", "categorical_ids", "categori
 
 def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
     """`columns`の区間の行（道・区間の番号順）を、道ごとにまとめたまま道の外接矩形の入る場所の升目（`domain/place_cells.py`）の
-    順に並べ替えて`ordered`へ写し、升目ごとの行の範囲と区間の鍵の昇順の索引を書く。区間の行ごとの点（`EDGE_POINT_RUNS`）は
+    順に並べ替えて`ordered`へ写し、升目ごとの行の範囲と区間の鍵の昇順の索引と近道の表の形を書く。区間の行ごとの点（`EDGE_POINT_RUNS`）は
     道ごとのかたまりのまま並べ直す。ほかの列（頂点・規制）は行の意味が変わらないので、そのまま写す。"""
     way = columns["edge_way_id"]
     way_first = np.flatnonzero(run_starts(np.asarray(way)))
@@ -364,6 +365,9 @@ def _order_by_place(columns: NetworkColumns, ordered: NetworkColumns) -> None:
     keys = edge_key(ordered["edge_way_id"][first], ordered["edge_segment"][first])
     by_edge = np.argsort(keys, kind="stable")
     indexes |= {"sorted_edge_key": keys[by_edge], "sorted_edge_row": first[by_edge].astype(np.int64)}
+    # 近道の順位は、点を地図の上で並べて決める。向きを問わないので、座標の単位のまま渡す。
+    indexes |= shortcut_columns(
+        ordered["edge_from"], ordered["edge_to"], edge_key(ordered["edge_way_id"], ordered["edge_segment"]), columns["node_lon_e7"], columns["node_lat_e7"])
     for name, values in indexes.items():
         put(ordered, name, values)
     ordered.settle()
@@ -431,8 +435,8 @@ def per_km(amount: np.ndarray, distance_m: np.ndarray) -> np.ndarray:
 def along_way(material_id: str, values: np.ndarray, forward: np.ndarray, elevation_loss_m: np.ndarray,
               distance_m: np.ndarray) -> np.ndarray:
     """有向の行ごとの数値の材料`material_id`の値`values`（行の向きに走った値）を、道の向き（形の始点から終点）に走った値にする。
-    向きで値の変わる材料は、断面から決まる2つだけ: 逆向きの行は、勾配の符号を返し、登りの量はその行の下りの量
-    （`elevation_loss_m`。道の向きに走ったときの登り）を1kmあたりにしたものにする。"""
+    断面から決まる2つは、逆向きの行なら、勾配の符号を返し、登りの量はその行の下りの量（`elevation_loss_m`。道の向きに走ったときの
+    登り）を1kmあたりにしたものにする。ほかは行の値のまま——向きで変わるのは一時停止の数だけで、逆向きの行が来る道は逆向きにしか走れない。"""
     if material_id == GRADIENT_PERCENT:
         return np.where(forward, values, -values)
     if material_id == ELEVATION_GAIN_PER_KM:

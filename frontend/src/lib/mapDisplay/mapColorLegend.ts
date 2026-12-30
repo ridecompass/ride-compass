@@ -44,7 +44,7 @@ function rangeStepLabel(lower: number | null, upper: number | null, unit: string
 }
 
 /** 境界（昇順、段の数−1件）と色（段の数ぶん）から凡例の段を組む。`labels`（段の数ぶん）があれば、範囲の前に体感ラベル
- * を添える（例:「強い向かい風[2〜6m/s]」）。無い段・`null`の段は範囲だけを書く。`lowest`は最初の段の下限で、
+ * を添える（例:「強い向かい風（2〜6m/s）」）。無い段・`null`の段は範囲だけを書く。`lowest`は最初の段の下限で、
  * それより下を塗らない段の並びが渡す（無ければ最初の段は「〜未満」と書く）。 */
 export function buildRangeLegendBands(
   boundaries: readonly number[],

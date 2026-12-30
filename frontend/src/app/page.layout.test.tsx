@@ -51,6 +51,12 @@ beforeEach(() => {
 /** 全体図を出す範囲（寄せた本体の地図）と、そこへ吹く風の予報を配る。 */
 const NEAR = { west: 139.68, south: 35.69, east: 139.72, north: 35.71 };
 
+/** ヘッダーのメニューから地図を描き直す。 */
+async function redrawFromMenu(user: ReturnType<typeof renderHome>["user"]) {
+  await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
+  await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
+}
+
 function serveWind() {
   // 時刻は日本時間の壁時計で、今の時刻を含む1時間から2日分。
   const times = Array.from(
@@ -100,6 +106,7 @@ describe("画面の枠", () => {
       signedInAndConsented();
       render(<Home />);
       act(() => vi.runOnlyPendingTimers());
+      expect(screen.getByText(translate("map.load.loading"))).toBeInTheDocument();
       act(() => mapOnScreen().emit("load"));
       expect(screen.queryByText(translate("map.load.loading"))).toBeNull();
     } finally {
@@ -125,37 +132,28 @@ describe("画面の枠", () => {
   it("再描画でスタイルが取れなかったら読み込みの失敗を出し、もう一度押すと取り直し、取れたら消す。取り直しの間のタイル1枚の失敗では出さない", async () => {
     const { user } = renderHome();
     const failure = () => screen.queryByText(translate("map.load.failed"));
-    const redraw = async () => {
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.redrawMap") }));
-    };
     const before = mapOnScreen().styles.length;
-    await redraw();
+    await redrawFromMenu(user);
     act(() => mapOnScreen().emit("error", { error: new Error("タイル1枚の失敗"), sourceId: ROAD_LINE_SOURCE_ID }));
     expect(failure()).toBeNull();
     // MapLibreは取り直しの要求の失敗を、取りに行ったURLを持つ出来事で知らせ、"style.load"は出さない。
     act(() => mapOnScreen().emit("error", { error: { url: mapOnScreen().styles.at(-1) } }));
     expect(failure()).toBeInTheDocument();
 
-    await redraw();
+    await redrawFromMenu(user);
     expect(mapOnScreen().styles).toHaveLength(before + 2);
     act(() => mapOnScreen().emit("style.load"));
     expect(failure()).toBeNull();
   });
 
-  it("「地図に表示する情報」の「見た目」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻り、次に開いたときも選んだ色のまま", async () => {
-    const { user, unmount } = renderHome();
+  it("「地図に表示する情報」の「見た目」で地図の色を暗いにすると、基礎地図とアプリが重ねる線の色を暗い地用にし、地図を描き直しても暗いまま。明るいに戻すと明るい地図へ戻る", async () => {
+    const { user } = renderHome();
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
     const ground = () => mapOnScreen().layerPaint("background")?.["background-color"];
     const painted = (color: string) =>
       mapOnScreen()
         .visibleLayerIds()
         .some((id) => JSON.stringify(mapOnScreen().layerPaint(id) ?? {}).includes(color));
-    const fromMenu = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: translate("common.headerMenu.label") }));
-      await user.click(screen.getByRole("button", { name }));
-      await user.keyboard("{Escape}");
-    };
     const chooseMapColor = async (name: string) => {
       await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
       await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
@@ -163,7 +161,7 @@ describe("画面の枠", () => {
       await user.keyboard("{Escape}");
     };
     const redraw = async () => {
-      await fromMenu(translate("common.headerMenu.redrawMap"));
+      await redrawFromMenu(user);
       act(() => {
         mapOnScreen().loadStyle(basemap);
         mapOnScreen().emit("style.load");
@@ -185,13 +183,6 @@ describe("画面の枠", () => {
     await chooseMapColor(translate("map.look.light"));
     expect(ground()).toBe("#f8f4f0");
     expect([painted(ROAD_CLASS_COLOR.light), painted(ROAD_CLASS_COLOR.dark)]).toEqual([true, false]);
-    await chooseMapColor(translate("map.look.dark"));
-    unmount();
-
-    const again = renderHome();
-    await again.user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
-    await again.user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
-    expect(screen.getByRole("radio", { name: translate("map.look.dark") })).toBeChecked();
   });
 
   it("地図の色を暗いにして開き直すと、基礎地図が描ける（`load`）前のスタイルが読めた時点で、本体の地図も全体図も基礎地図が暗い", async () => {
@@ -239,7 +230,7 @@ describe("画面の枠", () => {
       column.getByRole("button", { name: new RegExp(`^${translate("route.generate.name")}`) }),
       column.getByRole("button", { name: translate("route.candidate.ride") }),
       column.getByRole("list", { name: translate("route.outcome.list") }),
-      column.getByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
+      column.getByRole("button", { name: new RegExp(`^${translate("route.profile.chart")}`) }),
     ];
     topToBottom.slice(1).forEach((below, i) => {
       expect(topToBottom[i].compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

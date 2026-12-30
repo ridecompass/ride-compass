@@ -6,7 +6,7 @@
  * 端末の時刻帯によらないという約束そのもの。
  *
  * ここで見ないもの:
- * - 時刻の一覧をどう作り、どのコマを見せるか → 使う側（`features/map/layers/dynamicWeather.test.ts`・
+ * - 時刻の一覧をどう作り、どのコマを見せるか → 使う側（`features/map/layers/weatherSources.test.ts`・
  *   `features/conditions/RideConditionBar`）
  */
 import { describe, expect, it } from "vitest";

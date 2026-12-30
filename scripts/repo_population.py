@@ -6,6 +6,7 @@
 宣言の鍵:
   - `unmaintained`: 記録。**維持しない**（`docs/records/README.md`）。記録時点で嘘が無ければよく、後から実装と食い違っても
     欠陥ではないので、整合を求める対象にしない。実在はするので、実在の母集団には入れる。
+  - `vendored`: 配布元の版をそのまま置いたもの。ここでは直さないので、規模に数えず、名前の照合の対象にしない。
   - `scaffold`: テストのファイル名を持たないテストの足場の置き場（`/tests/`・`/test/`の外にあるもの）。
   - `generated`: backend の宣言から作る生成物の置き場。`generatedWithoutNames`はそのうち API の型のファイルで、宣言の値を持たない。
   - `nameKey`・`nameMinLength`・`japanese`: 生成物が名前として配る値（鍵が`nameKey`の日本語の値）の取り方。短い値は
@@ -26,6 +27,7 @@ from repo_git import run
 _DECLARED = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
 
 UNMAINTAINED_PREFIXES: tuple[str, ...] = tuple(_DECLARED["unmaintained"])
+VENDORED_PREFIXES: tuple[str, ...] = tuple(_DECLARED["vendored"])
 SCAFFOLD_PREFIXES: tuple[str, ...] = tuple(_DECLARED["scaffold"])
 GENERATED: str = _DECLARED["generated"]
 GENERATED_PREFIXES: tuple[str, ...] = (GENERATED,)
@@ -64,8 +66,8 @@ _PROSE_SUFFIXES = frozenset({".md", ".py", ".sql"}) | _HASH_COMMENT_SUFFIXES | _
 
 
 def is_maintained_prose(rel_path: str) -> bool:
-    """維持する対象のうち、人が読む文の範囲を切り出せるファイルか（記録は維持しないので外す）。"""
-    return Path(rel_path).suffix in _PROSE_SUFFIXES and not rel_path.startswith(UNMAINTAINED_PREFIXES)
+    """維持する対象のうち、人が読む文の範囲を切り出せるファイルか（記録と、配布元の版をそのまま置いたものは外す）。"""
+    return Path(rel_path).suffix in _PROSE_SUFFIXES and not rel_path.startswith(UNMAINTAINED_PREFIXES + VENDORED_PREFIXES)
 
 
 def _line_offsets(text: str) -> list[int]:

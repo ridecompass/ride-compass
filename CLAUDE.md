@@ -26,6 +26,12 @@
 | **.claude/commands/review.md**（`/review`） | 複数の変更を並べて初めて判断できる、周期実行向きのチェック（複雑度のトレンド・UI一貫性等） | 1タスク単体では判断材料が無いもの。grep一発で済む安価で機械的なチェックは`scripts/review_checks.py`の検知器にし（足す条件は .claude/rules/fixing.md「機械で強制する条件は厳しい」）、ここには二重チェックとしてのみ残す |
 | **docs/records/** | 2026-09-28 までの記録（タスク・決定）。**維持しない**。新しい記録は issue に書く | 記録時点で嘘がなければよく、訂正は新しい記録で行う。レビュー・検知器の対象外（`docs/records/README.md`） |
 
+**足す前の大前提**: ルール・仕組み（決まり・検査・見張り・断り・自動の判定・手順等）を足す・勧める前に、次の3つに答えてタスクに書く。
+答えられないか、釣り合わなければ足さない。
+1. それが守りたいものは何か（その壊れが起きた・起きうることを示す記録）。
+2. 掛かるコスト（作る・守らせる・待つ・読む・直し続ける手間）は釣り合うか。
+3. それで守れない範囲はどこか。そこまで覆うために、手続きを歪めていないか。
+
 **ルール・基準は、上の表の置き場（リポジトリ）にだけ置く。** Claude の自動の記憶には、開発機の環境の事実（パス・道具の癖等）
 だけを置き、ルールを置かない（記憶は担当にも別のセッションにも届かず、誰も見直さない）。
 
@@ -56,19 +62,19 @@ docs/conventions/ にある（.claude/rules/・.claude/skills/ のものはパ�
 | 外部データソースを使う・使い方を変える | docs/architecture/data-sources.md: 使い方 |
 | 費用の軸・道の区分を足す・消す・調整する | .claude/rules/deployment-sync.md: コミットと同時に揃えるもの／.claude/skills/production-data/SKILL.md: 本番へ効かせたい道の区分・費用の軸の変更は、本番の管理APIへ入れる |
 | 指摘・不具合を直す | .claude/rules/fixing.md（全文） |
-| テストを書く | .claude/rules/testing.md: 確かめる高さ・単体で確かめるかを、コードの種類で先に決める・そのテストは要るか（3問を順に）・挙動を変えたら、入口で確かめる（書く場所・足場に固有の決まりは、その場所の `.claude/rules/testing-*.md` が `paths` で読まれる） |
+| テストを書く | .claude/rules/testing.md: 確かめる高さ・単体で確かめるかを、コードの種類で先に決める・約束に無い前提を置かない・そのテストは要るか（3問を順に）・挙動を変えたら、入口で確かめる（書く場所・足場に固有の決まりは、その場所の `.claude/rules/testing-*.md` が `paths` で読まれる） |
 | テストを消す・まとめる・見直す | .claude/rules/testing-review.md（全文）／3つの層を見直す1回は .claude/skills/test-review/SKILL.md（全文） |
 | テストを実装から起こし直す | .claude/rules/testing-rewrite.md（全文） |
 | テストや検査を回す | .claude/skills/run-checks/SKILL.md: 手元の検査の回し方・検査の置き場（手元・作業ブランチのCI・masterのCI）・開発機でのbackendテストの回し方／.claude/rules/testing.md: テストが落ちたときの直し方（①〜⑥）・警告は既定でエラー |
 | 画面を撮る | .claude/skills/task-work/SKILL.md: 実装担当（5 の画面に届く変更のキャプチャ） |
-| コミットする | flow.md: コミット／.github/pull_request_template.md（増減）／.claude/rules/deployment-sync.md: コミットと同時に揃えるもの／製品かテストのコードを変えたら .claude/skills/simplify/SKILL.md（全文） |
+| コミットする | flow.md: コミット／.claude/rules/deployment-sync.md: コミットと同時に揃えるもの／製品かテストのコードを変えたら .claude/skills/simplify/SKILL.md（全文） |
 | PR を出す | .claude/skills/task-work/SKILL.md: 実装担当（4〜6） |
 | PR を確かめてマージする | .claude/skills/task-work/SKILL.md: 検証担当・競合を解く |
 | 本番へ書く | flow.md: 自動で進めないもの／.claude/skills/dev-session/SKILL.md: 本番へ書く／.claude/skills/production-data/SKILL.md: 本番へ効かせたい道の区分・費用の軸の変更は、本番の管理APIへ入れる・派生データの作り直し |
 | 本番を読む | docs/modules/backend/cross-cutting-infrastructure.md の `run_probe.py` の行／docs/architecture/tech-stack.md: 本番の宛先／docs/architecture/setup.md: 開発機の本体のチェックアウトの遅れ |
 | 起票する・流れ（手順・道具・ゲート・検査）で困った | .claude/skills/file-issue/SKILL.md: 流れの摩擦を記録する・起票する・issue の形・ラベルと種類と欄（規模の札・優先度の見積もり）・前後関係と組 |
 | 問う・保留する | .claude/skills/ask/SKILL.md: 問い・答え・保留と棚卸 |
-| 文書を書く | 上の「ドキュメント階層」／.claude/rules/documentation.md（全文）／.claude/rules/comments.md: 残すと決めたものの行き先 |
+| 文書を書く | 上の「ドキュメント階層」／.claude/rules/documentation.md（全文）／.claude/rules/comments.md: 残すと決めたものの行き先／文章は yomiyasu で推敲し、付属の検査まで回す（.claude/skills/yomiyasu/SKILL.md。配布元の版をそのまま置いたものなので、中は直さない） |
 | 流れの道具（`tools/flow-gate`・担当のワークフロー）を変える | flow.md: ゲートを変える・公開する・担当が書けないファイル／.claude/skills/task-work/SKILL.md: 検証担当（1） |
 | 作業ツリーを作る・依存を入れる | docs/architecture/setup.md: 作業ツリーどうしで node_modules を共有しない |
 | 周期レビューをする | .claude/commands/review.md（全文） |
@@ -85,8 +91,8 @@ docs/conventions/ にある（.claude/rules/・.claude/skills/ のものはパ�
   CPU を使っていることを進んでいる根拠にしない。見込みからずれたら、新しい見込みを当て推量で出さず、ずれをその時点で報告する。
 - **一覧（状態・残り）を見せる前に、今の状態を読み直す。**
 - **コードの構造について言う前に、機械的に列挙する**: 「◯◯は2か所にある」「唯一の定義だ」「この形は
-  他に無い」は思い出しで言わず、grepかASTで数えた結果を先に出す。所要時間も同じで、実測の無い数字は
-  出さず「未計測」と言う。
+  他に無い」は思い出しで言わず、grepかASTで数えた結果を先に出す。作業の見込みも思い出しで言わず、
+  `GH_TOKEN=$FLOW_BOT_TOKEN python scripts/estimate.py`（変更の行数ごとの、担当の実装の時間）を根拠に幅で言い、ユーザーの確認の待ちと分けて言う。
 - **測る前に母集団の定義を書く**（定義が無いと、問い直されるたびに数字が変わる）。
 - **列挙器そのものの穴を疑う**: 機械が見ていない形（関数を参照で渡す`asyncio.to_thread(f, ...)`・
   属性を文字列で指す`setattr(mod, "X", ...)`等）は0件として出る。0件だったときこそ、その形が拾えて

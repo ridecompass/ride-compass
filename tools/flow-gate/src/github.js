@@ -1,8 +1,8 @@
 // GitHub の REST と GraphQL を、App（env.APP_ID と PKCS#8 の env.APP_KEY）のインストールの名義で打つ。失敗には、やり直せば直りうるか
-// （5xx・つながらない・REST と GraphQL の上限）を transient で付け、上限なら打ち直してよい時刻を retryAt に載せる（やり直すのは src/inbox.js: Inbox）。
+// （5xx・つながらない・REST と GraphQL の上限）を transient で、応答の HTTP の status を status で付け、上限なら打ち直してよい時刻を retryAt に載せる（やり直すのは src/inbox.js: Inbox）。
 const API = "https://api.github.com";
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const fail = (message, transient, retryAt) => Object.assign(new Error(message), { transient, retryAt });
+const fail = (message, transient, retryAt, status) => Object.assign(new Error(message), { transient, retryAt, status });
 // 上限の応答（GitHub の公式の文書「Rate limits for the REST API」の「Exceeding the rate limit」）なら打ち直してよい時刻、そうでなければ null。上限は 403 か 429 で、
 // retry-after（秒）か x-ratelimit-remaining が 0（x-ratelimit-reset の時刻まで待つ）か、二次の上限の文で示す。どちらの時刻も無い二次の上限は、少なくとも1分待つ。
 function limitedUntil(status, headers, text) {
@@ -42,7 +42,7 @@ export class GitHub {
     if (!res.ok) {
       const text = await res.text();
       const until = limitedUntil(res.status, res.headers, text);
-      throw fail(`GitHub ${method} ${path}: ${res.status} ${text.slice(0, 200)}`, res.status >= 500 || until !== null, until ?? undefined);
+      throw fail(`GitHub ${method} ${path}: ${res.status} ${text.slice(0, 200)}`, res.status >= 500 || until !== null, until ?? undefined, res.status);
     }
     // 本文の無い応答は null、JSON でない応答（Markdown の描画の HTML 等）は文字列。
     return res.status === 204 ? null : res.headers.get("content-type")?.includes("json") ? res.json() : res.text();

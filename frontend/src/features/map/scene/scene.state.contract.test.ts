@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { evaluateExpression } from "@/testing/mapExpressions";
+import { evaluateExpression, matchesFilter } from "@/testing/mapExpressions";
 import { createRecordingMap } from "@/testing/mapTrace/recordingMap";
 import { rebuild, ROAD_LAYERS, roadLayerId, shown } from "@/testing/sceneContract";
 import { AREA_SOURCE_ID } from "@/features/map/scene/groups/areaRasters";
@@ -87,7 +87,8 @@ describe("状態を地図へ伝えた結果", () => {
       segments: [segment(139.7, 139.71), segment(139.71, 139.72)],
     };
 
-    it("走り終えた距離までの区間の線と縁取りを薄め、途中の区間はその地点で分ける", () => {
+    // ずらさないと、往復で後に描く帰りの濃い線が、走り終えて薄めた行きの線を覆い、地図で走り終えた所が見えない。
+    it("走り終えた距離までの区間の線と縁取りを薄め、途中の区間はその地点で分け、線と縁取りは進む向きの左へ縁取りの半分以上ずらす", () => {
       const { map, handle } = createRecordingMap();
       rebuild(
         map,
@@ -99,9 +100,12 @@ describe("状態を地図へ伝えた結果", () => {
         }),
       );
 
+      const layerOf = (role: string) => handle.layer(handle.layerOrder().find((id) => id.endsWith(`-${role}`))!)!;
+      const casingWidth = layerOf("detailCasing").paint["line-width"] as number;
       for (const role of ["detailLine", "detailCasing"]) {
-        const layerId = handle.layerOrder().find((id) => id.endsWith(`-${role}`))!;
-        const layer = handle.layer(layerId)!;
+        const layer = layerOf(role);
+        // 負は進む向きの左。逆向きの線は道の反対側へ同じだけずれるので、縁取りの半分ずれれば往復の2本の縁取りが接する。
+        expect(layer.paint["line-offset"], role).toBeLessThanOrEqual(-casingWidth / 2);
         const { features } = handle.sourceContent(layer.source!)!.data as {
           features: { geometry: { coordinates: number[][] }; properties: Record<string, unknown> }[];
         };
@@ -198,6 +202,42 @@ describe("状態を地図へ伝えた結果", () => {
 
       const neutral = evaluateExpression(["to-color", LENS_NEUTRAL_COLOR], {});
       expect(detailColors(handle)).toEqual([neutral, neutral]);
+    });
+
+    // 帯がほかの区間の線より後ろにあると、同じ道を折り返す所で隣に並ぶ帰りの線が帯を覆い、どこを選んだか分からない。
+    it("選んだ区間の帯は、同じ道を戻るほかの区間の線より手前に敷き、その上に選んだ区間の線だけを描き直す", () => {
+      const going = segment(139.7, 139.71);
+      const back = { ...segment(139.71, 139.7), point_distances_m: [1000, 2000] };
+      const { map, handle } = createRecordingMap();
+      rebuild(
+        map,
+        sceneState({
+          look: {},
+          routes: [{ ...route, segments: [going, back] }] as never,
+          selectedRouteId: "a",
+          selectedSection: going as never,
+        }),
+      );
+
+      const order = handle.layerOrder().filter((id) => handle.layer(id)!.visibility === "visible");
+      const at = (role: string) => order.findIndex((id) => id.endsWith(`-${role}`));
+      const detail = handle.layer(order[at("detailLine")])!;
+      const { features } = handle.sourceContent(detail.source!)!.data as {
+        features: { properties: Record<string, unknown> }[];
+      };
+      // 帯より手前にある、区間の線と同じ塗りの層が描く区間（0: 行き・1: 帰り）。
+      const redrawn = order
+        .slice(at("selectedSection") + 1)
+        .map((id) => handle.layer(id)!)
+        .filter((layer) => layer.source === detail.source && layer.paint["line-color"] === detail.paint["line-color"])
+        .map((layer) =>
+          features.flatMap((feature, index) =>
+            matchesFilter(layer.filter ?? true, feature.properties) ? [index] : [],
+          ),
+        );
+
+      expect(at("selectedSection")).toBeGreaterThan(at("detailLine"));
+      expect(redrawn).toEqual([[0]]);
     });
   });
 });

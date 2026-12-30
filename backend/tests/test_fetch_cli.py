@@ -1,11 +1,11 @@
 """`batch/fetch_cli.py`——取得の入口。
 
 入口は`fetch_sources`と`main`。見るのは、アダプタの登録に取得を足したソースを入口が書き換えなしに宣言の並び順で取り、
-取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、配布元に接続を切られたファイルを取り直すことと、取れなければ落ちずに失敗の終了コードを返すこと。
+取得を持たないソースを飛ばすことと、取込の前の回と後の回で取るソースを分けることと、上流から取り直してから今回置かなかった前のものを消すことと、上流が1つも出さなかった取得を失敗にしないことと、配布元に接続を切られたファイルを取り直すことと、取れなければ落ちずに失敗の終了コードを返すこと。
 取り直しは本物のアダプタ（警察庁の本票CSV）で、配布元の応答（`respx_mock`）と置き場だけを差し替えて見る。
 
 ここで見ないもの:
-- ソースごとの取り方 → 各取得のテスト（`test_fetch_osm_pbf.py`・`test_fetch_jartic_regulations.py`・`test_fetch_dem_tiles.py`）
+- ソースごとの取り方 → 各取得のテスト（`test_fetch_osm_pbf.py`・`test_fetch_address_sources.py`・`test_fetch_dem_tiles.py`）
 - 本票の列の読み方 → `test_npa_honhyo.py`
 """
 
@@ -20,7 +20,7 @@ import httpx
 import pytest
 import yaml
 
-from app.batch.common import FETCH_ATTEMPTS, FETCH_RECORD_NAME, FetchError
+from app.batch.common import FETCH_ATTEMPTS, FETCH_RECORD_NAME, FetchError, NothingServed
 from app.batch.fetch_cli import fetch_sources, main
 from app.batch.ingest import ADAPTERS, AdapterInputs, Fetcher, RegisteredAdapter, SourceRecord
 from app.batch.source_adapters import npa_honhyo
@@ -103,40 +103,29 @@ def test_a_store_keeps_the_previous_files_while_fetching_and_drops_those_not_pla
         "added", "nested", "replaced", "rewritten"]
 
 
-def test_refetches_from_the_upstream_even_when_a_previous_file_is_in_the_store(tmp_path: Path, monkeypatch, respx_mock):
-    """手元に前のファイルがあっても上流から取り直す。大きなファイルは配布元から何度にも分けて届くので、つないで置く。"""
+@pytest.mark.parametrize(("cuts", "placed"), [
+    pytest.param(FETCH_ATTEMPTS - 1, True, id="上限の1回前まで切られても置く"),
+    pytest.param(FETCH_ATTEMPTS, False, id="上限まで切られたら落ちる"),
+])
+def test_a_file_cut_off_by_the_upstream_is_fetched_again(tmp_path: Path, monkeypatch, respx_mock, cuts, placed):
+    """配布元が接続を1回切っただけで、元の取り直しの全体を落とさない。手元に前のファイルがあっても上流から取り直し、
+    大きなファイルは配布元から何度にも分けて届くので、つないで置く。"""
     monkeypatch.setattr(npa_honhyo, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
     previous = npa_honhyo.honhyo_path(2024)
     previous.write_bytes(b"previous")
     (tmp_path / "honhyo_2019.csv").write_bytes(b"unlisted")
     respx_mock.get(npa_honhyo.LISTING_URL).respond(
         text='<a href="/publications/statistics/koutsuu/opendata/2024/opendata_2024.html">2024</a>')
     whole = "資料区分,都道府県コード,本票番号\n1,25,0001\n".encode(npa_honhyo.ENCODING)
-    respx_mock.get(npa_honhyo.HONHYO_URL_TEMPLATE.format(year=2024)).respond(content=iter([whole[:10], whole[10:]]))
-
-    fetch_sources(load_source_profile(None), ["accident"])
-
-    assert previous.read_bytes() == whole
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted([previous.name, FETCH_RECORD_NAME])
-
-
-@pytest.mark.parametrize(("cuts", "placed"), [
-    pytest.param(FETCH_ATTEMPTS - 1, True, id="上限の1回前まで切られても置く"),
-    pytest.param(FETCH_ATTEMPTS, False, id="上限まで切られたら落ちる"),
-])
-def test_a_file_cut_off_by_the_upstream_is_fetched_again(tmp_path: Path, monkeypatch, respx_mock, cuts, placed):
-    """配布元が接続を1回切っただけで、元の取り直しの全体を落とさない。"""
-    monkeypatch.setattr(npa_honhyo, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(time, "sleep", lambda seconds: None)
-    respx_mock.get(npa_honhyo.LISTING_URL).respond(
-        text='<a href="/publications/statistics/koutsuu/opendata/2024/opendata_2024.html">2024</a>')
-    whole = "資料区分,都道府県コード,本票番号\n1,25,0001\n".encode(npa_honhyo.ENCODING)
     respx_mock.get(npa_honhyo.HONHYO_URL_TEMPLATE.format(year=2024)).side_effect = [
-        *[httpx.ConnectError("[Errno 104] Connection reset by peer")] * cuts, httpx.Response(200, content=whole)]
+        *[httpx.ConnectError("[Errno 104] Connection reset by peer")] * cuts,
+        httpx.Response(200, content=iter([whole[:10], whole[10:]]))]
 
     if placed:
         fetch_sources(load_source_profile(None), ["accident"])
-        assert npa_honhyo.honhyo_path(2024).read_bytes() == whole
+        assert previous.read_bytes() == whole
+        assert sorted(p.name for p in tmp_path.iterdir()) == sorted([previous.name, FETCH_RECORD_NAME])
     else:
         with pytest.raises(httpx.ConnectError):
             fetch_sources(load_source_profile(None), ["accident"])
@@ -181,3 +170,31 @@ def test_fails_without_raising_when_a_fetch_fails(tmp_path: Path, monkeypatch, f
     monkeypatch.setattr(sys, "argv", ["fetch_cli", "--all", "--profile", str(path)])
 
     assert main() == 1
+
+
+def test_a_fetch_the_upstream_serves_nothing_for_keeps_the_previous_files_and_the_run_goes_on(tmp_path: Path, monkeypatch):
+    """配信が予告なく終わった取得は、置き場の前のものを消さず、ほかの取得へ進み、成功の終了コードで終える（取り直しの後ろの
+    取込・作り直しの段が、前のもので毎週走り続ける）。"""
+    ended, served = tmp_path / "ended", tmp_path / "served"
+    ended.mkdir()
+    (ended / "previous").write_text("previous")
+
+    def end(spec: SourceSpec, profile: SourceProfile) -> None:
+        raise NothingServed("given end")
+
+    def serve(spec: SourceSpec, profile: SourceProfile) -> None:
+        served.mkdir()
+        (served / "latest").write_text("latest")
+
+    _register(monkeypatch, "given_ended", Fetcher(end, lambda: (ended,)))
+    _register(monkeypatch, "given_served", Fetcher(serve, lambda: (served,)))
+    path = tmp_path / "profile.yaml"
+    path.write_text(yaml.safe_dump({
+        "target": {"bbox": [35.0, 139.0, 36.0, 140.0]},
+        "sources": [{"name": "ended", "adapter": "given_ended"}, {"name": "served", "adapter": "given_served"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["fetch_cli", "--all", "--profile", str(path)])
+
+    assert main() == 0
+    assert [p.name for p in ended.iterdir()] == ["previous"]
+    assert [p.name for p in served.iterdir()] == ["latest"]

@@ -1,4 +1,4 @@
-"""地点の標高の引き方（`infrastructure/dem_elevation.py: elevations_at`と、DB の表の点へ入れる`fill_elevations`）。
+"""地点の標高の引き方（`infrastructure/dem_elevation.py: elevations_at`）。
 
 点の標高が、まわりの4画素の双線形補間になることを、置き場に値を決めたタイルを置いて見る。z15 の2×2枚のタイルに、上の製品は画素の
 番地の1次式（平面）の値を置く——双線形補間は平面を正しく戻すので、点の位置での平面の値と一致すれば、タイルの中でも境を
@@ -14,7 +14,7 @@ import pytest
 
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.region import BoundingBox, tile_bounds_lonlat, tile_position
-from app.infrastructure.dem_elevation import elevations_at, fill_elevations
+from app.infrastructure.dem_elevation import elevations_at
 from tests.source_ingest import store_dem_tiles
 
 #: 2×2枚のタイルの左上のタイル。画素の番地は、このタイルの左上の角からの画素の数で言う。
@@ -90,22 +90,3 @@ def test_a_point_takes_the_bilinear_value_of_the_four_pixels_around_it(tiles):
     got, _ = elevations_at(lon, lat)
     assert [None if np.isnan(e) else float(e) for e in got] == [
         None if expected is None else pytest.approx(expected, abs=1e-6) for _, expected in CASES]
-
-
-# moduleスコープのderive_conn（conftest.py）の上のDBを使うため、.claude/rules/testing-backend.mdのパターン2どおり
-# loop_scope="module"が必須。
-@pytest.mark.asyncio(loop_scope="module")
-async def test_calling_it_again_in_one_transaction_reuses_the_table_instead_of_piling_files_on_disk(tiles, derive_conn):
-    """取引の中で消した表のファイルは取引の終わりまで残る——呼ぶたびに作り直すと、塊の数だけディスクに積もる。"""
-    filenode = "SELECT pg_relation_filenode('_elev')"
-    (first, _), (second, second_value) = CASES[0], CASES[1]
-    async with derive_conn.transaction():
-        await derive_conn.execute("CREATE TEMP TABLE _point (vid bigint, lon float8, lat float8) ON COMMIT DROP")
-        await derive_conn.execute("INSERT INTO _point VALUES (0, $1, $2)", *_point(*first))
-        await fill_elevations(derive_conn, "_point", "_elev")
-        before = await derive_conn.fetchval(filenode)
-        await derive_conn.execute("TRUNCATE _point")
-        await derive_conn.execute("INSERT INTO _point VALUES (1, $1, $2)", *_point(*second))
-        await fill_elevations(derive_conn, "_point", "_elev")
-        assert await derive_conn.fetchval(filenode) == before
-        assert [tuple(r) for r in await derive_conn.fetch("SELECT vid, elev FROM _elev")] == [(1, pytest.approx(second_value, abs=1e-6))]

@@ -1,23 +1,23 @@
 /**
- * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方・
- * 表示中の候補を作った条件といまの条件のずれを返し、案内と生成の結果を消せる。
+ * ルート生成（`useRouteGeneration.ts`）——押した「生成」で、いまの条件からbackendへ要求を送り、実行中の進み方と、作り直している
+ * 間の条件のずれ（候補がある間だけ）を返し、案内と生成の結果を消せる。
  *
  * ここで見ないもの:
- * - 結果の並べ方と知らせ方・候補0件の理由・失敗の文言・目的地の補正 → `useRouteGeneration.result.test.ts`
+ * - 結果の並べ方と知らせ方・目的地の補正 → `useRouteGeneration.result.test.ts`
+ * - 条件を変えたことを「ルート生成」に添えること・「クリア」を押すこと → `app/page.test.tsx`・`app/page.mobile.test.tsx`
  * - 目的地が無い間は「ルート生成」を押せないこと → `app/page.mobile.test.tsx`
- * - 条件の値の持ち方（保存・地点の置き方・倍率の送り方） → `useGenerationConditions.test.ts`
- * - 入力から要求の形を組む細部（どの項目を比べないか・選んでいない出発時刻・キーの並びに依らない比較） →
- *   `generationRequest.test.ts`
+ * - 条件の既定と保存 → `useGenerationConditions.test.ts`、地点の置き方 → `usePointPlacement.test.ts`
+ * - 前に作った条件と比べる細部（選んでいない出発時刻・キーの並びに依らない比較） → `generationRequest.test.ts`
  * - 要求の投げ方と見回り（ジョブの問い合わせ・打ち切り） → `routeApi.test.ts`
  * - 結果を一覧へ入れる・知らせを画面に出す → `useRouteResults.test.ts`・`app/page.test.tsx`
  *
  * 差し替えたもの: 生成のジョブと画面の設定の応答（網の層。`testing/routeGeneration.ts`）。条件は
  * 本物の`useGenerationConditions`を同じ描画で通して作る。
  */
-import { act } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { heldReplies } from "@/testing/backendServer";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import {
   A,
   B,
@@ -76,7 +76,7 @@ describe("送る要求", () => {
     });
   });
 
-  it("目的地へ向かうとき距離の目標を外すと距離を送らず、置いた地点は同じに送る。周回は外したままでも距離を送る", async () => {
+  it("目的地へ向かうとき距離の目標を外すと距離を送らず、置いていない経由地も載せない。周回は外したままでも距離を送り、目的地を載せない", async () => {
     const rendered = renderGeneration();
     act(() => rendered.result.current.conditions.setDistanceTargeted(false));
     placeDestination(rendered, A);
@@ -85,6 +85,7 @@ describe("送る要求", () => {
     await submit(rendered);
 
     expect(backend.sentRequest()).not.toHaveProperty("distance_km");
+    expect(backend.sentRequest()).not.toHaveProperty("waypoints");
     expect(backend.sentRequest()).toMatchObject({ destination: A });
 
     act(() => rendered.result.current.conditions.switchShape(true));
@@ -92,6 +93,7 @@ describe("送る要求", () => {
     await submit(rendered);
 
     expect(backend.sentRequest()).toHaveProperty("distance_km");
+    expect(backend.sentRequest()).not.toHaveProperty("destination");
   });
 
   it("作っている間に目的地を消して作れなくなったら、押し直しても要求を出さず、作っている生成も続ける", async () => {
@@ -134,14 +136,15 @@ describe("進み方", () => {
       translate("route.generation.running", { seconds: "3" }),
     );
 
-    await job.answer(0, Response.json({ status: "queued" }));
+    await job.answer(0, Response.json({ status: "queued", showable_routes: null }));
     await flush();
+    expect(rendered.result.current.generation.progressLabel).toBe(translate("route.generation.queued"));
 
     await job.answer(
       1,
       Response.json({
         status: "done",
-        result: { routes: [route("r1")], conditions: used(), no_candidates_reason: null },
+        result: { routes: [route("r1")], conditions: used(), no_candidates_reason: null, notices: [] },
       }),
     );
     await act(async () => {
@@ -150,6 +153,27 @@ describe("進み方", () => {
     });
     expect(rendered.result.current.generation.running).toBe(false);
     expect(rendered.result.current.generation.progressLabel).toBeUndefined();
+  });
+});
+
+describe("途中の結果を見る", () => {
+  it("一度頼んだら、結果が届くまで続けて頼めない。頼めなかった時は、また頼める", async () => {
+    const rendered = renderGeneration();
+    const job = heldReplies();
+    backend.jobs.answerWith(job.reply);
+    const finish = heldReplies();
+    onBackend("POST", "/api/routes/generate/:job_id/finish", finish.reply);
+    const generation = () => rendered.result.current.generation;
+    act(() => void generation().submit());
+    await waitFor(() => expect(generation().running).toBe(true));
+    await job.answer(0, Response.json({ status: "running", showable_routes: 3 }));
+    await waitFor(() => expect(generation().showResult).not.toBeNull());
+
+    act(() => generation().showResult?.());
+    expect(generation().showResult).toBeNull();
+    await finish.answer(0, new Response(null, { status: 500 }));
+
+    await waitFor(() => expect(generation().showResult).not.toBeNull());
   });
 });
 

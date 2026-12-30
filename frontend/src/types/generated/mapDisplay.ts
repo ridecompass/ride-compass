@@ -20,15 +20,15 @@ export const mapDisplay = {
   "legendSharedRows": {
     "other": {
       "label": "その他",
-      "description": "値は書かれているが、上のどの行にも当てはまらない道[まれな種類など]。"
+      "description": "まれな種類など、値は書かれているが上のどの行にも当てはまらない道。"
     },
     "notApplicable": {
       "label": "該当なし",
-      "description": "この種類に当たらない道[例: トンネルの凡例では、トンネルでない道]。"
+      "description": "この種類に当たらない道。トンネルの凡例なら、トンネルでない道。"
     },
     "noData": {
       "label": "データなし",
-      "description": "地図のデータに値が無い道です[道が無いのではありません]。"
+      "description": "地図のデータに値が無い道です。道が無いのではありません。"
     }
   },
   "layerCategories": [
@@ -117,10 +117,11 @@ export const mapDisplay = {
       "drawMinZoom": null,
       "initiallyShown": true,
       "description": [
-        "自転車が通れない道と、走れる向き・曲がれる向きです[時間を決めた規制は出発時刻のもの]"
+        "自転車が通れない道と、走れる向き・曲がれる向きです"
       ],
-      "panelHint": null,
-      "hideMissingRows": false,
+      "panelHint": [
+        "・時間を決めた規制は、出発時刻のものを出します。"
+      ],
       "segmentSeries": null
     },
     {
@@ -135,7 +136,6 @@ export const mapDisplay = {
         "警察の交通規制情報（JARTIC）に載る規制です。参考で、ルートには使っていません"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -150,7 +150,6 @@ export const mapDisplay = {
         "ルートに使っていない、歩く人のための道です"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -165,7 +164,6 @@ export const mapDisplay = {
         "土地の高さを色で見られます"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -180,7 +178,6 @@ export const mapDisplay = {
         "畑・草地・林・水辺など、土地の使われ方を色で見られます"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": "landcoverClass"
     },
     {
@@ -195,7 +192,6 @@ export const mapDisplay = {
         "信号・一時停止・踏切など、止まったり減速したりする所です"
       ],
       "panelHint": null,
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -212,7 +208,6 @@ export const mapDisplay = {
       "panelHint": [
         "・コンビニはチェーンの店だけです。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -229,7 +224,6 @@ export const mapDisplay = {
       "panelHint": [
         "・寺社は国の文化財の建物を持つものです。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -244,14 +238,13 @@ export const mapDisplay = {
         "交通事故の起きた場所です",
         {
           "name": "accidentYears",
-          "before": "[",
-          "after": "]"
+          "before": "（",
+          "after": "）"
         }
       ],
       "panelHint": [
         "・死亡事故は円を大きく表示します。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -268,7 +261,6 @@ export const mapDisplay = {
       "panelHint": [
         "・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -285,7 +277,6 @@ export const mapDisplay = {
       "panelHint": [
         "・数値予報モデルの計算結果で、大きな誤差を含む可能性があります。予報ではありません。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     },
     {
@@ -302,7 +293,6 @@ export const mapDisplay = {
       "panelHint": [
         "・危険の無いときは何も出ません。"
       ],
-      "hideMissingRows": false,
       "segmentSeries": null
     }
   ],
@@ -352,8 +342,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/hrpns/{z}/{x}/{y}.png",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 60
+          "dataDelayMinutes": 0
         },
         {
           "id": "rasrf",
@@ -363,8 +352,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/rasrf/{basetime}/{member}/{validtime}/surf/rasrf/{z}/{x}/{y}.png",
           "reader": "latestFullRun",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 900
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -402,7 +390,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": null,
-      "description": "今後3時間以内に大雨のおそれ[矩形の予測領域。現在〜3時間先のみ]",
+      "description": "今後3時間以内に大雨のおそれがある所。予測の領域を四角で示し、現在から3時間先までだけ出ます。",
       "legendColor": "#ff2800",
       "initiallyHidden": false,
       "jmaElements": [
@@ -414,8 +402,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/rasrf/{basetime}/{member}/{validtime}/surf/sjfcstmap/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -436,7 +423,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": null,
-      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域[輪郭線。実況〜30分先のみ]",
+      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域。輪郭線で示し、実況から30分先までだけ出ます。",
       "legendColor": "#ff0000",
       "initiallyHidden": false,
       "jmaElements": [
@@ -448,8 +435,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/slmcs_unify/data.geojson?id=slmcs_unify",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 10,
-          "forecastMinutes": null
+          "dataDelayMinutes": 10
         }
       ],
       "tile": null
@@ -465,7 +451,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": null,
-      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域[輪郭線。実況〜30分先のみ]",
+      "description": "大雨災害発生の危険度が急激に高まっている線状降水帯の雨域。輪郭線で示し、実況から30分先までだけ出ます。",
       "legendColor": "#ff0000",
       "initiallyHidden": false,
       "jmaElements": [
@@ -477,8 +463,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/slmcs_unifyfcst/data.geojson?id=slmcs_unifyfcst",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 10,
-          "forecastMinutes": 30
+          "dataDelayMinutes": 10
         }
       ],
       "tile": null
@@ -511,7 +496,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "浸水キキクルと洪水キキクル[河川]のうち、危険度の高い方を段階で示す気象庁の情報。",
+      "description": "浸水キキクルと洪水キキクル（河川）のうち、危険度の高い方を段階で示す気象庁の情報。",
       "legendColor": null,
       "initiallyHidden": true,
       "jmaElements": [
@@ -523,8 +508,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/rain_mesh/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -545,7 +529,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "大雨による土砂災害[がけ崩れ・土石流など]の危険度の高まりを段階で示す気象庁の情報。",
+      "description": "がけ崩れ・土石流など、大雨による土砂災害の危険度の高まりを段階で示す気象庁の情報。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -557,8 +541,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/land/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -579,7 +562,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "risk_levels",
-      "description": "強い雨で、道路や低い土地が水につかる危険度[気象庁]。",
+      "description": "強い雨で、道路や低い土地が水につかる危険度を示す気象庁の情報。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -591,8 +574,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/inund/{z}/{x}/{y}.png",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -613,7 +595,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "thunder_activity",
-      "description": "雷の激しさと起こる可能性[気象庁の実況と60分先の予測]。",
+      "description": "雷の激しさと起こる可能性。気象庁の実況と、60分先までの予測です。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -625,8 +607,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/thns/{z}/{x}/{y}.png",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 60
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -647,7 +628,7 @@ export const mapDisplay = {
       },
       "gridValue": null,
       "levelScale": "tornado_potential",
-      "description": "竜巻などの突風の起こりやすさ[気象庁の実況と60分先の予測]。",
+      "description": "竜巻などの突風の起こりやすさ。気象庁の実況と、60分先までの予測です。",
       "legendColor": null,
       "initiallyHidden": false,
       "jmaElements": [
@@ -659,8 +640,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/trns/{z}/{x}/{y}.png",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": 60
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -674,7 +654,7 @@ export const mapDisplay = {
       "group": "disaster",
       "source": "flood",
       "kind": "vectorTile",
-      "label": "洪水キキクル[河川]",
+      "label": "洪水キキクル（河川）",
       "frameRule": {
         "kind": "current",
         "windowMinutes": null
@@ -693,8 +673,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/risk/{basetime}/{member}/{validtime}/surf/flood/{z}/{x}/{y}.pbf",
           "reader": "latest",
           "refreshIntervalMs": 600000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": {
@@ -708,7 +687,7 @@ export const mapDisplay = {
       "group": "disaster",
       "source": "liden",
       "kind": "gridMark",
-      "label": "落雷[発生地点]",
+      "label": "落雷（発生地点）",
       "frameRule": {
         "kind": "latestObservation",
         "windowMinutes": 20
@@ -727,8 +706,7 @@ export const mapDisplay = {
           "urlTemplate": "bosai/jmatile/data/nowc/{basetime}/{member}/{validtime}/surf/liden/data.geojson?id=liden",
           "reader": "nowcast",
           "refreshIntervalMs": 300000,
-          "dataDelayMinutes": 0,
-          "forecastMinutes": null
+          "dataDelayMinutes": 0
         }
       ],
       "tile": null
@@ -748,17 +726,17 @@ export const mapDisplay = {
   "alwaysShownAttributions": [
     "&copy; <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noreferrer\">OpenStreetMap contributors</a>",
     "道ごとの値の<a href=\"/api/derived-database\" target=\"_blank\" rel=\"noreferrer\">派生データベース(ZIP)</a>(<a href=\"https://opendatacommons.org/licenses/odbl/1-0/\" target=\"_blank\" rel=\"noreferrer\">ODbL 1.0</a>)",
-    "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(標高タイル)</a>を加工して作成",
-    "<a href=\"https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html\" target=\"_blank\" rel=\"noreferrer\">交通事故統計情報</a>[警察庁]を加工して作成",
+    "<a href=\"https://maps.gsi.go.jp/development/ichiran.html\" target=\"_blank\" rel=\"noreferrer\">地理院タイル(標高タイル)</a>・<a href=\"https://maps.gsi.go.jp/development/vt_expt.html\" target=\"_blank\" rel=\"noreferrer\">国土地理院ベクトルタイル提供実験(道路中心線)</a>を加工して作成",
+    "<a href=\"https://www.npa.go.jp/publications/statistics/koutsuu/opendata/index_opendata.html\" target=\"_blank\" rel=\"noreferrer\">交通事故統計情報</a>（警察庁）を加工して作成",
     "<a href=\"https://www.jma.go.jp/\" target=\"_blank\" rel=\"noreferrer\">気象庁ホームページ</a>(アメダス・警報・キキクル・ナウキャスト等)と気象庁「<a href=\"https://www.data.jma.go.jp/developer/gis.html\" target=\"_blank\" rel=\"noreferrer\">予報区等GISデータ</a>」を加工して作成",
     "気象庁メソ数値予報モデル(MSM)を加工して作成。配布: <a href=\"https://open-meteo.com/\" target=\"_blank\" rel=\"noreferrer\">Weather data by Open-Meteo.com</a> (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",
     "暑さ指数: 出典 <a href=\"https://www.wbgt.env.go.jp/\" target=\"_blank\" rel=\"noreferrer\">環境省熱中症予防情報サイト</a>",
     "土地被覆: <a href=\"https://livingatlas.arcgis.com/landcover/\" target=\"_blank\" rel=\"noreferrer\">Esri, Impact Observatory, Microsoft</a> (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)を加工して作成",
-    "住所: 「<a href=\"https://www.digital.go.jp/policies/base_registry_address/\" target=\"_blank\" rel=\"noreferrer\">アドレス・ベース・レジストリ</a>」[デジタル庁]の町字マスター・住居表示の街区マスター・位置参照拡張を加工して作成 (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",
-    "住所の境界: 出典 <a href=\"https://www.e-stat.go.jp/\" target=\"_blank\" rel=\"noreferrer\">政府統計の総合窓口(e-Stat)</a>。「令和2年国勢調査 小地域(町丁・字等別)境界データ」[総務省統計局]を加工して作成",
-    "住所の地番: 「<a href=\"https://nlftp.mlit.go.jp/isj/\" target=\"_blank\" rel=\"noreferrer\">街区レベル位置参照情報</a>」[国土交通省]を加工して作成",
+    "住所: 「<a href=\"https://www.digital.go.jp/policies/base_registry_address/\" target=\"_blank\" rel=\"noreferrer\">アドレス・ベース・レジストリ</a>」（デジタル庁）の町字マスター・住居表示の街区マスター・位置参照拡張を加工して作成 (<a href=\"https://creativecommons.org/licenses/by/4.0/\" target=\"_blank\" rel=\"noreferrer\">CC BY 4.0</a>)",
+    "住所の境界: 出典 <a href=\"https://www.e-stat.go.jp/\" target=\"_blank\" rel=\"noreferrer\">政府統計の総合窓口(e-Stat)</a>。「令和2年国勢調査 小地域(町丁・字等別)境界データ」（総務省統計局）を加工して作成",
+    "住所の地番: 「<a href=\"https://nlftp.mlit.go.jp/isj/\" target=\"_blank\" rel=\"noreferrer\">街区レベル位置参照情報</a>」（国土交通省）を加工して作成",
     "地点: <a href=\"https://overturemaps.org/\" target=\"_blank\" rel=\"noreferrer\">Overture Maps Foundation</a>の名前のある地点を、種類で分け近くの同じ店をまとめて加工。Data from Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall, OpenTravel Alliance (<a href=\"https://cdla.dev/permissive-2-0/\" target=\"_blank\" rel=\"noreferrer\">CDLA Permissive 2.0</a>), Foursquare (Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under <a href=\"/licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noreferrer\">Apache 2.0</a>. Foursquare data was transformed to the Overture schema. Changed: 2026-03-18. <a href=\"/licenses/foursquare-places-NOTICE.txt\" target=\"_blank\" rel=\"noreferrer\">NOTICE</a>), AllThePlaces (<a href=\"https://creativecommons.org/publicdomain/zero/1.0/\" target=\"_blank\" rel=\"noreferrer\">CC0 1.0</a>)",
-    "寺社: ジャパンサーチ「<a href=\"https://jpsearch.go.jp/database/bunka\" target=\"_blank\" rel=\"noreferrer\">文化遺産オンライン[文化庁・国立情報学研究所]</a>」のメタデータを改変して利用[所有者で寺社ごとにまとめた]"
+    "寺社: ジャパンサーチ「<a href=\"https://jpsearch.go.jp/database/bunka\" target=\"_blank\" rel=\"noreferrer\">文化遺産オンライン（文化庁・国立情報学研究所）</a>」のメタデータを、所有者で寺社ごとにまとめて改変して利用"
   ],
   "noDataDash": [
     1,
@@ -771,6 +749,17 @@ export const mapDisplay = {
     "knownOpacity": 0.8,
     "unknownOpacity": 0.6,
     "inspectedWidthPx": 8,
+    "inspectedPointPx": {
+      "radius": 6,
+      "stroke": 3,
+      "halo": 1,
+      "ringGap": 6
+    },
+    "inspectedRingStrokesPx": {
+      "halo": 7,
+      "edge": 5.5,
+      "line": 3
+    },
     "noDataValue": "-"
   },
   "avoidanceRail": {
@@ -838,7 +827,7 @@ export const mapDisplay = {
         },
         "stop": null,
         "rest": {
-          "label": "高速道路・自動車専用道路",
+          "label": "高速道路・自動車専用道路・通れない門や柵のある道",
           "description": "自転車がいつも通れない道です。ルートは通りません。"
         },
         "markDescriptions": {
@@ -891,8 +880,8 @@ export const mapDisplay = {
         },
         "rest": null,
         "markDescriptions": {
-          "stripe": "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。",
-          "band": "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。",
+          "stripe": "交通規制情報で自転車が通れない道です。",
+          "band": "交通規制情報で一方通行の道です。",
           "stop": "交通規制情報で自転車も一時停止する所です。",
           "turn": "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
         },
@@ -993,6 +982,8 @@ export const mapDisplay = {
     "radiusPx": 4,
     "strokeWidthPx": 1,
     "iconSizePx": 20,
+    "countTextSizePx": 12,
+    "countTextHaloWidthPx": 1.5,
     "opacityByLayer": {
       "stop_poi": 0.9,
       "accident_point": 0.75,
@@ -1057,13 +1048,18 @@ export const mapDisplay = {
     ],
     "rainbandOutlineWidthPx": 4,
     "rainbandOutlineCasingWidthPx": 6,
+    "markFramePx": {
+      "mark": 32,
+      "windMark": 38,
+      "hazardMark": 35
+    },
+    "hazardMarkSpacingPx": 360,
     "msmForecastHours": 48
   },
   "route": {
     "lineWidthsPx": {
       "candidate": 2.5,
       "selectedHalo": 10,
-      "splice": 3,
       "composite": 7,
       "detail": 6,
       "selectedSection": 18,
@@ -1075,22 +1071,10 @@ export const mapDisplay = {
     },
     "opacities": {
       "selectedHalo": 0.25,
-      "splice": 0.75,
       "candidate": 0.65,
       "arrowHalo": 0.95,
       "travelled": 0.35
     },
-    "spliceDash": [
-      2,
-      1.5
-    ],
-    "spliceEndPx": {
-      "dotRadius": 6,
-      "dotStroke": 2,
-      "ringRadius": 24,
-      "ringStroke": 4
-    },
-    "spliceFitMaxZoom": 17,
     "arrowSpacingPx": 80,
     "arrowHaloScale": 1.5,
     "arrowSizeByZoom": [
@@ -1111,5 +1095,23 @@ export const mapDisplay = {
         1.6
       ]
     ]
+  },
+  "band": {
+    "opacity": 0.4,
+    "selectedOpacity": 0.7,
+    "selectedEdgeWidthPx": 3,
+    "arrowOpacity": 0.9,
+    "numberDiscRadiusPx": 11,
+    "numberDiscStrokeWidthPx": 2,
+    "numberTextSizePx": 13
+  },
+  "slope": {
+    "gradeStepsPercent": [
+      3,
+      6
+    ],
+    "segmentMinSeconds": 20,
+    "gapSegments": 1,
+    "minSeconds": 60
   }
 } as const;

@@ -1,5 +1,4 @@
-"""警察の台帳（JARTIC）の写しの交通規制を見せる: 地図の参考の層が道路網の区間に当てたとおりに描くフィーチャーと、道と区間の事実の
-「規制」に出す、規制1件の種類と効く時と当たる所（`reference_note`）。
+"""警察の台帳（JARTIC）の写しの交通規制を、地図の参考の層が道路網の区間に当てたとおりに描くフィーチャー。
 
 ルートと所要時間は JARTIC の規制を読まない（`domain/traffic_regulation.py: RegulationSource`）。見せるだけで、規制が通る時刻に
 効くかを判断しない——時間帯つきの規制もいつも描き、条件を文で出す。見せるのは普通自転車も対象の組を持つ規制だけ。
@@ -8,22 +7,11 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
-from app.domain.traffic_regulation import (
-    HOLIDAY_BIT,
-    MINUTES_PER_DAY,
-    REGULATION_SPECS,
-    WEEKDAY_BITS,
-    RegulationKind,
-    RegulationPlace,
-    RegulationSlot,
-    excepts_bicycles,
-)
+from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.traffic_regulation import RegulationKind, RegulationPlace, RegulationSlot, excepts_bicycles
 
 #: タイルが規制の種類（`RegulationKind`の値）を載せるプロパティ。
 REFERENCE_KIND_PROPERTY = "reference-kind"
-
-_WEEKDAY_NAMES = "月火水木金土日"
 
 
 @dataclass(frozen=True)
@@ -42,70 +30,16 @@ class ReferenceHit:
     shape: bytes
 
 
-def _clock(minutes: int) -> str:
-    return f"{minutes // 60}:{minutes % 60:02d}"
-
-
-def _hours_text(start: int | None, end: int | None) -> str:
-    if start is None or end is None or (start == 0 and end == MINUTES_PER_DAY):
-        return ""
-    return f"{_clock(start)}〜{'翌' if end <= start else ''}{_clock(end)}"
-
-
-def _days_text(days: int | None) -> str:
-    if days is None or days & WEEKDAY_BITS == WEEKDAY_BITS:
-        return ""
-    runs: list[list[int]] = []
-    for weekday in (w for w in range(7) if days & (1 << w)):
-        if runs and runs[-1][1] == weekday - 1:
-            runs[-1][1] = weekday
-        else:
-            runs.append([weekday, weekday])
-    names = [_WEEKDAY_NAMES[a] if a == b else f"{_WEEKDAY_NAMES[a]}{'・' if b == a + 1 else '〜'}{_WEEKDAY_NAMES[b]}"
-             for a, b in runs]
-    return "・".join([*names, *(["休日"] if days & HOLIDAY_BIT else [])])
-
-
-def _period_text(start: int | None, end: int | None) -> str:
-    if start is None or end is None:
-        return ""
-    return f"{start // 100}月{start % 100}日〜{end // 100}月{end % 100}日"
-
-
-def _condition(hours: tuple[int | None, int | None], days: int | None, period: tuple[int | None, int | None]) -> str:
-    return " ".join(part for part in (_period_text(*period), _days_text(days), _hours_text(*hours)) if part)
-
-
-def _slot_text(slot: RegulationSlot) -> str:
-    text = _condition((slot.hours_from, slot.hours_to), slot.days, (slot.period_from, slot.period_to)) or "いつも"
-    excluded = _condition((slot.except_hours_from, slot.except_hours_to), slot.except_days,
-                          (slot.except_period_from, slot.except_period_to))
-    return f"{text}（{excluded}を除く）" if excluded else text
-
-
-def reference_note(kind: RegulationKind, slots: Sequence[RegulationSlot]) -> tuple[str, str, str] | None:
-    """規制1件の、種類の名前と、普通自転車も対象の組の効く時の文と、当たる所（`RegulationPlace`の値）（例: (「通行止め」,
-    「月〜金 7:30〜9:00」, "edge")）。組を持たない規制はいつも効く。いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は
-    見せないのでNone。"""
-    if excepts_bicycles(slots):
-        return None
-    conditions = dict.fromkeys(_slot_text(slot) for slot in slots if slot.applies_to_bicycles) or {"いつも": None}
-    spec = REGULATION_SPECS[kind]
-    return spec.label, "／".join(conditions), spec.place.value
-
-
 def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequence[RegulationSlot]]
                        ) -> tuple[list[str], list[bytes], dict[str, dict[str, str | float]]]:
     """参考の層のタイルのフィーチャーの鍵・形・プロパティ（`infrastructure/road_graph_repository.py: get_road_feature_tile_mvt`の引数）。
     いつでも普通自転車を対象にしない規制（`excepts_bicycles`）は描かない。曲がる所の規制は、
     出る区間ごとの当たりを入る区間の1つにまとめる。"""
-    keys: list[str] = []
     shapes: list[bytes] = []
     values: dict[str, dict[str, str | float]] = {}
     for hit in hits:
-        regulation_slots = slots.get(hit.regulation_id, ())
         key = f"{hit.regulation_id}/{hit.osm_way_id}/{hit.segment_index}"
-        if excepts_bicycles(regulation_slots) or key in values:
+        if key in values or excepts_bicycles(slots.get(hit.regulation_id, ())):
             continue
         properties: dict[str, str | float] = {REFERENCE_KIND_PROPERTY: hit.kind.value}
         if hit.highway is not None:
@@ -113,7 +47,6 @@ def reference_features(hits: Iterable[ReferenceHit], slots: Mapping[str, Sequenc
         if hit.place is RegulationPlace.EDGE and hit.forward is not None:
             # 規制が効くのは`forward`の向きなので、通れるのはその逆。
             properties[ONE_WAY_PROPERTY] = ONE_WAY_AGAINST if hit.forward else ONE_WAY_ALONG
-        keys.append(key)
         shapes.append(hit.shape)
         values[key] = properties
-    return keys, shapes, values
+    return list(values), shapes, values

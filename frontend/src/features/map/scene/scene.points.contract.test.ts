@@ -22,59 +22,55 @@ const pointLayerId = (role: string) =>
   sceneLayerId(POINT_TILE_SOURCES[POINT_LAYERS.find((layer) => layer.attr_id === role)!.tile_kind].sourceId, role);
 
 describe("点（事故・停止要因POI・補給休憩POI）", () => {
-  it("表示ONにした点が見え、同じタイルを分け合う点は互いの種別を混ぜない", () => {
+  it("同じタイルを分け合う点は互いの種別を混ぜない", () => {
     const { map, handle } = createRecordingMap();
+    const roles = ["stop_poi", "supply_poi"];
 
-    rebuild(map, shown({ stop_poi: true }));
+    rebuild(map, shown(Object.fromEntries(roles.map((role) => [role, true]))));
 
-    const stop = handle.layer(pointLayerId("stop_poi"));
-    expect(stop?.visibility).toBe("visible");
     // 停止要因と補給は同じタイルを分け合う。分ける条件を持たないと、補給の点が停止要因の色で出る。
-    expect(stop?.filter).toBeDefined();
+    const valuesOf = (role: string) => {
+      const [axis] = POINT_LAYERS.find((layer) => layer.attr_id === role)!.display_axes;
+      return axis.categories.flatMap((category) => category.values.map((value) => ({ [axis.property]: value })));
+    };
+    for (const role of roles) {
+      const filter = handle.layer(pointLayerId(role))?.filter;
+      for (const other of roles) {
+        for (const properties of valuesOf(other)) {
+          expect(matchesFilter(filter, properties, 1), `${role} ${JSON.stringify(properties)}`).toBe(other === role);
+        }
+      }
+    }
   });
 
-  // 東西に1kmずつ離れた2本の線。緯度0.001度（約110m）より近い点だけを通す。
+  // 東西に延びる線。緯度0.001度（約110m）より近い点だけを通す。
   const ROUTE: [number, number][] = [
     [139.7, 35.7],
     [139.71, 35.7],
   ];
-  const EDITED: [number, number][] = [
-    [139.7, 35.71],
-    [139.71, 35.71],
-  ];
   const CONVENIENCE = { kind: "convenience" };
   it.each([
     {
-      case: "周りを出す間は、どちらの線からも遠い点も描く",
+      case: "周りを出す間は、線から遠い点も描く",
       surroundingsShown: true,
-      splicedRoute: null,
-      near: [true, true, true],
+      near: [true, true],
     },
     {
       case: "ルート沿いだけの間は、ルートの線の近くだけ",
       surroundingsShown: false,
-      splicedRoute: null,
-      near: [true, false, false],
+      near: [true, false],
     },
-    {
-      case: "編集中は、編集している線の近くだけ",
-      surroundingsShown: false,
-      splicedRoute: EDITED,
-      near: [false, true, false],
-    },
-  ])("$case", ({ surroundingsShown, splicedRoute, near }) => {
+  ])("$case", ({ surroundingsShown, near }) => {
     const { map, handle } = createRecordingMap();
 
     rebuild(map, {
       ...shown({ supply_poi: true }, { surroundingsShown }),
       routePath: ROUTE,
-      splicedRoute,
     });
 
     const filter = handle.layer(pointLayerId("supply_poi"))?.filter;
     const at: [number, number][] = [
       [139.705, 35.7001],
-      [139.705, 35.7101],
       [139.705, 35.705],
     ];
     expect(at.map((lngLat) => matchesFilterAtPoint(filter, CONVENIENCE, lngLat))).toEqual(near);
@@ -140,19 +136,12 @@ describe("基礎地図の店・施設の印", () => {
   const stopPlace = POINT_LAYERS.find((layer) => layer.attr_id === "stop_place")!;
   const stopPlaceAxisKey = pointAxisKey(stopPlace, stopPlace.display_axes[0]);
 
-  it("立ち寄り先を出しても、補給休憩のコンビニは基礎地図に描く", () => {
-    const { map } = drawBasemap();
-
-    rebuild(map, shown({ stop_place: true }));
-
-    expect(drawsAnyRank(map, CONVENIENCE)).toBe(true);
-  });
-
-  it("凡例で隠した群の種類は、立ち寄り先を出していても基礎地図に描く", () => {
+  it("立ち寄り先を出しても、補給休憩のコンビニと凡例で隠した群の種類は基礎地図に描く", () => {
     const { map } = drawBasemap();
 
     rebuild(map, shown({ stop_place: true }, { hiddenLegendKeys: { [stopPlaceAxisKey]: ["eat_drink"] } }));
 
+    expect(drawsAnyRank(map, CONVENIENCE)).toBe(true);
     expect(drawsAnyRank(map, { class: "restaurant", subclass: "restaurant" })).toBe(true);
     expect(drawsAnyRank(map, { class: "park", subclass: "park" })).toBe(false);
   });

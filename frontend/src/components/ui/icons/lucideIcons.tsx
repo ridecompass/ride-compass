@@ -1,10 +1,12 @@
 // 意味の決まった汎用の形（lucide-react）を、自前の形と同じ呼び方と線の太さへ包んで書き出す。
 import {
+  Check,
   Mountain,
   NotebookText,
   Road,
   Sigma,
   ArrowUp,
+  ArrowUpDown,
   Ban,
   Bike,
   BookOpen,
@@ -20,13 +22,13 @@ import {
   EllipsisVertical,
   Eye,
   EyeOff,
+  Fence,
   FileText,
   Footprints,
   GripVertical,
   History,
   Info,
   Layers,
-  ListChecks,
   Lock,
   LockOpen,
   Map as MapShape,
@@ -58,6 +60,8 @@ import {
   ZoomIn,
   Focus,
   type LucideIcon,
+  Feather,
+  Ruler,
 } from "lucide-react";
 import { LUCIDE_STROKE_WIDTH, type IconProps, type MapIconComponent } from "./icons";
 
@@ -109,8 +113,6 @@ export const ZoomInIcon = fromLucide(Plus);
 export const ZoomOutIcon = fromLucide(Minus);
 export const CopyIcon = fromLucide(Copy);
 export const RedrawMapIcon = fromLucide(RotateCw);
-/** 群の中で一覧に並べる項目を選ぶ。 */
-export const ChooseItemsIcon = fromLucide(ListChecks);
 /** 項目を選ぶ間の、一覧に並べる項目（`UnlistedIcon`と対で、並べるかを形で見分ける）。 */
 export const ListedIcon = fromLucide(Eye);
 export const UnlistedIcon = fromLucide(EyeOff);
@@ -121,6 +123,14 @@ export const TargetIcon = fromLucide(Target);
 export const ClockIcon = fromLucide(Clock);
 /** 最も早く着くルート。 */
 export const FastestRouteIcon = fromLucide(Zap);
+/** 負荷が最も少ないルート。 */
+export const LeastBurdenRouteIcon = fromLucide(Feather);
+/** 距離で選んだルート（頼んだ距離に最も近い・最短）。 */
+export const DistanceRouteIcon = fromLucide(Ruler);
+/** 見つけた中で一番軽いルート（塗った星）。 */
+export function LightestRouteIcon({ size = 16 }: IconProps) {
+  return <Star size={size} strokeWidth={LUCIDE_STROKE_WIDTH} fill="currentColor" />;
+}
 export const LayersStackIcon = fromLucide(Layers);
 export const MenuIcon = fromLucide(EllipsisVertical);
 export const DownloadIcon = fromLucide(Download);
@@ -131,9 +141,11 @@ export const IntroIcon = fromLucide(BookOpen);
 export const RideLogIcon = fromLucide(NotebookText);
 /** 利用規約。 */
 export const TermsIcon = fromLucide(FileText);
+/** 並びの中で今選んでいるもの。 */
+export const ChosenIcon = fromLucide(Check);
 /** プライバシーポリシー。 */
 export const PrivacyIcon = fromLucide(ShieldCheck);
-/** 地図で選んでいる区間の地点。 */
+/** 地図の上の1地点。 */
 export const SelectedSpotIcon = fromLucide(MapPin);
 /** 押さえたまま上下へ動かして、行の順を入れ替える所。 */
 export const ReorderHandleIcon = fromLucide(GripVertical);
@@ -167,3 +179,7 @@ export const ShowOriginIcon = fromLucide(CornerUpLeft);
 export const OverviewMapIcon = fromLucide(MapShape);
 /** 地図の層「歩行者用の道」（自転車を降りて歩く道）。 */
 export const FootpathIcon = fromLucide(Footprints);
+/** 難所のエレベーター（階を上り下りする）。 */
+export const ElevatorIcon = fromLucide(ArrowUpDown);
+/** 難所の自転車止めの柵。 */
+export const BarrierIcon = fromLucide(Fence);

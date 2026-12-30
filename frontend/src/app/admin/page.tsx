@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import BackendStatus from "@/features/admin/BackendStatus/BackendStatus";
 import DebugPanel from "@/features/admin/DebugPanel/DebugPanel";
-import BackendLogsPanel from "@/features/admin/BackendLogsPanel/BackendLogsPanel";
 import SystemStatusPanel from "@/features/admin/SystemStatusPanel/SystemStatusPanel";
 import MaterialCoveragePanel from "@/features/admin/AdminPanels/MaterialCoveragePanel";
 import DbStatusPanel from "@/features/admin/AdminPanels/DbStatusPanel";
@@ -36,6 +35,7 @@ function RouteProfileSettingsEditor({
       onCostPreferenceChange={(cost_preference) => onChange({ ...settings, cost_preference })}
       roadAvoidance={settings.road_avoidance}
       onRoadAvoidanceChange={(road_avoidance) => onChange({ ...settings, road_avoidance })}
+      base={STANDARD_PROFILE_SETTINGS}
     />
   );
 }
@@ -111,7 +111,6 @@ export default function AdminPage() {
             <p className={textVariants({ variant: "hint" })}>{t("developer.debugLogWhere")}</p>
           )}
           <SystemStatusPanel open={systemStatusOpen} onClose={() => setSystemStatusOpen(false)} />
-          <BackendLogsPanel />
         </TabsContent>
       </Tabs>
     </div>

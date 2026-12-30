@@ -13,7 +13,6 @@ import { useLensTileUrl } from "@/features/map/lensTiles";
 import { windPreviousRunNotice } from "@/lib/previousRun";
 import { useStoredState } from "@/hooks/useStoredState";
 import type { useTimeFrames } from "@/features/map/useTimeFrames";
-import type { WayValueCondition } from "@/lib/mapDisplay/mapLens";
 import { countsAxis, DISABLED_LABEL } from "@/lib/costPreference";
 import type { MapCatalog } from "@/features/map/mapCatalog";
 import type { CostPreference } from "@/types/route";
@@ -29,8 +28,7 @@ interface LensControlInputs {
   surroundingsShown: boolean;
   mapCatalog: MapCatalog;
   frames: ReturnType<typeof useTimeFrames>;
-  /** 段に丸めた走る向き（走っていなければnull）と、塗りに使う速さ。 */
-  bearingDeg: number | null;
+  /** 塗りに使う速さ。 */
   speedKmh: number;
   /** 地図から上がる、レイヤーごとの取得の状態。 */
   mapLayerStatus: LayerDataStatusByLayer;
@@ -43,8 +41,6 @@ interface LensControlState {
   totalCounted: boolean;
   /** 塗っているレンズのタイルのURL（`useLensTileUrl`）。 */
   lensTileUrl: string | null | undefined;
-  /** 周りの道を塗っているレンズが使う走る条件。 */
-  lensConditions: readonly WayValueCondition[];
   control: ComponentProps<typeof LensControl>;
 }
 
@@ -64,7 +60,6 @@ export function useLensControl({
   surroundingsShown,
   mapCatalog,
   frames,
-  bearingDeg,
   speedKmh,
   mapLayerStatus,
 }: LensControlInputs): LensControlState {
@@ -103,10 +98,6 @@ export function useLensControl({
     lens,
     totalCounted,
     lensTileUrl,
-    // 走る向きで塗りが変わるのは、走る向きを渡している走行中だけ。
-    lensConditions: (paintedLens?.conditions ?? []).filter(
-      (condition) => condition !== "bearing_deg" || bearingDeg !== null,
-    ),
     control: {
       lens,
       onLensChange: setLens,
@@ -119,15 +110,18 @@ export function useLensControl({
       ),
       catalogNotice: !costCatalog.loaded
         ? costCatalog.failed
-          ? t("map.lens.catalogFailed")
-          : t("map.lens.catalogLoading")
+          ? { text: t("map.lens.catalogFailed"), tone: "danger" }
+          : { text: t("map.lens.catalogLoading"), tone: "info" }
         : totalCounted
           ? null
-          : t("map.lens.noCountedAxis", {
-              details: t("route.routeForm.details"),
-              total: totalLens?.label ?? "",
-              disabled: DISABLED_LABEL,
-            }),
+          : {
+              text: t("map.lens.noCountedAxis", {
+                details: t("route.routeForm.details"),
+                total: totalLens?.label ?? "",
+                disabled: DISABLED_LABEL,
+              }),
+              tone: "info",
+            },
       // タイルを取れない（出発時刻の風のコマが無い）間は失敗、コマの一覧を待つ間は読み込み中、それ以外は地図のソースの状態。
       dataStatus: paintedLens
         ? lensTileUrl === null

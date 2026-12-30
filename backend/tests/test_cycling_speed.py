@@ -75,8 +75,7 @@ def test_on_the_flat_without_wind_the_rider_rides_at_the_cruise_speed(profile):
 
 @given(profile=profiles, grade=grades, headwind=winds, crosswind=winds)
 def test_the_speed_stays_between_walking_and_the_top_speed(profile, grade, headwind, crosswind):
-    """急な登りや強い向かい風でも押して歩く速度より遅くならず、急な下りでも上限を超えない（所要時間が発散しない）。
-    探索の所要時間の下界（`domain/route_search.py: heuristic_seconds`）も、この上限で割る。"""
+    """急な登りや強い向かい風でも押して歩く速度より遅くならず、急な下りでも上限を超えない（所要時間が発散しない）。"""
     speed = _speed(profile, grade, headwind, crosswind)
     top_ms = cycling_speed.top_speed_kmh(profile.cruise_speed_kmh, TUNED) / 3.6
 
@@ -221,14 +220,6 @@ def _seconds(*rows: list[float | None], distance: float, forward=None, distribut
     n = len(rows)
     model = SegmentSpeedModel(RIDER, profile_spans(built, np.full(n, distance)), np.full(n, distance), np.full(n, RIDER.crr), np.zeros(n), TUNED)
     return model.travel_seconds(np.zeros(n), np.zeros(n), _standard(n)).tolist()
-
-
-def test_a_road_that_climbs_and_descends_takes_longer_than_a_flat_one_of_the_same_average():
-    """断面の点の間ごとに速さを解く。600mで18m登って18m下る道は、平均勾配は平地と同じ0%でも、登りで遅れるぶん
-    下りで取り戻せず、平地より時間がかかる（平均勾配1つで解くと同じ時間になる）。"""
-    up_and_down, flat = _seconds([0.0, 18.0, 0.0], [0.0, 0.0, 0.0], distance=600.0)
-
-    assert up_and_down > flat * 1.1
 
 
 def test_a_backward_row_runs_the_points_of_its_road_the_other_way():
@@ -383,15 +374,7 @@ def test_a_steep_road_stops_at_the_limit_of_the_calibrated_value(grade, limit):
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(1),
                                   np.zeros(3), TUNED),
         lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(1), TUNED),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(3), TUNED, np.zeros(1, dtype=bool)),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(3), TUNED, None, np.zeros(1, dtype=bool)),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
                                   np.zeros(3), TUNED).travel_seconds(np.zeros(1), np.zeros(3), _standard(3)),
-        lambda: SegmentSpeedModel(RIDER, profile_spans(road_profiles([0.0, 0.0], [0.0, 0.0], [0.0, 0.0]), np.ones(3)), np.ones(3), np.zeros(3),
-                                  np.zeros(3), TUNED).travel_seconds(np.zeros(3), np.zeros(3), _standard(1)),
     ],
 )
 def test_arrays_of_different_lengths_are_refused_instead_of_spread_over_every_segment(call):

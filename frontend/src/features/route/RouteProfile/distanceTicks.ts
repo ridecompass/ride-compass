@@ -1,4 +1,5 @@
 import type { ProfileView } from "@/features/route/ProfileChart/profileScale";
+import { DISTANCE_SHOWN, formatKm, formatMetric } from "@/lib/numberFormat";
 
 /** 距離の目盛りの刻みの候補（km）。札が重ならず、目盛りが`MAX_TICKS`以下になる最小の刻みを使う。 */
 const TICK_STEPS_KM = [1, 2, 5, 10, 20, 50, 100, 200];
@@ -17,8 +18,8 @@ export type DistanceAxis = { readonly start: string; readonly ticks: readonly Di
 /** 見せている範囲`view`を幅`widthPx`の段に並べる距離の目盛り。札の幅を字の大きさ`fontPx`と字数から見積もり、刻みの札どうしと、
  * 刻みの札と両端の札が重ならないよう、刻みを選んで両端に近い札を落とす。幅が分からない（0）間は刻みを出さない。 */
 export function distanceTicks(view: ProfileView, widthPx: number, fontPx: number): DistanceAxis {
-  const start = view.startKm === 0 ? "0" : view.startKm.toFixed(1);
-  const end = `${view.endKm.toFixed(1)}km`;
+  const start = view.startKm === 0 ? "0" : formatKm(view.startKm);
+  const end = formatMetric(DISTANCE_SHOWN, view.endKm);
   const spanKm = view.endKm - view.startKm;
   if (spanKm <= 0 || widthPx <= 0) return { start, ticks: [], end };
 

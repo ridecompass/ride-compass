@@ -24,7 +24,7 @@ from app.api import dependencies
 from app.api.cache_policy import BATCH_TILE
 from app.api.dependencies import get_region_service, get_road_inspector_service
 from app.config import settings
-from app.domain.road_features import RoadInspection
+from app.domain.road_inspection import RoadInspection
 from app.domain.region import (
     ROAD_SURFACE_TILE_MIN_ZOOM,
     ROAD_TILE_MAX_ZOOM,
@@ -37,7 +37,7 @@ from app.infrastructure.point_tile_layers import POINT_TILE_LAYERS
 from app.main import app
 from app.infrastructure.road_tile_layers import ROAD_TILE_LAYERS
 from app.domain.landcover import LANDCOVER_TILE_MAX_ZOOM
-from tests.bound_fake import bound
+from unittest.mock import create_autospec
 
 client = TestClient(app)
 
@@ -226,7 +226,7 @@ def landcover_tiles(override_dependency):
         state["calls"].append((z, x, y))
         return state["result"]
 
-    reader = bound(dependencies.get_landcover_tile_reader(), fake)
+    reader = create_autospec(dependencies.get_landcover_tile_reader(), side_effect=fake)
     override_dependency(dependencies.get_landcover_tile_reader, lambda: reader)
     yield state
 

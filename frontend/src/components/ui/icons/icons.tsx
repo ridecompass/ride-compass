@@ -47,6 +47,42 @@ export function SpotDataIcon({ size = 16 }: IconProps) {
   );
 }
 
+// ルートの難所の種類の形。小さな丸の中でlucideの形と並べるので、同じ24単位の枠で描く。
+const lucideSvgProps = { ...svgProps, viewBox: "0 0 24 24", strokeWidth: LUCIDE_STROKE_WIDTH };
+
+/** 担いで上り下りする階段 */
+export function StairsIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...lucideSvgProps}>
+      <path d="M3 20h5v-5h5v-5h5V5h3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 転びやすい路面: でこぼこの道 */
+export function BumpyRoadIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...lucideSvgProps}>
+      <path d="M1.5 17.5h2.5c1.5 0 1.5-7 4-7s2.5 7 4 7 1.5-7 4-7 2.5 7 4 7h2.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 幹線のトンネル: 車の入ったトンネル（窓と灯は車体を抜く） */
+export function CarTunnelIcon({ size = 16 }: IconProps) {
+  return (
+    <svg width={size} height={size} {...lucideSvgProps}>
+      <path d="M2.5 21V11.5a9.5 9.5 0 0 1 19 0V21" />
+      <path
+        d="M6.7 20.1v-5.7l1.8-4.7h7l1.8 4.7v5.7z M9.1 13.7l.9-2.3h4l.9 2.3z M8.2 16.7a1 1 0 1 0 2 0 1 1 0 1 0-2 0 M13.8 16.7a1 1 0 1 0 2 0 1 1 0 1 0-2 0"
+        fill="currentColor"
+        fillRule="evenodd"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
 /** ルート: 起点・終点のドットと曲がりくねった経路 */
 export function RouteIcon({ size = 16 }: IconProps) {
   return (
@@ -79,10 +115,10 @@ export function LogIcon({ size = 16 }: IconProps) {
   );
 }
 
-/** 区間の乗り換え: 2本の道が合流して1本になる形。「別の候補の道を取り込んで1本にする」
+/** ルート編集: 2本の道が合流して1本になる形。「別の候補の道を取り込んで1本にする」
  * という操作そのものを絵にする（鉛筆の「編集」だと、どのルートの何を変えるのかが伝わらない）。
  * 分岐点・合流点に節を置き、取り込む側の道を太く描く。 */
-export function RouteSpliceIcon({ size = 16 }: IconProps) {
+export function RouteEditIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} {...svgProps}>
       <path d="M3 15.5c2.6 0 3.4-3 5-5.5s2.4-5.5 5-5.5" strokeWidth="1.2" opacity="0.55" />
@@ -93,23 +129,7 @@ export function RouteSpliceIcon({ size = 16 }: IconProps) {
   );
 }
 
-/** 元と組み合わせ後を比べる: 天秤。`RouteSpliceIcon`（編集の入口）と並ぶため、
- * 道の形を持たない絵にして「経路そのものではなく、経路同士の比較」を表す。 */
-export function RouteDiffIcon({ size = 16 }: IconProps) {
-  return (
-    <svg width={size} height={size} {...svgProps}>
-      <path d="M10 3v11M4.4 5.4h11.2M5.6 13.4h8.8" strokeWidth="1.4" />
-      <path
-        d="M4.4 5.4 2.2 10.2h4.4zM15.6 5.4 13.4 10.2h4.4z"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-        strokeLinecap="butt"
-      />
-    </svg>
-  );
-}
-
-/** 選んだ組み合わせで新しい候補を作る: 道＋追加。`RouteSpliceIcon`と同じ道の形へ
+/** 編集した形で新しい候補を作る: 道＋追加。`RouteEditIcon`と同じ道の形へ
  * ＋を添えることで、同じ編集の中の「実行」であることを示す。 */
 export function NewRouteIcon({ size = 16 }: IconProps) {
   return (
@@ -263,6 +283,27 @@ export function CompassNeedleIcon({ size = 16 }: IconProps) {
     <svg width={size} height={size} {...svgProps} stroke="none">
       <path d="M10 2 13 10H7Z" fill="var(--color-danger)" />
       <path d="M10 18 7 10h6Z" fill="var(--color-muted)" />
+    </svg>
+  );
+}
+
+/** 分銅1つ。積んだ数で重く見る度合いを表し、積んでいない所は破線の形だけにする。 */
+export function WeightIcon({ filled, size = 16 }: IconProps & { filled: boolean }) {
+  return (
+    <svg
+      {...svgProps}
+      viewBox="0 0 26 17"
+      width={(size * 26) / 17}
+      height={size}
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeDasharray={filled ? undefined : "2 2"}
+    >
+      {filled && <circle cx="13" cy="3.2" r="2.2" />}
+      <path
+        fill={filled ? "currentColor" : "none"}
+        d="M7.5 5.5h11a2 2 0 0 1 1.9 1.4l2.4 7.3a1.6 1.6 0 0 1-1.5 2.1H4.7a1.6 1.6 0 0 1-1.5-2.1l2.4-7.3a2 2 0 0 1 1.9-1.4z"
+      />
     </svg>
   );
 }

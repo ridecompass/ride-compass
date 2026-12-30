@@ -12,7 +12,7 @@
 - 確からしさ（`confidence`）が宣言（`rows.min_confidence`）より低い。閉じた地点は0になる
 - 名前が無い（地図にも検索にも出せない）
 
-出どころ（`sources[].dataset`）が出典の表（`domain/map_display.py: OVERTURE_PLACE_SOURCES`）に無い地点を見たら、取込を失敗にする
+出どころ（`sources[].dataset`）が出典の表（`domain/attributions.py: OVERTURE_PLACE_SOURCES`）に無い地点を見たら、取込を失敗にする
 （出典に表示できない出どころの地点を入れない）。
 
 残した地点の列は、位置（`geometry`・`bbox`）を除いて全部`attrs`へ入れる。
@@ -31,7 +31,7 @@ import httpx
 from app.batch.common import fetch_timeout, place_file, read_fetch_record, write_fetch_record
 from app.batch.ingest import AdapterInputs, Fetcher, SourceRecord, register_adapter
 from app.batch.source_profile import SourceProfile, SourceSpec
-from app.domain.map_display import OVERTURE_PLACE_SOURCES
+from app.domain.attributions import OVERTURE_PLACE_SOURCES
 from app.infrastructure import data_paths
 
 DATA_DIR = data_paths.DATA_DIR / "overture"

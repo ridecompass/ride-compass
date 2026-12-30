@@ -16,10 +16,10 @@ COPY requirements.txt requirements-batch.txt ./
 RUN pip install --no-cache-dir -r requirements-batch.txt
 
 COPY app ./app
-# 探索のJITをここでコンパイルし、結果（`app/domain/__pycache__`）をイメージに焼く。コンテナを入れ替えた
+# ルート生成のJITをここでコンパイルし、結果（`app/domain/__pycache__`）をイメージに焼く。コンテナを入れ替えた
 # 直後の最初のルート生成がコンパイルを待たない。numbaのキャッシュはCPUの型と元のファイルの更新時刻に
 # 結び付くが、組み立てと実行は同じVM・同じイメージのファイルで行う。
-RUN python -c "from app.domain.search_kernels import compile_search_kernels; compile_search_kernels()"
+RUN python -c "from app.domain.route_kernels import compile_route_kernels; compile_route_kernels()"
 # scripts: デプロイが起動前に実行する運用スクリプト（気象庁の区域の境界の取得等）を同梱する。
 COPY scripts ./scripts
 

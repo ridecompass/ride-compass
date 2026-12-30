@@ -3,46 +3,46 @@
 型は`domain/registry.py`が持つ。
 """
 
-from collections import Counter
-from collections.abc import Collection
-
 from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.registry import (
-    DisplayAxisSpec,
-    DisplayCategorySpec,
+    ColorAxisSpec,
+    GlyphCategorySpec,
+    PlainAttributeSpec,
+    PointAttributeSpec,
     PrimaryAttributeSpec,
+    SizeAxisSpec,
+    SizedCategorySpec,
 )
 from app.domain.stop_place import StopPlaceGroup
-from app.domain.traffic import NODE_KINDS, STOP_POI_KINDS, kind_map_sql, stop_kind_sql
+from app.domain.traffic import kind_map_sql, stop_kind_sql
 
 #: 補給の点のタイル（`poi`）が地点の表から出す立ち寄り先の群。ほかの群は立ち寄り先のタイル（`stop_place`）が出す。
 SUPPLY_PLACE_GROUPS = frozenset({StopPlaceGroup.CONVENIENCE})
 
 
-def _kind_row(key: str, label: str, values: tuple[str, ...], meaning: str, *, glyph: str) -> DisplayCategorySpec:
+def _kind_row(key: str, label: str, values: tuple[str, ...], meaning: str, *, glyph: str) -> GlyphCategorySpec:
     """種別を行の値に持つ行。説明は意味の文`meaning`。"""
-    return DisplayCategorySpec(key=key, label=label, values=values, glyph=glyph, description=f"{meaning}。")
+    return GlyphCategorySpec(key=key, label=label, values=values, glyph=glyph, description=f"{meaning}。")
 
 
-#: 一次属性の宣言。材料が指す要素には、表の中で`:=`により名前を付ける（材料が表の要素そのものを指すことは
-#: `domain/material_catalog.py: MaterialSpec`の検証が守る）。
+#: 一次属性の宣言。材料が指す要素には、表の中で`:=`により名前を付ける。
 #: 材料を1つも持たない属性（どの軸からも参照されず評価に効かない）も同じ表に並ぶ——
 #: 材料を持つかどうかは材料カタログを引けば分かるため、表を分けない。
 PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
-    ATTR_HIGHWAY := PrimaryAttributeSpec(attr_id="highway", label="道路の種類", geometry="line"),
-    ATTR_LANES := PrimaryAttributeSpec(attr_id="lanes", label="車線数", geometry="line"),
-    ATTR_MAXSPEED := PrimaryAttributeSpec(attr_id="maxspeed", label="制限速度", geometry="line"),
-    ATTR_CYCLEWAY := PrimaryAttributeSpec(attr_id="cycleway", label="自転車の走る所", geometry="line"),
-    ATTR_SURFACE := PrimaryAttributeSpec(attr_id="surface", label="路面の種類", geometry="line"),
-    ATTR_TRACKTYPE := PrimaryAttributeSpec(attr_id="tracktype", label="農道・林道の荒れ具合", geometry="line"),
-    ATTR_MOTOR_VEHICLE_ACCESS := PrimaryAttributeSpec(
+    ATTR_HIGHWAY := PlainAttributeSpec(attr_id="highway", label="道路の種類", geometry="line"),
+    ATTR_LANES := PlainAttributeSpec(attr_id="lanes", label="車線数", geometry="line"),
+    ATTR_MAXSPEED := PlainAttributeSpec(attr_id="maxspeed", label="制限速度", geometry="line"),
+    ATTR_CYCLEWAY := PlainAttributeSpec(attr_id="cycleway", label="自転車の走る所", geometry="line"),
+    ATTR_SURFACE := PlainAttributeSpec(attr_id="surface", label="路面の種類", geometry="line"),
+    ATTR_TRACKTYPE := PlainAttributeSpec(attr_id="tracktype", label="農道・林道の荒れ具合", geometry="line"),
+    ATTR_MOTOR_VEHICLE_ACCESS := PlainAttributeSpec(
         attr_id="motor_vehicle_access", label="車が通れるか", geometry="line"
     ),
-    ATTR_LIT := PrimaryAttributeSpec(attr_id="lit", label="街灯", geometry="line"),
-    ATTR_TUNNEL := PrimaryAttributeSpec(attr_id="tunnel", label="トンネル", geometry="line"),
-    ATTR_ONEWAY := PrimaryAttributeSpec(attr_id="oneway", label="一方通行", geometry="line"),
-    ATTR_ELEVATION := PrimaryAttributeSpec(attr_id="elevation", label="標高", geometry="area"),
-    ATTR_STOP_POI := PrimaryAttributeSpec(
+    ATTR_LIT := PlainAttributeSpec(attr_id="lit", label="街灯", geometry="line"),
+    ATTR_TUNNEL := PlainAttributeSpec(attr_id="tunnel", label="トンネル", geometry="line"),
+    ATTR_ONEWAY := PlainAttributeSpec(attr_id="oneway", label="一方通行", geometry="line"),
+    ATTR_ELEVATION := PlainAttributeSpec(attr_id="elevation", label="標高", geometry="area"),
+    ATTR_STOP_POI := PointAttributeSpec(
         attr_id="stop_poi",
         tile_kind="poi",
         label="信号・一時停止",
@@ -50,10 +50,9 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
         # 種別は評価へ効く（停止密度の材料になる）が、種別ごとの重みは軸定義が持ち運用で
         # 入れ替わるため、順序を表す評価配色は使わず色相で分ける。
         display_axes=(
-            DisplayAxisSpec(
+            ColorAxisSpec(
                 key="kind",
                 property="kind",
-                palette="nominal",
                 hue_slot=3,
                 tone="dark",
                 categories=(
@@ -66,13 +65,13 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
                     ),
                     _kind_row("crossing", "横断歩道", ("crossing",), "信号の無い横断歩道", glyph="crosswalk"),
                     _kind_row("stop", "一時停止", ("stop",), "一時停止の標識がある所", glyph="stop_sign"),
-                    _kind_row("give_way", "徐行", ("give_way",), "相手に道を譲る[徐行する]標識がある所", glyph="yield"),
+                    _kind_row("give_way", "徐行", ("give_way",), "徐行して相手に道を譲る標識がある所", glyph="yield"),
                     # 車道用と歩道・自転車道用の踏切は、利用者から見れば同じ「線路を渡る点」。
                     _kind_row(
                         "level_crossing",
                         "踏切",
                         ("level_crossing", "railway_crossing"),
-                        "線路[路面電車を含む]を渡る所。車道の踏切も歩道・自転車道の踏切も入る",
+                        "線路を渡る所。路面電車の線路も、車道・歩道・自転車道のどの踏切も入る",
                         glyph="railway",
                     ),
                     _kind_row(
@@ -86,7 +85,7 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
                         "traffic_calming",
                         "ハンプ・狭さく",
                         ("traffic_calming",),
-                        "車の速度を落とさせる段差[ハンプ]や道幅の絞り込み",
+                        "車の速度を落とさせる段差（ハンプ）や道幅の絞り込み",
                         glyph="hump",
                     ),
                 ),
@@ -96,7 +95,7 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
         # 点の印が重なると、停止要因 → 補給 → 立ち寄り先 → 事故の順に残す（走る前に知りたいのは、どこで止まるか）。
         point_priority=3,
     ),
-    ATTR_ACCIDENT_POINT := PrimaryAttributeSpec(
+    ATTR_ACCIDENT_POINT := PointAttributeSpec(
         attr_id="accident_point",
         tile_kind="accident",
         label="事故の地点",
@@ -104,47 +103,46 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
         # 1つの点に2つの見方がある。色は先頭の軸（事故の相手）が決め、死亡事故かは大きさで示す
         # ——死亡事故かを色でも表すと事故の相手の色と取り合う。
         display_axes=(
-            DisplayAxisSpec(
+            _ACCIDENT_PARTY := ColorAxisSpec(
                 key="party",
                 label="事故の相手",
                 property="involves_bicycle",
-                palette="nominal",
                 hue_slot=0,
                 tone="light",
                 categories=(
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key="bicycle",
                         label="自転車関連",
                         values=(True,),
                         description="関わった人・車に自転車が含まれる事故。",
                         glyph="bicycle_crash",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key="other",
                         label="その他",
                         values=(False,),
-                        description="関わった人・車に自転車が含まれない事故[車どうし・車と歩行者など]。",
+                        description="車どうし・車と歩行者など、関わった人・車に自転車が含まれない事故。",
                         glyph="crash",
                     ),
                 ),
             ),
-            DisplayAxisSpec(
+            _ACCIDENT_SEVERITY := SizeAxisSpec(
                 key="severity",
                 label="死亡事故か",
                 property="fatal",
                 categories=(
-                    DisplayCategorySpec(
+                    SizedCategorySpec(
                         key="fatal",
                         label="死亡事故",
                         values=(True,),
-                        description="死者が1人以上記録された事故[事故後24時間以内の死者]。",
+                        description="事故後24時間以内の死者が1人以上記録された事故。",
                         radius_px=6,
                     ),
-                    DisplayCategorySpec(
+                    SizedCategorySpec(
                         key="non_fatal",
                         label="死亡以外",
                         values=(False,),
-                        description="死者の記録が無い事故[負傷事故]。",
+                        description="死者の記録が無い、負傷だけの事故。",
                         radius_px=3,
                     ),
                 ),
@@ -154,25 +152,24 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
         point_opacity=0.75,
         point_min_zoom=DENSE_POINT_MIN_ZOOM,
         # 事故どうしが重なると、死亡事故を残し、その中で自転車の事故を残す。
-        point_priority_axes=("severity", "party"),
+        point_priority_axes=(_ACCIDENT_SEVERITY, _ACCIDENT_PARTY),
     ),
-    ATTR_INTERSECTION := PrimaryAttributeSpec(attr_id="intersection", label="交差点", geometry="point"),
-    ATTR_LANDCOVER := PrimaryAttributeSpec(attr_id="landcover", label="公園・水辺", geometry="area"),
-    PrimaryAttributeSpec(
+    ATTR_INTERSECTION := PlainAttributeSpec(attr_id="intersection", label="交差点", geometry="point"),
+    ATTR_LANDCOVER := PlainAttributeSpec(attr_id="landcover", label="公園・水辺", geometry="area"),
+    ATTR_SUPPLY_POI := PointAttributeSpec(
         attr_id="supply_poi",
         tile_kind="poi",
         label="補給・休憩",
         geometry="point",
         display_axes=(
-            DisplayAxisSpec(
+            _SUPPLY_KIND := ColorAxisSpec(
                 key="kind",
                 property="kind",
-                palette="nominal",
                 hue_slot=1,
                 tone="light",
                 categories=(
                     # コンビニだけは OpenStreetMap でなく Overture の地点（立ち寄り先の群「コンビニ」）から出す。
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key="convenience",
                         label="コンビニ",
                         values=(StopPlaceGroup.CONVENIENCE.value,),
@@ -181,14 +178,14 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
                     ),
                     # 自販機は「ここで飲み物が買える」という約束として読まれる。中身が
                     # 分からないものを同じ確からしさに見せない。
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key="vending_drinks",
                         label="飲料自販機",
                         values=("vending_drinks",),
                         glyph="bottle",
                         description="飲み物か食べ物を売ると書かれた自動販売機。",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key="vending_unknown",
                         label="自販機（種類不明）",
                         values=("vending_unknown",),
@@ -216,58 +213,57 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
         point_priority=2,
         # 補給の点どうしが重なると、種類の行の順（コンビニ・自販機・トイレ…）に残す。数で決めると、引いた地図で自販機の束が
         # 1軒のコンビニを隠す。
-        point_priority_axes=("kind",),
+        point_priority_axes=(_SUPPLY_KIND,),
     ),
     # 群「コンビニ」は補給の点に出すので、ここの行に入れない。
-    PrimaryAttributeSpec(
+    ATTR_STOP_PLACE := PointAttributeSpec(
         attr_id="stop_place",
         tile_kind="stop_place",
         label="立ち寄り先",
         geometry="point",
         display_axes=(
-            DisplayAxisSpec(
+            ColorAxisSpec(
                 key="group",
                 property="group",
-                palette="nominal",
                 hue_slot=6,
                 tone="vivid",
                 categories=(
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key=StopPlaceGroup.EAT_DRINK.value,
                         label="飲食店",
                         values=(StopPlaceGroup.EAT_DRINK.value,),
                         glyph="cup",
                         description="飲食店・カフェ・酒場。",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key=StopPlaceGroup.BATH.value,
                         label="銭湯・温泉",
                         values=(StopPlaceGroup.BATH.value,),
                         glyph="steam",
                         description="銭湯・温泉・サウナ。",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key=StopPlaceGroup.BICYCLE.value,
                         label="自転車",
                         values=(StopPlaceGroup.BICYCLE.value,),
                         glyph="wrench",
                         description="自転車の店・修理・貸し自転車。",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key=StopPlaceGroup.SCENIC.value,
                         label="景色・名所",
                         values=(StopPlaceGroup.SCENIC.value,),
                         glyph="mountain",
                         description="公園・庭園・湖・滝・山・浜・城・展望台・博物館の類。",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key=StopPlaceGroup.LODGING.value,
                         label="宿",
                         values=(StopPlaceGroup.LODGING.value,),
                         glyph="bed",
                         description="ホテル・旅館・民宿・キャンプ場の類。",
                     ),
-                    DisplayCategorySpec(
+                    GlyphCategorySpec(
                         key=StopPlaceGroup.TEMPLE_SHRINE.value,
                         label="寺社",
                         values=(StopPlaceGroup.TEMPLE_SHRINE.value,),
@@ -283,36 +279,7 @@ PRIMARY_ATTRIBUTES: tuple[PrimaryAttributeSpec, ...] = (
 )
 
 
-def check_primary_attributes(attributes: tuple[PrimaryAttributeSpec, ...]) -> None:
-    """属性をまたいで1つの意味に読めない宣言を`ValueError`で断る。
-
-    読む側はidで1件を引くため、同じidを2度宣言すると片方の宣言が黙って消える。順序を持たない列挙の色相の起点が
-    重なると、1行しか持たない軸どうし（トンネルと一方通行）が必ず同じ色になる。"""
-    repeated = sorted(attr_id for attr_id, n in Counter(a.attr_id for a in attributes).items() if n > 1)
-    if repeated:
-        raise ValueError(f"一次属性が2度宣言されている: {repeated}")
-    slots = [
-        a.display_axes[0].hue_slot for a in attributes if a.display_axes and a.display_axes[0].palette == "nominal"
-    ]
-    if len(slots) != len(set(slots)):
-        raise ValueError(f"順序を持たない列挙の色相の起点が属性をまたいで重なる: {slots}")
-
-
-def check_point_rows(attribute: PrimaryAttributeSpec, kinds: Collection[str]) -> None:
-    """点のレイヤーの先頭の軸の行の値が、そのレイヤーが描く種別とちょうど重なることを確かめ、外れれば`ValueError`。
-
-    行に無い種別の点は地図から消え、凡例にも出ない。種別に無い行は何も塗らない。種別の分類は取込が持ち、行の束ね方
-    （利用者から見て同じものを1行にする）は表示が持つので、片方からもう片方を導けない。"""
-    values = {value for category in attribute.display_axes[0].categories for value in category.values}
-    if values != set(kinds):
-        raise ValueError(f"'{attribute.attr_id}'の行の値と描く種別が食い違う: {sorted(map(str, values ^ set(kinds)))}")
-
-
-check_primary_attributes(PRIMARY_ATTRIBUTES)
 PRIMARY_ATTRIBUTES_BY_ID = {attr.attr_id: attr for attr in PRIMARY_ATTRIBUTES}
-check_point_rows(ATTR_STOP_POI, STOP_POI_KINDS)
-# 補給の点のコンビニは、ノードの種別でなく立ち寄り先の群「コンビニ」から、点のタイルの`poi`のレイヤーが足す。
-check_point_rows(PRIMARY_ATTRIBUTES_BY_ID["supply_poi"], NODE_KINDS - STOP_POI_KINDS | SUPPLY_PLACE_GROUPS)
 
 
 def stop_poi_map_group_sql(alias: str, signal_place: str) -> str:

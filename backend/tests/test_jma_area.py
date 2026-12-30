@@ -4,7 +4,7 @@
 
 ここで見ないもの:
 - 地点から区域のコードを引くこと → `test_jma_area_boundaries.py`
-- area.jsonの形を`AreaMaster`へ解くこと → `test_jma_warning_client.py`
+- area.jsonの形を`AreaMaster`へ解くこと → `test_warning_timeline_service.py`
 """
 
 import pytest

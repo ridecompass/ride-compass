@@ -27,40 +27,19 @@ def _counting_fetch(value):
     return fetch, calls
 
 
-async def test_cache_miss_calls_fetch_and_stores_result(monkeypatch):
+@pytest.mark.parametrize("value", ["v", None])
+async def test_the_first_call_fetches_and_the_next_one_is_answered_from_the_cache(monkeypatch, value):
+    """該当なし（None）も同じに残す。未取得と取り違えると、該当なしの地点のたびに上流を叩き、上流の回数の約束に当たる。"""
     recorded = record_external_calls(monkeypatch, simple_api_client)
     cache: TTLCache = TTLCache(maxsize=4, ttl=60)
-    fetch, _ = _counting_fetch("v")
+    fetch, calls = _counting_fetch(value)
 
-    assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") == "v"
-
-    assert cache["k"] == "v"
-    fields = recorded[0].fields
-    assert fields["cache"] == "miss"
-    assert fields["result"] == "ok"
-
-
-async def test_cache_hit_skips_fetch(monkeypatch):
-    recorded = record_external_calls(monkeypatch, simple_api_client)
-    cache: TTLCache = TTLCache(maxsize=4, ttl=60)
-    cache["k"] = "stored"
-    fetch, calls = _counting_fetch("fresh")
-
-    assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") == "stored"
-
-    assert calls == []
-    assert recorded[0].fields["cache"] == "hit"
-
-
-async def test_an_upstream_answer_of_nothing_is_cached_too():
-    """該当なし（None）を未取得と取り違えると、該当なしの地点のたびに上流を叩き、上流の回数の約束に当たる。"""
-    cache: TTLCache = TTLCache(maxsize=4, ttl=60)
-    fetch, calls = _counting_fetch(None)
-
-    assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") is None
-    assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") is None
+    assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") == value
+    assert await simple_api_client.cached_fetch("cat", fetch, cache=cache, key="k") == value
 
     assert len(calls) == 1
+    assert [call.fields["cache"] for call in recorded] == ["miss", "hit"]
+    assert recorded[0].fields["result"] == "ok"
 
 
 async def test_a_reading_that_trips_on_the_shape_fails_as_a_shape_error(monkeypatch):

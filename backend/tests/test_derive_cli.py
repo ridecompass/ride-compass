@@ -2,10 +2,10 @@
 
 段そのものの値の出し方は段ごとのテスト（`test_derive_*.py`）が持つ。ここは入口が負う契約——
 作業用のスキーマで作り、1つのトランザクションで入れ替え、世代を進め、その中身から作った道路網を置き、前の表で焼いた地域タイルを捨てる・
-作った取込を記録する・取込と同時に走らない・管理画面で変えた較正値を段へ渡す——を見る。
+作った取込を記録する・取込と同時に走らない・作り直しを待つ較正値をどれも段が読む——を見る。
 段は本物を通し、読み手の目で見るための覗き窓だけを段の後ろに挟む。
-見ないもの: 取込の間に作り直しが止まること → `test_ingest.py`。段を選ぶこと・段の宣言 →
-`test_derive_stages.py`。
+見ないもの: 取込の間に作り直しが止まること → `test_ingest.py`。段を選ぶこと・段の宣言・管理画面で変えた較正値が段へ
+届くこと → `test_derive_stages.py`。
 """
 
 
@@ -19,15 +19,14 @@ from app.infrastructure import road_network_store, tile_cache
 from app.infrastructure.region_tile_cache import MVT_TILE_GENERATIONS
 from app.infrastructure.cache_identity import region_tile_key
 from app.infrastructure.orm_base import derived_tables
+from app.infrastructure.road_graph_repository import NETWORK_TUNING
 from tests.conftest import (
     empty_ingested_tables,
-    override_tuning,
     postgis_database_url,
     raw_connection,
     derived_revision,
     reset_derived_revision,
 )
-from tests.tuning_fixture import TUNING
 from tests.source_ingest import (
     abr_prefecture_record,
     ingest_records,
@@ -51,7 +50,6 @@ ONEWAY = {"junction": "roundabout"}
 DERIVED = tuple(table.name for table in derived_tables())
 #: 道の頂点に立つノード（タグ無し）。
 NODES = tuple(point_record(n, *zigzag_point(n)) for n in range(1, 5))
-SIGNAL_RADIUS = "signal.match_radius_m"
 
 
 _STRUCTURE_SQL = """
@@ -225,35 +223,11 @@ async def test_rerunning_after_a_crash_between_the_swap_and_the_publish_places_t
     assert (100, False) not in set(zip(network.edge_way_id.tolist(), network.edge_forward.tolist(), strict=True))
 
 
-async def _nodes_with_signal(conn: asyncpg.Connection) -> set[int]:
-    """信号の交差点に入る点。"""
-    return {r["osm_node_id"] for r in await conn.fetch("SELECT osm_node_id FROM signal_place_nodes")}
-
-
-async def test_the_signal_radius_set_on_the_admin_screen_decides_which_nodes_get_the_signal(derived_before):
-    """管理画面で変えた「信号とみなす半径」で、作り直した交差点の信号の判定が変わる。
-
-    信号はノード2だけ。隣のノード1・3は約140m、ノード4は約180m離れている。
-    """
-    await ingest_records("osm_node", [
-        point_record(n, *zigzag_point(n), {"highway": "traffic_signals"} if n == 2 else None) for n in range(1, 5)],
-        conn=derived_before)
-
-    assert await derive_cli.run(postgis_database_url()) == 0
-    assert await _nodes_with_signal(derived_before) == {2}
-
-    await override_tuning(SIGNAL_RADIUS, 150.0)
-    try:
-        assert await derive_cli.run(postgis_database_url(), ["nodes"]) == 0
-    finally:
-        await override_tuning(SIGNAL_RADIUS, TUNING[SIGNAL_RADIUS])
-    assert await _nodes_with_signal(derived_before) == {1, 2, 3}
-
-
 async def test_every_value_that_waits_for_a_rebuild_is_read_by_the_rebuild():
-    """管理画面に「派生データを作り直すまで効かない」と出る較正値は、どれも段か道路網の配列が読み、作り直しの記録に残る。
-    読まれない値は変えても何にも効かず、記録に残らない値は、派生の外の読み手が読めない。"""
-    assert set(derive_cli.TUNING_USERS) == {
+    """管理画面に「派生データを作り直すまで効かない」と出る較正値は、どれも段か道路網の配列が読む。読まれない値は変えても
+    何にも効かない。"""
+    read = {param_id for stage in derive_cli.STAGES for param_id in stage.tuning.values()} | set(NETWORK_TUNING)
+    assert read == {
         param.id for param in TUNING_PARAMETERS if param.effect is TuningEffect.DERIVE_REBUILD}
 
 

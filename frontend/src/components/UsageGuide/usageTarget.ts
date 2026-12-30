@@ -47,7 +47,7 @@ export interface UsageTarget {
   name: string | null;
   /** 部品か、それを囲む部品のうち最も近いものが持つ使い方の文。無ければnull。 */
   usage: string | null;
-  /** 押すと中を展開する、閉じた部品か。説明に「中を見る」を出す。 */
+  /** 押すと中を展開する、閉じた部品か。説明に「中を表示」を出す。 */
   opens: boolean;
 }
 

@@ -1,44 +1,78 @@
 // @vitest-environment node
 /**
- * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・群・名前。
- * - `routeListEntries`: 最速の印の1本・残りの生成候補（1からの番号）・合成で作ったルート
- *   （「組み合わせN」）の順に、群を付けて置く
+ * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・名前。
+ * - `routeListEntries`: 生成した候補（届いた順にA・B…）・編集で作ったルート（元の候補の名前に番号）の順に置く。
+ *   生成した候補は並べ方の値の小さい順に並べ替え、名前はおすすめの順のまま変えない
+ * - `distanceGoalOf`: 距離で並べる基準（周回だけが頼んだ距離に近い順）
  *
  * ここで見ないもの:
- * - 一覧・タブへの描き方（群の印・区切りの線） → `RouteOutcome/RouteOutcome.test.tsx`
+ * - 一覧・タブへの描き方（区切りの線） → `RouteOutcome/RouteOutcome.test.tsx`
  * - 生成した候補をこの並びで結果へ渡すこと → `useRouteGeneration.result.test.ts`
  */
 import { describe, expect, it } from "vitest";
 
-import { translate } from "@/i18n/config";
 import { makeRouteCandidate } from "@/testing/routeFixtures";
 import type { RouteCandidate } from "@/types/route";
 
-import { routeListEntries } from "./routeTabLabel";
+import { distanceGoalOf, routeListEntries } from "./routeTabLabel";
 
-function route(id: string, seconds: number | null, overrides: Partial<RouteCandidate> = {}) {
+function route(id: string, seconds: number, overrides: Partial<RouteCandidate> = {}) {
   return makeRouteCandidate({ id, direction_label: `${id}の方位`, estimated_duration_seconds: seconds, ...overrides });
 }
 
-/** 行を「id:群:名前」で並べる。 */
+/** 行を「id:比べる相手のいる候補か:名前」で並べる。 */
 function entriesOf(entries: ReturnType<typeof routeListEntries<RouteCandidate>>) {
-  return entries.map((e) => `${e.route.id}:${e.group}:${e.name}`);
+  return entries.map((e) => `${e.route.id}:${e.compared}:${e.name}`);
 }
 
 describe("routeListEntries", () => {
-  it("最速の印の1本を最速として先頭に置いて残りに1から「候補N」と番号を振り、組み合わせたルートは後へ「組み合わせN」で並べる", () => {
-    // 印の1本より速く見積もられた候補があっても、最速は印で決まる
+  it("生成した候補を届いた順（おすすめの順）のままA・B…と名付け、最速の印の1本も前へ動かさず、編集で作ったルートは後へ、たどった元の候補の名前に作った順の番号を付けて並べる", () => {
     const generated = [route("a", 900), route("b", 600, { is_fastest: true }), route("c", 500)];
     const edits = [
-      { route: route("e2", 700), number: 2 },
-      { route: route("e1", 650), number: 1 },
+      { route: route("e1", 700), originId: "b" },
+      { route: route("e2", 650), originId: "e1" },
+      { route: route("e3", 640), originId: "a" },
+      { route: route("e4", 630), originId: "b" },
     ];
     expect(entriesOf(routeListEntries(generated, edits))).toEqual([
-      `b:fastest:${translate("route.tabLabel.fastest")}`,
-      `a:generated:${translate("route.tabLabel.generated", { number: "1" })}`,
-      `c:generated:${translate("route.tabLabel.generated", { number: "2" })}`,
-      `e2:spliced:${translate("route.tabLabel.spliced", { number: "2" })}`,
-      `e1:spliced:${translate("route.tabLabel.spliced", { number: "1" })}`,
+      "a:true:A",
+      "b:true:B",
+      "c:true:C",
+      "e1:false:B-1",
+      "e2:false:B-2",
+      "e3:false:A-1",
+      "e4:false:B-3",
     ]);
+  });
+
+  it.each([
+    ["速い順", "duration", null, (r: RouteCandidate) => r.estimated_duration_seconds],
+    ["距離の目標に近い順", "distance", 20, (r: RouteCandidate) => Math.abs(r.distance_km - 20)],
+  ] as const)(
+    "%sに並べても、値の小さい順になるだけで、どのルートの名前も変わらず、編集で作ったルートは後ろに残る",
+    (_, sort, goal, valueOf) => {
+      const generated = [
+        route("a", 900, { distance_km: 15 }),
+        route("b", 600, { distance_km: 20.5 }),
+        route("c", 500, { distance_km: 22 }),
+        route("n", 800, { distance_km: 16 }),
+      ];
+      const edits = [{ route: route("e", 100, { distance_km: 1 }), originId: "b" }];
+      const entries = routeListEntries(generated, edits, sort, goal);
+      const values = entries.slice(0, -1).map((entry) => valueOf(entry.route));
+      expect(values).toEqual([...values].sort((a, b) => a - b));
+      expect(entries.at(-1)!.route.id).toBe("e");
+      const byName = (list: typeof entries) => new Map(list.map((entry) => [entry.name, entry.route.id]));
+      expect(byName(entries)).toEqual(byName(routeListEntries(generated, edits)));
+    },
+  );
+});
+
+describe("distanceGoalOf", () => {
+  it.each([
+    ["周回なら頼んだ距離", "loop", 30],
+    ["目的地へ行く経路なら null（短い順）", "destination", null],
+  ] as const)("%s", (_, kind, expected) => {
+    expect(distanceGoalOf([route("a", 600, { kind })], 30)).toBe(expected);
   });
 });

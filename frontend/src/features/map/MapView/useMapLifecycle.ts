@@ -23,7 +23,7 @@ import { debugLog } from "@/lib/debugLog";
 import { bindRideMetrics } from "@/lib/rideMetrics";
 import { roundToDigits } from "@/lib/numberFormat";
 
-/** 地図を作るときの倍率（出発地点の周りの道が見分けられる）。作ったあとはアプリから倍率を変えない。 */
+/** 地図を作るときの倍率（出発地点の周りの道が見分けられる）。 */
 const INITIAL_ZOOM = 13;
 
 interface MapLifecycleOptions {
@@ -39,7 +39,7 @@ interface MapLifecycleOptions {
   refreshToken: number;
   /** スタイルを取り直した後、いまの宣言を空から当て直す。 */
   redraw: (map: MapLibreMap) => void;
-  /** 背景の地図を読み込んだら、その道を描く太さの式を知らせる（縞・帯と避け方の段の線を道の幅に合わせる）。同じ関数を渡し続ける。 */
+  /** 背景の地図を読み込んだら、その道を描く太さの式を知らせる。同じ関数を渡し続ける。 */
   onBasemapRoadWidth: (width: BasemapRoadWidth) => void;
 }
 

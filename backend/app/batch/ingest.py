@@ -119,8 +119,6 @@ def register_adapter[I: AdapterInputs](name: str, *, inputs: InputsOf[I], rows: 
                                        grid: type = NoFields, required: tuple[InstrumentedAttribute[Any], ...] = (),
                                        fetcher: Fetcher | None = None) -> Callable[[SourceAdapter[I]], SourceAdapter[I]]:
     def decorate(fn: SourceAdapter[I]) -> SourceAdapter[I]:
-        if name in ADAPTERS:
-            raise ValueError(f"アダプタ名が重複しています: {name}")
         ADAPTERS[name] = RegisteredAdapter(read=fn, rows=rows, grid=grid, required=required, inputs=inputs,
                                            fetcher=fetcher)
         return fn
@@ -130,8 +128,6 @@ def register_adapter[I: AdapterInputs](name: str, *, inputs: InputsOf[I], rows: 
 
 def register_fetch_only(name: str, *, grid: type, fetcher: Fetcher) -> None:
     """取って置くだけで、DB へ取り込まないソースのアダプタを登録する。置いたものは読み手が置き場から直に読む。"""
-    if name in ADAPTERS:
-        raise ValueError(f"アダプタ名が重複しています: {name}")
     ADAPTERS[name] = RegisteredAdapter(read=None, rows=NoFields, grid=grid, inputs=None, fetcher=fetcher)
 
 

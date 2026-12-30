@@ -28,6 +28,23 @@ interface LiveLens {
   label: string;
   /** レンズの材料の要求へ載せる走る条件。 */
   materialConditions: CostAxisCatalogResponse["total_lens"]["map_lens"]["material_conditions"];
+  /** レンズの式が道から読む材料の名前（式の `feature` の節の名前）。 */
+  materials: string[];
+}
+
+/** 式の木の `feature` の節（道の材料を読む節）の名前。木の形に依らず、節を全部たどって集める。 */
+function featureNames(formula: unknown): string[] {
+  const names = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value !== null && typeof value === "object") {
+      const node = value as Record<string, unknown>;
+      if (node.op === "feature" && typeof node.name === "string") names.add(node.name);
+      Object.values(node).forEach(walk);
+    }
+  };
+  walk(formula);
+  return [...names];
 }
 
 /** backendの画面の設定と、費用の軸の一覧から並べたレンズ（総合を先に、続けて軸の順。画面の選択肢と同じ並び）。 */
@@ -54,11 +71,13 @@ export async function fetchCatalog(): Promise<LiveCatalog> {
         lensId: costAxes.total_lens.lens_id,
         label: costAxes.total_lens.label,
         materialConditions: costAxes.total_lens.map_lens.material_conditions,
+        materials: featureNames(costAxes.total_lens.map_lens.formula),
       },
       ...costAxes.axes.map((axis) => ({
         lensId: axis.axis_id,
         label: axis.label,
         materialConditions: axis.map_lens.material_conditions,
+        materials: featureNames(axis.map_lens.formula),
       })),
     ],
   };

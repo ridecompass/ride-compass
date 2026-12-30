@@ -59,7 +59,7 @@ describe("WarningBadgeList", () => {
       <WarningBadgeList
         items={[]}
         failures={[
-          { id: "jma", label: "警報・注意報", detail: "[通信エラー]", effect: "警報のバッジは出ません。" },
+          { id: "jma", label: "警報・注意報", detail: "（通信エラー）", effect: "警報のバッジは出ません。" },
           { id: "flood", label: "河川氾濫予報", detail: "混雑しています", effect: "予報のバッジは出ません。" },
         ]}
       />,
@@ -69,7 +69,7 @@ describe("WarningBadgeList", () => {
     for (const label of [mark.textContent!, "警報・注意報", "河川氾濫予報"])
       expect(mark.getAttribute("aria-label")).toContain(label);
     await userEvent.click(mark);
-    expect(await screen.findByText("警報・注意報: [通信エラー]")).toBeInTheDocument();
+    expect(await screen.findByText("警報・注意報: （通信エラー）")).toBeInTheDocument();
     expect(screen.getByText("警報のバッジは出ません。")).toBeInTheDocument();
     expect(screen.getByText("河川氾濫予報: 混雑しています")).toBeInTheDocument();
     expect(screen.queryByRole("button", retry)).not.toBeInTheDocument();

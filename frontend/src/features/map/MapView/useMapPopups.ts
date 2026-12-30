@@ -1,7 +1,9 @@
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { SelectedRouteSegment } from "@/types/route";
 import type { Facility } from "@/components/MapPopup/facilityRows";
+import { useStoredState } from "@/hooks/useStoredState";
 import type { RoadTrackRow } from "@/lib/mapDisplay/roadTracks";
 import type { RoadAtProperties } from "@/features/map/MapView/roadFacts";
 
@@ -16,7 +18,7 @@ export interface PopupTarget {
 
 /**
  * 地図の小窓に出している中身。小窓はいつも1つで、最後に押した物の中身を出す。点と道は押して開き、区間は選んでいる区間から導く
- * （区間を選んでいて、押して開いた中身が無ければ区間の中身）。`segment`は開いた中身が属する、選んでいる区間で、区間の選びが
+ * （区間を選んでいて、押して開いた中身が無ければ区間の中身）。点の`segment`は開いた中身が属する、選んでいる区間で、区間の選びが
  * 変わったら閉じる。`shape`は押した物の形で、寄せるアイコンはこれへ寄せる。
  */
 export type MapPopup =
@@ -35,15 +37,17 @@ export type MapPopup =
       properties: RoadAtProperties;
       tracks: readonly RoadTrackRow[];
       shape: Shape;
-      segment: null;
     }
   /** 押した所（何も無い所・道）。 */
-  | { kind: "spot"; lngLat: [number, number]; shape: Shape; segment: null }
+  | { kind: "spot"; lngLat: [number, number]; shape: Shape }
   /** 選んでいる区間（中身はページが描く）。 */
   | { kind: "segment"; segment: SelectedRouteSegment };
 
+/** 小窓のタブの選びを残す鍵（次に開いた小窓も、閉じたときと同じタブで開く）。 */
+const TAB_STORAGE_KEY = "ridecompass:segment-detail-tab";
+
 /** 押して開く中身（区間の中身は選びから導くので持たない）。 */
-type OpenedPopup = Exclude<MapPopup, { kind: "segment" }>;
+export type OpenedPopup = Exclude<MapPopup, { kind: "segment" }>;
 
 /** 地図を押した手続き（`mapTaps.ts`）が小窓を開く・閉じる口。地図を作るときに一度だけ結ぶので、どれも同じ関数のまま変わらない。 */
 export interface MapPopupControls {
@@ -55,60 +59,91 @@ export interface MapPopupControls {
   openSpot: (lngLat: [number, number]) => void;
   /** 小窓を閉じ、区間の選びを外す。 */
   close: () => void;
+  /** 地図で押して選んだ区間`selection`の小窓を、置いたら地図を寄せて見せる（グラフで選んだ区間は呼ばない）。 */
+  revealSelected: (selection: SelectedRouteSegment) => void;
 }
 
 /**
- * 地図の小窓の状態と、開く・閉じる手続き。選択の持ち主（`selectionOwner`）が変わると、押して開いた中身を閉じる。
+ * 地図の小窓と、開く・閉じる手続き。押して開いた中身（`opened`）は呼ぶ側が持ち、`setOpened`で変える（区間の選びが替わったら、呼ぶ側が
+ * 閉じる）。開いた中身があればそれを、無ければ選んだ区間の中身を出す。区間の選びを外す手続きは、開く前に外す（外した知らせで、開いた
+ * 中身を閉じないように）。
  * 小窓を地図へ載せるのは`features/map/MapView/useMapPopupMount.tsx: useMapPopupMount`で、地図を作るeffectより後に呼ぶ。
  */
 export function useMapPopups(
-  selectionOwner: string | null,
+  opened: OpenedPopup | null,
+  setOpened: (opened: OpenedPopup | null) => void,
   selectedRouteSegment: SelectedRouteSegment | null,
   onRouteSegmentSelect: (selection: null) => void,
 ) {
-  const [opened, setOpened] = useState<OpenedPopup | null>(null);
-  // 持ち主が変わったら、押して開いた中身を閉じる。区間の選びが変わったら、その区間に属さない中身を閉じる（選んだ区間の中身を出す）。
-  const [seen, setSeen] = useState({ selectionOwner, selectedRouteSegment });
-  if (seen.selectionOwner !== selectionOwner || seen.selectedRouteSegment !== selectedRouteSegment) {
-    setSeen({ selectionOwner, selectedRouteSegment });
-    if (seen.selectionOwner !== selectionOwner || opened?.segment !== selectedRouteSegment) setOpened(null);
-  }
+  const t = useTranslations();
+  const [tab, setTab] = useStoredState(TAB_STORAGE_KEY, t("route.segment.tabs"), "road");
+  // 地図を寄せて小窓の中身（線と、規制のタブなら番号の印）を見せる要求の向けた先（開いた中身か、選んだ区間）。地図で押して開いたときと、
+  // タブを選び直したとき（タブごとに中身の高さが違う）に立て、今の小窓がその先のときだけ果たす（閉じた・替わった小窓への要求は果たさない）。グラフで選んだ区間では
+  // 立てない（なぞるたびに地図が跳ぶと、見ていた所を見失う）。
+  const [revealFor, setRevealFor] = useState<OpenedPopup | SelectedRouteSegment | null>(null);
   const segmentPopup = useMemo<MapPopup | null>(
     () => (selectedRouteSegment === null ? null : { kind: "segment", segment: selectedRouteSegment }),
     [selectedRouteSegment],
   );
   const shown: MapPopup | null = opened ?? segmentPopup;
+  const shownFor = opened ?? selectedRouteSegment;
 
   // 手続きは地図のイベントから呼ばれるので、いまの値を参照で読む。
-  const latest = useRef({ selectedRouteSegment, onRouteSegmentSelect });
+  const latest = useRef({ selectedRouteSegment, onRouteSegmentSelect, setOpened });
   useEffect(() => {
-    latest.current = { selectedRouteSegment, onRouteSegmentSelect };
+    latest.current = { selectedRouteSegment, onRouteSegmentSelect, setOpened };
   });
 
   const controls = useMemo<MapPopupControls>(() => {
-    const deselect = () => {
-      if (latest.current.selectedRouteSegment !== null) latest.current.onRouteSegmentSelect(null);
-    };
+    const deselect = () => latest.current.onRouteSegmentSelect(null);
     return {
       openPoint: (lngLat, facilities, shape) =>
-        setOpened({ kind: "point", lngLat, facilities, shape, segment: latest.current.selectedRouteSegment }),
+        latest.current.setOpened({
+          kind: "point",
+          lngLat,
+          facilities,
+          shape,
+          segment: latest.current.selectedRouteSegment,
+        }),
       openRoad: (road) => {
-        setOpened({ kind: "road", ...road, segment: null });
+        const next: OpenedPopup = { kind: "road", ...road };
         deselect();
+        latest.current.setOpened(next);
+        setRevealFor(next);
       },
       openSpot: (lngLat) => {
-        setOpened({ kind: "spot", lngLat, shape: [lngLat], segment: null });
         deselect();
+        latest.current.setOpened({ kind: "spot", lngLat, shape: [lngLat] });
       },
       close: () => {
-        setOpened(null);
         deselect();
+        latest.current.setOpened(null);
       },
+      revealSelected: setRevealFor,
     };
   }, []);
 
   /** 点の小窓から、選んでいる区間の中身へ戻る。 */
-  const backToSegment = useCallback(() => setOpened(null), []);
+  const backToSegment = useCallback(() => setOpened(null), [setOpened]);
 
-  return { shown, controls, backToSegment };
+  /** 小窓のタブを選び直し、地図を寄せて線（と規制のタブなら番号の印）を見せる。 */
+  const chooseTab = useCallback(
+    (next: string) => {
+      setTab(next);
+      setRevealFor(shownFor);
+    },
+    [setTab, shownFor],
+  );
+  /** 寄せて見せる要求を果たした。 */
+  const revealed = useCallback(() => setRevealFor(null), []);
+
+  return {
+    shown,
+    controls,
+    backToSegment,
+    tab,
+    chooseTab,
+    reveal: revealFor !== null && revealFor === shownFor,
+    revealed,
+  };
 }

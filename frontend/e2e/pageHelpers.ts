@@ -180,7 +180,7 @@ export function installPageHelpers(): void {
       return { x, y, pressable: !!hit && el.contains(hit) };
     },
     // 落ち着いた: メインスレッドの通信0件・実行中のアニメーション0件・1フレームの間のDOMの変化0件・指紋が前の
-    // フレームと同じ。
+    // フレームと同じ。繰り返すアニメーションも、読み込みが済めば消えるので数える。
     async settle() {
       const deadline = performance.now() + 15_000;
       let previous = "";

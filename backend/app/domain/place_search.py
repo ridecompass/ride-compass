@@ -2,8 +2,7 @@
 
 候補は種類（何から引いたか。住所の区画の表か、地点の表の施設か）と、当たった段（住所ならどの段の区画に当たったか。
 施設は施設そのものの点）を持つ。種類を足すときは
-`PlaceKind`と`PLACE_KIND_LABELS`へ1つずつ足し、口と答えの形は変えない。表示名は語彙と同じ並びで
-生成物（`vocabulary.ts`）が画面へ届ける。
+`PlaceKind`へ足し、口と答えの形は変えない。
 
 住所は住所の区画の表（`domain/address_area.py`）から引く。
 """
@@ -17,21 +16,11 @@ from app.domain.strict_model import StrictModel
 
 #: 候補の種類。
 PlaceKind = Literal["address", "facility"]
-PLACE_KIND_LABELS: dict[PlaceKind, str] = {"address": "住所", "facility": "施設"}
 
 #: 当たった段（粗い→細かい）。`block`の前までが住所の区画の段（`domain/address_area.py: ADDRESS_AREA_LEVELS`）。
 #: `block`は区画の中の街区（住居表示の区域）か地番（それ以外の区域）で、番地まで打った入力だけが当たる
 #: （`domain/address_area.py: BLOCK_KINDS`）。最後の`point`は施設そのものの点（範囲の代表点ではない）。
 PlaceMatchLevel = Literal["prefecture", "city", "ward", "oaza", "aza", "block", "point"]
-PLACE_MATCH_LEVEL_LABELS: dict[PlaceMatchLevel, str] = {
-    "prefecture": "都道府県",
-    "city": "市区町村",
-    "ward": "区",
-    "oaza": "大字・町",
-    "aza": "字・丁目",
-    "block": "街区・地番",
-    "point": "地点",
-}
 
 #: 入力の長さの上限。住所の1行（都道府県から号まで・建物名つき）が収まる長さ。
 _PLACE_QUERY_MAX_LENGTH = 100
@@ -52,12 +41,12 @@ PLACE_PREDICTION_DELAY_SECONDS = 0.4
 #: 加工したものにも出典を書く（docs/architecture/data-sources.md）。
 ADDRESS_AREA_ATTRIBUTIONS: tuple[str, ...] = (
     '住所: 「<a href="https://www.digital.go.jp/policies/base_registry_address/" target="_blank" rel="noreferrer">'
-    "アドレス・ベース・レジストリ</a>」[デジタル庁]の町字マスター・住居表示の街区マスター・位置参照拡張を加工して作成"
+    "アドレス・ベース・レジストリ</a>」（デジタル庁）の町字マスター・住居表示の街区マスター・位置参照拡張を加工して作成"
     ' (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)',
     '住所の境界: 出典 <a href="https://www.e-stat.go.jp/" target="_blank" rel="noreferrer">政府統計の総合窓口(e-Stat)</a>。'
-    "「令和2年国勢調査 小地域(町丁・字等別)境界データ」[総務省統計局]を加工して作成",
+    "「令和2年国勢調査 小地域(町丁・字等別)境界データ」（総務省統計局）を加工して作成",
     '住所の地番: 「<a href="https://nlftp.mlit.go.jp/isj/" target="_blank" rel="noreferrer">街区レベル位置参照情報</a>」'
-    "[国土交通省]を加工して作成",
+    "（国土交通省）を加工して作成",
 )
 
 

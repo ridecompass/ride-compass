@@ -1,9 +1,10 @@
 """気象庁の推計気象分布（天気）の、地点の天気の区分を取る。
 
 推計気象分布（天気）は、ひまわりの雲の観測・解析雨量・推計気象分布（気温）から約1km四方ごとに天気を決めた
-実況で、配信元は天気の区分ごとに決まった色で塗ったタイルを配る。区分と色は公式の画面
-（`bosai/suikei/`）の設定ファイル`table/suikei.properties__<hash>.xml`の要素`wthr`と、その凡例
-`images/legend_jp_normal_wm.svg`から写す。
+実況で、配信元は天気の区分ごとに決まった色で塗ったパレット形式のタイルを配る。区分と色は、タイルのパレットの並びが
+配信の仕様（[配信資料に関する仕様 No.13802](https://www.data.jma.go.jp/suishin/shiyou/pdf/no13802)の天気のレベル値の表）の
+レベル値の順と同じであることから、パレットの色をレベル値の区分へ当てて写す。公式の画面の凡例
+（`bosai/suikei/images/legend_jp_normal_wm.svg`）は「雨または雪」をタイルと違う色で描くので、凡例からは写さない。
 
 地図に重ねる気象庁タイル（`domain/jma_tile_specs.py: JMA_ELEMENTS`）とは別に持つ——このタイルは512画素で、
 パスのズームが`z`のとき`x`・`y`は1辺`2**(z-1)`枚の並びで数える（256画素の`JMA_ELEMENTS`のタイルとは
@@ -34,11 +35,13 @@ _ZOOM = 10
 _TILE_SIZE = 512
 _CATEGORY = "weather:jma-suikei"
 
-_WEATHER_BY_COLOR: dict[tuple[int, int, int], SuikeiWeather] = {
+#: タイルのパレットの色→天気の区分。レベル0「資料無し」は天気が分からないのでNone。
+_WEATHER_BY_COLOR: dict[tuple[int, int, int], SuikeiWeather | None] = {
+    (90, 90, 90): None,
     (255, 170, 0): "clear",
     (170, 170, 170): "cloudy",
     (0, 65, 255): "rain",
-    (160, 210, 255): "rain_or_snow",
+    (185, 235, 255): "rain_or_snow",
     (242, 242, 255): "snow",
 }
 
@@ -69,19 +72,19 @@ def _tile_path(frame: JmaFrame, pixel: _Pixel) -> str:
 
 
 def _weather_from_color(red: int, green: int, blue: int, alpha: int) -> SuikeiWeather | None:
-    """画素の色を天気の区分へ。透明（推計の範囲の外・欠測）はNone。凡例に無い色なら投げる（配信元が配色を変えた印）。"""
+    """画素の色を天気の区分へ。透明（推計の範囲の外）と資料無しはNone。表に無い色なら投げる（配信元が配色を変えた印）。"""
     if alpha == 0:
         return None
-    weather = _WEATHER_BY_COLOR.get((red, green, blue))
-    if weather is None:
+    color = (red, green, blue)
+    if color not in _WEATHER_BY_COLOR:
         raise UnexpectedShapeError(
-            f"jma suikei weather color missing from _WEATHER_BY_COLOR: rgb={(red, green, blue)}（jma_suikei_client.py）"
+            f"jma suikei weather color missing from _WEATHER_BY_COLOR: rgb={color}（jma_suikei_client.py）"
         )
-    return weather
+    return _WEATHER_BY_COLOR[color]
 
 
 async def fetch_weather(client: JmaTileClient, latitude: float, longitude: float) -> SuikeiWeather | None:
-    """最新の天気のタイルの、地点の天気の区分。タイルが無い・透明ならNone。読めなければ投げる。"""
+    """最新の天気のタイルの、地点の天気の区分。タイルが無い・透明・資料無しならNone。読めなければ投げる。"""
     frames = read_target_times("latest", await get_target_times(client, _TARGET_TIMES_PATH), _WEATHER_ELEMENT)
     if not frames:
         raise UnexpectedShapeError(f"jma suikei target times have no frame: {_TARGET_TIMES_PATH}")

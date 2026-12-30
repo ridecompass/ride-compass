@@ -16,7 +16,7 @@
 同じ量を使うため相殺される。
 
 速度の逆算は`v`の3次方程式になるため二分法で解く（`SegmentSpeedModel`、区間の断面の点の間ごとのループをnumbaでJITする）。
-探索中には呼ばず、コスト配列を合成するときに区間ごと（風は時刻ビンごと）へ事前計算する。
+探索中には呼ばず、コスト配列を合成するときに区間ごと（風はレグごと）へ事前計算する。
 
 **1本の区間の中では勢いを持ち越す**（Martin ら 1998 の運動エネルギーの変化の項 ½m(v_f² − v_i²)）。点の間を走る順に速さを
 進め（`_carried_spans`）、今の速さがその点の間の釣り合いの速さ（上の式で解いた、坂・風・路面で踏み増したときの速さ）より速い
@@ -42,7 +42,7 @@ from numba import njit
 from app.domain.attributes import CategoricalColumn
 from app.domain.elevation_profile import ProfileSpans
 from app.domain.road_classes import RoadClassDefinitions, class_material_id
-from app.domain.search_graph import kernel_array, range_positions
+from app.domain.search_graph import kernel_array, range_members
 from app.domain.traffic import stop_count_material_ids
 from app.domain.tuning import BASE_CRR_ID, Tuning, require_tuning
 from app.domain.wind import drag_increases_m2_s2, kmh_to_ms
@@ -402,7 +402,7 @@ class SegmentSpeedModel:
     """区間ごとの走行モデルのうち、天気に依らない部分（断面の点の間・区間の標高の気圧・路面・乗り手と較正値）を先に1回だけ
     揃えたもの。風の成分と気温を渡すたびに、点の間ごとに速さを解いて区間の秒へ足す。
 
-    時刻ビンごとに変わるのは風と気温だけなので、ルート生成は探索範囲に1回作ってビンの数だけ解く。
+    レグごとに変わるのは風と気温だけなので、ルート生成は探索範囲に1回作ってレグの数だけ解く。
     較正値は作るときに渡す。**配列はすべて区間の行の数で渡す**——長さの違う配列を区間の番号で
     読み違えないよう、揃っていることをここで確かめる。
     """
@@ -497,9 +497,8 @@ class SegmentSpeedModel:
         spans = self._spans
         first = np.searchsorted(spans.row, rows, side="left")
         counts = np.searchsorted(spans.row, rows, side="right") - first
-        position = np.repeat(np.arange(len(rows), dtype=np.int32), counts)
-        taken = range_positions(first, counts)
-        return _Spans(position, spans.length[taken], spans.grade[taken], spans.carries[taken], spans.constant_force[taken],
+        position, taken = range_members(first, counts)
+        return _Spans(position.astype(np.int32), spans.length[taken], spans.grade[taken], spans.carries[taken], spans.constant_force[taken],
                       spans.static_extra[taken], spans.crr[rows], spans.kickoffs[rows], spans.pressure_kpa[rows], len(rows),
                       self._foot_speed_rows[rows][position])
 

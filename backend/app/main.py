@@ -17,7 +17,6 @@ from app.api.routers import api_router
 from app.config import settings
 from app.infrastructure.database import get_session_factory
 from app.infrastructure.debug_log import log_window_summary
-from app.infrastructure.debug_control import install_ring_buffer_handler
 from app.infrastructure.http_client import get_http_client
 from app.infrastructure import region_tile_cache, road_network_store
 from app.infrastructure.msm_client import refresh as refresh_msm
@@ -32,8 +31,6 @@ logging.basicConfig(level=logging.DEBUG if settings.debug_mode else logging.INFO
 for _handler in logging.getLogger().handlers:
     format_log_lines(_handler)
 
-install_ring_buffer_handler()
-
 # httpxは1リクエストごとに"HTTP Request: ..."をINFOで出す。外部呼び出しの記録は
 # log_external_call(debug_log.py)が担うため、タイルプロキシ等でログを埋めるだけのこれは抑える。
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -44,9 +41,7 @@ logging.getLogger("ridecompass.startup").info(
     settings.debug_mode,
 )
 
-# DATABASE_URLへ実際に接続できない構成では/api/routes/generateが
-# 常に失敗する。起動自体は妨げないため、「起動するが全リクエスト失敗」という分かりにくい
-# 状態をログから読み解けるよう接続先を残す（接続確認はイベントループ起動前のため行わない）。
+# DBへ繋げずに起動が止まったとき、どの接続先だったかをログから読めるよう接続先を残す（接続確認はイベントループ起動前のため行わない）。
 logging.getLogger("ridecompass.startup").info(
     "ルート生成にはDATABASE_URL(%s)への実接続が必須です。",
     settings.database_url.split("@")[-1] if "@" in settings.database_url else "設定値",
@@ -118,7 +113,7 @@ async def lifespan(app: FastAPI):
     scheduler = AsyncIOScheduler()
     scheduler.add_listener(_log_job_failure, EVENT_JOB_ERROR)
     # next_run_time=nowで起動直後にも1回実行し、次の定期実行までキャッシュが空のまま
-    # 502を返し続けるのを避ける。
+    # 観測を返せない間を作らない。
     scheduler.add_job(
         _refresh_amedas_job,
         trigger="interval",

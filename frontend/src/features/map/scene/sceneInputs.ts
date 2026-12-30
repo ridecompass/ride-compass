@@ -9,6 +9,7 @@ import type {
   DynamicWeatherLayerId,
   DynamicWeatherRenderPayload,
 } from "@/features/map/layers/dynamicWeather";
+import type { RouteEditLook, RouteMarks } from "@/lib/mapDisplay/routeEditLook";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import {
   LENS_NEUTRAL_COLOR,
@@ -17,14 +18,14 @@ import {
   type LensId,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
-import type { RideBand, RoadMapLayerView, RouteCandidate, SelectedRouteSegment } from "@/types/route";
+import type { RideBand, RoadMapLayerView, RouteCandidate } from "@/types/route";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
+  ROUTE_SEGMENT_FADED_PROPERTY,
   ROUTE_SEGMENT_INDEX_PROPERTY,
-  SPLICE_BAND_FOCUSED_PROPERTY,
   ROUTE_SEGMENT_PREFERRED_PROPERTY,
 } from "@/features/map/scene/groups/routeSources";
 import { tileBaseUrl } from "@/lib/tileBaseUrl";
@@ -36,34 +37,12 @@ import type { AxisLineState } from "./groups/axisLines";
 import type { WayConditions } from "./wayValueFormula";
 import { POINT_TILE_LAYERS } from "./groups/points";
 import { FOOTPATH } from "./groups/footpaths";
-import { ROAD_LINE_TILE_LAYER, roadTilesFrom } from "./groups/roadLines";
+import { ROAD_LINE_TILE_LAYER } from "./groups/roadLines";
+import { roadTilesFrom } from "./groups/roadTiles";
 import type { AvoidanceChoice, LevelPaint } from "@/lib/roadAvoidance";
 import type { RouteState } from "./groups/routes";
 import { weatherElementKey, type WeatherState } from "./groups/weather";
 import type { SceneInputs } from "./buildScene";
-
-/** 入れ替え先1本ぶんの入力。`index`は押されたときに呼び出し側が見分ける値。 */
-export interface SpliceStretchInput {
-  readonly index: number;
-  readonly coordinates: readonly GeoJSON.Position[];
-  /** この入れ替え先へ入れ替えると外れる、今のルートの区間（入れ替え先が分かれる所から戻る所まで）。 */
-  readonly replaced: readonly GeoJSON.Position[];
-  /** 選んでいる入れ替え先か。選んでいる1本にだけ、外れる区間とその両端を出す。 */
-  readonly focused: boolean;
-}
-
-/** 選んでいる入れ替え先の、外れる区間の両端（分かれる所と戻る所）。 */
-export function spliceEndPoints(bands: readonly SpliceStretchInput[]): GeoJSON.Position[] {
-  return bands
-    .filter((band) => band.focused)
-    .flatMap((band) => [band.replaced[0], band.replaced[band.replaced.length - 1]]);
-}
-
-/** 作っている途中のルートの区間1つ（継いだ候補の区間と、作っている途中のルートがその区間で通る形）。 */
-export interface SplicedSegmentInput {
-  readonly segment: RouteCandidate["segments"][number];
-  readonly path: readonly GeoJSON.Position[];
-}
 
 /** 凡例の保存先id → 隠した行の鍵。 */
 export type HiddenLegendKeys = Readonly<Record<string, readonly string[]>>;
@@ -85,8 +64,6 @@ export interface SceneLook {
   readonly roadAvoidance: AvoidanceChoice;
   /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かず、避け方の色で塗る。 */
   readonly roadColorByAvoidance: boolean;
-  /** 道の区分ごとの避け方を道に塗っているか（避け方ごとの間に、出している層に塗る行がある）。 */
-  readonly roadAvoidanceShown: boolean;
   /** 歩行者用の道に塗る、この道の扱いの段（`mapDisplay.footpath.avoidanceLevel`）。道路の色を避け方ごとにしていないか、段のチェックでその段を外していれば null。 */
   readonly footpathAvoidance: LevelPaint | null;
   /** 塗っているレンズのタイルのURL（`lensTiles.ts: useLensTileUrl`。取れない間はnullかundefined）。 */
@@ -111,21 +88,17 @@ type SceneWiringProps = {
   };
   readonly routes: readonly RouteCandidate[];
   readonly selectedRouteId: string | null;
-  /** 比較相手が別の道を通る区間。空なら帯を出さない。 */
-  readonly spliceStretches: readonly SpliceStretchInput[];
-  /** 区間の入れ替えの編集中に作っている途中のルートの線（編集していなければnull）。選んでいるルートの線に替えて描く。 */
-  readonly splicedRoute: readonly GeoJSON.Position[] | null;
-  /** 作っている途中のルートの区間（編集していなければnull）。選んでいるルートの区間に替えて、同じ描き方（区間の負荷の色）で描く。 */
-  readonly splicedSegments: readonly SplicedSegmentInput[] | null;
-  /** `spliceEndPoints`の端ごとに、地図の上でピンと重なるか（画素の距離で地図が決める）。 */
-  readonly spliceEndsOnPin: readonly boolean[];
+  /** ルート編集の間の見え方（編集していなければnull）。 */
+  readonly edit: Pick<RouteEditLook, "segments" | "options"> | null;
+  /** 選んだ区間の色で囲む区間。無ければnull。 */
+  readonly ringed: RouteMarks["ringed"];
   /** 詳細を見ている道の線の形か、地点・点の小窓が指す1点（小窓が開いている間だけ非null）。 */
   readonly inspectedShape: readonly (readonly [number, number])[] | null;
   /** 選んだ候補の上で走り終えた距離（km）。走っていなければnull。 */
   readonly travelledKm: number | null;
-  /** 道のりのグラフか地図で選んだ地点と、その地点を含む区間。選んでいなければnull。 */
-  readonly selectedRouteSegment: SelectedRouteSegment | null;
-  /** 選んでいるルートの線。無ければnull。編集中は、点を`splicedRoute`の線の近くに絞る。 */
+  /** 道のりのグラフか地図で選んだ、選んでいる候補の区間。選んでいなければnull。 */
+  readonly selectedSection: RouteCandidate["segments"][number] | null;
+  /** 選んでいるルートの線。無ければnull。 */
   readonly routePath: readonly (readonly [number, number])[] | null;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまでは null。 */
   readonly basemapRoadWidth: BasemapRoadWidth | null;
@@ -133,45 +106,43 @@ type SceneWiringProps = {
   readonly bands: readonly RideBand[];
   /** 地図で選んだ帯（0から数えた番号）。選んでいなければnull。 */
   readonly selectedBand: number | null;
+  /** 描いた帯を通る道が無かったか。 */
+  readonly bandRefused: boolean;
+  /** 小窓が警察の台帳の規制を出しているか。 */
+  readonly regulationCited: boolean;
 };
 
 function routeStateFrom(props: SceneWiringProps): RouteState {
-  const { look } = props;
+  const { look, edit } = props;
   const selected = props.routes.find((route) => route.id === props.selectedRouteId) ?? null;
   const mode = look.costsCounted
     ? getRouteStyleMode(props.catalog.routeStyleModes, look.lens)
     : UNPAINTED_ROUTE_STYLE_MODE;
   const segments = selected?.segments ?? [];
-  const bands = props.spliceStretches;
-  const composite = props.splicedRoute;
-  const picked = props.selectedRouteSegment;
-  const pickedSegment = picked !== null && segments.includes(picked.segment) ? picked.segment : null;
   // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式が読む値）だけ。押した区間の中身は、
   // 選んでいる候補の同じ番号の区間から引く（`docs/architecture/data-model.md`の、押したときにしか使わない詳しさは載せない決まり）。
   const propertiesOf = (segment: RouteCandidate["segments"][number], index: number) => ({
     [ROUTE_SEGMENT_INDEX_PROPERTY]: index,
-    [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
-    [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
-    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km ?? {},
-    sustained_gradient_percent: segment.sustained_gradient_percent,
+    [ROUTE_LENS_SECONDS_PROPERTY]: segment.lens_seconds_per_km,
   });
-  // 編集中は、選んでいるルートの線と区間を作っている途中のルートに替える（入れ替えで外れた元の道は描かない）。
-  const spliced = props.splicedSegments;
+  const drawn = edit?.segments.map(({ segment }) => segment) ?? segments;
   return {
-    candidates: props.routes.map((route) => ({
-      routeId: route.id,
-      path:
-        spliced !== null && composite !== null && route.id === props.selectedRouteId
-          ? composite
-          : route.geometry.coordinates,
-    })),
+    candidates: props.routes.map((route) => ({ routeId: route.id, path: route.geometry.coordinates })),
     selectedRouteId: props.selectedRouteId,
+    // 編集の間は、好む・避けるの両脇の線を出さない（候補どうしの負荷の色だけを見比べる）。
     segments:
-      spliced !== null
-        ? spliced.map(({ segment, path }, index) => ({ path, properties: propertiesOf(segment, index) }))
+      edit !== null
+        ? edit.segments.map(({ segment, path, faded }, index) => ({
+            path,
+            properties: { ...propertiesOf(segment, index), [ROUTE_SEGMENT_FADED_PROPERTY]: faded },
+          }))
         : routeStretches(segments).flatMap(({ segment, startKm, endKm }, index) => {
-            const properties = propertiesOf(segment, index);
-            const travelled = { ...properties, travelled: true };
+            const properties = {
+              ...propertiesOf(segment, index),
+              [ROUTE_SEGMENT_PREFERRED_PROPERTY]: segment.penalty.preferred_seconds < 0,
+              [ROUTE_SEGMENT_AVOIDED_PROPERTY]: segment.penalty.avoided_seconds > 0,
+            };
+            const travelled = { ...properties, [ROUTE_SEGMENT_FADED_PROPERTY]: true };
             const km = props.travelledKm;
             if (km === null || km <= startKm) return [{ path: segmentPath(segment), properties }];
             if (km >= endKm) return [{ path: segmentPath(segment), properties: travelled }];
@@ -186,13 +157,15 @@ function routeStateFrom(props: SceneWiringProps): RouteState {
     ...(mode.noDataExpression === undefined
       ? {}
       : { segmentNoData: mode.noDataExpression as maplibregl.ExpressionSpecification }),
-    spliceBands: bands.map((band) => ({
-      path: band.coordinates,
-      properties: { index: band.index, [SPLICE_BAND_FOCUSED_PROPERTY]: band.focused },
-    })),
-    spliceReplaced: bands.filter((band) => band.focused).map((band) => ({ path: band.replaced })),
-    spliceEnds: spliceEndPoints(bands).map((point, index) => ({ point, onPin: props.spliceEndsOnPin[index] === true })),
-    selectedSection: pickedSegment === null ? null : segmentPath(pickedSegment),
+    edit: edit && { options: edit.options.map(({ id, path }) => ({ routeId: id, path })) },
+    ringed: props.ringed,
+    selectedSection:
+      props.selectedSection === null
+        ? null
+        : {
+            path: segmentPath(props.selectedSection),
+            indices: drawn.flatMap((segment, index) => (segment === props.selectedSection ? [index] : [])),
+          },
     semantic: semanticColorsOn(look.mapTheme),
   };
 }
@@ -255,16 +228,16 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       hiddenKeys,
       avoidance: props.look.roadAvoidance,
       byAvoidance: props.look.roadColorByAvoidance,
-      avoidanceShown: props.look.roadAvoidanceShown,
-      inspectedShape: props.inspectedShape,
       basemapRoadWidth: props.basemapRoadWidth,
     },
+    inspected: { shape: props.inspectedShape },
     regulation: {
       tiles: roadTiles,
       visible,
       hiddenKeys,
       roadWidth: props.basemapRoadWidth,
       theme: props.look.mapTheme,
+      cited: props.regulationCited,
     },
     footpath: {
       tiles: roadTiles[FOOTPATH.roadLayer],
@@ -278,11 +251,16 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       tiles: { urls: pointTileUrls(), ...pointZoom },
       visible,
       hiddenKeys,
-      nearPath: props.look.surroundingsShown ? null : (props.splicedRoute ?? props.routePath),
+      nearPath: props.look.surroundingsShown ? null : props.routePath,
     },
     weather: weatherStateFrom(props.look.dynamicWeather, props.look.hazardRanges),
     route: routeStateFrom(props),
-    band: { bands: props.bands, selected: props.selectedBand, semantic: semanticColorsOn(props.look.mapTheme) },
+    band: {
+      bands: props.bands,
+      selected: props.selectedBand,
+      refused: props.bandRefused,
+      semantic: semanticColorsOn(props.look.mapTheme),
+    },
   };
 }
 

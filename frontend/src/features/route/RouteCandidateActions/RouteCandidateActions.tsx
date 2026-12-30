@@ -4,16 +4,16 @@ import { useTranslations } from "next-intl";
 
 import { MoreMenuItem } from "@/components/MoreMenu/MoreMenu";
 import { Button } from "@/components/ui/Button/Button";
-import { RouteSpliceIcon } from "@/components/ui/icons/icons";
+import { RouteEditIcon } from "@/components/ui/icons/icons";
 import { DownloadIcon, RideModeIcon } from "@/components/ui/icons/lucideIcons";
 import { downloadGpx, MAX_GPX_TRACK_POINTS } from "@/features/route/gpxExport";
-import type { SpliceSessionView } from "@/features/route/useSpliceSession";
+import type { RouteEditView } from "@/features/route/useRouteEdit";
 import type { RouteCandidate } from "@/types/route";
 
-interface RouteCandidateActionsProps {
+interface EditRouteButtonProps {
   /** 操作の相手（「ルートの候補」で選んでいる候補）。 */
   route: RouteCandidate;
-  splice: Pick<SpliceSessionView, "canStart" | "start">;
+  edit: Pick<RouteEditView, "start">;
   /** 地図で押した区間の選択を外す。 */
   onClearSegment: () => void;
 }
@@ -29,32 +29,37 @@ export function RideRouteButton({ route, onRide }: { route: RouteCandidate; onRi
   );
 }
 
-/** 選んでいる候補1本へのほかの操作。合成・GPX出力を「その他」（`MoreMenu`）の項目として並べる（走るのは`RideRouteButton`）。 */
-export default function RouteCandidateActions({ route, splice, onClearSegment }: RouteCandidateActionsProps) {
+/** 選んでいる候補を「ルート編集」で開く。候補を見て直したくなる所なので、「走行開始」の隣に出す。 */
+export function EditRouteButton({ route, edit, onClearSegment }: EditRouteButtonProps) {
+  const t = useTranslations("route");
+  return (
+    <Button
+      size="lg"
+      className="px-3"
+      aria-label={t("edit.heading")}
+      onClick={() => {
+        edit.start(route.id);
+        // 区間の詳細の置き場は編集面に置き換わるため、選択を外す（地図に印だけが残らない）。
+        onClearSegment();
+      }}
+      usage={t("candidate.editUsage")}
+    >
+      <RouteEditIcon />
+      {t("candidate.edit")}
+    </Button>
+  );
+}
+
+/** 選んでいる候補1本へのほかの操作を「その他」（`MoreMenu`）の項目として並べる（走る・編集するは見出しの行のボタン）。 */
+export default function RouteCandidateActions({ route }: { route: RouteCandidate }) {
   const t = useTranslations("route.candidate");
   return (
-    <>
-      {/* 合成（区間の乗り換え）の入口。乗り換える相手が無い（候補1件）間は出さない。 */}
-      {splice.canStart && (
-        <MoreMenuItem
-          onSelect={() => {
-            splice.start(route.id);
-            // 区間の詳細の置き場は編集面に置き換わるため、選択を外す（地図に印だけが残らない）。
-            onClearSegment();
-          }}
-          usage={t("spliceUsage")}
-        >
-          <RouteSpliceIcon />
-          {t("splice")}
-        </MoreMenuItem>
-      )}
-      <MoreMenuItem
-        onSelect={() => downloadGpx(route)}
-        usage={t("gpxUsage", { maxPoints: String(MAX_GPX_TRACK_POINTS) })}
-      >
-        <DownloadIcon />
-        {t("gpx")}
-      </MoreMenuItem>
-    </>
+    <MoreMenuItem
+      onSelect={() => downloadGpx(route)}
+      usage={t("gpxUsage", { maxPoints: String(MAX_GPX_TRACK_POINTS) })}
+    >
+      <DownloadIcon />
+      {t("gpx")}
+    </MoreMenuItem>
   );
 }

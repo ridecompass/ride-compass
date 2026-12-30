@@ -139,16 +139,17 @@ describe("downloadGpx", () => {
     expect(xml).toContain("<name>RideCompass &lt;北&amp;&quot;東&quot;&gt; 12.3km</name>");
   });
 
-  it("上限ちょうどの点数なら、一直線でも間引かない", async () => {
-    const line = straightLine(1000, 5, 0);
+  it.each([
+    ["上限ちょうどなら、一直線でも間引かない", 1000, (line: GeoJSON.Position[]) => line],
+    [
+      "上限を超えれば、一直線の途中の点は落として両端だけを残す",
+      1001,
+      (line: GeoJSON.Position[]) => [line[0], line[1000]],
+    ],
+  ])("点数が%s", async (_, count, kept) => {
+    const line = straightLine(count, 5, 0);
     const { points } = await exportGpx(candidate(line));
-    expect(points).toEqual(line);
-  });
-
-  it("上限を超える点数なら、一直線の途中の点は落として両端だけを残す", async () => {
-    const line = straightLine(1001, 5, 0);
-    const { points } = await exportGpx(candidate(line));
-    expect(points).toEqual([line[0], line[1000]]);
+    expect(points).toEqual(kept(line));
   });
 
   it("始点と終点が同じ周回でも、上限以下へ間引いて角を残す", async () => {

@@ -1,5 +1,5 @@
 // 走りの記録。走行モードの間に受けた位置と走りの出来事・推したルート・生成の条件・見せた予報を、走りごとに端末へ溜め、
-// 走り終えたものを送る形で出す。送るのは案内を終えたとき（`features/ride/useRideKeep.ts`）。
+// 走り終えたものを送る形で出す。送るのは案内を終えたとき（`services/rideTrackApi.ts: sendRideTracks`）。
 //
 // 点は送る形（受ける口`POST /api/rides`の`points`）のまま溜め、送るときに詰め替えない。位置が届くたびに走り全体を書き直すと、
 // 点の数に比例して重くなるので、点は区切り（`POINTS_PER_CHUNK`）ごとの鍵へ足し、位置ごとに書き直す見出しは小さく保つ
@@ -9,6 +9,7 @@
 // 送るまで消さないので、送れない走りが溜まって端末の保存領域を埋めないよう、溜める走りの数に上限（`MAX_STORED_RIDES`）を持ち、
 // 上限に当たったら一番古い走りを捨てて新しい走りを記録する（送れないまま残る走りで、記録が止まらないように）。
 
+import { normalizeDeg } from "@/lib/cardinalLabel";
 import { debugLog } from "@/lib/debugLog";
 import {
   readChunk,
@@ -179,7 +180,7 @@ export function recordRideTrackFix(fix: TrackFix): void {
     scaled(fix.accuracyM, 10),
     scaled(fix.speedMs, 100),
     // 向きは 0 以上 360 未満（丸めて 360 になる北寄りの向きは 0 へ）。
-    fix.headingDeg === null ? null : Math.round(fix.headingDeg) % 360,
+    fix.headingDeg === null ? null : normalizeDeg(Math.round(fix.headingDeg)),
     scaled(fix.altitudeAccuracyM, 10),
   ]);
   meta.points += 1;

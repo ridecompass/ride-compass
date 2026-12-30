@@ -13,7 +13,7 @@ from datetime import datetime
 import httpx
 from cachetools import TTLCache
 
-from app.domain.time_zone import JST
+from app.domain.time_zone import as_jst
 from app.domain.wbgt import WbgtForecast, WbgtPoint
 from app.infrastructure.simple_api_client import UnexpectedShapeError, cached_fetch
 
@@ -119,4 +119,4 @@ async def fetch_forecast(
 
 
 def _query_time(at: datetime) -> str:
-    return at.astimezone(JST).strftime("%Y%m%d%H%M%S")
+    return as_jst(at).strftime("%Y%m%d%H%M%S")

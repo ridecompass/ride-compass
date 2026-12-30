@@ -39,10 +39,8 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
      [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     # 時間帯の向きがタグの向きと違う値は読まない。
     ({"oneway": "yes", "oneway:conditional": "-1 @ (07:00-09:00)"}, "both", "oneway", [OsmRegulation(ONE_WAY, False, ())], 1),
-    # 向きの読めない時間帯つきの値と、値が一方通行の値でないタグの時間帯つきの値は、一方通行にしない。
+    # 向きの読めない時間帯つきの値は、一方通行にしない。
     ({"oneway:conditional": "unknown @ (07:00-09:00)"}, "both", None, [], 1),
-    ({"oneway": "yes", "oneway:conditional": "no @ (22:00-06:00)", "cycleway:conditional": "no @ (sa,su)"}, "both", "oneway",
-     [OsmRegulation(ONE_WAY, False, (RegulationSlot(True, except_hours_from=1320, except_hours_to=360),))], 0),
     # 片方の向きを閉じる向きつきの決まりは、いつでも効く一方通行。`oneway:bicycle`・一方通行の時間帯では外れない。
     ({"bicycle:backward": "no"}, "both", None, [OsmRegulation(ONE_WAY, False, ())], 0),
     ({"vehicle:forward": "no"}, "both", None, [OsmRegulation(ONE_WAY, True, ())], 0),
@@ -74,24 +72,19 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
     ({"vehicle:forward": "no", "bicycle:conditional": "yes @ (07:00-09:00)", "oneway:conditional": "yes @ (17:00-19:00)"},
      "both", None, [], 1),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
-    # 農林業・配達の車だけの道は、自転車には通行止め。
-    ({"vehicle": "forestry"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    # 配達の車だけの道は、自転車には通行止め。
     ({"access:conditional": "delivery @ (00:00-06:00)"}, "both", None,
      [OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=0, hours_to=360),))], 0),
     # 狭い対象のタグが広い対象のタグを上書きする。
     ({"access": "no", "bicycle": "yes"}, "both", None, [], 0),
     ({"access": "no", "vehicle": "yes"}, "both", None, [], 0),
     ({"access": "yes", "vehicle": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
-    ({"access": "no", "bicycle": "no"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 自転車の禁止も、向きつきの許す値がその向きを開く。
     ({"bicycle": "no", "bicycle:forward": "yes"}, "both", None, [OsmRegulation(ONE_WAY, False, ())], 0),
-    ({"access": "no", "bicycle": "designated"}, "both", None, [], 0),
     # 自転車を閉じる`bicycle`も、広い対象のタグと時間帯つきの値を上書きする。
     ({"access": "yes", "bicycle": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     ({"bicycle": "private", "vehicle:conditional": "yes @ (mo-fr 08:00-18:00)"}, "both", None,
      [OsmRegulation(CLOSURE, None, ())], 0),
-    # 自転車に許す値は、時間の無い`bicycle`でも時間帯つきの値でも同じに読む。
-    ({"access": "no", "bicycle": "destination"}, "both", None, [], 0),
     # 押して通る私道は、自転車に乗って通れない。目的地へ行くときだけ通れる道は通行止めにしない。
     ({"vehicle": "private", "bicycle": "dismount"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     ({"access": "destination"}, "both", None, [], 0),

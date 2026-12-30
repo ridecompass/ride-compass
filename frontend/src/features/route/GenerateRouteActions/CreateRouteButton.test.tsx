@@ -1,38 +1,28 @@
 /**
- * 「ルート生成」のボタン。
+ * 「ルート生成」のボタンと、作っている間の「結果を表示」。
  *
- * 見ること: 名前が、作っている間は進み方に、条件を変えたあとは変えたことを添えた名前になること（知らせを外したときは添えない）。
- * ここで見ないもの: 進み方の文の組み立て → `features/route/useRouteGeneration.test.ts`。押せない間とつないだ距離 →
- * `app/page.mobile.test.tsx`。
+ * 見ること: 作っている間は「結果を表示」に替わり、見せられるルートがそろうまで押せず、そろえば押すと切り上げること。
+ * ここで見ないもの: 進み方の文の組み立て → `features/route/useRouteGeneration.test.ts`。条件を変えたあとの印と名前・押せない間と
+ * つないだ距離 → `app/page.test.tsx`・`app/page.mobile.test.tsx`。
  */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
-import { CONDITIONS_DIRTY_TEXT } from "@/features/route/useRouteGeneration";
 import { IDLE_GENERATION } from "@/testing/routeForm";
 import CreateRouteButton from "./CreateRouteButton";
 
-const PROGRESS = translate("route.generation.running", { seconds: "3" });
+const RUNNING = { ...IDLE_GENERATION, running: true };
+const showResultButton = () => screen.getByRole("button", { name: translate("route.generation.showResult") });
 
-describe("生成", () => {
-  it.each<[string, { running: boolean; conditionsDirty: boolean }, string]>([
-    ["作っている間は、進み方", { running: true, conditionsDirty: false }, PROGRESS],
-    [
-      "条件を変えたあとは、変えたことを添えた名前",
-      { running: false, conditionsDirty: true },
-      translate("route.generation.dirtyName", {
-        name: translate("route.generate.name"),
-        dirty: CONDITIONS_DIRTY_TEXT,
-      }),
-    ],
-    ["それ以外は、ボタンの名前", { running: false, conditionsDirty: false }, translate("route.generate.name")],
-  ])("名前は、%s", (_, state, name) => {
-    render(
-      <CreateRouteButton
-        generation={{ ...IDLE_GENERATION, ...state, progressLabel: state.running ? PROGRESS : undefined }}
-      />,
-    );
-    expect(screen.getByRole("button", { name })).toBeInTheDocument();
-  });
+it("作っている間の「結果を表示」は、見せられるルートがそろってから押せ、押すと検索を切り上げる", async () => {
+  const showResult = vi.fn();
+  const { rerender } = render(<CreateRouteButton shape={() => null} generation={RUNNING} />);
+  expect(showResultButton()).toBeDisabled();
+
+  rerender(<CreateRouteButton shape={() => null} generation={{ ...RUNNING, showResult }} />);
+  await userEvent.click(showResultButton());
+
+  expect(showResult).toHaveBeenCalledOnce();
 });

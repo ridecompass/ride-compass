@@ -1,11 +1,11 @@
 /**
  * `components/FloatingPanel/FloatingPanel.tsx`——開発者向けパネルと使い方の説明の案内の、画面に浮かぶ殻。
  *
- * 見るもの: 閉じている間は何も出さないこと、閉じるボタン（✕。名前は見出しから作る）と Esc で閉じる操作が上がること
+ * 見るもの: 閉じている間は何も出さないこと、Esc で閉じる操作が上がること
  * （上に吹き出しを開いている間の Esc は、吹き出しだけを閉じること）、
  * 開いたときに横は画面の中央・縦は指定の高さへ置くこと、画面の大きさが変わったら画面の中へ寄せ直すこと。
  *
- * ここで見ないもの: 見出し・見出しの操作・中身・本文の高さの上限・重なり順——受け取ったものをそのまま置くだけ。
+ * ここで見ないもの: 閉じるボタンで閉じること → `components/UsageGuide/UsageGuide.close.test.tsx`。見出し・見出しの操作・中身・本文の高さの上限・重なり順——受け取ったものをそのまま置くだけ。
  * つまみでのドラッグと、画面の外へ出ないこと——react-rndの振る舞い。幅（`widthRem`と画面幅の小さいほう）
  * ——幅の式は`min()`の中にCSS変数を持ち、テスト環境（happy-dom）はその宣言を捨てて残さない。
  *
@@ -62,22 +62,6 @@ afterEach(() => {
 });
 
 describe("FloatingPanel", () => {
-  it("閉じている間は何も出さない", () => {
-    const { view } = renderPanel({ open: false });
-
-    expect(view.container).toBeEmptyDOMElement();
-  });
-
-  it("閉じるボタン（✕。名前は見出しから作る）を押すと、閉じる操作が上がる", async () => {
-    const { onClose } = renderPanel();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: translate("common.floatingPanel.closeOf", { title: "デバッグログ" }) }),
-    );
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
   it("Esc で閉じる操作が上がる。上に吹き出しを開いている間の Esc は、吹き出しだけを閉じる", async () => {
     const onClose = vi.fn();
     render(
@@ -97,25 +81,18 @@ describe("FloatingPanel", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("開くと、横は画面の中央・縦は指定の高さ（rem）へ置く", () => {
+  it("開くと横は画面の中央・縦は指定の高さ（rem）へ置き、閉じている間は何も出さず、開き直すと中央へ置き直す", () => {
     stubPanelWidth(200);
+    const { view, onClose } = renderPanel({ topRem: 2 });
+    const top = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(panelPosition()).toEqual({ x: (window.innerWidth - 200) / 2, y: top });
 
-    renderPanel({ topRem: 2 });
-
-    const rootFontSizePx = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(panelPosition()).toEqual({ x: (window.innerWidth - 200) / 2, y: 2 * rootFontSizePx });
-  });
-
-  it("閉じて開き直すと、中央へ置き直す", () => {
-    stubPanelWidth(200);
-    const { view, onClose } = renderPanel();
-    const centered = panelPosition();
-
-    view.rerender(panel({ open: false, onClose }));
+    view.rerender(panel({ open: false, onClose, topRem: 2 }));
+    expect(view.container).toBeEmptyDOMElement();
     stubPanelWidth(400);
-    view.rerender(panel({ onClose }));
+    view.rerender(panel({ onClose, topRem: 2 }));
 
-    expect(panelPosition()).toEqual({ x: (window.innerWidth - 400) / 2, y: centered.y });
+    expect(panelPosition()).toEqual({ x: (window.innerWidth - 400) / 2, y: top });
   });
 
   it("画面が狭くなって（端末の回転等）はみ出したら、画面の中へ寄せ直す", () => {

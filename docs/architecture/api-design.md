@@ -62,9 +62,10 @@ cookie（`HttpOnly`・`Secure`・`SameSite=Lax`）で持ち、画面の宛先は
 `POST /api/routes/generate`は202で`job_id`だけを返し、`GET /api/routes/generate/{job_id}`を
 ポーリングして結果を受け取る。生成は数秒〜数十秒かかり（探索範囲が広いほど長い）、
 ブラウザのfetchを長時間ブロックするのを避けるため。やめるときは`DELETE /api/routes/generate/{job_id}`で、待ちから抜くか、作っている途中なら計算の段の切れ目で止めて枠を返す。
+探すのを切り上げて、そこまでに見つけたルートを受け取るときは`POST /api/routes/generate/{job_id}/finish`で頼み、結果は同じ問い合わせで受け取る。
 
-- 問い合わせは`wait_seconds`（上限`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`）を渡すと、生成が終われば
-  その場で、終わらなければ上限で返る。固定の間隔で聞き直すと、終わってから受け取るまでに間隔の半分ほどの遅れと、
+- 問い合わせは`wait_seconds`（上限`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`）を渡すと、生成が終わるか、
+  切り上げれば見せられる本数（応答の`showable_routes`）が、渡した`showable_routes`から変わればその場で、どちらも無ければ上限で返る。固定の間隔で聞き直すと、終わってから受け取るまでに間隔の半分ほどの遅れと、
   生成のたびに数回の問い合わせが乗るため。渡さなければ今の状態をすぐ返す。
 
 - ジョブはプロセス内メモリのみで、**サーバー再起動で失われる**

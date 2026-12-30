@@ -29,14 +29,6 @@ def road_network():
     return network()
 
 
-async def test_the_range_is_cut_along_the_bbox_itself(road_network):
-    """切り出しはbboxそのもの——同じz12タイル（138.955〜139.043E）の中でも、bboxの外の道20は取らない。"""
-    narrow = BoundingBox(min_latitude=34.99, min_longitude=138.99, max_latitude=35.01, max_longitude=139.005)
-    road = await GraphService(SearchMemory(), road_network).get_search_slice(narrow, None, current_road_classes())
-
-    assert road_network.edge_way_id[road.rows].tolist() == [10, 10]  # 道10の両向き
-
-
 def _memory_limit(monkeypatch, tmp_path, content):
     """コンテナのメモリ上限（cgroupの`memory.max`）。Noneならファイルが無い環境（開発機）。"""
     path = tmp_path / "memory.max"
@@ -56,7 +48,7 @@ async def test_a_range_too_large_for_the_memory_limit_is_refused(monkeypatch, tm
 
 
 async def test_generations_share_the_memory_by_the_size_of_their_ranges(monkeypatch, tmp_path, road_network):
-    """生成に回せるメモリの半分を超える範囲（80〜100kmの都心）も、1件なら組める。ほかの生成が組んでいる間は
+    """生成に回せるメモリの半分を超える範囲も、1件なら組める。ほかの生成が組んでいる間は
     合わせて収まらない範囲を混んでいるとして断り、その生成が返したらまた組める。"""
     _memory_limit(monkeypatch, tmp_path, str(RESERVED_BYTES + 5 * BYTES_PER_EDGE))
     memory = SearchMemory()

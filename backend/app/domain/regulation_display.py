@@ -11,7 +11,7 @@ from app.domain.hard_filters import ALWAYS_EXCLUDED_RULES, HARD_FILTER_PROPERTY
 from app.domain.legal_rules import TURN_PROHIBITED_RULES
 from app.domain.map_display import BICYCLE_RESTRICTION_LAYER_ID, MAP_LAYERS, REGULATION_REFERENCE_LAYER_ID
 from app.domain.regulation_reference import REFERENCE_KIND_PROPERTY
-from app.domain.road_features import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
+from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationKind, RegulationPlace
 from app.domain.turn_signs import TURN_SIGN_BEARING_PROPERTY, TURN_SIGN_PROPERTY, TURN_SIGN_VALUES
 
@@ -48,8 +48,8 @@ REGULATION_REFERENCE_RING_WIDTH_PX = 2.5
 REGULATION_REFERENCE_STOP_RADIUS_PX = 3.5
 REGULATION_REFERENCE_TURN_RADIUS_PX = 6.5
 #: 参考の層の凡例の、種類を描く絵（縞・帯・一時停止の印・曲がる所の印）ごとの説明。時間を決めた規制も時刻によらず描く。
-REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で自転車が通れない道です。押すと規制のかかる時間が分かります。"
-REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で一方通行の道です。押すと規制のかかる時間が分かります。"
+REGULATION_REFERENCE_STRIPE_DESCRIPTION = "交通規制情報で自転車が通れない道です。"
+REGULATION_REFERENCE_BAND_DESCRIPTION = "交通規制情報で一方通行の道です。"
 REGULATION_REFERENCE_STOP_DESCRIPTION = "交通規制情報で自転車も一時停止する所です。"
 REGULATION_REFERENCE_TURN_DESCRIPTION = "交通規制情報で、交差点へ入るこの道から曲がれる向きが決まっている所です。"
 

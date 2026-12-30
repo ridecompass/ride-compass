@@ -7,6 +7,7 @@
 
 import itertools
 import math
+from collections.abc import Sequence
 from datetime import datetime
 import shutil
 from dataclasses import replace
@@ -18,9 +19,9 @@ from app.services.route_generation_setup import assemble_route_generation_setup
 from app.domain.geo import haversine_distance_km, to_degrees
 from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
+from app.domain.map_marks import RideBandMark
 from app.domain.traffic import stop_count_material_ids
 from app.domain.cost_preference import CostPreference
-from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import current_model_settings
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
@@ -28,13 +29,13 @@ from app.domain.wind import ForecastTimes
 from app.domain.route import Coordinates, EvaluatedRoute, PenaltyBreakdown
 from app.domain.route_request import FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.weather_forecast import weather_forecast
 from app.infrastructure import road_network_store
 from app.services.graph_service import GraphService, SearchMemory
 from app.domain.road_network_build import NetworkRegulations
-from tests.road_network_fixture import place_road_network, road_network as build_road_network
+from tests.road_network_fixture import place_road_network, road_network as build_road_network, turns_prohibited
 
 #: 道の区分の条件と0次ハードフィルタが読む事実の列。
 HIGHWAY, TUNNEL = "highway", "tunnel"
@@ -83,6 +84,11 @@ def grid_network(*, island=False, **attributes) -> RoadNetwork:
     return road_network(ways, ALL_COORDINATES, **attributes)
 
 
+def covered_by(field: str) -> dict[str, float]:
+    """土地被覆の割合で、クラス`field`だけが100%の道（`road_network`の`landcover_of`の値）。"""
+    return {c.percent_field: 100.0 if c.percent_field == field else 0.0 for c in LANDCOVER_CLASSES}
+
+
 def lattice_node(row: int, col: int) -> int:
     """`lattice_network`の格子のノード（行, 列）→ osm_node_id。行は南から北、列は西から東。"""
     return 1000 + row * 100 + col
@@ -107,10 +113,31 @@ def lattice_network(size: int, **attributes) -> RoadNetwork:
     return road_network(lattice_ways(size), coordinates, **attributes)
 
 
+#: 街の格子（`town_coordinates`）の、1kmあたりの区画の数。
+TOWN_BLOCKS_PER_KM = 4
+
+
+def town_node(north_km: float, east_km: float) -> int:
+    """街の格子の、南西の角から北へ`north_km`・東へ`east_km`の交差点（区画の刻み）→ osm_node_id。"""
+    return lattice_node(round(north_km * TOWN_BLOCKS_PER_KM), round(east_km * TOWN_BLOCKS_PER_KM))
+
+
+def town_coordinates(side_km: int) -> dict[int, tuple[float, float]]:
+    """1辺`side_km`の街の格子の交差点の地点（道は`lattice_ways(side_km * TOWN_BLOCKS_PER_KM + 1)`）。1区画は約250mで、交差点は
+    最大約25mずらす（ずらさないと同じ長さの道が何本も並ぶ）。アプリが道を選ぶ生成は、区間が周回の長さの割に短い道路網で見る。"""
+    size = side_km * TOWN_BLOCKS_PER_KM + 1
+    shift = np.random.default_rng(0).uniform(-0.1, 0.1, (size, size, 2))
+    return {
+        lattice_node(row, col): (BASE_LAT + (row + shift[row, col, 0]) * LAT_STEP / TOWN_BLOCKS_PER_KM,
+                                 BASE_LON + (col + shift[row, col, 1]) * LON_STEP / TOWN_BLOCKS_PER_KM)
+        for row in range(size) for col in range(size)
+    }
+
+
 def road_network(
     ways: dict[int, tuple[int, int]], coordinates: dict[int, tuple[float, float]],
-    *, bad_ways=(), bad_forward_ways=(), oneway_ways=(), motorway_ways=(), no_gradient_ways=(),
-    stop_density_of=None, gradient_of=None, elevation_of=None, tunnel_ways=(), landcover_of=None,
+    *, bad_ways=(), bad_forward_ways=(), oneway_ways=(), motorway_ways=(), steps_ways=(), no_gradient_ways=(),
+    stop_density_of=None, stop_kinds_of=None, gradient_of=None, elevation_of=None, tunnel_ways=(), dismounts_of=None, landcover_of=None,
     regulations: NetworkRegulations | None = None,
 ) -> RoadNetwork:
     """道（1本1区間、道→(始点, 終点)）とノードの地点（osm_node_id→(緯度, 経度)）から道路網を組む。
@@ -120,7 +147,9 @@ def road_network(
     標高はどの道も0mで平らで、`elevation_of`（道→(始点, 終点)の標高m）の道はその標高、`gradient_of`（道→始点から終点へ登る%）の
     道は始点の0mからその勾配で登り、`no_gradient_ways`だけ標高も勾配の値も無い。停止要因（信号・一時停止等）はどの道にも無い（0件）。
     `stop_density_of`（道→1kmあたりの回数）の道だけ、どの種類の停止要因もその密度で持つ。
-    道路の種類（`HIGHWAY`）はどの道も生活道路（residential）で、`motorway_ways`だけ高速道路。トンネル（`TUNNEL`）は`tunnel_ways`だけ。
+    `stop_kinds_of`（ノード→中にある停止要因の場所の種別の組）のノードだけ、停止要因の場所の中にある。
+    道路の種類（`HIGHWAY`）はどの道も生活道路（residential）で、`motorway_ways`だけ高速道路、`steps_ways`だけ階段。トンネル（`TUNNEL`）は`tunnel_ways`だけ。
+    自転車を降りる点は`dismounts_of`（道→(始点からの割合, 種類)の並び）の道だけ持つ。
     ほかのタグの事実は無く、区分（`tests/road_class_fixture.py`で入れる）はこの2つの事実から決まる。
     土地被覆の割合はどの道にも無く、`landcover_of`（道→割合の材料のid→%）の道だけ持つ。`regulations`は区間に当たった交通規制
     （省くとどの区間にも当たらない）。"""
@@ -150,10 +179,11 @@ def road_network(
             **{c.percent_field: landcover(c.percent_field) for c in LANDCOVER_CLASSES},
         },
         categorical={
-            HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "residential" for way in rows.way],
+            HIGHWAY: lambda rows: ["motorway" if way in motorway_ways else "steps" if way in steps_ways else "residential" for way in rows.way],
             TUNNEL: lambda rows: ["yes" if way in tunnel_ways else None for way in rows.way],
         },
-        regulations=regulations,
+        stop_kinds_of=stop_kinds_of, regulations=regulations,
+        dismount_points={(way, 0): points for way, points in (dismounts_of or {}).items()},
     )
 
 
@@ -199,14 +229,14 @@ async def serve_road_network(root: Path, network: RoadNetwork | None) -> None:
 async def generator_for(
     root: Path, network: RoadNetwork, wind: WeatherForecastSeries = CALM,
     *, assumed_speed_kmh: float = 20.0, road_avoidance: dict[str, AvoidanceLevel] | None = None,
-    map_marks: tuple[RideBandMark, ...] = (),
+    cost_preference: CostPreference = CostPreference(), map_marks: Sequence[RideBandMark] = (),
 ):
     """道路網を全体の配列として置き場へ置き、本物の`GraphService`とエンジンの上に戦略層（`RouteGenerator`）を組む。"""
     await serve_road_network(root, network)
     return assemble_route_generation_setup(
         GraphService(SearchMemory(), road_network_store.current()), Weather(wind),
         RequestedConditions(
-            cost_preference=CostPreference(), road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
+            cost_preference=cost_preference, road_avoidance=road_avoidance or {}, assumed_speed_kmh=assumed_speed_kmh,
             map_marks=map_marks, settings=current_model_settings(),
         ),
     ).generator
@@ -240,11 +270,7 @@ _MIDDLE_SOUTH, _MIDDLE_NORTH = 201, 204
 def straight_through_the_center_prohibited(slot: RegulationSlot) -> RoadNetwork:
     """中央の交差点で、南から入って北へ直進する曲がりだけを`slot`の間禁じる規制（指定方向外進行禁止）を持つ格子。南の道そのものも
     北の道そのものも塞がない（区間の規制にすると、曲がって抜ける経路まで消える）。"""
-    return grid_network(regulations=replace(
-        NetworkRegulations.none(), regulation_count=1,
-        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
-        turns=np.array([[_MIDDLE_SOUTH, 0, 1, _MIDDLE_NORTH, 0, 0]])))
+    return grid_network(regulations=turns_prohibited(slot, [_MIDDLE_SOUTH, 0, 1, _MIDDLE_NORTH, 0, 0]))
 
 
 STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(_MIDDLE_SOUTH, 0, True), edge_id_of(_MIDDLE_NORTH, 0, True))
@@ -252,6 +278,10 @@ STRAIGHT_THROUGH_THE_CENTER = (edge_id_of(_MIDDLE_SOUTH, 0, True), edge_id_of(_M
 
 #: 置いた点（経由地・目的地）を通る生成を見る格子（6×6、1辺約1km）。3×3では、置いた点を通っても候補が分かれ、
 #: 距離に合わせる長さが無い。
+#: `grid_network`の南西から北東への道2つ（南と東の端・西と北の端）。
+SOUTH_ROAD = [edge_id_of(way, 0, True) for way in (100, 101, 202, 205)]
+NORTH_ROAD = [edge_id_of(way, 0, True) for way in (200, 203, 104, 105)]
+
 LATTICE = lattice_network(6)
 
 
@@ -259,16 +289,20 @@ def lattice_at(row: int, col: int) -> Coordinates:
     return node_point(LATTICE, lattice_node(row, col))
 
 
+def edges_along(ways: dict[int, tuple[int, int]], nodes: list[int]) -> list[str]:
+    """道`ways`（1本1区間）の上で、ノード`nodes`を順にたどる経路の区間の鍵。"""
+    way_of = {pair: way for way, pair in ways.items()}
+    return [
+        edge_id_of(way_of[tail, head], 0, True) if (tail, head) in way_of else edge_id_of(way_of[head, tail], 0, False)
+        for tail, head in zip(nodes, nodes[1:])
+    ]
+
+
 def lattice_ring_edges(side: int) -> list[str]:
     """`LATTICE`の南西の角（出発地）から東へ回って戻る、1辺`side`kmの正方形の周回の区間の鍵。"""
     ring = [(0, col) for col in range(side)] + [(row, side) for row in range(side)] \
         + [(side, col) for col in range(side, 0, -1)] + [(row, 0) for row in range(side, -1, -1)]
-    way_of = {pair: way for way, pair in lattice_ways(6).items()}
-    edges = []
-    for start, end in zip(ring, ring[1:]):
-        tail, head = lattice_node(*start), lattice_node(*end)
-        edges.append(edge_id_of(way_of[tail, head], 0, True) if (tail, head) in way_of else edge_id_of(way_of[head, tail], 0, False))
-    return edges
+    return edges_along(lattice_ways(6), [lattice_node(*cell) for cell in ring])
 
 
 def passes_in_order(node_ids: list[str], start: int, stops: list[int], end: int) -> bool:
@@ -308,21 +342,20 @@ DEPARTURE = datetime(2026, 9, 22, 8, 10, tzinfo=JST)
 
 
 def fastest_of(candidates):
-    """一覧の中で所要時間が最小の候補（基準線）。"""
+    """一覧の中で所要時間が最小の候補。"""
     return min(candidates, key=lambda c: c.estimated_duration_seconds)
 
 
-def evaluated_route(*, distance_km: float, estimated_duration_seconds: float | None, cost_seconds: float,
+def evaluated_route(*, distance_km: float, estimated_duration_seconds: float, cost_seconds: float,
                     **fields) -> EvaluatedRoute:
     """並びの鍵が読む距離・所要時間・費用を決めた評価済みの経路。ほかの欄は`fields`で渡したもの以外は空にする
     （応答の欄が増えても、欄の中身を読まないテストは書き換えずに済む）。"""
     return EvaluatedRoute(**{
         "direction_label": "", "geometry": {"type": "LineString", "coordinates": []}, "point_distances_m": [],
         "elevation_gain_m": None, "segments": [], "wind_previous_run_from": None,
-        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0, ride_band_seconds=0.0,
-                                    turn_penalty_seconds=0.0),
-        "penalty_seconds_per_km": None, "missing_travel_data_share": None, "edge_ids": [], "edge_point_offsets": [],
-        "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [],
+        "penalty": PenaltyBreakdown(axis_seconds={}, preferred_seconds=0.0, avoided_seconds=0.0),
+        "penalty_seconds_per_km": 0.0, "missing_travel_data_share": 0.0, "edge_ids": [],
+        "node_ids": [], "turns": [], "waypoint_distances_km": [], "ride_band_km": [], "hard_spots": [],
         "distance_km": distance_km, "estimated_duration_seconds": estimated_duration_seconds, "cost_seconds": cost_seconds,
         **fields,
     })

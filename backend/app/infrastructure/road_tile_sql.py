@@ -2,7 +2,7 @@
 
 from sqlalchemy import text
 
-from app.domain.road_features import ONE_WAY_PROPERTY
+from app.domain.drawn_roads import ONE_WAY_PROPERTY
 from app.domain.traffic_regulation import RegulationPlace
 from app.infrastructure.source_models import COVERAGE_SQL, ways_lookup_sql
 from app.infrastructure.vector_tile import TILE_BUFFER

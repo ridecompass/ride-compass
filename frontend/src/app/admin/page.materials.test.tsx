@@ -43,6 +43,7 @@ describe("AdminPage 材料", () => {
     const high = (await screen.findByText("高")).closest("tr")!;
     expect(high).toHaveTextContent("61.7%");
     expect(high).toHaveTextContent("1,234 / 2,000");
+    await user.click(screen.getByRole("button", { name: translate("admin.materials.excluded", { count: "1" }) }));
     expect(screen.getByText(/区間に持たない/)).toBeInTheDocument();
   });
 });

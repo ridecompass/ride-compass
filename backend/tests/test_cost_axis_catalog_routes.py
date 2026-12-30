@@ -24,7 +24,7 @@ DEFINITIONS = CostAxisDefinitions.model_validate({
                for axis_id in reversed(list(EFFORT_AXES))},
     "burden": {"steep": {"label": "急坂", "description": "", "icon_id": "slope", "scale": SCALE,
                          "burden": {"kind": "linear", "material": "gradient_percent", "points": [(0.0, 0.0)]}},
-               "vibration": {"label": "振動", "description": "揺れる", "icon_id": "wave", "scale": {"green": "paved", "red": "paved"},
+               "vibration": {"label": "振動", "short_label": "揺れ", "description": "揺れる", "icon_id": "wave", "scale": {"green": "paved", "red": "paved"},
                              "burden": {"kind": "categorical", "material": "class:surface_estimate",
                                         "per_km": {"paved": 0.0}}}},
     "total_lens": {"label": "総合", "description": "", "icon_id": "sum", "scale": SCALE},
@@ -46,8 +46,8 @@ def test_the_catalog_lists_the_effort_axes_in_the_code_order_then_the_burden_axe
     assert [(axis["axis_id"], axis["ledger"]) for axis in body["axes"]] == [
         *((axis_id, "effort") for axis_id in EFFORT_AXES), ("steep", "burden"), ("vibration", "burden")]
     vibration = {key: value for key, value in body["axes"][-1].items() if key != "map_lens"}
-    assert vibration == {"axis_id": "vibration", "ledger": "burden", "label": "振動", "description": "揺れる",
-                         "icon_id": "wave", "color": cost_series_colors(len(body["axes"]))[-1],
+    assert vibration == {"axis_id": "vibration", "ledger": "burden", "label": "振動", "short_label": "揺れ",
+                         "description": "揺れる", "icon_id": "wave", "color": cost_series_colors(len(body["axes"]))[-1],
                          "lens": {"thresholds": []}}
 
 
@@ -55,13 +55,13 @@ def test_the_catalog_lists_the_effort_axes_in_the_code_order_then_the_burden_axe
     ("total", ["speed_kmh", "at"], True),
     ("ascent", ["speed_kmh"], True),
     ("headwind", ["speed_kmh", "at"], True),
-    ("stopping", ["speed_kmh"], False),
+    ("stopping", ["speed_kmh"], True),
     ("steep", [], True),
     ("vibration", [], False),
 ])
 def test_each_lens_carries_only_the_ride_conditions_that_change_its_value(cost_axes, lens_id, material_conditions,
                                                                            reads_bearing):
-    """止まる回数の慣性は速度だけで変わり、道のストレスの軸は区分の材料ならどの走る条件でも変わらず数値の材料なら向きだけで変わり、坂と路面の体力の軸（登坂が代表）は向き・速度で変わり（同じ坂は時刻で色が変わらない）、向かい風と総合は向き・速度・時刻で変わる。材料の
+    """道のストレスの軸は区分の材料ならどの走る条件でも変わらず数値の材料なら向きだけで変わり、坂と路面と止まる回数の体力の軸は向き・速度で変わり（同じ坂は時刻で色が変わらない）、向かい風と総合は向き・速度・時刻で変わる。材料の
     要求へ載せる条件（時刻・速度）と、塗る向きを走行方位で選ぶか（式が走行方位を読むか）を、レンズごとに配る。"""
     body = TestClient(app).get("/api/cost-axes").json()
     lenses = {body["total_lens"]["lens_id"]: body["total_lens"], **{axis["axis_id"]: axis for axis in body["axes"]}}

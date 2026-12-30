@@ -1,6 +1,6 @@
 """`domain/elevation_profile.py`——区間の断面の点の並びと、点の間の勾配・標高の無い長さ・全体の勾配の分布。
 
-入口は`interval_grade`・`unknown_lengths_m`・`grade_distribution`。
+入口は`interval_grade`・`unknown_lengths_m`・`grade_weights`と`distribution_of`。
 
 ここで見ないもの:
 - 点の間ごとに速さを解いて区間の所要時間にすること（逆向きの行・標高の無い所の埋め方） → `test_cycling_speed.py`
@@ -10,7 +10,7 @@
 import numpy as np
 import pytest
 
-from app.domain.elevation_profile import grade_distribution, interval_grade, unknown_lengths_m
+from app.domain.elevation_profile import distribution_of, grade_weights, interval_grade, unknown_lengths_m
 from tests.profile_fixture import MAX_GRADE, profiles
 
 
@@ -35,7 +35,7 @@ def test_the_distribution_is_the_share_of_the_road_run_at_each_slope_both_ways()
     数える。値の無い間は数えない。"""
     built = profiles([0.0, 3.0, 3.0], [0.0, None], [0.0, 1.0])
 
-    distribution = grade_distribution(built.start, built.points, built.elevation_m, built.position, np.array([200.0, 50.0, 100.0]), MAX_GRADE)
+    distribution = distribution_of(grade_weights(built.start, built.points, built.elevation_m, built.position, np.array([200.0, 50.0, 100.0]), MAX_GRADE))
 
     assert distribution.grade.tolist() == pytest.approx([-0.03, -0.01, 0.0, 0.01, 0.03])
     assert distribution.share.tolist() == pytest.approx([1 / 6, 1 / 6, 1 / 3, 1 / 6, 1 / 6])

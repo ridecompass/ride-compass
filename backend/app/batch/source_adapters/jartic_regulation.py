@@ -9,7 +9,7 @@
 
 1つの規制を1行にし、鍵はユニークキー（全国で一意）、列は配布のまま全部を`attrs`へ入れ、交差点の手前の点の規制（当たる場所が区間でない種類）の進入方向の座標は
 点の集まりにして`payload`へも入れる。列の意味は配布元の説明書
-（拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが種類の読み替え（`infrastructure/source_models.py: REGULATION_KIND_CODES`）に無い規制と、
+（拡張版標準フォーマット）が持つ。落とすのは、共通規制種別コードが種類の読み替え（`infrastructure/jartic_regulation_source.py: REGULATION_KIND_CODES`）に無い規制と、
 配布の形が種類の宣言（`domain/traffic_regulation.py: RegulationSpec.shapes`）に無い規制と、形が取込の範囲（`target.bbox`）の枠に
 掛からない規制と、形が読めない規制（点が2つに満たない線・面に直すと面が残らない面・読めない進入方向の座標を持つ交差点の手前の点の規制）。宣言に無い形と読めない形は区間へ当てられないので、取込を止めずに
 飛ばし、件数と鍵を警告に出す（止めると、読める規制まで全部入らない。宣言に無い形を数えると、宣言へ形を足すかを決められる）。
@@ -32,7 +32,7 @@ from app.batch.source_adapters.zip_csv import read_zip_csv
 from app.batch.source_profile import SourceProfile, SourceSpec
 from app.infrastructure import data_paths
 from app.domain.traffic_regulation import REGULATION_SPECS, RegulationShape
-from app.infrastructure.source_models import (
+from app.infrastructure.jartic_regulation_source import (
     REGULATION_KIND_CODES, REGULATION_SHAPE_CODES, jartic_approach_wkb, jartic_points)
 
 DATA_DIR = data_paths.DATA_DIR / "jartic"

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { Button } from "@/components/ui/Button/Button";
-import { textVariants } from "@/components/ui/Text/Text";
+import { calloutVariants } from "@/components/ui/Callout/Callout";
 import { InsideFloating } from "@/components/ui/windowLayers";
 import { cn } from "@/lib/cn";
 
@@ -77,7 +77,7 @@ export default function InfoPopover({
           inside.notes !== null &&
           // 説明は窓の今の幅で折り返し、窓の幅を押し広げない（幅0から窓の幅いっぱいへ伸ばす）。
           createPortal(
-            <p id={noteId} className={cn(textVariants({ variant: "hint" }), "m-0 w-0 min-w-full whitespace-normal")}>
+            <p id={noteId} className={cn(calloutVariants({ tone: "info" }), "mt-1 w-0 min-w-full whitespace-normal")}>
               {children}
             </p>,
             inside.notes,
@@ -88,7 +88,7 @@ export default function InfoPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {labelled(<PopoverTrigger asChild>{button({})}</PopoverTrigger>)}
-      <PopoverContent tone="note" side="bottom" align="start">
+      <PopoverContent tone="notice" className="max-w-64" side="bottom" align="start">
         {children}
       </PopoverContent>
     </Popover>

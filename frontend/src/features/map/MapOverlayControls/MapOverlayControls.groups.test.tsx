@@ -23,24 +23,21 @@ afterEach(() => {
 });
 
 describe("群", () => {
-  it("レイヤーを源泉の群へ束ね、群の並びで並べる", async () => {
-    const members = MAP_OVERLAY_GROUP_ORDER.map((group) =>
-      chip(`member_${group}`, { category: categoriesOf(group)[0] }),
+  it("レイヤーを源泉の群へ束ね、群の並びで並べ、群の中の行は源泉のカテゴリの並びで並べる", async () => {
+    const members = MAP_OVERLAY_GROUP_ORDER.flatMap((group) =>
+      categoriesOf(group)
+        .slice(0, MAP_OVERLAY_GROUP_INITIAL_ITEMS[group])
+        .map((category) => chip(`member_${category}`, { category })),
     );
-    const { list } = await setup(members.reverse());
+    expect(members.length).toBeGreaterThan(MAP_OVERLAY_GROUP_ORDER.length);
+    const { list } = await setup([...members].reverse());
 
     expect(
       within(list)
         .getAllByRole("region")
         .map((section) => section.getAttribute("aria-label")),
     ).toEqual(MAP_OVERLAY_GROUP_ORDER.map((group) => MAP_OVERLAY_GROUP_LABELS[group]));
-    expect(rowNames(list)).toEqual(MAP_OVERLAY_GROUP_ORDER.map((group) => `member_${group}`));
-  });
-
-  it("群の中の行は、源泉のカテゴリの並びで並べる", async () => {
-    const [first, second] = categoriesOf(ROAD);
-    const { list } = await setup([chip("later", { category: second ?? first }), chip("earlier", { category: first })]);
-    expect(rowNames(list)).toEqual(second ? ["earlier", "later"] : ["later", "earlier"]);
+    expect(rowNames(list)).toEqual(members.map((member) => member.label));
   });
 
   it("群の見出しを押すと中身をたたみ、もう一度押すと開く。たたんだ群は次の訪問でも保つ", async () => {

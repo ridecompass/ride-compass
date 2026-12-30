@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from itertools import groupby
+from operator import itemgetter
 from datetime import datetime
 from enum import StrEnum
 from typing import NamedTuple
@@ -34,13 +36,13 @@ class _TimelineKindNames(NamedTuple):
 
 
 TIMELINE_KINDS: dict[TimelineKind, _TimelineKindNames] = {
-    TimelineKind.THUNDER: _TimelineKindNames("雷危険度", "雷[注意報級]"),
-    TimelineKind.SNOW: _TimelineKindNames("雪危険度", "大雪[注意報級]"),
-    TimelineKind.SNOW_ACCRETION: _TimelineKindNames("着雪危険度", "着雪[注意報級]"),
-    TimelineKind.ICING: _TimelineKindNames("着氷危険度", "着氷[注意報級]"),
-    TimelineKind.AVALANCHE: _TimelineKindNames("なだれ危険度", "なだれ[注意報級]"),
-    TimelineKind.LOW_TEMPERATURE: _TimelineKindNames("低温危険度", "低温[注意報級]"),
-    TimelineKind.FROST: _TimelineKindNames("霜危険度", "霜[注意報級]"),
+    TimelineKind.THUNDER: _TimelineKindNames("雷危険度", "雷（注意報級）"),
+    TimelineKind.SNOW: _TimelineKindNames("雪危険度", "大雪（注意報級）"),
+    TimelineKind.SNOW_ACCRETION: _TimelineKindNames("着雪危険度", "着雪（注意報級）"),
+    TimelineKind.ICING: _TimelineKindNames("着氷危険度", "着氷（注意報級）"),
+    TimelineKind.AVALANCHE: _TimelineKindNames("なだれ危険度", "なだれ（注意報級）"),
+    TimelineKind.LOW_TEMPERATURE: _TimelineKindNames("低温危険度", "低温（注意報級）"),
+    TimelineKind.FROST: _TimelineKindNames("霜危険度", "霜（注意報級）"),
 }
 
 #: 区域の中を陸と海で分けた段のうち、陸の側の所の名前。
@@ -101,12 +103,7 @@ def route_passes(codes: Sequence[str | None]) -> list[RoutePass]:
     """ルートの点ごとの区域（区域に入らない点はNone）を、通る順の通過にまとめる。続く同じ区域は1つの通過にし、
     区域に入らない点は飛ばす。同じ区域を離れてまた通れば、別の通過にする。境目はルートの点の間のどこかにあり、
     点の番号で区切るので、通過の端は辺1本分までずれる。"""
-    passes: list[RoutePass] = []
-    for index, code in enumerate(codes):
-        if code is None:
-            continue
-        if passes:
-            passes[-1] = replace(passes[-1], end_index=index)
-        if not passes or passes[-1].class20_code != code:
-            passes.append(RoutePass(code, index, index))
-    return passes
+    present = [(index, code) for index, code in enumerate(codes) if code is not None]
+    starts = [(code, next(run)[0]) for code, run in groupby(present, key=itemgetter(1))]
+    ends = [start for _code, start in starts[1:]] + [present[-1][0]] if present else []
+    return [RoutePass(code, start, end) for (code, start), end in zip(starts, ends, strict=True)]

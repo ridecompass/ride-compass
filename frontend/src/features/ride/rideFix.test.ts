@@ -59,6 +59,7 @@ describe("走行の値へ流す位置", () => {
       travel: null,
       fixedAtMs: timestamp,
       accuracyM,
+      headingDeg: null,
     };
   }
   // 前に流した位置: 誤差5m・走っている（秒速5m）。

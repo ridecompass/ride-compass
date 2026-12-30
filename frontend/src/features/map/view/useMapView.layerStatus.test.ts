@@ -5,7 +5,7 @@
  * ここで見ないもの: レンズ・表示・凡例で隠した行の状態 → `useMapView.test.ts`
  */
 import { act, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TILE_ZOOM_TOO_WIDE_NOTICE } from "@/features/map/layers/mapLayers";
 import { chip, renderMapView, serve, VIEWPORT } from "@/testing/mapViewHook";
@@ -17,7 +17,8 @@ afterEach(() => {
 describe("useMapView のチップの取得の状態", () => {
   it("チップには、地図から上がる取得の状態と気象の取得の状態を合わせ、表示範囲のズームで出ないレイヤーに案内を出し、拡大の印を押すと案内が消える拡大率へ地図を寄せる", async () => {
     serve();
-    const { result } = renderMapView();
+    const onZoomTo = vi.fn();
+    const { result } = renderMapView({ onZoomTo });
     await waitFor(() => expect(chip(result, "surface")).toBeDefined());
     act(() => result.current.overlayControls.onToggle("disaster", true));
 
@@ -29,7 +30,7 @@ describe("useMapView のチップの取得の状態", () => {
     await waitFor(() => expect(chip(result, "disaster")?.dataStatus).toBe("empty"));
 
     act(() => result.current.overlayControls.onZoomToLayer(chip(result, "surface")!.id));
-    const zoom = result.current.zoomFocus!.zoom;
+    const [zoom] = onZoomTo.mock.calls[0];
     act(() => result.current.look.onViewportChange({ ...VIEWPORT, zoom }));
     expect(chip(result, "surface")?.notice).toBeNull();
   });

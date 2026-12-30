@@ -22,8 +22,9 @@ from pydantic import Field, field_validator, model_validator
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.axis_templates import evaluate_breakpoint_linear
 from app.domain.cycling_speed import SegmentRide
-from app.domain.display_palette import cost_series_colors
+from app.domain.display_palette import ROUTE_BURDEN_COLORS, cost_series_colors
 from app.domain.lens_total import TOTAL_LENS_ID
+from app.domain.loaded_at_startup import LoadedAtStartup
 from app.domain.material_catalog import MATERIAL_CATALOG
 from app.domain.road_classes import CLASS_MATERIAL_PREFIX, RoadClassDefinitions
 from app.domain.strict_model import StrictModel
@@ -31,14 +32,6 @@ from app.domain.way_value_formula import RIDE_CONDITION_ORDER, WayValueCondition
 
 #: 体力の費目（走行の模型の抵抗。`domain/cycling_speed.py: SegmentRide`の`*_extra_j`と1対1）。
 EffortItem = Literal["gravity", "air", "inertia", "rolling"]
-
-#: 体力の軸のid → その軸が持つ体力の費目。軸と費目は1対1で、ここが唯一の対応表。
-EFFORT_AXES: dict[str, EffortItem] = {
-    "ascent": "gravity",
-    "headwind": "air",
-    "stopping": "inertia",
-    "friction": "rolling",
-}
 
 @dataclass(frozen=True)
 class EffortNumberFact:
@@ -52,6 +45,8 @@ class EffortNumberFact:
 class EffortItemRule:
     """体力の費目1つの決まり。"""
 
+    #: その費目を持つ体力の軸のid。軸と費目は1対1。
+    axis_id: str
     #: 走りの内訳の、その費目の欄。
     ride_j: Callable[[SegmentRide], np.ndarray]
     #: 地図のレンズの値が変わる走る条件（`domain/cycling_speed.py: SegmentSpeedModel.ride`が読む入力のうち、地図が読むもの）。時刻を
@@ -64,26 +59,33 @@ class EffortItemRule:
 
 
 #: 体力の費目 → その決まり。費目ごとの事実は、ここだけが持つ。漕ぎ出しの慣性は、止まる回数と巡航速度（½mv² と平地の出力）だけで
-#: 決まる。ほかの費目は、平地を越えて踏む出力を勾配（走る向き）・空気（風と気温、つまり時刻）・転がりの増えた抵抗の比で分け合うので、
-#: ルートではどれも向き・速度・時刻で変わる。地図では、坂と路面は時刻で変わらない道の性質として塗る（同じ坂は時刻を変えても同じ色）
+#: 決まり、回数は一時停止の標識の向きで走る向きごとに違う。ほかの費目は、平地を越えて踏む出力を勾配（走る向き）・空気（風と気温、
+#: つまり時刻）・転がりの増えた抵抗の比で分け合うので、ルートではどれも向き・速度・時刻で変わる。地図では、坂と路面は時刻で変わらない道の性質として塗る（同じ坂は時刻を変えても同じ色）
 #: ので、登りと転がりは時刻を持たない。止まる回数は、止まる出来事（と、ルートなら曲がる所）を止まってから漕ぎ出す回数に換えたもの
 #: （`domain/traffic.py: StopEvent.kickoffs`）。向かい風は予報の風を乗り手の高さへ直して区間で平均した、格子点に無い値なので、事実に出さない
 #: （`docs/architecture/data-sources.md`「今の扱い」。地図のレンズの物差しの m/s は、1kmの道の仮の値で予報の値ではない）。
 _TIMELESS = tuple(name for name in RIDE_CONDITION_ORDER if name != "at")
-EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {
-    "gravity": EffortItemRule(
-        ride_j=lambda ride: ride.gravity_extra_j, conditions=_TIMELESS,
-        number=EffortNumberFact(lens_road="grade_percent")),
-    "air": EffortItemRule(
-        ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
-        number=EffortNumberFact(lens_road="headwind_ms")),
-    "inertia": EffortItemRule(
-        ride_j=lambda ride: ride.inertia_extra_j, conditions=("speed_kmh",), kickoff=True,
-        number=EffortNumberFact(lens_road="kickoffs")),
-    "rolling": EffortItemRule(ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None),
-}
-if set(EFFORT_ITEM_RULES) != set(get_args(EffortItem)) or set(EFFORT_AXES.values()) != set(get_args(EffortItem)):
-    raise RuntimeError(f"体力の費目の決まりと軸は、費目の全部を持つ: {sorted(EFFORT_ITEM_RULES)}・{sorted(EFFORT_AXES.values())}")
+
+
+def _effort_item_rule(item: EffortItem) -> EffortItemRule:
+    # 費目を足して決まりを書き漏らすと、mypy が戻り値の無い道として落とす。
+    match item:
+        case "gravity":
+            return EffortItemRule("ascent", ride_j=lambda ride: ride.gravity_extra_j, conditions=_TIMELESS,
+                                  number=EffortNumberFact(lens_road="grade_percent"))
+        case "air":
+            return EffortItemRule("headwind", ride_j=lambda ride: ride.air_extra_j, conditions=RIDE_CONDITION_ORDER,
+                                  number=EffortNumberFact(lens_road="headwind_ms"))
+        case "inertia":
+            return EffortItemRule("stopping", ride_j=lambda ride: ride.inertia_extra_j, conditions=_TIMELESS,
+                                  kickoff=True, number=EffortNumberFact(lens_road="kickoffs"))
+        case "rolling":
+            return EffortItemRule("friction", ride_j=lambda ride: ride.rolling_extra_j, conditions=_TIMELESS, number=None)
+
+
+EFFORT_ITEM_RULES: dict[EffortItem, EffortItemRule] = {item: _effort_item_rule(item) for item in get_args(EffortItem)}
+#: 体力の軸のid → その軸が持つ体力の費目（並びは`EffortItem`の順）。
+EFFORT_AXES: dict[str, EffortItem] = {rule.axis_id: item for item, rule in EFFORT_ITEM_RULES.items()}
 
 _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 
@@ -91,18 +93,16 @@ _NonNegative = Annotated[float, Field(ge=0.0, allow_inf_nan=False)]
 LENS_QUANTITY_LABEL = "1kmあたりの負荷"
 LENS_UNIT = "秒/km"
 
+#: ルートの候補全体の1kmあたりの負担の秒（つまみと倍率が標準の人の秒）を色で見せる段（下限の秒→色。昇順）。道1本の段（`LensBands`）では
+#: 分けられない——ルート全体では急な所が平らな所とならされる。境目は、平地の周回が一番軽い段、坂のある街が次の段、峠が重い側の段に入る値。
+#: 平地の中を細かく分けない——分けると、楽なルートが重い色に見える。
+ROUTE_BURDEN_BANDS = dict(zip((0.0, 65.0, 80.0, 100.0, 130.0, 180.0, 260.0, 400.0), ROUTE_BURDEN_COLORS, strict=True))
+
 
 class LensBands(StrictModel):
     """地図のレンズの色の段。`thresholds`は1kmあたりの代償の秒の段の境目で昇順（段は境目より1つ多い）。"""
 
     thresholds: list[Annotated[float, Field(allow_inf_nan=False)]]
-
-    @field_validator("thresholds")
-    @classmethod
-    def _thresholds_ascend(cls, thresholds: list[float]) -> list[float]:
-        if any(b <= a for a, b in zip(thresholds, thresholds[1:])):
-            raise ValueError(f"レンズの段の境目は昇順に並べる: {thresholds}")
-        return thresholds
 
 
 class LensScale(StrictModel):
@@ -118,6 +118,8 @@ class AxisPresentation(StrictModel):
     """軸の見せ方（どの軸にも共通。値なのでJSONが持つ）。"""
 
     label: str = Field(min_length=1)
+    #: 狭い所に出す短い名前。Noneは短い名前の無い軸（出す所は`label`を使う）。
+    short_label: Annotated[str, Field(min_length=1)] | None = None
     description: str
     icon_id: str
     #: 色の物差し。
@@ -242,21 +244,10 @@ def surplus_class_weights(definitions: CostAxisDefinitions, road_classes: RoadCl
 
 
 #: プロセス内の費用の軸の定義。起動で読み込む（`services/cost_axis_service.py: refresh_cost_axes`。表に行が無ければ起動を
-#: 止める）までは None。
-_current: CostAxisDefinitions | None = None
-
-
-def current_cost_axes() -> CostAxisDefinitions:
-    """プロセス内の費用の軸の定義。読み込む前に読むのは起動の順の誤りなので、止める。"""
-    if _current is None:
-        raise RuntimeError("費用の軸の定義を読み込む前に読んだ（services/definitions_loading.py: refresh_definitions を先に通す）")
-    return _current
-
-
-def replace_cost_axes(definitions: CostAxisDefinitions) -> None:
-    """プロセス内の全体を差し替える。束縛を1回替えるだけなので、別スレッドの読みは前か後の全体のどちらかを見る。"""
-    global _current
-    _current = definitions
+#: 止める）。
+_loaded = LoadedAtStartup[CostAxisDefinitions]("費用の軸の定義")
+current_cost_axes = _loaded.current
+replace_cost_axes = _loaded.replace
 
 
 def cost_axis_ids(definitions: CostAxisDefinitions) -> tuple[str, ...]:
@@ -271,6 +262,7 @@ class CostAxisCatalogEntry(StrictModel):
     #: 軸の費目を書く帳簿。体力（`effort`）は走行の模型の物理の費目、道のストレス（`burden`）は材料 × 1kmあたりの重さ。
     ledger: Literal["effort", "burden"]
     label: str
+    short_label: str | None
     description: str
     icon_id: str
     #: 軸の識別色（どの画面でも同じ軸は同じ色）。軸の数で決まるので、一覧と一緒に配る。
@@ -284,9 +276,10 @@ def cost_axis_catalog(definitions: CostAxisDefinitions, bands: Mapping[str, Lens
     axis_ids = cost_axis_ids(definitions)
     entries = []
     for axis_id, color in zip(axis_ids, cost_series_colors(len(axis_ids)), strict=True):
-        ledger, axis = ("effort", definitions.effort[axis_id]) if axis_id in EFFORT_AXES else ("burden", definitions.burden[axis_id])
-        entries.append(CostAxisCatalogEntry(axis_id=axis_id, ledger=ledger, label=axis.label, description=axis.description,
-                                            icon_id=axis.icon_id, color=color, lens=bands[axis_id]))
+        is_effort = axis_id in EFFORT_AXES
+        axis = definitions.effort[axis_id] if is_effort else definitions.burden[axis_id]
+        entries.append(CostAxisCatalogEntry(axis_id=axis_id, ledger="effort" if is_effort else "burden", label=axis.label, short_label=axis.short_label,
+                                            description=axis.description, icon_id=axis.icon_id, color=color, lens=bands[axis_id]))
     return entries
 
 

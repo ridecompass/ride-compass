@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
 import { createPortal } from "react-dom";
 
 import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
@@ -10,7 +9,6 @@ import { cardVariants } from "@/components/ui/Card/Card";
 import { dotVariants } from "@/components/ui/Dot/Dot";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/Popover/Popover";
 import { RideModeIcon } from "@/components/ui/icons/lucideIcons";
-import { textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 
 import type { RideStatus } from "../useRideMode";
@@ -32,6 +30,12 @@ interface RideModeButtonProps {
   onResume: () => void;
   /** 知らせを置く所。null ならボタンの左に置く。 */
   noticeHost: HTMLElement | null;
+  /** 休む／止めるの選びを出しているか（呼ぶ側が1回の走りの中だけ持つ）と、それを変える手続き。 */
+  choosing: boolean;
+  onChoosingChange: (choosing: boolean) => void;
+  /** 画面を点けたままにできない知らせを閉じたか（呼ぶ側が1回の走りの中だけ持つ）と、閉じる手続き。 */
+  wakeNoticeClosed: boolean;
+  onWakeNoticeClose: () => void;
 }
 
 /** 地図の右の列の走行モードのボタン。走行モードの間に押すと、案内を終えるか、休む（休んでいれば続きから走る）かを選ばせる。始められなかった理由と、
@@ -47,36 +51,32 @@ export default function RideModeButton({
   onRest,
   onResume,
   noticeHost,
+  choosing,
+  onChoosingChange,
+  wakeNoticeClosed,
+  onWakeNoticeClose,
 }: RideModeButtonProps) {
   const t = useTranslations();
-  const [wakeNoticeClosed, setWakeNoticeClosed] = useState(false);
-  const [choosing, setChoosing] = useState(false);
-  // 止めたら、次に始めたときにまた知らせる。
-  if (status === "off" && wakeNoticeClosed) setWakeNoticeClosed(false);
-  if (status === "off" && choosing) setChoosing(false);
   const wakeLockUnavailable = screenWakeLock === "unavailable";
   const resting = status === "resting";
   const choose = (action: () => void) => () => {
-    setChoosing(false);
+    onChoosingChange(false);
     action();
   };
 
-  const noticePlace = cn(
-    "w-max max-w-55 border-0 px-2.5 py-1.5",
-    noticeHost === null && "absolute top-0 right-full mr-2",
-  );
+  const noticePlace = cn("w-max max-w-55 px-2.5 py-1.5", noticeHost === null && "absolute top-0 right-full mr-2");
   const notice =
     error !== null ? (
       <FloatNotice text={error} tone="error" onClose={onDismissError} className={noticePlace} />
     ) : onRequestHeading !== null ? (
       <div
         className={cn(
-          cardVariants({ variant: "float" }),
+          cardVariants({ variant: "notice" }),
           "pointer-events-auto flex flex-col items-start gap-1.5",
           noticePlace,
         )}
       >
-        <p className={textVariants({ variant: "hint" })}>{t("ride.mode.headingNeedsGesture")}</p>
+        <p className="text-body">{t("ride.mode.headingNeedsGesture")}</p>
         <Button variant="primary" onClick={onRequestHeading} usage={t("ride.mode.requestHeadingUsage")}>
           {t("ride.mode.requestHeading")}
         </Button>
@@ -87,7 +87,7 @@ export default function RideModeButton({
         <FloatNotice
           text={t("ride.mode.wakeLockUnavailable")}
           tone="hint"
-          onClose={() => setWakeNoticeClosed(true)}
+          onClose={onWakeNoticeClose}
           className={noticePlace}
         />
       )
@@ -95,12 +95,12 @@ export default function RideModeButton({
 
   return (
     <div className="relative flex">
-      <Popover open={choosing} onOpenChange={setChoosing}>
+      <Popover open={choosing} onOpenChange={onChoosingChange}>
         <PopoverAnchor asChild>
           <Button
             variant="mapCtrl"
             size="mapCtrl"
-            onClick={() => (status === "off" ? onPress() : setChoosing((open) => !open))}
+            onClick={() => (status === "off" ? onPress() : onChoosingChange(!choosing))}
             aria-label={t("ride.mode.label")}
             aria-pressed={status !== "off"}
             aria-haspopup={status === "off" ? undefined : "dialog"}

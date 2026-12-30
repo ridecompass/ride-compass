@@ -10,12 +10,12 @@ from app.domain.map_display import FOOTPATH_LAYER_ID, MAP_LAYERS
 from app.domain.material_sql import HIGHWAY_SQL, IS_BRIDGE_SQL, IS_TUNNEL_SQL, sql_literals
 from app.domain.road_avoidance import AvoidanceLevel
 
+STEPS_HIGHWAY = "steps"
 #: 層に載せる道（OSM の`highway`の値）。道路網の道（表`road_ways`）に入った道は載せない（地図の道の線が描く）。敷地の中の道・
 #: 駐車場の通路（`service`）は載せない。この組は地図に歩く道として描くかを決め、走らずに押して歩くかを決める区分
 #: （`domain/road_classes.py: RoadClassDefinitions.walking_classes`）からは導かない: 押して歩く区分は道路網の道にだけ当て、
 #: 条件は道のタグのほかに派生の段の表の値も読めるので、道路網に無い道には当てられない。
-FOOTPATH_HIGHWAYS: tuple[str, ...] = ("footway", "path", "pedestrian", "steps")
-_STEPS_HIGHWAY = "steps"
+FOOTPATH_HIGHWAYS: tuple[str, ...] = ("footway", "path", "pedestrian", STEPS_HIGHWAY)
 #: タイルの地物が道の種類を持つプロパティ。
 FOOTPATH_KIND_PROPERTY = "kind"
 
@@ -48,14 +48,12 @@ FOOTPATH_KINDS: dict[FootpathKind, FootpathKindSpec] = {
 }
 
 #: 道の種類を決める SQL 式（別名`w`の道の生データの行に置く）。
-FOOTPATH_KIND_SQL = f"""CASE WHEN {HIGHWAY_SQL} = '{_STEPS_HIGHWAY}' THEN '{FootpathKind.STEPS}'
+FOOTPATH_KIND_SQL = f"""CASE WHEN {HIGHWAY_SQL} = '{STEPS_HIGHWAY}' THEN '{FootpathKind.STEPS}'
                              WHEN {IS_BRIDGE_SQL} THEN '{FootpathKind.BRIDGE}'
                              WHEN {IS_TUNNEL_SQL} THEN '{FootpathKind.TUNNEL}'
                              ELSE '{FootpathKind.PATH}' END"""
 #: 層に載せる道の条件の SQL 式（別名`w`の道の生データの行に置く）。道路網の道かは読む側が見る。
 FOOTPATH_WAY_SQL = f"{HIGHWAY_SQL} IN ({sql_literals(FOOTPATH_HIGHWAYS)})"
-
-assert _STEPS_HIGHWAY in FOOTPATH_HIGHWAYS
 
 
 #: 歩行者用の道の、道路タブの段で言う扱い。

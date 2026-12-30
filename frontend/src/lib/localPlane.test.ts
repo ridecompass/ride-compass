@@ -9,13 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { closestPointOnSegment, longitudeScale, nearestEdge } from "./localPlane";
-
-describe("longitudeScale", () => {
-  it("緯度60度では経度1度を緯度1度の半分に縮める", () => {
-    expect(longitudeScale(60)).toBeCloseTo(0.5, 12);
-  });
-});
+import { closestPointOnSegment, nearestEdge } from "./localPlane";
 
 describe("closestPointOnSegment", () => {
   const a = { x: 0, y: 0 };

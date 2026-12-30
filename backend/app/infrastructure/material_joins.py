@@ -18,10 +18,7 @@ _WAY_KEY = ("osm_way_id",)
 
 
 def _material_columns(key: tuple[str, ...]) -> dict[str, Column]:
-    """主キーの列が`key`の派生の表（区間の形の`road_edges`を除く）の、鍵でない列。名前→列。
-
-    同じ名前の列を2つの表が持つと、別名の列がどちらの表から来るかが決まらないので送出する。
-    """
+    """主キーの列が`key`の派生の表（区間の形の`road_edges`を除く）の、鍵でない列。名前→列。"""
     columns: dict[str, Column] = {}
     for table in derived_tables():
         if (table is RoadEdgeRow.__table__
@@ -30,9 +27,6 @@ def _material_columns(key: tuple[str, ...]) -> dict[str, Column]:
         for column in table.columns:
             if column.primary_key:
                 continue
-            if column.name in columns:
-                raise RuntimeError(
-                    f"材料の表 {columns[column.name].table.name} と {table.name} が同じ列 {column.name} を持つ")
             columns[column.name] = column
     return columns
 
@@ -49,7 +43,7 @@ def material_from_clause(
     """`expressions`が読む`em`・`wm`の列を与えるJOINの並び。読む列を持つ表だけを、主キーで`way_id`
     （と`segment_index`）の式へ外部結合する。呼び出し側はFROM句の行の後ろへそのまま続ける。
 
-    `em`は区間の値（向きで変わらない）で、読むなら`segment_index`を渡す。
+    `em`は区間の値（1区間1行。向きで違う値は向きごとの列）で、読むなら`segment_index`を渡す。
 
     式が宣言に無い列を読めば送出する——SQLの実行まで気づかないと、その経路の読み出しが材料ぶん丸ごと落ちる。
     """

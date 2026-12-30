@@ -36,6 +36,9 @@ TIMELINE_SLOT_STARTS = [
 #: 先頭の2つは、注意報級の境目（十の位が2から）の両側。
 THUNDER_CODES = ["11", "20", "20", "01", "01", "01", "01", "01", "01", "01"]
 THUNDER_ADDITIONS = ["突風", "ひょう"]
+#: 東京地方（一次細分区域）の雪の段。実際の応答には無く、二次細分区域に無い種別を一次細分区域から返すことを見るために書いた。
+#: 千代田区の項目は雪を持たない。
+SNOW_CODES = ["01"] * 10
 
 
 def _significancy(kind_type: str, locals_: list[dict]) -> dict:
@@ -54,7 +57,7 @@ TIMELINE_DOCUMENT = {
             "timeDefinesKey": "7f145200e9ecb57c28bcef00431b510b08e0d02c7ff7bd72f09d80000c53d2d4",
             "timeDefines": [{"dateTime": start, "duration": "PT3H"} for start in TIMELINE_SLOT_STARTS],
             "class10Items": [
-                {"areaCode": CLASS10_CODE, "kinds": [_significancy("雷危険度", [{"codes": ["01"] * 10}])]},
+                {"areaCode": CLASS10_CODE, "kinds": [_significancy("雪危険度", [{"codes": SNOW_CODES}])]},
             ],
             "class20Items": [
                 {
@@ -112,8 +115,6 @@ OFFSHORE_POINT = Coordinates(latitude=34.0, longitude=141.0)
 def area_lookup_upstream(
     boundary_path,
     *,
-    class20_code=CLASS20_CODE,
-    area_data=AREA_DATA,
     warning_documents=None,
     flood_documents=None,
     timeline_document=None,
@@ -126,12 +127,12 @@ def area_lookup_upstream(
     """
     jma_area_boundaries.write_boundaries(
         boundary_path,
-        {class20_code: box(CHIYODA_POINT.longitude - 0.01, CHIYODA_POINT.latitude - 0.01,
+        {CLASS20_CODE: box(CHIYODA_POINT.longitude - 0.01, CHIYODA_POINT.latitude - 0.01,
                            CHIYODA_POINT.longitude + 0.01, CHIYODA_POINT.latitude + 0.01)},
     )
 
     payloads = {
-        jma_warning_client.JMA_AREA_JSON_URL: area_data,
+        jma_warning_client.JMA_AREA_JSON_URL: AREA_DATA,
         jma_warning_client.JMA_WARNING_URL_TEMPLATE.format(office_code=OFFICE_CODE): warning_documents,
         flood_client.FLOOD_API_URL: flood_documents,
         jma_warning_timeline_client.JMA_WARNING_TIMELINE_URL_TEMPLATE.format(office_code=OFFICE_CODE): timeline_document,

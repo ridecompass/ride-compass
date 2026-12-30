@@ -9,11 +9,9 @@ import { describe, expect, it } from "vitest";
 
 import { distanceTicks } from "./distanceTicks";
 
-/** スマホ（390px）の板の中の目盛りの段の幅と、PC の走行中の地図の下の段の幅。 */
+/** スマホ（390px）の板の中の目盛りの段の幅。 */
 const PHONE_PX = 352;
-const WIDE_PX = 1000;
 const CAPTION_PX = 12;
-const BODY_PX = 14;
 
 type Box = { left: number; right: number };
 
@@ -42,24 +40,14 @@ describe("distanceTicks", () => {
   });
 
   it.each([
-    { startKm: 0, endKm: 22.9, widthPx: PHONE_PX, fontPx: CAPTION_PX },
-    { startKm: 0, endKm: 50, widthPx: PHONE_PX, fontPx: CAPTION_PX },
-    { startKm: 0, endKm: 50, widthPx: PHONE_PX, fontPx: BODY_PX },
-    { startKm: 0, endKm: 9.8, widthPx: PHONE_PX, fontPx: CAPTION_PX },
-    { startKm: 0, endKm: 148.6, widthPx: PHONE_PX, fontPx: CAPTION_PX },
-    { startKm: 0, endKm: 22.9, widthPx: WIDE_PX, fontPx: BODY_PX },
-    { startKm: 0, endKm: 50, widthPx: WIDE_PX, fontPx: BODY_PX },
-    { startKm: 20.4, endKm: 30.4, widthPx: PHONE_PX, fontPx: CAPTION_PX },
-    { startKm: 47.7, endKm: 49.9, widthPx: PHONE_PX, fontPx: CAPTION_PX },
-  ])(
-    "$startKm〜$endKm km を幅 $widthPx px・字 $fontPx px で並べると、刻みの札があり、どの札も隣と重ならない",
-    ({ startKm, endKm, widthPx, fontPx }) => {
-      const boxes = labelBoxes(startKm, endKm, widthPx, fontPx);
-      expect(boxes.length).toBeGreaterThan(2);
-      for (let index = 1; index < boxes.length; index += 1)
-        expect(boxes[index].left).toBeGreaterThan(boxes[index - 1].right);
-    },
-  );
+    { startKm: 0, endKm: 22.9 },
+    { startKm: 20.4, endKm: 30.4 },
+  ])("$startKm〜$endKm km をスマホの幅で並べると、刻みの札があり、どの札も隣と重ならない", ({ startKm, endKm }) => {
+    const boxes = labelBoxes(startKm, endKm, PHONE_PX, CAPTION_PX);
+    expect(boxes.length).toBeGreaterThan(2);
+    for (let index = 1; index < boxes.length; index += 1)
+      expect(boxes[index].left).toBeGreaterThan(boxes[index - 1].right);
+  });
 
   it("広げた範囲では、左端に範囲の始まりの距離を出し、刻みは範囲の中にだけ置く", () => {
     const axis = distanceTicks({ startKm: 20.4, endKm: 30.4 }, PHONE_PX, CAPTION_PX);

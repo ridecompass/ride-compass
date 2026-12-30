@@ -25,6 +25,13 @@ export interface GenerationInput {
   startTimePinned: boolean;
 }
 
+/** 走りたい帯を、送る印の形にする。 */
+export const mapMark = ({ path, widthM }: RideBand) => ({
+  kind: "ride_band" as const,
+  path: [...path],
+  width_m: widthM,
+});
+
 /** 画面の状態からbackendへ送るpayloadを組み立てる。 */
 export function buildGenerateRequest(input: GenerationInput): RouteGenerateRequest {
   return {
@@ -40,11 +47,7 @@ export function buildGenerateRequest(input: GenerationInput): RouteGenerateReque
     ...(input.destination !== null ? { destination: input.destination } : {}),
     ...(input.rideBands.length > 0
       ? {
-          map_marks: input.rideBands.map((band) => ({
-            kind: "ride_band" as const,
-            path: [...band.path],
-            width_m: band.widthM,
-          })),
+          map_marks: input.rideBands.map(mapMark),
         }
       : {}),
   };

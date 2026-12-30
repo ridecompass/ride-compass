@@ -1,11 +1,9 @@
 """`batch/source_adapters/osm_pbf.py`——OSMのPBFのアダプタ。
 
-入口はwayとノードと関係のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`・`read_osm_routes`）と、wayの条件の型
-（`OsmWayRows`）。取込は、本物の
+入口はwayとノードと関係のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`・`read_osm_routes`）。取込は、本物の
 プロファイル（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
 見るのは、wayのソースが出す行（形・参照ノードの並び・参照ノードの欠けた道を落とすこと）と、ノードのソースが採る点
-（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止・自転車ルート）・採らない関係（経由が点2つの禁止・type の無い関係・route の無い superroute）と位置と、道の種別を含まない
-条件を断ること。
+（道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止・自転車ルート）・採らない関係（経由が点2つの禁止・type の無い関係・route の無い superroute）と位置。
 補給・休憩かの判定（`domain/traffic.py: has_supply_poi_tag`）の空白・大文字の揃えと、何を売るかによらない自販機も、
 ほかに通すテストが無いのでここで通す。
 
@@ -19,13 +17,11 @@ import threading
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-import pytest
 import shapely
 from shapely.geometry import Point, Polygon
 
 from app.batch.source_adapters import osm_pbf
-from app.batch.source_adapters.osm_pbf import OsmWayRows
-from app.batch.source_profile import SourceProfileError, load_source_profile
+from app.batch.source_profile import load_source_profile
 
 BASE_LAT, BASE_LON = 35.69, 139.70
 
@@ -249,9 +245,3 @@ def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):
     reader.start()
     reader.join(timeout=60)
     assert not reader.is_alive()
-
-
-def test_a_way_condition_without_road_kind_is_refused():
-    """種別を問わない条件は種別の無い道を採りうるので、取込を始める前に止める。"""
-    with pytest.raises(SourceProfileError, match="highway を含む必要があります.*'bicycle'"):
-        OsmWayRows(any_of=[{"highway": ["cycleway"]}, {"bicycle": ["designated"]}])

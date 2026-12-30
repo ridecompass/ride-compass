@@ -6,18 +6,16 @@
 - 標識を路面タイルに焼くこと → `test_region_service.py`
 """
 
-import dataclasses
 from datetime import datetime
 
 import numpy as np
 import pytest
 
-from app.domain.road_network_build import NetworkRegulations
 from app.domain.region import DENSE_POINT_MIN_ZOOM
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import RegulationSlot
 from app.domain.turn_signs import turn_signs
-from tests.road_network_fixture import road_network
+from tests.road_network_fixture import road_network, turns_prohibited
 
 SOUTH, NORTH, WEST, EAST, NORTH_BY_EAST = 10, 20, 30, 40, 50
 #: 毎日8:00〜20:00に効く組。
@@ -28,11 +26,7 @@ def _crossroads(slot: RegulationSlot, *prohibited_exits: int, fifth_way: bool = 
     """十字路（中心のノード5）で、南の道から北へ入って`prohibited_exits`の道へ曲がるのを、組`slot`の規制1件で禁じた道路網。
     `fifth_way`なら、北の道のすぐ右（入る向きから見て直進の内）へ出る道`NORTH_BY_EAST`も持つ五叉路にする。"""
     fifth = {(NORTH_BY_EAST, 0): (5, 6)} if fifth_way else {}
-    regulations = dataclasses.replace(
-        NetworkRegulations.none(), regulation_count=1,
-        regulation_kind=np.full(1, REGULATION_KINDS.index(RegulationKind.TURN_PROHIBITION)),
-        slot_regulation=np.array([0]), slot_values=np.array([slot.as_values()], dtype=np.int16),
-        turns=np.array([[SOUTH, 0, 1, way, 0, 0] for way in prohibited_exits]))
+    regulations = turns_prohibited(slot, *([SOUTH, 0, 1, way, 0, 0] for way in prohibited_exits))
     return road_network(
         {1: (34.999, 139.0), 2: (35.001, 139.0), 3: (35.0, 138.999), 4: (35.0, 139.001), 5: (35.0, 139.0), 6: (35.001, 139.0002)},
         {(SOUTH, 0): (1, 5), (NORTH, 0): (5, 2), (WEST, 0): (5, 3), (EAST, 0): (5, 4), **fifth}, regulations=regulations)

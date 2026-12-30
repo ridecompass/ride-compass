@@ -28,7 +28,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.useRealTimers();
   window.localStorage.clear();
 });
 
@@ -72,7 +71,6 @@ describe("オン/オフ", () => {
 
 describe("オンの間の記録", () => {
   it("1件ごとに、通し番号・時刻・分類・文言・詳細・重さを持つ記録を足し、購読者へ知らせる", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 0, 2, 9, 8, 7, 5));
     const log = await loadDebugLog();
     log.setDebugEnabled(true);

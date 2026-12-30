@@ -1,11 +1,11 @@
-// 費用のレンズ（総合と費用の軸ごと。どれも1kmあたりの代償の秒）の段の塗り。地図の道・ルートの線・候補の帯が同じ段にする。
+// 費用のレンズ（総合と費用の軸ごと。どれも1kmあたりの代償の秒）の段の塗り。地図の道とルートの線が同じ段にする。
 import type { MapTheme } from "@/lib/mapTheme";
 import { NO_DATA_LEGEND_BAND } from "@/lib/mapDisplay/mapColorLegend";
 import { bandAt, valueBands, type MapPaintDeclaration } from "@/lib/mapDisplay/valueScale";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
 /** レンズの値の単位。段の境目も凡例の範囲もこの単位で書く。 */
-const LENS_SECONDS_UNIT = routeGenerateConfig.lens_unit;
+export const LENS_SECONDS_UNIT = routeGenerateConfig.lens_unit;
 /** レンズの量の名前。レンズを述べる画面の文が差し込む。 */
 export const LENS_QUANTITY_LABEL = routeGenerateConfig.lens_quantity_label;
 

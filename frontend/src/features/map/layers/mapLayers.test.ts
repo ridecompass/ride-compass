@@ -10,7 +10,6 @@ import weatherScales from "@/types/generated/weather-scales.json";
 
 import {
   buildMapLayers,
-  deriveFetchLayerStatus,
   isLensLayer,
   LAYER_DATA_STATUS_LABELS,
   layerDataStatusNotice,
@@ -43,10 +42,10 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
   });
 
   it("事故の説明は収録年を、連続していれば範囲で言う（年が届くまでは触れない）", () => {
-    expect(layer(withYears([2021, 2019, 2020]), "accident_point").description).toContain("[2019〜2021年]");
-    expect(layer(withYears([2018, 2020]), "accident_point").description).toContain("[2018・2020年]");
-    expect(layer(withYears([2020]), "accident_point").description).toContain("[2020年]");
-    expect(layer(layers, "accident_point").description).not.toContain("[");
+    expect(layer(withYears([2021, 2019, 2020]), "accident_point").description).toContain("（2019〜2021年）");
+    expect(layer(withYears([2018, 2020]), "accident_point").description).toContain("（2018・2020年）");
+    expect(layer(withYears([2020]), "accident_point").description).toContain("（2020年）");
+    expect(layer(layers, "accident_point").description).not.toContain("（");
   });
 
   it("道の線の層は配られた分だけチップになり、知らない中分類はどのグループにも入れず、知らないアイコンの鍵には道路の絵を出す", () => {
@@ -70,9 +69,9 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
           map_layers: [roadMapLayer("early"), roadMapLayer("late")],
           avoidance: {
             sections: [
-              { key: "late", label: "" },
-              { key: secondStatic!, label: "" },
-              { key: "early", label: "" },
+              { key: "late", label: "", short_label: null },
+              { key: secondStatic!, label: "", short_label: null },
+              { key: "early", label: "", short_label: null },
             ],
           },
         }),
@@ -95,17 +94,6 @@ describe("buildMapLayers（レイヤーの一覧）", () => {
 });
 
 describe("出せない理由の案内", () => {
-  it("最小ズーム未満のレイヤーだけを、ズーム不足として出す", () => {
-    // レンズの層はチップが無く案内の出し先が無いので、ズーム不足に数えない。
-    const tileLayers = layers.filter((entry) => !isLensLayer(entry) && entry.minZoom !== undefined);
-    expect(tileLayers).not.toHaveLength(0);
-    const lowest = Math.min(...tileLayers.map((entry) => entry.minZoom!));
-    expect(tileZoomTooWideLayerIds(layers, lowest)).toEqual(
-      tileLayers.filter((entry) => entry.minZoom! > lowest).map((entry) => entry.id),
-    );
-    expect(tileZoomTooWideLayerIds(layers, lowest - 0.1)).toEqual(tileLayers.map((entry) => entry.id));
-  });
-
   // 配信の縮尺より寄ってから描く層は、配信が届いても描かれない間、ONにしても何も出ない。
   it.each(mapDisplay.layers.filter((layer) => layer.drawMinZoom !== null))(
     "$id は、描き始める縮尺より引いた縮尺でズーム不足として出す",
@@ -117,15 +105,16 @@ describe("出せない理由の案内", () => {
       ]).toEqual([true, false]);
     },
   );
-});
 
-describe("deriveFetchLayerStatus（自前で取るレイヤーの取得状態）", () => {
-  it("失敗 > 読み込み中 > 取り終えて値なし の順に1つ決め、まだ取りに行っていない間と値がある間は何も出さない", () => {
-    expect(deriveFetchLayerStatus(true, "失敗", false, true)).toBe("error");
-    expect(deriveFetchLayerStatus(true, null, false, false)).toBe("loading");
-    expect(deriveFetchLayerStatus(false, null, false, true)).toBe("empty");
-    expect(deriveFetchLayerStatus(false, null, false, false)).toBeUndefined();
-    expect(deriveFetchLayerStatus(false, null, true, true)).toBeUndefined();
+  it("最小ズーム未満のレイヤーだけを、ズーム不足として出す", () => {
+    // レンズの層はチップが無く案内の出し先が無いので、ズーム不足に数えない。
+    const tileLayers = layers.filter((entry) => !isLensLayer(entry) && entry.minZoom !== undefined);
+    expect(tileLayers).not.toHaveLength(0);
+    const lowest = Math.min(...tileLayers.map((entry) => entry.minZoom!));
+    expect(tileZoomTooWideLayerIds(layers, lowest)).toEqual(
+      tileLayers.filter((entry) => entry.minZoom! > lowest).map((entry) => entry.id),
+    );
+    expect(tileZoomTooWideLayerIds(layers, lowest - 0.1)).toEqual(tileLayers.map((entry) => entry.id));
   });
 });
 
@@ -133,8 +122,9 @@ describe("layerDataStatusNotice（取得状態を開いた先で読ませる文�
   it.each([
     [undefined, null],
     ["loading", null],
-    ["error", LAYER_DATA_STATUS_LABELS.error],
-  ] as const)("状態が%sなら%sを出す（読み込み中は絞り込みのたびに揺れるので出さない）", (status, notice) => {
-    expect(layerDataStatusNotice(status)).toBe(notice);
+    ["empty", { text: LAYER_DATA_STATUS_LABELS.empty, tone: "info" }],
+    ["error", { text: LAYER_DATA_STATUS_LABELS.error, tone: "danger" }],
+  ] as const)("状態が%sなら%oを出す（読み込み中は絞り込みのたびに揺れるので出さない）", (status, notice) => {
+    expect(layerDataStatusNotice(status)).toEqual(notice);
   });
 });

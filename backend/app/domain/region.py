@@ -30,21 +30,18 @@ _ARTERIAL_HIGHWAYS = (
 #: 路面タイルが、ズームごとに描く道の種別（OSMの`highway`の値）。表に無いズームは、`ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`より
 #: 引いていれば引いた地図で描かない区分の道を除いて描き、そこからは全部の道を描く。背景の地図もこの縮尺では細い道を描かない
 #: 一方、細い道がフィーチャーの大半を占めてタイルを焼く時間を決める。道を押した小窓・レンズ・参考の層の規制も、
-#: そのズームのタイルが描く道だけを読む（`domain/road_features.py: drawn_rows`）。
+#: そのズームのタイルが描く道だけを読む（`domain/drawn_roads.py: drawn_rows`）。
 ROAD_SURFACE_TILE_HIGHWAYS: Mapping[int, tuple[str, ...]] = MappingProxyType({
     10: _ARTERIAL_HIGHWAYS,
     11: (*_ARTERIAL_HIGHWAYS, "tertiary", "tertiary_link"),
 })
-assert max(ROAD_SURFACE_TILE_HIGHWAYS) < ROAD_TILE_MIN_ZOOM
 #: 路面タイルが全部の道を描く、いちばん引いたズーム。ここより引いた地図は、引いた地図で描かない区分の道（路地・札の無い
 #: 遊歩道・階段等。`domain/road_classes.py: RoadClassDefinitions.detail_classes`）を描かない。道を押した小窓・レンズも同じ道だけを
 #: 読む。背景の地図が細い道を描き始めるズームに合わせる（根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」）。
 ROAD_SURFACE_ALL_WAYS_MIN_ZOOM = 12
-assert ROAD_TILE_MIN_ZOOM <= ROAD_SURFACE_ALL_WAYS_MIN_ZOOM <= ROAD_TILE_MAX_ZOOM
 #: 歩行者用の道の層（道路網に無い歩いて通る道）を配り始めるズーム。背景の地図が遊歩道・小道を描き始めるズームに合わせる
 #: （根拠は docs/modules/backend/static-road-attributes.md「路面タイルが焼くもの」）。
 FOOTPATH_TILE_MIN_ZOOM = 14
-assert ROAD_TILE_MIN_ZOOM <= FOOTPATH_TILE_MIN_ZOOM <= ROAD_TILE_MAX_ZOOM
 
 
 def draws_dense_points(z: int) -> bool:
@@ -117,6 +114,11 @@ class BoundingBox(StrictModel):
     max_latitude: Latitude
     max_longitude: Longitude
 
+    def covers(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
+        """地点ごとの、矩形の中にあるか。"""
+        return ((self.min_latitude <= latitudes) & (latitudes <= self.max_latitude)
+                & (self.min_longitude <= longitudes) & (longitudes <= self.max_longitude))
+
     @model_validator(mode="after")
     def _check_increasing(self) -> "BoundingBox":
         if self.min_latitude >= self.max_latitude:
@@ -128,6 +130,13 @@ class BoundingBox(StrictModel):
                 f"経度はmin < maxが必要です: min={self.min_longitude} max={self.max_longitude}"
             )
         return self
+
+    def clear_km(self, point: LatLon) -> float:
+        """地点から、この長さまでは矩形の中だと言える長さ（外の地点は負）。"""
+        return min(
+            (point.latitude - self.min_latitude) * KM_PER_DEGREE_LATITUDE, (self.max_latitude - point.latitude) * KM_PER_DEGREE_LATITUDE,
+            (point.longitude - self.min_longitude) * km_per_degree_longitude(point.latitude),
+            (self.max_longitude - point.longitude) * km_per_degree_longitude(point.latitude))
 
     def contains(self, point: LatLon) -> bool:
         """地点が範囲に入るか（縁の上も入る）。"""
@@ -160,6 +169,19 @@ class SearchDisc:
     @property
     def bbox(self) -> BoundingBox:
         return bbox_covering_points([self.center], self.radius_km)
+
+    def covers(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
+        """地点ごとの、円の中にあるか。"""
+        return self._away_km(latitudes, longitudes) <= self.radius_km
+
+    def clear_km(self, point: LatLon) -> float:
+        """地点から、この長さまでは円の中だと言える長さ（外の地点は負）。"""
+        return self.radius_km - float(self._away_km(np.float64(point.latitude), np.float64(point.longitude)))
+
+    def _away_km(self, latitudes: _Coordinate, longitudes: _Coordinate) -> _Coordinate:
+        """中心からの距離。"""
+        return np.hypot((latitudes - self.center.latitude) * KM_PER_DEGREE_LATITUDE,
+                        (longitudes - self.center.longitude) * km_per_degree_longitude(self.center.latitude))
 
 
 def _tile_lonlat(x: float, y: float, z: int) -> tuple[float, float]:

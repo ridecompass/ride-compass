@@ -3,12 +3,13 @@
  * `features/route/routeApi.ts: generateRoutes`——生成のジョブをbackendへ出し、終わるまで状態を問い合わせて結果を返す口。
  * - 出した直後に問い合わせ、backendに終わるまで（生成物`route-generate-config.json: job_wait_seconds`まで）待たせる。
  *   待ってから返ればすぐ次を問い合わせ、待たずに返れば前の問い合わせから間をおく。待ち・実行中の応答のたびに知らせる
- * - 終われば候補・条件・候補0件の理由を返し、失敗ならbackendの文言で投げる
+ * - 終われば候補と条件を返す
  * - 問い合わせの失敗は取り直す
  *
  * ここで見ないもの:
  * - 失敗の文言の組み立て・通信の失敗の包み直し → `lib/apiClient.test.ts`
- * - 送る値を組み立てること・結果と進み方を画面の状態にすること → `generationRequest.test.ts`・`useRouteGeneration.test.ts`・
+ * - 候補0件の理由とジョブの失敗の文言を画面に出すこと → `app/page.mobile.test.tsx`・`app/page.routeEdit.test.tsx`
+ * - 送る値を組み立てること・結果と進み方を画面の状態にすること → `useRouteGeneration.test.ts`・
  *   `useRouteGeneration.result.test.ts`
  *
  * 差し替えたもの: 網（msw）と時計（`setTimeout`・`performance`）。
@@ -51,11 +52,12 @@ function stubJob(polls: Response[] | ((request: SentRequest) => Promise<Response
   return sent;
 }
 
-const pending = (status: "queued" | "running") => Response.json({ status });
+const pending = (status: "queued" | "running", showable: number | null = null) =>
+  Response.json({ status, showable_routes: showable });
 const done = (routes = [makeRouteCandidate({ id: "r1" })], noCandidatesReason: string | null = null) =>
   Response.json({
     status: "done",
-    result: { routes, conditions: CONDITIONS, no_candidates_reason: noCandidatesReason },
+    result: { routes, conditions: CONDITIONS, no_candidates_reason: noCandidatesReason, notices: [] },
   });
 
 const failure = () => new Response(null, { status: 503 });
@@ -80,6 +82,7 @@ describe("generateRoutes", () => {
       routes,
       conditions: CONDITIONS,
       noCandidatesReason: undefined,
+      notices: [],
     });
     expect(sent).toEqual([
       { method: "POST", path: "/api/routes/generate", query: {}, body: REQUEST },
@@ -90,16 +93,6 @@ describe("generateRoutes", () => {
         body: undefined,
       },
     ]);
-  });
-
-  it("候補が0件なら、backendが返した理由を添えて返す", async () => {
-    stubJob([done([], "距離の条件に合う周回が見つかりませんでした")]);
-
-    await expect(generateRoutes(REQUEST)).resolves.toEqual({
-      routes: [],
-      conditions: CONDITIONS,
-      noCandidatesReason: "距離の条件に合う周回が見つかりませんでした",
-    });
   });
 
   it("backendが待ってから返せばすぐ次を問い合わせ、待たずに返せば前の問い合わせから1.5秒おく。待ち・実行中の応答のたびに知らせる", async () => {
@@ -122,12 +115,12 @@ describe("generateRoutes", () => {
     // 待ってから返ったので、間をおかずに次を問い合わせる（1.5秒寝るなら2回目は待つ上限＋1.5秒）。
     await vi.advanceTimersByTimeAsync(100);
     expect(polled(sent)).toBe(2);
-    expect(onProgress).toHaveBeenNthCalledWith(1, { status: "running" });
+    expect(onProgress).toHaveBeenNthCalledWith(1, { status: "running", showable: null });
 
     // 待たずに返ったので、2回目を打ち始めてから1.5秒は次を問い合わせない。
     await vi.advanceTimersByTimeAsync(1300);
     expect(polled(sent)).toBe(2);
-    expect(onProgress).toHaveBeenLastCalledWith({ status: "queued" });
+    expect(onProgress).toHaveBeenLastCalledWith({ status: "queued", showable: null });
     await vi.advanceTimersByTimeAsync(200);
     expect(polled(sent)).toBe(3);
 
@@ -135,17 +128,32 @@ describe("generateRoutes", () => {
     expect(onProgress).toHaveBeenCalledTimes(2);
   });
 
-  it("ジョブが失敗したら、backendの文言で投げる", async () => {
-    stubJob([Response.json({ status: "failed", error: "ルートの生成に失敗しました" })]);
+  it("見せられる本数を知らせ、次の問い合わせにその本数を添える。切り上げると、そのジョブに終えるよう頼む", async () => {
+    const finished = onBackend("POST", `${JOB_PATH}/finish`, () => new Response(null, { status: 204 }));
+    const sent = stubJob([pending("running", 8), done()]);
+    const onProgress = vi.fn<NonNullable<Parameters<typeof generateRoutes>[1]>>();
+    const result = generateRoutes(REQUEST, onProgress);
 
-    await expect(generateRoutes(REQUEST)).rejects.toThrow("ルートの生成に失敗しました");
+    await vi.advanceTimersByTimeAsync(0);
+    const { showable } = onProgress.mock.calls[0]![0];
+    expect(showable?.count).toBe(8);
+    showable?.finish();
+    await vi.advanceTimersByTimeAsync(1500);
+    await result;
+
+    expect(finished).toHaveLength(1);
+    expect(sent.at(-1)?.query).toMatchObject({ showable_routes: "8" });
   });
 
   it("問い合わせの失敗は取り直す", async () => {
     const sent = stubJob([...failures(2), done()]);
     const result = generateRoutes(REQUEST);
 
-    await vi.advanceTimersByTimeAsync(1500 * 2);
+    // 網の応答は止めた時計の外で返るので、問い合わせが届くのを待ってから次の間を進める。
+    for (const count of [1, 2]) {
+      await vi.waitUntil(() => polled(sent) === count, { interval: 0 });
+      await vi.advanceTimersByTimeAsync(1500);
+    }
     await expect(result).resolves.toMatchObject({ routes: [expect.objectContaining({ id: "r1" })] });
     expect(polled(sent)).toBe(3);
   });

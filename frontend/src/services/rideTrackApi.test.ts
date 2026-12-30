@@ -1,7 +1,7 @@
 /**
  * `services/rideTrackApi.ts`——走り終えて送っていない走りを送る。書けた走りだけを消し、断られても後ろを送ることと、送りの最中に終えた走りも送ること。
  *
- * ここで見ないもの: 案内を終えたときに送ること（`app/page.rideControl.test.tsx`）、溜め方（`lib/rideTrack.test.ts`）。
+ * ここで見ないもの: 案内を終えたときに送ること（`app/page.rideTrack.test.tsx`）、溜め方（`lib/rideTrack.test.ts`）。
  */
 import { afterEach, expect, it, vi } from "vitest";
 

@@ -2,11 +2,13 @@
  * `app/page.tsx`——トップページのうち、地図で押した区間の小窓の中身。
  *
  * 見ること: 区間の小窓が上の帯に到着予定と周りの様子を、その下の「標高・負荷・道路」のタブにそれぞれの中身を出し、寄せるアイコンで区間へ
- * 寄せること。選んだタブは次に押した区間でも開いたままのこと。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
+ * 寄せること。選んだタブは次に押した区間でも開いたままのこと。規制のタブを開いている間は、警察の規制の層を出していなくても地図の
+ * 出典にその出典が出ること。小窓の中の(i)は、吹き出しを重ねずに小窓の中へ説明を展開すること。
  *
  * ここで見ないもの: 小窓がいつも1つで最後に押した物の中身を出すことは`app/page.popups.test.tsx`が、
- * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間を地図に表示」で寄せることは`app/page.sectionOnMap.test.tsx`が、
- * 小窓の×の大きさと区間に重ならない置き方は実寸が要るので`e2e/segment-popup.spec.ts`が見る。
+ * 区間を押したときにどのパネルが小窓を出すかは`app/page.map.test.tsx`が、「区間へ移動」で寄せることは`app/page.sectionOnMap.test.tsx`が、
+ * 小窓の×の大きさと区間に重ならない置き方は実寸が要るので`e2e/segment-popup.spec.ts`が見る。道路のタブの行の数の上限で
+ * 好む・避けるにした道の行を残すことは`features/route/SegmentDetail/segmentSummary.test.ts`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
@@ -34,8 +36,11 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { makeRouteSegment } from "@/testing/routeFixtures";
+import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
+import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
+import { vocabulary } from "@/types/generated/vocabulary";
+import regionTileConfig from "@/types/generated/region-tile-config.json";
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -46,32 +51,27 @@ beforeEach(() => {
 });
 
 describe("区間の小窓", () => {
-  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに分へ丸めて1分以上の軸の負荷だけを出し、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで見えていても区間へ寄せる", async () => {
-    serveCostAxisCatalog();
+  it("区間の小窓は、上の帯に到達予想を出し、負荷のタブに地図のルートの線と同じ1kmあたりの値を大きい順に出し（一番下の段の軸は省く）、停止の負荷に止まる所の数を添え、選んだタブは次の区間でも開いたまま、押しただけでは地図は動かず、寄せるアイコンで見えていても区間へ寄せる", async () => {
+    serveCostAxisCatalog(
+      costAxisCatalog(
+        costAxisEntry(vocabulary.stoppingAxisId, { label: "停止の多さ", lens: { thresholds: [40, 100] } }),
+        costAxisEntry("vibration", { label: "振動", lens: { thresholds: [40, 100] } }),
+        costAxisEntry("headwind", { label: "向かい風", lens: { thresholds: [40, 100] } }),
+      ),
+    );
+    // 0.5km で29秒は、分へ丸めると1分に満たないが、1kmあたりでは58秒になる。
     const segment = makeRouteSegment({
       estimated_arrival_time: "2026-10-05T00:30:00Z",
-      penalty: {
-        axis_seconds: { ascent: 120, vibration: 29 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        ride_band_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 149,
-        burden_seconds: 149,
-      },
+      stops: [
+        { label: "信号", count: 3 },
+        { label: "右左折", count: 1 },
+      ],
+      ...penaltyFields({ [vocabulary.stoppingAxisId]: 29, vibration: 60, headwind: 19 }, 0.5),
     });
     const { user } = renderHome();
-    // 2つ目の区間は、どの軸も分へ丸めると1分に満たない。
+    // 2つ目の区間は、どの軸も一番下の段。
     const slight = makeRouteSegment({
-      penalty: {
-        axis_seconds: { ascent: 29, vibration: 29 },
-        preferred_seconds: 0,
-        avoided_seconds: 0,
-        ride_band_seconds: 0,
-        turn_penalty_seconds: 0,
-        total_seconds: 58,
-        burden_seconds: 58,
-      },
+      ...penaltyFields({ [vocabulary.stoppingAxisId]: 19, vibration: 19, headwind: 0 }, 0.5),
     });
     jobs.respond([route("one", { segments: [segment, slight] })], LOOP_CONDITIONS);
     await generate(user);
@@ -90,8 +90,15 @@ describe("区間の小窓", () => {
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toHaveTextContent(
       translate("route.figures.arrival", { time: "09:30" }),
     );
-    // 分へ丸めて1分に満たない軸と合計は出さない。
-    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent(/^登坂\+2分$/));
+    const rows = await within(screen.getByRole("tabpanel")).findAllByRole("listitem");
+    const stops = ["信号", "右左折"].map((label, i) =>
+      translate("route.segment.stopCount", { label, count: [3, 1][i] }),
+    );
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "振動120秒/km",
+      `停止の多さ58秒/km${stops.join("")}`,
+      ...stops,
+    ]);
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
     // 寄せる操作は上の帯の虫眼鏡だけで、名前は読み上げが持つ。区間が見えている所にあっても、押すとその区間を真ん中へ寄せる。
@@ -122,7 +129,7 @@ describe("区間の小窓", () => {
           ],
           avoidance: {
             levels: AVOIDANCE_LEVELS,
-            sections: [{ key: "highway", label: "道路の種類" }],
+            sections: [{ key: "highway", label: "道路の種類", short_label: null }],
             rows: [avoidanceRow("highway.primary", "highway", { label: "主要地方道", short_label: "主要" })],
           },
         }),
@@ -171,8 +178,8 @@ describe("区間の小窓", () => {
     );
   });
 
-  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、平均勾配の言葉と、平均と最大の勾配を出す", async () => {
-    // ルートの2つ目の区間（点ごとの道のりはルートの始まりから）。登って下るので平均はほぼ0で、最大の勾配が坂を伝える。
+  it("標高のタブは、区間の標高の形を区間の幅いっぱいに描き、平均と最大の勾配を出す", async () => {
+    // ルートの2つ目の区間（点ごとの道のりはルートの始まりから）。登って下るので平均はほぼ0で（0へ丸めた値に符号を付けない）、最大の勾配が坂を伝える。
     const segment = makeRouteSegment({
       geometry: {
         type: "LineString",
@@ -183,8 +190,8 @@ describe("区間の小窓", () => {
         ],
       },
       point_distances_m: [10_000, 10_250, 10_500],
-      average_gradient_percent: 0.2,
-      sustained_gradient_percent: 6,
+      average_gradient_percent: -0.04,
+      sustained_gradient_percent: -6,
     });
     const { user } = renderHome();
     jobs.respond([route("one", { segments: [makeRouteSegment(), segment] })], LOOP_CONDITIONS);
@@ -196,17 +203,51 @@ describe("区間の小窓", () => {
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
 
     const panel = screen.getByRole("tabpanel");
-    expect(panel).toHaveTextContent(translate("route.segment.slopeFlat"));
-    expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "+0.2%" }));
-    expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "+6.0%" }));
+    expect(panel).toHaveTextContent(translate("route.segment.mean", { grade: "0.0%" }));
+    expect(panel).toHaveTextContent(translate("route.segment.max", { grade: "−6.0%" }));
     // 形の線は区間の始まりを左端、終わりを右端に描く。
-    const line = panel.querySelector("svg path:last-child")!.getAttribute("d")!;
-    const xs = [...line.matchAll(/[ML](-?[\d.]+),/g)].map((match) => Number(match[1]));
+    const line = panel.querySelector("svg polyline")!.getAttribute("points")!;
+    const xs = line.split(" ").map((point) => Number(point.split(",")[0]));
     const width = Number(panel.querySelector("svg")!.getAttribute("width"));
     expect([xs[0], xs[xs.length - 1]]).toEqual([0, width]);
   });
 
-  it("規制のタブは、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、その所に同じ番号の印を地図に出す", async () => {
+  it("標高の形は、坂の所だけを急なほど濃く塗り、登りも下りも塗り、勾配の値の無い所は塗らない", async () => {
+    const cases: { grades: (number | null)[]; levels: string[] }[] = [
+      { grades: [2.9, -2.9], levels: [] },
+      { grades: [1, 3, 5.9, 1, -6, -5], levels: ["1", "2", "1"] },
+      { grades: [1, null, 1], levels: [] },
+    ];
+    const segments = cases.map(({ grades }) =>
+      makeRouteSegment({
+        geometry: { type: "LineString", coordinates: [0, ...grades].map((_, i) => [0, i / 1000, 10 + (i % 2)]) },
+        point_distances_m: [0, ...grades].map((_, i) => i * 100),
+        point_grades_percent: [null, ...grades],
+        average_gradient_percent: 0,
+        sustained_gradient_percent: 0,
+      }),
+    );
+    const { user } = renderHome();
+    jobs.respond([route("one", { segments })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
+
+    const shades = new Map<string | null, number>();
+    for (const [i, { levels }] of cases.entries()) {
+      clickSegment(mapOnScreen().sourceFeatures("route-segments")[i], HERE);
+      await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.elevation") }));
+      const slopes = [...screen.getByRole("tabpanel").querySelectorAll("[data-slope-level]")];
+      expect(slopes.map((slope) => slope.getAttribute("data-slope-level"))).toEqual(levels);
+      slopes.forEach((slope) =>
+        shades.set(slope.getAttribute("data-slope-level"), Number(slope.getAttribute("opacity"))),
+      );
+    }
+    // 急な段ほど濃い。
+    expect(shades.get("2")).toBeGreaterThan(shades.get("1")!);
+  });
+
+  it("規制のタブは、ルートが従う規制と参考の規制を1つの並びにし、地図で指す所の無い規制を先に、指す所のある規制（一方通行・交差点）を番号付きで後に1件1行で並べ、参考の行だけに札を付け、その所に同じ番号の印を地図に出し、参考の行を並べている間は警察の規制の出典を地図に出す", async () => {
     const noPlace = { latitude: null, longitude: null, bearing_deg: null, exit_bearing_deg: null };
     const regulated = makeRouteSegment({
       regulations: [
@@ -218,8 +259,9 @@ describe("区間の小窓", () => {
           longitude: 139.02,
           bearing_deg: 225,
           exit_bearing_deg: null,
+          followed: false,
         },
-        { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace },
+        { label: "通行止め", when: "月〜金 7:30〜9:00", place: "edge", ...noPlace, followed: false },
         {
           label: "一方通行",
           when: "いつも",
@@ -228,6 +270,7 @@ describe("区間の小窓", () => {
           longitude: 139.03,
           bearing_deg: 90,
           exit_bearing_deg: null,
+          followed: true,
         },
         {
           label: "右折禁止",
@@ -237,20 +280,29 @@ describe("区間の小窓", () => {
           longitude: 139.04,
           bearing_deg: 0,
           exit_bearing_deg: 90,
+          followed: true,
         },
       ],
     });
     const { user } = renderHome();
-    jobs.respond([route("one", { segments: [regulated, makeRouteSegment()] })], LOOP_CONDITIONS);
+    const followedOnly = makeRouteSegment({
+      regulations: [{ label: "通行止め", when: "いつも", place: "edge", ...noPlace, followed: true }],
+    });
+    jobs.respond([route("one", { segments: [regulated, makeRouteSegment(), followedOnly] })], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("route.panels.close") }));
     const markersBefore = mapOnScreen().markers().length;
+    // 警察の規制の層は出していないので、出典はまだ無い。
+    const policeAttribution = regionTileConfig.road_layers.regulation_reference.attribution;
+    const cited = () => mapOnScreen().sourceAttributions().includes(policeAttribution);
+    expect(cited()).toBe(false);
 
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[0], HERE);
     await user.click(await screen.findByRole("tab", { name: translate("route.segment.tab.regulation") }));
 
     const panel = screen.getByRole("tabpanel");
+    const reference = translate("route.segment.regulationReference");
     expect(
       within(panel)
         .getAllByRole("term")
@@ -260,18 +312,17 @@ describe("区間の小窓", () => {
           term.nextElementSibling?.textContent,
         ]),
     ).toEqual([
-      ["", "通行止め", "月〜金 7:30〜9:00"],
-      ["1", "一時停止", "いつも"],
+      ["", `通行止め${reference}`, "月〜金 7:30〜9:00"],
+      ["1", `一時停止${reference}`, "いつも"],
       ["2", "一方通行", "いつも"],
       ["3", "右折禁止", "いつも"],
     ]);
-    expect(
-      within(panel).getByRole("button", {
-        name: translate("common.info.show", {
-          name: translate("common.infoOf", { name: translate("route.segment.regulationReference") }),
-        }),
+    const referenceInfo = {
+      name: translate("common.info.show", {
+        name: translate("common.infoOf", { name: translate("route.segment.regulationReference") }),
       }),
-    ).toBeInTheDocument();
+    };
+    expect(within(panel).getByRole("button", referenceInfo)).toBeInTheDocument();
     const marks = () =>
       mapOnScreen()
         .markers()
@@ -285,16 +336,25 @@ describe("区間の小窓", () => {
         ["3", { latitude: 35.03, longitude: 139.04 }],
       ]),
     );
+    expect(cited()).toBe(true);
 
     // 別のタブへ移ると印を外し、次に押した区間も同じタブで開く。
     await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.elevation") }));
     await waitFor(() => expect(marks()).toEqual([]));
+    expect(cited()).toBe(false);
     await user.click(screen.getByRole("tab", { name: translate("route.segment.tab.regulation") }));
     clickSegment(mapOnScreen().sourceFeatures("route-segments")[1], HERE);
     await waitFor(() =>
       expect(screen.getByRole("tabpanel")).toHaveTextContent(translate("route.segment.regulationNone")),
     );
     expect(marks()).toEqual([]);
+
+    // ルートが従う規制だけなら、札も ⓘ も警察の規制の出典も出さない。
+    clickSegment(mapOnScreen().sourceFeatures("route-segments")[2], HERE);
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("通行止めいつも"));
+    expect(within(screen.getByRole("tabpanel")).getByRole("term")).toHaveTextContent(/^通行止め$/);
+    expect(within(screen.getByRole("tabpanel")).queryByRole("button", referenceInfo)).toBeNull();
+    expect(cited()).toBe(false);
   });
 
   it("小窓の中の(i)は、吹き出しを重ねずに、押すと小窓の中へ説明を展開する", async () => {

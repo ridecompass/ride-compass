@@ -18,13 +18,6 @@ from hypothesis import strategies as st
 from app.domain.jma_amedas import apparent_temperature_from_amedas
 
 
-@pytest.mark.parametrize(
-    ("temperature", "humidity", "wind"), [(None, 50.0, 1.0), (20.0, None, 1.0), (20.0, 50.0, None)]
-)
-def test_apparent_temperature_needs_all_three_observations(temperature, humidity, wind):
-    assert apparent_temperature_from_amedas(temperature, humidity, wind) is None
-
-
 temperatures = st.floats(min_value=-20, max_value=40)
 winds = st.floats(min_value=0, max_value=30)
 

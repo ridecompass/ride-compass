@@ -13,7 +13,7 @@
 from pathlib import Path
 
 from app.infrastructure import data_paths
-from app.infrastructure.data_paths import FETCH_PART_SUFFIX
+from app.infrastructure.data_paths import write_replacing
 
 TILE_ROOT = data_paths.DATA_DIR / "dem"
 
@@ -37,9 +37,4 @@ def read_tile(root: Path, product: str, zoom: int, x: int, y: int) -> bytes:
 
 
 def write_tile(root: Path, product: str, zoom: int, x: int, y: int, content: bytes) -> None:
-    """一時ファイルへ書いてから移す。半端なファイルが「取得済み」に見えないように。"""
-    path = tile_path(root, product, zoom, x, y)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + FETCH_PART_SUFFIX)
-    temporary.write_bytes(content)
-    temporary.replace(path)
+    write_replacing(tile_path(root, product, zoom, x, y), content)

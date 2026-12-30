@@ -29,21 +29,6 @@ class ElevationAttribute(StrictModel):
     steepest_gain_percent: float | None
     steepest_loss_percent: float | None
 
-    def reversed_as(self, reverse_edge_id: str) -> "ElevationAttribute":
-        """同じ地形を逆方向に走った区間（`reverse_edge_id`）の値。標高は進行方向に依存しないため
-        代数的に厳密に決まる: 始まり↔終わりの標高・獲得標高↔喪失標高・一番急な登り↔下りの入れ替え、平均勾配の符号反転。
-        """
-        return ElevationAttribute(
-            edge_id=reverse_edge_id,
-            start_elevation_m=self.end_elevation_m,
-            end_elevation_m=self.start_elevation_m,
-            elevation_gain_m=self.elevation_loss_m,
-            elevation_loss_m=self.elevation_gain_m,
-            average_grade=-self.average_grade if self.average_grade is not None else None,
-            steepest_gain_percent=self.steepest_loss_percent,
-            steepest_loss_percent=self.steepest_gain_percent,
-        )
-
 
 #: 1つの区間が2つ以上の値を持つときの、値の区切り。OSM の値の書き方（https://wiki.openstreetmap.org/wiki/Semi-colon_value_separator ）
 #: と同じ綴りにし、タグの値に並んだ値と、区間が2つ以上の区分に当たったときの区分の組を同じ形で持つ。

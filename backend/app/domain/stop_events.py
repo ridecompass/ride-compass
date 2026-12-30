@@ -10,18 +10,25 @@
 """
 from dataclasses import dataclass
 from itertools import product
-from typing import Literal
+from typing import Literal, NewType
 
 #: 置き場。`stop`は停止要因（区間に付く点の数 × 区間の長さで数える）、`turn`は曲がる所（遷移ごとに数える）。
 EventGroup = Literal["stop", "turn"]
+#: 停止要因の名前（数える種別のキー）。
+StopCountKind = Literal["signal", "crossing", "stop", "level_crossing", "barrier"]
+#: 曲がる所の、待ちの表の升でない出来事の名前。
+TurnEventName = Literal["slow_left", "slow_right", "dismount"]
+#: 待ちの表の升の出来事の名前。`wait_event_name`だけが作る。
+WaitEventName = NewType("WaitEventName", str)
+EventName = StopCountKind | TurnEventName | WaitEventName
 
 
-def event_seconds_parameter_id(group: EventGroup, name: str) -> str:
+def event_seconds_parameter_id(group: EventGroup, name: EventName) -> str:
     """止まる出来事の、止まった（減速した）ときの待ちの較正値のid（綴りを組み立てる場所を1つにする）。"""
     return f"{group}.{name}_seconds"
 
 
-def event_share_parameter_id(group: EventGroup, name: str) -> str:
+def event_share_parameter_id(group: EventGroup, name: EventName) -> str:
     """止まる出来事の、止まる割合の較正値のid。"""
     return f"{group}.{name}_share"
 
@@ -32,13 +39,15 @@ class StopEventKind:
 
     group: EventGroup
     #: 種類の名前（較正値のidの一部。停止要因は数える種別のキーで、区間の数の列`poi_<名前>`になる）。
-    name: str
+    name: EventName
     #: 利用者・管理者へ見せる名前。
     label: str
     #: 止まらず減速するだけか（漕ぎ出しの体力を、止まる出来事の（1 − 残る速さの割合²）倍に数える）。
     slowing: bool
     #: 待ちの較正値の説明。
     description: str
+    #: 区間の小窓が数を添えて並べる短い名前（停止要因だけが持つ）。
+    count_label: str = ""
 
 
 @dataclass(frozen=True)
@@ -75,12 +84,12 @@ WAIT_PASSAGES: tuple[Passage, ...] = tuple(
     key for key in product(SIGNALS, SIZES, STANDINGS, MOVEMENTS) if key not in REFERENCE_PASSAGES)
 
 
-def wait_event_name(passage: Passage) -> str:
+def wait_event_name(passage: Passage) -> WaitEventName:
     """待ちの表の升の出来事の名前（較正値のidの一部）。"""
-    return "wait_" + "_".join(passage)
+    return WaitEventName("wait_" + "_".join(passage))
 
 
-_SLOWING = "曲がるために速さを落として失う時間（止まらずに減速する所）。信号の有無によらず、曲がった所で数える。"
+_SLOWING = "曲がるために速さを落として失う時間（止まらずに減速する所）。信号の有無によらず、曲がった所で数える。降りて進む道の中と、そこから出る所の曲がりには数えない。"
 
 
 def _wait_kind(passage: Passage) -> StopEventKind:
@@ -97,10 +106,6 @@ def _wait_kind(passage: Passage) -> StopEventKind:
 STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
     StopEventKind("turn", "slow_left", "左折の減速", True, _SLOWING),
     StopEventKind("turn", "slow_right", "右折の減速", True, _SLOWING),
-    StopEventKind(
-        "turn", "uturn", "Uターン", False,
-        "折り返し1回の罰。実際に失う時間ではなく、行き止まりのほかで選ばせないための大きな値なので、予想の所要時間には入れず、"
-        "探索の費用（所要時間だけで選ぶ経路の重みも）にだけ足す。"),
     *(_wait_kind(passage) for passage in WAIT_PASSAGES),
     StopEventKind(
         "turn", "dismount", "押し歩きの降り乗り", False,
@@ -109,15 +114,17 @@ STOP_EVENT_KINDS: tuple[StopEventKind, ...] = (
     StopEventKind(
         "stop", "signal", "信号", False,
         "信号のある交差点（と横断歩道の信号）を通るたびに、どう通っても失う時間（止まる前後の減速と加速を含む）。止まる割合は"
-        "赤の割合。"),
-    StopEventKind("stop", "crossing", "横断歩道(信号なし)", False, "歩行者に譲って止まったときの待ち。"),
-    StopEventKind("stop", "stop", "一時停止・徐行", False, "標識・標示で止まる（減速する）時間。"),
+        "赤の割合。", "信号"),
+    StopEventKind("stop", "crossing", "横断歩道(信号なし)", False, "歩行者に譲って止まったときの待ち。", "横断歩道"),
+    StopEventKind("stop", "stop", "一時停止・徐行", False, "標識・標示で止まる（減速する）時間。", "一時停止"),
     StopEventKind("stop", "level_crossing", "踏切", False,
-                  "踏切の直前で止まって（道路交通法第33条）、遮断機が上がるまで待つ時間。"),
-    StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらずに減速する所）。"),
+                  "踏切の直前で止まって（道路交通法第33条）、遮断機が上がるまで待つ時間。", "踏切"),
+    StopEventKind("stop", "barrier", "車止め・減速構造", True, "ボラード等で減速して失う時間（止まらずに減速する所）。",
+                  "車止め"),
 )
 
+#: 左折と右折を合わせて数えるときの名前（停止要因の`count_label`と並ぶ）。
+TURN_COUNT_LABEL = "右左折"
+
 #: (置き場, 名前) → 種類。
-STOP_EVENT_KIND_OF: dict[tuple[EventGroup, str], StopEventKind] = {(k.group, k.name): k for k in STOP_EVENT_KINDS}
-if len(STOP_EVENT_KIND_OF) != len(STOP_EVENT_KINDS):
-    raise ValueError("止まる出来事の種類が重複している")
+STOP_EVENT_KIND_OF: dict[tuple[EventGroup, EventName], StopEventKind] = {(k.group, k.name): k for k in STOP_EVENT_KINDS}

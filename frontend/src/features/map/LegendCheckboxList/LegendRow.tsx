@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { textVariants } from "@/components/ui/Text/Text";
+import { calloutVariants } from "@/components/ui/Callout/Callout";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { DisclosureMark } from "@/components/ui/icons/marks";
 
@@ -34,7 +34,7 @@ export function useRowDescription(label: string, description: string | undefined
       </Button>
     ),
     text: open && (
-      <p id={id} className={cn(textVariants({ variant: "hint" }), "mb-1 whitespace-normal", indented && "pl-6")}>
+      <p id={id} className={cn(calloutVariants({ tone: "info" }), "mb-1 whitespace-normal", indented && "ml-6")}>
         <GuideText text={description} />
       </p>
     ),
@@ -78,20 +78,12 @@ export function useRowDetails(label: string, panel: ReactNode) {
 /** 凡例の1行と、行の右端の（i）から行のすぐ下に開く説明（`LegendEntry.description`）。浮きパネルにしないのは、凡例そのものが
  * 行の▾で開く置き場の中にあり、重ねると外を押したときにどちらが閉じるかが読めなくなるため。（i）は行の中身（`children`）の外に
  * 置く——チェックボックスの`label`の中に置くと、押したときに絞り込みまで切り替わる。 */
-export default function LegendRow({
-  entry,
-  className,
-  children,
-}: {
-  entry: LegendEntry;
-  className?: string;
-  children: ReactNode;
-}) {
+export default function LegendRow({ entry, children }: { entry: LegendEntry; children: ReactNode }) {
   const t = useTranslations("map.legend");
   const description = useRowDescription(entry.label, entry.description, t("entryInfoUsage"));
-  if (!description.toggle) return <div className={className}>{children}</div>;
+  if (!description.toggle) return <div>{children}</div>;
   return (
-    <div className={cn("flex flex-col", description.open && "basis-full", className)}>
+    <div className={cn("flex flex-col", description.open && "basis-full")}>
       <div className="flex items-center gap-1">
         <div className="min-w-0 flex-1">{children}</div>
         {description.toggle}

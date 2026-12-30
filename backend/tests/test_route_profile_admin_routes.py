@@ -46,7 +46,7 @@ def _cost_axes(*, vibration: bool) -> dict:
 
 
 def _profile(name: str, *, published: bool, multipliers: dict | None = None, road_avoidance: dict | None = None) -> dict:
-    return {"name": name, "description": f"{name}の説明", "published": published,
+    return {"name": name, "short_label": name[:1], "description": f"{name}の説明", "published": published,
             "cost_preference": {"strength": 1.5, "multipliers": multipliers or {}, "disabled_axes": []},
             "road_avoidance": road_avoidance or {}}
 

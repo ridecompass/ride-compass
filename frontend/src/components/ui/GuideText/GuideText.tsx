@@ -11,7 +11,7 @@ const LIST_MARK = "・";
 const PHRASES = new Parser(jaModel);
 
 /** 地の文を、言葉のまとまりの間でだけ折り返せる形にする（折らない字の間は、囲む側が`break-keep`で決める）。 */
-export function phrased(text: string): ReactNode {
+function phrased(text: string): ReactNode {
   return PHRASES.parse(text).map((phrase, index) => (
     <Fragment key={index}>
       {index > 0 && <wbr />}

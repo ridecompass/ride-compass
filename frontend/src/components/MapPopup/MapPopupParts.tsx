@@ -27,8 +27,14 @@ export interface PopupMapMark {
   readonly exitBearingDeg: number | null;
 }
 
-/** 小窓の中身が、地図に出す番号の印を器へ頼む口（空の並びで消す）。器の外では何もしない。 */
-export const PopupMapMarks = createContext<(marks: readonly PopupMapMark[]) => void>(() => {});
+/** 地図に番号の印を出すタブ（区間・道の小窓の「規制」）。このタブを見せている間、地図はその規制の番号の印と出典を出す。 */
+export const REGULATION_TAB = "regulation";
+
+/** 小窓のタブの選び（どの小窓も同じタブで開く）と、利用者が選び直す口。持ち主は地図の小窓の状態で、器の外では選び直せない。 */
+export const PopupTab = createContext<{ tab: string; onTabChange: (tab: string) => void }>({
+  tab: "road",
+  onTabChange: () => {},
+});
 
 /** 小窓の行の頭と地図の印に付ける同じ番号。 */
 export function PopupMarkNumber({ number }: { number: number }) {
@@ -44,7 +50,8 @@ export function PopupMarkNumber({ number }: { number: number }) {
 
 /**
  * 小窓の上の帯。つまんで小窓をずらす所で、触れても中身をスクロールせず文字を選ばない。右端に器の共通の操作を置き、
- * 小窓の器の右上に重なる×（28px四方）の幅だけ空ける。
+ * 小窓の器の右上に重なる×（28px四方）の幅だけ空ける。中身を流しても器の上端に留まり、流れた中身の上に重なって隠す（留まる位置は
+ * 流れる器の余白の内側になるので、器の余白（1px）の分だけ上へずらし、そこに流れた中身をのぞかせない）。
  */
 export function PopupHeader({ label, children }: { label: string; children: ReactNode }) {
   const action = useContext(PopupHeaderAction);
@@ -53,7 +60,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       role="group"
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
-      className="text-body flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 pr-7 tabular-nums select-none"
+      className="text-body sticky -top-px z-1 flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 bg-surface pr-7 tabular-nums select-none"
     >
       {children}
       {action !== null && <span className="ml-auto flex flex-none">{action}</span>}

@@ -1,8 +1,8 @@
-"""法の決まりで、自転車の通り方が決まる道（地図の層と道路タブの見出し「自転車の通行規制」）。宣言はここだけが持つ。
+"""法の決まりと、自転車では通れない点で、自転車の通り方が決まる道（地図の層と道路タブの見出し「自転車の通行規制」）。宣言はここだけが持つ。
 
 決まりは次の種類に分かれる。どれも OSM のデータだけを読む——ルートと所要時間は、誤りを直す道がある OSM だけで決める（JARTIC の
 規制は読まない）。
-- 通行禁止（`PROHIBITED_RULES`）: 自転車が通ってはいけない道。地図は縞で描く。いつも探索から除き、利用者は変えられない（0次ハードフィルタ。
+- 通行禁止（`PROHIBITED_RULES`）: 自転車が通ってはいけない道と、通れない門・柵がある道。地図は縞で描く。いつも探索から除き、利用者は変えられない（0次ハードフィルタ。
   判定は`domain/hard_filters.py`）。道路タブは「通らない」に固定した行で示す。
 - 向きの通行禁止（`DIRECTED_PROHIBITED_RULES`）: 区間を片方の向きに通ってはいけない道。地図は縞でなく、走れる向きを指す一方通行の
   山形で示す。探索からは、通行禁止と同じくいつも除く。
@@ -17,7 +17,8 @@
 
 from typing import NamedTuple
 
-from app.domain.road_conditions import Condition, ConditionTerm
+from app.domain.material_catalog import CLOSING_POINT
+from app.domain.road_conditions import TRUE_FACT_VALUE, Condition, ConditionTerm
 from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind
 
 
@@ -45,8 +46,13 @@ def _regulated(kind: RegulationKind, label: str, description: str) -> LegalRule:
 PROHIBITED_RULES: dict[str, LegalRule] = {
     "motorway": LegalRule(
         "高速道路・自動車専用道路",
-        "高速道路と、自動車専用の一般道[バイパス等]。自転車は通れず、いつも外します。",
+        "高速道路と、バイパスなど自動車専用の一般道。自転車は通れず、いつも外します。",
         [_fact_is("highway", "motorway", "motorway_link"), _fact_is("motorroad", "yes")],
+    ),
+    "closing_point": LegalRule(
+        "通れない門や柵のある道",
+        "道の途中に、鍵のかかった門や、自転車の通行止めと書かれた柵・門がある道。自転車は通れず、いつも外します。",
+        [_fact_is(CLOSING_POINT, TRUE_FACT_VALUE)],
     ),
     "closure": _regulated(
         RegulationKind.TRAFFIC_CLOSURE,

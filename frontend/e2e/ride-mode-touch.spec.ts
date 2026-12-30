@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { nextRideZoom } from "@/features/map/MapView/rideZoom";
 import { translate } from "@/i18n/config";
 import { moved } from "@/testing/movedPoint";
@@ -95,7 +96,7 @@ test.describe("タッチ端末", () => {
   });
 
   // ロックで地図の手ぶりを止めたとき、指のタッチが地図を動かさず倍率も変えないかは、実ブラウザの MapLibre に指を送ってしか
-  // 出ない（パターン4 観点2）。押しを受けないことと鍵の入切は app/page.rideControl.test.tsx が見る。
+  // 出ない（パターン4 観点2）。押しを受けないことと鍵の入切は app/page.rideLock.test.tsx が見る。
   test("走行モードでロックしている間は、1本指で動かしても2本指でつまんでも2回たたいても地図は動かず倍率も変わらずに追い続け、ロックを解除と1本指で動かして休める", async ({
     page,
     context,

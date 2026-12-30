@@ -19,7 +19,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 GENERATED = BACKEND.parent / "frontend/src/types/generated"
 NOW = datetime(2026, 10, 10, 7, 0, tzinfo=check.JST)
 
-@pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.splice_request(now, ["way-1-seg0-fwd"])])
+@pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.edit_request(now, ["way-1-seg0-fwd"], [[139.7, 35.7, 3.0]] * 1001)])
 def test_requests_are_accepted_by_the_api(request_of):
     """要求の形がAPIの型に合わないと、本番の確かめが毎回422で落ち、壊れを見張れなくなる。"""
     RouteGenerateRequest.model_validate(request_of(NOW))
@@ -32,32 +32,6 @@ def _loop(*nodes: str) -> dict:
 
 
 @pytest.mark.parametrize(
-    ("routes", "expected"),
-    [
-        # 共に通る「x」で、北の候補の前半から東の候補の後半へ乗り換える。
-        ([_loop("n", "x", "w"), _loop("e", "x", "s")], ["o-n", "n-x", "x-s", "s-o"]),
-        # 共に通る地点で乗り換えても、前半か後半が同じ道なら、どちらかの候補そのものになる。
-        ([_loop("a", "n", "b"), _loop("a", "s", "b")], None),
-        ([_loop("n"), _loop("s")], None),
-    ],
-)
-def test_spliced_edge_ids(routes, expected):
-    assert check.spliced_edge_ids(routes) == expected
-
-
-@pytest.mark.parametrize(
-    ("result", "fails"),
-    [
-        ({"routes": [_loop("n")], "no_candidates_reason": None}, False),
-        ({"routes": [], "no_candidates_reason": "つながっていない"}, True),
-    ],
-)
-def test_splice_problems(result, fails):
-    """乗り換えた経路の評価が返らないのに通すと、本番で乗り換えが壊れても気付けない。"""
-    assert bool(check.splice_problems(result)) == fails
-
-
-@pytest.mark.parametrize(
     ("result", "fails"),
     [
         ({"routes": [_loop("n")], "no_candidates_reason": None}, False),
@@ -65,8 +39,8 @@ def test_splice_problems(result, fails):
     ],
 )
 def test_problems(result, fails):
-    """候補が0件なのに通すと、本番の実データで生成が壊れても気付けない。"""
-    assert bool(check.problems(result)) == fails
+    """評価が返らないのに通すと、本番の実データで生成・ルート編集が壊れても気付けない。"""
+    assert bool(check.problems(result, "候補")) == fails
 
 
 # 生成物（画面のための写し）を開くと止まる子プロセスで、要求と塗る値の判定を出す。
@@ -80,7 +54,7 @@ sys.addaudithook(refuse)
 from datetime import datetime
 from scripts import prod_route_check as check
 result, now = json.loads(sys.stdin.read())
-print(json.dumps([check.generation_request(datetime.fromisoformat(now)), check.problems(result)]))
+print(json.dumps([check.generation_request(datetime.fromisoformat(now)), check.problems(result, "候補")]))
 """
 
 
@@ -92,4 +66,4 @@ def test_reads_backend_declarations_without_the_generated_files():
         input=json.dumps([result, NOW.isoformat()]), capture_output=True, text=True, cwd=BACKEND, check=True,
     )
 
-    assert json.loads(run.stdout) == [check.generation_request(NOW), check.problems(result)]
+    assert json.loads(run.stdout) == [check.generation_request(NOW), check.problems(result, "候補")]

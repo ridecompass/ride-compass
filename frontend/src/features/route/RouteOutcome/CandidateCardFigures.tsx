@@ -2,86 +2,174 @@
 
 import { useTranslations } from "next-intl";
 
-import { textVariants } from "@/components/ui/Text/Text";
 import {
-  avoidedRoadKm,
-  DISTANCE_SHOWN,
-  formatMetric,
-  ROUTE_FIGURES,
-  type RouteFigure,
-} from "@/features/route/routeFigures";
+  DistanceRouteIcon,
+  FastestRouteIcon,
+  LeastBurdenRouteIcon,
+  LightestRouteIcon,
+} from "@/components/ui/icons/lucideIcons";
+import type { CandidateSort } from "@/features/route/routeTabLabel";
+import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
+import { metricDifferences, type MetricDifference, type RouteFigures } from "@/features/route/routeEditDiff";
+import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { formatPenalty } from "@/lib/routePenalty";
+import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { RouteCandidate } from "@/types/route";
 
-/** カードの列ごとの値の表記。 */
-const cardText: Record<RouteFigure, (value: number) => string> = {
-  duration: formatDurationShort,
-  distance: (km) => formatMetric(DISTANCE_SHOWN, km),
-  burden: formatPenalty,
-};
-type BestCardValues = Record<RouteFigure, ReadonlySet<string>>;
+/** カードの上の縁の印と、その印を付けるbackendの欄。並びは印を載せる順。 */
+const MARK_FIELDS = {
+  lightest: "is_lightest",
+  fastest: "is_fastest",
+  burden: "is_least_burden",
+  nearest: "is_closest",
+  shortest: "is_shortest",
+} as const satisfies Record<string, keyof RouteCandidate>;
+type CandidateMark = keyof typeof MARK_FIELDS;
+const CANDIDATE_MARKS = Object.keys(MARK_FIELDS) as CandidateMark[];
 
-function cardFigure(column: RouteFigure, route: RouteCandidate): { value: number; text: string } | null {
-  const value = ROUTE_FIGURES[column](route);
-  return value === null ? null : { value, text: cardText[column](value) };
+/** 距離の並べ方の名前を、周回（頼んだ距離に近い）か、それ以外（短い）かで引き分ける。 */
+export function distanceWord(distanceGoalKm: number | null): "nearest" | "shortest" {
+  return distanceGoalKm === null ? "shortest" : "nearest";
 }
 
-/** 列ごとに、いちばん良い（小さい）値を出す候補。比べるのは出した文字で、丸めて同じに見える値は全部を良いとする（片方だけ強めると、
- * 同じ数字の強さが違って見える）。値を出した候補が1件なら比べる相手が無いので、その列は強めない。 */
-export function bestCardValues(routes: readonly RouteCandidate[]): BestCardValues {
-  const best = (column: RouteFigure): ReadonlySet<string> => {
-    const shown = routes.flatMap((route) => {
-      const figure = cardFigure(column, route);
-      return figure === null ? [] : [{ id: route.id, ...figure }];
-    });
-    if (shown.length < 2) return new Set();
-    const least = shown.reduce((a, b) => (b.value < a.value ? b : a));
-    return new Set(shown.filter((entry) => entry.text === least.text).map((entry) => entry.id));
-  };
-  return { duration: best("duration"), distance: best("distance"), burden: best("burden") };
+/** 候補に付いた印。どれが一番かはbackendが決める（重すぎるルートを比べる相手に入れるかが、印ごとに違う）。 */
+function marksOf(route: RouteCandidate): CandidateMark[] {
+  return CANDIDATE_MARKS.filter((mark) => route[MARK_FIELDS[mark]]);
 }
 
-/** カードの1つの値。その列でいちばん良い値は、薄い緑の下地と太字で強め（`data-state="best"`）、読み上げにも添える（色だけで伝えない）。 */
-function CardValue({ text, best }: { text: string; best: boolean }) {
-  const t = useTranslations("route.outcome");
+const MARK_ICONS = {
+  lightest: LightestRouteIcon,
+  fastest: FastestRouteIcon,
+  burden: LeastBurdenRouteIcon,
+  nearest: DistanceRouteIcon,
+  shortest: DistanceRouteIcon,
+} as const;
+
+/** 印の丸。一番軽いルートは塗った丸、ほかは白地の丸に色の付いた図標。 */
+function MarkDisc({ mark }: { mark: CandidateMark }) {
+  const Icon = MARK_ICONS[mark];
   return (
     <span
-      data-state={best ? "best" : undefined}
-      className={cn(best && "-ml-1 rounded-xs bg-best-soft px-1 font-bold text-foreground")}
+      className={cn(
+        "inline-flex size-4 flex-none items-center justify-center rounded-full border",
+        mark === "lightest" ? "border-mark-lightest bg-mark-lightest text-white" : "border-neutral bg-surface",
+        mark === "fastest" && "text-mark-fastest",
+        mark === "burden" && "text-mark-burden",
+        (mark === "nearest" || mark === "shortest") && "text-mark-distance",
+      )}
     >
-      {text}
-      {best && <span className="sr-only">{t("best")}</span>}
+      <Icon size={10} />
     </span>
   );
 }
 
-/** カードの見比べる値。2列の格子の項目として、所要時間を右の列へ寄せ、距離・負荷を2列にまたがせる。`best`は`bestCardValues`が一覧の候補から出したもの。 */
-export function CandidateCardFigures({ route, best }: { route: RouteCandidate; best: BestCardValues }) {
+/** カードの上の縁に載せる印の並び。意味は読み上げの名前と指を置いたときの吹き出しに持つ（形と色だけで伝えない）。 */
+export function CandidateMarks({ route }: { route: RouteCandidate }) {
+  const t = useTranslations("route.outcome.mark");
+  return marksOf(route).map((mark) => {
+    const meaning = t(`meaning.${mark}`);
+    return (
+      <span key={mark} role="img" aria-label={meaning} title={meaning} className="inline-flex">
+        <MarkDisc mark={mark} />
+      </span>
+    );
+  });
+}
+
+/** `routes`に付いた印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添え、2つずつ2段に並べる（スマホの幅でも並べ方のボタンと同じ行に収める）。 */
+export function CandidateMarkLegend({ routes }: { routes: readonly RouteCandidate[] }) {
+  const t = useTranslations("route.outcome.mark");
+  return (
+    <span className="text-caption grid grid-cols-[auto_auto] gap-x-1.5 whitespace-nowrap text-muted">
+      {CANDIDATE_MARKS.filter((mark) => routes.some((route) => route[MARK_FIELDS[mark]])).map((mark) => (
+        <span key={mark} className="inline-flex items-center gap-0.5">
+          <MarkDisc mark={mark} />
+          {t(`legend.${mark}`)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** カードの1つの値。今の並べ方の値は青の太字で強める（`data-state="sorted"`）。 */
+function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
+  return (
+    <span data-state={sorted ? "sorted" : undefined} className={cn(sorted && "font-bold text-accent-text")}>
+      {text}
+    </span>
+  );
+}
+
+/**
+ * カードの見比べる値。2列の格子の項目として、1行目に所要時間と距離（どの並べ方でも出す）、2行目に、おすすめ順の間はおすすめの順を
+ * 決めた値（1kmあたりか合計。`perKm`は生成した候補を1kmあたりで並べたか）、ほかは負荷を置く。今の並べ方の値を強める。
+ * `sort`が null（比べる相手が無い）なら、負荷を強めずに置く。
+ */
+export function CandidateCardFigures({
+  route,
+  sort,
+  perKm,
+}: {
+  route: RouteCandidate;
+  sort: CandidateSort | null;
+  perKm: boolean;
+}) {
   const t = useTranslations("route");
-  const tCommon = useTranslations("common");
-  const textOf = (column: RouteFigure) => cardFigure(column, route)?.text ?? "—";
-  const avoided = formatMetric(DISTANCE_SHOWN, avoidedRoadKm(route));
-  const passesAvoided = avoided !== formatMetric(DISTANCE_SHOWN, 0);
+  const duration = route.estimated_duration_seconds;
+  const orderFigure = () => {
+    const { per_km, seconds: ordered } = route.order;
+    // 編集で作ったルートの`order`は合計なので、生成した候補が1kmあたりなら単位をそろえる。
+    const seconds = perKm && !per_km ? route.cost_seconds / route.distance_km : ordered;
+    if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
+    return formatMetric({ digits: 1, unit: t("outcome.sort.figure.unit") }, seconds / 60);
+  };
   return (
     <>
-      <span className="justify-self-end">
-        <CardValue text={textOf("duration")} best={best.duration.has(route.id)} />
+      <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />{" "}
+      <span className="text-caption font-normal text-muted">
+        <CardValue text={formatMetric(DISTANCE_SHOWN, route.distance_km)} sorted={sort === "distance"} />
       </span>{" "}
       <span className="text-caption col-span-2 font-normal text-muted">
-        <CardValue text={textOf("distance")} best={best.distance.has(route.id)} />
-        {tCommon("listSeparator")}
-        {t.rich("outcome.burden", {
-          amount: () => <CardValue text={textOf("burden")} best={best.burden.has(route.id)} />,
-        })}
+        {sort === "recommended" ? (
+          <CardValue text={orderFigure()} sorted />
+        ) : (
+          t.rich("outcome.burden", {
+            amount: () => <CardValue text={formatPenalty(route.penalty.burden_seconds)} sorted={sort === "burden"} />,
+          })
+        )}
       </span>
-      {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。 */}
-      {passesAvoided && (
-        <span className={cn(textVariants({ variant: "warning" }), "text-caption col-span-2 font-normal")}>
-          {t("outcome.avoidedRoad", { km: avoided })}
-        </span>
-      )}
     </>
   );
+}
+
+/**
+ * 今のルートと見比べる候補の値。1行目に所要時間と距離、2行目に負荷を置く。見比べる元`from`があれば差だけを、無ければ値`figures`を
+ * 書く（値と差を並べるとカードが横に伸び、見比べる枚数が減る）。
+ */
+export function CandidateChangeFigures({ figures, from }: { figures: RouteFigures; from: RouteFigures | null }) {
+  const t = useTranslations("route.figures");
+  const { distance, duration, burden } = metricDifferences(from ?? figures, figures);
+  const written = (metric: MetricDifference) =>
+    from === null ? formatMetric(metric, metric.base) : <MetricDelta metric={metric} />;
+  return (
+    <>
+      <span>{written(duration)}</span> <span className="text-caption font-normal text-muted">{written(distance)}</span>{" "}
+      <span className="text-caption col-span-2 font-normal text-muted">
+        {t("burden")}
+        {written(burden)}
+      </span>
+    </>
+  );
+}
+
+/** 1kmあたりの負荷の段の色。負荷を1つも数えない候補・区間は、軽いのではなく値が無いので、色を持たない。 */
+export function burdenColor(
+  { axis_seconds }: Pick<RouteCandidate["penalty"], "axis_seconds">,
+  secondsPerKm: number,
+): string | undefined {
+  if (Object.keys(axis_seconds).length === 0) return undefined;
+  return routeGenerateConfig.route_burden_bands.reduce((found, band) => (secondsPerKm >= band.from ? band : found))
+    .color;
 }

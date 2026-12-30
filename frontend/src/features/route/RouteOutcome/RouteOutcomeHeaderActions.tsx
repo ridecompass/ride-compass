@@ -3,62 +3,50 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { MoreMenu } from "@/components/MoreMenu/MoreMenu";
-import { Button } from "@/components/ui/Button/Button";
+import { MoreMenu, MoreMenuItem } from "@/components/MoreMenu/MoreMenu";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { ClearRoutesIcon } from "@/components/ui/icons/lucideIcons";
 import RouteCandidateActions from "@/features/route/RouteCandidateActions/RouteCandidateActions";
-import type { useRoutePlanner } from "@/features/route/useRoutePlanner";
+import type { RouteCandidate } from "@/types/route";
 
 interface RouteOutcomeHeaderActionsProps {
-  planner: Pick<ReturnType<typeof useRoutePlanner>, "results" | "splice">;
+  /** 選んでいる候補。 */
+  route: RouteCandidate;
+  onClear: () => void;
 }
 
 /**
- * 「ルートの候補」の見出しの右端の「その他」: 選んでいる候補1本への操作（合成・GPX）を奥に並べる。
- * 編集の間は出さない（中身が編集面になり、相手の候補が選べない）。
+ * 「ルートの候補」の見出しの右端の「その他」: 選んでいる候補のGPX出力と、候補の「クリア」を奥に並べる。「クリア」は、確認の窓で
+ * 「クリア」を押したときだけ`onClear`を呼ぶ（消した候補は作り直すしかなく、気象が変われば同じ候補にならない）。
  */
-export default function RouteOutcomeHeaderActions({ planner }: RouteOutcomeHeaderActionsProps) {
+export default function RouteOutcomeHeaderActions({ route, onClear }: RouteOutcomeHeaderActionsProps) {
   const t = useTranslations("route");
-  const { results, splice } = planner;
-  const target = splice.panel ? null : results.shownCandidate;
-  if (!target) return null;
-  return (
-    <MoreMenu usage={t("candidate.moreUsage")}>
-      <RouteCandidateActions route={target} splice={splice} onClearSegment={() => results.selectSegment(null)} />
-    </MoreMenu>
-  );
-}
-
-/**
- * 「クリア」: 確認の窓で「クリア」を押したときだけ`onClear`を呼ぶ（消した候補は作り直すしかなく、気象が変われば同じ候補にならない）。
- */
-export function ClearRoutesButton({ onClear }: { onClear: () => void }) {
-  const t = useTranslations("route.outcome");
   const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <Button
-        variant="text"
-        size="sm"
-        aria-haspopup="dialog"
-        usage={t("clearUsage")}
-        onClick={() => setConfirming(true)}
-      >
-        <ClearRoutesIcon />
-        {t("clear")}
-      </Button>
+      <MoreMenu usage={t("candidate.moreUsage")}>
+        <RouteCandidateActions route={route} />
+        <MoreMenuItem
+          aria-haspopup="dialog"
+          afterClose
+          onSelect={() => setConfirming(true)}
+          usage={t("outcome.clearUsage")}
+        >
+          <ClearRoutesIcon />
+          {t("outcome.clear")}
+        </MoreMenuItem>
+      </MoreMenu>
       <ConfirmDialog
         open={confirming}
-        title={t("clearTitle")}
-        confirmLabel={t("clearConfirm")}
+        title={t("outcome.clearTitle")}
+        confirmLabel={t("outcome.clearConfirm")}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
           onClear();
         }}
       >
-        {t("clearWarning")}
+        {t("outcome.clearWarning")}
       </ConfirmDialog>
     </>
   );
