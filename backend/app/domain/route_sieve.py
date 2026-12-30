@@ -30,7 +30,10 @@ class Sieve:
             cell = self._cells(gap, place)
             around, at_of = table.around(cell >= 0), np.full(len(cell), -1, dtype=np.int64)
             at_of[around.edges[around.edges >= 0]] = np.flatnonzero(around.edges >= 0)
-            for some in pool.map(partial(self._from, gap, cell, around, at_of), range(0, int(cell.max(initial=-1)) + 1, ROOTS_AT_ONCE)):
+            # マスごとの区間（区間の番号の順）と、`around`の並びの順の、マス（入らなければ-1）と次の点までの重さ・長さ。どの束も同じものを読む。
+            roots = np.split(np.argsort(cell, kind="stable"), np.cumsum(np.bincount(cell + 1)))[1:-1]
+            home = np.where(around.edges >= 0, cell[around.edges], -1), gap.back.cost[around.edges], gap.back.metres[around.edges]
+            for some in pool.map(partial(self._from, gap, cell, around, at_of, roots, home), range(0, len(roots), ROOTS_AT_ONCE)):
                 for path, cost, length_m, least in some:
                     key = path.tobytes()
                     found[key] = path, cost, length_m, min(least, found[key][3]) if key in found else least
@@ -81,17 +84,18 @@ class Sieve:
             cell[inside] = (np.cumsum(np.bincount(number) > 0) - 1)[number]
         return cell
 
-    def _from(self, gap: Gap, cell: np.ndarray, around: Around, at_of: np.ndarray, first: int) -> list[tuple[np.ndarray, float, float, float]]:
+    def _from(self, gap: Gap, cell: np.ndarray, around: Around, at_of: np.ndarray, roots: list[np.ndarray],
+              home: tuple[np.ndarray, np.ndarray, np.ndarray], first: int) -> list[tuple[np.ndarray, float, float, float]]:
         """`first`番から`ROOTS_AT_ONCE`個のマスを先に通る組ごとの、一番軽いルート・その重さと長さ・組の重さ。
-        `at_of`は、区間ごとの、`around`の並びでの番号。"""
-        costs, longest, cells = self._table.costs, self._rules.longest_m(self._target_m), int(cell.max()) + 1
+        `at_of`は、区間ごとの、`around`の並びでの番号。`roots`は、マスごとの区間。`home`は、`around`の並びの順の、マス（入らなければ-1）と、
+        そこから次の点までの重さと長さ。"""
+        costs, longest, cells = self._table.costs, self._rules.longest_m(self._target_m), len(roots)
         owns = range(first, min(first + ROOTS_AT_ONCE, cells))
-        roots = [np.flatnonzero(cell == own) for own in owns]
-        lightest, along = self._table.spread([(some, gap.there.cost[some], gap.there.metres[some]) for some in roots], around,
+        lightest, along = self._table.spread([(some, gap.there.cost[some], gap.there.metres[some]) for some in roots[first:first + ROOTS_AT_ONCE]], around,
                                              np.ones(len(around.orders), dtype=np.bool_), to_root=False)
         found = []
         for own, onward, metres in zip(owns, lightest, along, strict=False):
-            least, best, end, length = _lightest_in(onward, metres, around.edges, cell, cells, gap.back.cost, gap.back.metres, gap.rest_cost, gap.rest_m,
+            least, best, end, length = _lightest_in(onward, metres, around.edges, *home, cells, gap.rest_cost, gap.rest_m,
                                                     self._target_m * (1 - self._rules.margin), longest)
             kept = np.flatnonzero((least <= self._heaviest) & (end >= 0))
             path, start = _joined(end[kept], onward, at_of, cell, own, gap.there.cost, gap.there.nearer, gap.back.nearer, gap.before, gap.after,
@@ -102,19 +106,20 @@ class Sieve:
 
 
 @njit(cache=True, nogil=True)
-def _lightest_in(onward, metres, edges, cell, cells, home, home_m, rest, rest_m, shortest, longest):
+def _lightest_in(onward, metres, edges, cell, home, home_m, cells, rest, rest_m, shortest, longest):
     """マスごとの、そこを通る一番軽い重さと、長さが`shortest`〜`longest`になる一番軽いものの重さ・区間（無ければ-1）・長さ。`onward`・`metres`は、
-    区間`edges`へ着くまで、`home`・`home_m`は、区間ごとの、そこから次の点まで、`rest`・`rest_m`は、ほかの間の重さと長さ。"""
+    区間`edges`へ着くまで、`cell`・`home`・`home_m`は、`edges`の並びの順の、マス（入らなければ-1）と、そこから次の点まで、`rest`・`rest_m`は、
+    ほかの間の重さと長さ。"""
     least, best = np.full(cells, np.inf), np.full(cells, np.inf)
     end, length = np.full(cells, -1, dtype=np.int64), np.zeros(cells)
     for index in range(len(edges)):
-        edge = edges[index]
-        if edge < 0 or cell[edge] < 0:
+        at = cell[index]
+        if at < 0:
             continue
-        at, cost, whole = cell[edge], onward[index] + home[edge] + rest, metres[index] + home_m[edge] + rest_m
+        cost, whole = onward[index] + home[index] + rest, metres[index] + home_m[index] + rest_m
         least[at] = min(least[at], cost)
         if cost < best[at] and shortest <= whole <= longest:
-            best[at], end[at], length[at] = cost, edge, whole
+            best[at], end[at], length[at] = cost, edges[index], whole
     return least, best, end, length
 
 
