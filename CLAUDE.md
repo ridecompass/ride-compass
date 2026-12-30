@@ -74,7 +74,7 @@ docs/conventions/ にある（.claude/rules/・.claude/skills/ のものはパ�
 | 本番を読む | docs/modules/backend/cross-cutting-infrastructure.md の `run_probe.py` の行／docs/architecture/tech-stack.md: 本番の宛先／docs/architecture/setup.md: 開発機の本体のチェックアウトの遅れ |
 | 起票する・流れ（手順・道具・ゲート・検査）で困った | .claude/skills/file-issue/SKILL.md: 流れの摩擦を記録する・起票する・issue の形・ラベルと種類と欄（規模の札・優先度の見積もり）・前後関係と組 |
 | 問う・保留する | .claude/skills/ask/SKILL.md: 問い・答え・保留と棚卸 |
-| 文書を書く | 上の「ドキュメント階層」／.claude/rules/documentation.md（全文）／.claude/rules/comments.md: 残すと決めたものの行き先／文章は yomiyasu で推敲する（.claude/skills/yomiyasu/SKILL.md。版は3.6.1で、付属の Python の検査は入れていないので、手引きの「動かなければ目視で点検」で進める） |
+| 文書を書く | 上の「ドキュメント階層」／.claude/rules/documentation.md（全文）／.claude/rules/comments.md: 残すと決めたものの行き先／文章は yomiyasu で推敲し、付属の検査まで回す（.claude/skills/yomiyasu/SKILL.md。配布元の版をそのまま置いたものなので、中は直さない） |
 | 流れの道具（`tools/flow-gate`・担当のワークフロー）を変える | flow.md: ゲートを変える・公開する・担当が書けないファイル／.claude/skills/task-work/SKILL.md: 検証担当（1） |
 | 作業ツリーを作る・依存を入れる | docs/architecture/setup.md: 作業ツリーどうしで node_modules を共有しない |
 | 周期レビューをする | .claude/commands/review.md（全文） |
