@@ -14,7 +14,7 @@ type MeasuredRoute = Pick<RouteCandidate, "id" | "distance_km" | "estimated_dura
  * 並べ方ごとの、小さいほど前に置く値。距離は、周回で頼んだ距離（`distanceGoalKm`）があればそこからの差、
  * 無ければ距離そのもの（目的地へ行く経路は短い順）。
  */
-export function candidateMeasure(
+function candidateMeasure(
   measure: CandidateMeasure,
   route: Omit<MeasuredRoute, "id">,
   distanceGoalKm: number | null,
