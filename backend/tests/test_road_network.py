@@ -2,7 +2,7 @@
 
 入口は次のとおり。
 - `RoadNetwork`: 組み立てた時点で行数・列数の食い違いと長さ0の区間を断る
-- `rows_in_bbox`・`rows_in_disc`・`slice_rows`: 矩形・円に掛かる区間を選び、その両端のノードとともに取り出す
+- `rows_in_bbox`・`rows_in_reach`・`slice_rows`: 矩形・ルートの届く範囲に掛かる区間を選び、その両端のノードとともに取り出す
 - `transposed_rows`: 材料の行列から切り出した区間の行を取り出す
 - `bbox_covering_edges`: 探索の範囲を、送られた区間を取りこぼさずに組む
 - `road_class_columns`・`material_arrays_of`: 区分の列と、切り出した区間の材料
@@ -38,11 +38,11 @@ from app.domain.road_network import (
     material_arrays_of,
     road_class_columns,
     rows_in_bbox,
-    rows_in_disc,
+    rows_in_reach,
     slice_rows,
     transposed_rows,
 )
-from app.domain.region import SearchDisc
+from app.domain.region import SearchReach
 from tests.east_west_network import EDGES, NODES, network
 from tests.road_class_fixture import classification, fact_is, road_classes
 from tests.tuning_fixture import TUNED
@@ -91,24 +91,32 @@ def test_a_slice_keeps_the_edges_and_their_ends_of_the_whole_network(lon_a, lon_
         assert road.node_lon[road.edge_to[position]] == to_degrees(whole.node_lon_e7[whole.edge_to[global_row]])
 
 
-@given(lon=lons, lat=lats, radius_km=st.floats(min_value=0.1, max_value=8.0))
-@example(lon=139.06, lat=35.0, radius_km=3.6)  # 道20と道30の間に中心があり、どちらにも届かない
-def test_a_disc_takes_every_edge_reaching_into_it_and_none_far_outside(lon, lat, radius_km):
-    """円で選ぶ区間は、形の上の点が円に入る区間を必ず含み、形のどの点からも円に届かない区間は含まない。取りこぼすと、
-    起点の近くの道が探索に入らず、周回が組めない。形を細かく刻んだ点で中心からの距離を測り、刻みの幅ぶんだけ許す。"""
+@given(lon=lons, lat=lats, end_lon=lons, end_lat=lats, closes=st.booleans(), beyond_km=st.floats(min_value=0.1, max_value=8.0))
+@example(lon=139.06, lat=35.0, end_lon=139.0, end_lat=35.0, closes=True, beyond_km=3.6)  # 道20と道30の間に中心があり、どちらにも届かない
+def test_a_reach_takes_every_edge_a_route_of_the_length_can_ride_and_none_far_outside(lon, lat, end_lon, end_lat, closes, beyond_km):
+    """ルートの届く範囲で選ぶ区間は、形の上の点を通っても長さに収まる区間を必ず含み、形のどの点を通っても収まらない区間は、区間の大きさより
+    縁から離れていれば含まない。取りこぼすと、出せたはずのルートが欠ける。形を細かく刻んだ点で長さを測り、刻みの幅ぶんだけ許す。"""
     whole = network()
-    rows = set(rows_in_disc(whole, SearchDisc(LatLonPoint(lat, lon), radius_km)).tolist())
+    start, end = LatLonPoint(lat, lon), LatLonPoint(lat, lon) if closes else LatLonPoint(end_lat, end_lon)
+    scale = km_per_degree_longitude((start.latitude + end.latitude) / 2)
+
+    def away_km(point, lons_along):
+        return np.hypot((lons_along - point.longitude) * scale, (35.0 - point.latitude) * KM_PER_DEGREE_LATITUDE)
+
+    apart = float(np.hypot((end.longitude - start.longitude) * scale, (end.latitude - start.latitude) * KM_PER_DEGREE_LATITUDE))
+    longest_km = float(np.hypot(2 * beyond_km, apart))
+    rows = set(rows_in_reach(whole, SearchReach.of([start, end], beyond_km)).tolist())
 
     steps = np.linspace(0.0, 1.0, 2001)
     reaching, far = set(), set()
     for row in range(whole.edge_count):
-        lon_a, lon_b = (to_degrees(whole.node_lon_e7[end[row]]) for end in (whole.edge_from, whole.edge_to))
-        east_km = (lon_a + (lon_b - lon_a) * steps - lon) * km_per_degree_longitude(lat)
-        nearest_km = np.hypot(east_km, (35.0 - lat) * KM_PER_DEGREE_LATITUDE).min()
-        step_km = abs(lon_b - lon_a) * km_per_degree_longitude(lat) / (len(steps) - 1)
-        if nearest_km <= radius_km - step_km:
+        lon_a, lon_b = (to_degrees(whole.node_lon_e7[ends[row]]) for ends in (whole.edge_from, whole.edge_to))
+        along = lon_a + (lon_b - lon_a) * steps
+        shortest_km = float((away_km(start, along) + away_km(end, along)).min())
+        size_km = abs(lon_b - lon_a) * scale
+        if shortest_km <= longest_km - 0.01:
             reaching.add(row)
-        if nearest_km > radius_km + step_km:
+        if shortest_km > longest_km + size_km + 0.01:
             far.add(row)
     assert reaching <= rows
     assert not far & rows

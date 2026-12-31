@@ -16,10 +16,16 @@ from tests.route_world import (
 )
 
 _TOWN = road_network(lattice_ways(17), town_coordinates(4))
+#: 出発地から数kmの範囲の縁が、街の中に収まる広さの街。
+_WIDE_TOWN = road_network(lattice_ways(49), town_coordinates(12))
 
 
 def _town_at(north_km: float, east_km: float) -> Coordinates:
     return node_point(_TOWN, town_node(north_km, east_km))
+
+
+def _wide_at(north_km: float, east_km: float) -> Coordinates:
+    return node_point(_WIDE_TOWN, town_node(north_km, east_km))
 
 
 @pytest.mark.parametrize(("stops", "end"), [([(2, 1)], (3, 3)), ([(2, 2)], None)], ids=["経由地と目的地", "経由地1つの周回"])
@@ -83,11 +89,10 @@ def _areas_searched(monkeypatch) -> list[float]:
 
 async def test_the_area_is_not_widened_when_no_road_outside_it_leads_there_sooner(road_network_root, monkeypatch):
     """範囲の縁のほうが目的地より近くても、縁を回って軽く着けないなら、読む道路を増やさない。"""
-    wide = road_network(lattice_ways(49), town_coordinates(12))
-    generator, areas = await generator_for(road_network_root, wide), _areas_searched(monkeypatch)
+    generator, areas = await generator_for(road_network_root, _WIDE_TOWN), _areas_searched(monkeypatch)
 
     generated = await generator.generate(
-        node_point(wide, town_node(6, 2)), FixedPoints(waypoints=[], destination=node_point(wide, town_node(6, 10))), None, 3, DEPARTURE)
+        _wide_at(6, 2), FixedPoints(waypoints=[], destination=_wide_at(6, 10)), None, 3, DEPARTURE)
 
     assert generated.candidates and len(areas) == 1
 
@@ -108,3 +113,44 @@ async def test_a_lighter_road_far_outside_the_first_area_is_found(road_network_r
 
     assert len(areas) > 1
     assert [1, 3, 4, 2] in [nodes_of(route) for route in generated.candidates]
+
+
+async def test_a_light_road_outside_is_found_when_every_road_inside_leading_there_is_heavy(road_network_root, monkeypatch):
+    """まっすぐ着く道が、停まってばかりで重い。範囲の外を回る道が長くても軽ければ、広げてそちらを出す。"""
+    straight, around = list(range(1, 12)), [1, *range(21, 25), *range(31, 40), *range(44, 40, -1), 11]
+    places = {node: (35.60, 139.60 + index * 0.011) for index, node in enumerate(straight)}
+    places |= {20 + north: (35.60 + north * 0.009, 139.60) for north in range(1, 5)}
+    places |= {30 + east: (35.636, 139.60 + east * 0.011) for east in range(1, 10)}
+    places |= {40 + north: (35.60 + north * 0.009, 139.71) for north in range(1, 5)}
+    heavy = {100 + index: pair for index, pair in enumerate(pairwise(straight))}
+    network = road_network({**heavy, **{200 + index: pair for index, pair in enumerate(pairwise(around))}}, places,
+                           stop_density_of={way: 40.0 for way in heavy})
+    generator, areas = await generator_for(road_network_root, network), _areas_searched(monkeypatch)
+
+    generated = await generator.generate(node_point(network, 1), FixedPoints(waypoints=[], destination=node_point(network, 11)), None, 3, DEPARTURE)
+
+    assert len(areas) > 1
+    assert around in [nodes_of(route) for route in generated.candidates]
+
+
+@pytest.mark.parametrize(("stops", "end"), [([], (7, 7)), ([(6, 5)], (7, 7)), ([(6, 6)], None)], ids=["目的地", "経由地と目的地", "経由地1つの周回"])
+async def test_leaving_out_the_roads_beyond_the_length_does_not_change_the_routes(road_network_root, monkeypatch, stops, end):
+    """長さで届かない所を読まなくても、矩形を全部読んだ時と同じルートが出て、読む区間は減る。"""
+    generator, prepare, edges = await generator_for(road_network_root, _WIDE_TOWN), RoadGraphEngine.prepare, list[int]()
+
+    def reading(whole: bool):
+        async def recorded(self, *args, within_reach_of=(), **kwargs):
+            context = await prepare(self, *args, within_reach_of=() if whole else within_reach_of, **kwargs)
+            edges.append(context.road.edge_count)
+            return context
+        return recorded
+
+    routes = []
+    for whole in (True, False):
+        monkeypatch.setattr(RoadGraphEngine, "prepare", reading(whole))
+        generated = await generator.generate(
+            _wide_at(5, 5), FixedPoints(waypoints=[_wide_at(*stop) for stop in stops], destination=None if end is None else _wide_at(*end)), 5.0, 3, DEPARTURE)
+        routes.append([route.edge_ids for route in generated.candidates])
+
+    assert routes[0] and routes[0] == routes[1]
+    assert len(edges) == 2 and edges[1] < edges[0]

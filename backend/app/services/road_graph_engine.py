@@ -31,7 +31,7 @@ from app.domain.cost_axes import burden_material_ids
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers
-from app.domain.region import BoundingBox, SearchDisc
+from app.domain.region import BoundingBox, SearchReach
 from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of, joined_outline
 from app.domain.route import (
     MAX_ROAD_LINE_POINTS,
@@ -120,9 +120,9 @@ class RoadGraphEngine:
         return self._settings
 
     async def _build_search_graph(
-        self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime, ride_bands: Sequence[RideBandMark],
+        self, bbox: BoundingBox, reach: SearchReach | None, origin: Coordinates, now: datetime, ride_bands: Sequence[RideBandMark],
     ) -> tuple[RoadSlice, LazyRoadGraph, LegCostComposer] | None:
-        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築し、切り出した区間と一緒に返す。円`disc`があれば、区間はその円で切り出す。
+        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築し、切り出した区間と一緒に返す。`reach`があれば、区間はその範囲で切り出す。
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
         `ride_bands`は、要求の印の後ろに足す走りたい帯。
 
@@ -131,10 +131,10 @@ class RoadGraphEngine:
         時間ごとの配列は、使う時刻まで来たら`road_graph_context.py: cover_hours`が足す。
         """
         stage_started = start_timer()
-        road = await self._graph_service.get_search_slice(bbox, disc, self._settings.road_classes)
+        road = await self._graph_service.get_search_slice(bbox, reach, self._settings.road_classes)
         slice_ms = elapsed_ms(stage_started)
         if road.edge_count == 0:
-            if road.network.reaches(origin) and not road.network.within(disc or bbox):
+            if road.network.reaches(origin) and not road.network.within(reach or bbox):
                 raise SearchAreaTooSmallError
             return None
 
@@ -249,11 +249,13 @@ class RoadGraphEngine:
         *,
         covering_edge_ids: Sequence[str],
         ride_bands: Sequence[RideBandMark] = (),
+        within_reach_of: Sequence[Coordinates] = (),
     ) -> RoadGraphContext | None:
         """`points`は置いた点（経由地・目的地）、`radius_km`はルートがその矩形の外へ届きうる長さ（置いた点だけを
         つなぐなら0）。出発地と置いた点を覆う矩形をその分だけ広げるので、途中の点がどの方位に選ばれても
         この1回の取得で足りる。`covering_edge_ids`は範囲に必ず入れる区間（送られた確定済みの経路）で、
         道路網から引いた両端の地点も矩形に含める。`ride_bands`は、要求の印の後ろに足す走りたい帯（ルート編集の変更の帯）。
+        `within_reach_of`は、ルートの長さが決まっている時の、順に通る地点（出発地から終点まで）。渡せば、矩形のうちその長さで届かない所を読まない。
 
         起点は一番近い行き来できる道へ寄せ（`road_graph_context.py: snap_point`）、寄せられなければ`RoutingError`。範囲が足りなければ
         `SearchAreaTooSmallError`。
@@ -262,16 +264,15 @@ class RoadGraphEngine:
         self._graph_service.release_search_memory()
         # nowは出発時刻。区間ごとの通過時刻（風・昼夜）はここからの経過で決まる。
         bbox = await run_step(self._graph_service.bbox_covering, [origin, *points], covering_edge_ids, radius_km)
-        # 置いた点も範囲に入れる区間も無ければ、届く先は出発地からどの方位にも同じ半径なので、矩形の隅を切り出さない。
-        disc = SearchDisc(origin, radius_km) if not points and not covering_edge_ids else None
+        reach = SearchReach.of(within_reach_of, radius_km) if within_reach_of else None
 
-        search = await self._build_search_graph(bbox, disc, origin, now, ride_bands)
+        search = await self._build_search_graph(bbox, reach, origin, now, ride_bands)
         if search is None:
             return None
         road, lazy_graph, composer = search
         statics, turn_structure = await self._build_search_structures(road, lazy_graph, composer)
         edge_rows = lazy_graph.edge_rows
-        area = disc or bbox
+        area = reach or bbox
         context = RoadGraphContext(
             road=road,
             origin_node=-1,

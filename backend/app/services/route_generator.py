@@ -57,6 +57,7 @@ from app.domain.route import (
     DrawnLine,
     EvaluatedRoute,
     RoadLine,
+    RoadWaypoint,
     RouteCandidate,
     RouteEditResult,
     RouteKind,
@@ -182,11 +183,16 @@ class _Order:
             f"destination={self.points.destination is not None}"
         )
 
-    def reach_km(self, stops: Sequence[Coordinates], rules: RouteRules) -> float:
+    def stops(self, origin: Coordinates) -> list[Coordinates]:
+        """順に通る地点（出発地から終点まで）。"""
+        return [origin, *self.points.passed, *([] if self.points.destination else [origin])]
+
+    def reach_km(self, stops: Sequence[Coordinates], rules: RouteRules, moved_km: float = 0.0) -> float:
         """地点`stops`（出発地・経由地・終点）を順に通るルートが、それを覆う矩形の外へ届きうる長さ（km）。目標距離があれば、出してよい
-        一番長いルートで決まる。無ければ見当で、足りなければ広げて探し直す（`domain/errors.py: SearchAreaTooSmallError`）。"""
+        一番長いルートで決まる。無ければ見当で、足りなければ広げて探し直す（`domain/errors.py: SearchAreaTooSmallError`）。
+        `moved_km`は、地点をこれから道へ寄せて動かしても足りるように見込む長さ。"""
         straights = [haversine_distance_km(a, b) for a, b in pairwise(stops)]
-        spare_km = max(rules.longest_m(max(self.target_km or 0.0, sum(straights))) - sum(straights), 0.0)
+        spare_km = max(rules.longest_m(max(self.target_km or 0.0, sum(straights))) - sum(straights), 0.0) + 4 * moved_km
         return reach_beyond(spare_km + max(straights), max(straights))
 
     def no_routes_reason(self, closes: bool) -> str:
@@ -205,8 +211,7 @@ class RouteGenerator:
     def _first_radius_km(self, origin: Coordinates, order: _Order) -> float:
         """始めに切り出す範囲の、置いた点を覆う矩形の外の長さ（km）。道へ寄せて動く分として、同じ道とみなす幅を足す（足りなければ広げる
         ので、答えは変わらない）。"""
-        stops = [origin, *order.points.passed, *([] if order.points.destination else [origin])]
-        return order.reach_km(stops, self._rules) + self._rules.same_place_m / 1000
+        return order.reach_km(order.stops(origin), self._rules, self._rules.same_place_m / 1000)
 
     async def _prepare(
         self,
@@ -217,6 +222,7 @@ class RouteGenerator:
         *,
         covering_edge_ids: tuple[str, ...] = (),
         ride_bands: tuple[RideBandMark, ...] = (),
+        within_reach_of: Sequence[Coordinates] = (),
         log_label: str,
         log_detail: str,
     ) -> "RoadGraphContext | _Unprepared":
@@ -228,7 +234,8 @@ class RouteGenerator:
         started = start_timer()
         try:
             context = await self._engine.prepare(
-                origin, points, radius_km, now=start_time, covering_edge_ids=covering_edge_ids, ride_bands=ride_bands)
+                origin, points, radius_km, now=start_time, covering_edge_ids=covering_edge_ids, ride_bands=ride_bands,
+                within_reach_of=within_reach_of)
         except SearchAreaTooLargeError as exc:
             reason, outcome = _Unprepared.SEARCH_AREA_TOO_LARGE, f"search area too large edges={exc.edges} limit={exc.limit}"
         except SearchMemoryBusyError as exc:
@@ -259,10 +266,13 @@ class RouteGenerator:
         started = start_timer()
         order = _Order(points, max_routes, target_km)
         origin_label = _origin_label(origin)
+        # 長さが決まっていれば、届かない所は読まない。道を経由地にした時は、引いた線が点の間の直線から離れうるので、矩形を全部読む。
+        bounded = target_km is not None and not any(isinstance(waypoint, RoadWaypoint) for waypoint in points.waypoints)
 
         async def attempt(radius_km: float) -> "tuple[RoadGraphContext, int, _Selection, Coordinates | None, str] | _Unprepared":
             context = await self._prepare(
-                origin, points.placed, radius_km, start_time, log_label="generate", log_detail=order.log_detail)
+                origin, points.placed, radius_km, start_time, within_reach_of=order.stops(origin) if bounded else (),
+                log_label="generate", log_detail=order.log_detail)
             if isinstance(context, _Unprepared):
                 return context
             return context, elapsed_ms(started), *await self._search(context, order)

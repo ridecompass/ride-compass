@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from app.domain.geo import LatLonPoint
 from app.domain.region import (
     BoundingBox,
+    SearchReach,
     bbox_covering_points,
     tile_bounds_3857,
     tile_bounds_lonlat,
@@ -46,6 +47,32 @@ def box(min_lat: float, min_lon: float, max_lat: float, max_lon: float) -> Bound
 def test_a_box_with_empty_sides_is_rejected(corners, message):
     with pytest.raises(ValidationError, match=message):
         box(*corners)
+
+
+# --- SearchReach ---
+
+
+def test_a_reach_between_two_places_is_the_ellipse_a_route_of_that_length_stays_in():
+    """東西に離れた2点の間では、横へは余裕の長さまで、2点の先へはそれより短くしか届かない。矩形の隅は入らない。"""
+    west, east = LatLonPoint(35.0, 139.0), LatLonPoint(35.0, 139.2)
+    apart_km, beyond_km = 0.2 * KM_PER_DEGREE_ON_A_6371KM_SPHERE * math.cos(math.radians(35.0)), 10.0
+    past_km = (math.hypot(2 * beyond_km, apart_km) - apart_km) / 2
+    reach = SearchReach.of([west, east], beyond_km)
+
+    def covers(north_km, east_km):
+        return bool(reach.covers(35.0 + north_km / KM_PER_DEGREE_ON_A_6371KM_SPHERE, 139.0 + east_km / (apart_km / 0.2)))
+
+    assert covers(beyond_km * 0.98, apart_km / 2) and not covers(beyond_km * 1.02, apart_km / 2)
+    assert covers(0.0, -past_km * 0.98) and not covers(0.0, -past_km * 1.02)
+    assert not covers(beyond_km * 0.9, -beyond_km * 0.9)
+
+
+def test_a_reach_holds_the_places_moved_to_the_roads_only_while_the_whole_route_still_fits():
+    west, east, moved = LatLonPoint(35.0, 139.0), LatLonPoint(35.0, 139.2), LatLonPoint(35.002, 139.2)
+    reach = SearchReach.of([west, east], 10.0)
+
+    assert reach.holds([west, moved], 9.0)
+    assert not reach.holds([west, moved], 9.99)
 
 
 # --- bbox_covering_points ---

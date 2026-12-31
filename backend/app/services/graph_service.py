@@ -9,7 +9,7 @@ from app.domain.errors import SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import LatLon
 from app.domain.route import Coordinates
 from app.domain.graph import parse_edge_id
-from app.domain.region import BoundingBox, SearchDisc
+from app.domain.region import BoundingBox, SearchReach
 from app.domain.attributes import CategoricalColumn
 from app.domain.cost_axes import Burden
 from app.domain.leg_costs import burden_fills
@@ -23,7 +23,7 @@ from app.domain.road_network import (
     joined_outline,
     road_class_columns,
     rows_in_bounds,
-    rows_in_disc,
+    rows_in_reach,
     slice_rows,
 )
 from app.domain.model_settings import ModelSettings, current_model_settings
@@ -118,8 +118,8 @@ def warm_road_network() -> None:
     network_burden_fills(road_network_store.current(), current_model_settings())
 
 
-def _slice(network: RoadNetwork, bbox: BoundingBox, disc: SearchDisc | None, road_classes: RoadClassDefinitions) -> RoadSlice:
-    rows = rows_in_bounds(network, bbox) if disc is None else rows_in_disc(network, disc)
+def _slice(network: RoadNetwork, bbox: BoundingBox, reach: SearchReach | None, road_classes: RoadClassDefinitions) -> RoadSlice:
+    rows = rows_in_bounds(network, bbox) if reach is None else rows_in_reach(network, reach)
     return slice_rows(network, network_classes(network, road_classes), rows)
 
 
@@ -143,15 +143,15 @@ class GraphService:
         self._reserved = 0
 
     async def get_search_slice(
-        self, bbox: BoundingBox, disc: SearchDisc | None, road_classes: RoadClassDefinitions,
+        self, bbox: BoundingBox, reach: SearchReach | None, road_classes: RoadClassDefinitions,
     ) -> RoadSlice:
         """探索範囲の区間を、区分`road_classes`の列とともに返す。返したら、その区間の数に比例する生成のメモリを`release_search_memory`まで取っておく。
 
-        切り出すのは、円`disc`があれば円（`bbox`はその円に外接する矩形を渡す）、無ければbboxそのもの。
+        切り出すのは、`reach`があればその中（`bbox`は`reach.bbox`を渡す）、無ければbboxそのもの。
         """
         started = start_timer()
         # 全区間を走査するので、イベントループの外で切り出す。
-        road = await run_step(_slice, self._network, bbox, disc, road_classes)
+        road = await run_step(_slice, self._network, bbox, reach, road_classes)
         try:
             self._reserved += self._memory.reserve(road.edge_count)
         except (SearchAreaTooLargeError, SearchMemoryBusyError) as exc:

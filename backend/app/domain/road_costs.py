@@ -344,17 +344,26 @@ class Exits:
     y: np.ndarray
 
     def may_be_lighter(self, costs: RoadCosts, walk: tuple[np.ndarray, np.ndarray, np.ndarray], roots: np.ndarray) -> bool:
-        """`walk`で着いた`roots`のどれよりも、範囲の外を回って軽く着けそうか。外へ出てからは、見つけた一番軽い道と同じ1mあたりの重さで、
-        まっすぐ着けるものとして見積もる。`roots`が空（範囲の中では着けない）なら、外へ出られるか。"""
+        """`walk`で着いた`roots`のどれよりも、範囲の外を回って軽く着けそうか。外へ出てからは、見つけた一番軽い道か、外へ出る所までの
+        道（真ん中のもの）の、軽いほうと同じ1mあたりの重さで、まっすぐ着けるものとして見積もる。`roots`が空（範囲の中では着けない）なら、外へ出られるか。"""
         lightest, _, before = walk
         if not len(roots):
             return bool(np.isfinite(lightest[self.edges]).any())
         last = int(roots[np.argmin(lightest[roots])])
         path = followed(before, last)
         ridden_m = costs.length_m[path[:-1]].sum()
-        per_m = (lightest[last] - lightest[path[-1]]) / ridden_m if ridden_m else 0.0
-        left_m = np.hypot(self.x[self.edges] - self.x[last], self.y[self.edges] - self.y[last])
-        return bool((lightest[self.edges] + per_m * left_m < lightest[last]).any())
+        out = self.edges[np.isfinite(lightest[self.edges])]
+        if not ridden_m or not len(out):
+            return bool((lightest[out] < lightest[last]).any())
+        begin = lightest[path[-1]]
+        # 着く道が避けたい道ばかりで重い時に、外の道まで重いとみなすと、外の軽い道を見落とす。
+        out_per_m = float(np.median((lightest[out] - begin) / np.maximum(self._away_m(out, path[-1]), 1.0)))
+        per_m = min((lightest[last] - begin) / ridden_m, out_per_m)
+        return bool((lightest[out] + per_m * self._away_m(out, last) < lightest[last]).any())
+
+    def _away_m(self, edges: np.ndarray, end: int) -> np.ndarray:
+        """区間`edges`の終わりから、区間`end`の終わりまでの直線の長さ。"""
+        return np.hypot(self.x[edges] - self.x[end], self.y[edges] - self.y[end])
 
 
 def followed(nearer: np.ndarray, edge: int) -> np.ndarray:
