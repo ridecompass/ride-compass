@@ -26,6 +26,7 @@ interface UseRideProgressInputs {
 /**
  * 走行中のルートの上の現在地を当て、走行モードの間は選んだルートと当てた位置を端末に一時保存する。読み込み直して戻した
  * ルートを走っている間は、読み込み直す前に当てた位置から続く側を選ぶ（往復の帰り道で読み込み直しても行きの側に当てない）。
+ * 候補の id は作り直すと別の候補に付くので、戻したルートは候補そのもので見分ける。
  */
 export function useRideProgress({
   route,
@@ -37,7 +38,7 @@ export function useRideProgress({
   onRestore,
 }: UseRideProgressInputs): RouteProgress {
   const [restored, setRestored] = useState<RideSession | null>(null);
-  const startKm = restored !== null && route !== null && route.id === restored.route.id ? restored.km : null;
+  const startKm = restored !== null && route === restored.route ? restored.km : null;
   const progress = useRouteProgress(
     riding ? (route?.segments ?? null) : null,
     position,

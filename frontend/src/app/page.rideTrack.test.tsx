@@ -115,4 +115,37 @@ describe("走りの記録", () => {
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(intro()).toBeInTheDocument();
   });
+
+  it("走行の計測を端末に書けなくても、走りは案内の終わりまで記録して送る", async () => {
+    onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
+    const sent = onUrl("*/api/rides", () => new Response(null, { status: 204 }));
+    const storage = window.localStorage;
+    vi.spyOn(window, "localStorage", "get").mockReturnValue(
+      new Proxy(storage, {
+        get: (target, name) =>
+          name === "setItem"
+            ? (key: string, value: string) => {
+                if (key === "ridecompass:ride-metrics") throw new DOMException("容量の上限", "QuotaExceededError");
+                target.setItem(key, value);
+              }
+            : Reflect.get(target, name).bind(target),
+      }),
+    );
+    const geolocation = installGeolocation(HERE);
+    const { user } = renderHome();
+    jobs.respond([RIDDEN], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+
+    await user.click(rideButton());
+    geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: Date.now() + 1_000 });
+    await user.click(rideButton());
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const ride = (await gunzippedJson(sent[0])) as RideUploadBody;
+    expect(ride.points).toHaveLength(1);
+    expect(ride.events.map(([, kind]) => kind)).toEqual(expect.arrayContaining(["start", "end"]));
+  });
 });
