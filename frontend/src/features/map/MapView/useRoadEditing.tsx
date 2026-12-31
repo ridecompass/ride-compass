@@ -55,7 +55,7 @@ function alongRoad(road: readonly Coordinates[], path: readonly Coordinates[]): 
 /**
  * 描く間に、地図で必ず通る道を引く・直す操作。始まりと終わりを押すと間を道でつなぎ、選んだ道に細いペンで線を引くと、その線を
  * 通るようにつなぎ直す。つないだ道は`select`へ道の番号で知らせる。`selection`は地図での今の選び（入れている道具か選んでいるもの）で、
- * 待つ間にそれが変わったら、つないだ道を選ばない。
+ * 待つ間にそれが変わったら、つないだ道を選ばない。変わったかは参照で見るので、選びを変えたときだけ別の値になるもの（選びの state）を渡す。
  */
 export function useRoadEditing(
   roads: RoadEditing | undefined,
