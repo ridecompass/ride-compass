@@ -10,7 +10,7 @@
 import pytest
 
 from app.domain.region import BoundingBox
-from tests.source_ingest import ingest_records, interrupted, point_record, way_record
+from tests.source_ingest import accident_record, ingest_records, interrupted, way_record
 
 pytestmark = pytest.mark.asyncio(loop_scope="module")
 
@@ -38,7 +38,7 @@ async def test_the_area_is_the_one_declared_by_the_latest_successful_road_ingest
     await _ingest_roads(_AREA)
     # 後で失敗した道路の取込・別のソースの取込は、手元の道路データの範囲を変えない。
     await _fail_to_ingest_roads(_ELSEWHERE)
-    await ingest_records("accident", [point_record(1, 141.5, 40.5)], bbox=_ELSEWHERE)
+    await ingest_records("accident", [accident_record(1, 141.5, 40.5)], bbox=_ELSEWHERE)
 
     assert await road_graph_repository.get_ingested_area() == _AREA
 

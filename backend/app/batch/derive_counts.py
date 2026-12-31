@@ -190,11 +190,12 @@ FROM (
 WHERE p.osm_way_id = m.osm_way_id AND p.segment_index = m.segment_index
 """
 
+_ZEROED_COLUMNS = ("intersection_count", *_STOP_COLUMNS.values(), *STOP_DIRECTION_COLUMNS.values())
+
 #: 全区間の行を0で作ってから数える。停止要因が1つも無い区間は0のまま残る。
 _EDGE_ROWS = f"""
-INSERT INTO edge_counts (osm_way_id, segment_index, intersection_count,
-                         {", ".join(_STOP_COLUMNS.values())})
-SELECT osm_way_id, segment_index, 0, {", ".join("0" for _ in _STOP_COLUMNS)} FROM road_edges
+INSERT INTO edge_counts (osm_way_id, segment_index, {", ".join(_ZEROED_COLUMNS)})
+SELECT osm_way_id, segment_index, {", ".join("0" for _ in _ZEROED_COLUMNS)} FROM road_edges
 """
 
 #: 交差点のノードも、停止要因の場所と同じく端を持つ区間が分け持つ（経路上で1回になる）。

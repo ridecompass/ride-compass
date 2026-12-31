@@ -6,7 +6,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Integer, Text, UniqueConstraint, delete, func, select, update
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, Text, UniqueConstraint, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -36,8 +36,17 @@ class AccountSessionRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+#: やめていない同意。
+_ACTIVE_CONSENT_SQL = "withdrawn_at IS NULL"
+
+
 class AccountConsentRow(Base):
     __tablename__ = "account_consents"
+    __table_args__ = (
+        # やめていない同意は、利用者と版ごとに1行。同時に2回同意しても、足す所がこの索引で重なりを捨てる。
+        Index("account_consents_active_key", "account_id", "terms_version", unique=True,
+              postgresql_where=text(_ACTIVE_CONSENT_SQL)),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     account_id: Mapped[UUID] = mapped_column(ForeignKey("accounts.id"), nullable=False, index=True)
@@ -86,7 +95,13 @@ async def has_consent(session: AsyncSession, account_id: UUID, terms_version: in
 
 
 async def insert_consent(session: AsyncSession, account_id: UUID, terms_version: int) -> None:
-    session.add(AccountConsentRow(id=uuid4(), account_id=account_id, terms_version=terms_version))
+    """その版への同意を足す。やめていない同意が既にあれば何もしない。"""
+    await session.execute(
+        pg_insert(AccountConsentRow)
+        .values(id=uuid4(), account_id=account_id, terms_version=terms_version)
+        .on_conflict_do_nothing(index_elements=["account_id", "terms_version"],
+                                index_where=text(_ACTIVE_CONSENT_SQL))
+    )
 
 
 async def withdraw_consents(session: AsyncSession, account_id: UUID) -> None:

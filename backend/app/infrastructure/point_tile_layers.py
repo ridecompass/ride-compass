@@ -246,7 +246,7 @@ _STOP_PLACE_POINTS_SQL = f"""
 """
 
 _STOP_PLACE_CLUSTERED_SQL = _clustered_mvt_sql(
-    _STOP_PLACE_POINTS_SQL, rows=('"group"',), properties=('"group"',), preference="celled.confidence DESC NULLS LAST"
+    _STOP_PLACE_POINTS_SQL, rows=('"group"',), properties=('"group"',), preference="celled.confidence DESC"
 )
 
 _STOP_PLACE_TILE_MVT_SQL = text(

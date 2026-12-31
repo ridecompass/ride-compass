@@ -127,8 +127,8 @@ class _Counts:
     poi_crossing: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_stop: Mapped[float] = mapped_column(REAL, nullable=False)
     # 道の形の向き・その逆に走るときだけの一時停止（`domain/traffic.py: STOP_DIRECTION_COLUMNS`）。
-    poi_stop_forward: Mapped[float] = mapped_column(REAL, nullable=False, server_default=text("0"))
-    poi_stop_backward: Mapped[float] = mapped_column(REAL, nullable=False, server_default=text("0"))
+    poi_stop_forward: Mapped[float] = mapped_column(REAL, nullable=False)
+    poi_stop_backward: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_level_crossing: Mapped[float] = mapped_column(REAL, nullable=False)
     poi_barrier: Mapped[float] = mapped_column(REAL, nullable=False)
 
