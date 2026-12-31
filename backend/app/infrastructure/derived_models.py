@@ -266,6 +266,17 @@ class EdgeDismountPointRow(_EdgeKey, Base):
     kind: Mapped[str] = mapped_column(String, primary_key=True)
 
 
+class EdgePremisesRow(_EdgeKey, Base):
+    """入場料の要る園の敷地（`domain/premises.py`）の中にある区間と、その敷地。中にある区間だけが行を持ち、いくつもの敷地に
+    入る区間は、内側の長さの一番長い敷地を持つ。"""
+
+    __tablename__ = "edge_premises"
+    __table_args__ = (_edge_key("edge_premises"), {"info": DERIVED})
+
+    #: 敷地の生データ（ソース`osm_premises`）の`natural_key`。
+    premises_key: Mapped[str] = mapped_column(String, nullable=False)
+
+
 def _minutes_check(table: str, start: str, end: str) -> CheckConstraint:
     """時間の欄（0:00からの分）の制約。両端がそろい、始まりは0〜1439、終わりは1〜1440で、両端が同じでない。"""
     return CheckConstraint(

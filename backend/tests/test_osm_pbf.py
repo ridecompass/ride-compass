@@ -1,6 +1,6 @@
 """`batch/source_adapters/osm_pbf.py`——OSMのPBFのアダプタ。
 
-入口はwayとノードと関係のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`・`read_osm_routes`）。取込は、本物の
+入口はwayとノードと関係と敷地のソースの取込（`read_osm_ways`・`read_osm_nodes`・`read_osm_restrictions`・`read_osm_routes`・`read_osm_premises`）。取込は、本物の
 プロファイル（`source_profile.yaml`）で手で書いたOSMのファイルを読む。差し替えるのは読むファイルの置き場だけ。
 見るのは、wayのソースが出す行（形・参照ノードの並び・参照ノードの欠けた道を落とすこと）と、ノードのソースが採る点
 （道の頂点・道の外の補給・休憩の点と面）と、関係のソースが採る関係（経由が点1つの曲がりの禁止・自転車ルート）・採らない関係（経由が点2つの禁止・type の無い関係・route の無い superroute）と位置。
@@ -9,6 +9,7 @@
 
 ここで見ないもの:
 - 要るノードの位置だけを持つこと → `test_pbf_source.py`
+- どのタグの面を敷地として採るか → `test_premises.py`
 """
 
 import asyncio
@@ -47,6 +48,23 @@ NODES: dict[int, tuple[float, float, dict[str, str]]] = {
     21: (-0.001, 0.0004, {}),
     22: (-0.0014, 0.0004, {}),
     23: (-0.0014, 0.0, {}),
+    # 敷地の輪郭。30〜33は四角、34〜37は穴のある面の外周、38〜40はその穴、41・42は閉じない線、43〜45は範囲の外の三角。
+    30: (0.002, 0.0, {}),
+    31: (0.002, 0.001, {}),
+    32: (0.003, 0.001, {}),
+    33: (0.003, 0.0, {}),
+    34: (0.004, 0.0, {}),
+    35: (0.004, 0.002, {}),
+    36: (0.006, 0.002, {}),
+    37: (0.006, 0.0, {}),
+    38: (0.0045, 0.0005, {}),
+    39: (0.0045, 0.001, {}),
+    40: (0.005, 0.001, {}),
+    41: (0.007, 0.0, {}),
+    42: (0.007, 0.001, {}),
+    43: (5.0, 0.0, {}),
+    44: (5.0, 0.001, {}),
+    45: (5.001, 0.001, {}),
 }
 
 #: way → (ノードの並び, タグ)。
@@ -60,6 +78,15 @@ WAYS: dict[int, tuple[list[int], dict[str, str]]] = {
     5: ([14, 16], {"highway": "residential"}),
     # 範囲の外から描き始めて中へ入る、道でない線（自転車ルートのメンバー）。
     6: ([16, 5], {}),
+    # 敷地: 閉じた道の遊園地・入場料の書かれていない公園（採らない）・範囲の外の遊園地（採らない）。
+    30: ([30, 31, 32, 33, 30], {"tourism": "theme_park"}),
+    31: ([30, 31, 32, 33, 30], {"leisure": "park"}),
+    35: ([43, 44, 45, 43], {"tourism": "theme_park"}),
+    # 面の関係のメンバー: 外周を2本に分けて描く線と、穴の輪と、閉じない線。
+    32: ([34, 35, 36], {}),
+    33: ([36, 37, 34], {}),
+    34: ([38, 39, 40, 38], {}),
+    37: ([41, 42], {}),
 }
 
 
@@ -101,6 +128,10 @@ RELATIONS: dict[int, tuple[list[tuple[str, str, int]], dict[str, str]]] = {
     # 落とすが、置けなかったルートとしては数えない。
     121: ([("w", "", 1)], {"type": "route"}),
     125: ([("w", "", 98)], {"type": "route"}),
+    # 敷地: 穴のある動物園（外周の線は逆向きにつながる順で並ばない）・面でない関係の動物園（採らない）・面の組めない有料の公園。
+    130: ([("w", "inner", 34), ("w", "outer", 33), ("w", "outer", 32)], {"type": "multipolygon", "tourism": "zoo"}),
+    131: ([("w", "outer", 30)], {"type": "boundary", "tourism": "zoo"}),
+    132: ([("w", "outer", 37)], {"type": "multipolygon", "leisure": "park", "fee": "yes"}),
 }
 _MEMBER_TYPES = {"n": "node", "w": "way", "r": "relation"}
 
@@ -217,6 +248,24 @@ async def test_bicycle_routes_are_placed_at_the_first_point_of_their_member_ways
         (str(relation_id), Point(_position(node_id)), RELATIONS[relation_id][1], osm_pbf.relation_payload(RELATIONS[relation_id][0]))
         for relation_id, node_id in ((102, 1), (105, 4), (109, 5), (110, 4), (111, 4), (116, 1), (117, 1), (119, 1), (121, 1))]
     assert "取り込まなかったルートの関係: 1件" in caplog.text
+
+
+def _outline(node_ids: list[int]) -> list[tuple[float, float]]:
+    return [_position(n) for n in node_ids]
+
+
+async def test_premises_are_built_into_areas_from_closed_ways_and_multipolygons(tmp_path, monkeypatch, caplog):
+    """敷地の閉じた道と面の関係が、組んだ面（関係は外周の線を端の点でつなぎ、穴を引く）と全部のタグを持って、道と関係で別の
+    キーで入る。採らない面と範囲の外の面は入らず、面が組めない敷地は数えて知らせる（入れると、どの道も中に無い敷地として黙って消える）。"""
+    profile = _profile(tmp_path, monkeypatch)
+    spec = profile.source("osm_premises")
+    records = [r async for r in osm_pbf.read_osm_premises(spec, profile, osm_pbf.referenced_pbf_inputs(spec, profile), {})]
+
+    assert {r.natural_key: r.attrs for r in records} == {"way/30": WAYS[30][1], "relation/130": RELATIONS[130][1]}
+    areas = {r.natural_key: shapely.from_wkb(r.geom_wkb) for r in records}
+    assert areas["way/30"].equals(Polygon(_outline(WAYS[30][0])))
+    assert areas["relation/130"].equals(Polygon(_outline([34, 35, 36, 37, 34]), [_outline(WAYS[34][0])]))
+    assert "面が組めなくて取り込まなかった敷地: 1件" in caplog.text
 
 
 def test_stopping_reading_partway_does_not_hang(tmp_path, monkeypatch):

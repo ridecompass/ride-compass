@@ -17,7 +17,7 @@
 
 from typing import NamedTuple
 
-from app.domain.material_catalog import CLOSING_POINT
+from app.domain.material_catalog import CLOSING_POINT, PAID_PREMISES
 from app.domain.road_conditions import TRUE_FACT_VALUE, Condition, ConditionTerm
 from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind
 
@@ -54,10 +54,16 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
         "道の途中に、鍵のかかった門や、道をふさぐ柵・壁や、自転車の通行止めと書かれた柵・門がある道。自転車は通れず、いつも外します。",
         [_fact_is(CLOSING_POINT, TRUE_FACT_VALUE)],
     ),
+    "paid_premises": LegalRule(
+        "入場料の要る園の中の道",
+        "遊園地・動物園等の、入場料の要る園の敷地の中の道。自転車では通り抜けられず、いつも外します。"
+        "自転車で通れると書かれた道は外しません。",
+        [_fact_is(PAID_PREMISES, TRUE_FACT_VALUE)],
+    ),
     "closure": _regulated(
         RegulationKind.TRAFFIC_CLOSURE,
         "通行止め・自転車通行禁止・私道",
-        "車両や自転車の通行止め・私道など、自転車が通れないと書かれた道。時間を決めた通行止めは、その時間に通るときだけ外します。",
+        "車両や自転車の通行止め・私道・客だけ・許可が要るなど、自転車が通れないと書かれた道。時間を決めた通行止めは、その時間に通るときだけ外します。",
     ),
 }
 

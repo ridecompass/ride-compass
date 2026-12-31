@@ -60,6 +60,7 @@ from app.batch import (
     derive_landcover,
     derive_nodes,
     derive_places,
+    derive_premises,
     derive_topology,
     derive_traffic_regulations,
     derive_way_directions,
@@ -158,6 +159,8 @@ STAGES: tuple[DeriveStage, ...] = (
                                  "bearing_tolerance_deg": DIVIDED_BEARING_TOLERANCE_ID})),
     DeriveStage("bicycle_routes", derive_bicycle_routes, frozenset({Source.OSM_BICYCLE_ROUTE}), (_topology,),
                 ("way_bicycle_routes",)),
+    # 敷地の段は、区間の道が自転車で通れると書かれているかを道の生データから読む。
+    DeriveStage("premises", derive_premises, frozenset({Source.OSM_PREMISES, Source.OSM_WAY}), (_topology,), ("edge_premises",)),
     # 交通規制の段は、道の物理の通行方向を向きの段の表から読む。
     DeriveStage("traffic_regulations", derive_traffic_regulations,
                 frozenset({Source.JARTIC_REGULATION, Source.OSM_WAY, Source.OSM_RESTRICTION}),

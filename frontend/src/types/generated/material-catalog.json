@@ -27,6 +27,15 @@
     "road_fact": null
   },
   {
+    "material_id": "paid_premises",
+    "label": "入場料の要る園の中 - paid_premises",
+    "name": "入場料の要る園の中",
+    "value_labels": null,
+    "tile_property": null,
+    "not_applicable_values": [],
+    "road_fact": null
+  },
+  {
     "material_id": "built_percent",
     "label": "建物被覆率 - built_percent",
     "name": "建物被覆率",

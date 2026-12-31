@@ -827,7 +827,7 @@ export const mapDisplay = {
         },
         "stop": null,
         "rest": {
-          "label": "高速道路・自動車専用道路・通れない門や柵のある道",
+          "label": "高速道路・自動車専用道路・通れない門や柵のある道・入場料の要る園の中の道",
           "description": "自転車がいつも通れない道です。ルートは通りません。"
         },
         "markDescriptions": {

@@ -3,7 +3,7 @@
 することと、段の宣言（`STAGES`）が段の読むもの・書くものを漏らしていないことと、段の書いた表が統計を持つこと。
 
 流した段は、作り直しで入れ替わった表で見る。どの生データにも行があり、どの段も値を書く小さな世界（道2本・信号・自転車止めの柵・事故・標高と
-土地被覆のタイル・住所・小地域の境界・地点・寺社の建物・道を囲む交通規制・自転車ルート）から始める。
+土地被覆のタイル・住所・小地域の境界・地点・寺社の建物・道を囲む交通規制・自転車ルート・道を囲む遊園地の敷地）から始める。
 
 ここで見ないもの: 入れ替えまで読み手に前の表を見せること・取込の記録・較正値の読み方 → `test_derive_cli.py`。
 段の値の出し方 → 段ごとのテスト（`test_derive_*.py`）。
@@ -170,6 +170,9 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             await ingest_records("osm_bicycle_route", [SourceRecord(
                 natural_key="1", geom_wkb=shapely.to_wkb(Point(_point(1))), attrs={"type": "route", "route": "bicycle"},
                 payload=relation_payload([("w", "", 100)]))], conn=conn)
+            await ingest_records("osm_premises", [SourceRecord(
+                natural_key="way/1", geom_wkb=shapely.to_wkb(box(west - 0.01, south - 0.01, west + 0.01, south + 0.01)),
+                attrs={"tourism": "theme_park"})], conn=conn)
             assert await derive_cli.run(postgis_database_url()) == 0
             yield conn
         finally:
@@ -211,7 +214,7 @@ async def test_the_world_fills_every_derived_table_and_each_has_statistics(world
     (["elevation"], ["elevation"]),
     (["nodes"], ["nodes", "counts"]),
     (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "directions", "bicycle_routes",
-                     "traffic_regulations"]),
+                     "premises", "traffic_regulations"]),
     (["places", "elevation"], ["elevation", "places"]),
     ([derive_cli.NETWORK], []),
 ], ids=["選ばない", "後ろの段の無い段", "数の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])

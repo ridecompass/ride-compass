@@ -226,3 +226,57 @@ def stream_relations(
     for raw, nodes in relation_nodes:
         located = positions.lookup(nodes)
         sink(raw, [located[node_id] for node_id in nodes if node_id in located])
+
+
+#: 面1件ぶんの生データ（種類`w`の閉じた道か`r`の関係・id・タグ）と、面を描く線（役割（道は`outer`）, 点の位置（緯度, 経度）の並び）。
+#: 線は道1本ずつで、関係の線はつながる順に並んでいるとは限らない。PBFに位置の無い点は線から落とす。
+_AreaSink = Callable[[dict, list[tuple[str, list[tuple[float, float]]]]], None]
+
+
+def stream_areas(pbf_path: str | Path, takes: Callable[[dict[str, str], bool], bool], sink: _AreaSink) -> None:
+    """PBF内の面のうち、`takes`（タグと、関係か）が採るものを、面を描く線と一緒にsinkへ流す（ブロッキング）。道は閉じたもの
+    （始まりと終わりが同じ点で、点が4つ以上）だけが面で、関係はメンバーの道が面を描く。
+
+    pyosmium の面の組み立て（`FileProcessor.with_areas`）は読んだノードの位置を全部メモリに持つので使わず、`stream_relations`と
+    同じく要る点の位置だけを持つ。PBFを3回読む: 関係だけを読んで採る関係とそのメンバーの道を集め、道だけを読んで採る道とメンバーの
+    道の点の並びを持ち、nodeだけを読んで点の位置を持つ。"""
+    path = str(pbf_path)
+    relations: list[tuple[dict, list[tuple[str, int]]]] = []
+    for relation in osmium.FileProcessor(path, osmium.osm.RELATION):
+        if not isinstance(relation, osmium.osm.Relation):
+            continue
+        tags = _tags(relation)
+        if takes(tags, True):
+            relations.append(({"kind": "r", "id": relation.id, "tags": tags},
+                              [(member.role, member.ref) for member in relation.members if member.type == "w"]))
+    member_ways = {ref for _, members in relations for _, ref in members}
+    way_nodes: dict[int, array] = {}
+    ways: list[dict] = []
+    for way in osmium.FileProcessor(path, osmium.osm.WAY):
+        if not isinstance(way, osmium.osm.Way):
+            continue
+        refs = array("q", (node.ref for node in way.nodes))
+        if way.id in member_ways:
+            way_nodes[way.id] = refs
+        if len(refs) >= 4 and refs[0] == refs[-1]:
+            tags = _tags(way)
+            if takes(tags, False):
+                way_nodes[way.id] = refs
+                ways.append({"kind": "w", "id": way.id, "tags": tags})
+    positions = NodePositions(np.unique(np.concatenate(
+        [np.frombuffer(refs, dtype=np.int64) for refs in way_nodes.values()]) if way_nodes else np.zeros(0, dtype=np.int64)))
+    batch = _PositionBatch(positions)
+    for node in osmium.FileProcessor(path, osmium.osm.NODE):
+        if isinstance(node, osmium.osm.Node) and node.location.valid():
+            batch.add(node.id, node.location)
+    batch.flush()
+
+    def line(way_id: int) -> list[tuple[float, float]]:
+        refs = way_nodes.get(way_id, array("q"))
+        located = positions.lookup(list(refs))
+        return [located[ref] for ref in refs if ref in located]
+
+    for raw in ways:
+        sink(raw, [("outer", line(raw["id"]))])
+    for raw, members in relations:
+        sink(raw, [(role, line(ref)) for role, ref in members])
