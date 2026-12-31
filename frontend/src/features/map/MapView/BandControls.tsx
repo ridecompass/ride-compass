@@ -8,6 +8,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { Button, MapCtrlLabel, mapCtrlEdge } from "@/components/ui/Button/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
+import { inkOf } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { PEN_WIDTHS, useBandDrawing, usePenWidth } from "@/features/map/MapView/useBandDrawing";
 import { cn } from "@/lib/cn";
@@ -171,7 +172,7 @@ export interface BandEditing extends ReturnType<typeof bandListEdits> {
 
 /** 描く間に地図に足すもの。`road`の`index`は道の番号、ほかは0から数えた番号。 */
 type Mark = "band" | "waypoint" | "road";
-/** 道指定の種類。戻す・全削除は、最後に選んだ種類に効く。 */
+/** 道指定の種類。 */
 type Kind = "band" | "road";
 
 /** 点`p`に一番近い`line`の点の番号。 */
@@ -201,7 +202,6 @@ export function useBandEditing(
   const t = useTranslations("map.band");
   // 入れている足す操作（`index`がnull）か、選んでいるもの。足す間に直せるものを残さないよう、どちらか1つだけを持つ。
   const [active, setActive] = useState<{ mark: Mark; index: number | null } | null>(null);
-  const [kind, setKind] = useState<Kind>("band");
   // 引きかけの必ず通る道の始まり。
   const [roadStart, setRoadStart] = useState<Coordinates | null>(null);
   const connecting = roads?.connecting ?? false;
@@ -210,7 +210,6 @@ export function useBandEditing(
   const failure = drawing && asked ? (roads?.failure ?? null) : null;
   const choose = (next: { mark: Mark; index: number | null } | null) => {
     setActive(next);
-    if (next !== null && next.mark !== "waypoint") setKind(next.mark);
     setRoadStart(null);
     if (failure !== null) roads?.dismissFailure();
   };
@@ -243,9 +242,11 @@ export function useBandEditing(
   const [selectedBand, selectedWaypoint] = [selectedOf("band"), selectedOf("waypoint")];
   const selectedRoad =
     active?.mark === "road" ? (roadList.find(({ road }) => road.id === active.index)?.road ?? null) : null;
-  /** 選びを外して`action`をする（入れている足す操作は切らない）。 */
+  /** 選びを外して`action`をする（入れている足す操作は切らない）。道の選びを外したら「必ず通る」を入れ、続けて押す戻す・全削除も道に効かせる。 */
   const release = (action: () => void) => () => {
-    setActive((active) => (active?.index === null ? active : null));
+    setActive((active) =>
+      active?.index === null ? active : active?.mark === "road" ? { mark: "road", index: null } : null,
+    );
     if (failure !== null) roads?.dismissFailure();
     action();
   };
@@ -280,7 +281,8 @@ export function useBandEditing(
     },
     roadPen ? palette.semantic.pin_waypoint : undefined,
   );
-  const onRoads = kind === "road" && roads !== undefined;
+  // 戻す・全削除は、道を選んでいるか「必ず通る」を入れている間は道に、ほかは帯に効く。
+  const onRoads = tool === "road" || selectedRoad !== null;
   const empty = onRoads ? count.road === 0 : count.band === 0;
   const toolCell = (mark: Mark, key: "pen" | "waypoint", icon: ReactNode) => (
     <Cell
@@ -301,7 +303,7 @@ export function useBandEditing(
         "gap-1.5 rounded-sm px-3 py-2 font-bold [&_svg]:size-5",
         tool === mark && "bg-accent-bg ring-2 ring-current ring-inset",
       )}
-      style={{ color }}
+      style={{ color: inkOf(color) }}
       usage={t(`${key}Usage`)}
       aria-pressed={tool === mark}
       onClick={() => choose(tool === mark ? null : { mark, index: null })}

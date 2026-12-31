@@ -45,6 +45,12 @@ describe("routeListEntries", () => {
     ]);
   });
 
+  it("Zの次の候補からAA・AB…と2文字で名付け、AZの次をBAにし、2文字の候補から作ったルートもその名前に番号を付ける", () => {
+    const generated = Array.from({ length: 53 }, (_, index) => route(`g${index}`, 600));
+    const names = routeListEntries(generated, [{ route: route("e", 600), originId: "g26" }]).map((e) => e.name);
+    expect([25, 26, 27, 51, 52, 53].map((index) => names[index])).toEqual(["Z", "AA", "AB", "AZ", "BA", "AA-1"]);
+  });
+
   it("おすすめ順では、続きで後ろに足した候補も並べた値の小さい位置に入り、名前は届いた順のまま変わらない", () => {
     const order = (seconds: number) => ({ order: { per_km: true, seconds } });
     const generated = [route("a", 900, order(2.1)), route("b", 600, order(2.6)), route("c", 500, order(2.3))];
