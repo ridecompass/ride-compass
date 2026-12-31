@@ -179,7 +179,7 @@ export default function MapOverlayControls({
           <LayersStackIcon />
           {t("buttonShort")}
           {shownCount > 0 && (
-            <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 -right-1.5">
+            <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 right-0">
               {shownCount}
             </Badge>
           )}
