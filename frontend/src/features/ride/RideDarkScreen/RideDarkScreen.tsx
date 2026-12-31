@@ -15,7 +15,7 @@ export function RideDarkScreenButton({ onEnter }: { onEnter: () => void }) {
   return (
     <Button variant="mapCtrl" size="mapCtrl" onClick={onEnter} aria-label={t("label")} usage={t("enterUsage")}>
       <DarkScreenIcon />
-      <MapCtrlLabel>{t("label")}</MapCtrlLabel>
+      <MapCtrlLabel>{t("short")}</MapCtrlLabel>
     </Button>
   );
 }
