@@ -12,7 +12,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
-import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
+import type { Coordinates, DrawnRoad, PlaceCandidate, PointTarget } from "@/types/route";
 
 import { usePointPlacement } from "./usePointPlacement";
 
@@ -99,6 +99,22 @@ describe("地点", () => {
 
     expect(result.current.waypoints).toEqual([A, B, C].toSpliced(removed, 1));
     expect(result.current.selectedPoint).toEqual(after);
+  });
+
+  it("消した必ず通る道を取り消すと、元の席に戻って選んでいる経由地も同じ地点のまま。地点の一覧から消した道は、取り消しで戻さない", () => {
+    const road: DrawnRoad = { id: 1, points: [A, B], line: [A, B], drawn: [], lengthKm: 1 };
+    const { result } = renderPoints();
+    act(() => result.current.placeRoad(road, true));
+    addWaypoints(result, [C]);
+
+    act(() => result.current.removeRoad(1));
+    expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 0 });
+    act(() => result.current.undoDrawn());
+    expect(result.current.waypoints).toEqual([road, C]);
+    expect(result.current.selectedPoint).toEqual({ role: "waypoint", index: 1 });
+
+    act(() => result.current.removeWaypoint(0));
+    expect(result.current.canUndoDrawn).toBe(false);
   });
 
   // 置いた地点が置いた位置の役割になり（先頭は位置の持ち主へ出発地として渡す）、選んでいた地点は番号・役割が

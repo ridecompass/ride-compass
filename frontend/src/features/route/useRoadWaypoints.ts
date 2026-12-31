@@ -9,7 +9,7 @@ import { isDrawnRoad, waypointsFull } from "@/features/route/usePointPlacement";
 import type { Coordinates, DrawnLine, DrawnRoad, RouteCandidate } from "@/types/route";
 
 interface RoadWaypointsInputs {
-  conditions: Pick<GenerationConditionsState, "waypoints" | "placeRoad" | "removeRoads" | "roadAvoidance">;
+  conditions: Pick<GenerationConditionsState, "waypoints" | "placeRoad" | "removeRoad" | "roadAvoidance">;
   departure: { at: Date };
   assumedSpeedKmh: number;
   /** 表示中の候補を作った入力と、選んでいる候補（つないだ数を読む）。 */
@@ -17,14 +17,11 @@ interface RoadWaypointsInputs {
   selectedCandidate: RouteCandidate | null;
 }
 
-/** 引いた道1本の、直す前の形（`before`が null なら、引いて足した道）。 */
-type RoadStep = { id: number; before: DrawnRoad | null };
-
 const reversedLine = (line: DrawnLine): DrawnLine => ({ ...line, line: [...line.line].reverse() });
 
 /**
  * 経由地の必ず通る道を引く・直す・逆向きにする・消す操作。引くのも直すのも、押した点と引いた線を道でつなぐ口へ送り、返った道を
- * 経由地に置く（道の避け方・巡航速度・出発時刻は生成と同じ値を送る）。戻すは、引いて足した道か直しを新しい順に取り消す。
+ * 経由地に置く（道の避け方・巡航速度・出発時刻は生成と同じ値を送る）。
  */
 export function useRoadWaypoints({
   conditions,
@@ -33,10 +30,9 @@ export function useRoadWaypoints({
   generatedInput,
   selectedCandidate,
 }: RoadWaypointsInputs) {
-  const { waypoints, placeRoad, removeRoads, roadAvoidance } = conditions;
+  const { waypoints, placeRoad, removeRoad, roadAvoidance } = conditions;
   const roads = waypoints.filter(isDrawnRoad);
   const nextId = useRef(1);
-  const [steps, setSteps] = useState<readonly RoadStep[]>([]);
   const roadOf = (id: number) => roads.find((road) => road.id === id) ?? null;
   // 答えが届いたときに、頼んだときの道が今もあるかを見る。
   const roadsNow = useRef(roads);
@@ -45,8 +41,6 @@ export function useRoadWaypoints({
   });
   // つないでいる要求をやめる口（つないでいなければnull）。
   const connectAbort = useRef<AbortController | null>(null);
-  // 戻せるのは、今もある道の手順だけ（一覧の✕で消した道の手順は飛ばす）。
-  const undoable = steps.filter((step) => roadOf(step.id) !== null);
 
   // 道をつないでいる間か、つなげなかったときの知らせ。
   const [connecting, setConnecting] = useState(false);
@@ -87,7 +81,6 @@ export function useRoadWaypoints({
         drawn,
         lengthKm: road.length_km,
       };
-      setSteps((prev) => [...prev, { id: placed.id, before }]);
       placeRoad(placed, id === null);
       return placed.id;
     } catch (error) {
@@ -139,20 +132,7 @@ export function useRoadWaypoints({
       if (road === null) return Promise.resolve(null);
       return connect([...road.points].reverse(), [...road.drawn].reverse().map(reversedLine), id);
     },
-    remove: (id: number) => removeRoads(new Set([id])),
-    canUndo: undoable.length > 0,
-    undo: () => {
-      const step = undoable.at(-1);
-      if (step === undefined) return;
-      setSteps(undoable.slice(0, -1));
-      if (step.before === null) removeRoads(new Set([step.id]));
-      else placeRoad(step.before, false);
-    },
-    clear: () => {
-      stop();
-      setSteps([]);
-      removeRoads(new Set(roads.map((road) => road.id)));
-    },
+    remove: removeRoad,
   };
 }
 

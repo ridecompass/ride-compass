@@ -32,6 +32,7 @@ import {
   clearAll,
   clickMap,
   generate,
+  linesOn,
   renderHome,
   route,
   serveHome,
@@ -270,22 +271,6 @@ describe("走りたい所を描く", () => {
     clickMap(end);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
     expect(connected.map(({ body }) => (body as { points: Coordinates[] }).points)).toEqual([[start, end]]);
-    // 引いた道を戻しても「必ず通る」が選ばれて見え、戻す先が帯へ移らない。
-    await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
-    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(0);
-    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
-    expect(kind("must")).toBeChecked();
-    clickMap(start);
-    clickMap(end);
-    await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
-
-    // 入り直すと「なるべく通る」が選ばれて見え、「戻す」はその種類（帯）にだけ効く。
-    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
-    expect(kind("prefer")).toBeChecked();
-    await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
-    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
-    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
 
     const reverse = screen.getByRole("button", {
@@ -301,6 +286,51 @@ describe("走りたい所を描く", () => {
     expect(row).toHaveAttribute("data-state", "joined");
     expect(screen.getByRole("button", { name: translate("route.edit.heading") })).toBeDisabled();
     expect(screen.getByText(translate("route.edit.refusal.roadWaypoint"))).toBeInTheDocument();
+  });
+
+  it("「1つ戻す」は種類によらず直前の操作だけを取り消し、「全削除」はどちらの種類を選んでいても線と道を全部消す", async () => {
+    const { user } = renderHome();
+    const [start, end] = PATH;
+    onBackend("POST", "/api/routes/road-line", () =>
+      Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }),
+    );
+    const press = (key: "reverse" | "remove" | "undo" | "clear" | "clearConfirm") =>
+      user.click(screen.getByRole("button", { name: translate(`map.band.${key}`) }));
+    const drawnRoads = () => mapOnScreen().sourceFeatures("drawn-roads").length;
+    const connectRoad = async () => {
+      await user.click(kind("must"));
+      clickMap(start);
+      clickMap(end);
+      await waitFor(() => expect(drawnRoads()).toBe(1));
+    };
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    drawLine(PATH);
+    const drawn = linesOn("ride-bands");
+    await press("reverse");
+    const reversed = linesOn("ride-bands");
+    expect(reversed).not.toEqual(drawn);
+    await connectRoad();
+    await press("remove");
+    expect(drawnRoads()).toBe(0);
+
+    await user.click(kind("prefer"));
+    await press("undo");
+    expect([linesOn("ride-bands"), drawnRoads()]).toEqual([reversed, 1]);
+    await press("undo");
+    expect([linesOn("ride-bands"), drawnRoads()]).toEqual([reversed, 0]);
+    await press("undo");
+    expect(linesOn("ride-bands")).toEqual(drawn);
+    await press("undo");
+    expect(linesOn("ride-bands")).toEqual([]);
+    expect(screen.getByRole("button", { name: translate("map.band.undo") })).toBeDisabled();
+
+    drawLine(PATH);
+    await connectRoad();
+    await user.click(kind("prefer"));
+    await press("clear");
+    await press("clearConfirm");
+    expect([linesOn("ride-bands"), drawnRoads()]).toEqual([[], 0]);
+    expect(screen.getByRole("button", { name: translate("map.band.undo") })).toBeDisabled();
   });
 
   it("道をつなぐ答えを待つ間に種類を替えると、届いた道は置くが、選んだ種類はそのまま残す", async () => {

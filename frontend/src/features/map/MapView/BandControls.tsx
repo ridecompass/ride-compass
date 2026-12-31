@@ -20,22 +20,14 @@ import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import palette from "@/types/generated/palette.json";
 import type { Coordinates, RideBand } from "@/types/route";
 
-/** 「全削除」。描き直すしかないので、確かめの窓で削除を押したときだけ`onClear`を呼ぶ。`words`はボタンの説明と確かめの窓の語。 */
-function ClearAction({
-  disabled,
-  onClear,
-  words,
-}: {
-  disabled: boolean;
-  onClear: () => void;
-  words: { usage: string; title: string; warning: string };
-}) {
+/** 「全削除」。描き直すしかないので、確かめの窓で削除を押したときだけ`onClear`を呼ぶ。 */
+function ClearAction({ disabled, onClear }: { disabled: boolean; onClear: () => void }) {
   const t = useTranslations("map.band");
   const [confirming, setConfirming] = useState(false);
   return (
     <>
       <StageAction
-        usage={words.usage}
+        usage={t("clearUsage")}
         aria-haspopup="dialog"
         aria-expanded={confirming}
         onClick={() => setConfirming(true)}
@@ -46,7 +38,7 @@ function ClearAction({
       </StageAction>
       <ConfirmDialog
         open={confirming}
-        title={words.title}
+        title={t("clearTitle")}
         confirmLabel={t("clearConfirm")}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
@@ -54,7 +46,7 @@ function ClearAction({
           onClear();
         }}
       >
-        {words.warning}
+        {t("clearWarning")}
       </ConfirmDialog>
     </>
   );
@@ -86,8 +78,10 @@ export interface BandEditing extends Pick<ReturnType<typeof bandListEdits>, "onD
   /** 始めの条件の道指定で描く間のもの。渡すと、地図の上に、種類（必ず通る・なるべく通る）を選んで段を進める帯を出す。 */
   search?: {
     roads: RoadEditing;
-    /** 最後の帯を消す・すべて消す。 */
+    /** 帯と道を描く・直す・消す操作の、最後の1つを取り消せるか・取り消す。 */
+    canUndo: boolean;
     onUndo: () => void;
+    /** 帯と道をすべて消す。 */
     onClear: () => void;
     /** 描く間を終える。 */
     onFinish: () => void;
@@ -252,7 +246,7 @@ export function useBandEditing(
   );
 
   const searchBar = () => {
-    const { onUndo, onClear, onFinish } = search!;
+    const { canUndo, onUndo, onClear, onFinish } = search!;
     const first = { usage: t("addUsage"), disabled: full[mark] || waiting, onClick: () => choose(adding(mark)) };
     const last = onRoads ? (road.list.at(-1)?.road.id ?? null) : count.band - 1;
     const steps = onRoads ? (["start", "end", "fix"] as const) : (["line", "fix"] as const);
@@ -299,29 +293,24 @@ export function useBandEditing(
         actions={
           <>
             <StageAction
-              usage={t(onRoads ? "roadUndoUsage" : "undoUsage")}
-              disabled={waiting || (road.start === null && !(onRoads ? roads!.canUndo : count.band > 0))}
+              usage={t("undoUsage")}
+              disabled={road.connecting || (road.start === null && !canUndo)}
               onClick={() => {
-                road.reset();
-                if (road.start !== null) return;
-                if (onRoads) roads!.undo();
-                else onUndo();
+                // 帯は番号で選ぶので、数や並びが変わると別の帯を指す。
+                if (selectedBand === null) road.reset();
+                else choose({ mark, index: null });
+                if (road.start === null) onUndo();
               }}
             >
               <UndoIcon />
               {t("undo")}
             </StageAction>
             <ClearAction
-              disabled={waiting || (road.start === null && count[mark] === 0)}
+              disabled={road.connecting || (road.start === null && count.band + count.road === 0)}
               onClear={() => {
                 choose({ mark, index: null });
-                (onRoads ? roads!.clear : onClear)();
+                onClear();
               }}
-              words={
-                onRoads
-                  ? { usage: t("roadClearUsage"), title: t("roadClearTitle"), warning: t("roadClearWarning") }
-                  : { usage: t("clearUsage"), title: t("clearTitle"), warning: t("clearWarning") }
-              }
             />
           </>
         }

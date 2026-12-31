@@ -34,7 +34,7 @@
 | `lib/placeCandidate.ts` | 位置と名前だけで決まる地点（地図で置いた地点・地図の上の名前のある点・現在地）を、探して選んだ施設と同じ形の候補にする（`lib/placeCandidate.ts: pointCandidate`）。地図の側と条件の地点の一覧の両方が使う |
 | `features/route/pointNames.ts` | 地点の呼び名・名前（探して置いた候補の名前・辺り・「地図で指定した地点」・「現在地」・「未設定」）と、候補を選ぶとその地点に何が起きるかの文。探して・名前のある点から置いた地点の名前は、その地点が候補の位置にある間だけ出す（下記「地点の指定」） |
 | `features/route/RouteForm/RoadRow.tsx` | 地点の一覧の、必ず通る道の行: 印・道の名前・「必ず」の札・候補がつないだ数の札と、逆向き・✕・並べ替え。検索で置き直せないので行は押せない |
-| `features/route/usePointPlacement.ts` | 地点（出発地以外。保存しない）: 経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/usePointPlacement.ts: destination`はnull）・通る順の並び（`features/route/usePointPlacement.ts: pointSequence`。地点の一覧の行と並べ替えの番号が読む）と入れ替え（並びの席を動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/usePointPlacement.ts: reorderPoints`）・地点を役に置いて選ぶこと（住所の検索・保存した地点・地図の小窓のどれから置くときも同じ口。`features/route/usePointPlacement.ts: placePoint`）・置いた経由地と目的地をまとめて消し、選んでいる地点を既定へ戻すこと（`features/route/usePointPlacement.ts: clearPoints`） |
+| `features/route/usePointPlacement.ts` | 地点（出発地以外。保存しない）: 経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/usePointPlacement.ts: destination`はnull）・通る順の並び（`features/route/usePointPlacement.ts: pointSequence`。地点の一覧の行と並べ替えの番号が読む）と入れ替え（並びの席を動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/usePointPlacement.ts: reorderPoints`）・地点を役に置いて選ぶこと（住所の検索・保存した地点・地図の小窓のどれから置くときも同じ口。`features/route/usePointPlacement.ts: placePoint`）・置いた経由地と目的地をまとめて消し、選んでいる地点を既定へ戻すこと（`features/route/usePointPlacement.ts: clearPoints`）。走りたい所の帯も持ち、帯と必ず通る道を描く・直す・消す操作の取り消し（`features/route/usePointPlacement.ts: undoDrawn`）と全部消すこと（`features/route/usePointPlacement.ts: clearDrawn`）も同じ口 |
 
 ## 地点の指定（出発地・経由地・目的地）
 
