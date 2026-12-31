@@ -123,8 +123,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 /** 置き場の左端に置く`text`の`sm`のボタンで、内の余白と透明な枠の分だけ左へ出し、文字の左端を置き場の端にそろえる。 */
 export const EDGE_START = "-ml-1.75";
-/** `EDGE_START`の右の端。 */
-export const EDGE_END = "-mr-1.75";
 
 /** 見出しや帯の左端の戻る口（戻る印と「候補」等）。文字だけの小さなボタンで、文字を左の端にそろえる。 */
 export function BackButton({ children, className, ...props }: Omit<ButtonProps, "variant" | "size">) {

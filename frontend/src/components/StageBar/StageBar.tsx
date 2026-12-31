@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { Button, buttonVariants, EDGE_END, EDGE_START } from "@/components/ui/Button/Button";
+import { Button, buttonVariants, EDGE_START } from "@/components/ui/Button/Button";
 import { cn } from "@/lib/cn";
 
 /** 進む段の1つ。 */
@@ -29,7 +29,7 @@ export function StageTask({ children, actions }: { children: ReactNode; actions?
       <p className="text-body m-0 min-w-0 flex-1 font-semibold" aria-live="polite">
         {children}
       </p>
-      <div className={cn("flex flex-none", EDGE_END)}>{actions}</div>
+      <div className="flex flex-none *:last:pr-0">{actions}</div>
     </div>
   );
 }
@@ -80,11 +80,14 @@ export function StageBar({
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center justify-between">
         {exit}
-        <div className={cn("ml-auto flex", EDGE_END)}>{actions}</div>
+        <div className="ml-auto flex *:last:pr-0">{actions}</div>
       </div>
       {mode}
       <div className="flex items-center gap-1">
-        <ol aria-label={label} className={cn("my-0 flex min-w-0 flex-1 list-none p-0", EDGE_START, !add && EDGE_END)}>
+        <ol
+          aria-label={label}
+          className={cn("my-0 flex min-w-0 flex-1 list-none p-0", EDGE_START, !add && "[&>:last-child>*]:pr-0")}
+        >
           {stages.map((stage, i) => {
             const isCurrent = stage.key === current;
             const mark = <StageMark stage={stage} current={isCurrent} />;
