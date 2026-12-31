@@ -8,6 +8,7 @@ import { generateRoutes } from "@/features/route/routeApi";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
+import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import { ringPath } from "@/features/route/useRouteMarks";
 import { errorMessage } from "@/lib/apiError";
 import { bandListEdits, thinnedBandPath } from "@/lib/rideBand";
@@ -147,6 +148,12 @@ export function useRouteEdit({
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
+  const refusal =
+    generatedInput === null
+      ? t("refusal.noConditions")
+      : generatedInput.waypoints.some(isDrawnRoad)
+        ? t("refusal.roadWaypoint")
+        : null;
   // 元のルートは、編集を始めた時の形のまま持つ（続きの検索が同じidの軽いルートに差し替えても、見比べる元は変えない）。
   const editingRoute =
     stored?.basis === generatedInput && routes.some(({ id }) => id === stored?.routeId)
@@ -385,9 +392,11 @@ export function useRouteEdit({
     editingRoute,
     /** 見せているルート（候補が並ぶ間は選んでいる候補、ほかは編集中のルート）。 */
     shownRoute,
+    /** 編集を始められない理由（始められればnull）。 */
+    refusal,
     start: (routeId: string) => {
       const route = routes.find(({ id }) => id === routeId);
-      if (generatedInput === null || route === undefined) return;
+      if (generatedInput === null || refusal !== null || route === undefined) return;
       setSession({
         ...CHOOSING_HOW,
         basis: generatedInput,
