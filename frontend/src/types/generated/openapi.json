@@ -4045,7 +4045,8 @@
                 "type": "string",
                 "enum": [
                   "elevator",
-                  "cycle_barrier"
+                  "cycle_barrier",
+                  "stile"
                 ]
               },
               {

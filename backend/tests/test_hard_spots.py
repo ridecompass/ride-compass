@@ -23,11 +23,16 @@ GATE = {"barrier": "gate"}
     (GATE | {"access": "private"}, ["closed"]),
     (GATE | {"access": "no", "bicycle": "yes"}, []),
     (GATE | {"access:conditional": "no @ (22:00-06:00)"}, []),
-    ({"barrier": "fence", "bicycle": "no"}, ["closed"]),
+    ({"barrier": "bollard", "bicycle": "no"}, ["closed"]),
+    ({"barrier": "fence"}, ["closed"]),
+    ({"barrier": "wall"}, ["closed"]),
+    ({"barrier": "fence", "bicycle": "yes"}, []),
+    ({"barrier": "stile"}, ["stile"]),
+    ({"barrier": "stile", "bicycle": "no"}, ["closed", "stile"]),
     ({"barrier": "bollard;cycle_barrier", "bicycle": "no"}, ["closed", "cycle_barrier"]),
     ({"highway": "crossing", "bicycle": "no"}, []),
 ])
 def test_a_point_makes_the_rider_dismount_only_when_it_bars_the_way(tags, kinds):
-    """ふつうの門や車止めは抜けられるので、鍵・通行止め・自転車止めの柵だけを降りる点にする。時間で閉まるだけの門と、柵等でない
+    """ふつうの門や車止めは抜けられるので、鍵・通行止め・道をふさぐ柵と壁・自転車止めの柵・踏み越し段だけを降りる点にする。時間で閉まるだけの門と、柵等でない
     点のタグは、降りる点にしない。いくつも当たれば全部を返す。"""
     assert dismount_points(*read_conditionals(tags)) == kinds

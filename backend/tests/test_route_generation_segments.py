@@ -252,7 +252,7 @@ _EVERY_ROAD = {"highway": ["residential"]}
 
 @pytest.mark.parametrize(
     ("ways_m", "marks", "roles", "expected"),
-    [([200, 30, 200], {"tunnel_ways": [2], "dismounts_of": {2: [(0.5, "cycle_barrier"), (0.5, "elevator")]}},
+    [([200, 30, 200], {"tunnel_ways": [2], "dismounts_of": {2: [(0.2, "stile"), (0.5, "cycle_barrier"), (0.5, "elevator")]}},
       {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("elevator", "エレベーター", False, 215, 215)]),
      ([200, 30, 200], {"tunnel_ways": [2], "steps_ways": [2]}, {"walking_classes": {"tunnel": ["yes"]}},
       [("carry", "区分yes", False, 200, 230)]),
@@ -266,9 +266,9 @@ _EVERY_ROAD = {"highway": ["residential"]}
      ([200, 700, 200], {"dismounts_of": {2: [(0.1, "elevator"), (0.2, "elevator"), (0.9, "cycle_barrier")]}, "against": [2]}, {},
       [("cycle_barrier", "自転車止めの柵", False, 270, 270), ("elevator", "エレベーター", True, 760, 830)]),
      ([200, 30, 90, 30, 200], {"tunnel_ways": [2, 4]}, {"carrying_classes": {"tunnel": ["yes"]}}, [("carry", "区分yes", True, 200, 350)]),
-     ([200, 60, 30, 200], {"tunnel_ways": [2], "dismounts_of": {3: [(0.5, "cycle_barrier")]}}, {"slippery_classes": {"tunnel": ["yes"]}},
-      [("slip", "区分yes", False, 200, 260), ("cycle_barrier", "自転車止めの柵", False, 275, 275)])],
-    ids=["降りて進む道の上の柵とエレベーター", "押して上がる階段", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
+     ([200, 60, 30, 200], {"tunnel_ways": [2], "dismounts_of": {3: [(0.5, "stile")]}}, {"slippery_classes": {"tunnel": ["yes"]}},
+      [("slip", "区分yes", False, 200, 260), ("stile", "踏み越し段", False, 275, 275)])],
+    ids=["降りて進む道の上の踏み越し段・柵とエレベーター", "押して上がる階段", "短い転びやすい道", "幹線のトンネル", "幹線でないトンネル", "短い幹線のトンネル",
          "道の始まりの点は前の道で数え、離れた点と種類の違う点は分け、重なる種類は1つだけ言う", "道を逆に走り、近い点をまとめる",
          "近い階段はまとめる", "種類の違う難所はまとめない"])
 async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_route(engine_over, ways_m, marks, roles, expected):
