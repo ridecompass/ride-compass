@@ -86,6 +86,11 @@ class DrawnLine(StrictModel):
     half_m: float = Field(gt=0, le=MAX_DRAWN_HALF_M)
 
 
+def road_line_reach(points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> list[Coordinates]:
+    """押した点を道でつなぐとき、始まりの点`points[0]`のほかに探す範囲へ入れる点（押した点と直しの線の点）。"""
+    return [*points[1:], *(point for line in drawn for point in line.line)]
+
+
 class RoadLine(StrictModel):
     """押した点を道でつないだ線。経由地の道（`RoadWaypoint`）の`points`と`line`にそのまま置ける。"""
 

@@ -39,7 +39,7 @@ from app.domain.geo import Latitude, Longitude
 from app.domain.errors import GENERATION_BUSY_MESSAGE, SequelExpiredError
 from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
-from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints
+from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints, road_line_reach
 from app.domain.no_route_reasons import RoadLineRefusal
 from app.domain.route_editing import RouteEdit, edited_bands, edited_points
 from app.infrastructure import job_registry
@@ -267,8 +267,7 @@ class RoadLineRequest(StrictModel):
 
     @model_validator(mode="after")
     def _within_reach(self) -> "RoadLineRequest":
-        check_points_within_reach(self.points[0], [*self.points[1:], *(point for line in self.drawn for point in line.line)],
-                                  ROAD_LINE_POINTS_TOO_FAR)
+        check_points_within_reach(self.points[0], road_line_reach(self.points, self.drawn), ROAD_LINE_POINTS_TOO_FAR)
         return self
 
 

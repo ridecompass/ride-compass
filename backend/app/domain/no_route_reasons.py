@@ -38,7 +38,6 @@ class RoadLineRefusal(Enum):
     """道をつなぐ口が線を返せない理由。値は利用者へ見せる文で、状態コードは口が種類で決める。"""
 
     BUSY = GENERATION_BUSY_MESSAGE
-    SEARCH_AREA_TOO_LARGE = SEARCH_AREA_TOO_LARGE_REASON
     UNCONNECTED = UNCONNECTED_ROAD_REASON
 
 

@@ -59,6 +59,7 @@ from app.domain.route import (
     RouteEditResult,
     RouteKind,
     passed_points,
+    road_line_reach,
 )
 
 logger = logging.getLogger("ridecompass.generate")
@@ -73,13 +74,6 @@ class _Unprepared(Enum):
     NO_ROAD_DATA = NO_ROAD_DATA_REASON
 
 
-#: 押した点を道でつなぐときの、土台を作れなかった理由の言い換え。始まりの点を寄せられないのも、道でつなげないのと同じに伝える。
-_ROAD_LINE_REFUSALS = {
-    _Unprepared.SEARCH_AREA_TOO_LARGE: RoadLineRefusal.SEARCH_AREA_TOO_LARGE,
-    _Unprepared.BUSY: RoadLineRefusal.BUSY,
-    _Unprepared.ORIGIN_OFF_ROAD: RoadLineRefusal.UNCONNECTED,
-    _Unprepared.NO_ROAD_DATA: RoadLineRefusal.UNCONNECTED,
-}
 
 
 async def _widening[T](radius_km: float, attempt: Callable[[float], Awaitable[T]]) -> tuple[T, float]:
@@ -292,7 +286,7 @@ class RouteGenerator:
         detail = f"points={len(points)} drawn={len(drawn)}"
         apart = max(haversine_distance_km(a, b) for a, b in pairwise(points))
         # 押した点の間の道が回り込む分として、点どうしの2倍の長さまでの道が届く所を取る。道へ寄せて動く分も足す。
-        covered = [*points[1:], *(point for line in drawn for point in line.line)]
+        covered = road_line_reach(points, drawn)
 
         async def attempt(radius_km: float) -> tuple[RoadLine | None, str] | _Unprepared:
             context = await self._prepare(points[0], covered, radius_km, start_time, log_label="road-line", log_detail=detail)
@@ -307,7 +301,8 @@ class RouteGenerator:
 
         found, radius_km = await _widening(reach_beyond(2 * apart, apart) + self._rules.same_place_m / 1000, attempt)
         if isinstance(found, _Unprepared):
-            return _ROAD_LINE_REFUSALS[found]
+            # 混み合いのほかは、押す所を変えれば済むので、道でつなげないのと同じに伝える（生成の文は距離・経由地を直させる）。
+            return RoadLineRefusal.BUSY if found is _Unprepared.BUSY else RoadLineRefusal.UNCONNECTED
         line, steps = found
         steps = f"radius_km={radius_km:.1f} {steps}"
         if line is None:
