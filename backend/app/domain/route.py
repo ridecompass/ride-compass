@@ -284,7 +284,7 @@ class RouteSegmentDetail(SectionFacts):
     """ルートの1区間（Edge、応答では`SEGMENT_BIN_DISTANCE_KM`ごとのビン）の詳細。道の事実に、ルートで決まるもの（到着予定・代償・
     好む・避ける道・規制の見込み）を足したもの。地図のルートの線の塗りと区間の小窓が読む。"""
 
-    estimated_arrival_time: str | None = None
+    estimated_arrival_time: str
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
     # 区間の、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。区間の遷移の漕ぎ出しも入る）。ルートの線は地図のレンズと同じ段でこれを塗る。
@@ -394,8 +394,6 @@ class HardSpot(StrictModel):
     # 門・柵等の1か所だけなら、同じ値。
     start_km: float
     end_km: float
-    # いつもNone。開いたままの前の版の画面は、この欄が無いと描けずに落ちる。
-    axis_id: None = None
 
 
 class EvaluatedRoute(StrictModel):
@@ -453,8 +451,8 @@ class EvaluatedRoute(StrictModel):
 class CandidateOrder(StrictModel):
     """生成の応答が候補を比べた値。応答はこの値の小さい順に並ぶ。"""
 
-    # 目標距離がある生成ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりにした秒（レンズの値と同じ桁へ
-    # 丸めたもの）。無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用（`cost_seconds`）の合計。
+    # 目標距離がある生成と、その目標距離を添えたルート編集ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりに
+    # した秒（レンズの値と同じ桁へ丸めたもの）。ほかはFalseで、`seconds`は費用（`cost_seconds`）の合計。
     per_km: bool
     seconds: float
 

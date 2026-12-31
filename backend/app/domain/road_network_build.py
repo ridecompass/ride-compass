@@ -130,8 +130,7 @@ def regulation_arrays(edge_way_id: np.ndarray, edge_segment: np.ndarray, edge_fo
         **turn_fields(regulations.turns),
     }
     return fields, regulation_codes(np.arange(len(row_key)), fields["edge_regulation_start"], count, regulation,
-                                    fields["regulation_kind"], slot_count, invariant_slots(regulations.slot_values),
-                                    slotless_active=True)
+                                    fields["regulation_kind"], slot_count, invariant_slots(regulations.slot_values))
 
 
 def turn_fields(turns: np.ndarray) -> dict[str, np.ndarray]:
@@ -157,8 +156,8 @@ class NetworkColumns(Protocol):
         """行数の決まった列を0で埋めて作り、書ける配列として返す。"""
         ...
 
-    def growing(self, name: str, dtype: Any, trailing: tuple[int, ...] = ()) -> GrowingColumn:
-        """書き足していく列を作る（`trailing`は2次元目以降の形）。"""
+    def growing(self, name: str, dtype: Any) -> GrowingColumn:
+        """書き足していく1次元の列を作る。"""
         ...
 
     def __getitem__(self, name: str) -> np.ndarray:

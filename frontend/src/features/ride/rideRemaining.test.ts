@@ -51,11 +51,6 @@ describe("rideRemaining: ルートの残りと到着予想", () => {
       expect(remaining?.arrivalAt).toEqual(new Date(FIXED_AT + minutes * MINUTE_MS));
     },
   );
-
-  it("区間の到達予想が欠けているルートは、残りは出し到着予想は出さない", () => {
-    const route = { ...ROUTE, segments: [ROUTE.segments[0], { ...ROUTE.segments[1], estimated_arrival_time: null }] };
-    expect(rideRemaining(route, 1, FIXED_AT)).toEqual({ remainingKm: 4, arrivalAt: null });
-  });
 });
 
 describe("rideClock: ルートの上の距離を通る見込みの時刻", () => {

@@ -41,6 +41,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** 端末の保存の口の属性を読む。関数は本物の保存に結んで返す。 */
+function bindMethod(target: Storage, name: string | symbol): unknown {
+  const value: unknown = Reflect.get(target, name);
+  return typeof value === "function" ? value.bind(target) : value;
+}
+
 describe("走りの記録", () => {
   it("走行モードの間の位置・候補と生成の条件・見せた予報・休むを1つの走りとして溜め、案内を終了と何も聞かずにその走りを送る。送れなければ知らせずに端末に残して次に案内を終えたときに一緒に送り、送れたら端末から消す", async () => {
     onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
@@ -114,5 +120,38 @@ describe("走りの記録", () => {
     await upload.answer(0, new Response(null, { status: 204 }));
     await waitFor(() => expect(pendingRideUploads().length).toBe(0));
     expect(intro()).toBeInTheDocument();
+  });
+
+  it("走行の計測を端末に書けなくても、走りは案内の終わりまで記録して送る", async () => {
+    onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
+    const sent = onUrl("*/api/rides", () => new Response(null, { status: 204 }));
+    const storage = window.localStorage;
+    vi.spyOn(window, "localStorage", "get").mockReturnValue(
+      new Proxy(storage, {
+        get: (target, name) =>
+          name === "setItem"
+            ? (key: string, value: string) => {
+                if (key === "ridecompass:ride-metrics") throw new DOMException("容量の上限", "QuotaExceededError");
+                target.setItem(key, value);
+              }
+            : bindMethod(target, name),
+      }),
+    );
+    const geolocation = installGeolocation(HERE);
+    const { user } = renderHome();
+    jobs.respond([RIDDEN], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
+
+    await user.click(rideButton());
+    geolocation.deliver({ ...RIDDEN_MIDDLE, timestamp: Date.now() + 1_000 });
+    await user.click(rideButton());
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const ride = (await gunzippedJson(sent[0])) as RideUploadBody;
+    expect(ride.points).toHaveLength(1);
+    expect(ride.events.map(([, kind]) => kind)).toEqual(expect.arrayContaining(["start", "end"]));
   });
 });

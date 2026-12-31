@@ -56,9 +56,10 @@ export default function RouteProfilesPanel({ standard, renderSettingsEditor }: R
   const save = useMutation(
     {
       mutationFn: (body: RouteProfiles) => replaceRouteProfiles(body),
-      onSuccess: (written) => {
+      onSuccess: (written, sent) => {
         client.setQueryData(ROUTE_PROFILES_QUERY_KEY, written);
-        setDraft(null);
+        // 送った全体のままのときだけ下書きを消す（保存を待つ間に打った字は、次に保存するまで残す）。
+        setDraft((current) => (JSON.stringify(current) === JSON.stringify(sent.profiles) ? null : current));
       },
     },
     client,

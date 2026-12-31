@@ -15,6 +15,7 @@ import {
   type BatteryReading,
   type PerformanceTally,
 } from "@/lib/rideMetricsObserve";
+import { debugLog } from "@/lib/debugLog";
 import { readStored, writeStored } from "@/lib/safeStorage";
 
 const STORAGE_KEY = "ridecompass:ride-metrics";
@@ -168,11 +169,20 @@ function closeMinute(nowMs: number): void {
     heapMb: heapMb(),
   };
   log.rows = [...log.rows, row].slice(-MAX_ROWS);
-  writeStored(STORAGE_KEY, LABEL, log);
+  writeLog(log);
   const next = freshMinute(nowMs);
   // 位置の届く間隔は区切りをまたいで測る。
   next.lastFixMs = minute.lastFixMs;
   recording.minute = next;
+}
+
+/** 計測を端末に書く。書けなくても走行と走りの記録は止めず、その1回をデバッグログに残して続ける。 */
+function writeLog(log: RideMetricsLog): void {
+  try {
+    writeStored(STORAGE_KEY, LABEL, log);
+  } catch (error) {
+    debugLog("ride:metrics", "走行の計測を端末に書けなかった", { error: String(error) }, "warn");
+  }
 }
 
 /** 走行モードを始めたとき。前の走行中の動作ログを消して記録を始める。 */
@@ -188,7 +198,7 @@ export function startRideMetrics(): void {
     },
     rows: [],
   };
-  writeStored(STORAGE_KEY, LABEL, log);
+  writeLog(log);
   const onVisibility = () => {
     if (recording === null) return;
     const now = Date.now();

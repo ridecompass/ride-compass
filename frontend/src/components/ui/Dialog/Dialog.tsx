@@ -41,6 +41,8 @@ interface DialogContentProps {
   /** 重なり順（globals.cssの--z-*）。`confirm`は確認の窓と、利用者の操作の結果を知らせる窓で、開いた浮きパネル（「地図に表示する
    * 情報」の一覧・地点の小窓・全面の画面等）があってもその上に出す。 */
   layer?: "panel" | "confirm";
+  /** 閉じたあと。渡すと、開いた口へ焦点を戻す既定の代わりに、呼び手がここで焦点を移す。 */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 const DIALOG_LAYER = { panel: "z-(--z-floating-panel)", confirm: "z-(--z-confirm-dialog)" };
@@ -53,7 +55,7 @@ function focusOn(element: Element): boolean {
 }
 
 /** 窓を開いた所へ、閉じたら焦点を戻す（Radix は Trigger の部品から開いた窓にしか戻さない）。消えていればその近くへ。 */
-function useReturnFocus() {
+function useReturnFocus(onCloseAutoFocus?: (event: Event) => void) {
   const opener = useRef<{ element: Element; ancestors: Element[] } | null>(null);
   return {
     onOpenAutoFocus: () => {
@@ -63,9 +65,10 @@ function useReturnFocus() {
       opener.current = element && element !== document.body ? { element, ancestors } : null;
     },
     onCloseAutoFocus: (event: Event) => {
-      event.preventDefault();
       const from = opener.current;
       opener.current = null;
+      if (onCloseAutoFocus) return onCloseAutoFocus(event);
+      event.preventDefault();
       if (!from || focusOn(from.element)) return;
       from.ancestors.some(
         (ancestor) =>
@@ -78,10 +81,10 @@ function useReturnFocus() {
   };
 }
 
-export function DialogContent({ title, children, layer = "panel" }: DialogContentProps) {
+export function DialogContent({ title, children, layer = "panel", onCloseAutoFocus }: DialogContentProps) {
   const t = useTranslations("common");
   useBackClosesDialog();
-  const returnFocus = useReturnFocus();
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className={cn("fixed inset-0 bg-black/40", DIALOG_LAYER[layer])} />
@@ -143,6 +146,7 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** 見出しの問いに添える本文。問いだけで足りれば渡さない。 */
   children?: React.ReactNode;
+  onCloseAutoFocus?: DialogContentProps["onCloseAutoFocus"];
 }
 
 // 消す等の取り消せない操作や、事故で起きると困る操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは
@@ -155,6 +159,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   children,
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   const t = useTranslations("common");
   return (
@@ -164,7 +169,7 @@ export function ConfirmDialog({
         if (!next) onCancel();
       }}
     >
-      <DialogContent title={title} layer="confirm">
+      <DialogContent title={title} layer="confirm" onCloseAutoFocus={onCloseAutoFocus}>
         {children && <p className={cn(textVariants({ variant: "hint" }), "mb-3")}>{children}</p>}
         <div className="flex justify-end gap-2">
           <Button usage={t("dialog.cancelUsage")} onClick={onCancel}>

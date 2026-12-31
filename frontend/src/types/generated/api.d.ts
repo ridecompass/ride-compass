@@ -991,9 +991,9 @@ export interface components {
             op: "condition";
             /**
              * Name
-             * @enum {string}
+             * @constant
              */
-            name: "bearing_deg" | "speed_kmh";
+            name: "bearing_deg";
         };
         /** ConditionTerm */
         ConditionTerm: {
@@ -1291,8 +1291,6 @@ export interface components {
             start_km: number;
             /** End Km */
             end_km: number;
-            /** Axis Id */
-            axis_id: null;
         };
         /** ImportRunEntry */
         ImportRunEntry: {
@@ -2313,7 +2311,7 @@ export interface components {
             /** Regulations */
             regulations: components["schemas"]["RegulationNote"][];
             /** Estimated Arrival Time */
-            estimated_arrival_time: string | null;
+            estimated_arrival_time: string;
             penalty: components["schemas"]["PenaltyBreakdown"];
             /** Lens Seconds Per Km */
             lens_seconds_per_km: {
