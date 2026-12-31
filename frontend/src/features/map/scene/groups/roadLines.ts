@@ -153,8 +153,8 @@ function opacityExpression(layer: RoadMapLayerView, value: unknown): unknown {
 const MIN_TRACK_WIDTH_PX = 1;
 
 /** 出ている本数のうち`index`本目の、太さと横位置（対称に割り付け、1本なら0）。背景の地図の道の太さが分かる間は、その太さを本数で
- * 割って道の幅の中に並べ、層を重ねず、道の外側に描く規制の帯ともぶつけない（区分の太さの違いが線の太さに出る）。分からない間は
- * 決まった太さと間隔で並べる。 */
+ * 割って道の幅の中に並べ、層を重ねず、道の外側に描く規制の帯ともぶつけない（区分の太さの違いが線の太さに出る）。割った太さが
+ * 最小の太さを下回る細い道では、線が消えないことを先に取り、道の幅からはみ出す。分からない間は決まった太さと間隔で並べる。 */
 function trackPaint(
   width: BasemapRoadWidth | null,
   index: number,
