@@ -38,6 +38,12 @@ export function useRideProgress({
   onRestore,
 }: UseRideProgressInputs): RouteProgress {
   const [restored, setRestored] = useState<RideSession | null>(null);
+  // 走行モードを止めたら、前に当てた位置は使い終えている（同じ候補で走り直すと、始点からになる）。
+  const [wasRiding, setWasRiding] = useState(riding);
+  if (riding !== wasRiding) {
+    setWasRiding(riding);
+    if (!riding) setRestored(null);
+  }
   const startKm = restored !== null && route === restored.route ? restored.km : null;
   const progress = useRouteProgress(
     riding ? (route?.segments ?? null) : null,

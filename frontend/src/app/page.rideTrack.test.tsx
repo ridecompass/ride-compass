@@ -41,6 +41,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** 端末の保存の口の属性を読む。関数は本物の保存に結んで返す。 */
+function bindMethod(target: Storage, name: string | symbol): unknown {
+  const value: unknown = Reflect.get(target, name);
+  return typeof value === "function" ? value.bind(target) : value;
+}
+
 describe("走りの記録", () => {
   it("走行モードの間の位置・候補と生成の条件・見せた予報・休むを1つの走りとして溜め、案内を終了と何も聞かずにその走りを送る。送れなければ知らせずに端末に残して次に案内を終えたときに一緒に送り、送れたら端末から消す", async () => {
     onSameOrigin("GET", "/api/version", () => Response.json({ commit: "abc1234", started_at: "2026-11-16T00:00:00Z" }));
@@ -128,7 +134,7 @@ describe("走りの記録", () => {
                 if (key === "ridecompass:ride-metrics") throw new DOMException("容量の上限", "QuotaExceededError");
                 target.setItem(key, value);
               }
-            : Reflect.get(target, name).bind(target),
+            : bindMethod(target, name),
       }),
     );
     const geolocation = installGeolocation(HERE);

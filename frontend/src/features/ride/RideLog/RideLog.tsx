@@ -98,7 +98,7 @@ function RideList(props: RideLogProps) {
 
   if (rides.error) return <ErrorText error={rides.error} />;
   if (rides.data === undefined) return <Loading />;
-  if (rides.data.length === 0) return <EmptyRides takeFocus={focusEmpty} />;
+  if (rides.data.length === 0) return <EmptyRides takeFocus={focusEmpty} onFocused={() => setFocusEmpty(false)} />;
   const list = rides.data;
 
   // 消した走りの行に焦点があれば（確かめの窓を閉じたあとは、その行の頭にある）、行が消える前に隣の行へ移す（無ければ空の一覧の入口へ）。
@@ -108,8 +108,11 @@ function RideList(props: RideLogProps) {
     const row = toggles.current.get(rideId)?.closest("li");
     const active = document.activeElement;
     if (row && active !== document.body && !row.contains(active)) return;
-    const index = list.findIndex((ride) => ride.id === rideId);
-    const neighbor = list[index + 1] ?? list[index - 1];
+    // 消す間に畳まれると、この関数は畳む前の描画のものなので、一覧は今の取得のデータから読む。
+    const now = client.getQueryData<RideSummary[]>(RIDES_KEY) ?? [];
+    const index = now.findIndex((ride) => ride.id === rideId);
+    if (index === -1) return;
+    const neighbor = now[index + 1] ?? now[index - 1];
     if (neighbor) toggles.current.get(neighbor.id)?.focus();
     else setFocusEmpty(true);
   };
@@ -182,13 +185,15 @@ function GhostRideRow() {
  * 走りがまだ無い間の一覧: 空いた枠（走行ログの行の薄い見本）の左に、地図の「走行モード」のボタンと同じ形の入口を置く。押すと地図の画面へ
  * 戻る。文は読み上げにだけ持たせる。
  */
-function EmptyRides({ takeFocus }: { takeFocus: boolean }) {
+function EmptyRides({ takeFocus, onFocused }: { takeFocus: boolean; onFocused: () => void }) {
   const t = useTranslations();
   const entry = useRef<HTMLAnchorElement>(null);
   // React の autoFocus はリンクに効かないので、描いたあとに移す。
   useEffect(() => {
-    if (takeFocus) entry.current?.focus();
-  }, [takeFocus]);
+    if (!takeFocus) return;
+    entry.current?.focus();
+    onFocused();
+  }, [takeFocus, onFocused]);
   return (
     <div role="status" className="flex items-center gap-2 rounded-sm border border-dashed border-border-strong p-2">
       <Link
