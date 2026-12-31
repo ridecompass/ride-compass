@@ -77,7 +77,7 @@ class RideBandRows:
         length_m = np.asarray(length_m, dtype=np.float64)
         ridden = np.zeros((2, len(bands), len(length_m)))
         for index, band in enumerate(bands):
-            ridden[0, index], ridden[1, index] = _along_band(band, ends, length_m)
+            ridden[0, index], ridden[1, index] = along_line(band.path, band.width_m / 2.0, ends, length_m)
         return cls(ridden[0], ridden[1], length_m, multiplier)
 
     def take(self, rows: np.ndarray) -> "RideBandRows":
@@ -103,14 +103,15 @@ def _covered_m(begins: np.ndarray, ends: np.ndarray) -> float:
     return float(np.maximum(ends[order] - np.maximum(begins[order], reached[:-1]), 0.0).sum())
 
 
-def _along_band(
-    band: RideBandMark, ends: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray], length_m: np.ndarray,
+def along_line(
+    path: Sequence[Coordinates], half: float, ends: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray], length_m: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """両端が帯の中にあり、線に沿って前へ進む区間の、進み始めと進み終わり（m）。距離は帯の始まりの緯度で経度を縮めた平面の m で測る。"""
+    """両端が線`path`（描いた向きの順）から`half` m の中にあり、線に沿って前へ進む区間の、線の始まりから測った進み始めと進み終わり（m）。前へ
+    進まない区間は、どちらも0。`ends`は区間ごとの始点の緯度・経度と終点の緯度・経度（度）。距離は線の始まりの緯度で経度を縮めた平面の m で測る。"""
     from_lat, from_lon, to_lat, to_lon = ends
-    origin = band.path[0]
-    line_x, line_y = plane_m(np.array([p.latitude for p in band.path]), np.array([p.longitude for p in band.path]), origin)
-    line, half = shapely.linestrings(line_x, line_y), band.width_m / 2.0
+    origin = path[0]
+    line_x, line_y = plane_m(np.array([p.latitude for p in path]), np.array([p.longitude for p in path]), origin)
+    line = shapely.linestrings(line_x, line_y)
     fx, fy = plane_m(from_lat, from_lon, origin)
     tx, ty = plane_m(to_lat, to_lon, origin)
     begins, finishes = np.zeros(len(length_m)), np.zeros(len(length_m))

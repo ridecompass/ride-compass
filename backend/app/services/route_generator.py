@@ -53,6 +53,7 @@ from app.domain.route import (
     EvaluatedRoute,
     RouteCandidate,
     RouteKind,
+    passed_points,
 )
 
 logger = logging.getLogger("ridecompass.generate")
@@ -171,7 +172,7 @@ class RouteGenerator:
     def _first_radius_km(self, origin: Coordinates, order: _Order) -> float:
         """始めに切り出す範囲の、置いた点を覆う矩形の外の長さ（km）。道へ寄せて動く分として、同じ道とみなす幅を足す（足りなければ広げる
         ので、答えは変わらない）。"""
-        stops = [origin, *order.points.waypoints, order.points.destination or origin]
+        stops = [origin, *order.points.passed, *([] if order.points.destination else [origin])]
         return order.reach_km(stops, self._rules) + self._rules.same_place_m / 1000
 
     async def _prepare(
@@ -338,7 +339,7 @@ class RouteGenerator:
                 corrected = None if end is None else end.corrected_destination
                 if kept and end is not None:
                     kind = "loop" if end.node == context.origin_node else "destination"
-                found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
+                found = await edited_routes(self._engine, context, edit, passed_points(points.waypoints), end, max_routes, start_time)
                 break
             except RoutingError as exc:
                 # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。

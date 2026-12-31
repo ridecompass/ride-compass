@@ -37,6 +37,8 @@ from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material
 from app.domain.route import (
     Coordinates,
     EvaluatedRoute,
+    RoadWaypoint,
+    Waypoint,
 )
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics, build_lazy_road_graph, build_search_graph_statics
 from app.domain.road_shapes import RoadShapes
@@ -51,6 +53,7 @@ from app.domain.loop_routing import TracedLoop, waypoint_offsets_along
 from app.services.weather_service import WeatherService
 from app.services.road_graph_candidates import evaluate_routes
 from app.services.road_graph_context import (
+    PlacedRoad,
     PlacedStops,
     ResolvedEnd,
     RoadGraphContext,
@@ -82,6 +85,13 @@ class _SearchGraph:
     node_lon: np.ndarray
     # `road_graph_context.py: RoadGraphContext`と同じ意味。
     outside: np.ndarray
+
+
+def _snapped_node(context: RoadGraphContext, point: Coordinates) -> int:
+    snapped = snap_point(context, point)
+    if snapped is None:
+        raise RoutingError("could not snap waypoints to road graph")
+    return snapped[0]
 
 
 class RoadGraphEngine:
@@ -304,24 +314,25 @@ class RoadGraphEngine:
         return await run_step(resolve_end, context, destination)
 
     async def place_stops(
-        self, context: RoadGraphContext, waypoints: Sequence[Coordinates], end: ResolvedEnd | None, *, ridden: Sequence[int] = (),
+        self, context: RoadGraphContext, waypoints: Sequence[Waypoint], end: ResolvedEnd | None, *, ridden: Sequence[int] = (),
     ) -> PlacedStops:
-        """道の選びが順に通る交差点。経由地は、出発地と同じ決まりで道へ寄せる（`snap_point`）。`ridden`は出発地からもう決まっている道（区間の
-        番号列）。経由地か終点を寄せられなければ`RoutingError`。"""
+        """道の選びが順に通る交差点。経由地（道は押した点のそれぞれ）は、出発地と同じ決まりで道へ寄せる（`snap_point`）。`ridden`は出発地から
+        もう決まっている道（区間の番号列）。経由地か終点を寄せられなければ`RoutingError`。"""
         return await run_step(self._place_stops, context, waypoints, end, ridden)
 
     def _place_stops(
-        self, context: RoadGraphContext, waypoints: Sequence[Coordinates], end: ResolvedEnd | None, ridden: Sequence[int],
+        self, context: RoadGraphContext, waypoints: Sequence[Waypoint], end: ResolvedEnd | None, ridden: Sequence[int],
     ) -> PlacedStops:
         if end is None:
             raise RoutingError("could not snap destination to road graph")
-        nodes = [context.origin_node]
-        for point in waypoints:
-            snapped = snap_point(context, point)
-            if snapped is None:
-                raise RoutingError("could not snap waypoints to road graph")
-            nodes.append(snapped[0])
-        return PlacedStops(nodes, end.node, tuple(ridden))
+        nodes, roads = [context.origin_node], []
+        for waypoint in waypoints:
+            pressed = [_snapped_node(context, point) for point in (waypoint.points if isinstance(waypoint, RoadWaypoint) else [waypoint])]
+            if isinstance(waypoint, RoadWaypoint):
+                roads.append(PlacedRoad(len(nodes), tuple(pressed), tuple(waypoint.line)))
+                pressed = [pressed[0], pressed[-1]]
+            nodes.extend(pressed)
+        return PlacedStops(nodes, end.node, tuple(ridden), tuple(roads))
 
     async def select_routes(
         self, context: RoadGraphContext, stops: PlacedStops, target_m: float | None, max_routes: int, untried: Untried | None = None,
@@ -380,7 +391,8 @@ class RoadGraphEngine:
         if blocked or (regulated is not None and regulated.closed):
             raise RoutingError(f"経路が、通る時刻に通れない所を通ります count={blocked}")
         return TracedLoop(bearing=None, distance_km=path_km(context, path), data=path, leg_of_edge=leg_of_edge,
-                          waypoint_offsets=waypoint_offsets_along([tails[0], *heads], [None if found is None else found[0] for found in snapped]))
+                          waypoint_offsets=waypoint_offsets_along([tails[0], *heads], [None if found is None else found[0] for found in snapped]),
+                          road_joins=[])
 
     async def evaluate_loops(
         self, context: RoadGraphContext, traced: list[TracedLoop], start_time: datetime

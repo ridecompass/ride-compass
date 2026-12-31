@@ -1,7 +1,7 @@
 """1回の検索の進め方: ルートを作り、量り、選び、利用者への知らせを決める。どの順で・いつまで探すかは、ここだけが持つ。"""
 
 import math
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -11,6 +11,7 @@ from queue import SimpleQueue
 import numpy as np
 
 from app.domain.errors import SequelExpiredError
+from app.domain.fixed_roads import spelled_out
 from app.domain.no_route_reasons import TOO_FAR_FOR_LENGTH_NOTICE, no_route_of_length_reason
 from app.domain.road_costs import RoadCosts, lightest_through
 from app.domain.road_shapes import RoadShapes
@@ -105,6 +106,13 @@ class RouteSearch:
     showable: Callable[[int], None]
     #: 前の検索が残した材料。あれば、初めのルートを作らずに、その続きから探す。
     untried: Untried | None = None
+    #: 置いた点の間の番号→その間を走る決まった道（`fixed_roads.py: FixedRoad.path`）。そこは替えない。
+    fixed: Mapping[int, np.ndarray] = field(default_factory=dict)
+
+    @property
+    def spelled(self) -> list[int]:
+        """`stops`の、決まった道の間を、その道が通る交差点で埋めたもの。"""
+        return spelled_out(self.costs, self.stops, self.fixed)
 
     @property
     def loop(self) -> bool:
@@ -113,8 +121,8 @@ class RouteSearch:
     def routes(self, target_m: float | None) -> FoundRoutes:
         """`stops`を順に通るルートを探して選ぶ。`target_m`は目標距離（指定が無ければNone）。置いた点へは着けてもその距離のルートが無い時は、
         距離の指定が無いものとして探し、知らせを付ける。"""
-        steps, notices, placed = _Steps(), list[str](), len(set(self.stops)) > 1
-        if target_m is not None and placed and lightest_through(self.costs.by_length(), self.stops)[1] > target_m * (1 + self.rules.margin):
+        steps, notices, placed = _Steps(), list[str](), len(set(self.stops)) > 1 or bool(self.fixed)
+        if target_m is not None and placed and lightest_through(self.costs.by_length(), self.stops, fixed=self.fixed)[1] > target_m * (1 + self.rules.margin):
             target_m, notices = None, [TOO_FAR_FOR_LENGTH_NOTICE]
         steps.passed("reachable")
         with ThreadPoolExecutor(self.workers) as pool:
@@ -124,7 +132,7 @@ class RouteSearch:
             table = ShortcutCosts(self.roads.shortcuts(), self.costs.unchanging(), pool, self.workers)
             first, last = shapes.start[:-1], shapes.start[1:] - 1
             place = ((shapes.x[first] + shapes.x[last]) / 2, (shapes.y[first] + shapes.y[last]) / 2)
-            starts = RouteStarts(self.costs, table, dots, place, rules.margin, self.roads.dead)
+            starts = RouteStarts(self.costs, table, dots, place, rules.margin, self.roads.dead, self.fixed)
             steps.passed("tables")
             lightening = None
             if target_m is not None:
@@ -146,12 +154,13 @@ class RouteSearch:
                        given=() if untried is None else untried.given, floor=np.inf if untried is None else untried.least)
 
     def _measurer(self, rows: ShortcutRows | None, target_m: float | None) -> RouteMeasurer:
-        return RouteMeasurer(self.costs, self.roads.shapes, rows, self.rules, target_m=target_m, origin=self.stops[0], stops=self.stops[1:])
+        spelled = self.spelled
+        return RouteMeasurer(self.costs, self.roads.shapes, rows, self.rules, target_m=target_m, origin=spelled[0], stops=spelled[1:])
 
     def _free(self, starts: RouteStarts, pool: ThreadPoolExecutor, steps: _Steps) -> tuple[Picking, list[MeasuredRoute]]:
         """距離の指定が無いルート: 一番軽い・一番速い・一番短い道と、途中で1か所、別の所を通る道。"""
         weights = [self.costs, self.costs.by_seconds(), self.costs.by_length()]
-        lightest = pool.map(lambda some: lightest_through(some, self.stops, self.roads.exits), weights)
+        lightest = pool.map(lambda some: lightest_through(some, self.stops, self.roads.exits, self.fixed), weights)
         # 一番短い道は着く時刻を見ずに探すので、通れない所をつなぎ直す。
         made = [self.costs.opened(np.concatenate(legs), self.stops) for legs, _ in lightest if legs]
         made += starts.others(self.stops, self.count, pool)
@@ -166,7 +175,8 @@ class RouteSearch:
                    place: tuple[np.ndarray, np.ndarray], pool: ThreadPoolExecutor, steps: _Steps) -> tuple[Picking, list[MeasuredRoute], "_Lightening"]:
         """目標距離に合うルート。続きなら、初めのルートは作らない。"""
         ways = self.count
-        changes = RouteChanges(table, dots, place, self.rules, target_m=target_m, stops=self.stops, dead=self.roads.dead)
+        changes = RouteChanges(table, dots, place, self.rules, target_m=target_m, stops=self.spelled, held=_held(self.stops, self.fixed),
+                               dead=self.roads.dead)
         gaps = starts.gaps(self.stops, target_m, ways, pool)
         begun = [] if self.untried is not None else starts.begun(gaps, self.stops, target_m, ways, pool)
         steps.passed("starts")
@@ -183,6 +193,17 @@ class RouteSearch:
         values = lightening.run(begun, sifted)
         steps.passed("lighten")
         return picking, values, lightening
+
+
+def _held(stops: Sequence[int], fixed: Mapping[int, np.ndarray]) -> frozenset[int]:
+    """`RouteSearch.spelled`の間のうち、決まった道の区間1つずつの間の番号。"""
+    held, at = set[int](), 0
+    for k in range(len(stops) - 1):
+        count = len(fixed[k]) if k in fixed else 1
+        if k in fixed:
+            held.update(range(at, at + count))
+        at += count
+    return frozenset(held)
 
 
 class _Measurers:

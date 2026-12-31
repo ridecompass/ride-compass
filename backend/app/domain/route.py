@@ -50,18 +50,41 @@ class Coordinates(StrictModel):
     longitude: Longitude
 
 
-# 経由地の数の上限。経由地ごとにレグの探索が1本増える。
+# 経由地（点と道を合わせた）の数の上限。経由地ごとにレグの探索が1本増える。
 MAX_WAYPOINTS = 8
 
 
 def _check_waypoint_count(value: object) -> object:
     if isinstance(value, list) and len(value) > MAX_WAYPOINTS:
-        raise PydanticCustomError("route_request", f"経由地は{MAX_WAYPOINTS}地点までです。")
+        raise PydanticCustomError("route_request", f"経由地は点と道を合わせて{MAX_WAYPOINTS}つまでです。")
     return value
 
 
-#: 要求が運ぶ経由地（通る順）。数の上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
-Waypoints = Annotated[list[Coordinates], Field(max_length=MAX_WAYPOINTS), BeforeValidator(_check_waypoint_count)]
+#: 要求が運ぶ点の経由地（通る順）。数の上限は、制約（英語の文を返す）より先に日本語で止める。制約は契約に載せるため残す。
+PointWaypoints = Annotated[list[Coordinates], Field(max_length=MAX_WAYPOINTS), BeforeValidator(_check_waypoint_count)]
+
+# 必ず通る道1本の、押した点と見せた線の点の数の上限。
+MAX_ROAD_POINTS = 100
+MAX_ROAD_LINE_POINTS = 5000
+
+
+class RoadWaypoint(StrictModel):
+    """必ず通る道。押した点`points`（始まり・直した所・終わり）を順に通り、点と点の間は画面に見せた線`line`（引いた向きの順）に沿って走る。"""
+
+    points: list[Coordinates] = Field(min_length=2, max_length=MAX_ROAD_POINTS)
+    line: list[Coordinates] = Field(min_length=2, max_length=MAX_ROAD_LINE_POINTS)
+
+
+#: 経由地1つ。点か、必ず通る道。
+Waypoint = Coordinates | RoadWaypoint
+
+#: 要求が運ぶ経由地（通る順）。上限は点と道を合わせた数。
+Waypoints = Annotated[list[Waypoint], Field(max_length=MAX_WAYPOINTS), BeforeValidator(_check_waypoint_count)]
+
+
+def passed_points(waypoints: Sequence[Waypoint]) -> list[Coordinates]:
+    """経由地が順に通る点（道は押した点）。"""
+    return [point for waypoint in waypoints for point in (waypoint.points if isinstance(waypoint, RoadWaypoint) else [waypoint])]
 
 
 class RoadClassStretch(StrictModel):
@@ -397,6 +420,8 @@ class EvaluatedRoute(StrictModel):
     waypoint_distances_km: list[float]
     # 要求の地図に描いた走りたい帯ごとの、帯の線に沿って描いた向きへ進んだ長さ（km、帯の並び。同じ所を2回走った分は1回。帯が無ければ空）。
     ride_band_km: list[float]
+    # 経由地の道ごとの、画面に見せた線から外れた所（一方通行の逆走・通行禁止・途切れ）を近くの道でつないだ数（経由地の道の並び。道が無ければ空）。
+    road_joins: list[int]
 
 
 class CandidateOrder(StrictModel):

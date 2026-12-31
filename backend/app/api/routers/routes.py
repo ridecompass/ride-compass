@@ -26,6 +26,7 @@ from app.domain.route_request import (
     NoDistanceTarget,
     RequestedConditions,
     RouteTarget,
+    check_edited_waypoints,
     check_points_within_reach,
     nothing_to_generate_error,
 )
@@ -91,6 +92,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
             origin = Coordinates(latitude=self.latitude, longitude=self.longitude)
             check_points_within_reach(max(haversine_distance_km(origin, point) for point in points))
         if self.edit is not None:
+            check_edited_waypoints(fixed)
             self._target = EditTarget(points=fixed, edit=self.edit)
         elif self.distance_km is not None:
             self._target = DistanceTarget(distance_km=self.distance_km, points=fixed)

@@ -5,7 +5,7 @@
 """
 
 import math
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -71,9 +71,10 @@ def changed(path: Sequence[int] | np.ndarray, changes: Iterable[Change]) -> np.n
 
 class RouteChanges:
     def __init__(self, table: ShortcutCosts, dots: RoadDots, place: tuple[np.ndarray, np.ndarray], rules: RouteRules, *,
-                 target_m: float, stops: Sequence[int], dead: np.ndarray):
-        """`place`は区間ごとの真ん中の位置（平面のm）、`stops`は順に通る置いた点（出発地と終点を含む）、`dead`は区間ごとの、袋小路の奥か。"""
-        self._dead = dead
+                 target_m: float, stops: Sequence[int], dead: np.ndarray, held: Collection[int] = frozenset()):
+        """`place`は区間ごとの真ん中の位置（平面のm）、`stops`は順に通る置いた点（出発地と終点を含む）、`dead`は区間ごとの、袋小路の奥か。
+        `held`は、替えない置いた点の間の番号。"""
+        self._dead, self._held = dead, held
         # 道を借りる相手の、区間と、区間ごとの、そこを走り終えるまでの重さと長さ。
         self._lent: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
         costs = table.costs
@@ -232,7 +233,7 @@ class RouteChanges:
             comes_back = self.comes_back(line, [*taken, change])
             mark_edges_beside(failed[i, k], self._round_trip(piece) if comes_back else piece, self._dots.table)
             _pass_over(waiting, at + 1, i, k, first, last, edges, begin, end, failed[i, k])
-            if not comes_back and self._worth(line, change.gain, i, k, piece):
+            if not comes_back and int(np.searchsorted(line.fixed, i + 1)) not in self._held and self._worth(line, change.gain, i, k, piece):
                 yield change
             at += 1
 

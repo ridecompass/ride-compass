@@ -3833,7 +3833,14 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/Coordinates"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Coordinates"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RoadWaypoint"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -6329,6 +6336,35 @@
         ],
         "title": "RoadSpan"
       },
+      "RoadWaypoint": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Points"
+          },
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 2,
+            "title": "Line"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "points",
+          "line"
+        ],
+        "title": "RoadWaypoint"
+      },
       "RoadsAtRequest": {
         "properties": {
           "longitude": {
@@ -6550,6 +6586,13 @@
             "type": "array",
             "title": "Ride Band Km"
           },
+          "road_joins": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Road Joins"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -6629,6 +6672,7 @@
           "turns",
           "waypoint_distances_km",
           "ride_band_km",
+          "road_joins",
           "id",
           "kind",
           "is_lightest",
@@ -6870,7 +6914,14 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/Coordinates"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Coordinates"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RoadWaypoint"
+                    }
+                  ]
                 },
                 "type": "array",
                 "maxItems": 8

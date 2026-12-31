@@ -1204,7 +1204,7 @@ export interface components {
             /** Assumed Speed Kmh */
             assumed_speed_kmh: number;
             /** Waypoints */
-            waypoints: components["schemas"]["Coordinates"][] | null;
+            waypoints: (components["schemas"]["Coordinates"] | components["schemas"]["RoadWaypoint"])[] | null;
             destination: components["schemas"]["Coordinates"] | null;
             /** Map Marks */
             map_marks: components["schemas"]["RideBandMark"][];
@@ -1993,6 +1993,13 @@ export interface components {
                 number
             ];
         };
+        /** RoadWaypoint */
+        RoadWaypoint: {
+            /** Points */
+            points: components["schemas"]["Coordinates"][];
+            /** Line */
+            line: components["schemas"]["Coordinates"][];
+        };
         /** RoadsAtRequest */
         RoadsAtRequest: {
             /** Longitude */
@@ -2062,6 +2069,8 @@ export interface components {
             waypoint_distances_km: number[];
             /** Ride Band Km */
             ride_band_km: number[];
+            /** Road Joins */
+            road_joins: number[];
             /** Id */
             id: string;
             /**
@@ -2153,7 +2162,7 @@ export interface components {
             /** Assumed Speed Kmh */
             assumed_speed_kmh: number;
             /** Waypoints */
-            waypoints?: components["schemas"]["Coordinates"][] | null;
+            waypoints?: (components["schemas"]["Coordinates"] | components["schemas"]["RoadWaypoint"])[] | null;
             destination?: components["schemas"]["Coordinates"] | null;
             /**
              * Start Time

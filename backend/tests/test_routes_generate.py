@@ -94,6 +94,10 @@ def _point(osm_node_id):
 RIDE_BAND = {"kind": "ride_band", "path": [_point(CENTER), _point(NORTH_EAST)], "width_m": 100.0}
 
 
+#: 経由地にした道（押した点2つと、その間に見せた線）。
+DRAWN_ROAD = {"points": [_point(CENTER), _point(NORTH_EAST)], "line": [_point(CENTER), _point(NORTH_EAST)]}
+
+
 class World:
     """道路網の置き場と天気の代役。`serve`で置いた道路網（Noneなら置き場が空）が次の生成から効く。"""
 
@@ -390,6 +394,8 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
 @pytest.mark.parametrize("body", [
     {"destination": None},                                           # 出発地だけで、距離も経由地・目的地も無い
     {"waypoints": [_point(CENTER)] * (MAX_WAYPOINTS + 1)},
+    {"waypoints": [_point(CENTER)] * MAX_WAYPOINTS + [DRAWN_ROAD]},  # 点と道を合わせて上限を超える
+    {"waypoints": [DRAWN_ROAD], "edit": _keep(SOUTH_ROAD)},
     {"destination": BEYOND_REACH},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},

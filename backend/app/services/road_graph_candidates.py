@@ -222,6 +222,7 @@ def _build_candidate(
         elevation_gain_m=elevation_gain_m,
         ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
                       for km in context.composer.ride_bands.km_on(ridden.rows)],
+        road_joins=traced.road_joins,
     )
 
 #: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・避け方の倍率を決めた行。

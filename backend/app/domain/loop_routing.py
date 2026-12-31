@@ -4,6 +4,7 @@
 （`services/route_generator.py`）の両方が読むため、どちらにも属さないここに置く。
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 
@@ -26,9 +27,11 @@ class TracedLoop:
     # 置いた経由地を通る所（経路の区間の列での位置。その経由地より前の区間の数）。置いた順に並ぶ。既定値を持たせない——
     # 省略できると、経由地を通る経路が経由地の道のりを持たないまま黙って出る。
     waypoint_offsets: list[int]
+    # 経由地の道ごとの、線から外れた所をつないだ数（`fixed_roads.py: FixedRoad.joins`、経由地の道の並び）。
+    road_joins: list[int]
 
 
-def waypoint_offsets_along(nodes: list[int], waypoint_nodes: list[int | None]) -> list[int]:
+def waypoint_offsets_along(nodes: list[int], waypoint_nodes: Sequence[int | None]) -> list[int]:
     """置いた経由地を、組んだ経路（通るノードの列`nodes`）が置いた順に通る所（`TracedLoop.waypoint_offsets`）。
     `waypoint_nodes`は置いた順の経由地を寄せたNode（寄せられなければNone）。1つでも通らなければ（差し替えで経由地を
     飛ばした・寄せられない）空にする——並びの何番目が何番目の経由地かを崩さないため、通らない経由地だけを抜かない。"""
