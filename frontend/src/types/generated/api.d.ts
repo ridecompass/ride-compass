@@ -2125,6 +2125,8 @@ export interface components {
             status: "failed";
             /** Error */
             error: string;
+            /** Sequel Lost */
+            sequel_lost: boolean;
         };
         /** RouteGenerateJobPending */
         RouteGenerateJobPending: {
