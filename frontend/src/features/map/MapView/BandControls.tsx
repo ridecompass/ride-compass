@@ -242,9 +242,11 @@ export function useBandEditing(
   const [selectedBand, selectedWaypoint] = [selectedOf("band"), selectedOf("waypoint")];
   const selectedRoad =
     active?.mark === "road" ? (roadList.find(({ road }) => road.id === active.index)?.road ?? null) : null;
-  /** 選びを外して`action`をする（入れている足す操作は切らない）。 */
+  /** 選びを外して`action`をする（入れている足す操作は切らない）。道の選びを外したら「必ず通る」を入れ、続けて押す戻す・全削除も道に効かせる。 */
   const release = (action: () => void) => () => {
-    setActive((active) => (active?.index === null ? active : null));
+    setActive((active) =>
+      active?.index === null ? active : active?.mark === "road" ? { mark: "road", index: null } : null,
+    );
     if (failure !== null) roads?.dismissFailure();
     action();
   };

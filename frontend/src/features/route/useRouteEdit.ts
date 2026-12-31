@@ -194,10 +194,7 @@ export function useRouteEdit({
   ) => {
     if (from === null || now === null || from.busy !== null) return;
     patch({ ...from, busy, error: null, refused: false });
-    const next = await work(from, now).catch((error: unknown) => ({
-      error: errorMessage(error, t("failed")),
-      refused: error instanceof NoCandidates,
-    }));
+    const next = await work(from, now).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
     if (!from.abort.signal.aborted) patch({ ...next, busy: null });
   };
 
@@ -221,14 +218,21 @@ export function useRouteEdit({
   /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも無ければ、今と違う道を探す。 */
   const search = () => {
     const { ends, waypoints, bands } = session!.placed.at(-1)!;
-    const work = async (session: Session, now: Shape) => {
-      const made = await ask(session, now, {
+    const work = async (session: Session, now: Shape): Promise<Partial<Session>> => {
+      const change: RouteChange = {
         kind: "section",
         start_km: ends[0],
         stop_km: ends[1],
         waypoints: [...waypoints],
         bands: bands.map(mapMark),
-      });
+      };
+      let made: Awaited<ReturnType<typeof ask>>;
+      try {
+        made = await ask(session, now, change);
+      } catch (error) {
+        if (error instanceof NoCandidates) return { error: error.message, refused: true };
+        throw error;
+      }
       // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
       const named = made.map((route, i) => ({
         name: t("option", { number: String(i + 1) }),

@@ -251,6 +251,14 @@ describe("走りたい所を描く", () => {
     clickMap(end);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
     expect(connected.map(({ body }) => (body as { points: Coordinates[] }).points)).toEqual([[start, end]]);
+    // 引いた道を戻しても「必ず通る」が選ばれて見え、戻す先が帯へ移らない。
+    await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
+    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(0);
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
+    expect(must).toHaveAttribute("aria-pressed", "true");
+    clickMap(start);
+    clickMap(end);
+    await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
 
     // 入り直すと「なるべく通る」が選ばれて見え、「戻す」はその種類（帯）にだけ効く。
