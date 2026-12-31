@@ -17,7 +17,7 @@
 | `features/map/ZoomToShowButton/ZoomToShowButton.tsx` | 今の拡大率では地図に描かないもののチェックの代わりに置く拡大の印。押すと確かめてから描ける拡大率まで地図を拡大する（下記「「拡大すると表示します」の案内」） |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「地図に表示する情報」の「見た目」のタブ。表示する範囲（ルート沿い・地図全体。[地図: 静的レイヤー・道路表示](static-map-layers.md)「ルートの近くの点」）と地図の色（明るい・暗い。[地図: 配色と濃さ](map-colors.md)「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
 | `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の▾1つで、説明と凡例の内訳か案内・取得状態を一緒に行のすぐ下に開く（説明が上。印を2つ並べない）。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）と、地図に出している行の名前の後ろの見本の帯（下記「行の見本」）も持つ |
-| `features/map/LegendBand/LegendBand.tsx` | 凡例の色の段を横に並べた帯（受け皿の行は並べない）。一覧の行の見本と「負荷の色分け」のピルが使う |
+| `features/map/LegendBand/LegendBand.tsx` | 凡例の色の段を横に並べた帯（受け皿の行は並べない）。一覧の行の見本が使う |
 | `features/map/useShownDataStatus.ts` | 一覧の行とレンズのピルが描く取得の状態。待ちは少し続いてから出す（下記「レイヤーのデータ取得状態（地図上チップの状態ドット）」） |
 | `features/map/MapOverlayControls/LegendDetails.tsx` | ▾の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
 | `features/map/view/useRoadAvoidanceColoring.ts` | 避け方の色で塗るか（詳細設定の道路の「避け方の色で表示」・スマホの道路のタブ）と、塗る間に地図の道へ塗る避け方と層の表示（下記「避け方の色」） |
@@ -184,8 +184,8 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 （`useOverlayGroupChoices.ts`の保存の鍵。外した項目は群ごとのレイヤーidの並び）。開け閉めしたことの無い群は、地図に出している項目が無ければ
 たたんで出す（一覧を開いた時点で出していた群は、開いている間に項目を消してもその場ではたたまない。押した行が消えない）。▾の開閉は一時の確かめなので保たない。
 
-**行の見本**: 地図に出している行（今の拡大率で描かない行を除く）は、名前の後ろに、凡例で隠していない段の色を「負荷の色分け」のピルと同じ帯で並べる
-（`features/map/LegendBand/LegendBand.tsx`）。▾を開かなくても、地図の縞・印・道の色がどの行の物かが分かる。名前は添えない（段の名前は▾の凡例が持つ）。
+**行の見本**: 地図に出している行（今の拡大率で描かない行を除く）は、名前の後ろに、凡例で隠していない段の色を平らな帯で並べる
+（`features/map/LegendBand/LegendBand.tsx`。「負荷の色分け」のピルの楔の物差しとは形を分け、どちらの入口の色かを見分けさせる）。▾を開かなくても、地図の縞・印・道の色がどの行の物かが分かる。名前は添えない（段の名前は▾の凡例が持つ）。
 
 レンズの層（`isLensLayer`、レンズの線）は一覧に
 現れず、`layerVisibility`の対象外——表示ON/OFFはレンズ（`LensControl`）が

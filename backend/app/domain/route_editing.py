@@ -11,7 +11,7 @@ import numpy as np
 from pydantic import Field
 
 from app.domain.map_marks import MapMarks, RideBandMark
-from app.domain.route import Coordinates, EvaluatedRoute, RoadSpan, SectionFigures, Waypoints
+from app.domain.route import Coordinates, EvaluatedRoute, PointWaypoints, RoadSpan, SectionFigures
 from app.domain.strict_model import StrictModel
 
 # 要求で受け取るルート1本の道（Edge）の数の上限。1本の候補が数百Edgeで、直しても2本ぶんの長さを超えることはない。
@@ -25,7 +25,7 @@ class SectionChange(StrictModel):
     kind: Literal["section"]
     start_km: float = Field(ge=0)
     stop_km: float = Field(ge=0)
-    waypoints: Waypoints
+    waypoints: PointWaypoints
     bands: MapMarks
 
 

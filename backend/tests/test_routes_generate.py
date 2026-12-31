@@ -2,7 +2,7 @@
 
 確かめるのは、HTTPから見える振る舞いだけ: 要求の検証（422）、ジョブの投稿と取得（202・404。終わるまで待つ取得を含む）、生成の種類
 （周回・目的地・経由地・ルート編集。距離と置いた点の組み合わせ）の振り分け、実際に使った条件のエコー、候補0件の理由、失敗の伝え方、
-同時実行の待ちとレート制限（429）。
+同時実行の待ちとレート制限（429）。押した点を道でつなぐ口（`/api/routes/road-line`）の、その場の応答・断り・レート制限。
 
 裏の生成は本物の`RouteGenerator`とエンジンを、小さな格子の道路網（`tests/route_world.py`）の上で通す。
 差し替えるのはプロセス境界だけ——天気の予報ファイル（生成の開き方の注入の口`get_route_generation_setup_opener`）・
@@ -92,6 +92,10 @@ def _point(osm_node_id):
 
 #: 地図に描いた走りたい帯（格子の真ん中から北東へ、幅100m）。
 RIDE_BAND = {"kind": "ride_band", "path": [_point(CENTER), _point(NORTH_EAST)], "width_m": 100.0}
+
+
+#: 経由地にした道（押した点2つと、その間に見せた線）。
+DRAWN_ROAD = {"points": [_point(CENTER), _point(NORTH_EAST)], "line": [_point(CENTER), _point(NORTH_EAST)]}
 
 
 class World:
@@ -390,6 +394,8 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
 @pytest.mark.parametrize("body", [
     {"destination": None},                                           # 出発地だけで、距離も経由地・目的地も無い
     {"waypoints": [_point(CENTER)] * (MAX_WAYPOINTS + 1)},
+    {"waypoints": [_point(CENTER)] * MAX_WAYPOINTS + [DRAWN_ROAD]},  # 点と道を合わせて上限を超える
+    {"waypoints": [DRAWN_ROAD], "edit": _keep(SOUTH_ROAD)},
     {"destination": BEYOND_REACH},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
@@ -675,3 +681,39 @@ async def test_too_many_requests_from_one_client_are_refused(client):
 
     assert (await _generate(client))["status"] == "done"
     assert (await _post(client)).status_code == 429
+
+
+# --- 押した点を道でつなぐ口 ---
+
+
+async def _post_road_line(client, points, **body):
+    return await client.post("/api/routes/road-line", json={
+        "points": points, "road_avoidance": {}, "assumed_speed_kmh": ASSUMED_SPEED_KMH,
+        "start_time": ALWAYS_SENT["start_time"], **body})
+
+
+async def test_pressed_points_come_back_at_once_as_a_road_that_can_be_placed_as_a_waypoint(client):
+    """押した点をつないだ線は、受け付けて問い合わせる形でなくその場で返り、そのまま経由地の道として生成に送れる。"""
+    response = await _post_road_line(client, [_point(SOUTH_WEST), _point(NORTH_EAST)])
+
+    assert response.status_code == 200, response.text
+    line = response.json()
+    assert line["length_km"] > 0
+    route = (await _generate(client, waypoints=[{"points": line["points"], "line": line["line"]}]))["result"]["routes"][0]
+    assert route["road_joins"] == [0]
+
+
+async def test_points_that_cannot_be_joined_by_roads_are_refused_in_words_the_rider_reads(client):
+    response = await _post_road_line(client, [BEYOND_REACH, {**BEYOND_REACH, "latitude": 37.01}])
+
+    assert response.status_code == 422
+    assert JAPANESE.search(response.json()["detail"])
+
+
+async def test_too_many_road_lines_from_one_client_are_refused(client):
+    for _ in range(settings.road_line_rate_limit_per_minute - 1):
+        rate_limiter.check_rate_limit(f"road-line:{CLIENT_HOST}", settings.road_line_rate_limit_per_minute)
+    points = [_point(SOUTH_WEST), _point(NORTH_EAST)]
+
+    assert (await _post_road_line(client, points)).status_code == 200
+    assert (await _post_road_line(client, points)).status_code == 429

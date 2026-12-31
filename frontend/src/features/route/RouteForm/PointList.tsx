@@ -11,7 +11,8 @@ import { searchFillsScreen } from "@/features/route/PlaceSearch/SearchScreen";
 import type { usePlaceLookup } from "@/features/route/PlaceSearch/usePlaceLookup";
 import { chooseResultOf, pointTitle } from "@/features/route/pointNames";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
-import { waypointsFull } from "@/features/route/usePointPlacement";
+import { isDrawnRoad, waypointsFull } from "@/features/route/usePointPlacement";
+import type { RoadWaypoints } from "@/features/route/useRoadWaypoints";
 import type { SavedPlacesState } from "@/features/route/useSavedPlaces";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/cn";
@@ -19,6 +20,7 @@ import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
 import PointRow from "./PointRow";
+import RoadRow from "./RoadRow";
 import { OriginResetButton, RemovePointButton, ReorderHandle } from "./PointRowActions";
 import { PointPopoverAnchor, usePointPopoverFocus } from "./PointPopoverPlacement";
 import { usePointRows } from "./usePointRows";
@@ -66,6 +68,8 @@ export interface PointListProps {
   onPlace: (target: PointTarget, candidate: PlaceCandidate) => void;
   /** 保存した地点（検索の打つ前に出し、候補の☆で保存する）。 */
   savedPlaces: SavedPlacesState;
+  /** 経由地の必ず通る道の、つないだ数と逆向きにする操作。 */
+  roads: Pick<RoadWaypoints, "roads" | "connecting" | "failure" | "reverse">;
   /** 一覧の後ろに描くもの（一覧が位置の基準で、行が上に描かれる）。 */
   underlay?: ReactNode;
 }
@@ -76,7 +80,7 @@ export interface PointListProps {
  * 小窓を行の上に開く）。
  * 経由地と目的地は右の✕で消し、つまみを押さえて上下へ動かすと通る順を入れ替える（一番上が出発地、一番下が目的地）。
  * 「経由地を追加」は目的地の手前に足す経由地の行を出す（ほかの行と同じく、名前で探すか、保存した地点から選ぶ）。
- * 行の☆は保存した地点だけの小窓を開く。
+ * 行の☆は保存した地点だけの小窓を開く。経由地の必ず通る道の行は押せず、右の⇆で道の向きを逆にする。
  */
 export default function PointList({
   conditions,
@@ -92,6 +96,7 @@ export default function PointList({
   lookup,
   onPlace,
   savedPlaces,
+  roads,
   underlay,
 }: PointListProps) {
   const t = useTranslations();
@@ -100,6 +105,8 @@ export default function PointList({
   const selected = conditions.selectedPoint;
   // 開いている小窓（住所・施設で探すか、保存した地点から選ぶか）。閉じていれば null。
   const [opened, setOpened] = useState<"search" | "saved" | null>(null);
+  // 一覧の⇆で道をつなげなかったか（地図で引いて失敗したときの知らせは、地図の上に出す）。
+  const [reverseFailed, setReverseFailed] = useState(false);
   const searching = opened !== null;
   // 置き方の文（使い方の文が読む）。
   const howToPlace = t("route.pointList.howToPlaceSentence");
@@ -190,26 +197,17 @@ export default function PointList({
           const name = rowNames[index];
           const isOrigin = target.role === "origin";
           const asked = isOrigin && originAsked;
-          const row = (
-            <PointRow
-              key={index}
-              {...rowOf(target)}
-              title={title}
-              name={name}
-              placeholder={isOrigin ? t("route.pointList.originPlaceholder") : ""}
-              usage={t("route.pointList.rowUsage", { title, howToPlace })}
-              ref={isOrigin ? originRowRef : undefined}
-              tabIndex={asked ? -1 : undefined}
-              data-point-row
-              data-asked={asked}
-              className={cn(
-                asked && "border-warning! inset-ring inset-ring-warning",
-                drag.dragging === index
-                  ? `z-10 bg-surface shadow-float`
-                  : drag.dragging !== null && "transition-transform",
-              )}
-              style={{ translate: `0 ${drag.offsetOf(index)}px` }}
-            >
+          const dragStyle = {
+            className:
+              drag.dragging === index
+                ? `z-10 bg-surface shadow-float`
+                : drag.dragging !== null
+                  ? "transition-transform"
+                  : undefined,
+            style: { translate: `0 ${drag.offsetOf(index)}px` },
+          };
+          const actions = (
+            <>
               {isOrigin ? (
                 <OriginResetButton disabled={originAtHere} onClick={onOriginReset} />
               ) : (
@@ -226,12 +224,55 @@ export default function PointList({
                 drag={drag}
                 onPress={(event) => drag.press(index, event, rowRects())}
               />
-            </PointRow>
+            </>
           );
+          const waypoint = target.role === "waypoint" && target.index !== null ? waypoints[target.index] : null;
+          const road =
+            waypoint !== null && isDrawnRoad(waypoint)
+              ? roads.roads.find((placed) => placed.road.id === waypoint.id)
+              : undefined;
+          const row =
+            road !== undefined ? (
+              <RoadRow
+                key={index}
+                title={title}
+                name={name ?? title}
+                mark={markOf(target, "mark")}
+                joins={road.joins}
+                connecting={roads.connecting}
+                onReverse={() => void roads.reverse(road.road.id).then((id) => setReverseFailed(id === null))}
+                data-point-row
+                {...dragStyle}
+              >
+                {actions}
+              </RoadRow>
+            ) : (
+              <PointRow
+                key={index}
+                {...rowOf(target)}
+                title={title}
+                name={name}
+                placeholder={isOrigin ? t("route.pointList.originPlaceholder") : ""}
+                usage={t("route.pointList.rowUsage", { title, howToPlace })}
+                ref={isOrigin ? originRowRef : undefined}
+                tabIndex={asked ? -1 : undefined}
+                data-point-row
+                data-asked={asked}
+                className={cn(asked && "border-warning! inset-ring inset-ring-warning", dragStyle.className)}
+                style={dragStyle.style}
+              >
+                {actions}
+              </PointRow>
+            );
           return index === waypoints.length ? [row, addRow] : row;
         })}
         {loop && <LoopEndRow />}
       </List>
+      {reverseFailed && roads.failure !== null && (
+        <p role="alert" className="text-hint text-danger-text">
+          {roads.failure}
+        </p>
+      )}
       {popover && <PointPopoverAnchor listRef={listRef} />}
       {searching && (
         <PointSearch

@@ -1,7 +1,7 @@
 import { pointNames } from "@/features/route/pointNames";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
-import { pointSequence, samePointTarget } from "@/features/route/usePointPlacement";
+import { isDrawnRoad, pointSequence, samePointTarget } from "@/features/route/usePointPlacement";
 import { pointCandidate } from "@/lib/placeCandidate";
 import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
 
@@ -20,7 +20,9 @@ interface PointRowsSource {
 export function usePointRows({ conditions, origin, originManual, originLocated, originFound }: PointRowsSource) {
   const { loop, waypoints, destination, foundAt, selectedPoint: selected } = conditions;
   const originPlaced = originLocated ? origin : null;
-  const areaOf = usePlaceAreas([originPlaced, ...waypoints, destination].filter((point) => point !== null));
+  // 必ず通る道は場所でなく道なので、辺りを引かず、保存する地点にもしない。
+  const places = waypoints.map((waypoint) => (isDrawnRoad(waypoint) ? null : waypoint));
+  const areaOf = usePlaceAreas([originPlaced, ...places, destination].filter((point) => point !== null));
   const names = pointNames({
     waypoints,
     destination,
@@ -31,7 +33,7 @@ export function usePointRows({ conditions, origin, originManual, originLocated, 
     areas: { origin, areaOf },
   });
 
-  const sequence = pointSequence(loop, { origin: originPlaced, waypoints, destination });
+  const sequence = pointSequence(loop, { origin: originPlaced, waypoints: places, destination });
   const targets = sequence.map((slot) => slot.target);
   const rowPoints = sequence.map((slot) => slot.at);
   const rowNames = pointSequence<string | null>(loop, {

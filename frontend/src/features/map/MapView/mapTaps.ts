@@ -1,4 +1,9 @@
-import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
+import {
+  BAND_HIT_TARGET,
+  BAND_NUMBER_PROPERTY,
+  ROAD_HIT_TARGET,
+  ROAD_ID_PROPERTY,
+} from "@/features/map/scene/groups/bands";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
 import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
@@ -60,6 +65,8 @@ export interface MapTapState {
   onRouteSelect: (routeId: string) => void;
   /** 地図に描いた帯を押したとき（0から数えた帯の番号と、押した所）。描く間に帯の無い所を押したときは、番号がnull。 */
   onBandPress: (index: number | null, at: Coordinates) => void;
+  /** 必ず通る道（番号）を押したとき。 */
+  onRoadPress: (id: number, at: Coordinates) => void;
 }
 
 /** 押した所（緯度経度と、地図の左上からの画素）。マウスの出来事も指の出来事も持つ。 */
@@ -258,6 +265,10 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
       BAND_HIT_TARGET,
       (feature, e) =>
         latest.current.onBandPress(Number(feature.properties[BAND_NUMBER_PROPERTY]) - 1, coordinatesOf(e)),
+    ],
+    [
+      ROAD_HIT_TARGET,
+      (feature, e) => latest.current.onRoadPress(Number(feature.properties[ROAD_ID_PROPERTY]), coordinatesOf(e)),
     ],
   ]);
 

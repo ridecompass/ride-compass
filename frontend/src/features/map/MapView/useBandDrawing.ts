@@ -44,7 +44,7 @@ function bandWidthM(map: MapLibreMap, latitude: number, widthPx: number): number
 }
 
 /**
- * 描いている間（`active`）、地図を太さ`widthPx`でなぞって帯を描く。指（マウス）を離すと1本描き終わり、`onDrawn`へ渡して描いた線を消す
+ * 描いている間（`active`）、地図を太さ`widthPx`・色`color`でなぞって帯を描く。指（マウス）を離すと1本描き終わり、`onDrawn`へ渡して描いた線を消す
  * （描き終えた帯は地図の宣言が描く）。地図をなぞる操作は Terra Draw の自由描画（押したままなぞる）に任せる。描けるのは1本の指だけで、
  * 2本目の指が触れたら描きかけの線を捨て、指が全部離れるまで地図を動かす・拡大する操作に譲る。
  */
@@ -53,6 +53,7 @@ export function useBandDrawing(
   active: boolean,
   widthPx: number,
   onDrawn: (band: RideBand) => void,
+  color: string = palette.semantic.ride_band,
 ): void {
   const latest = useRef(onDrawn);
   useEffect(() => {
@@ -67,7 +68,7 @@ export function useBandDrawing(
         new TerraDrawFreehandLineStringMode({
           drawInteraction: "click-drag",
           styles: {
-            lineStringColor: palette.semantic.ride_band as `#${string}`,
+            lineStringColor: color as `#${string}`,
             lineStringWidth: widthPx,
             lineStringOpacity: mapDisplay.band.opacity,
           },
@@ -94,5 +95,5 @@ export function useBandDrawing(
       map.getContainer().removeEventListener("pointerdown", press, true);
       draw.stop();
     };
-  }, [mapRef, active, widthPx]);
+  }, [mapRef, active, widthPx, color]);
 }

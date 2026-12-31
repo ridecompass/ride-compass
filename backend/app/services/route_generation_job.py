@@ -16,7 +16,7 @@ from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESS
 from app.domain.map_marks import RideBandMark
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
-from app.domain.route import Coordinates, RouteCandidate
+from app.domain.route import Coordinates, RouteCandidate, Waypoint
 from app.domain.route_request import DistanceTarget, RequestedConditions, RouteTarget
 from app.domain.strict_model import StrictModel
 from app.infrastructure import job_registry
@@ -54,7 +54,7 @@ class GenerationConditions(StrictModel):
     # 仮定巡航速度（km/h、実際に適用された値）。
     assumed_speed_kmh: float
     # 指定された経由地（未指定はNone、周回候補の生成）。
-    waypoints: list[Coordinates] | None
+    waypoints: list[Waypoint] | None
     # 指定された目的地（未指定はNone、経由地のみなら起点に戻る周回）。
     destination: Coordinates | None
     # 地図に描いた印（要求のまま。印が無ければ空）。
@@ -85,7 +85,7 @@ async def generate_route_response(
     target: RouteTarget,
     start_time: datetime,
     max_routes: int,
-    waypoints: list[Coordinates] | None,
+    waypoints: list[Waypoint] | None,
     destination: Coordinates | None,
 ) -> RouteGenerateResponse:
     """候補を作り、実際に適用した条件のエコーを添える（経由地・目的地は要求のまま返す）。続けて探せるかは、生成のジョブが決める。"""

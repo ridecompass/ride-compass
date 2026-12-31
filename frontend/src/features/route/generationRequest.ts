@@ -1,4 +1,12 @@
-import type { Coordinates, CostPreference, RideBand, RoadAvoidanceOverride, RouteGenerateRequest } from "@/types/route";
+import { isDrawnRoad } from "@/features/route/usePointPlacement";
+import type {
+  Coordinates,
+  CostPreference,
+  PlacedWaypoint,
+  RideBand,
+  RoadAvoidanceOverride,
+  RouteGenerateRequest,
+} from "@/types/route";
 
 // 生成リクエストのpayloadと、前に作ったときから変えた条件（`changedConditions`）を**同じ入力から**決める。
 // 比べるのは入力の欄の全部（出発時刻だけは選んだときだけ）なので、送るのに比べない値を作れない。
@@ -15,8 +23,8 @@ export interface GenerationInput {
   roadAvoidance: RoadAvoidanceOverride;
   /** つまみと軸ごとの倍率（利用者が選んだまま。今の費用の軸の一覧に無い軸の倍率と無効は除く）。 */
   costPreference: CostPreference;
-  /** 置いた経由地（通る順）と目的地。目的地が無ければ出発地へ戻る。 */
-  waypoints: readonly Coordinates[];
+  /** 置いた経由地（通る順。点と必ず通る道）と目的地。目的地が無ければ出発地へ戻る。 */
+  waypoints: readonly PlacedWaypoint[];
   destination: Coordinates | null;
   /** 地図に描いた走りたい帯（描いた順。帯は通る点でなく、近くを描いた向きに走る道を安く見積もる目安）。 */
   rideBands: readonly RideBand[];
@@ -32,6 +40,10 @@ export const mapMark = ({ path, widthM }: RideBand) => ({
   width_m: widthM,
 });
 
+/** 経由地を、送る形にする（必ず通る道は、つなぐ口が返した点と線）。 */
+const sentWaypoint = (waypoint: PlacedWaypoint) =>
+  isDrawnRoad(waypoint) ? { points: [...waypoint.points], line: [...waypoint.line] } : waypoint;
+
 /** 画面の状態からbackendへ送るpayloadを組み立てる。 */
 export function buildGenerateRequest(input: GenerationInput): RouteGenerateRequest {
   return {
@@ -43,7 +55,7 @@ export function buildGenerateRequest(input: GenerationInput): RouteGenerateReque
     assumed_speed_kmh: input.assumedSpeedKmh,
     start_time: input.startTime.toISOString(),
     cost_preference: input.costPreference,
-    ...(input.waypoints.length > 0 ? { waypoints: [...input.waypoints] } : {}),
+    ...(input.waypoints.length > 0 ? { waypoints: input.waypoints.map(sentWaypoint) } : {}),
     ...(input.destination !== null ? { destination: input.destination } : {}),
     ...(input.rideBands.length > 0
       ? {

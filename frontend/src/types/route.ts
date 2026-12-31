@@ -27,6 +27,22 @@ export interface RideBand {
   readonly widthM: number;
 }
 
+/** 必ず通る道を直すために引いた線（`line`は引いた向きの順、`half_m`は線から沿うとみなす幅）。 */
+export type DrawnLine = Schemas["DrawnLine"];
+
+/** 必ず通る道として引いた道（経由地の道）。`points`と`line`はつなぐ口が返したまま、`drawn`は直すために引いた線（引いた順）。
+ * `id`は引いた道を見分ける番号で、並べ替えても変わらない。 */
+export interface DrawnRoad {
+  readonly id: number;
+  readonly points: readonly Coordinates[];
+  readonly line: readonly Coordinates[];
+  readonly drawn: readonly DrawnLine[];
+  readonly lengthKm: number;
+}
+
+/** 置いた経由地: 点か、必ず通る道。 */
+export type PlacedWaypoint = Coordinates | DrawnRoad;
+
 /** 位置情報の出所。"manual"は地図のタップで出発地点を置いたもの。 */
 export type LocationSource = "geolocation" | "default" | "manual";
 
@@ -49,6 +65,9 @@ export interface SelectedRouteSegment {
 }
 
 export type RouteGenerateRequest = Schemas["RouteGenerateRequest"];
+/** 押した点を道でつなぐ要求と、つないだ道。 */
+export type RoadLineRequest = Schemas["RoadLineRequest"];
+export type RoadLine = Schemas["RoadLine"];
 /** ルート編集で頼む、今のルートへの変更1つ。 */
 export type RouteChange = Schemas["RouteEdit"]["change"];
 /** 変更の前と後のルートで、対応する道の範囲（km）。 */

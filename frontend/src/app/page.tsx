@@ -219,6 +219,7 @@ function HomeMap({ open }: { open: boolean }) {
         lookup={placeLookup}
         onPlace={placeAt}
         savedPlaces={savedPlaces}
+        roads={route.roads}
         ride={rideChips}
         // スマホの板の閉じた段の横の旅程の帯。経由地の丸を押すと、経由地の行を開いた段で見せる。
         closedItinerary={

@@ -83,15 +83,35 @@ class RoadGraphContext:
 
 
 @dataclass(frozen=True)
+class PlacedRoad:
+    """経由地の道（`domain/route.py: RoadWaypoint`）を道へ寄せたもの。"""
+
+    # 道の始まりの交差点の、`PlacedStops.nodes`での位置。終わりの交差点はその次。
+    at: int
+    # 押した点を寄せた交差点（押した順）。
+    pressed: tuple[int, ...]
+    # 画面に見せた線（引いた向きの順）。
+    line: tuple[Coordinates, ...]
+
+
+@dataclass(frozen=True)
 class PlacedStops:
     """道の選びが順に通る交差点（`road_graph_engine.py: RoadGraphEngine.place_stops`）。"""
 
-    # 出発地と、置いた順の経由地。
+    # 出発地と、置いた順の経由地。経由地の道は、始まりと終わりの2つの交差点。
     nodes: list[int]
     # 終点（目的地。無ければ出発地）。
     end_node: int
     # 出発地からもう決まっている道の区間の番号列。道を選ぶのは、その先から。
     ridden: tuple[int, ...] = ()
+    # 経由地の道（置いた順）。
+    roads: tuple[PlacedRoad, ...] = ()
+
+    @property
+    def waypoint_nodes(self) -> list[int]:
+        """経由地ごとの交差点（置いた順。道は始まりの交差点）。"""
+        ends = {road.at + 1 for road in self.roads}
+        return [node for index, node in enumerate(self.nodes) if index and index not in ends]
 
     @property
     def closes(self) -> bool:

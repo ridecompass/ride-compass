@@ -27,6 +27,9 @@ export function useMapScene({
   bands,
   selectedBand,
   bandRefused,
+  roads,
+  selectedRoad,
+  roadStart,
   regulationCited,
 }: MapSceneSources) {
   const sceneInputs = useMemo<SceneInputs>(
@@ -46,6 +49,9 @@ export function useMapScene({
         bands,
         selectedBand,
         bandRefused,
+        roads,
+        selectedRoad,
+        roadStart,
         regulationCited,
       }),
     [
@@ -63,6 +69,9 @@ export function useMapScene({
       bands,
       selectedBand,
       bandRefused,
+      roads,
+      selectedRoad,
+      roadStart,
       regulationCited,
     ],
   );
