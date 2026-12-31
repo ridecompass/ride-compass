@@ -252,6 +252,24 @@ async def test_a_ridden_route_comes_back_on_the_same_roads(client):
         assert (route["edge_ids"], route["kind"], route["edit"]) == (roads, kind, None)
 
 
+async def test_a_route_edited_with_the_distance_it_was_searched_for_is_ordered_by_the_same_measure(client, world):
+    """目標距離で探したルートを、その目標距離を添えて編集に通すと、元の候補と同じ物差し（有効距離1kmあたり）の値で返る。目標距離を
+    添えなければ費用の合計で返る（画面は、1kmあたりで並んだ候補と見比べる値を、自分で割り直さない）。"""
+    town = _town()
+    await world.serve(town)
+    origin = node_point(town, town_node(1, 1))
+    body = {"latitude": origin.latitude, "longitude": origin.longitude, "destination": None}
+    generated = (await _generate(client, **body, distance_km=2.0, max_routes=3))["result"]["routes"]
+
+    for route in generated:
+        (searched,) = (await _generate(client, **body, distance_km=2.0, edit=_keep(route["edge_ids"])))["result"]["routes"]
+        (alone,) = (await _generate(client, **body, distance_km=None, edit=_keep(route["edge_ids"])))["result"]["routes"]
+
+        assert route["order"]["per_km"]
+        assert searched["order"] == route["order"]
+        assert alone["order"] == {"per_km": False, "seconds": alone["cost_seconds"]}
+
+
 @pytest.mark.parametrize("edit", [_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]), _keep(["way-999-seg0-fwd"])])
 async def test_a_route_with_a_road_the_network_does_not_have_says_why(client, edit):
     """道路網に無い区間（古い候補の区間等）は利用者の側の事情なので、ジョブは終わり、0本と理由を返す。"""

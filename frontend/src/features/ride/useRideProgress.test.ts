@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeRouteCandidate, routeThrough } from "@/testing/routeFixtures";
 import type { Coordinates, RouteCandidate } from "@/types/route";
 
-import { saveRideProgress, saveRideRoute } from "./rideSession";
+import { saveRideProgress, saveRideRoute, type RideSession } from "./rideSession";
 import { useRideProgress } from "./useRideProgress";
 
 // 北緯35度の上を、東へ経度0.02度進んで同じ道を戻る往復（行きは0〜2km、帰りは2〜4km）。
@@ -35,7 +35,8 @@ afterEach(() => {
 type Props = { route: RouteCandidate | null; riding: boolean; position: Coordinates | null };
 
 function render() {
-  return renderHook(
+  const restored: RideSession[] = [];
+  const hook = renderHook(
     ({ route, riding, position }: Props) =>
       useRideProgress({
         route,
@@ -44,21 +45,29 @@ function render() {
         position,
         accuracyM: 20,
         headingDeg: null,
-        onRestore: () => {},
+        onRestore: (session) => restored.push(session),
       }),
     { initialProps: { route: null, riding: false, position: null } as Props },
   );
+  return { ...hook, restored };
 }
 
 describe("useRideProgress", () => {
-  it("帰り道で読み込み直して戻したルートは、前に当てた位置から続く側に当て、別のルートでは始点に近い側から当てる", () => {
+  it("帰り道で読み込み直して戻したルートは、前に当てた位置から続く側に当て、別のルートと、作り直して同じ id が付いたルートと、走行モードを止めてから走り直した戻したルートでは始点に近い側から当てる", () => {
     saveRideRoute(ROUTE);
     saveRideProgress({ route: ROUTE, km: 3.4, resting: false }, Date.now());
-    const { result, rerender } = render();
-    rerender({ route: ROUTE, riding: true, position: QUARTER });
+    const { result, rerender, restored } = render();
+    rerender({ route: restored[0].route, riding: true, position: QUARTER });
     expect(result.current.km).toBeCloseTo(3.5);
 
     rerender({ route: outAndBack("r2"), riding: true, position: QUARTER });
+    expect(result.current.km).toBeCloseTo(0.5);
+
+    rerender({ route: outAndBack("r1"), riding: true, position: QUARTER });
+    expect(result.current.km).toBeCloseTo(0.5);
+
+    rerender({ route: restored[0].route, riding: false, position: null });
+    rerender({ route: restored[0].route, riding: true, position: QUARTER });
     expect(result.current.km).toBeCloseTo(0.5);
   });
 });

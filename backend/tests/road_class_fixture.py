@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from typing import Any
 
+from app.domain.map_display import MAP_LAYER_CATEGORIES
 from app.domain.road_conditions import Condition, ConditionTerm
 from app.domain.road_classes import (
     EMPTY_ROAD_CLASSES,
@@ -41,9 +42,9 @@ def classification(classes: Mapping[str, list[Condition]]) -> RoadClassification
 
 
 def map_layer(sort_order: int = 0) -> OrderedRoadMapLayer:
-    """地図の線の層1つ。並び以外の欄は空。"""
+    """地図の線の層1つ。群は宣言の先頭、並び以外の欄は空。"""
     return OrderedRoadMapLayer(
-        group_key="", sort_order=sort_order, icon_key="", summary="", panel_hint="", palette="ordered",
+        group_key=MAP_LAYER_CATEGORIES[0].key, sort_order=sort_order, icon_key="", summary="", panel_hint="", palette="ordered",
         hue_slot=None, tone=None, no_data_fact_key=None, hides_unclassified=False,
     )
 

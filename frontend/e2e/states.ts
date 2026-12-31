@@ -150,7 +150,6 @@ function editRouteFixture(names: readonly string[]) {
       dismount: null,
       name: "でこぼこの石畳",
       scattered: true,
-      axis_id: null,
       start_km: (distanceKm * i) / 3,
       end_km: (distanceKm * (i + 1)) / 3,
     })),

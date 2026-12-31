@@ -111,8 +111,7 @@ def match_roads(before: Sequence[Hashable], after: Sequence[Hashable], after_m: 
 def figures_between(route: EvaluatedRoute, start_km: float, stop_km: float) -> SectionFigures:
     """ルートの一部だけの値。区間の途中で切る所は、その区間の中で均して分ける。"""
     kms = np.cumsum([0.0, *(segment.distance_km for segment in route.segments)])
-    clock = [datetime.fromisoformat(segment.estimated_arrival_time).timestamp() for segment in route.segments
-             if segment.estimated_arrival_time is not None]
+    clock = [datetime.fromisoformat(segment.estimated_arrival_time).timestamp() for segment in route.segments]
     burden = np.cumsum([0.0, *(segment.penalty.burden_seconds for segment in route.segments)])
 
     def between(values: Sequence[float] | np.ndarray) -> float:

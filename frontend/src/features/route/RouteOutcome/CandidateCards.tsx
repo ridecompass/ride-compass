@@ -122,11 +122,7 @@ export function CandidateCards({
                     {/* 1段目に所要時間と距離、2段目に並べ方に合わせた値を置く。 */}
                     <span className="grid grid-cols-[auto_auto] items-baseline justify-between gap-x-1.5 whitespace-nowrap">
                       {change === undefined ? (
-                        <CandidateCardFigures
-                          route={route}
-                          sort={comparing ? sort : null}
-                          perKm={compared[0].order.per_km}
-                        />
+                        <CandidateCardFigures route={route} sort={comparing ? sort : null} />
                       ) : (
                         <CandidateChangeFigures
                           figures={change.from === null ? change.section : route}
