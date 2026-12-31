@@ -40,8 +40,10 @@ async function rightColumnButtons(page: Page): Promise<ColumnButton[]> {
 /** `ends`は、列の上の部品と下の部品が両方とも右の辺の部品の中で見つかることを見るための、それぞれのボタンの名前
  * （片方が右の辺の部品の外へ出ると、その部品のボタンは重なりの比べから黙って抜ける）。 */
 async function expectColumnSound(page: Page, ends: string[]) {
+  // 列は地図の読み込みの札が消えたあとに描かれうるので、両端が出るまで待ってから集める（集める`all()`は待たない）。
+  const edge = page.locator('[data-map-overlay-edge="right"]');
+  for (const name of ends) await expect(edge.getByRole("button", { name, exact: true })).toBeVisible();
   const column = await rightColumnButtons(page);
-  expect(column.map(({ name }) => name)).toEqual(expect.arrayContaining(ends));
   expect(column.filter(({ onTop }) => !onTop)).toEqual([]);
   const overlaps = column.flatMap((a, i) =>
     column
