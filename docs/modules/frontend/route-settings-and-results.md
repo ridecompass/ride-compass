@@ -209,7 +209,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 
 **「結果を表示」は、一度押したら結果が届くまで押せなくする**（`features/route/useRouteGeneration.ts: showResult`）。結果が届くと同じ所が「ルート生成」に戻るので、続けて押すと作り直しを頼んでしまう。頼めなかった時は押せる形へ戻す。
 
-**候補を足す**: 生成の結果が続けて探せると言う（応答の`has_more`）間、候補の段の右端に「＋ 追加」を出す（`features/route/useRouteGeneration.ts: useRouteGeneration`の`more`）。押すと同じ条件の続きを頼み（`features/route/routeApi.ts: searchMoreRoutes`）、見つかった候補を一覧の後ろに足して先頭を選ぶ（`features/route/useRouteResults.ts: appendGenerated`）。新しい候補が無かった・続けて探せなくなったら押せなくし、無かったときは案内の窓で知らせる。失敗は案内の窓で知らせ、押せる形に戻す。作り直す・消すと、探している続きをやめる。生成を待つ間は押せない（作り直す結果で候補が入れ替わる）。続きの切り上げ（`/finish`）は画面に出さない。
+**候補を足す**: 生成の結果が続けて探せると言う（応答の`has_more`）間、候補の段の右端に「＋ 追加」を出す（`features/route/useRouteGeneration.ts: useRouteGeneration`の`more`）。押すと同じ条件の続きを頼み（`features/route/routeApi.ts: searchMoreRoutes`）、見つかった候補を一覧の後ろに足して先頭を選ぶ（`features/route/useRouteResults.ts: appendGenerated`）。探し尽くした（新しい候補が無く、続けて探せない）か、続きの材料が消えていた（受け付けで410）なら押せなくし、案内の窓で知らせる。新しい候補が無くても続けて探せる（時間切れ等。応答の理由を出す）か、探す途中で失敗したなら、案内の窓で知らせて押せる形に戻す——ジョブの失敗は種類を文でしか受け取らないので、材料が消えた失敗も押せる形に戻し、もう一度押すと同じ失敗を知らせる。作り直す・消すと、探している続きをやめる。生成を待つ間は押せない（作り直す結果で候補が入れ替わる）。続きの切り上げ（`/finish`）は画面に出さない。
 
 **1回の問い合わせでbackendに、終わるか見せられる本数が変わるまで待たせる秒（`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`、生成物の
 `job_wait_seconds`）は、本番のbackendの手前のnginxが応答を待つ上限（`proxy_read_timeout`、300秒）に収める。** 待ってから

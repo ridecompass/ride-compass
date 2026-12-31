@@ -71,11 +71,33 @@ describe("「＋ 追加」", () => {
     await waitFor(() => expect(jobs.cancelled.map((request) => request.path)).toEqual(["/api/routes/generate/job-2"]));
     expect(moreButton()).toBeEnabled();
 
-    jobs.fail("時間が経ったため続きを探せません。");
+    jobs.fail("混み合っています。");
     await user.click(moreButton()!);
     const failed = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.moreFailed") });
     await user.click(within(failed).getByRole("button", { name: translate("common.close") }));
     expect(candidateCards()).toHaveLength(1);
     expect(moreButton()).toBeEnabled();
   });
+
+  it.each([
+    {
+      case: "時間が足りずに見つからなかった（まだ続けて探せる）",
+      answer: () => jobs.respond([], LOOP_CONDITIONS, "時間内に見つかりませんでした。", [], true),
+      enabled: true,
+    },
+    { case: "続きの材料が消えていた（410）", answer: () => jobs.expire(), enabled: false },
+  ])(
+    "続きで候補が足せなかったら窓で知らせ、まだ続けて探せるときだけ押せる形に残す: $case",
+    async ({ answer, enabled }) => {
+      const { user } = renderHome();
+      await generateContinuable(user);
+
+      answer();
+      await user.click(moreButton()!);
+      const failed = await screen.findByRole("dialog", { name: translate("route.generation.noticeTitle.moreFailed") });
+      await user.click(within(failed).getByRole("button", { name: translate("common.close") }));
+      expect(candidateCards()).toHaveLength(1);
+      expect(moreButton()!.hasAttribute("disabled")).toBe(!enabled);
+    },
+  );
 });

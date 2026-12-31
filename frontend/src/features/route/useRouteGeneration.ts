@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ApiHttpError } from "@/lib/apiClient";
 import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
@@ -227,7 +228,8 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
-  /** 並んだ候補の続きを探し、見つかった候補を`onMore`で渡す。新しい候補が無ければ、もう押せない形にして知らせる。 */
+  /** 並んだ候補の続きを探し、見つかった候補を`onMore`で渡す。探し尽くした・続きの材料が消えた（410）なら、もう押せない形にして知らせる。
+   * 新しい候補が無くても続けて探せる（時間切れ・混み）か、探す途中で失敗したなら、知らせて押せるまま残す。 */
   async function searchMore() {
     if (more.status !== "ready") return;
     const { sequel } = more;
@@ -239,14 +241,16 @@ export function useRouteGeneration({
     let next: More = { status: "ready", sequel };
     let notice: GenerationNotice | null = null;
     try {
-      const { routes, sequel: following } = await searchMoreRoutes(sequel, undefined, abort.signal);
+      const { routes, sequel: following, noCandidatesReason } = await searchMoreRoutes(sequel, undefined, abort.signal);
       if (routes.length > 0) onMore(routes);
-      else notice = { kind: "empty", message: t("route.generation.moreExhausted"), more: true };
-      next = routes.length > 0 && following !== null ? { status: "ready", sequel: following } : { status: "exhausted" };
+      else if (following === null) notice = { kind: "empty", message: t("route.generation.moreExhausted"), more: true };
+      else notice = { kind: "failed", message: noCandidatesReason ?? t("route.generation.unknownError"), more: true };
+      next = following !== null ? { status: "ready", sequel: following } : { status: "exhausted" };
     } catch (error) {
       if (abort.signal.aborted) return;
       const message = errorMessage(error, t("route.generation.unknownError"));
       notice = { kind: "failed", message, more: true };
+      if (error instanceof ApiHttpError && error.status === 410) next = { status: "exhausted" };
       debugLog("api:route", "ルートの続きの検索で例外", { error: message }, "error");
     } finally {
       if (moreAbort.current === abort) {

@@ -5,16 +5,19 @@ import { heldReplies, onBackend, type SentRequest } from "@/testing/backendServe
 import type { GenerationConditions, RouteCandidate, RouteGenerateJobStatusResponse } from "@/types/route";
 
 const GENERATE = "/api/routes/generate";
+/** 受け付けで断る（続きの材料が消えた）印。 */
+const EXPIRED = Symbol("expired");
 
 /** 1つのジョブの状態の問い合わせに答えるもの。問い合わせのたびに呼ぶ。 */
 type JobReply = () => Response | Promise<Response>;
 
 export function serveGenerationJobs() {
-  const replies: JobReply[] = [];
+  const replies: (JobReply | typeof EXPIRED)[] = [];
   const jobs = new Map<string, JobReply>();
   const accept = () => {
     const reply = replies.shift();
     if (!reply) throw new Error("生成の答えを積まずに生成が出された");
+    if (reply === EXPIRED) return Response.json({ detail: "続きを探せない" }, { status: 410 });
     const jobId = `job-${jobs.size + 1}`;
     jobs.set(jobId, reply);
     return Response.json({ job_id: jobId });
@@ -47,6 +50,10 @@ export function serveGenerationJobs() {
         has_more: hasMore,
       };
       replies.push(() => Response.json({ status: "done", result } satisfies RouteGenerateJobStatusResponse));
+    },
+    /** 次の続きは、続きの材料が消えていて、受け付けで断られる（410）。 */
+    expire() {
+      replies.push(EXPIRED);
     },
     /** 次の生成は、ジョブが`message`で失敗する。 */
     fail(message: string) {

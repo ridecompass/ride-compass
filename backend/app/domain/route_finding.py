@@ -46,9 +46,9 @@ _LEFT = np.dtype([("unit", np.float64), ("subtracted", np.bool_), ("at", np.int3
 class Untried:
     """目標距離に合わせた検索の続きを探す材料。道の重さや近道の表は持たず、同じ条件で作り直した表と合わせて使う（同じ条件なら同じ表になる）。"""
 
-    #: ふるいを作った線（単位コスト）と、ふるいが作った組の数。作り直したふるいの組の数が違えば、表が違う。
+    #: ふるいを作った線（単位コスト）と、ふるいが作った組の指紋（`route_sieve.py: Sieve.signature`）。作り直したふるいの指紋が違えば、道の重さか表が違う。
     line: float
-    ways: int
+    signature: bytes
     #: ふるいに残った組（`route_sieve.py: Sieve.left`の並びのまま）。
     left: np.ndarray
     #: 出したルート。続きでは、これと同じルートを出さない。
@@ -270,7 +270,7 @@ class _Lightening:
         else:
             self._resume(untried)
             self._sieve_line, sieve = untried.line, sifted(untried.line)
-            if sieve.ways != untried.ways:
+            if sieve.signature != untried.signature:
                 raise SequelExpiredError
             sieve.left = untried.left.tolist()
         self._sieve, wanted, showable = sieve, set[tuple[int, ...]](), False
@@ -319,7 +319,7 @@ class _Lightening:
         left = np.array(self._sieve.left, dtype=_LEFT)
         if not len(left) and not kept:
             return None
-        return Untried(self._sieve_line, self._sieve.ways, left, given, kept, self._least)
+        return Untried(self._sieve_line, self._sieve.signature, left, given, kept, self._least)
 
     def _way(self, route: MeasuredRoute) -> int:
         return route_direction(route.x, route.y, self._search.count) if self._search.loop else 0

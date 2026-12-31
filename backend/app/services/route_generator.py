@@ -245,7 +245,7 @@ class RouteGenerator:
         selected = await self._engine.select_routes(
             context, fixed, None if order.target_km is None else order.target_km * 1000, order.max_routes,
             None if resume is None else resume.untried)
-        if sequel is not None:
+        if sequel is not None and not selected.out_of_time:
             sequel.left = None if selected.untried is None else SearchLeft(context.road.network.revision, selected.untried)
         first = 0 if resume is None else len(resume.untried.given)
         if selected.out_of_time:

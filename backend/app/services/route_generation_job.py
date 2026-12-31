@@ -177,7 +177,7 @@ async def run_route_generation_job(
     loop = asyncio.get_running_loop()
     limits = [loop.call_later(job_registry.JOB_TTL_SECONDS, at_limit)]
     SEARCH_CUT.set(cut)
-    sequel = SearchSequel(resume)
+    sequel = SearchSequel(resume, resume)
     SEARCH_SEQUEL.set(sequel)
     try:
         if not await slots.acquire(settings.generate_queue_wait_seconds):
