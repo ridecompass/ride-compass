@@ -60,15 +60,8 @@ describe("選んだ候補の中身", () => {
     expect(results.showRoute).toHaveBeenCalledWith(SLOW);
   });
 
-  it("生成した候補・元が一覧に無い編集には元との差を出さない", () => {
-    const orphan = route("edited-1");
-    renderOutcome({
-      results: resultsOf({
-        generated: [FAST],
-        edits: [{ route: orphan, originId: "gone" }],
-        selectedRouteId: orphan.id,
-      }),
-    });
+  it("生成した候補には元との差を出さない", () => {
+    renderOutcome({ results: resultsOf({ generated: [FAST], selectedRouteId: FAST.id }) });
     expect(
       screen.queryByRole("region", { name: new RegExp(translate("route.editDiff.title", { name: "" })) }),
     ).not.toBeInTheDocument();

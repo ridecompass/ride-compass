@@ -140,14 +140,18 @@ export function useRouteEdit({
 }: {
   routes: RouteCandidate[];
   generatedInput: GenerationInput | null;
-  /** 確定した。`originId`は元にしたルートで、既にある候補と同じ道になったときは、その候補を渡してnull。 */
-  onApplied: (route: RouteCandidate, originId: string | null) => void;
+  /** 確定した。`origin`は元にしたルート（編集を始めた時の形）で、既にある候補と同じ道になったときは、その候補を渡してnull。 */
+  onApplied: (route: RouteCandidate, origin: RouteCandidate | null) => void;
   /** 線を地図の見えている所に入れるよう頼む。ルート全体が変わる候補を出したときと、板で所を選んだときに呼ぶ。 */
   onShowPath: (path: readonly GeoJSON.Position[]) => void;
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
-  const editingRoute = routes.find(({ id }) => id === stored?.routeId && stored.basis === generatedInput) ?? null;
+  // 元のルートは、編集を始めた時の形のまま持つ（続きの検索が同じidの軽いルートに差し替えても、見比べる元は変えない）。
+  const editingRoute =
+    stored?.basis === generatedInput && routes.some(({ id }) => id === stored?.routeId)
+      ? (stored?.shapes[0].current ?? null)
+      : null;
   const session = editingRoute === null ? null : stored;
   const now = session?.shapes.at(-1) ?? null;
   const abort = session?.abort;
@@ -371,7 +375,7 @@ export function useRouteEdit({
           /** 編集したルートを、ルートの候補に加える。 */
           onApply: () => {
             const existing = routes.find((route) => sameRoute(route, now.current));
-            onApplied(existing ?? now.current, existing ? null : session.routeId);
+            onApplied(existing ?? now.current, existing ? null : editingRoute);
             setSession(null);
           },
           onCancel: () => setSession(null),

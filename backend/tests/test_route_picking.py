@@ -64,6 +64,16 @@ def test_a_route_shown_before_that_became_lighter_tightens_what_a_sequel_shows()
     assert _numbers(picking.pick([*found, _route(6, 0.9, beside=4)])) == [6]
 
 
+def test_a_lighter_there_and_back_version_of_a_shown_route_is_not_shown():
+    picking = Picking(RouteRules(0.15, 80.0, 0.01), 8, target_m=TARGET_M, measure=lambda some: some, at_once=2, given=[_route(1, 1.0)], floor=1.0)
+    there_and_back = _route(2, 0.9, beside=1, repeated_m=9000)
+
+    assert picking.pick([there_and_back]) == []
+    # 前に出したルートも往復なら、軽いほうを出す。
+    picking.give(0, _route(1, 1.0, repeated_m=9000))
+    assert _numbers(picking.pick([there_and_back])) == [2]
+
+
 def test_a_lighter_route_takes_the_place_of_the_shown_route_it_shares_most_roads_with():
     picking = Picking(RouteRules(0.15, 80.0, 0.01), 8, target_m=TARGET_M, measure=lambda some: some, at_once=2)
     one, other = _route(1, 1.0), _route(2, 1.0)

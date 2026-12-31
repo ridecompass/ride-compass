@@ -18,6 +18,8 @@ export interface EditedRoute {
   route: RouteCandidate;
   /** 元にしたルートのid（生成した候補か、先に作った編集）。 */
   originId: string;
+  /** 元にした時のルート。続きの検索で同じidの軽いルートに差し替わっても、違いはこれと比べる。 */
+  origin: RouteCandidate;
 }
 
 /** 結果の操作が知らせること。地図を寄せるのは呼ぶ側で、ここは操作の中で知らせるだけ。 */
@@ -159,8 +161,8 @@ export function useRouteResults(told: RouteResultsEvents) {
 
   /** ルート編集で作ったルートを足して選ぶ。idは、ほかのルートと重ならないものを編集の側が振る。 */
   const addEdit = useCallback(
-    (route: RouteCandidate, originId: string) => {
-      setEdits((current) => [...current, { route, originId }]);
+    (route: RouteCandidate, origin: RouteCandidate) => {
+      setEdits((current) => [...current, { route, originId: origin.id, origin }]);
       selectAndFocus(route, false);
     },
     [selectAndFocus],
@@ -188,10 +190,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     [entries],
   );
   const selectedCandidate = routes.find((route) => route.id === selectedRouteId) ?? null;
-  const selectedEdit = useMemo(() => {
-    const edit = edits.find((item) => item.route.id === selectedRouteId);
-    return edit ? { ...edit, origin: routes.find((route) => route.id === edit.originId) ?? null } : null;
-  }, [edits, routes, selectedRouteId]);
+  const selectedEdit = edits.find((item) => item.route.id === selectedRouteId) ?? null;
 
   return {
     /** 生成した候補と編集で作ったルートの全部（どちらも選べる）。 */

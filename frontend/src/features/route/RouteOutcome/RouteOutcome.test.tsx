@@ -13,7 +13,6 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { EditedRoute } from "@/features/route/useRouteResults";
 import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
@@ -211,7 +210,7 @@ describe("候補の一覧", () => {
   });
 
   it("編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前で見分け、今の並べ方の値を同じように強める", () => {
-    const edit: EditedRoute = {
+    const edit = {
       route: route("edited-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
       originId: "fast",
     };

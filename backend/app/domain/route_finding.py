@@ -330,31 +330,32 @@ class _Lightening:
             if sieve.signature != untried.signature:
                 raise SequelExpiredError
             sieve.left = untried.left.tolist()
-        self._sieve, wanted, showable = sieve, set[tuple[int, ...]](), False
+        self._sieve, wanted, showable, ended = sieve, set[tuple[int, ...]](), False, False
         while not self._search.stopped():
+            # 最後に見つけたルートの道も、終わる前に、前に出したルートへ貸す。
             if self._polish():
                 continue
+            # それで重さの基準が下がり、新しいルートが1本も合わなくなったら、残りの組から探し直す。
+            if ended and (self._lightest is not None or not sieve.left):
+                break
             if untried is None or not self._due(wanted):
                 self._add(sieve.take(self._search.count, self._line()))
             self._blend()
             due = self._due(wanted)
             if not due:
-                if self._lightest is None and sieve.left:
-                    continue
-                break
+                ended = self._lightest is not None or not sieve.left
+                continue
             self._look(due)
             picked = self._picking.pick(list(self._shown.values()))
             shown = [self._lines[one.route.path] for one in picked if one.counted]
             wanted = {line.route.path for line in shown if self._open(line)}
-            if self._lightest is not None and not self._open(self._lightest):
-                break
+            ended = self._lightest is not None and not self._open(self._lightest)
+            if ended:
+                continue
             # もう見直さないと決まったルートは、見直し済みに数える。
             showable = showable or bool(shown) and all(line.step or not self._open(line) for line in shown)
             if showable:
                 self._search.showable(len(picked))
-        # 最後に見つけたルートの道も、前に出したルートへ貸す。
-        while not self._search.stopped() and self._polish():
-            pass
         return list(self._shown.values())
 
     def _resume(self, untried: Untried) -> None:
@@ -386,13 +387,15 @@ class _Lightening:
         return [card.route for card in self._cards]
 
     def _polish(self) -> bool:
-        """前に出したルートのうち、まだ軽くなりうるものを、軽い順に1段磨く。どれも磨き終えていればFalse。
+        """前に出したルートのうち、まだ軽くなりうるものを、軽い順に1段磨く。どれも磨き終えていればFalse（前に出したルートが無い、最初の検索も）。
 
         ほかのルートを見ずに、一番粗い間隔から一番細かい間隔まで替え、止まったら、ほかのルートの道を借りる。軽くなったとみなす
         （`RouteRules.lighter`）たびに、一番粗い間隔へ戻る（`_renew`）。"""
         finest = len(self._spacings_m)
         due = [card.line for card in sorted(self._cards, key=lambda card: card.route.unit)
                if card.line.step < finest or card.line.borrowed < len(self._found)][:self._search.workers]
+        if not due:
+            return False
         alone = [line.step < finest for line in due]
         for line, by_itself, made in zip(due, alone, list(self._pool.map(self._lighter, due, alone, [not one for one in alone])), strict=True):
             if by_itself and not self._search.stopped():
@@ -403,16 +406,17 @@ class _Lightening:
         for line in due:
             if line.step == finest or line not in polishing:
                 line.seen = None
-        return bool(due)
+        return True
 
     def _renew(self) -> None:
-        """まだ見ていない`_shown`のうち、前に出したルートと同じルートで、軽くなったとみなせるもの（`RouteRules.lighter`）を、その替わりにする。"""
+        """まだ見ていない`_shown`のうち、前に出したルートと同じルートで、軽くなったとみなせるもの（`RouteRules.lighter`）を、その替わりにする。
+        ほかの、前に出したルートと同じになるものには替えない。"""
         fresh, self._compared = list(self._shown.values())[self._compared:], len(self._shown)
         if not self._cards:
             return
         shown = [card.shown for card in self._cards]
         for route in sorted(fresh, key=lambda route: route.unit):
-            if not self._rules.lighter(route.unit, max(card.route.unit for card in self._cards)) or (index := self._picking.most_alike(route, shown)) is None:
+            if not self._rules.lighter(route.unit, max(card.route.unit for card in self._cards)) or not self._picking.fresh([route]) or (index := self._picking.most_alike(route, shown)) is None:
                 continue
             card = self._cards[index]
             if not self._rules.lighter(route.unit, card.route.unit) or self._picking.goes_back(route) and not self._picking.goes_back(card.shown):

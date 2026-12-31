@@ -34,7 +34,7 @@ class Picking:
         それより軽くなければ選ばず、印も付けない（前に出したルートと並べて比べないと決まらない）。`floor`は前に見つけた一番軽い単位コストで、選ぶルートの重さの基準をこれより重くしない。"""
         self._rules, self._count, self._target_m = rules, count, target_m
         self._given, self._floor = list(given), floor
-        #: ルートが、前に出したルートのどれかと同じルートで、それより軽くないか。
+        #: ルートが、前に出したルートのどれかと同じルートで、それより良くないか（`fresh`）。
         self._like_given: dict[tuple[int, ...], bool] = {}
         self._measure, self._at_once = measure, at_once
         #: この割合以上が同じ道なら、同じルートとみなす。距離の指定が無ければ、作るルートが少なく、軽い道は重なるので、全部が同じ道（逆向きを含む）の時だけ。
@@ -60,12 +60,12 @@ class Picking:
 
     def pick(self, found: Sequence[MeasuredRoute]) -> list[PickedRoute]:
         """`found`は、長さと通る所の条件を満たすルート。"""
-        return self._pick(self._new(found), back_and_forth=self.lightest(found)[1] is None)
+        return self._pick(self.fresh(found), back_and_forth=self.lightest(found)[1] is None)
 
     def lightest(self, found: Sequence[MeasuredRoute]) -> tuple[MeasuredRoute | None, MeasuredRoute | None]:
-        """`found`のうち、新しく出してよい（`_new`）、量った値の一番軽いルートと、往復でない一番軽いルート（どちらも、重さの条件に合わなければNone）。
+        """`found`のうち、新しく出してよい（`fresh`）、量った値の一番軽いルートと、往復でない一番軽いルート（どちらも、重さの条件に合わなければNone）。
         往復のルートは、後のものが無い時だけ出す。"""
-        found = self._new(found)
+        found = self.fresh(found)
         lightest = self._best(found, lambda route: -route.unit, lambda route: np.isfinite(route.unit))
         self._base = min(np.inf if lightest is None else lightest.unit, self._floor)
         if lightest is None or not self._light(lightest):
@@ -84,18 +84,19 @@ class Picking:
                 kept.append(route)
         return kept
 
-    def _new(self, found: Sequence[MeasuredRoute]) -> Sequence[MeasuredRoute]:
-        """`found`のうち、前に出したルートのどれかと同じルートで、それより軽くないものを除いたもの。"""
+    def fresh(self, found: Sequence[MeasuredRoute]) -> Sequence[MeasuredRoute]:
+        """`found`のうち、前に出したルートのどれかと同じルートで、それより良くないものを除いたもの。良いのは、軽くなったとみなせて、往復でないルートを
+        往復に替えないもの。"""
         if not self._given:
             return found
         for route in found:
             if route.path not in self._like_given:
-                self._like_given[route.path] = any(self._same_route(route, other) and not self._lighter(route, other) for other in self._given)
+                self._like_given[route.path] = any(self._same_route(route, other) and not self._better(route, other) for other in self._given)
         return [route for route in found if not self._like_given[route.path]]
 
-    def _lighter(self, route: MeasuredRoute, other: MeasuredRoute) -> bool:
-        """量った値で、量った値の`other`より軽くなったとみなせるか。見積もりは量った値と同じか軽い。"""
-        return (self._rules.lighter(route.unit, other.unit) and (exact := self._measured([route])) is not None
+    def _better(self, route: MeasuredRoute, other: MeasuredRoute) -> bool:
+        """見積もりは量った値と同じか軽いので、軽くなったとみなせる見込みがある時だけ量る。"""
+        return ((self.goes_back(other) or not self.goes_back(route)) and self._rules.lighter(route.unit, other.unit) and (exact := self._measured([route])) is not None
                 and self._rules.lighter(exact.unit, other.unit))
 
     def _same_route(self, one: MeasuredRoute, other: MeasuredRoute) -> bool:
