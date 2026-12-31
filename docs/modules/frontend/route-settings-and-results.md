@@ -83,8 +83,10 @@
 | `features/route/useCancellableRun.ts` | 生成と「＋ 追加」が使う、やめられる実行1本の口と経過秒（走り始めると前の実行をやめ、終わったときにまだ今の実行かを答える） |
 | `features/route/useRoutePlanner.ts` | ルートを作る機能の入口。結果・生成・ルート編集をつなぐ: 生成と編集が作った候補を結果へ入れ、全消去は結果と生成を一緒に消し、待っている生成・続きの検索・道をつなぐ要求をやめる（編集は生成に結びつくので一緒に終わる）。生成と編集の結果は1本の`features/route/useRoutePlanner.ts: onOutcome`で呼び出し側へ知らせる。地図に描くルート（`features/route/useRoutePlanner.ts: mapRoutes`。編集で作ったルートを選んでいる間は元と2本だけ）もここが決める。作り直すと、それまで出していた候補は新しい候補に入れ替わり、取っておかない |
 | `features/map/scene/groups/routes.ts` | ルート候補・選択中ルート・区間色分け・選んだ区間の範囲とルート編集で囲む区間の縁取り・ルート編集の候補の当たり判定の宣言。状態から載るべきレイヤーの並びを返すだけで、地図を直接は触らない |
-| `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり。選んだ帯は濃く塗って縁取る）と、必ず通る道の宣言（青い実線・向きの矢印・押す当たり・始まりだけ置いた点。通れない所をつないだ道は破線）。ピンと同じく「ルート設定」を出している間だけ描く。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
-| `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、操作のパレット、描く・置く・選ぶ状態〔入れている操作・選んだ帯か経由地〕を持つフック`features/map/MapView/BandControls.tsx: useBandEditing`。`MapView`は帯の口を1つの値で受けてこのフックへ渡す（下記「走りたい所を描く」） |
+| `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり。選んだ帯は濃く塗って縁取る）。ピンと同じく「ルート設定」を出している間だけ描く。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
+| `features/map/scene/groups/drawnRoads.ts` | 必ず通る道の宣言（青い実線・向きの矢印・押す当たり・始まりだけ置いた点。通れない所をつないだ道は破線）。ピンと同じく「ルート設定」を出している間だけ描く。帯の上、ルートの層より下に描く |
+| `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、操作のパレット、描く・置く・選ぶ状態〔入れている操作・選んだ帯か経由地か道〕を持つフック`features/map/MapView/BandControls.tsx: useBandEditing`。`MapView`は帯の口を1つの値で受けてこのフックへ渡す（下記「走りたい所を描く」） |
+| `features/map/MapView/useRoadEditing.tsx` | 描く間に必ず通る道を引く・直す操作（引きかけの始まり・つなぐ口へ送る・直しの線を道の向きに揃える・つなげなかった知らせ）。道具の並びと選び、戻す・全削除をどちらに効かせるかは`useBandEditing`が持つ |
 | `features/map/MapView/BandMarkTag.tsx` | 地図の帯と必ず通る道に付ける、押せる札（帯は磁石と番号、道は始まりに鍵と番号）。押すとその帯か道を選ぶ |
 | `features/route/useRoadWaypoints.ts` | 経由地の必ず通る道を引く・直す・逆向きにする・消す・戻す操作。押した点と直しの線を`POST /api/routes/road-line`へ送り、返った道を経由地に置く。待つ間にやめた（全消去）・直している道が変わった（消した・戻した・直した）なら、返った道を置かない。選んでいる候補がその道でつないだ数（`RouteCandidate.road_joins`）を道ごとに当てる |
 | `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・ルート編集で押せる候補と囲む区間・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
@@ -362,7 +364,7 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
 開いて（詳細設定は閉じる）出発地を選び、出発地の行を注意の色の枠で強調し、押すたびにその行へフォーカスを移す（直す所へ目と読み上げを移す）。出発地が実際の位置になったら強調を外す。仮の地点そのものは地図の最初の
 中心として残す（天候・警報は仮の地点では取らない。page-composition.md「失敗・空・待ちの伝え方」）。
 
-### 走りたい所を描く（`MapView/BandControls.tsx`・`MapView/useBandDrawing.ts`）
+### 走りたい所を描く（`MapView/BandControls.tsx`・`MapView/useRoadEditing.tsx`・`MapView/useBandDrawing.ts`）
 
 地図の右の列の「道指定」から、地図に走りたい所を太い線で描くモードに入る。描く先は地図なので、入口も地図に置き、条件の板には置かない。
 走りたい所は経由地と違い、通る点でも順でもなく、近くを描いた向きに走る道を短く見積もる目安（[評価モデル](../../architecture/evaluation-model.md)の「走りたい帯」）で、
