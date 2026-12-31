@@ -18,7 +18,7 @@ backendが公開するHTTP APIの**全体の形**と、エンドポイントを�
 |---|---|---|---|
 | 運用 | `/health`・`/api/debug/stats` | 不要（集計値のみ） | — |
 | ルート生成 | `/api/routes/generate` | 不要 | ジョブの`error` |
-| 必ず通る道をつなぐ | `POST /api/routes/road-line` | 不要 | 422（道でつなげない。理由は`detail`）／429（回数の上限・生成の枠が埋まっている） |
+| 必ず通る道をつなぐ | `POST /api/routes/road-line` | 不要 | 422（道でつなげない。理由は`detail`）／429（回数の上限・道をつなぐ枠が埋まっている・探索のメモリが足りない） |
 | 天候・防災バッジ | `/api/weather/*` | 不要 | 警報系の空応答は「出ていない」だけ |
 | 地点の検索 | `/api/place-search`・`/api/place-area` | 不要 | 502（対象範囲を読めない）。空の応答は「当たらなかった」・「辺りが無い」だけ |
 | 地図タイル | `/api/region/*-tiles`・`/api/jma-tile/*`・`/api/gsi-terrain-tile/*` | 不要 | 空タイル（取込範囲の外） |

@@ -62,7 +62,7 @@ def _as_engine(fake):
 
 class FakeEngine:
     """`RoadGraphEngine`の代役（層の境目）。`routes`は評価の答え（経路の鍵 → 候補）、`selected`は選んだ道。終点は、`closes`を渡さなければ
-    目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。"""
+    目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときと同じ）。"""
 
     def __init__(self, *, routes=None, context=..., prepare_error=None, selected=(), fixed_error=None, fastest=None, closes=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())

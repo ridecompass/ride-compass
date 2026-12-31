@@ -70,7 +70,7 @@ def order_of_length(unit: float) -> CandidateOrder:
 
 
 def order_of_total(cost_seconds: float) -> CandidateOrder:
-    """目標距離が無い生成と、区間を乗り換えた経路の、並べた値。`cost_seconds`は費用の合計の秒。"""
+    """目標距離が無い生成と、ルート編集の経路の、並べた値。`cost_seconds`は費用の合計の秒。"""
     return CandidateOrder(per_km=False, seconds=round(cost_seconds, COST_SECONDS_DECIMALS))
 
 

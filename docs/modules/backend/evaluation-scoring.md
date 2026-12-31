@@ -166,7 +166,7 @@
 - **ルートの内訳**: 経路の区間の代償は、探索がその区間に使った時刻の風で、経路上の行だけを解き直して求める
   （`domain/leg_costs.py: LegCostComposer.values_at_rows`が`domain/ledger_costs.py: LedgerCosts.row_seconds`を呼び、走行の模型は
   `SegmentSpeedModel.ride`に行を渡すとその行の点の間だけを解く）。1つ前の区間の終わりの速さも同じ計算で
-  求めて渡す（`values_at_rows`の`before`）ので、探索の値（区間の値と、遷移の、勢いで変わる分の和）と同じになり、所要時間と内訳の和が探索の費用に合う。避け方の秒は、避け方の倍率と1の差 × 区間の所要時間
+  求めて渡す（`values_at_rows`の`before`）ので、探索の値（区間の値と、遷移の、勢いで変わる分の和）と同じになり、走りたい帯に沿う区間が無ければ、所要時間と内訳の和が探索の費用に合う（帯の倍率は探索の所要時間にだけ掛かり、内訳には入らないので、帯に沿う区間ではその割り引きの分だけ費用が和より小さい）。避け方の秒は、避け方の倍率と1の差 × 区間の所要時間
   （`domain/leg_costs.py: avoidance_seconds`。探索の費用も同じ式を読む）で、
   負の分（好む側の段）と正の分（避ける側の段）を分けて持つ（`domain/route.py: PenaltyBreakdown`の`preferred_seconds`・`avoided_seconds`）。
   曲がる所の漕ぎ出しの代償（`domain/ledger_costs.py: LedgerCosts.turn_penalty_by_axis`。その費目を持つ軸の秒）は、遷移の先の

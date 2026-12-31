@@ -277,7 +277,7 @@ class RouteGenerator:
         return line
 
     async def _select(self, context: "RoadGraphContext", fixed: "PlacedStops", order: _Order) -> _Selection:
-        """前段の先の道を選び、並べる。"""
+        """寄せた交差点を順に通る道を選び、並べる。"""
         if order.target_km is None and fixed.closes and not order.points.waypoints:
             # 出発地のすぐ隣で折り返すだけの経路しか作れない。
             return _Selection.empty(NOTHING_TO_GENERATE, "destination snapped to the origin")
@@ -310,7 +310,7 @@ class RouteGenerator:
                           best={mark: _route_id(kind, rank) for mark, rank in selected.best.items()})
 
     async def _search(self, context: "RoadGraphContext", order: _Order) -> _Searched:
-        """前段（置いた点を順につなぐ）→ 道の選び。"""
+        """置いた点を道へ寄せる → 道の選び。"""
         end = await self._engine.resolve_end(context, order.points.destination)
         corrected = None if end is None else end.corrected_destination
         started = start_timer()
@@ -326,7 +326,7 @@ class RouteGenerator:
         return _Searched(await self._select(context, fixed, order), corrected, fixed_ms, elapsed_ms(started))
 
     async def _generate(self, origin: Coordinates, start_time: datetime, order: _Order) -> _Generated:
-        """探索の生成が通る骨組み: 土台 → 前段と道の選び → 評価と集約 → 並べてラベル。範囲が足りなければ、広げて土台から作り直す。
+        """探索の生成が通る骨組み: 土台 → 点の寄せと道の選び → 評価と集約 → 並べてラベル。範囲が足りなければ、広げて土台から作り直す。
 
         1回の生成を、段ごとの所要時間と中間結果の減り方を持つ1行で残す。候補が0件ならWARNINGにする。
         """

@@ -128,7 +128,7 @@ let made = 0;
 /** 生成の口は毎回同じidを返すので、候補の中で重ならないidを振る。 */
 const numbered = (route: RouteCandidate): RouteCandidate => ({ ...route, id: `edit-option-${++made}` });
 
-/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。門・柵等の1か所は、範囲の終わりにあるものまで数える。 */
+/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。柵・エレベーター等の1か所は、範囲の終わりにあるものまで数える。 */
 export const spotsWithin = (spots: readonly HardSpot[], [from, to]: readonly [number, number]) =>
   spots.flatMap(({ start_km, end_km }, i) => (end_km > from && (start_km < to || end_km <= to) ? [i] : []));
 

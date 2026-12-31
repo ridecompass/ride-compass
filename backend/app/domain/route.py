@@ -117,8 +117,8 @@ class RoadClassStretch(StrictModel):
 
 
 class PenaltyBreakdown(StrictModel):
-    """代償の秒の内訳（費目の帳簿の式、`domain/ledger_costs.py`）。所要時間・軸ごとの代償・避け方の倍率が増減した秒の
-    和が費用になる。
+    """代償の秒の内訳（費目の帳簿の式、`domain/ledger_costs.py`）。走りたい帯に沿う道を通らなければ、
+    所要時間・軸ごとの代償・避け方の倍率が増減した秒の和が費用になる（帯の割り引きは内訳に入れない）。
 
     区間（ルートの線の一片）の内訳は通った道の分に、区間で曲がる所の漕ぎ出しを、その費目（慣性）を持つ軸の秒として足したもの。
     候補の内訳はルート全体の損で、区間の和。軸の名前と帳簿は`GET /api/cost-axes`が持つ。
@@ -386,7 +386,7 @@ class HardSpot(StrictModel):
     name: str
     # いくつかをまとめたもので、範囲の全部ではなく、その間のところどころにあるか。
     scattered: bool
-    # 門・柵等の1か所だけなら、同じ値。
+    # 柵・エレベーター等の1か所だけなら、同じ値。
     start_km: float
     end_km: float
     # いつもNone。開いたままの前の版の画面は、この欄が無いと描けずに落ちる。
@@ -437,7 +437,7 @@ class EvaluatedRoute(StrictModel):
     # いちばんまっすぐに近い道へ進む所は入れない（`domain/turn_structure.py: turns_along`）。`edge_ids`が空の候補では空のまま。
     turns: list[RouteTurn]
     # 置いた経由地を通る所の始点からの道のり（km）を、置いた順に。線の点ごとの道のり（`point_distances_m`）と同じ物差し。
-    # 区間をつないで組んだ経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
+    # 経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
     waypoint_distances_km: list[float]
     # 要求の地図に描いた走りたい帯ごとの、帯の線に沿って描いた向きへ進んだ長さ（km、帯の並び。同じ所を2回走った分は1回。帯が無ければ空）。
     ride_band_km: list[float]
@@ -449,7 +449,7 @@ class CandidateOrder(StrictModel):
     """生成の応答が候補を比べた値。応答はこの値の小さい順に並ぶ。"""
 
     # 目標距離がある生成ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりにした秒（レンズの値と同じ桁へ
-    # 丸めたもの）。無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用（`cost_seconds`）の合計。
+    # 丸めたもの）。無い生成と、ルート編集の経路はFalseで、`seconds`は費用（`cost_seconds`）の合計。
     per_km: bool
     seconds: float
 
