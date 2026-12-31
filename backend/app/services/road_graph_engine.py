@@ -344,7 +344,7 @@ class RoadGraphEngine:
         return await run_step(select_routes, context, stops, target_m, max_routes, untried)
 
     async def road_line(self, context: RoadGraphContext, points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> RoadLine | None:
-        """押した点`points`を順に道でつないだ線（`route_selection.py: connected_road`）。点を寄せられなければ`RoutingError`、つなげなければNone。"""
+        """押した点`points`を順に道でつないだ線（`route_selection.py: connected_road`）。点を寄せられなければ`RoutingError`、つなげないか、交差点だけでも線の点の上限を超えればNone。"""
         return await run_step(self._road_line, context, points, drawn)
 
     def _road_line(self, context: RoadGraphContext, points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> RoadLine | None:
@@ -360,6 +360,8 @@ class RoadGraphEngine:
         if len(lat) > MAX_ROAD_LINE_POINTS:
             # 線に沿うかは区間の両端の交差点で見るので、交差点だけの線でも同じ道を通る。
             nodes = [int(context.lazy_graph.edge_from[path[0]]), *context.lazy_graph.edge_to[path].tolist()]
+            if len(nodes) > MAX_ROAD_LINE_POINTS:
+                return None
             lat, lon = context.node_lat[nodes], context.node_lon[nodes]
         return RoadLine(
             points=[Coordinates(latitude=float(context.node_lat[node]), longitude=float(context.node_lon[node])) for node in pressed],

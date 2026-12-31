@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { ArrowLeftRight, Check, CirclePlus, Lock, Magnet, Pencil, Trash2, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -205,13 +205,20 @@ export function useBandEditing(
   // 引きかけの必ず通る道の始まり。
   const [roadStart, setRoadStart] = useState<Coordinates | null>(null);
   const connecting = roads?.connecting ?? false;
-  const failure = drawing ? (roads?.failure ?? null) : null;
+  // 地図から道をつなぎに行ったか。描く間の外（一覧）でつなげなかった知らせは、地図に出さない。
+  const [asked, setAsked] = useState(false);
+  const failure = drawing && asked ? (roads?.failure ?? null) : null;
   const choose = (next: { mark: Mark; index: number | null } | null) => {
     setActive(next);
     if (next !== null && next.mark !== "waypoint") setKind(next.mark);
     setRoadStart(null);
     if (failure !== null) roads?.dismissFailure();
   };
+  // つなぐ口の応答は描く間を出た後にも届くので、そのときは選ばない。
+  const drawingRef = useRef(drawing);
+  useEffect(() => {
+    drawingRef.current = drawing;
+  });
   const roadList = roads?.roads ?? [];
   const count = { band: bands.length, waypoint: waypoints?.places.length ?? 0, road: roadList.length };
   const full = {
@@ -223,6 +230,7 @@ export function useBandEditing(
   const [wasDrawing, setWasDrawing] = useState(false);
   if (wasDrawing !== drawing) {
     setWasDrawing(drawing);
+    setAsked(false);
     if (!drawing) {
       setActive(null);
       setRoadStart(null);
@@ -242,10 +250,12 @@ export function useBandEditing(
     action();
   };
   /** 道をつなぐ口へ送り、置いた道を選ぶ。 */
-  const connect = (job: Promise<number | null>) =>
+  const connect = (job: Promise<number | null>) => {
+    setAsked(true);
     void job.then((id) => {
-      if (id !== null) choose({ mark: "road", index: id });
+      if (id !== null && drawingRef.current) choose({ mark: "road", index: id });
     });
+  };
   const penWidth = usePenWidth();
   const pen = tool === "band";
   const roadPen = selectedRoad !== null && !connecting;
@@ -264,7 +274,9 @@ export function useBandEditing(
         line: alongRoad(road.line, band.path),
         half_m: Math.min(routeGenerateConfig.max_drawn_half_m, band.widthM / 2),
       };
-      connect(roads!.connect(road.points, [...road.drawn, line], road.id));
+      // 口が受ける直しの線の数を超えたら、古い直しから落とす。
+      const drawn = [...road.drawn, line].slice(-routeGenerateConfig.max_road_points);
+      connect(roads!.connect(road.points, drawn, road.id));
     },
     roadPen ? palette.semantic.pin_waypoint : undefined,
   );

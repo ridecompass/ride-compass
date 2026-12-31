@@ -1,3 +1,4 @@
+import asyncio
 from functools import partial
 from datetime import datetime
 from typing import Annotated, Literal
@@ -38,6 +39,7 @@ from app.domain.model_settings import current_model_settings
 from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints
 from app.domain.route_editing import RouteEdit, edited_bands
 from app.infrastructure import job_registry
+from app.infrastructure.debug_log import record_rate_limit_rejection
 from app.services.generation_slots import GenerationSlots
 from app.services.route_generation_setup import connect_road_line
 from app.services.route_generation_job import (
@@ -49,6 +51,9 @@ from app.services.route_generation_job import (
 from app.domain.strict_model import StrictModel
 
 router = APIRouter()
+
+# 道をつなぐ口の同時実行の上限。埋まっていれば待たせず混み合いで断る（押し直せば済み、待たせると押した順と線がずれる）。
+_road_line_semaphore = asyncio.Semaphore(settings.road_line_max_concurrent)
 
 
 class RouteGenerateRequest(CostPreferenceRequest):
@@ -273,7 +278,11 @@ async def connect_road(
         map_marks=(),
         settings=current_model_settings(),
     )
-    line = await connect_road_line(partial(open_setup, requested), request.points, request.drawn, request.start_time)
+    if _road_line_semaphore.locked():
+        record_rate_limit_rejection("road-line", client_id(http_request), f"concurrent={settings.road_line_max_concurrent}")
+        raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
+    async with _road_line_semaphore:
+        line = await connect_road_line(partial(open_setup, requested), request.points, request.drawn, request.start_time)
     if isinstance(line, str):
         raise HTTPException(status_code=429 if line == GENERATION_BUSY_MESSAGE else 422, detail=line)
     return line

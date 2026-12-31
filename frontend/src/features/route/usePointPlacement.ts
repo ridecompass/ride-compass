@@ -72,12 +72,12 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
   const addWaypoint = useCallback((point: Coordinates) => {
     setWaypoints((prev) => [...prev, point]);
   }, []);
-  /** 必ず通る道を置く。同じ`id`の道があればその席で置き換え、無ければ末尾に足す（生成が受け付ける数までで、超えれば置かない）。 */
-  const placeRoad = useCallback((road: DrawnRoad) => {
+  /** 必ず通る道を置く。同じ`id`の道があればその席で置き換え、無ければ`fresh`（新しく引いた道）のときだけ末尾に足す（生成が受け付ける数までで、超えれば置かない）。 */
+  const placeRoad = useCallback((road: DrawnRoad, fresh: boolean) => {
     setWaypoints((prev) => {
       const at = prev.findIndex((waypoint) => isDrawnRoad(waypoint) && waypoint.id === road.id);
       if (at >= 0) return prev.map((waypoint, i) => (i === at ? road : waypoint));
-      return waypointsFull(prev) ? prev : [...prev, road];
+      return !fresh || waypointsFull(prev) ? prev : [...prev, road];
     });
   }, []);
 

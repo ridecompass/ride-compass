@@ -72,7 +72,7 @@ export function useRoadWaypoints({
         lengthKm: road.length_km,
       };
       setSteps((prev) => [...prev, { id: placed.id, before: id === null ? null : roadOf(id) }]);
-      placeRoad(placed);
+      placeRoad(placed, id === null);
       return placed.id;
     } catch (error) {
       setFailure(error instanceof Error ? error.message : String(error));
@@ -117,7 +117,7 @@ export function useRoadWaypoints({
       if (step === undefined) return;
       setSteps(undoable.slice(0, -1));
       if (step.before === null) removeRoads(new Set([step.id]));
-      else placeRoad(step.before);
+      else placeRoad(step.before, false);
     },
     clear: () => {
       setSteps([]);
