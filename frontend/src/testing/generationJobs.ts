@@ -34,16 +34,19 @@ export function serveGenerationJobs() {
     continued,
     /** やめた生成の要求（backend へやめたことを伝えたか）。 */
     cancelled,
-    /** 次の生成（か続き）は、最初の問い合わせで終わって`routes`を返す。`hasMore`なら、さらに続けて探せる。 */
+    /** 次の生成（か続き）は、最初の問い合わせで終わって`routes`を返す。`hasMore`なら、さらに続けて探せる。最後の引数は、続きで軽くなった候補と印の行き先。 */
     respond(
       routes: RouteCandidate[],
       conditions: GenerationConditions,
       noCandidatesReason?: string,
       notices: string[] = [],
       hasMore = false,
+      { renewed = [], best = {} }: { renewed?: RouteCandidate[]; best?: Record<string, string> } = {},
     ) {
       const result = {
         routes,
+        renewed,
+        best,
         conditions,
         no_candidates_reason: noCandidatesReason ?? null,
         notices,

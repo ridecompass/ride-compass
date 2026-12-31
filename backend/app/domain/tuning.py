@@ -112,6 +112,7 @@ LENS_SCALE_STEPS_ID = "lens.scale_steps"
 DISTANCE_TOLERANCE_ID = "search.distance_tolerance_ratio"
 SAME_PLACE_ID = "search.same_place_m"
 FINISH_GAP_ID = "search.finish_gap_ratio"
+LEAST_GAIN_ID = "search.least_gain_ratio"
 #: 派生の段だけが読む較正値のid。
 SIGNAL_MATCH_RADIUS_ID = "signal.match_radius_m"
 #: 派生の段のほか、地図の点のタイルも読む較正値のid。
@@ -381,6 +382,11 @@ _DECLARED: dict[str, TuningParameter] = {
         "軽くするのを終える重さの差", "", TuningEffect.IMMEDIATE,
         "目標距離のあるルート生成で、一番軽いルートとの重さの差がこの割合に収まったルートは、それ以上軽くしない（0.06なら6%。一番軽い1本には当てない）。"
         "小さいほど、ほかのルートを軽くするのに長くかかる。妥当な値かは確かめていない。0以上。",
+    ),
+    LEAST_GAIN_ID: TuningParameter(
+        "軽くなったとみなす差", "", TuningEffect.IMMEDIATE,
+        "続きの検索で、前に出したルートがこの割合より大きく軽くなった時だけ、軽いルートに差し替える（0.01なら1%）。小さいほど、わずかな差のために"
+        "長くかかる。妥当な値かは確かめていない。0以上1未満。",
     ),
     # --- 地図の評価 ---
     # どちらも backend が費用の軸の一覧（`/api/cost-axes`）を組むときに読み、画面は値そのものを読まない（画面へ配らない）。

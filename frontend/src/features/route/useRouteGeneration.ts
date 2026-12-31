@@ -8,7 +8,13 @@ import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { buildGenerateRequest, changedConditions, type GenerationInput } from "@/features/route/generationRequest";
-import { SequelLostError, generateRoutes, searchMoreRoutes, type GenerationProgress } from "@/features/route/routeApi";
+import {
+  SequelLostError,
+  generateRoutes,
+  searchMoreRoutes,
+  type GenerationProgress,
+  type MoreRoutes,
+} from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { Coordinates, GenerationConditions, RouteCandidate } from "@/types/route";
 
@@ -54,8 +60,10 @@ export interface RouteGenerationInputs {
   hasRoutes: boolean;
   /** 生成の結果（backendの並び＝先頭が最も良い候補）と、生成に使った距離の目標。候補0件は、前の候補が無いときだけ呼ぶ。 */
   onGenerated: (routes: RouteCandidate[], requestedKm: number | null) => void;
-  /** 「＋ 追加」で見つかった新しい候補（並んだ候補の後ろに足すもの。idは並んだ候補と重ならない）。 */
-  onMore: (routes: RouteCandidate[]) => void;
+  /** 「＋ 追加」を押して、続きを探し始めた。 */
+  onMoreStart: () => void;
+  /** 「＋ 追加」で、新しい候補が見つかったか、並んだ候補が軽くなった。 */
+  onMore: (found: MoreRoutes) => void;
   /** 押した「生成」の結果（候補・候補0件・失敗）。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
@@ -80,6 +88,7 @@ export function useRouteGeneration({
   assumedSpeedKmh,
   hasRoutes,
   onGenerated,
+  onMoreStart,
   onMore,
   onOutcome,
   onOriginMissing,
@@ -233,7 +242,7 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
-  /** 並んだ候補の続きを探し、見つかった候補を`onMore`で渡す。探し尽くした・続きの材料が消えたか使えなくなったなら、もう押せない形にして知らせる。
+  /** 並んだ候補の続きを探し、見つかった候補と軽くなった候補を`onMore`で渡す。探し尽くした・続きの材料が消えたか使えなくなったなら、もう押せない形にして知らせる。
    * 新しい候補が無くても続けて探せる（時間切れ・混み）か、探す途中で失敗したなら、知らせて押せるまま残す。 */
   async function searchMore() {
     if (more.status !== "ready") return;
@@ -241,13 +250,15 @@ export function useRouteGeneration({
     const startedAt = performance.now();
     setNow(startedAt);
     setMore({ status: "running", sequel, startedAt });
+    onMoreStart();
     const abort = new AbortController();
     moreAbort.current = abort;
     let next: More = { status: "ready", sequel };
     let notice: GenerationNotice | null = null;
     try {
-      const { routes, sequel: following, noCandidatesReason } = await searchMoreRoutes(sequel, undefined, abort.signal);
-      if (routes.length > 0) onMore(routes);
+      const found = await searchMoreRoutes(sequel, undefined, abort.signal);
+      const { sequel: following, noCandidatesReason } = found;
+      if (found.routes.length > 0 || found.renewed.length > 0) onMore(found);
       else if (following === null) notice = { kind: "empty", message: t("route.generation.moreExhausted"), more: true };
       else notice = { kind: "failed", message: noCandidatesReason ?? t("route.generation.unknownError"), more: true };
       next = following !== null ? { status: "ready", sequel: following } : { status: "exhausted" };

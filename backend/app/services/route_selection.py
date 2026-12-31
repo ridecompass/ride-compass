@@ -3,7 +3,7 @@
 探索の土台（`RoadGraphContext`）から道の値を組み、見つけたルートを評価へ渡す形にする。どのルートを作り・選ぶかはここでは決めない。
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -40,11 +40,14 @@ class SelectedRoutes:
     routes: list[SelectedRoute]
     of_length: bool
     summary: str
-    #: 目標距離のルートが1本も見つからないうちに、探すのを切り上げたか。
+    #: 目標距離のルートが1本も見つからず、前に出したルートも軽くならないうちに、探すのを切り上げたか。
     out_of_time: bool = False
     notices: list[str] = field(default_factory=list)
     #: 続けて探す材料（`domain/route_finding.py: FoundRoutes.untried`）。
     untried: Untried | None = None
+    #: 前に出したルートのうち、軽くなったもの（`domain/route_finding.py: FoundRoutes.renewed`）と、印ごとの一番のもの（`FoundRoutes.best`）。
+    renewed: dict[int, SelectedRoute] = field(default_factory=dict)
+    best: Mapping[str, int] = field(default_factory=dict)
 
 
 def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float | None, max_routes: int,
@@ -81,12 +84,13 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
         search = RouteSearch(costs, roads, rules, stops=places, fixed=paths, count=max_routes, finish_gap=finish_gap(context.tuning),
                              workers=usable_processors(), stopped=stopped, showable=cut.showable, untried=untried)
         found = search.routes(target_m)
-        out_of_time = target_m is not None and stopped() and not found.routes
+        out_of_time = target_m is not None and stopped() and not found.routes and not found.renewed
     joined = {placed_roads[k].at: road.joins for k, road in fixed.items()}
     joins = [joined.get(road.at, 0) for road in stops.roads]
     routes = [SelectedRoute(_traced(context, stops, picked.route, joins), picked.route.unit, picked.marks) for picked in found.routes]
-    summary = f"made={found.made} picked={len(routes)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
-    return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices, found.untried)
+    renewed = {index: SelectedRoute(_traced(context, stops, route, joins), route.unit, frozenset()) for index, route in found.renewed.items()}
+    summary = f"made={found.made} picked={len(routes)} renewed={len(renewed)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
+    return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices, found.untried, renewed, found.best)
 
 
 def _places(context: RoadGraphContext, stops: PlacedStops) -> tuple[list[int], dict[int, PlacedRoad]]:

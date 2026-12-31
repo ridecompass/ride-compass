@@ -95,6 +95,8 @@
   --color-accent-text: var(--color-accent-text);
   --color-danger-text: var(--color-danger-text);
   --color-worse: var(--color-worse);
+  --color-better: var(--color-better);
+  --color-better-soft: var(--color-better-soft);
   --color-notice: var(--color-notice);
   --color-notice-border: var(--color-notice-border);
   --color-notice-edge: var(--color-notice-edge);
@@ -140,6 +142,9 @@
   --color-danger-text: #dc2626;
   /* 元のルートより悪くなった差の文字。 */
   --color-worse: #c2612b;
+  /* 前より良くなったことを示す札の文字と、その面。 */
+  --color-better: #15803d;
+  --color-better-soft: #dcfce7;
   /* 知らせの層（地図の上の知らせ・使い方の説明・走行中の帯）の面・枠・左の帯。部品の面（--color-surface）と別の色にして、
    * 知らせが部品の1つに見えないようにする。面の上の文字は部品と同じ色の名前で読むので、うすい文字も読める明るさに保つ。 */
   --color-notice: #eff6ff;
@@ -229,6 +234,8 @@
     --color-border-muted: #38383b;
     --color-neutral: #98989d;
     --color-accent-text: #60a5fa;
+    --color-better: #4ade80;
+    --color-better-soft: #14351f;
     --color-danger-text: #f87171;
     --color-notice: #16233d;
     --color-notice-border: #1e3a8a;

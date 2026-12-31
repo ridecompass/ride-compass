@@ -77,6 +77,42 @@ describe("生成の結果", () => {
   });
 });
 
+describe("続きの結果", () => {
+  it("印を全部の候補で付け直し、押していた区間を外す。編集で作ったルートは残す", () => {
+    const rendered = renderResults();
+    generated(rendered, [{ ...FIRST, is_lightest: true }, SECOND]);
+    act(() => rendered.result.current.addEdit(EDITED, "r1"));
+    pressSegment(rendered);
+    const lighter = { ...SECOND, distance_km: 33 };
+
+    act(() => rendered.result.current.mergeMore({ routes: [], renewed: [lighter], best: { is_lightest: "r2" } }));
+
+    const { result } = rendered;
+    expect(result.current.routes).toEqual([
+      { ...FIRST, is_lightest: false },
+      { ...lighter, is_lightest: true },
+      EDITED,
+    ]);
+    expect(result.current.selectedCandidate).toEqual(EDITED);
+    expect(result.current.selectedRouteSegment).toBeNull();
+  });
+
+  it("起きたことの札は、続きを頼み直すか生成し直すと消える", () => {
+    const rendered = renderResults();
+    const { result } = rendered;
+    const renew = () => act(() => result.current.mergeMore({ routes: [], renewed: [SECOND], best: {} }));
+    generated(rendered);
+    renew();
+    expect([...result.current.news]).toEqual([["r2", "renewed"]]);
+    act(() => result.current.clearNews());
+    expect(result.current.news.size).toBe(0);
+
+    renew();
+    generated(rendered);
+    expect(result.current.news.size).toBe(0);
+  });
+});
+
 describe("選ぶ", () => {
   it("選んだ候補が区間の内訳を持つときだけ、区間まで確定したと返す", () => {
     const rendered = renderResults();

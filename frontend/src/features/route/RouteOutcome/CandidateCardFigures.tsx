@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { Badge } from "@/components/ui/Badge/Badge";
 import {
   DistanceRouteIcon,
   FastestRouteIcon,
@@ -10,6 +11,7 @@ import {
   WarningTriangleIcon,
 } from "@/components/ui/icons/lucideIcons";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
+import type { CandidateNews } from "@/features/route/useRouteResults";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences, type MetricDifference, type RouteFigures } from "@/features/route/routeEditDiff";
 import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
@@ -77,6 +79,13 @@ export function CandidateMarks({ route }: { route: RouteCandidate }) {
       </span>
     );
   });
+}
+
+/** 直前の「＋ 追加」で起きたことの札（新しく足された・軽いルートに替わった）。何も起きていなければ出さない。 */
+export function CandidateNewsTag({ news }: { news: CandidateNews | undefined }) {
+  const t = useTranslations("route.outcome.news");
+  if (news === undefined) return null;
+  return <Badge variant={news}>{t(news)}</Badge>;
 }
 
 /** `routes`に付いた印の凡例（並べ方のボタンの行の右）。印ごとに短い語を添え、2つずつ2段に並べる（スマホの幅でも並べ方のボタンと同じ行に収める）。 */

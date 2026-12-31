@@ -7132,6 +7132,20 @@
             "type": "array",
             "title": "Routes"
           },
+          "renewed": {
+            "items": {
+              "$ref": "#/components/schemas/RouteCandidate"
+            },
+            "type": "array",
+            "title": "Renewed"
+          },
+          "best": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Best"
+          },
           "conditions": {
             "$ref": "#/components/schemas/GenerationConditions"
           },
@@ -7162,6 +7176,8 @@
         "type": "object",
         "required": [
           "routes",
+          "renewed",
+          "best",
           "conditions",
           "no_candidates_reason",
           "notices",

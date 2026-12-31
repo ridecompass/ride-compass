@@ -5,6 +5,7 @@
 ここで見ないもの: 規制の道を走らないこと → `test_route_generation_behavior.py`。待ち時間（要件11）と、見つける本数（要件12）は、小さな街では分からない。
 """
 
+import contextlib
 import itertools
 from dataclasses import replace
 
@@ -183,16 +184,16 @@ async def test_10_a_search_cut_short_before_it_finds_a_route_says_so(road_networ
     assert found.candidates and found.notices == [TOO_FAR_FOR_LENGTH_NOTICE]
 
 
-async def _left(generator, resume: SearchLeft | None = None):
-    """周回・距離ありを、前の材料`resume`から探し、続きの材料と見つけたものを返す。"""
+async def _left(generator, resume: SearchLeft | None = None, count: int = COUNT):
+    """周回・距離ありを、候補数`count`で、前の材料`resume`から探し、続きの材料と見つけたものを返す。"""
     sequel = SearchSequel(resume, resume)
     SEARCH_SEQUEL.set(sequel)
-    found = await generator.generate(_at(START), FixedPoints(waypoints=[], destination=None), 10.0, COUNT, DEPARTURE)
+    found = await generator.generate(_at(START), FixedPoints(waypoints=[], destination=None), 10.0, count, DEPARTURE)
     return sequel, found
 
 
 async def test_10_a_continued_search_cut_short_before_it_finds_a_route_can_be_continued_again(road_network_root):
-    """時間が足りないだけなら、続けて探す材料を捨てない（もう一度頼めば、残りから探す）。"""
+    """時間が足りないだけなら、続けて探す材料を捨てない（もう一度頼めば、前に出したルートを磨き直し、残りから探す）。"""
     generator = await generator_for(road_network_root, TOWN)
     first, _ = await _left(generator)
     resume = replace(first.left, untried=replace(first.left.untried, kept=()))
@@ -203,7 +204,50 @@ async def test_10_a_continued_search_cut_short_before_it_finds_a_route_can_be_co
     cut_short, found = await _left(generator, resume)
 
     assert (found.candidates, found.no_candidates_reason) == ([], OUT_OF_TIME_REASON)
-    assert cut_short.left is resume
+    assert cut_short.left.untried.given == resume.untried.given
+
+    SEARCH_CUT.set(SearchCut())
+    _, again = await _left(generator, cut_short.left)
+    assert again.candidates or again.renewed
+
+
+async def test_9_a_continued_search_first_makes_the_shown_routes_as_light_as_it_can(road_network_root):
+    """続きは、出ているルートを磨き切ってから、ほかのルートを探す。軽くなったルートは、idを変えずに、前より軽い。"""
+    generator = await generator_for(road_network_root, TOWN)
+    first, shown = await _left(generator, count=2)
+    before = {route.id: route.order.seconds for route in shown.candidates}
+
+    second, more = await _left(generator, first.left, count=2)
+
+    assert more.renewed and {route.id for route in more.renewed} <= set(before)
+    # わずかな差では替えない（較正値`search.least_gain_ratio`。応答の値は丸めてある）。
+    assert all(route.order.seconds < before[route.id] * 0.991 for route in more.renewed)
+    assert not {route.id for route in more.candidates} & set(before)
+    polished = second.left.untried.given[:len(before)]
+    assert all(one.lent for one in polished) and len({one.step for one in polished}) == 1
+    lightest = {**before, **{route.id: route.order.seconds for route in [*more.renewed, *more.candidates]}}
+    assert min(lightest, key=lightest.__getitem__) == more.best["is_lightest"]
+
+
+async def test_a_shown_route_made_lighter_halfway_keeps_its_place_in_the_queue(road_network_root):
+    """磨く途中で時間が来ても、そこまでに軽くなった分は返し、次はその続きから磨く。"""
+    generator = await generator_for(road_network_root, TOWN)
+    first, _ = await _left(generator)
+    looks = itertools.count()
+
+    class CutSoon(SearchCut):
+        """切り上げたかを何度か聞かれたら、切り上げる。"""
+
+        @contextlib.contextmanager
+        def listened(self):
+            yield lambda: next(looks) > 40
+
+    SEARCH_CUT.set(CutSoon())
+    cut_short, _ = await _left(generator, first.left)
+
+    given = cut_short.left.untried.given
+    assert not all(one.lent for one in given[:len(first.left.untried.given)])
+    assert len(given) >= len(first.left.untried.given)
 
 
 async def test_a_search_is_not_continued_once_the_weights_of_the_roads_have_changed(road_network_root):

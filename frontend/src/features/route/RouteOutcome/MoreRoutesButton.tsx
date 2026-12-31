@@ -21,6 +21,7 @@ interface MoreRoutesButtonProps {
  */
 export function MoreRoutesButton({ more, generating }: MoreRoutesButtonProps) {
   const t = useTranslations("route.generation");
+  const news = useTranslations("route.outcome.news");
   return (
     <div className="flex w-12 flex-none items-stretch pt-2.5">
       {more.state === "running" ? (
@@ -52,7 +53,7 @@ export function MoreRoutesButton({ more, generating }: MoreRoutesButtonProps) {
           className="w-full"
           disabled={more.state === "exhausted" || generating}
           onClick={more.search}
-          usage={t("moreUsage")}
+          usage={t("moreUsage", { renewed: news("renewed"), added: news("added") })}
         >
           <AddMark />
           {t("more")}
