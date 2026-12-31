@@ -143,7 +143,7 @@ export default function OverlayLayerRow({
     .join(translate("common.listSeparator"));
   const title = notes ? (layer.title ? `${layer.title}（${notes}）` : notes) : layer.title;
   return (
-    <li className="text-hint flex flex-col">
+    <li className="text-body flex flex-col">
       <ControlRow
         name={
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>

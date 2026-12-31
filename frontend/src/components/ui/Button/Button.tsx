@@ -74,6 +74,8 @@ export const buttonVariants = cva(
         stacked: "text-caption shrink flex-col gap-0.5 rounded-sm px-1 py-0.5 text-center",
         /** 地図右上の列の1段。 */
         mapCtrl: "h-(--map-ctrl-button-size) w-(--map-ctrl-column-width) flex-col gap-0.5",
+        /** 地図の上端に横に並べる入口（「情報」「負荷」）。アイコンの右に名前を書き、高さは地図右上の列の1段にそろえる。 */
+        mapPill: "text-body min-h-(--map-ctrl-button-size) gap-1 rounded-sm px-2.5 py-1 font-bold [&_svg]:size-auto",
         /** 大きさを中身と呼び出し側に任せる（infoの(i)等）。余白は既定の0のまま。 */
         bare: "[&_svg]:size-auto",
       },

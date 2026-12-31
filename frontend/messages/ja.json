@@ -2,7 +2,7 @@
   "common": {
     "appName": "RideCompass",
     "burdenPaint": "負荷の色分け",
-    "burdenPaintShort": "負荷で色分け",
+    "burdenPaintShort": "負荷",
     "close": "閉じる",
     "loading": "読み込み中…",
     "listSeparator": "・",

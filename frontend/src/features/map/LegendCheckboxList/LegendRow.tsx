@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/Button/Button";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { InfoIcon } from "@/components/ui/icons/lucideIcons";
 import { cn } from "@/lib/cn";
-import { calloutVariants } from "@/components/ui/Callout/Callout";
+import { textVariants } from "@/components/ui/Text/Text";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
 import { DisclosureMark } from "@/components/ui/icons/marks";
 
 /** 行の右端の（i）（`toggle`）と、押すと行のすぐ下に開く`label`の説明（`text`）。説明が無ければどちらも出さない。
- * `indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
+ * 行の名前の補足なので、知らせの面にせず、一覧の説明と同じ小さい灰の文で出す。`indented`は、説明をチェックの幅だけ字下げして行の名前にそろえるか（チェックの無い行では偽）。 */
 export function useRowDescription(label: string, description: string | undefined, usage: string, indented = true) {
   const t = useTranslations("map.legend");
   const [open, setOpen] = useState(false);
@@ -34,7 +34,7 @@ export function useRowDescription(label: string, description: string | undefined
       </Button>
     ),
     text: open && (
-      <p id={id} className={cn(calloutVariants({ tone: "info" }), "mb-1 whitespace-normal", indented && "ml-6")}>
+      <p id={id} className={cn(textVariants({ variant: "note" }), "mb-1 whitespace-normal", indented && "ml-6")}>
         <GuideText text={description} />
       </p>
     ),

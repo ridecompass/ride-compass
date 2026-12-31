@@ -20,7 +20,7 @@ import { RoadIcon } from "@/components/ui/icons/layerIcons";
 import { LayersStackIcon } from "@/components/ui/icons/lucideIcons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/Tabs/Tabs";
 import { Badge } from "@/components/ui/Badge/Badge";
-import { Button, MapCtrlLabel } from "@/components/ui/Button/Button";
+import { Button } from "@/components/ui/Button/Button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { cn } from "@/lib/cn";
 import { textVariants } from "@/components/ui/Text/Text";
@@ -113,7 +113,7 @@ export default function MapOverlayControls({
     return [
       <section key={group} aria-label={label} className="flex flex-col">
         <div className="flex items-center gap-1">
-          <h3 className={cn(textVariants({ variant: "note" }), "m-0 min-w-0 flex-1 font-bold")}>
+          <h3 className={cn(textVariants({ variant: "label" }), "m-0 min-w-0 flex-1")}>
             <Button
               variant="ghost"
               size="bare"
@@ -164,9 +164,9 @@ export default function MapOverlayControls({
       <PopoverTrigger asChild>
         <Button
           variant="float"
-          size="mapCtrl"
-          // 右の縦の列の1段と同じ大きさで、アイコンの下に名前を添える。件数と絞り込みの印は角に置く。
-          className="relative flex-none rounded-sm"
+          size="mapPill"
+          // 隣の「負荷の色分け」と同じ形にし、幅は決めておく（隣がこの幅を避けて置かれる）。件数と絞り込みの印は角に置く。
+          className="relative w-(--map-overlay-button-width)"
           aria-label={listName}
           aria-description={[
             t("buttonDescription", { list: listName, count: String(shownCount) }),
@@ -177,7 +177,7 @@ export default function MapOverlayControls({
           usage={t("buttonUsage")}
         >
           <LayersStackIcon />
-          <MapCtrlLabel>{t("buttonShort")}</MapCtrlLabel>
+          {t("buttonShort")}
           {shownCount > 0 && (
             <Badge variant="count" aria-hidden="true" className="absolute top-0 right-0.5">
               {shownCount}
@@ -193,7 +193,7 @@ export default function MapOverlayControls({
         scroll
         className={cn(FLOATING_PANEL_CLASS, "w-80")}
       >
-        <p className={cn(textVariants({ variant: "body" }), "m-0 font-bold")}>{listName}</p>
+        <p className={cn(textVariants({ variant: "heading" }), "m-0")}>{listName}</p>
         <Tabs value={tab} onValueChange={(value) => onTabChange(value as MapOverlayTab)}>
           <TabsList className="mt-1 mb-3">
             <TabsTrigger value="layers" usage={t("layersTabUsage")}>
