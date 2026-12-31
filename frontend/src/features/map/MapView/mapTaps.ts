@@ -1,9 +1,5 @@
-import {
-  BAND_HIT_TARGET,
-  BAND_NUMBER_PROPERTY,
-  ROAD_HIT_TARGET,
-  ROAD_ID_PROPERTY,
-} from "@/features/map/scene/groups/bands";
+import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
+import { ROAD_HIT_TARGET, ROAD_ID_PROPERTY } from "@/features/map/scene/groups/drawnRoads";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
 import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
