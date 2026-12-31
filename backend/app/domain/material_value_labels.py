@@ -97,8 +97,7 @@ class StructureValue(NamedTuple):
     """橋・トンネルのタグの値1つ。"""
 
     label: str
-    #: 道が地面・水面から浮いているか地中にあり、地表の起伏を通らないか。真の値だけが、計算の橋・トンネル
-    #: （`domain/material_sql.py: IS_BRIDGE_SQL`・`domain/material_sql.py: IS_TUNNEL_SQL`）に入る。表に無い値は偽と同じ扱い——
+    #: 道が地面・水面から浮いているか地中にあり、地表の起伏を通らないか。表に無い値は偽と同じに読む——
     #: 知らない値を構造物に入れると、地図に誤った橋・トンネルが出る。
     off_surface: bool
 
