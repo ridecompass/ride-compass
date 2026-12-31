@@ -1,6 +1,6 @@
 """初めのルート。置いた点の間ごとに、方角ごとの折り返す所まで一番軽い道で行き、できるだけ行きと違う道で次の点へ向かう。"""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import islice
@@ -62,21 +62,24 @@ class Gap:
 
 class RouteStarts:
     def __init__(self, costs: RoadCosts, table: ShortcutCosts, dots: RoadDots, place: tuple[np.ndarray, np.ndarray], margin: float,
-                 dead: np.ndarray):
+                 dead: np.ndarray, fixed: Mapping[int, np.ndarray]):
         """`costs`は着く時刻の値で、通れない所をつなぎ直すのに使う。`place`は区間ごとの真ん中の位置（平面のm）、`dead`は区間ごとの、
-        通ると戻るしかない所（袋小路の奥）か。"""
+        通ると戻るしかない所（袋小路の奥）か。`fixed`は、置いた点の間の番号→その間を走る決まった道。決まった道の間では折り返さない。"""
         self._timed, self._costs, self._table, self._dots, self._place, self._margin = costs, table.costs, table, dots, place, margin
-        self._dead = dead
+        self._dead, self._fixed = dead, fixed
 
     def lightest(self, stops: Sequence[int]) -> list[np.ndarray] | None:
         """置いた点を順に結ぶ一番軽い道の、間ごとの区間。同じ点が続く間は空。結べなければNone。"""
-        costs, legs = self._costs, []
-        for first, second in zip(stops, stops[1:], strict=False):
+        legs = []
+        for k, (first, second) in enumerate(zip(stops, stops[1:], strict=False)):
+            if k in self._fixed:
+                legs.append(self._fixed[k])
+                continue
             if first == second:
                 legs.append(np.zeros(0, dtype=np.int64))
                 continue
-            there = self._leaving(first, np.inf)
-            ends = costs.arriving(second)
+            there = self._leaving(stops, k, np.inf)
+            ends = self._arriving(stops, k)
             end = int(ends[np.argmin(there.cost[ends])])
             if not np.isfinite(there.cost[end]):
                 return None
@@ -86,10 +89,11 @@ class RouteStarts:
     def gaps(self, stops: Sequence[int], target_m: float | None, ways: int, pool: ThreadPoolExecutor) -> list[Gap]:
         """置いた点の間ごとの、行って戻る道。結べなければ空。"""
         legs = self.lightest(stops)
-        return [] if legs is None else list(pool.map(lambda k: self._gap(stops, legs, k, target_m, ways), range(len(legs))))
+        wanted = [k for k in range(len(legs or [])) if k not in self._fixed]
+        return [] if legs is None else list(pool.map(lambda k: self._gap(stops, legs, k, target_m, ways), wanted))
 
     def begun(self, gaps: Sequence[Gap], stops: Sequence[int], target_m: float, ways: int, pool: ThreadPoolExecutor) -> list[np.ndarray]:
-        """間ごと・方角`ways`等分ごとに1か所ずつ折り返す、ルートの区間の列。"""
+        """間ごと・方角`ways`等分ごとに1か所ずつ折り返す、ルートの区間の列。`stops`は順に通る交差点（決まった道は、その道が通る交差点まで）。"""
         jobs = [(gap, edge) for gap in gaps for way in range(ways) if (edge := self._turn(gap, way, target_m)) is not None]
         if not jobs:
             return []
@@ -115,7 +119,7 @@ class RouteStarts:
         costs, longest = self._costs, np.inf if target_m is None else target_m * (1 + self._margin)
         rest = np.concatenate([np.zeros(0, dtype=np.int64), *(leg for index, leg in enumerate(legs) if index != k)])
         rest_m, rest_cost = float(costs.length_m[rest].sum()), float(costs.cost[0, rest].sum())
-        there, arriving = self._leaving(stops[k], longest), costs.arriving(stops[k + 1])
+        there, arriving = self._leaving(stops, k, longest), self._arriving(stops, k)
         back = self._table.reach(arriving, np.zeros(len(arriving)), np.zeros(len(arriving)), longest, to_root=True)
         # 表には、その場で折り返すつながりが無い。
         opposite, passes = costs.reverse_edge, (costs.reverse_edge >= 0) & (target_m is not None)
@@ -170,8 +174,16 @@ class RouteStarts:
         home = costs.onward(int(out[-1]), gap.arriving, 0.0, worth * beside + again, gap.back.cost)
         return self._timed.opened(gap.apart(self._table, np.concatenate([out, home, gap.after]), first, [len(out) - 1]), stops) if len(home) else None
 
-    def _leaving(self, stop: int, longest_m: float) -> Reach:
-        costs, roots = self._costs, self._costs.leaving(stop)
+    def _arriving(self, stops: Sequence[int], k: int) -> np.ndarray:
+        """`k`番目の間の終わりへ着く区間。次の間が決まった道なら、その始めの区間へ曲がって入れるもの。"""
+        arriving = self._costs.arriving(stops[k + 1])
+        return arriving[np.isin(arriving, self._costs.into(int(self._fixed[k + 1][0])))] if k + 1 in self._fixed else arriving
+
+    def _leaving(self, stops: Sequence[int], k: int, longest_m: float) -> Reach:
+        """`k`番目の間の始まりから出る道。前の間が決まった道なら、その終わりの区間から曲がって入れる区間から出る。"""
+        costs, roots = self._costs, self._costs.leaving(stops[k])
+        if k - 1 in self._fixed:
+            roots = roots[np.isin(roots, costs.out_of(int(self._fixed[k - 1][-1])))]
         return self._table.reach(roots, costs.cost[0, roots], costs.length_m[roots], longest_m, to_root=False)
 
 

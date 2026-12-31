@@ -37,7 +37,7 @@ class _Way(NamedTuple):
 class Sieve:
     def __init__(self, costs: RoadCosts, table: ShortcutCosts, dots: RoadDots, place: tuple[np.ndarray, np.ndarray], rules: RouteRules, *,
                  gaps: Sequence[Gap], stops: Sequence[int], target_m: float, line: float, dead: np.ndarray, pool: ThreadPoolExecutor):
-        """`costs`は着く時刻の値で、通れない所をつなぎ直すのに使う。`gaps`は置いた点`stops`の間ごと、`place`は区間ごとの真ん中の位置（平面のm）、`line`は落とす単位コスト、
+        """`costs`は着く時刻の値で、通れない所をつなぎ直すのに使う。`gaps`は置いた点の間ごと、`stops`は順に通る交差点（つなぎ直す所に入れば、つなぎ直さない）、`place`は区間ごとの真ん中の位置（平面のm）、`line`は落とす単位コスト、
         `dead`は区間ごとの、通ると戻るしかない所（袋小路の奥）か。"""
         self._costs, self._table, self._dots, self._rules = costs, table, dots, rules
         self._stops, self._target_m, self._line = stops, target_m, line

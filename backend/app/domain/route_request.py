@@ -15,7 +15,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import ModelSettings
 from app.domain.road_avoidance import AvoidanceLevel
-from app.domain.route import Coordinates
+from app.domain.route import Coordinates, RoadWaypoint, Waypoint, passed_points
 from app.domain.route_editing import RouteEdit
 
 # ルート生成距離の上限（km）。上限が無いと探索の範囲が際限なく広がり、道路網の読み込みが
@@ -63,13 +63,24 @@ def nothing_to_generate_error() -> PydanticCustomError:
 class FixedPoints:
     """出発地のあとに順に通る、置いた点の並び。経由地を置いた順に通り、目的地（無ければ出発地）で終わる。"""
 
-    waypoints: list[Coordinates]
+    waypoints: list[Waypoint]
     destination: Coordinates | None
 
     @property
+    def passed(self) -> list[Coordinates]:
+        """置いた点を通る順に（経由地のあとに目的地。道は押した点）。"""
+        return [*passed_points(self.waypoints), *([self.destination] if self.destination is not None else [])]
+
+    @property
     def placed(self) -> list[Coordinates]:
-        """置いた点を通る順に（経由地のあとに目的地）。"""
-        return [*self.waypoints, *([self.destination] if self.destination is not None else [])]
+        """置いた点と、道の線の点。どれも探す範囲に入れる。"""
+        return [*self.passed, *(point for waypoint in self.waypoints if isinstance(waypoint, RoadWaypoint) for point in waypoint.line)]
+
+
+def check_edited_waypoints(points: FixedPoints) -> None:
+    """ルート編集の経由地は点だけ。"""
+    if any(isinstance(waypoint, RoadWaypoint) for waypoint in points.waypoints):
+        raise _request_error("ルート編集では、道を経由地にできません。")
 
 
 @dataclass(frozen=True)

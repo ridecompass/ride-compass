@@ -26,7 +26,7 @@ from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork, edge_row_of
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
-from app.domain.route import Coordinates
+from app.domain.route import Coordinates, RoadWaypoint
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
@@ -60,6 +60,7 @@ from tests.route_world import (
     lattice_network,
     lattice_node,
     lattice_ways,
+    edges_along,
     node_point,
     nodes_of,
     road_network,
@@ -370,3 +371,66 @@ async def test_roads_that_close_during_the_ride_are_ridden_only_before_they_clos
                  for way, before in zip(ways_of(candidate), [0.0, *accumulate(town_road_km(town, candidate))], strict=False) if way in closing]
     assert ridden_km
     assert all(before / 20.0 * 60 * 1.15 < 15.0 for before in ridden_km)
+
+
+def _road(cells: list[tuple[int, int]], pressed: list[int]) -> RoadWaypoint:
+    """`LATTICE`の交差点`cells`を順にたどる線の、経由地の道。`pressed`は押した点の、`cells`での位置。"""
+    return RoadWaypoint(points=[lattice_at(*cells[at]) for at in pressed], line=[lattice_at(*cell) for cell in cells])
+
+
+def _ridden_at(candidate, edges: list[str]) -> int:
+    """候補が区間の並び`edges`を続けて走り始める位置。走らなければ-1。"""
+    return next((at for at in range(len(candidate.edge_ids)) if candidate.edge_ids[at:at + len(edges)] == edges), -1)
+
+
+@pytest.mark.parametrize("target_km", [None, 18.0], ids=["距離の指定なし", "目標距離"])
+async def test_every_route_rides_each_road_drawn_along_its_line_in_the_order_placed(engine_over, target_km):
+    """経由地に道を2本引くと、どの候補も、それぞれの道を引いた向きに途切れずに全部走り、置いた順に走る——どれかを外すと、
+    利用者が選んだ道を走らないルートが出る。"""
+    # 1本目は、押した点（両端）を結ぶ一番短い道（まっすぐ東へ）と違う、北へ回り込む線。
+    first, second = [(2, 1), (3, 1), (3, 2), (3, 3), (2, 3)], [(4, col) for col in range(4, 0, -1)]
+    generator = await engine_over(LATTICE)
+
+    candidates = (await generator.generate(
+        lattice_at(0, 0), FixedPoints(waypoints=[_road(first, [0, 4]), _road(second, [0, 3])], destination=None), target_km,
+        max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    ways = lattice_ways(6)
+    for candidate in candidates:
+        at = [_ridden_at(candidate, edges_along(ways, [lattice_node(*cell) for cell in road])) for road in (first, second)]
+        assert -1 < at[0] < at[1]
+        assert candidate.road_joins == [0, 0]
+
+
+async def test_only_the_part_off_the_line_is_joined_by_nearby_roads(engine_over):
+    """線の途中に引いた向きへ走れない一方通行があると、そこだけを近くの道でつなぎ、線のほかの所は線のとおりに走り、つないだ数を
+    返す——線から外れた所を数えないと、利用者は引いた道と違う所を走ると知らずに選ぶ。"""
+    ways = lattice_ways(6)
+    oneway = next(way for way, pair in ways.items() if pair == (lattice_node(2, 2), lattice_node(2, 3)))
+    road = [(2, col) for col in range(4, 0, -1)]
+    generator = await engine_over(lattice_network(6, oneway_ways=[oneway]))
+
+    candidates = (await generator.generate(
+        lattice_at(0, 0), FixedPoints(waypoints=[_road(road, [0, 3])], destination=None), None, max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        before, after = (_ridden_at(candidate, edges_along(ways, [lattice_node(*cell) for cell in part])) for part in (road[:2], road[2:]))
+        assert -1 < before < after
+        assert (oneway, 0, False) not in edges_of(candidate)
+        assert candidate.road_joins == [1]
+
+
+async def test_a_road_too_short_to_leave_its_crossing_is_passed_as_a_point(engine_over):
+    """押した点がどれも同じ交差点へ寄るほど短い道は、その交差点を通る経由地にする——道として扱うと走る区間が無く、ルートが1本も出ない。"""
+    generator = await engine_over(LATTICE)
+
+    candidates = (await generator.generate(
+        lattice_at(0, 0), FixedPoints(waypoints=[_road([(2, 2), (2, 2)], [0, 1])], destination=None), None,
+        max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        assert candidate.waypoint_distances_km
+        assert candidate.road_joins == [0]
