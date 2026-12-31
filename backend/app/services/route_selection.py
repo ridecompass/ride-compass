@@ -3,6 +3,7 @@
 探索の土台（`RoadGraphContext`）から道の値を組み、見つけたルートを評価へ渡す形にする。どのルートを作り・選ぶかはここでは決めない。
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -81,7 +82,7 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
 
 def units_of_length(context: RoadGraphContext, stops: PlacedStops, paths: Sequence[Sequence[int]], target_m: float) -> list[float] | None:
     """出発地から`stops`を順に通るルート`paths`（区間の番号の列）の、目標距離`target_m`で道を選んだ時（`select_routes`）に並べる値
-    （有効距離1mあたりの費用の秒）。経由地の道をつなげない・通れない所があるルートがあれば、None。"""
+    （有効距離1mあたりの費用の秒）。経由地の道をつなげない・通れない所がある・有効距離が残らないルートがあれば、None。"""
     rules = RouteRules.of(context.tuning)
     places, placed_roads = _places(context, stops)
     prepared = _costs(context, stops, places, placed_roads, target_m, rules)
@@ -91,7 +92,8 @@ def units_of_length(context: RoadGraphContext, stops: PlacedStops, paths: Sequen
     fixed_paths = {k: road.path for k, road in fixed.items()}
     measured = measure_of_length(costs, _road_map(context, costs, places, fixed_paths), rules, spelled_out(costs, places, fixed_paths), target_m,
                                  paths, usable_processors())
-    units = [route.unit for route in measured if route is not None]
+    # 有効距離が残らないルートの単位は無限大で、並べる値にならない。
+    units = [route.unit for route in measured if route is not None and math.isfinite(route.unit)]
     return units if len(units) == len(measured) else None
 
 
