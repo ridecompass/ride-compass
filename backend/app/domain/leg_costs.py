@@ -381,19 +381,6 @@ class LegCostComposer:
         """切り出した区間の順の長さ（m）。"""
         return self._search_materials.distance_m
 
-    @property
-    def bearing_deg(self) -> np.ndarray:
-        """切り出した区間の順の方位（度、NaN=決まらない）。"""
-        return self._search_materials.bearing_deg
-
-    @property
-    def mid_lat(self) -> np.ndarray:
-        return self._search_materials.mid_lat
-
-    @property
-    def mid_lon(self) -> np.ndarray:
-        return self._search_materials.mid_lon
-
     def lazy_rows(self, full_rows: np.ndarray) -> np.ndarray:
         """切り出した区間の順の行番号（の配列）を、探索が使う行順（`cost_lazy`の並び）へ直す。"""
         return self._full_row_index[np.asarray(full_rows, dtype=np.int64)]

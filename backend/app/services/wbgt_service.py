@@ -40,13 +40,6 @@ class WbgtStatus(StrictModel):
     valid_area: ValidArea | None
 
 
-class _Unknown:
-    """提供期間の中で今の時刻の値が得られない（警戒レベルが分からない）。"""
-
-
-_UNKNOWN = _Unknown()
-
-
 class WbgtService:
     def __init__(
         self,
@@ -68,19 +61,19 @@ class WbgtService:
         得られないときだけ。提供期間の中で今の時刻の値が得られなければ投げる（警戒レベルが分からない）。
         """
         reading = await self._reading(point, now)
-        if isinstance(reading, _Unknown):
-            raise UnexpectedShapeError("wbgt forecast for now is missing within the provision period")
         # 地点の表は予測を引くときに取ってあり（キャッシュ）、範囲のために外部へ問い合わせることはない。
         points = await fetch_point_master(self._http_client, self._point_master_cache)
         valid_area = nearest_point_area(point, points, self._cells_cache, table="wbgt") if points else None
         return WbgtStatus(reading=reading, valid_area=valid_area)
 
-    async def _reading(self, point: Coordinates, now: datetime) -> WbgtReading | None | _Unknown:
-        """出発地点の`now`（JST）時点の暑さ指数警戒レベル。段なしならNone。"""
+    async def _reading(self, point: Coordinates, now: datetime) -> WbgtReading | None:
+        """出発地点の`now`（JST）時点の暑さ指数警戒レベル。段なしならNone。提供期間の中で今の時刻の値が無ければ投げる。"""
         forecast = await self._current_forecast(point, now)
         if forecast is None or forecast.wbgt is None:
             # 提供期間の外は値が無いのが常で、失敗と出すと提供していない時期に「取得できませんでした」が出る。
-            return _UNKNOWN if is_within_provision_period(now) else None
+            if is_within_provision_period(now):
+                raise UnexpectedShapeError("wbgt forecast for now is missing within the provision period")
+            return None
 
         level_info = wbgt_level(forecast.wbgt)
         if level_info is None:

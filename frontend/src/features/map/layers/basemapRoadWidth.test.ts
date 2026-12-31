@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { evaluateExpressionAtZoom } from "@/testing/mapExpressions";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
-import { basemapRoadWidthExpression } from "./basemapRoadWidth";
+import { basemapRoadWidthOf } from "./basemapRoadWidth";
 
 const width = (...stops: number[]) => ["interpolate", ["exponential", 1.2], ["zoom"], ...stops];
 const road = (id: string, classes: readonly string[], lineWidth: unknown): LayerSpecification =>
@@ -39,7 +39,7 @@ const HIGHWAY = mapDisplay.regulation.highwayProperty;
 
 describe("背景の地図の道の太さ", () => {
   it("路面タイルの道の種別ごとに、背景の地図がその種類の道を描く層の太さから作る値と、どのズームでも同じになる", () => {
-    const merged = basemapRoadWidthExpression(LAYERS, (widthPx) => widthPx + 3);
+    const merged = basemapRoadWidthOf(LAYERS)((widthPx) => widthPx + 3);
     const cases = [
       ["motorway_link", MOTORWAY],
       ["secondary", SECONDARY],
@@ -64,6 +64,6 @@ describe("背景の地図の道の太さ", () => {
       layer.id === "road_minor_casing" ? road(layer.id, ["minor"], ["step", ["zoom"], 1, 14, 4]) : layer,
     );
 
-    expect(() => basemapRoadWidthExpression(changed)).toThrow(/road_minor_casing/);
+    expect(() => basemapRoadWidthOf(changed)).toThrow(/road_minor_casing/);
   });
 });

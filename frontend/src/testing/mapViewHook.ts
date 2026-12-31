@@ -23,6 +23,8 @@ const ROAD_LAYERS = [
 export const VIEWPORT = { west: 139.7, south: 35.68, east: 139.701, north: 35.681, zoom: 14, bearing: 0 };
 
 type Inputs = Parameters<typeof useMapView>[0];
+/** 道の避け方を変えていない状態。画面は状態として持つ値を渡すので、描くたびに新しく作らない。 */
+const NO_ROAD_AVOIDANCE: Inputs["roadAvoidance"] = {};
 
 /** 画面の設定に`config`（既定は道の層を持つ応答）で、費用の軸の一覧に`costAxes`で応え、既定で表示する
  * 災害のチップが読む配信元の時刻一覧には空で、時刻で変わる値のコマの一覧には1つのコマで応える。出発時刻の風で塗るレンズが読む予報の状態には、最新の予報が先まで
@@ -47,7 +49,7 @@ export function renderMapView(inputs: Partial<Inputs> = {}) {
       riding: null,
       now: NOW,
       costPreference: STANDARD_COST_PREFERENCE,
-      roadAvoidance: {},
+      roadAvoidance: NO_ROAD_AVOIDANCE,
       roadsOnMap: false,
       onRoadsOnMapChange: () => {},
       onZoomTo: () => {},

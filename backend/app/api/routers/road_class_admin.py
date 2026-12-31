@@ -3,12 +3,12 @@
 書く全体を断ったら（表の制約・コードの宣言に無い名・次の起動で読み込めない軸）、409で断りの文を返す。
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 
 from app.api.admin_auth import require_admin_basic_auth
 from app.api.dependencies import get_road_class_admin_service
 from app.domain.road_classes import RoadClassDefinitions
-from app.services.road_class_service import RoadClassAdminService, RoadClassRejectedError
+from app.services.road_class_service import RoadClassAdminService
 
 router = APIRouter(
     prefix="/api/admin/road-classes", tags=["road-class-admin"], dependencies=[Depends(require_admin_basic_auth)]
@@ -27,7 +27,4 @@ async def replace_road_classes(
     definitions: RoadClassDefinitions,
     service: RoadClassAdminService = Depends(get_road_class_admin_service),
 ) -> RoadClassDefinitions:
-    try:
-        return await service.replace(definitions)
-    except RoadClassRejectedError as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return await service.replace(definitions)
