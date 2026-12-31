@@ -103,7 +103,7 @@ describe("最初の画面", () => {
     const user = renderHome();
     await screen.findByRole("alert");
     fail = false;
-    await user.click(screen.getByRole("button", { name: translate("account.welcome.retry") }));
+    await user.click(screen.getByRole("button", { name: translate("common.retry") }));
 
     expect(await screen.findByRole("button", { name: translate("ride.mode.label") })).toBeInTheDocument();
   });

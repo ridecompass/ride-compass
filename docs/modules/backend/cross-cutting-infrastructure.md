@@ -279,9 +279,9 @@ frontend側（`src/proxy.ts`）も同じ資格情報を別のBasic認証チェ�
 正本で、ここは実装の説明に絞る。
 
 「クライアント取得→`log_external_call`で計測→未保存・壊れた値を外れとして数える」という定型文を1本にまとめたもの。値の形で入口が分かれる——
-JSONは`get_json`/`set_json`、バイナリは`get_bytes`/`set_bytes`、観測所ごとのような複数の項目はHashの`get_hash`と、
-複数のキーのHashをTTLとともに1往復（pipeline）で書く`set_hashes`。接続は値を生のバイト列で返し、JSONはここでデコードする。
-`get_bytes`・`get_hash`は呼び出し元の解釈関数へ生のバイト列を渡し、解釈できない値は未キャッシュ（miss）として扱う。呼び出し元はキー設計・TTL・値の意味づけだけを持つ。
+JSONは`get_json`/`set_json`、バイナリは`get_bytes`/`set_bytes`と、観測所ごとのような多くのキーをTTLとともに1往復（pipeline）で書く
+`set_many_bytes`。接続は値を生のバイト列で返し、JSONはここでデコードする。
+`get_bytes`は呼び出し元の解釈関数へ生のバイト列を渡し、解釈できない値は未キャッシュ（miss）として扱う。呼び出し元はキー設計・TTL・値の意味づけだけを持つ。
 
 Redisの障害（届かない・コマンドの失敗）は捕まえずに送り出す。`log_external_call`が失敗として記録し、その要求・バッチの回が失敗する。
 

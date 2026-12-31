@@ -19,7 +19,7 @@ import {
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
 import type { Coordinates, RideBand, RoadMapLayerView, RouteCandidate } from "@/types/route";
-import type { RoadMark } from "./groups/bands";
+import type { RoadMark } from "./groups/drawnRoads";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
@@ -220,6 +220,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
   // 家族はどれも自分の役割の鍵だけを読むため、状態をそのまま渡す。
   const visible = props.look.layerVisibility;
   const hiddenKeys = props.look.hiddenLegendKeys;
+  const semantic = semanticColorsOn(props.look.mapTheme);
   return {
     area: {
       visible,
@@ -264,11 +265,9 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       bands: props.bands,
       selected: props.selectedBand,
       refused: props.bandRefused,
-      roads: props.roads,
-      selectedRoad: props.selectedRoad,
-      roadStart: props.roadStart,
-      semantic: semanticColorsOn(props.look.mapTheme),
+      semantic,
     },
+    drawnRoad: { roads: props.roads, selected: props.selectedRoad, start: props.roadStart, semantic },
   };
 }
 

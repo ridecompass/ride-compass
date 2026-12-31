@@ -2,11 +2,12 @@
 
 from collections.abc import Callable
 
-from app.domain.jma_tile_specs import source_zoom_for_interpolation
+from app.domain.jma_tile_specs import jma_tile_path, source_zoom_for_interpolation
 from app.infrastructure.simple_api_client import UnexpectedShapeError
 from app.infrastructure.http_client import UpstreamNotFound
 from app.infrastructure.jma_tile_client import JmaTileClient
-from app.infrastructure.jma_tile_interpolation import crop_and_upscale, crop_and_upscale_mvt, parse_tile_path
+from app.infrastructure.jma_tile_interpolation import crop_and_upscale, crop_and_upscale_mvt, parent_tile, quadrant_of
+from app.infrastructure.jma_tile_paths import read_jma_tile_path
 
 
 async def _interpolated_tile(jma_tile_client: JmaTileClient, path: str) -> tuple[bytes, str] | None:
@@ -16,22 +17,22 @@ async def _interpolated_tile(jma_tile_client: JmaTileClient, path: str) -> tuple
     親が空のときはNone。親が読めず補間できなければ投げる。Content-Typeは親タイルのものをそのまま使う（配信元が返す値と
     揃え、拡張子から推測しない）。
     """
-    coords = parse_tile_path(path)
-    if coords is None:
+    # タイル以外（時刻一覧・地点のGeoJSON等）と宣言の無い要素は読み戻せない。
+    tile = read_jma_tile_path(path)
+    if tile is None or source_zoom_for_interpolation(tile.element_id, tile.z) is None:
         return None
-    if source_zoom_for_interpolation(coords.element, coords.z) is None:
-        return None
-    parent = await jma_tile_client.get(coords.parent_path())
+    parent_path = jma_tile_path(parent_tile(tile))
+    parent = await jma_tile_client.get(parent_path)
     if isinstance(parent, UpstreamNotFound):
         # 親が空なら拡大しても空にしかならない。
         return None
     parent_content, parent_content_type = parent
     try:
-        if coords.ext == "pbf":
-            return crop_and_upscale_mvt(parent_content, coords.quadrant), parent_content_type
-        return crop_and_upscale(parent_content, coords.quadrant), parent_content_type
+        # 読み戻せたパスはテンプレートどおりに拡張子（ベクタは`pbf`、ラスタは`png`）で終わる。
+        crop = crop_and_upscale_mvt if path.endswith(".pbf") else crop_and_upscale
+        return crop(parent_content, quadrant_of(tile)), parent_content_type
     except (OSError, ValueError, SyntaxError) as error:
-        raise UnexpectedShapeError(f"jma parent tile cannot be interpolated: {coords.parent_path()}") from error
+        raise UnexpectedShapeError(f"jma parent tile cannot be interpolated: {parent_path}") from error
 
 
 async def proxied_tile(

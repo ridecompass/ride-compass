@@ -78,7 +78,7 @@ export function roadFactRows(properties: RoadAtProperties): RoadFactRow[] {
     } else if (typeof value === "string" && value) {
       if (!notThis.has(value)) rows.push({ label, value: translatedValue(material, value) ?? value });
     } else if (fact.shown_when_missing) {
-      rows.push({ label, value: translate("map.roadInspector.unknown") });
+      rows.push({ label, value: translate("common.unknown") });
     }
   }
   return rows;
