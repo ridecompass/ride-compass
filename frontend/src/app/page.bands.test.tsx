@@ -28,6 +28,7 @@ import {
   HERE,
   LOOP_CONDITIONS,
   candidateCards,
+  clearAll,
   clickMap,
   generate,
   renderHome,
@@ -35,7 +36,8 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { onBackend } from "@/testing/backendServer";
+import { settle } from "@/testing/settle";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates, RouteGenerateRequest } from "@/types/route";
 
@@ -283,6 +285,45 @@ describe("走りたい所を描く", () => {
     expect(row).toHaveAttribute("data-state", "joined");
     expect(screen.getByRole("button", { name: translate("route.edit.heading") })).toBeDisabled();
     expect(screen.getByText(translate("route.edit.refusal.roadWaypoint"))).toBeInTheDocument();
+  });
+
+  it("道をつなぐ答えを待つ間に別の道具を選ぶと、届いた道は置くが、選んだ道具はそのまま残す", async () => {
+    const { user } = renderHome();
+    const [start, end] = PATH;
+    const held = heldReplies();
+    onBackend("POST", "/api/routes/road-line", held.reply);
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    await user.click(screen.getByRole("button", { name: translate("map.band.must") }));
+    clickMap(start);
+    clickMap(end);
+    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
+    await user.click(pen);
+    expect(pen).toHaveAttribute("aria-pressed", "true");
+
+    await held.answer(0, Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }));
+    await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
+    expect(pen).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("道をつなぐ答えを待つ間に「クリア」すると、後から届いた道を置かない", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const [start, end] = PATH;
+    const held = heldReplies();
+    onBackend("POST", "/api/routes/road-line", held.reply);
+    await touchConditions(user);
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    await user.click(screen.getByRole("button", { name: translate("map.band.must") }));
+    clickMap(start);
+    clickMap(end);
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    await clearAll(user);
+
+    await held.answer(0, Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }));
+    await settle();
+    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(0);
   });
 });
 
