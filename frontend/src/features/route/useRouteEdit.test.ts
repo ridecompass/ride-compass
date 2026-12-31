@@ -268,7 +268,7 @@ describe("道指定", () => {
     const { bands } = requests().at(-1)!.edit!.change as { bands: { path: unknown[] }[] };
     expect(bands.map(({ path }) => path)).toEqual([[...BAND.path].reverse(), BAND.path]);
 
-    const { onAdd, onMove, onRemove } = edit.view().draw.waypoints;
+    const { onAdd, onMove, onRemove } = edit.view().draw.edit.waypoints;
     const changes = [
       () => onAdd(at("P")),
       () => onAdd(at("S")),
@@ -279,7 +279,7 @@ describe("道指定", () => {
     ];
     const placed = () => {
       const { draw, pins } = edit.view();
-      return { bands: draw.bands, waypoints: draw.waypoints.places, ends: pins.map(({ at }) => at) };
+      return { bands: draw.bands, waypoints: draw.edit.waypoints.places, ends: pins.map(({ at }) => at) };
     };
     const history = changes.map((change) => {
       const before = placed();
@@ -287,7 +287,7 @@ describe("道指定", () => {
       expect(placed()).not.toEqual(before);
       return before;
     });
-    expect(edit.view().draw.waypoints.places).toEqual([at("Q")]);
+    expect(edit.view().draw.edit.waypoints.places).toEqual([at("Q")]);
     for (const before of history.reverse()) {
       edit.undo();
       expect(placed()).toEqual(before);
@@ -316,7 +316,7 @@ describe("道指定", () => {
     expect(edit.view().pins.map(({ at }) => at)).toEqual([PLACES.C, PLACES.D]);
     act(() => edit.panel().onStep("draw"));
     expect(edit.panel()).toMatchObject({ options: null, step: "draw", range: { loKm: 2, hiKm: 3 } });
-    for (const name of ["Q", "P"]) act(() => edit.view().draw.waypoints.onAdd(at(name)));
+    for (const name of ["Q", "P"]) act(() => edit.view().draw.edit.waypoints.onAdd(at(name)));
     act(() => edit.panel().onSearch());
     await edit.settled();
     expect(requests().map(({ edit }) => edit!.change)).toMatchObject([
@@ -379,18 +379,6 @@ describe("道指定", () => {
     expect(edit.onApplied).toHaveBeenCalledWith(expect.anything(), LOOP);
   });
 });
-
-it.each([true, false])(
-  "目標距離は、編集を始めたルートが1kmあたりで並んでいたときだけ送る（1kmあたり: %s）",
-  async (perKm) => {
-    const loop = { ...LOOP, order: { per_km: perKm, seconds: 1 } };
-    const edit = startEdit({ routes: [loop] });
-    await edit.reverse();
-    edit.take();
-    await edit.draw();
-    expect(requests().map((request) => request.distance_km)).toEqual(perKm ? [10, 10] : [undefined, undefined]);
-  },
-);
 
 describe("逆回り", () => {
   it("逆回りを頼み、ルート全体が変わる候補を1つ並べて全体を見せる。もう一度押すと、頼み直さずに変える前の形へ戻す", async () => {

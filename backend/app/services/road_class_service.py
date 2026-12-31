@@ -10,6 +10,7 @@ import logging
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.errors import WriteRejectedError
 from app.domain.cost_axes import CostAxisDefinitions, check_cost_axes
 from app.domain.road_classes import RoadClassDefinitions, replace_road_classes, undeclared_references
 from app.domain.route_profiles import without_missing_rows
@@ -20,10 +21,6 @@ from app.services.cost_axis_service import warn_surplus_class_weights
 from app.services.route_profile_service import apply_pruned_route_profiles, write_pruned_route_profiles
 
 logger = logging.getLogger("ridecompass.road_classes")
-
-
-class RoadClassRejectedError(ValueError):
-    """書く全体を断った。文は運用者が読む断りの文。"""
 
 
 def _apply(definitions: RoadClassDefinitions) -> None:
@@ -43,15 +40,15 @@ async def refresh_road_classes(session: AsyncSession) -> None:
 
 def _check_writable(definitions: RoadClassDefinitions, cost_axes: CostAxisDefinitions | None) -> None:
     """書く全体が、コードの宣言に無い名を指さず、確定しても次の起動で費用の軸の定義を読み込めるか。通らなければ
-    `RoadClassRejectedError`。"""
+    `WriteRejectedError`。"""
     undeclared = undeclared_references(definitions)
     if undeclared:
-        raise RoadClassRejectedError(f"コードの宣言に無い名を指しています（{'／'.join(undeclared)}）")
+        raise WriteRejectedError(f"コードの宣言に無い名を指しています（{'／'.join(undeclared)}）")
     if cost_axes is None:
         return
     cost_axis_problems = check_cost_axes(cost_axes, definitions)
     if cost_axis_problems:
-        raise RoadClassRejectedError(
+        raise WriteRejectedError(
             f"費用の軸の定義が新しい区分に合わなくなるため確定しません（{'／'.join(cost_axis_problems)}）。"
             "先に費用の軸の定義を新しい区分に合わせてください（足す区分の重さは、区分より先に書ける）"
         )
@@ -79,8 +76,8 @@ class RoadClassAdminService:
             await session.commit()
         except (IntegrityError, DataError) as error:
             await session.rollback()
-            raise RoadClassRejectedError(f"表の制約に通りません: {error.orig}") from error
-        except RoadClassRejectedError:
+            raise WriteRejectedError(f"表の制約に通りません: {error.orig}") from error
+        except WriteRejectedError:
             await session.rollback()
             raise
         _apply(definitions)

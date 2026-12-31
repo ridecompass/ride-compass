@@ -43,7 +43,10 @@ describe("右上の方位磁針と拡大・縮小", () => {
     fireEvent.pointerUp(window);
     expect(mapOnScreen().bearing()).toBe(355);
     expect(needleTurn()).toBe("rotate(-355deg)");
-    await user.click(screen.getByRole("button", { name: translate("map.headingDial.resetNorth") }));
+    const resetNorth = screen.getByRole("button", { name: translate("map.headingDial.resetNorth") });
+    // slider の中身は読み上げで1つの値として扱われる（WAI-ARIA の children presentational）ので、中に置いたボタンは読み上げから引けない。
+    expect(dial).not.toContainElement(resetNorth);
+    await user.click(resetNorth);
     expect(mapOnScreen().bearing()).toBe(0);
     await user.keyboard("{Escape}");
 

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import assert_never
 
@@ -23,7 +23,7 @@ from app.domain.route_request import (
 from app.infrastructure import road_network_store
 from app.services.graph_service import GraphService
 from app.services.road_graph_engine import RoadGraphEngine
-from app.services.route_generator import RouteGenerator
+from app.services.route_generator import GeneratedRoutes, RouteGenerator
 from app.services.weather_service import WeatherService
 
 
@@ -90,25 +90,6 @@ async def connect_road_line(
         return await setup.generator.road_line(points, drawn, start_time)
 
 
-@dataclass(frozen=True)
-class _GeneratedRoutes:
-    """1回の生成の候補と、それに実際に適用された条件。"""
-
-    candidates: list[RouteCandidate]
-    # 続きで、前に出したルートが軽くなったもの（idは前と同じ）と、印ごとの一番の候補のid。
-    renewed: list[RouteCandidate]
-    best: dict[str, str]
-    # 候補も`renewed`も0件のときの原因の要約。
-    no_candidates_reason: str | None
-    # 目的地を道路網の届く点へ補正したときの座標。
-    corrected_destination: Coordinates | None
-    # 条件のとおりには出せなかったことの、利用者へ見せる知らせ。
-    notices: list[str]
-    # 候補数の上限。
-    max_routes: int
-    conditions: _AppliedConditions
-
-
 async def generate_route_candidates(
     open_setup: Callable[[RoadNetwork], AbstractAsyncContextManager[RouteGenerationSetup]],
     *,
@@ -116,8 +97,8 @@ async def generate_route_candidates(
     target: RouteTarget,
     start_time: datetime,
     max_routes: int,
-) -> _GeneratedRoutes:
-    """`open_setup`で組んだエンジンで、対象（距離あり・距離なし・今のルートの変更）の候補を作る。
+) -> tuple[GeneratedRoutes, _AppliedConditions]:
+    """`open_setup`で組んだエンジンで、対象（距離あり・距離なし・今のルートの変更）の候補を作り、それに実際に適用された条件と返す。
 
     道路網はここで1度だけ読んで`open_setup`へ渡し、生成の間は区間をそれだけから切り出す（`GraphService`）。生成の途中で作り直しが
     入れ替わっても切り出す区間の世代は混ざらず、候補にはその世代を付ける。
@@ -130,7 +111,7 @@ async def generate_route_candidates(
         generator = setup.generator
         match target:
             case EditTarget():
-                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time, target.distance_km)
+                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time)
             case NoDistanceTarget() | DistanceTarget():
                 generated = await generator.generate(
                     origin=origin,
@@ -145,13 +126,4 @@ async def generate_route_candidates(
         def of_network(candidates: list[RouteCandidate]) -> list[RouteCandidate]:
             return [candidate.model_copy(update={"network_revision": network.revision}) for candidate in candidates]
 
-        return _GeneratedRoutes(
-            candidates=of_network(generated.candidates),
-            renewed=of_network(generated.renewed),
-            best=generated.best,
-            no_candidates_reason=generated.no_candidates_reason,
-            corrected_destination=generated.corrected_destination,
-            notices=generated.notices,
-            max_routes=max_routes,
-            conditions=setup.conditions,
-        )
+        return replace(generated, candidates=of_network(generated.candidates), renewed=of_network(generated.renewed)), setup.conditions

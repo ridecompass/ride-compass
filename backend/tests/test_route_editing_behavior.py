@@ -52,7 +52,7 @@ RESTORE = RestoreChange(kind="restore", index=0)
 
 async def _edited(generator, origin, points, now, base, change=RESTORE):
     """`base`から始めて今`now`のルートに、`change`をした答え。省けば、最初に変えた所を`base`の道へ戻す。"""
-    return await generator.edit(origin, points, RouteEdit(edge_ids=now, base_edge_ids=base, change=change), 3, DEPARTURE, None)
+    return await generator.edit(origin, points, RouteEdit(edge_ids=now, base_edge_ids=base, change=change), 3, DEPARTURE)
 
 
 RING = lattice_ring_edges(4)

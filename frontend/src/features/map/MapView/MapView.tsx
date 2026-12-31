@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -149,6 +150,7 @@ export default function MapView({
   streetViewAim,
   onStreetViewAimChange,
 }: MapViewProps) {
+  const tPin = useTranslations("map.pin");
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const {
@@ -180,7 +182,7 @@ export default function MapView({
   const keepBasemapRoadWidth = useCallback((width: BasemapRoadWidth) => setBasemapRoadWidth(() => width), []);
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, bandsShown ? bandEditing : { ...bandEditing, bands: [] });
-  const allRoads = bandEditing.roads?.roads;
+  const allRoads = bandEditing.search?.roads.roads;
   const shownRoads = useMemo(() => (bandsShown ? (allRoads ?? []) : []), [bandsShown, allRoads]);
   const roadMarks = useMemo(
     () => shownRoads.map(({ road, joins }) => ({ id: road.id, line: road.line, joined: joins !== null && joins > 0 })),
@@ -397,22 +399,25 @@ export default function MapView({
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={mapContainerRef} style={{ width: "100%", height: "100%" }} />
-      <MapNavigationControl
-        bearing={mapBearing}
-        onZoomIn={() => mapRef.current?.zoomIn()}
-        onZoomOut={() => mapRef.current?.zoomOut()}
-        onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
-        onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
-        ride={
-          ride && {
-            headingUp: ride.headingUp,
-            following: ride.following,
-            onCompass: rideControls.onCompass,
-            zoomBase: ride.zoomBase,
-            onNextZoom: rideControls.onNextZoom,
+      {/* 端を置く番の間は、同じ所に置けるもののパレットを出す。 */}
+      {!bandEditing.edit?.placing && (
+        <MapNavigationControl
+          bearing={mapBearing}
+          onZoomIn={() => mapRef.current?.zoomIn()}
+          onZoomOut={() => mapRef.current?.zoomOut()}
+          onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
+          onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
+          ride={
+            ride && {
+              headingUp: ride.headingUp,
+              following: ride.following,
+              onCompass: rideControls.onCompass,
+              zoomBase: ride.zoomBase,
+              onNextZoom: rideControls.onNextZoom,
+            }
           }
-        }
-      />
+        />
+      )}
       <MapLoadStatus loading={initialTilesLoading} failed={styleLoadFailed} />
       {popupContent}
       {turnMarkContent}
@@ -424,9 +429,9 @@ export default function MapView({
           const movable = pinsMovable && onMove !== undefined;
           const press =
             edit === null
-              ? () => popups.openSpot([...at])
+              ? { run: () => popups.openSpot([...at]), usage: tPin("openUsage") }
               : bandEditing.drawing && index !== undefined
-                ? () => bandEditor.onWaypointPress(index)
+                ? { run: () => bandEditor.onWaypointPress(index), usage: tPin("chooseUsage") }
                 : undefined;
           return (
             <MapPinMark
@@ -435,7 +440,7 @@ export default function MapView({
               pin={pin}
               movable={movable}
               selected={index === bandEditor.selectedWaypoint}
-              onPress={press}
+              press={press}
             />
           );
         })}

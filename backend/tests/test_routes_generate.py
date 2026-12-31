@@ -252,22 +252,20 @@ async def test_a_ridden_route_comes_back_on_the_same_roads(client):
         assert (route["edge_ids"], route["kind"], route["edit"]) == (roads, kind, None)
 
 
-async def test_a_route_edited_with_the_distance_it_was_searched_for_is_ordered_by_the_same_measure(client, world):
-    """目標距離で探したルートを、その目標距離を添えて編集に通すと、元の候補と同じ物差し（有効距離1kmあたり）の値で返る。目標距離を
-    添えなければ費用の合計で返る（画面は、1kmあたりで並んだ候補と見比べる値を、自分で割り直さない）。"""
+async def test_an_edit_ignores_the_distance_it_is_sent_with(client, world):
+    """編集の要求に目標距離が付いていても、断らずに無視し、付けないときと同じ答え（並べた値は費用の合計）を返す——古い画面と道具は
+    目標距離を付けて送る。"""
     town = _town()
     await world.serve(town)
     origin = node_point(town, town_node(1, 1))
     body = {"latitude": origin.latitude, "longitude": origin.longitude, "destination": None}
-    generated = (await _generate(client, **body, distance_km=2.0, max_routes=3))["result"]["routes"]
+    (route, *_) = (await _generate(client, **body, distance_km=2.0, max_routes=3))["result"]["routes"]
 
-    for route in generated:
-        (searched,) = (await _generate(client, **body, distance_km=2.0, edit=_keep(route["edge_ids"])))["result"]["routes"]
-        (alone,) = (await _generate(client, **body, distance_km=None, edit=_keep(route["edge_ids"])))["result"]["routes"]
+    sent = (await _generate(client, **body, distance_km=2.0, edit=_keep(route["edge_ids"])))["result"]["routes"]
+    alone = (await _generate(client, **body, distance_km=None, edit=_keep(route["edge_ids"])))["result"]["routes"]
 
-        assert route["order"]["per_km"]
-        assert searched["order"] == route["order"]
-        assert alone["order"] == {"per_km": False, "seconds": alone["cost_seconds"]}
+    assert sent == alone
+    assert alone[0]["order"] == {"per_km": False, "seconds": alone[0]["cost_seconds"]}
 
 
 @pytest.mark.parametrize("edit", [_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]), _keep(["way-999-seg0-fwd"])])

@@ -222,6 +222,7 @@ function PointContent({
           className="border-t border-border pt-1"
           triggerClassName={cn(hint, "group flex items-center gap-1")}
           usage={t("sourceKeyUsage")}
+          heading={null}
           summary={
             <>
               <DisclosureChevron />

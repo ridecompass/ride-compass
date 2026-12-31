@@ -39,7 +39,7 @@ test("目的地を探して置いた地点は地図のその位置にピンが�
   await choosePlace(searchBox, "王子", OJI_CANDIDATE.name);
 
   // ピンの位置（印の要素の中心）が、地図がその地点を描く位置にある。寄せる動きが終わるまで待つ。
-  const pin = page.getByRole("img", { name: DESTINATION, exact: true });
+  const pin = page.getByRole("button", { name: DESTINATION, exact: true });
   const offset = async () => {
     const box = (await pin.boundingBox())!;
     const at = await page.evaluate(

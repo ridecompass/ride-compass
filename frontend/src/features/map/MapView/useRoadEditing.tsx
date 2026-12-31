@@ -53,7 +53,7 @@ function alongRoad(road: readonly Coordinates[], path: readonly Coordinates[]): 
 }
 
 /**
- * 描く間に、地図で必ず通る道を引く・直す操作。始まりと終わりを押すと間を道でつなぎ、選んだ道に細いペンで線を引くと、その線を
+ * 描く間に、地図で必ず通る道を引く・直す操作。始まりと終わりを押すと間を道でつなぎ、選んだ道に線を引くと、その線を
  * 通るようにつなぎ直す。つないだ道は`select`へ道の番号で知らせる。`selection`は地図での今の選び（入れている道具か選んでいるもの）で、
  * 待つ間にそれが変わったら、つないだ道を選ばない。変わったかは参照で見るので、選びを変えたときだけ別の値になるもの（選びの state）を渡す。
  */
@@ -80,14 +80,10 @@ export function useRoadEditing(
     setAsked(false);
     if (!drawing) setStart(null);
   }
-  /** つなげなかった知らせを閉じる。 */
-  const dismiss = () => {
-    if (failure !== null) roads?.dismissFailure();
-  };
   /** 引きかけの始まりを捨て、知らせを閉じる。選びを変えるたびに呼ぶ。 */
   const reset = () => {
     setStart(null);
-    dismiss();
+    if (failure !== null) roads?.dismissFailure();
   };
   /** 道をつなぐ口へ送り、置いた道を選ぶ。待つ間に描く間を出た・別の道具や物を選んだなら、選ばない（その操作を上書きしない）。 */
   const connect = (job: Promise<number | null>) => {
@@ -99,20 +95,19 @@ export function useRoadEditing(
       select(id);
     });
   };
+  const [width, setWidth] = useState<(typeof PEN_WIDTHS)[number]>(PEN_WIDTHS[0]);
   const list = roads?.roads ?? [];
   return {
     list,
     full: roads?.full ?? true,
     connecting,
-    failure,
     /** 引きかけの道の始まり。 */
     start,
-    dismiss,
     reset,
     /** 番号`id`の道。無ければnull。 */
     find: (id: number | null) => list.find(({ road }) => road.id === id)?.road ?? null,
-    /** 道を選んでいる間に持つペン（細いペンを経由地の色で）。 */
-    pen: { px: PEN_WIDTHS[0].px, color: palette.semantic.pin_waypoint },
+    /** 道を選んでいる間に持つペン（経由地の色。太さは初めは細で、選び直せる）。 */
+    pen: { width, choose: setWidth, color: palette.semantic.pin_waypoint },
     /** 地図の点`at`を押した（始まりを置くか、始まりとの間をつなぐ）。 */
     press: (at: Coordinates) => {
       if (connecting) return;
@@ -131,12 +126,9 @@ export function useRoadEditing(
       connect(roads!.connect(road.points, drawn, road.id));
     },
     reverse: (id: number) => connect(roads!.reverse(id)),
-    /** つなげなかった知らせ。地図の上に重ねる。 */
+    /** つなげなかった知らせ。 */
     alert: failure !== null && (
-      <p
-        role="alert"
-        className="absolute top-(--map-ctrl-margin) left-1/2 z-(--z-map-detail) max-w-[70%] -translate-x-1/2 rounded-sm bg-surface px-3 py-2 text-danger-text shadow-float"
-      >
+      <p role="alert" className="text-hint m-0 text-danger-text">
         {failure}
       </p>
     ),
