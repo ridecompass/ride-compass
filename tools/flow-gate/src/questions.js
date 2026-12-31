@@ -176,13 +176,15 @@ function parseAnswer(text) {
 export const answerText = (text) => parseAnswer(text)?.text ?? "";
 
 // 分けてよいと認めた題名: issue のコメント（古い順）の「分割」の問いのうち、次の答えの決定が続けるものの、判断材料の「分けるもの」に「」で
-// 囲んで並べた題名。答えの無い問い・続けると答えなかった問いの題名は入れない。
+// 囲んで並べた題名（次の問いまでの最新の答えで読む）。答えの無い問い・続けると答えなかった問いの題名は入れない。
 export function approvedSplitTitles(comments) {
   const head = questionHead("分割");
   return comments.flatMap((c, i) => {
     if (!norm(c).startsWith(head)) return [];
-    const reply = comments.slice(i + 1).find((x) => isAnswer(x) || isQuestion(x));
-    if (!reply || !isAnswer(reply) || parseAnswer(reply).decision !== "続ける") return [];
+    const after = comments.slice(i + 1);
+    const end = after.findIndex(isQuestion);
+    const reply = (end < 0 ? after : after.slice(0, end)).findLast(isAnswer);
+    if (!reply || parseAnswer(reply).decision !== "続ける") return [];
     const listed = /^\*\*分けるもの\*\*: (.+)$/m.exec(norm(c))?.[1] ?? "";
     return [...listed.matchAll(/「([^」]+)」/g)].map((m) => m[1].trim());
   });
