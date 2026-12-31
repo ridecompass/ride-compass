@@ -104,6 +104,7 @@ export function useLensControl({
       axisOptions: costLensOptions(selectable),
       totalLabel: totalCounted ? (totalLens?.label ?? null) : null,
       legend: totalCounted ? lensLegend(lens, hasDetail, mapCatalog) : [],
+      sampleLegend: totalLens ? lensLegend(totalLens.axisId, false, mapCatalog) : [],
       hasDetail,
       caveat: windPreviousRunNotice(
         paintedLens?.materialConditions.includes("at") ? frames.lensWindPreviousRunFrom : null,
