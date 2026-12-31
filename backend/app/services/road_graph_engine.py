@@ -6,7 +6,7 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 
 - **Road Graphの取得は1リクエストにつき1回だけ。** 候補ごとにbboxで問い合わせず、
   `prepare`が取った1つのグラフを全候補で共有する。
-- **Edgeコストはbbox全体ぶんを1回だけnumpyで合成し、探索へは配列のまま渡す。**
+- **Edgeコストはbbox全体ぶんを、値の変わらない時間ごとにnumpyで合成し、探索へは配列のまま渡す。**
   探索中にPythonのコールバックもEdgeごとのオブジェクトも作らない。
 """
 
@@ -143,8 +143,8 @@ class RoadGraphEngine:
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
 
         `GraphService.get_search_slice`が切り出した区間の材料から探索の材料の表（`SearchMaterials`）を組み、費目の帳簿の式
-        （`domain/ledger_costs.py`）でコスト配列を**bbox全体ぶん1回だけ**numpyで合成する。探索本体へは合成済みのnumpy配列を
-        そのまま渡すだけにする。
+        （`domain/ledger_costs.py`）でコスト配列を**bbox全体ぶん**numpyで合成する部品（`LegCostComposer`）を作る。値の変わらない
+        時間ごとの配列は、使う時刻まで来たら`road_graph_context.py: cover_hours`が足す。
         """
         stage_started = start_timer()
         road = await self._graph_service.get_search_slice(bbox, disc, self._settings.road_classes)
@@ -177,7 +177,7 @@ class RoadGraphEngine:
         lazy_graph = await run_step(build_lazy_road_graph, road.edge_from, road.edge_to, road.node_count)
         graph_ms = elapsed_ms(graph_started)
 
-        # --- bbox全体ぶんのコスト配列の合成（レグごと。まず起点から離れるレグ） ---
+        # --- bbox全体ぶんのコスト配列を合成する部品（配列は値の変わらない時間ごとに、使うときに作る） ---
         cost_started = start_timer()
         def build_composer() -> LegCostComposer:
             search_masks = compute_search_exclusion(materials, self._road_avoidance, self._avoidance_multipliers)
@@ -313,7 +313,7 @@ class RoadGraphEngine:
         return context
 
     async def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
-        """道の選びの終点（`road_graph_context.py: resolve_end`）。前段とルート編集の確かめへ渡す。"""
+        """道の選びの終点（`road_graph_context.py: resolve_end`）。点の寄せ（`place_stops`）とルート編集の確かめへ渡す。"""
         return await run_step(resolve_end, context, destination)
 
     async def place_stops(

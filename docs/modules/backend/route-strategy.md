@@ -204,7 +204,7 @@ RoadCosts.into`・`domain/road_costs.py: RoadCosts.out_of`）。戻る回数と�
 候補のid・種類（`kind`: 周回`loop`・目的地`destination`・編集`edited`）・方位を持たない候補の名前・印（`is_lightest`等）は、どの入口でも並べ終えた最後に
 `route_generator.py: _label`が1か所で付ける。idは`<種類>-<並びの位置>`（例: `loop-00`・`destination-01`）で、応答の中で一意になる
 （同じ方位に複数候補が並びうるため、方位からは作らない）。続きの生成は、前に出した本数から位置を数え、前の応答のidと重ならない。種類は終点で決まる——終点のNodeが出発地のNodeなら`loop`、ほかの所で終われば`destination`。
-印は、返す候補の中で決め直さず、見つけたルート全体の中での一番に付ける。1本に複数の印が付きうる。
+印は、見つけたルート全体ではなく、出す候補の中での一番に付ける（`domain/route_picking.py: Picking`。続きは、画面にある全部のルートの中で決める）。1本に複数の印が付きうる。
 
 目標距離がある周回の名前は、出発地から見たルート全体の重心の方位（`TracedLoop.bearing`）、目標距離が無く出発地へ戻る候補は「経由地ルート」、
 目的地で終わる候補は「目的地ルート」。エンジンは並びも種類も知らないので、方位を持つ候補の`direction_label`（`domain/geo.py: compass_label`）だけを
