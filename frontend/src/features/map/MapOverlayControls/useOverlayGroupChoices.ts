@@ -1,17 +1,19 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { useStoredState } from "@/hooks/useStoredState";
 import {
   MAP_OVERLAY_GROUP_INITIAL_ITEMS,
+  mapOverlayGroupFor,
   type MapLayerId,
   type MapOverlayGroup,
 } from "@/features/map/layers/mapLayers";
 import type { OverlayLayerChip } from "./OverlayLayerRow";
 
-// たたんだ群と、群ごとに一覧から外した項目は次の訪問でも保つ。▾の開閉は一時の確かめなので保たない。
-const COLLAPSED_GROUPS_STORAGE_KEY = "ridecompass:map-overlay-collapsed-groups";
+// 利用者が開け閉めした群と、群ごとに一覧から外した項目は次の訪問でも保つ。▾の開閉は一時の確かめなので保たない。
+const GROUP_COLLAPSED_STORAGE_KEY = "ridecompass:map-overlay-group-collapsed";
 const HIDDEN_BY_GROUP_STORAGE_KEY = "ridecompass:map-overlay-hidden-by-group";
 
 /** 群ごとに一覧から外した項目。項目を選んだことの無い群は持たず、並びの先頭から決まった数だけを並べる。 */
@@ -19,14 +21,31 @@ type HiddenByGroup = Readonly<Partial<Record<MapOverlayGroup, readonly MapLayerI
 
 const NO_CHOICES: HiddenByGroup = {};
 
-/** 群のたたみと、群ごとに一覧へ並べる項目の選び方。どちらも保存し、次の訪問でも保つ。 */
-export function useOverlayGroupChoices(onToggle: (id: MapLayerId, on: boolean) => void) {
+/** 利用者が開け閉めした群の、たたんでいるか。開け閉めしたことの無い群は持たない。 */
+type CollapsedByGroup = Readonly<Partial<Record<MapOverlayGroup, boolean>>>;
+
+const NO_COLLAPSED: CollapsedByGroup = {};
+
+/** 群のたたみと、群ごとに一覧へ並べる項目の選び方。どちらも保存し、次の訪問でも保つ。開け閉めしたことの無い群は、地図に出している
+ * 項目が無ければたたむ。一覧を開いたときに出していた群は、開いている間に項目を消してもその場ではたたまない（押した行が消えない）。 */
+export function useOverlayGroupChoices(
+  layers: readonly OverlayLayerChip[],
+  open: boolean,
+  onToggle: (id: MapLayerId, on: boolean) => void,
+) {
   const t = useTranslations("map.stored");
-  const [collapsedGroups, setCollapsedGroups] = useStoredState<readonly string[]>(
-    COLLAPSED_GROUPS_STORAGE_KEY,
+  const [collapsedByGroup, setCollapsedByGroup] = useStoredState<CollapsedByGroup>(
+    GROUP_COLLAPSED_STORAGE_KEY,
     t("collapsedGroups"),
-    [],
+    NO_COLLAPSED,
   );
+  const shownGroups = new Set(layers.filter((layer) => layer.on).map(mapOverlayGroupFor));
+  const [shownAtOpen, setShownAtOpen] = useState(shownGroups);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setShownAtOpen(shownGroups);
+  }
   const [hiddenByGroup, setHiddenByGroup] = useStoredState<HiddenByGroup>(
     HIDDEN_BY_GROUP_STORAGE_KEY,
     t("unlistedItems"),
@@ -34,11 +53,11 @@ export function useOverlayGroupChoices(onToggle: (id: MapLayerId, on: boolean) =
   );
 
   function isCollapsed(group: MapOverlayGroup): boolean {
-    return collapsedGroups.includes(group);
+    return collapsedByGroup[group] ?? !(shownAtOpen.has(group) || shownGroups.has(group));
   }
 
-  function toggleCollapsed(group: MapOverlayGroup) {
-    setCollapsedGroups((prev) => (prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group]));
+  function setCollapsed(group: MapOverlayGroup, collapsed: boolean) {
+    setCollapsedByGroup((prev) => ({ ...prev, [group]: collapsed }));
   }
 
   function hiddenIn(group: MapOverlayGroup, members: readonly OverlayLayerChip[]): readonly MapLayerId[] {
@@ -63,5 +82,5 @@ export function useOverlayGroupChoices(onToggle: (id: MapLayerId, on: boolean) =
     if (hiding && member.on) onToggle(member.id, false);
   }
 
-  return { isCollapsed, toggleCollapsed, isListed, toggleListed };
+  return { isCollapsed, setCollapsed, isListed, toggleListed };
 }

@@ -1,4 +1,4 @@
-/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、道路の色を避け方ごとにしている間に道の区分ごとの避け方を
+/** 道の線の層（画面の設定の`road_classes.map_layers`。分け方1つが層1つ）と、避け方の色で表示している間に道の区分ごとの避け方を
  * 塗る線。
  *
  * 道の層の値（区分の鍵か「データなし」）はbackendが決めて路面タイルに焼き（層のidのプロパティ。区分の外の道は持たない）、地図は
@@ -9,8 +9,8 @@
  * ソースの宣言は合成（`composeScene`）が1本へ畳む。道の線は当たり判定を持たない。
  *
  * **同じ道へ複数の線を重ねると後から描いた方が隠す**ので、出ている本数から対称に
- * 横へ割り付ける（1本なら中央）。線の太さは意味を運ばず、線種が運ぶのは値が無いこと（データなし）だけ
- * ——1本の線へ2つの分類を載せると、色の意味がもう一方のON/OFFで入れ替わる。
+ * 横へ割り付ける（1本なら中央）。線の太さは背景の地図がその道を描く太さを本数で分けたもので、道の種類（幹線か細い道か）だけを運び、
+ * 線種が運ぶのは値が無いこと（データなし）だけ——1本の線へ2つの分類を載せると、色の意味がもう一方のON/OFFで入れ替わる。
  */
 import type { FilterSpecification } from "maplibre-gl";
 
@@ -48,7 +48,7 @@ export type RoadLineState = {
   readonly hiddenKeys: Readonly<Record<string, readonly string[]>>;
   /** 地図の道に塗る、道の区分ごとの避け方。 */
   readonly avoidance: AvoidanceChoice;
-  /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かない（避け方の色の線だけを描く）。 */
+  /** 避け方の色で表示しているか。している間は、道の線の層を区分の色で描かない（避け方の色の線だけを描く）。 */
   readonly byAvoidance: boolean;
   /** 背景の地図が道を描く太さの式。背景の地図を読み込むまで（読めなければずっと）は null で、その間は避け方の段の線を
    * 地図のライブラリの既定の太さで描く。 */
@@ -149,9 +149,24 @@ function opacityExpression(layer: RoadMapLayerView, value: unknown): unknown {
   return keys.length === 0 ? ROAD.unknownOpacity : ["match", value, keys, ROAD.knownOpacity, ROAD.unknownOpacity];
 }
 
-/** 出ている本数から、対称に割り付けた横位置。1本なら0。 */
-function offsetsFor(visibleCount: number): readonly number[] {
-  return Array.from({ length: visibleCount }, (_, index) => (index - (visibleCount - 1) / 2) * ROAD.trackOffsetStepPx);
+/** 1本の線の最小の太さ（px）。引いた地図で道の太さを本数で割っても、線が消えない太さに留める。 */
+const MIN_TRACK_WIDTH_PX = 1;
+
+/** 出ている本数のうち`index`本目の、太さと横位置（対称に割り付け、1本なら0）。背景の地図の道の太さが分かる間は、その太さを本数で
+ * 割って道の幅の中に並べ、層を重ねず、道の外側に描く規制の帯ともぶつけない（区分の太さの違いが線の太さに出る）。割った太さが
+ * 最小の太さを下回る細い道では、線が消えないことを先に取り、道の幅からはみ出す。分からない間は決まった太さと間隔で並べる。 */
+function trackPaint(
+  width: BasemapRoadWidth | null,
+  index: number,
+  count: number,
+): { "line-width": unknown; "line-offset": unknown } {
+  const center = index - (count - 1) / 2;
+  if (width === null) return { "line-width": ROAD.lineWidthPx, "line-offset": center * ROAD.trackOffsetStepPx };
+  const trackWidthOf = (widthPx: number) => Math.max(widthPx / count, MIN_TRACK_WIDTH_PX);
+  return {
+    "line-width": width(trackWidthOf),
+    "line-offset": width((widthPx) => center * trackWidthOf(widthPx)),
+  };
 }
 
 export const roadLineGroup = declareGroup<RoadLineState>((state) => {
@@ -159,10 +174,9 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
 
   const sources: readonly SceneSourceEntry[] = [roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
 
-  // 区分の色で描く層。道路の色を避け方ごとにしている間は無い。
+  // 区分の色で描く層。避け方の色で表示している間は無い。
   const shown = state.byAvoidance ? [] : state.layers.filter((layer) => state.visible[layer.id] === true);
-  const offsets = offsetsFor(shown.length);
-  const offsetOf = new Map(shown.map((layer, index) => [layer.id, offsets[index] ?? 0]));
+  const width = state.basemapRoadWidth;
 
   const line = {
     tier: "observedLine",
@@ -172,8 +186,9 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   } as const;
   const layers: SceneLayerEntry[] = state.layers.flatMap((layer) => {
     const hiddenKeys = state.hiddenKeys[layer.id] ?? [];
-    const visible = shown.includes(layer);
-    const offset = offsetOf.get(layer.id) ?? 0;
+    const index = shown.indexOf(layer);
+    const visible = index >= 0;
+    const track = trackPaint(width, Math.max(index, 0), Math.max(shown.length, 1));
     const drawn = drawnValueOf(layer, classKeysByStrength(state.avoidance, layer));
     return [
       {
@@ -181,9 +196,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
         role: layer.id,
         paint: {
           "line-color": colorExpression(layer, drawn),
-          "line-width": ROAD.lineWidthPx,
+          ...track,
           "line-opacity": opacityExpression(layer, drawn),
-          "line-offset": offset,
         },
         filter: solidFilter(layer, drawn, hiddenKeys),
         visible,
@@ -194,10 +208,9 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
         role: `${layer.id}-no-data`,
         paint: {
           "line-color": palette.semantic.no_data,
-          "line-width": ROAD.lineWidthPx,
+          ...track,
           "line-opacity": ROAD.unknownOpacity,
           "line-dasharray": ["literal", [...mapDisplay.noDataDash]],
-          "line-offset": offset,
         },
         filter: ["==", valueOf(layer.id), NO_DATA_VALUE] as FilterSpecification,
         visible: visible && layer.has_no_data && !hiddenKeys.includes(LEGEND_NO_DATA_KEY),
@@ -205,15 +218,14 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
     ];
   });
 
-  // 道の区分ごとの避け方。道ごとの組んだ段の色で、背景の地図がその道を描く太さで不透明に塗る。塗る行と塗る段がある間だけ出す。
+  // 道の区分ごとの避け方。道ごとの組んだ段の色で、背景の地図がその道を描く太さで不透明に塗る。塗る行がある間だけ出す。
   const shownRows = state.avoidance.rows.filter((row) => row.shown);
   const avoidanceLevel = avoidanceLevelExpression(state.avoidance);
-  const width = state.basemapRoadWidth;
   layers.push({
     ...line,
     role: ROAD_AVOIDANCE_ROLE,
     paint: {
-      // 描くのは塗る行（`shown`）のどれかに当たり、組んだ段が塗る段（`shown`）の道だけ（下の絞り込み）。
+      // 描くのは塗る行（`shown`）のどれかに当たる道だけ（下の絞り込み）。
       "line-color":
         shownRows.length === 0
           ? palette.semantic.hidden
@@ -226,15 +238,8 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
       ...(width === null ? {} : { "line-width": width() }),
       "line-opacity": 1,
     },
-    filter: [
-      "all",
-      anyRowExpression(shownRows),
-      valueInExpression(
-        avoidanceLevel,
-        state.avoidance.levels.flatMap(({ key, shown }) => (shown ? [key] : [])),
-      ),
-    ] as unknown as FilterSpecification,
-    visible: shownRows.length > 0 && state.avoidance.levels.some((level) => level.shown),
+    filter: anyRowExpression(shownRows) as FilterSpecification,
+    visible: shownRows.length > 0,
   });
 
   return { sources, layers };

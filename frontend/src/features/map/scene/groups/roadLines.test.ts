@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** 道の線の層と道の区分ごとの避け方の線が、backendが路面タイルに焼く層の値（地物のプロパティ）から1本の道をどう描くか（色・濃淡・
- * データなしの破線・避け方の色・凡例で隠した行）。どの行を塗るか（出している層と凡例のチェック）は、塗る行の絞り込みをここで、道路の色の切り替えの操作を `app/page.test.tsx` で見る。
+ * データなしの破線・避け方の色・凡例で隠した行・線の太さと横位置）。どの行を塗るか（出している層と凡例のチェック）は、塗る行の絞り込みをここで、「避け方の色で表示」の操作を `app/page.test.tsx` で見る。
  * 式はMapLibreと同じ評価器で評価する。値の決め方（区分の条件）は backend の `test_road_classes.py` が見る。 */
 import { describe, expect, it } from "vitest";
 
@@ -84,6 +84,38 @@ describe("凡例で隠した行", () => {
   });
 });
 
+// 背景の地図の太さは幹線を8px、ほかを2pxで描くとする。
+const BASEMAP_WIDTH_PX: Record<string, number> = { trunk: 8, residential: 2 };
+const basemapRoadWidth = (shape: (widthPx: number) => unknown = (widthPx) => widthPx) =>
+  ["match", ["get", "highway"], "trunk", shape(8), shape(2)] as never;
+
+describe("線の太さと横位置", () => {
+  /** 道ごとに、出ている層の線が占める横の範囲（左端と右端、px）。 */
+  function spans(highway: string) {
+    const built = build({
+      layers: [LAYER, roadMapLayer("highway")],
+      visible: { surface: true, highway: true },
+      basemapRoadWidth,
+    });
+    return ["surface", "highway"].map((role) => {
+      const paint = built.layers.find((layer) => layer.role === role)!.paint;
+      const width = evaluate(paint["line-width"], { highway }) as number;
+      const offset = evaluate(paint["line-offset"], { highway }) as number;
+      return [offset - width / 2, offset + width / 2];
+    });
+  }
+
+  it.each(Object.keys(BASEMAP_WIDTH_PX))(
+    "%s の道は、出ている層の線が重ならずに背景の地図の道の幅を分け合う",
+    (highway) => {
+      const [left, right] = spans(highway);
+      expect(left![1]).toBeCloseTo(right![0]!);
+      expect(left![0]).toBeCloseTo(-BASEMAP_WIDTH_PX[highway]! / 2);
+      expect(right![1]).toBeCloseTo(BASEMAP_WIDTH_PX[highway]! / 2);
+    },
+  );
+});
+
 describe("道の区分ごとの避け方の段", () => {
   const avoidance = roadClassCatalog({
     avoidance: {
@@ -151,16 +183,6 @@ describe("道の区分ごとの避け方の段", () => {
       [colorOf("prefer"), unset, colorOf("exclude"), null, null, colorOf("exclude")],
     );
     expect(paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", () => false))).toBeNull();
-  });
-
-  it("段のチェックは組んだ段で絞る: 行の段と組んだ段が違う道（砂利を好み幹線をなるべく避けて通る）は、組んだ段を隠すと消え、行の段を隠しても残る", () => {
-    const chosen = { "surface.gravel": "prefer" } as const;
-    const hiding = (level: string) => paintedColors(avoidanceChoiceOf(avoidance, chosen, "light", SHOWN, [level]));
-    const unset = palette.semantic.road_avoidance_unset;
-
-    expect(hiding("pass")?.slice(0, 2)).toEqual([colorOf("prefer"), null]);
-    expect(hiding("prefer")?.slice(0, 2)).toEqual([null, unset]);
-    expect(hiding("avoid")?.slice(0, 2)).toEqual([colorOf("prefer"), unset]);
   });
 });
 

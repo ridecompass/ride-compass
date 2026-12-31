@@ -43,6 +43,7 @@ import {
   serveHome,
   serveRoadsAt,
   spotButton,
+  openOverlayList,
 } from "@/testing/homePage";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { inspectorResult } from "@/testing/roadInspector";
@@ -78,7 +79,7 @@ describe("地図の小窓", () => {
   /** 補給の点を地図に出し、「ルートの候補」を開いたまま、ルートの区間の小窓を開く。 */
   async function openSegmentPopup() {
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
     jobs.respond([FIRST], LOOP_CONDITIONS);
@@ -163,7 +164,7 @@ describe("地図の小窓", () => {
     const { user } = renderHome();
     // 信号は縮尺15から描く層。
     act(() => mapOnScreen().moveTo({ west: 139.71, south: 35.64, east: 139.73, north: 35.66 }, 16));
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     for (const name of ["信号・一時停止", "補給・休憩"]) await user.click(screen.getByRole("checkbox", { name }));
     await user.keyboard("{Escape}");
     const signal = {
@@ -257,7 +258,7 @@ describe("地図の小窓", () => {
     serveRoadsAt([ELSEWHERE]);
     onBackend("POST", "/api/region/road-inspector", () => Response.json(inspectorResult()));
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
 
@@ -306,7 +307,7 @@ describe("地図の小窓", () => {
   it("地図の小窓を開いたまま吹き出しを開くと、地図の小窓を閉じる", async () => {
     const user = await openSegmentPopup();
 
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
 
     expect(header(translate("route.segment.header"))).toBeNull();
     expect(screen.getByRole("checkbox", { name: "補給・休憩" })).toBeInTheDocument();

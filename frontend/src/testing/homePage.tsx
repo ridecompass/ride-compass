@@ -300,9 +300,19 @@ export async function placeOnMap(user: User, at: Coordinates, as: SpotPlacement)
   await user.click(spotButton(as));
 }
 
+/** 地図に表示する情報の一覧を開き、たたんで出た群（出している項目が無い群）を全部開いて、どの層の行も押せるようにする。 */
+export async function openOverlayList(user: User) {
+  await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+  const list = screen.getByRole("dialog", { name: translate("map.overlay.listName") });
+  for (const heading of within(list).queryAllByRole("heading", { level: 3 })) {
+    const toggle = within(heading).getByRole("button");
+    if (toggle.getAttribute("aria-expanded") === "false") await user.click(toggle);
+  }
+}
+
 /** 地図に表示する情報の一覧で道路のレイヤー（路面の種類）を出す。 */
 export async function showRoadSurface(user: User) {
-  await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+  await openOverlayList(user);
   await user.click(screen.getByRole("checkbox", { name: "路面の種類" }));
   await user.keyboard("{Escape}");
 }

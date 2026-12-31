@@ -50,18 +50,16 @@ export function avoidanceLevelOf(row: AvoidanceRow, chosen: RoadAvoidanceOverrid
 
 /** 地図に塗る避け方（強い順。`color`は地の明るさに合わせた色）と、避け方ごとにその避け方にした行（タイルのプロパティ`section`の値
  * `classKey`）。行は選べない行（いつも通れない道）も含む全部で、道の段（層をまたいで組んだ段）と2つ以上の区分に当たる道の強さ
- * （`classKeysByStrength`）はどの行も数え、塗る道は`shown`の行に当たり、かつ組んだ段が`shown`の段の道だけ。 */
+ * （`classKeysByStrength`）はどの行も数え、塗る道は`shown`の行に当たる道だけ。 */
 export interface AvoidanceChoice {
   /** `designated`は段が色を持つか（持たない段は何も指定していない扱い）。`strength`は段の強さの順位（画面の設定の段の`strength`。
-   * 大きいほど強く、同じ強さの段は同じ値）。`step`は段の数（画面の設定の段の`step`。無い段は足さずに必ず効く）。`shown`は、組んだ段が
-   * この段の道を塗るか。 */
+   * 大きいほど強く、同じ強さの段は同じ値）。`step`は段の数（画面の設定の段の`step`。無い段は足さずに必ず効く）。 */
   readonly levels: readonly {
     readonly key: AvoidanceLevel;
     readonly color: string;
     readonly designated: boolean;
     readonly strength: number;
     readonly step: number | null;
-    readonly shown: boolean;
   }[];
   readonly rows: readonly {
     readonly section: string;
@@ -71,13 +69,11 @@ export interface AvoidanceChoice {
   }[];
 }
 
-/** `hiddenLevels`は、組んだ段がその段になる道を塗らない段。 */
 export function avoidanceChoiceOf(
   avoidance: RoadAvoidanceView,
   chosen: RoadAvoidanceOverride,
   theme: MapTheme,
   isShown: (row: AvoidanceRow) => boolean = () => false,
-  hiddenLevels: readonly string[] = [],
 ): AvoidanceChoice {
   const levels = [...avoidance.levels]
     .sort((a, b) => b.strength - a.strength)
@@ -87,7 +83,6 @@ export function avoidanceChoiceOf(
       designated: level.color !== null,
       strength: level.strength,
       step: level.step,
-      shown: !hiddenLevels.includes(level.key),
     }));
   // 配られていない段の行（端末に残った消えた段）は塗らない。
   const rows = avoidance.rows.flatMap((row) => {

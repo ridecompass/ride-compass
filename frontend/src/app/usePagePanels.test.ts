@@ -107,7 +107,10 @@ describe("usePagePanels", () => {
     // 候補を見ていて全部消すと、選んだ区分は「ルートの候補」のまま条件の顔が出る。
     act(() => panels().choosePanel("routeOutcome"));
     hook.rerender(false);
-    act(() => panels().showDetails("open", "roads"));
+    act(() => {
+      panels().showDetails("open");
+      panels().showDetailsTab("roads");
+    });
     act(() => panels().notifyRouteOutcome("fresh"));
     hook.rerender(true);
     expect([panels().shownPanel, panels().sheetLevel, panels().roadsOnMap]).toEqual(["routeOutcome", "closed", false]);

@@ -126,13 +126,7 @@ function HomeMap({ open }: { open: boolean }) {
     onSwitch: () => results.selectSegment(null),
   });
 
-  // 詳細設定を開いて描き切ってから、直す所（PC は道路の見出し、スマホは開いたタブ）へフォーカスを移す（目と読み上げを移す）。
-  const roadsHeadingRef = useRef<HTMLHeadingElement>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
-  function openRoadSettings() {
-    flushSync(() => panels.showRouteSettings("open", "roads"));
-    (detailsTabRef.current ?? roadsHeadingRef.current)?.focus();
-  }
 
   // スマホで地図の下の板を開いているか。
   const sheetExpanded = isMobile && panels.panelsShown && panels.sheetLevel === "open";
@@ -161,7 +155,6 @@ function HomeMap({ open }: { open: boolean }) {
     now: ride.departure.now,
     costPreference: mapCostPreference,
     roadAvoidance: conditions.roadAvoidance,
-    onOpenRoadSettings: openRoadSettings,
     roadsOnMap: panels.roadsOnMap,
     onRoadsOnMapChange: (on) => panels.pressRoadsOnMap(on),
     onZoomTo: (zoom) => showOnMap({ kind: "zoom", zoom }),
@@ -236,7 +229,7 @@ function HomeMap({ open }: { open: boolean }) {
     detailsBody: isMobile ? (
       <MobileDetailsForm conditions={conditions} mapTheme={mapView.look.mapTheme} />
     ) : (
-      <RouteDetailsForm conditions={conditions} roadsHeadingRef={roadsHeadingRef} roadsOnMap={mapView.roadsOnMap} />
+      <RouteDetailsForm conditions={conditions} roadsOnMap={mapView.roadsOnMap} />
     ),
     // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
     // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。

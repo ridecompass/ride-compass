@@ -178,11 +178,8 @@ export function usePagePanels({
     },
     [update],
   );
-  const showDetails = (details: DetailsShown, detailsTab?: DetailsTab) =>
-    update(() => ({
-      ...(details === "closed" ? CLOSED : { details, detailsLevel: "open" }),
-      ...(detailsTab === undefined ? {} : { detailsTab }),
-    }));
+  const showDetails = (details: DetailsShown) =>
+    update(() => (details === "closed" ? CLOSED : { details, detailsLevel: "open" }));
 
   // 区分の中を押す・中へ移ると、その区分が地図で効く。効いているかは包む要素の印で見せ、区分のクラスは変えない（変えると中の
   // 部品の見た目の見分けが、押すたびに変わる）。
@@ -249,11 +246,11 @@ export function usePagePanels({
       }));
     },
     // 「ルート設定」を地図で効く区分にして見せる（地点を置いたあと、置いた地点の行を見せる）。走行中は帯の「ルート」で出す
-    // パネルを出す。`next`を渡せば詳細設定をその出し方にし、`detailsTab`はスマホで開くタブ。
-    showRouteSettings: (next?: DetailsShown, detailsTab?: DetailsTab) => {
+    // パネルを出す。`next`を渡せば詳細設定をその出し方にする。
+    showRouteSettings: (next?: DetailsShown) => {
       choosePanel("routeSettings");
       // 段は出している顔のものを変えるので、詳細設定の出し方を先に決める。
-      if (next) showDetails(next, detailsTab);
+      if (next) showDetails(next);
       setSheetLevel("open");
       if (latest.current.surroundings.navigating) updateRide({ open: true });
       update(() => ({ sidebarCollapsed: false }));

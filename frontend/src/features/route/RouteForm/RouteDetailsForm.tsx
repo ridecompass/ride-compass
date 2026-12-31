@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, Ref } from "react";
+import type { ComponentProps } from "react";
 
 import RouteSettingsPanel from "@/features/route/RouteSettingsPanel/RouteSettingsPanel";
 import HardFilterPanel, { type OnMapToggle } from "@/features/route/RouteSettingsPanel/HardFilterPanel";
@@ -21,7 +21,6 @@ interface DetailsGroupsProps {
   base: ProfileSettings;
   /** 「道路」の避け方を地図の道の色で表示するか。地図の無い所（管理画面）では渡さない。 */
   roadsOnMap?: OnMapToggle;
-  roadsHeadingRef?: Ref<HTMLHeadingElement>;
 }
 
 /** 詳細設定の中身。「負荷」と「道路」のまとまりを1枚に縦に並べる（利用者の画面と、管理画面のプリセットの設定で同じ並び）。 */
@@ -32,14 +31,12 @@ export function DetailsGroups({
   onRoadAvoidanceChange,
   base,
   roadsOnMap,
-  roadsHeadingRef,
 }: DetailsGroupsProps) {
   const avoidance = useClientConfig().roadClasses.avoidance;
   return (
     <div className="flex flex-col gap-4">
       <RouteSettingsPanel costPreference={costPreference} onCostPreferenceChange={onCostPreferenceChange} />
       <HardFilterPanel
-        headingRef={roadsHeadingRef}
         avoidance={avoidance}
         roadAvoidance={roadAvoidance}
         onRoadAvoidanceChange={onRoadAvoidanceChange}
@@ -54,8 +51,6 @@ export function DetailsGroups({
 interface RouteDetailsFormProps {
   conditions: GenerationConditionsState;
   roadsOnMap: OnMapToggle;
-  /** 道路の見出し（呼ぶ側が、「道路」を見せる手続きでフォーカスを移す）。 */
-  roadsHeadingRef: Ref<HTMLHeadingElement>;
 }
 
 /** 詳細設定の項目を、生成の条件（と、選んだプリセットとの差）につなぐ。 */
@@ -102,6 +97,6 @@ export function MobileDetailsTabs({
 }
 
 /** PC の詳細設定の中身を、生成の条件につないで描く。 */
-export default function RouteDetailsForm({ conditions, roadsOnMap, roadsHeadingRef }: RouteDetailsFormProps) {
-  return <DetailsGroups {...useDetailsValues(conditions)} roadsOnMap={roadsOnMap} roadsHeadingRef={roadsHeadingRef} />;
+export default function RouteDetailsForm({ conditions, roadsOnMap }: RouteDetailsFormProps) {
+  return <DetailsGroups {...useDetailsValues(conditions)} roadsOnMap={roadsOnMap} />;
 }

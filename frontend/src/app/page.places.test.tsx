@@ -31,6 +31,7 @@ import {
   spotButton,
   type User,
   pointRowName,
+  openOverlayList,
 } from "@/testing/homePage";
 import { type PointedFeature } from "@/testing/maplibre";
 import type { Coordinates } from "@/types/route";
@@ -95,7 +96,7 @@ describe("地図に置く地点", () => {
     ];
     const pointPopup = () => screen.queryByRole("group", { name: translate("map.popup.pointHeader") });
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
 

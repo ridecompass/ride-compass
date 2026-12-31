@@ -29,6 +29,7 @@ import {
   serveHome,
   showRoadSurface,
   signedInAndConsented,
+  openOverlayList,
 } from "@/testing/homePage";
 import { themedPaint } from "@/features/map/basemapTheme";
 import { ROAD_LINE_SOURCE_ID } from "@/features/map/scene/groups/roadLines";
@@ -85,7 +86,7 @@ describe("画面の枠", () => {
   it("地図の表示をまとめて戻す: 「地図に表示する情報」の一覧で行を全部消すと、一覧の外のもの（ルートの線・起伏の陰影）のほかの地図のレイヤーが消える", async () => {
     const { user } = renderHome();
     const fromList = async <T,>(name: string, inspect: (button: HTMLButtonElement) => Promise<T> | T) => {
-      await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+      await openOverlayList(user);
       const result = await inspect(screen.getByRole("button", { name }) as HTMLButtonElement);
       await user.keyboard("{Escape}");
       return result;
@@ -155,7 +156,7 @@ describe("画面の枠", () => {
         .visibleLayerIds()
         .some((id) => JSON.stringify(mapOnScreen().layerPaint(id) ?? {}).includes(color));
     const chooseMapColor = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+      await openOverlayList(user);
       await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
       await user.click(screen.getByRole("radio", { name }));
       await user.keyboard("{Escape}");
@@ -190,7 +191,7 @@ describe("画面の枠", () => {
     const basemap = [{ id: "background", type: "background", paint: { "background-color": "#f8f4f0" } }];
     const dark = themedPaint("dark", basemap[0].paint)["background-color"];
     const { user, unmount } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
     await user.click(screen.getByRole("radio", { name: translate("map.look.dark") }));
@@ -250,7 +251,7 @@ describe("画面の枠", () => {
   it("気象の層を出して寄せると、左下に道路を消した全体図が出て同じ気象の層を描き、引くと消える。全体図の読み込み中の札は、描けたときか描ける前の失敗で外れる。はじめは丸いボタンに畳んでいて、開くと出て、開け閉めを次に開いたときも覚えている", async () => {
     serveWind();
     const { user, unmount } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.keyboard("{Escape}");
     act(() => mapOnScreen().moveTo(NEAR, 12));
