@@ -228,11 +228,27 @@ async def test_an_edited_route_lists_no_waypoints_when_it_misses_one_in_order(cl
     assert edited["waypoint_distances_km"] == []
 
 
-async def test_an_edited_route_with_a_road_the_network_does_not_have_says_why(client):
+def _keep(edge_ids: list[str]) -> dict:
+    return {"edge_ids": edge_ids, "base_edge_ids": edge_ids, "change": {"kind": "keep"}}
+
+
+async def test_a_ridden_route_comes_back_on_the_same_roads(client):
+    """前に走ったルートの道の並びを送ると、一番軽い道でなくても同じ道のまま評価し、編集でない1本として返す。種類は、出発地へ戻るかで決まる。"""
+    loop = (await _generate(client, **_point(SOUTH_WEST), destination=None, waypoints=[_point(NORTH_EAST)]))["result"]["routes"][0]
+    there = {"destination": _point(NORTH_EAST), "distance_km": None}
+
+    for roads, ending, kind in ((SOUTH_ROAD, there, "destination"), (NORTH_ROAD, there, "destination"), (loop["edge_ids"], {"destination": None}, "loop")):
+        (route,) = (await _generate(client, **_point(SOUTH_WEST), **ending, edit=_keep(roads)))["result"]["routes"]
+
+        assert (route["edge_ids"], route["kind"], route["edit"]) == (roads, kind, None)
+
+
+@pytest.mark.parametrize("edit", [_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]), _keep(["way-999-seg0-fwd"])])
+async def test_a_route_with_a_road_the_network_does_not_have_says_why(client, edit):
     """道路網に無い区間（古い候補の区間等）は利用者の側の事情なので、ジョブは終わり、0本と理由を返す。"""
     body = {**_point(SOUTH_WEST), "destination": _point(NORTH_EAST), "distance_km": None}
 
-    status = await _generate(client, **body, edit=_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]))
+    status = await _generate(client, **body, edit=edit)
 
     assert status["status"] == "done"
     assert status["result"]["routes"] == []

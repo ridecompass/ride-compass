@@ -304,6 +304,7 @@ RouteKind = Literal["loop", "destination", "edited"]
 DESTINATION_ROUTE_NAME = "目的地ルート"
 WAYPOINT_LOOP_NAME = "経由地ルート"
 EDITED_ROUTE_NAME = "編集したルート"
+RIDDEN_ROUTE_NAME = "前に走ったルート"
 
 
 class RouteTurn(StrictModel):

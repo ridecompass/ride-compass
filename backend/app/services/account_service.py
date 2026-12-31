@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.account import SESSION_LIFETIME, TERMS_VERSION, AccountStatus
-from app.domain.ride_track import RideDetail, RideSummary
+from app.domain.ride_track import RideDetail, RideSummary, ridden_route
 from app.infrastructure.account_models import (
     account_for_login,
     account_for_session,
@@ -19,7 +19,7 @@ from app.infrastructure.account_models import (
     withdraw_consents,
 )
 from app.infrastructure.google_identity import GoogleIdTokenVerifier
-from app.infrastructure.ride_gpx import read_ride_lines
+from app.infrastructure.ride_gpx import read_last_route_key, read_ride_lines
 from app.infrastructure.ride_track_models import account_ride, account_ride_summaries, delete_account_ride
 
 
@@ -81,10 +81,11 @@ class AccountService:
         found = await account_ride(self._session, account_id, ride_id)
         if found is None:
             return None
-        summary, gpx = found
+        summary, gpx, routes = found
         track = {"type": "MultiLineString",
                  "coordinates": [[[lon, lat] for lat, lon in line] for line in read_ride_lines(gpx)]}
-        return RideDetail(**summary.model_dump(), track=track)
+        return RideDetail(**summary.model_dump(), track=track,
+                          route=ridden_route(routes.get(read_last_route_key(gpx), {})))
 
     async def delete_ride(self, account_id: UUID, ride_id: UUID) -> bool:
         deleted = await delete_account_ride(self._session, account_id, ride_id)

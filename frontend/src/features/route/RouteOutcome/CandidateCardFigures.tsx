@@ -156,7 +156,7 @@ export function CandidateCardFigures({
               role="img"
               aria-label={avoidedName}
               title={avoidedName}
-              className="ml-1 inline-flex items-center gap-0.5 text-warning-strong"
+              className="ml-1 inline-flex items-baseline gap-0.5 text-warning-strong"
             >
               <WarningTriangleIcon size={10} aria-hidden />
               {avoided}

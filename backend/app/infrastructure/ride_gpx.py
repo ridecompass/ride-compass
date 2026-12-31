@@ -16,6 +16,7 @@ GPX の置き場:
 from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
+from io import StringIO
 from xml.etree import ElementTree as ET
 
 from app.domain.ride_track import RideUpload
@@ -105,3 +106,13 @@ def read_ride_lines(gpx: str) -> list[list[tuple[float, float]]]:
         [(float(point.attrib["lat"]), float(point.attrib["lon"])) for point in segment.iter(_q(GPX_NAMESPACE, "trkpt"))]
         for segment in root.iter(_q(GPX_NAMESPACE, "trkseg"))
     ]
+
+
+def read_last_route_key(gpx: str) -> str | None:
+    """`ride_gpx`が書いた GPX から、走りの最後に選んでいたルートの鍵を読む。ルートを選んでいなければNone。"""
+    # 出来事は点より前にあるので、点は読まずに止める。
+    for _, element in ET.iterparse(StringIO(gpx)):
+        if element.tag == _q(RIDE_NAMESPACE, "events"):
+            keys = [event.attrib["route"] for event in element if "route" in event.attrib]
+            return keys[-1] if keys else None
+    return None

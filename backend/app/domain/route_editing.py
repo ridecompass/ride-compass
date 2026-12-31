@@ -43,12 +43,18 @@ class RestoreChange(StrictModel):
     index: int = Field(ge=0)
 
 
+class KeepChange(StrictModel):
+    """道を変えず、今のルートを今の条件で評価し直す。"""
+
+    kind: Literal["keep"]
+
+
 class RouteEdit(StrictModel):
     """今のルートへの変更1つ。`base_edge_ids`は、変えた所を数える元のルート（まだ変えていなければ今のルートと同じ）。"""
 
     edge_ids: _EdgeIds
     base_edge_ids: _EdgeIds
-    change: SectionChange | ReverseChange | RestoreChange = Field(discriminator="kind")
+    change: SectionChange | ReverseChange | RestoreChange | KeepChange = Field(discriminator="kind")
 
 
 def edited_bands(edit: RouteEdit | None) -> tuple[RideBandMark, ...]:

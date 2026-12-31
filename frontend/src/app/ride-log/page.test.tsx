@@ -80,7 +80,11 @@ describe("走行ログ", () => {
   it("自分の走りを新しい順に日付・距離・かかった時間で並べ、1件を押すと走った線を地図に出して線へ寄せ、確かめてから消すとその走りを一覧から除く", async () => {
     let rides = [MORNING, EVENING];
     onBackend("GET", "/api/me/rides", () => Response.json(rides));
-    const detail: RideDetail = { ...MORNING, track: { type: "MultiLineString", coordinates: MORNING_TRACK } };
+    const detail: RideDetail = {
+      ...MORNING,
+      track: { type: "MultiLineString", coordinates: MORNING_TRACK },
+      route: null,
+    };
     onBackend("GET", "/api/me/rides/:id", () => Response.json(detail));
     const deleted = onBackend("DELETE", "/api/me/rides/:id", () => {
       rides = [EVENING];
@@ -120,6 +124,25 @@ describe("走行ログ", () => {
     await waitFor(() => expect(rideButtons()).toEqual(["2026/11/18 17:05820m15分"]));
     expect(deleted.map(({ path }) => path)).toEqual(["/api/me/rides/ride-morning"]);
     expect(screen.queryByRole("region", { name: translate("map.rideTrack") })).not.toBeInTheDocument();
+  });
+
+  it("走ったルートが残っている1件にだけ、そのルートを地図の画面で開く「地図で開く」を出す", async () => {
+    serveRides([MORNING, EVENING]);
+    const route = { edge_ids: ["way-1-seg0-fwd"], origin: { latitude: 35.68, longitude: 139.7 }, destination: null };
+    onBackend("GET", "/api/me/rides/:id", ({ path }) => {
+      const ride = path.endsWith(MORNING.id) ? { ...MORNING, route } : { ...EVENING, route: null };
+      return Response.json({ ...ride, track: { type: "MultiLineString", coordinates: [] } } satisfies RideDetail);
+    });
+    const user = renderPage();
+    const openLink = () => screen.queryByRole("link", { name: translate("ride.log.showOnMap") });
+
+    await user.click(await screen.findByRole("button", { name: /2026\/11\/21/ }));
+    await screen.findByText(translate("ride.log.noTrack"));
+    expect(openLink()).toHaveAttribute("href", "/?ride=ride-morning");
+
+    await user.click(screen.getByRole("button", { name: /2026\/11\/18/ }));
+    await screen.findByText(translate("ride.log.noTrack"));
+    expect(openLink()).not.toBeInTheDocument();
   });
 
   it("確かめて消している間は、ほかの走りを開いてから戻っても消す操作を始められず、消せなければ誤りを出して走りを一覧に残す", async () => {

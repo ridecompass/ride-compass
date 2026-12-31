@@ -12,6 +12,7 @@ import { useGenerationConditions } from "@/features/route/useGenerationCondition
 import { useSavedPlaces } from "@/features/route/useSavedPlaces";
 import { savedPlaceAt } from "@/features/route/savedPlaces";
 import { waypointsFull } from "@/features/route/usePointPlacement";
+import { useRideAgain } from "@/features/route/useRideAgain";
 import { useRoutePlanner } from "@/features/route/useRoutePlanner";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { CLIENT_TUNING_IDS, clientTuningValue } from "@/lib/clientConfig";
@@ -33,6 +34,7 @@ import { MobileRoutePanels } from "./MobileRoutePanels";
 import { MobileRouteEditBar } from "@/features/route/RouteEditPanel/RouteEditPanel";
 import { mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { usePointPlacing } from "./usePointPlacing";
+import { readRideSession } from "@/features/ride/rideSession";
 import { useRideGuidance } from "./useRideGuidance";
 import { countRideMetric } from "@/lib/rideMetrics";
 import AccountGate from "@/features/account/AccountGate/AccountGate";
@@ -115,6 +117,13 @@ function HomeMap({ open }: { open: boolean }) {
     onOriginMissing: askOrigin,
   });
   const { results } = route;
+  useRideAgain({
+    ready: open,
+    isRiding: () => readRideSession(Date.now()) !== null,
+    conditions,
+    onRideAgain: route.generation.rideAgain,
+    onFailed: route.generation.fail,
+  });
 
   const isMobile = useIsMobile();
   const panels = usePagePanels({

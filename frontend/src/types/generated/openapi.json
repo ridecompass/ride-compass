@@ -4259,6 +4259,21 @@
         "title": "JmaTileIndexUnavailable"
       },
       "JsonValue": {},
+      "KeepChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "keep",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "KeepChange"
+      },
       "LastError": {
         "properties": {
           "type": {
@@ -5267,6 +5282,38 @@
         ],
         "title": "ReverseChange"
       },
+      "RiddenRoute": {
+        "properties": {
+          "edge_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Edge Ids"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/Coordinates"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "edge_ids",
+          "origin",
+          "destination"
+        ],
+        "title": "RiddenRoute"
+      },
       "RideBandMark": {
         "properties": {
           "kind": {
@@ -5344,6 +5391,16 @@
               "coordinates"
             ],
             "title": "Track"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiddenRoute"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5353,7 +5410,8 @@
           "started_at",
           "distance_m",
           "duration_s",
-          "track"
+          "track",
+          "route"
         ],
         "title": "RideDetail"
       },
@@ -6575,12 +6633,16 @@
               },
               {
                 "$ref": "#/components/schemas/RestoreChange"
+              },
+              {
+                "$ref": "#/components/schemas/KeepChange"
               }
             ],
             "title": "Change",
             "discriminator": {
               "propertyName": "kind",
               "mapping": {
+                "keep": "#/components/schemas/KeepChange",
                 "restore": "#/components/schemas/RestoreChange",
                 "reverse": "#/components/schemas/ReverseChange",
                 "section": "#/components/schemas/SectionChange"

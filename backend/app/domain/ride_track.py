@@ -11,6 +11,7 @@ import numpy as np
 from pydantic import AwareDatetime, Field, JsonValue, WithJsonSchema
 
 from app.domain.geo import haversine_distance_km_pairs
+from app.domain.route import Coordinates
 from app.domain.strict_model import StrictModel
 
 #: 1点: 走り始めからのミリ秒・緯度と経度の100万倍・標高の10倍（m）・位置の誤差の10倍（m）・速さの100倍（m/s）・進む向き（度）・
@@ -71,8 +72,31 @@ class RideSummary(StrictModel):
     duration_s: int
 
 
+class RiddenRoute(StrictModel):
+    """走りで選んでいたルートの、同じ道をもう一度組むのに要る値。"""
+
+    #: 道（Edge）のidの列。走る順。
+    edge_ids: list[str]
+    origin: Coordinates
+    #: 出発地へ戻るルートならNone。
+    destination: Coordinates | None
+
+
 class RideDetail(RideSummary):
     track: MultiLineStringGeometry
+    #: 走りの最後に選んでいたルート。ルートを選ばずに走ったならNone。
+    route: RiddenRoute | None
+
+
+def ridden_route(candidate: dict[str, Any]) -> RiddenRoute | None:
+    """走りに残した候補`candidate`から、もう一度組むのに要る値を読む。候補は走ったときのアプリの版の形なので、
+    ほかの欄は読まない。道のidを持たない候補ならNone。"""
+    edge_ids = candidate.get("edge_ids")
+    if not edge_ids:
+        return None
+    line = candidate["geometry"]["coordinates"]
+    origin, end = (Coordinates(longitude=point[0], latitude=point[1]) for point in (line[0], line[-1]))
+    return RiddenRoute(edge_ids=edge_ids, origin=origin, destination=None if end == origin else end)
 
 
 def ride_summary(upload: RideUpload, lines: Sequence[Sequence[tuple[float, float]]]) -> RideSummary:

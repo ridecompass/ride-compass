@@ -56,10 +56,10 @@ async def _status(client) -> dict:
     return response.json()
 
 
-async def _post_ride(client, points: list, events: list) -> str:
+async def _post_ride(client, points: list, events: list, routes: dict | None = None) -> str:
     ride_id = str(uuid4())
     ride = {"id": ride_id, "started_at": "2026-11-16T00:12:03Z", "app_version": None, "device": "test",
-            "points": points, "events": events, "routes": {}, "conditions": {}, "forecasts": []}
+            "points": points, "events": events, "routes": routes or {}, "conditions": {}, "forecasts": []}
     response = await client.post("/api/rides", content=gzip.compress(json.dumps(ride).encode()),
                                  headers={"Content-Encoding": "gzip", "Content-Type": "application/json"})
     assert response.status_code == 204
@@ -202,6 +202,29 @@ async def test_own_rides_are_listed_shown_and_deleted_and_others_rides_stay_hidd
         assert (await owner.get("/api/me/rides")).json() == []
         assert (await owner.get(f"/api/me/rides/{ride_id}")).status_code == 404
 
+
+
+async def test_a_ride_gives_the_route_chosen_last_so_the_same_roads_can_be_ridden_again(clients):
+    """走りの途中でルートを替えていれば、最後に選んでいたルートの道の並びと両端を返す。候補の形は走ったときの版のものなので、今の版の
+    欄が無くても読める。出発地へ戻るルートは目的地を持たない。"""
+    def candidate(edge_id: str, *line: list[float]) -> dict:
+        return {"edge_ids": [edge_id], "geometry": {"type": "LineString", "coordinates": list(line)}}
+
+    routes = {"r1": candidate("way-1-seg0-fwd", [139.0, 35.0, 4.2], [139.1, 35.1, 5.0]),
+              "r2": candidate("way-2-seg0-fwd", [139.0, 35.0, 4.2], [139.1, 35.1, 5.0], [139.0, 35.0])}
+    origin = {"latitude": 35.0, "longitude": 139.0}
+    async with clients() as client:
+        await sign_in_and_consent(client, "google-sub-a")
+
+        async def route_after(*keys: str) -> dict | None:
+            events = [[0, "start", None], *([i, "route", key] for i, key in enumerate(keys)), [9, "end", None]]
+            ride_id = await _post_ride(client, [], events, routes)
+            return (await client.get(f"/api/me/rides/{ride_id}")).json()["route"]
+
+        assert await route_after("r1", "r2") == {"edge_ids": ["way-2-seg0-fwd"], "origin": origin, "destination": None}
+        assert await route_after("r1", "r2", "r1") == {
+            "edge_ids": ["way-1-seg0-fwd"], "origin": origin, "destination": {"latitude": 35.1, "longitude": 139.1}}
+        assert await route_after() is None
 
 
 async def test_the_ride_list_reads_the_values_written_on_receipt_without_reading_the_gpx(clients, road_graph_session):

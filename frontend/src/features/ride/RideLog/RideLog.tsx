@@ -22,8 +22,8 @@ import GoogleSignInButton from "@/components/GoogleSignInButton/GoogleSignInButt
 import { ACCOUNT_KEY, useAccountStatus, useGoogleSignIn } from "@/hooks/useAccountStatus";
 import {
   deleteMyRide,
-  getMyRide,
   listMyRides,
+  myRideQuery,
   signOut,
   withdrawConsent,
   type RideDetail,
@@ -38,10 +38,12 @@ type RideTrackCoordinates = RideDetail["track"]["coordinates"];
 interface RideLogProps {
   /** 1件の走った線を描く地図。 */
   trackMap: (lines: RideTrackCoordinates) => ReactNode;
+  /** 走行ログのルートを地図の画面で開く URL。 */
+  rideAgainHref: (rideId: string) => string;
 }
 
 /** 走行ログのページの中身。自分の走りの一覧と1件の走った線を見せて1件ずつ消し、ログアウトと記録をやめる操作を置く。 */
-export default function RideLog({ trackMap }: RideLogProps) {
+export default function RideLog(props: RideLogProps) {
   const t = useTranslations();
   const account = useAccountStatus();
   const signIn = useGoogleSignIn();
@@ -80,13 +82,13 @@ export default function RideLog({ trackMap }: RideLogProps) {
     );
   return (
     <>
-      <RideList trackMap={trackMap} />
+      <RideList {...props} />
       <AccountSection consented={status.consented} />
     </>
   );
 }
 
-function RideList({ trackMap }: RideLogProps) {
+function RideList(props: RideLogProps) {
   const t = useTranslations("ride.log");
   const client = getQueryClient();
   const rides = useQuery({ queryKey: RIDES_KEY, queryFn: listMyRides }, client);
@@ -111,7 +113,7 @@ function RideList({ trackMap }: RideLogProps) {
           {openId === ride.id && (
             <RideOpened
               rideId={ride.id}
-              trackMap={trackMap}
+              {...props}
               onDeleted={() => setOpenId((open) => (open === ride.id ? null : open))}
             />
           )}
@@ -180,15 +182,17 @@ function RideLine({ ride }: { ride: RideSummary }) {
 function RideOpened({
   rideId,
   trackMap,
+  rideAgainHref,
   onDeleted,
 }: {
   rideId: string;
+  rideAgainHref: RideLogProps["rideAgainHref"];
   trackMap: RideLogProps["trackMap"];
   onDeleted: () => void;
 }) {
   const t = useTranslations("ride.log");
   const client = getQueryClient();
-  const ride = useQuery({ queryKey: ["my-ride", rideId], queryFn: () => getMyRide(rideId) }, client);
+  const ride = useQuery(myRideQuery(rideId), client);
   const [confirming, setConfirming] = useState(false);
   const deleteKey = ["delete-ride", rideId];
   const remove = useMutation(
@@ -197,7 +201,7 @@ function RideOpened({
       mutationFn: () => deleteMyRide(rideId),
       onSuccess: () => {
         onDeleted();
-        client.removeQueries({ queryKey: ["my-ride", rideId] });
+        client.removeQueries(myRideQuery(rideId));
         void client.invalidateQueries({ queryKey: RIDES_KEY });
       },
     },
@@ -217,16 +221,24 @@ function RideOpened({
       ) : (
         trackMap(ride.data.track.coordinates)
       )}
-      <Button
-        usage={null}
-        variant="ghost"
-        className="self-end"
-        aria-haspopup="dialog"
-        disabled={deleting?.status === "pending"}
-        onClick={() => setConfirming(true)}
-      >
-        {t("delete")}
-      </Button>
+      <div className="flex items-center gap-2">
+        {ride.data?.route && (
+          <Link href={rideAgainHref(rideId)} className={buttonVariants({ variant: "primary", size: "lg" })}>
+            <RideModeIcon />
+            {t("showOnMap")}
+          </Link>
+        )}
+        <Button
+          usage={null}
+          variant="ghost"
+          className="ml-auto"
+          aria-haspopup="dialog"
+          disabled={deleting?.status === "pending"}
+          onClick={() => setConfirming(true)}
+        >
+          {t("delete")}
+        </Button>
+      </div>
       <ConfirmDialog
         open={confirming}
         title={t("deleteTitle")}

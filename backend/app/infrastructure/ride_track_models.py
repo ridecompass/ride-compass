@@ -71,12 +71,12 @@ async def account_ride_summaries(session: AsyncSession, account_id: UUID) -> lis
     return [_summary(row) for row in rows]
 
 
-async def account_ride(session: AsyncSession, account_id: UUID, ride_id: UUID) -> tuple[RideSummary, str] | None:
-    """その利用者の走り1件と GPX。無い・ほかの人の走りならNone。"""
+async def account_ride(session: AsyncSession, account_id: UUID, ride_id: UUID) -> tuple[RideSummary, str, dict] | None:
+    """その利用者の走り1件と、GPX と、推したルート（鍵 → 候補）。無い・ほかの人の走りならNone。"""
     row = (await session.execute(
-        select(*_SUMMARY_COLUMNS, RideTrackRow.gpx).where(RideTrackRow.ride_id == ride_id, RideTrackRow.account_id == account_id)
+        select(*_SUMMARY_COLUMNS, RideTrackRow.gpx, RideTrackRow.routes).where(RideTrackRow.ride_id == ride_id, RideTrackRow.account_id == account_id)
     )).one_or_none()
-    return None if row is None else (_summary(row), row.gpx)
+    return None if row is None else (_summary(row), row.gpx, row.routes)
 
 
 async def delete_account_ride(session: AsyncSession, account_id: UUID, ride_id: UUID) -> bool:
