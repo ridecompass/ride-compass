@@ -1336,6 +1336,14 @@ export interface components {
             available: false;
         };
         JsonValue: unknown;
+        /** KeepChange */
+        KeepChange: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "keep";
+        };
         /** LastError */
         LastError: {
             /** Type */
@@ -1667,6 +1675,13 @@ export interface components {
             kind: "reverse";
             band: components["schemas"]["RideBandMark"];
         };
+        /** RiddenRoute */
+        RiddenRoute: {
+            /** Edge Ids */
+            edge_ids: string[];
+            origin: components["schemas"]["Coordinates"];
+            destination: components["schemas"]["Coordinates"] | null;
+        };
         /** RideBandMark */
         RideBandMark: {
             /**
@@ -1701,6 +1716,7 @@ export interface components {
                 type: "MultiLineString";
                 coordinates: number[][][];
             };
+            route: components["schemas"]["RiddenRoute"] | null;
         };
         /** RideSummary */
         RideSummary: {
@@ -2075,7 +2091,7 @@ export interface components {
             /** Base Edge Ids */
             base_edge_ids: string[];
             /** Change */
-            change: components["schemas"]["SectionChange"] | components["schemas"]["ReverseChange"] | components["schemas"]["RestoreChange"];
+            change: components["schemas"]["SectionChange"] | components["schemas"]["ReverseChange"] | components["schemas"]["RestoreChange"] | components["schemas"]["KeepChange"];
         };
         /** RouteEditResult */
         RouteEditResult: {

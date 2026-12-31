@@ -14,7 +14,7 @@ from app.domain.geo import haversine_distance_km_array
 from app.domain.loop_routing import TracedLoop
 from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON, UNEDITABLE_REASON
 from app.domain.route import Coordinates, EvaluatedRoute, RouteEditResult, SectionFigures
-from app.domain.route_editing import MatchedRoads, RestoreChange, RouteEdit, SectionChange, figures_between, match_roads
+from app.domain.route_editing import KeepChange, MatchedRoads, RestoreChange, RouteEdit, SectionChange, figures_between, match_roads
 from app.domain.route_rules import RouteRules
 from app.services.generation_slots import run_step
 from app.services.road_graph_context import ResolvedEnd, RoadGraphContext
@@ -110,8 +110,9 @@ class _Editor:
 async def edited_routes(
     engine: RoadGraphEngine, context: RoadGraphContext, edit: RouteEdit, waypoints: list[Coordinates], end: ResolvedEnd | None,
     max_routes: int, start_time: datetime,
-) -> list[tuple[EvaluatedRoute, RouteEditResult]] | str:
-    """今のルートに変更`edit`をしたルートを、評価して返す（おすすめの順）。無ければ、利用者へ見せる理由。"""
+) -> list[tuple[EvaluatedRoute, RouteEditResult | None]] | str:
+    """今のルートに変更`edit`をしたルートを、評価して返す（おすすめの順）。道を変えないときは、比べる値を持たない。
+    無ければ、利用者へ見せる理由。"""
     editor = await run_step(_Editor, engine, context, edit, waypoints, end, max_routes)
 
     async def evaluated(path: list[int], through: list[Coordinates]) -> tuple[TracedLoop, EvaluatedRoute]:
@@ -121,6 +122,8 @@ async def edited_routes(
         return traced, route
 
     now, before = await evaluated(editor.now, waypoints[::-1] if edit.change.kind == "reverse" else waypoints)
+    if isinstance(edit.change, KeepChange):
+        return [(before, None)]
     paths = await editor.paths(now.waypoint_offsets)
     if isinstance(paths, str):
         return paths

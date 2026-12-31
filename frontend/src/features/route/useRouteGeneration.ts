@@ -151,7 +151,8 @@ export function useRouteGeneration({
     setMore((current) => (current.status === "running" ? { status: "ready", sequel: current.sequel } : current));
   }, []);
 
-  async function generate() {
+  /** 今の条件で生成する。`keptEdgeIds`を渡すと、道は探さず、その道の並びを今の条件で評価し直した1本にする。 */
+  async function generate(keptEdgeIds?: string[]) {
     const startedAt = performance.now();
     setNow(startedAt);
     setFinishing(false);
@@ -171,7 +172,12 @@ export function useRouteGeneration({
         notices,
         sequel,
       } = await generateRoutes(
-        buildGenerateRequest(generationInput),
+        {
+          ...buildGenerateRequest(generationInput),
+          ...(keptEdgeIds && {
+            edit: { edge_ids: keptEdgeIds, base_edge_ids: keptEdgeIds, change: { kind: "keep" } },
+          }),
+        },
         (progress) => setGeneration({ status: "running", progress, startedAt }),
         abort.signal,
       );
@@ -184,7 +190,7 @@ export function useRouteGeneration({
           conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
         }
         // 並びはbackendのおすすめの順のまま（先頭が最も良い候補）。
-        onGenerated(candidates, used.distance_km);
+        onGenerated(candidates, keptEdgeIds ? null : used.distance_km);
         setMore(sequel === null ? NO_MORE : { status: "ready", sequel });
         // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
         const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
@@ -279,6 +285,12 @@ export function useRouteGeneration({
     await generate();
   }
 
+  /** 生成を頼む前の失敗を、生成の失敗と同じ所へ出す（実行中なら何もしない）。 */
+  const fail = (message: string) =>
+    setGeneration((current) =>
+      current.status === "idle" ? { status: "idle", notice: { kind: "failed", message } } : current,
+    );
+
   /** 直近の案内を消す（実行中なら何もしない）。 */
   const clearNotice = useCallback(() => {
     setGeneration((current) => (current.status === "idle" ? GENERATION_IDLE : current));
@@ -310,6 +322,8 @@ export function useRouteGeneration({
 
   return {
     submit,
+    rideAgain: (edgeIds: string[]) => void generate(edgeIds),
+    fail,
     cancel,
     running,
     /** 実行中の進み方の文言（押してからの経過秒。実行中でなければundefined）。 */

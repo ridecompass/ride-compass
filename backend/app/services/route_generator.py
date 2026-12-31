@@ -32,8 +32,9 @@ from app.domain.no_route_reasons import (
     OUT_OF_TIME_REASON,
     no_route_of_length_reason,
     UNEDITABLE_REASON,
+    UNRIDABLE_AGAIN_REASON,
 )
-from app.domain.route_editing import RouteEdit, edited_bands, edited_points
+from app.domain.route_editing import KeepChange, RouteEdit, edited_bands, edited_points
 from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.route_rules import RouteRules, reach_beyond
@@ -45,6 +46,7 @@ from app.services.route_editing import edited_routes
 from app.domain.route import (
     DESTINATION_ROUTE_NAME,
     EDITED_ROUTE_NAME,
+    RIDDEN_ROUTE_NAME,
     WAYPOINT_LOOP_NAME,
     CandidateOrder,
     Coordinates,
@@ -318,8 +320,10 @@ class RouteGenerator:
     async def edit(
         self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime,
     ) -> _Generated:
-        """今のルートを1か所変えたルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
+        """今のルートを1か所変えた（道を変えないときは評価し直した）ルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
         started = start_timer()
+        kept = isinstance(edit.change, KeepChange)
+        kind: RouteKind = "edited"
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
         radius_km = self._first_radius_km(origin, _Order(points, max_routes, None))
         while True:
@@ -332,12 +336,14 @@ class RouteGenerator:
                     return _Generated([], no_candidates_reason=context)
                 end = await self._engine.resolve_end(context, points.destination)
                 corrected = None if end is None else end.corrected_destination
+                if kept and end is not None:
+                    kind = "loop" if end.node == context.origin_node else "destination"
                 found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
                 break
             except RoutingError as exc:
                 # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。
                 logger.warning("edit origin=%s %s -> 経路の形が受け取れない: %s", _origin_label(origin), detail, exc)
-                found = UNEDITABLE_REASON
+                found = UNRIDABLE_AGAIN_REASON if kept else UNEDITABLE_REASON
                 break
             except SearchAreaTooSmallError:
                 radius_km *= 2
@@ -354,7 +360,8 @@ class RouteGenerator:
             "is_least_burden": min(routes, key=lambda route: route.penalty.burden_seconds), "is_shortest": min(routes, key=lambda route: route.distance_km),
         }
         labelled = _label(routes, [order_of_total(route.cost_seconds) for route in routes],
-                          [{mark for mark, chosen in best.items() if chosen is route} for route in routes], "edited", EDITED_ROUTE_NAME)
+                          [{mark for mark, chosen in best.items() if chosen is route} for route in routes], kind,
+                          RIDDEN_ROUTE_NAME if kept else EDITED_ROUTE_NAME)
         return _Generated([
             candidate.model_copy(update={"edit": result, "ride_band_km": candidate.ride_band_km[:placed_bands]})
             for candidate, (_, result) in zip(labelled, found, strict=True)

@@ -40,7 +40,7 @@
 | `features/account/AccountGate/AccountGate.tsx` | 地図の画面の門: ログインして今の規約の版に同意するまで、地図の画面の上に最初の画面（アプリの説明・Google でログイン・規約へのリンク）を重ね、後ろの地図を触れなくし、地図には済んだかを渡す。ログインが同意を兼ね、同意のカードはログインのあとに規約の版が上がった人にだけ出す。同意を見せている間に版が上がっていた（409）なら今の版を読み直す（下記「走りの記録」） | `app/page.tsx`が地図の画面を包む |
 | `lib/consentMark.ts` | この端末でログインと今の規約の版への同意を確かめた覚え。開き直したとき、自分の状態を読み終わるまでの間も最初の画面を出さないために、最初の HTML の`<head>`で動くスクリプト（`lib/consentMark.ts: CONSENT_MARK_SCRIPT`）が覚えを見て`<html>`に印を付け、CSS が読み込み中の最初の画面を隠す。覚えは`lib/consentMark.ts: rememberConsent`が自分の状態を読み終えたときに書き直す | `app/layout.tsx`がスクリプトを置き、`features/account/AccountGate/AccountGate.tsx`が覚えを書く |
 | `components/GoogleSignInButton/GoogleSignInButton.tsx` | Google Identity Services の公式のログインのボタン（スクリプトを1回だけ読み、初期化を1回だけ呼ぶ） | 最初の画面（`features/account/AccountGate/AccountGate.tsx`）と走行ログ（`features/ride/RideLog/RideLog.tsx`） |
-| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図と消す操作、記録をやめる・ログアウト。ログインしていなければ、走行ログの行の薄い見本の下に Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。走りがまだ無い間は、空いた枠の中に地図の「走行モード」のボタンと同じ形の入口（押すと地図の画面へ戻る）を置く。どちらも文は読み上げにだけ持たせる。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」が開く |
+| `app/ride-log/page.tsx`・`app/ride-log/RideLogWithMap.tsx`・`features/ride/RideLog/RideLog.tsx` | 走行ログのページ（下記「走りの記録」）: ログインした人の走りの一覧（始めた日時・距離・かかった時間）と、押した1件の走った線の地図・走ったルートを地図の画面で開く入口・消す操作、記録をやめる・ログアウト。ログインしていなければ、走行ログの行の薄い見本の下に Google のログインのボタンを出す（地図の画面を通らずに直に開いたとき）。走りがまだ無い間は、空いた枠の中に地図の「走行モード」のボタンと同じ形の入口（押すと地図の画面へ戻る）を置く。どちらも文は読み上げにだけ持たせる。地図は機能をまたぐので、ページが走行ログの部品へ地図を描く関数とルートを開く行き先を渡す | ヘッダーのメニュー（`components/HeaderMenu/HeaderMenu.tsx`）の「走行ログとアカウント」が開く |
 | `features/map/RideTrackMap/RideTrackMap.tsx`・`features/map/scene/groups/rideTrack.ts` | 走行ログで1件の走った線を描く地図（線の範囲へ寄せる）と、その場面の群（休むごとに分かれた線を、つながずに予定の線と違う色で描く） | `app/ride-log/RideLogWithMap.tsx` |
 | `app/terms/page.tsx`・`app/privacy/page.tsx`・`components/LegalPage/LegalPage.tsx` | 利用規約とプライバシーポリシーのページと、その骨組み・運営者と問い合わせの節 | ログインしなくても開ける。最初の画面・同意のカード・ヘッダーのメニューと規約のページどうしがリンクする |
 | `components/AppPage/AppPage.tsx` | 地図の画面の外に開くページ（規約のページ・走行ログ）の骨組み: トップへ戻るリンクと見出し | `components/LegalPage/LegalPage.tsx`・`app/ride-log/page.tsx` |
@@ -146,6 +146,10 @@ Chrome にだけある口で、無い端末ではその項目を null・0 のま
   記録の読みは、読めない値を無いものとして扱って画面を落とさず、送るまでほかに写しが無いため。
 - 残した走りは、ヘッダーのメニューの「走行ログとアカウント」から開く走行ログのページで見返し、1件ずつ消せる（消すと戻せないので、確かめてから消す）。
   同意をやめる（記録をやめる）のもこのページで、やめても残した走りは消えず、地図の画面を開くと最初の画面に戻って同意を聞き直す。
+- 走行ログの1件に、走りの最後に選んでいたルートが残っていれば、「地図で開く」で地図の画面の候補1本として出せる（`features/route/useRideAgain.ts`）。
+  残した候補は走ったときの版の形なので、そのまま画面へ出さず、backend がどの版の候補からも読める道の並びと両端だけを取り出し
+  （`domain/ride_track.py: ridden_route`）、両端を生成の条件に置いてから、同じ道のまま今の条件で評価し直す
+  （[ルート生成の戦略層](../backend/route-strategy.md)の`edit`の`keep`）。道が無くなった・今の条件で通らないときは、理由を候補0件の案内に出す。
 - 受けた走りは backend が GPX にして表に残す（[横断的なインフラ](../backend/cross-cutting-infrastructure.md)の`ride_tracks`の行）。
 
 ## 暗黙の前提

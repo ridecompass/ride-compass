@@ -16,7 +16,7 @@ import { STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
 import { kmsAtPoint, routeTrack } from "@/lib/routeDistance";
 import { heldReplies, onBackend, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import { makeGenerationConditions, makeRouteCandidate, routeThrough, type Places } from "@/testing/routeFixtures";
-import type { RoadSpan, RouteCandidate, RouteGenerateRequest } from "@/types/route";
+import type { RoadSpan, RouteCandidate, RouteChange, RouteGenerateRequest } from "@/types/route";
 
 import { useRouteEdit } from "./useRouteEdit";
 import { useRouteEditLook } from "./useRouteEditLook";
@@ -73,7 +73,7 @@ const BASIS: GenerationInput = {
 };
 
 /** 変え方ごとの、編集の要求への答え。 */
-let answers: Record<NonNullable<RouteGenerateRequest["edit"]>["change"]["kind"], RouteCandidate[]>;
+let answers: Record<Exclude<RouteChange["kind"], "keep">, RouteCandidate[]>;
 let submitted: { body: unknown }[];
 
 /** 道指定の1番目の候補の難所。変えた所の外と中に1つずつ。 */
@@ -93,7 +93,7 @@ beforeEach(() => {
   const jobs = new Map<string, RouteCandidate[]>();
   submitted = onBackend("POST", "/api/routes/generate", ({ body }) => {
     const id = `job-${jobs.size}`;
-    jobs.set(id, answers[(body as RouteGenerateRequest).edit!.change.kind]);
+    jobs.set(id, answers[(body as RouteGenerateRequest).edit!.change.kind as keyof typeof answers]);
     return Response.json({ job_id: id });
   });
   onBackend("GET", "/api/routes/generate/:id", ({ path }) => {

@@ -1,3 +1,5 @@
+import { queryOptions } from "@tanstack/react-query";
+
 import { translate } from "@/i18n/config";
 import { backendApi, requestApi } from "@/lib/apiClient";
 import type { components } from "@/types/generated/api";
@@ -74,7 +76,7 @@ export function listMyRides(): Promise<RideSummary[]> {
 }
 
 /** 自分の走りの1件を読む（`GET /api/me/rides/{ride_id}`）。 */
-export function getMyRide(rideId: string): Promise<RideDetail> {
+function getMyRide(rideId: string): Promise<RideDetail> {
   return requestApi(
     (init) =>
       backendApi.GET("/api/me/rides/{ride_id}", { ...init, ...WITH_SESSION, params: { path: { ride_id: rideId } } }),
@@ -84,6 +86,10 @@ export function getMyRide(rideId: string): Promise<RideDetail> {
     },
   );
 }
+
+/** 読む画面どうしで取得を1つに共有する、自分の走りの1件の問い合わせ。 */
+export const myRideQuery = (rideId: string) =>
+  queryOptions({ queryKey: ["my-ride", rideId], queryFn: () => getMyRide(rideId) });
 
 /** 自分の走りの1件を消す（`DELETE /api/me/rides/{ride_id}`）。 */
 export async function deleteMyRide(rideId: string): Promise<void> {
