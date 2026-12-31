@@ -119,5 +119,5 @@ export function basemapRoadWidthOf(layers: readonly LayerSpecification[]): Basem
 /** 背景の地図が道を描く太さ（px）から、式の値（数か、`["literal", [...]]`の数の並び）を作る。ズームの補間の区切りごとに当てる。 */
 export type RoadWidthShape = (widthPx: number) => unknown;
 
-/** 背景の地図が道を描く太さの式（太さから値を作る`shape`を受ける）。 */
+/** 背景の地図が道を描く太さの式（太さから値を作る`shape`を受ける。渡さなければ太さそのもの）。 */
 export type BasemapRoadWidth = (shape?: RoadWidthShape) => ExpressionSpecification;
