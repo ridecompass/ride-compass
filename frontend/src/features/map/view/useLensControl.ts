@@ -102,7 +102,7 @@ export function useLensControl({
       lens,
       onLensChange: setLens,
       axisOptions: costLensOptions(selectable),
-      totalLabel: totalCounted ? (totalLens?.label ?? null) : null,
+      totalLens: totalCounted && totalLens ? { id: totalLens.axisId, label: totalLens.label } : null,
       legend: totalCounted ? lensLegend(lens, hasDetail, mapCatalog) : [],
       sampleLegend: totalLens ? lensLegend(totalLens.axisId, false, mapCatalog) : [],
       hasDetail,
