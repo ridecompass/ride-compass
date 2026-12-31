@@ -1,10 +1,4 @@
-import {
-  Color,
-  createPropertyExpression,
-  latest,
-  type StylePropertySpecification,
-} from "@maplibre/maplibre-gl-style-spec";
-import type { Map as MapLibreMap } from "maplibre-gl";
+import type { LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { describe, expect, it, vi } from "vitest";
 
 import { mapOnScreen } from "@/testing/maplibre";
@@ -19,6 +13,7 @@ vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
 import { createBaseMap } from "@/components/BaseMap/baseMap";
 
+import { basemapRoadWidthOf } from "./basemapRoadWidth";
 import {
   BASEMAP_STEPS_LAYER_ID,
   type BasemapPoiKinds,
@@ -120,34 +115,16 @@ describe("基礎地図の細い道の縁取り", () => {
   });
 });
 
-describe("基礎地図の道の線", () => {
-  // 描いた画素が変わらないことは basemapRoadLines.test.ts が見る。ここは手当てが地図の層を置き換えることを見る。
-  it("並びが続き道の種類が重ならない層を、元の位置で1つの層に置き換え、細い道の縁取りの描き替えを保つ", () => {
-    const { map, screen, order } = drawMap(LIBERTY_ROAD_LAYERS);
+describe("基礎地図の道の太さ", () => {
+  // 道の太さの式は手当てのあとの層から読むので、手当てで式が変わると、縞・帯の線が背景の道の太さからずれる。
+  it("手当てのあとの層から読んだ道の太さの式が、配信元の層から読んだ式と同じになる", () => {
+    const { map } = drawMap(LIBERTY_ROAD_LAYERS);
 
     prepareBasemap(map);
 
-    expect(order().filter((id) => id.includes("+"))).toEqual([
-      "tunnel_motorway_link_casing+tunnel_service_track_casing",
-      "tunnel_secondary_tertiary_casing+tunnel_trunk_primary_casing",
-      "tunnel_trunk_primary+tunnel_motorway",
-      "road_secondary_tertiary_casing+road_trunk_primary_casing",
-      "bridge_motorway_link_casing+bridge_service_track_casing+bridge_link_casing",
-      "bridge_secondary_tertiary_casing+bridge_trunk_primary_casing+bridge_motorway_casing",
-      "bridge_trunk_primary+bridge_motorway",
-    ]);
-    // まとめた層も含め、元の道の層はどれも1回ずつ残る（消えも重なりもしない）。
-    const kept = order().flatMap((id) => id.split("+"));
-    expect(LIBERTY_ROAD_LAYERS.filter(({ id }) => kept.filter((part) => part === id).length !== 1)).toEqual([]);
-    const color = createPropertyExpression(
-      screen.layerPaint("tunnel_motorway_link_casing+tunnel_service_track_casing")?.["line-color"],
-      "line-color",
-      latest.paint_line["line-color"] as unknown as StylePropertySpecification,
+    expect(basemapRoadWidthOf(map.getStyle().layers)()).toEqual(
+      basemapRoadWidthOf(LIBERTY_ROAD_LAYERS as unknown as LayerSpecification[])(),
     );
-    if (color.result !== "success") throw new Error(JSON.stringify(color.value));
-    const at = (properties: object) => color.value.evaluate({ zoom: 15 } as never, { type: 2, properties } as never);
-    expect(at({ class: "service" })).toEqual(Color.parse(palette.semantic.basemap_minor_road_casing));
-    expect(at({ class: "motorway" })).not.toEqual(Color.parse(palette.semantic.basemap_minor_road_casing));
   });
 });
 
