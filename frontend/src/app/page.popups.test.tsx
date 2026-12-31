@@ -23,7 +23,7 @@ import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import { roadFactRows } from "@/features/map/MapView/roadFacts";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
-import { onBackend } from "@/testing/backendServer";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import {
   ELSEWHERE,
@@ -271,6 +271,28 @@ describe("地図の小窓", () => {
     rightClickMap(HERE);
     await settle();
     expect(header(translate("map.roadInspector.header"))).toBeInTheDocument();
+  });
+
+  it("長押しで道を問う間に地図の押しの外で描き始めると、後から届いた道の小窓を開かない", async () => {
+    const held = heldReplies();
+    onBackend("POST", "/api/region/roads-at", held.reply);
+    const { user } = renderHome();
+
+    rightClickMap(ELSEWHERE);
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    const road = {
+      properties: { feature_key: "1-0" },
+      layers: {},
+      shape: [
+        [ELSEWHERE.longitude, ELSEWHERE.latitude],
+        [ELSEWHERE.longitude + 0.001, ELSEWHERE.latitude],
+      ],
+      travel_along: true,
+      travel_against: true,
+    };
+    await held.answer(0, Response.json([road]));
+    await settle();
+    expect(header(translate("map.roadInspector.header"))).toBeNull();
   });
 
   it("道のタイルより寄せた倍率で押すと、道のタイルがあるいちばん寄ったズームで近くの道を問う", async () => {

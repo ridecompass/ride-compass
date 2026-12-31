@@ -217,7 +217,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ```
 features/map/view/useMapView.ts → useLensControl.ts
   ├─ 塗っているレンズ（周りを出す間の lens）
-  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）, speed_kmh: 巡航速度}
+  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）}
   ├─ useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, 利用者の値, 総合のレンズのid) → タイルのURL
   ▼
 <MapView look={{ …, lens, surroundingsShown, lensTileUrl, wayConditions: 走る条件 }} .../>

@@ -48,6 +48,13 @@ WAYS: tuple[tuple[int, dict[str, str], FootpathKind | None], ...] = (
     (6, {"highway": "pedestrian"}, FootpathKind.PATH),
     # 敷地の中の道・駐車場の通路は載せない。
     (7, {"highway": "service"}, None),
+    # 道が水面・地面から浮く橋の値は、OSM wiki の Key:bridge の意味のとおり橋に描く。
+    (8, {"highway": "footway", "bridge": "movable"}, FootpathKind.BRIDGE),
+    (9, {"highway": "footway", "bridge": "trestle"}, FootpathKind.BRIDGE),
+    (13, {"highway": "footway", "bridge": "aqueduct"}, FootpathKind.BRIDGE),
+    (14, {"highway": "footway", "bridge": "suspension_bridge"}, FootpathKind.BRIDGE),
+    # 水面すれすれの沈下橋は、道が地表を通るので橋に描かない。
+    (15, {"highway": "footway", "bridge": "low_water_crossing"}, FootpathKind.PATH),
 )
 #: 輪をつくる自転車道と歩道。歩道は道路網の道（`road_ways`）に入るので、地図の道の線が描き、この層には載せない。
 NETWORK_LOOP: tuple[tuple[int, list[int], str], ...] = ((100, [101, 102, 103], "cycleway"), (200, [103, 104, 101], "footway"))
@@ -57,7 +64,7 @@ def _point(row: int, column: int) -> tuple[float, float]:
     """タイルの中の点。行ごとに緯度をずらし、行の中で経度を進める。"""
     width = TILE.max_longitude - TILE.min_longitude
     height = TILE.max_latitude - TILE.min_latitude
-    return (TILE.min_longitude + width * (0.1 + 0.2 * column), TILE.min_latitude + height * (0.05 + 0.07 * row))
+    return (TILE.min_longitude + width * (0.1 + 0.2 * column), TILE.min_latitude + height * (0.05 + 0.05 * row))
 
 
 #: 輪のノードの位置（行, 列）。

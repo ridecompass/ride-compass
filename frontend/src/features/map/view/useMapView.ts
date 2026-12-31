@@ -171,13 +171,10 @@ export function useMapView({
   // 一覧の開け閉めと、開いていたタブ。タブは一覧を閉じても覚えておく（走行中に地図の色を切り替え直すときに、タブを押し直さない）。
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [overlayTab, setOverlayTab] = useState<MapOverlayTab>("layers");
-  // 式の木の条件の名前（`bearing_deg`・`speed_kmh`）で地図へ渡す。向きが無い・速度が数でない間は値の無いことにする。
+  // 式の木の条件の名前（`bearing_deg`）で地図へ渡す。向きが無い間は値の無いことにする。
   const formulaConditions = useMemo(
-    () => ({
-      ...(bearingDeg !== null ? { bearing_deg: bearingDeg } : {}),
-      ...(Number.isFinite(speedKmh) ? { speed_kmh: speedKmh } : {}),
-    }),
-    [bearingDeg, speedKmh],
+    () => ({ ...(bearingDeg !== null ? { bearing_deg: bearingDeg } : {}) }),
+    [bearingDeg],
   );
 
   // MapViewはこの参照が変わるたびに地図の中身を組み直すため、中身が変わったときだけ作る。

@@ -97,7 +97,7 @@ ENTRANCES = {
     "destination": lambda generator: generator.generate(ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION), None, 1, START),
     "edited": lambda generator: generator.edit(
         ORIGIN, FixedPoints(waypoints=[], destination=DESTINATION),
-        RouteEdit(edge_ids=["e1"], base_edge_ids=["e1"], change=RestoreChange(kind="restore", index=0)), 1, START),
+        RouteEdit(edge_ids=["e1"], base_edge_ids=["e1"], change=RestoreChange(kind="restore", index=0)), 1, START, None),
 }
 
 

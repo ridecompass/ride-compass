@@ -10,12 +10,12 @@
 ```bash
 cd backend && pytest tests/test_route_search.py -q
 cd frontend && ./node_modules/.bin/vitest run <対象ファイル> --pool=threads
-cd frontend && ./node_modules/.bin/tsc --noEmit
+cd frontend && npm run typecheck
 ```
 
 frontendのツールはすべて`node_modules`に入っている。`npx`は起動のたびにパッケージ解決をやり直し、
-`npx tsc --version`だけで13.6秒かかる（開発機での実測、2026-09-22）。`tsc --noEmit`をプロジェクト全体で
-1回通すと、開発機で27秒かかる。Next.jsの生成型が未作成なら`./node_modules/.bin/next typegen`を先に流す。
+`npx tsc --version`だけで13.6秒かかる（開発機での実測、2026-09-22）。型検査（`npm run typecheck`）を
+プロジェクト全体で1回通すと、`tsc`の分だけで開発機で27秒かかる（前の`next typegen`の分は開発機で未計測）。
 backendのフルスイートは開発機で5〜10分かかる（CIは`-n auto`で並列に回す）。
 
 PostGIS統合テスト（`road_graph_session`フィクスチャを使うもの。`postgis`マーカー付き）は、

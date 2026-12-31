@@ -4,7 +4,7 @@
 止める上限（生成物`route-generate-config.json`）の両方がここから読む。
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -12,6 +12,7 @@ from pydantic import Field
 from pydantic_core import PydanticCustomError
 
 from app.domain.cost_preference import CostPreference
+from app.domain.geo import haversine_distance_km
 from app.domain.map_marks import RideBandMark
 from app.domain.model_settings import ModelSettings
 from app.domain.road_avoidance import AvoidanceLevel
@@ -19,8 +20,8 @@ from app.domain.route import Coordinates, RoadWaypoint, Waypoint, passed_points
 from app.domain.route_editing import RouteEdit
 
 # ルート生成距離の上限（km）。上限が無いと探索の範囲が際限なく広がり、道路網の読み込みが
-# 長時間止まりうる。30km規模までの検証実績に余裕を見た値。経由地・目的地は出発地からこの
-# 距離の中に置く。
+# 長時間止まりうる。30km規模までの検証実績に余裕を見た値。探す範囲に入れる点（経由地・目的地・ルート編集の走りたい所・
+# 必ず通る道の押した所と線）は、始まりの点からこの距離の中に置く。
 MAX_ROUTE_DISTANCE_KM = 100
 # 返す候補数の画面の既定値と、要求の`max_routes`の下限・上限。
 DEFAULT_MAX_ROUTES = 8
@@ -43,10 +44,16 @@ def _request_error(message: str) -> PydanticCustomError:
     return PydanticCustomError("route_request", message)
 
 
-def check_points_within_reach(farthest_km: float) -> None:
-    """`farthest_km`は出発地から最も遠い経由地・目的地までの距離。"""
-    if farthest_km > MAX_ROUTE_DISTANCE_KM:
-        raise _request_error(f"経由地・目的地は出発地から{MAX_ROUTE_DISTANCE_KM}km以内に置いてください。")
+#: 範囲の外の点を断る文。どの点を置く操作で断ったかを、その操作の言葉で書く。
+PLACED_POINTS_TOO_FAR = f"経由地・目的地は出発地から{MAX_ROUTE_DISTANCE_KM}km以内に置いてください。"
+EDITED_POINTS_TOO_FAR = f"ルート編集の経由地と走りたい所は、出発地から{MAX_ROUTE_DISTANCE_KM}km以内に置いてください。"
+ROAD_LINE_POINTS_TOO_FAR = f"必ず通る道は、最初に押した所から{MAX_ROUTE_DISTANCE_KM}km以内で押すか線を引いてください。"
+
+
+def check_points_within_reach(start: Coordinates, points: Iterable[Coordinates], refusal: str) -> None:
+    """`points`のどれかが`start`から上限より遠ければ、文`refusal`で断る。"""
+    if max((haversine_distance_km(start, point) for point in points), default=0.0) > MAX_ROUTE_DISTANCE_KM:
+        raise _request_error(refusal)
 
 
 #: 距離も経由地も無く、終点が出発地と同じ要求（目的地を置かない・目的地が出発地へ寄る）を断る文。目的地が出発地へ寄るかは
@@ -104,6 +111,8 @@ class EditTarget:
 
     points: FixedPoints
     edit: RouteEdit
+    # 元のルートを1kmあたりで並べた生成の目標距離。あれば、変えたルートを同じ物差しで並べる。無ければ費用の合計で並べる。
+    distance_km: float | None
 
 
 # 検証を通った要求が何を生成するか。長さの指定があるかは要求の検証がここで1回だけ選び、生成は型だけを見る。

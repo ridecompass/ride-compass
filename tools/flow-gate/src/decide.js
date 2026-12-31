@@ -170,7 +170,7 @@ function status(f, config) {
   // 答えの無い問いは、答えを待つ。
   const q = f.question;
   if (q && !q.answer) return { status: "回答" };
-  // 答えは、書いた文があれば Claude が読んだあとに当てる。答えのあとにユーザーがステータスを変えたか開き直したら、
+  // 答えは最新の1つを、書いた文があれば Claude が読んだあとに当てる。答えのあとにユーザーがステータスを変えたか開き直したら、
   // 次の決定はそちらなので、その答えは当てない。
   const a = q?.answer;
   if (!a || (a.text && !f.answerRead) || (["保留", "見送り"].includes(a.decision) && need(f, "superseded"))) return table(f);

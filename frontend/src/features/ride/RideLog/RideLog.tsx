@@ -3,7 +3,7 @@
 import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Callout } from "@/components/ui/Callout/Callout";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
@@ -93,15 +93,39 @@ function RideList(props: RideLogProps) {
   const client = getQueryClient();
   const rides = useQuery({ queryKey: RIDES_KEY, queryFn: listMyRides }, client);
   const [openId, setOpenId] = useState<string | null>(null);
+  const toggles = useRef(new Map<string, HTMLButtonElement>());
+  const [focusEmpty, setFocusEmpty] = useState(false);
 
   if (rides.error) return <ErrorText error={rides.error} />;
   if (rides.data === undefined) return <Loading />;
-  if (rides.data.length === 0) return <EmptyRides />;
+  if (rides.data.length === 0) return <EmptyRides takeFocus={focusEmpty} onFocused={() => setFocusEmpty(false)} />;
+  const list = rides.data;
+
+  // 消した走りの行に焦点があれば（確かめの窓を閉じたあとは、その行の頭にある）、行が消える前に隣の行へ移す（無ければ空の一覧の入口へ）。
+  // 消している間にほかへ移っていれば、焦点は動かさない。
+  const onDeleted = (rideId: string) => {
+    setOpenId((open) => (open === rideId ? null : open));
+    const row = toggles.current.get(rideId)?.closest("li");
+    const active = document.activeElement;
+    if (row && active !== document.body && !row.contains(active)) return;
+    // 消す間に畳まれると、この関数は畳む前の描画のものなので、一覧は今の取得のデータから読む。
+    const now = client.getQueryData<RideSummary[]>(RIDES_KEY) ?? [];
+    const index = now.findIndex((ride) => ride.id === rideId);
+    if (index === -1) return;
+    const neighbor = now[index + 1] ?? now[index - 1];
+    if (neighbor) toggles.current.get(neighbor.id)?.focus();
+    else setFocusEmpty(true);
+  };
+
   return (
     <List aria-label={t("list")}>
-      {rides.data.map((ride) => (
+      {list.map((ride) => (
         <li key={ride.id} className="flex flex-col gap-2">
           <Button
+            ref={(button) => {
+              if (button) toggles.current.set(ride.id, button);
+              else toggles.current.delete(ride.id);
+            }}
             usage={null}
             variant="menu"
             className="justify-between"
@@ -114,13 +138,30 @@ function RideList(props: RideLogProps) {
             <RideOpened
               rideId={ride.id}
               {...props}
-              onDeleted={() => setOpenId((open) => (open === ride.id ? null : open))}
+              focusRow={() => toggles.current.get(ride.id)?.focus()}
+              onDeleted={() => onDeleted(ride.id)}
             />
           )}
+          {/* 消せなかったことは、走りを畳んでも見えるよう、行の側に出す。 */}
+          <DeleteError rideId={ride.id} />
         </li>
       ))}
     </List>
   );
+}
+
+const deleteKey = (rideId: string) => ["delete-ride", rideId];
+
+/** 消す要求の最後の状態。消す要求は走りを畳んで開き直しても続いているので、部品の分でなく要求の置き場から読む。 */
+function useDeleteState(rideId: string) {
+  return useMutationState({ filters: { mutationKey: deleteKey(rideId) }, select: (m) => m.state }, getQueryClient()).at(
+    -1,
+  );
+}
+
+function DeleteError({ rideId }: { rideId: string }) {
+  const deleting = useDeleteState(rideId);
+  return deleting?.error ? <ErrorText error={deleting.error} /> : null;
 }
 
 /** 走行ログの1行の形だけの見本（走りの印と、日時・距離・時間の場所の薄い棒）。 */
@@ -144,11 +185,19 @@ function GhostRideRow() {
  * 走りがまだ無い間の一覧: 空いた枠（走行ログの行の薄い見本）の左に、地図の「走行モード」のボタンと同じ形の入口を置く。押すと地図の画面へ
  * 戻る。文は読み上げにだけ持たせる。
  */
-function EmptyRides() {
+function EmptyRides({ takeFocus, onFocused }: { takeFocus: boolean; onFocused: () => void }) {
   const t = useTranslations();
+  const entry = useRef<HTMLAnchorElement>(null);
+  // React の autoFocus はリンクに効かないので、描いたあとに移す。
+  useEffect(() => {
+    if (!takeFocus) return;
+    entry.current?.focus();
+    onFocused();
+  }, [takeFocus, onFocused]);
   return (
     <div role="status" className="flex items-center gap-2 rounded-sm border border-dashed border-border-strong p-2">
       <Link
+        ref={entry}
         href="/"
         aria-label={t("ride.mode.label")}
         className={buttonVariants({ variant: "mapCtrl", size: "mapCtrl" })}
@@ -183,21 +232,25 @@ function RideOpened({
   rideId,
   trackMap,
   rideAgainHref,
+  focusRow,
   onDeleted,
 }: {
   rideId: string;
   rideAgainHref: RideLogProps["rideAgainHref"];
   trackMap: RideLogProps["trackMap"];
+  /** 行の頭（開け閉めのボタン）へ焦点を移す。 */
+  focusRow: () => void;
   onDeleted: () => void;
 }) {
   const t = useTranslations("ride.log");
   const client = getQueryClient();
   const ride = useQuery(myRideQuery(rideId), client);
   const [confirming, setConfirming] = useState(false);
-  const deleteKey = ["delete-ride", rideId];
+  const confirmed = useRef(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const remove = useMutation(
     {
-      mutationKey: deleteKey,
+      mutationKey: deleteKey(rideId),
       mutationFn: () => deleteMyRide(rideId),
       onSuccess: () => {
         onDeleted();
@@ -207,8 +260,7 @@ function RideOpened({
     },
     client,
   );
-  // 消す要求は、走りを畳んで開き直しても続いているので、状態はこの部品の分でなく要求の置き場から読む。
-  const deleting = useMutationState({ filters: { mutationKey: deleteKey }, select: (m) => m.state }, client).at(-1);
+  const deleting = useDeleteState(rideId);
 
   return (
     <div className="flex flex-col gap-2">
@@ -229,6 +281,7 @@ function RideOpened({
           </Link>
         )}
         <Button
+          ref={deleteButton}
           usage={null}
           variant="ghost"
           className="ml-auto"
@@ -245,13 +298,20 @@ function RideOpened({
         confirmLabel={t("deleteConfirm")}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
+          confirmed.current = true;
           setConfirming(false);
           remove.mutate();
+        }}
+        // 消し始めたら「削除」は押せないので、行の頭へ戻す。
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (confirmed.current) focusRow();
+          else deleteButton.current?.focus();
+          confirmed.current = false;
         }}
       >
         {t("deleteWarning")}
       </ConfirmDialog>
-      {deleting?.error && <ErrorText error={deleting.error} />}
     </div>
   );
 }

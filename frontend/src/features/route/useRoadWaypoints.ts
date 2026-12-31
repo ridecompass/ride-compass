@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { GenerationInput } from "@/features/route/generationRequest";
 import { connectRoad } from "@/features/route/routeApi";
@@ -38,6 +38,13 @@ export function useRoadWaypoints({
   const nextId = useRef(1);
   const [steps, setSteps] = useState<readonly RoadStep[]>([]);
   const roadOf = (id: number) => roads.find((road) => road.id === id) ?? null;
+  // 答えが届いたときに、頼んだときの道が今もあるかを見る。
+  const roadsNow = useRef(roads);
+  useEffect(() => {
+    roadsNow.current = roads;
+  });
+  // つないでいる要求をやめる口（つないでいなければnull）。
+  const connectAbort = useRef<AbortController | null>(null);
   // 戻せるのは、今もある道の手順だけ（一覧の✕で消した道の手順は飛ばす）。
   const undoable = steps.filter((step) => roadOf(step.id) !== null);
 
@@ -47,23 +54,32 @@ export function useRoadWaypoints({
 
   /**
    * 押した点`points`を道でつなぎ、番号`id`の道を置き換える（null なら新しい道を足す）。置いた道の番号を返し、つなげなければ知らせを
-   * `failure`に置いて null を返す。
+   * `failure`に置いて null を返す。待つ間に`stop`でやめた・置き換える道が変わった（消した・戻した・直した）なら、何も置かずに null を返す。
    */
   const connect = async (
     points: readonly Coordinates[],
     drawn: readonly DrawnLine[],
     id: number | null,
   ): Promise<number | null> => {
+    connectAbort.current?.abort();
+    const abort = new AbortController();
+    connectAbort.current = abort;
+    const before = id === null ? null : roadOf(id);
     setConnecting(true);
     setFailure(null);
     try {
-      const road = await connectRoad({
-        points: [...points],
-        drawn: [...drawn],
-        road_avoidance: roadAvoidance,
-        assumed_speed_kmh: assumedSpeedKmh,
-        start_time: departure.at.toISOString(),
-      });
+      const road = await connectRoad(
+        {
+          points: [...points],
+          drawn: [...drawn],
+          road_avoidance: roadAvoidance,
+          assumed_speed_kmh: assumedSpeedKmh,
+          start_time: departure.at.toISOString(),
+        },
+        abort.signal,
+      );
+      if (abort.signal.aborted) return null;
+      if (id !== null && roadsNow.current.find((road) => road.id === id) !== before) return null;
       const placed: DrawnRoad = {
         id: id ?? nextId.current++,
         points: road.points,
@@ -71,16 +87,28 @@ export function useRoadWaypoints({
         drawn,
         lengthKm: road.length_km,
       };
-      setSteps((prev) => [...prev, { id: placed.id, before: id === null ? null : roadOf(id) }]);
+      setSteps((prev) => [...prev, { id: placed.id, before }]);
       placeRoad(placed, id === null);
       return placed.id;
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
+      if (!abort.signal.aborted) setFailure(error instanceof Error ? error.message : String(error));
       return null;
     } finally {
-      setConnecting(false);
+      if (connectAbort.current === abort) {
+        connectAbort.current = null;
+        setConnecting(false);
+      }
     }
   };
+
+  /** つないでいる要求をやめる（つないでいなければ何もしない）。答えは置かない。 */
+  const stop = useCallback(() => {
+    const abort = connectAbort.current;
+    if (abort === null) return;
+    connectAbort.current = null;
+    abort.abort();
+    setConnecting(false);
+  }, []);
 
   // 地図はこの一覧が変わると描き直すので、経由地と候補が変わったときだけ組む。
   const placedRoads = useMemo(() => {
@@ -101,6 +129,7 @@ export function useRoadWaypoints({
     /** 経由地が生成の受け付ける数に達しているか（新しい道を引けない）。 */
     full: waypointsFull(waypoints),
     connect,
+    stop,
     connecting,
     failure,
     dismissFailure: () => setFailure(null),
@@ -120,6 +149,7 @@ export function useRoadWaypoints({
       else placeRoad(step.before, false);
     },
     clear: () => {
+      stop();
       setSteps([]);
       removeRoads(new Set(roads.map((road) => road.id)));
     },

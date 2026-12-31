@@ -49,7 +49,7 @@ from app.domain.elevation_profile import ProfileSpans
 from app.domain.road_classes import RoadClassDefinitions, class_material_id
 from app.domain.search_graph import SEARCH_INDEX_DTYPE, kernel_array, range_members
 from app.domain.traffic import stop_count_material_ids
-from app.domain.tuning import BASE_CRR_ID, Tuning, require_tuning
+from app.domain.tuning import BASE_CRR_ID, Tuning, require_in_range, require_tuning
 from app.domain.wind import drag_increases_m2_s2, kmh_to_ms
 
 _GRAVITY_M_S2 = 9.80665
@@ -512,11 +512,11 @@ class SegmentSpeedModel:
         row_elevation = np.asarray(spans.mean_elevation_m, dtype=np.float64)
         pressure_kpa = _air_pressure_kpa(np.where(np.isnan(row_elevation), 0.0, row_elevation))
         # 体力と漕ぎ出しが負・無限大にならない値だけで解く（上限倍率が1未満だと平地の出力を越えた分が負になる）。
-        require_tuning({"speed.mass_kg": profile.mass_kg}, profile.mass_kg > 0, "0より大きい")
-        power_per_force = tuning.checked("speed.extra_power_per_force", lambda v: v >= 0, "0以上")
-        max_ratio = tuning.checked("speed.max_climb_power_ratio", lambda v: v >= 1, "1以上")
-        walking_kmh = tuning.checked("speed.walking_kmh", lambda v: v > 0, "0より大きい")
-        carrying_kmh = tuning.checked("speed.carrying_kmh", lambda v: v > 0, "0より大きい")
+        require_in_range("speed.mass_kg", profile.mass_kg)
+        power_per_force = tuning.checked("speed.extra_power_per_force")
+        max_ratio = tuning.checked("speed.max_climb_power_ratio")
+        walking_kmh = tuning.checked("speed.walking_kmh")
+        carrying_kmh = tuning.checked("speed.carrying_kmh")
         self._kickoff_extra_j = kickoff_extra_j(profile, tuning)
         #: 平地・無風の巡航速度のホイール出力（W）。体力を秒へ換算する基準（`domain/ledger_costs.py`）。
         self.flat_power_w = wheel_power_w(profile)

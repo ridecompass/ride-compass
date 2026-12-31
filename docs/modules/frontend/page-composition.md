@@ -127,6 +127,11 @@ HTTPステータスが`message`に入るのは、応答に`detail`が無い（JS
   目的地のままのときだけピンを動かす（`useRouteGeneration.ts`）。
 - **始めた1回が続いているかで決まる判断は、その1回に中止の印（`AbortController`）を持たせ、待った後に見る**: 終わらせる所は印を
   中止にするだけで、待つ側が何を捨てるかを知らなくてよい。例: ルート編集の1回（`features/route/useRouteEdit.ts`）。
+- **鍵が1つの値でないなら、始めた時点の値を取っておき、届いたときの値（`useRef`で持つ最新）と比べる**: 例: 長押しで道を問う
+  間に小窓・押す意味が替わった（`features/map/MapView/mapTaps.ts`）、道をつなぐ間に直している道が変わった
+  （`features/route/useRoadWaypoints.ts`）。
+- **待つ間に別の操作が届いた結果の意味を替えるなら、その操作の側で待ちをやめる**: 走り出す・編集を始める・全消去は作っている
+  生成をやめ（`features/route/useRoutePlanner.ts`）、走行中と編集中に届いた「＋ 追加」の結果は足すだけにする。
 - **照合しなくてよいのは、その流れだけが書く状態**（自分の結果・自分の失敗）で、始める操作が待つ間押せないとき
   （`ReportCard.tsx`）。
 - **`useMutation`は使わない**。`mutate`ごとの後書き（`onSuccess`等）を捨てるのは、同じ観測者で次の`mutate`を呼んだときと
@@ -402,7 +407,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 時刻依存）が、「向き」は1つの値（走る向き）を風・勾配の両方が使う:
 
 ```
-走る向き（走行中の実際に走る向きを[0, 360)の段に丸めた値。走っていなければ無い。`features/map/view/useMapView.ts: wayConditions`）。出発時刻は`features/conditions/useDepartureTime.ts: at`、巡航速度は`useRideConditions.ts: speedKmh`（いずれも地図右上の条件アイコン列`features/conditions/RideConditionBar/RideConditionBar.tsx`で操作し、生成リクエストの`start_time`/`assumed_speed_kmh`と地図の式の条件`speed_kmh`へ同じ値が乗る）
+走る向き（走行中の実際に走る向きを[0, 360)の段に丸めた値。走っていなければ無い。`features/map/view/useMapView.ts: wayConditions`）。出発時刻は`features/conditions/useDepartureTime.ts: at`、巡航速度は`useRideConditions.ts: speedKmh`（いずれも地図右上の条件アイコン列`features/conditions/RideConditionBar/RideConditionBar.tsx`で操作し、生成リクエストの`start_time`/`assumed_speed_kmh`とレンズのタイルの要求の`speed_kmh`へ同じ値が乗る）
   │
   ├─→ 風:   [時刻]出発時刻（useDepartureTime由来）
   │           └─→ レンズの線: 塗っているレンズの式が風の材料を読む間だけ（下記の共通経路）
@@ -414,7 +419,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
     塗っているレンズ = lens（ルート確定後は、表示する範囲が地図全体の間だけ。それ以外は無し）
     useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, つまみと倍率)
       （useLensControlの中。走る条件は、レンズの materialConditions にある名前だけがそのレンズのタイルの要求に載る）
-    走る条件 {bearing_deg: 走行方位, speed_kmh: 巡航速度} → レンズの線の式へ埋め込む（要求に載せない条件は、変えてもタイルを取り直さない）
+    走る条件 {bearing_deg: 走行方位} → レンズの線の式へ埋め込む（要求に載せない条件は、変えてもタイルを取り直さない）
     レンズの層を出すか = 周りを出す間で、レンズid === lens（地図側のsceneが導く）
 ```
 
@@ -699,7 +704,7 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 生成された後は、候補のカードの1段（`ChoiceCards`。押すとその候補を選び、選んだ候補の中身をカードの下に出す）を描画する。生成した候補は
 **backendのおすすめの順**（`domain/route_picking.py: Picking`）のまま
 `useRouteResults.ts: generated`へ入れ（続きで見つかった候補はその後ろへ足す）、最初に選ぶ候補は受け取った並びの先頭（費用で最も良い候補）。
-**一覧の並び・名前は`routeTabLabel.ts: routeListEntries`が決める**。生成した候補には届いた順にA・B…と名付け（`candidateName`。
+**一覧の並び・名前は`routeTabLabel.ts: routeListEntries`が決める**。生成した候補には届いた順にA・B…と名付け、Zの次はAA・AB…と続け（`candidateName`。
 並べ替えても変えない。地図の札とカードに入る短さにする）、おすすめ順は応答の並べた値（`order`）の小さい順で、続きで足した候補も前の候補と比べた位置に入る。編集で作ったルートは作った順に後ろへ続け、
 たどった元の候補の名前に、その候補から作った順の番号を付ける（A-1。A-1をさらに編集したものもA-2で、重ねても長くならない。`useRouteResults.ts: edits`。生成し直す・全消去で一緒に消える）。
 群・名前は届いた順と、編集で作ったルートかだけで決め、idの文字列や生成の要求の形から決め直さない。

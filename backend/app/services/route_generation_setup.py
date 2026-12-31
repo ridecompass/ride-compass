@@ -8,6 +8,7 @@ from typing import assert_never
 
 from app.services.generation_slots import run_step
 from app.domain.cost_preference import CostPreference
+from app.domain.no_route_reasons import RoadLineRefusal
 from app.domain.road_avoidance import AvoidanceLevel, resolve_road_avoidance
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import RoadNetwork
@@ -82,8 +83,8 @@ async def connect_road_line(
     points: Sequence[Coordinates],
     drawn: Sequence[DrawnLine],
     start_time: datetime,
-) -> RoadLine | str:
-    """`open_setup`で組んだエンジンで、押した点を道でつなぐ（`route_generator.py: RouteGenerator.road_line`）。つなげなければ利用者向けの理由。"""
+) -> RoadLine | RoadLineRefusal:
+    """`open_setup`で組んだエンジンで、押した点を道でつなぐ（`route_generator.py: RouteGenerator.road_line`）。つなげなければその理由。"""
     network = await run_step(road_network_store.current)
     async with open_setup(network) as setup:
         return await setup.generator.road_line(points, drawn, start_time)
@@ -129,7 +130,7 @@ async def generate_route_candidates(
         generator = setup.generator
         match target:
             case EditTarget():
-                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time)
+                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time, target.distance_km)
             case NoDistanceTarget() | DistanceTarget():
                 generated = await generator.generate(
                     origin=origin,

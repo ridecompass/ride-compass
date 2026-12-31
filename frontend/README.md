@@ -7,7 +7,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 ```bash
 npm test        # vitest run
 npm run lint     # eslint
-npx tsc --noEmit # type check
+npm run typecheck # type check (next typegen + tsc)
 ```
 
 UIの実機確認には、`npm run dev`起動後に Playwright の CLI で headless Chromium のスクリーンショットを撮れる:

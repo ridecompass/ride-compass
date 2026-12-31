@@ -1,6 +1,7 @@
 // @vitest-environment node
 /**
- * `features/route/SegmentDetail/segmentSummary.ts`——区間の小窓の「道路」のタブの行のうち、行の数の上限を掛けるときに、好む・避けるにした道の行を残すこと。
+ * `features/route/SegmentDetail/segmentSummary.ts`——区間の小窓の「道路」のタブの行のうち、行の数の上限を掛けるときに、好む・避けるにした道の行を残すことと、
+ * 切った道の数を残りとして返すこと（返さないと、上限を超えた道が件数も出ずに小窓から消える）。
  *
  * ここで見ないもの: 割合・略名・周りの様子を画面に出すこと → `app/page.segmentPopup.test.tsx`。
  */
@@ -57,9 +58,28 @@ describe("segmentRoadRows", () => {
       `${ROAD_LAYERS[CROWDED_LAYERS - 1].id}.b`,
     ],
   ])("%s: 避けるにした道の行が出る", (_, lengths, avoided) => {
-    expect(rowsOf(lengths, avoided).find((row) => row.key === avoided)).toMatchObject({
+    expect(rowsOf(lengths, avoided).rows.find((row) => row.key === avoided)).toMatchObject({
       layer: avoided.split(".")[0],
       level: "avoid",
     });
+  });
+
+  it.each<[string, Lengths, number, number]>([
+    ["どの上限も超えない", { layer0: { a: 0.6, b: 0.4 } }, 2, 0],
+    // 避ける道（layer0.a）を足して層の上限を1つ超える。残りの数の行の分だけ、小窓の上限より少なく並べる。
+    [
+      "1つの層の行が層の上限を超える",
+      { layer0: { b: 0.6, c: 0.4 }, layer1: { a: 0.5, b: 0.5 } },
+      POPUP_ROWS_MAX - 1,
+      2,
+    ],
+    [
+      "層をまたいで道の行が小窓の上限を超える",
+      Object.fromEntries(ROAD_LAYERS.map((layer) => [layer.id, { b: 0.6, c: 0.4 }])),
+      POPUP_ROWS_MAX - 1,
+      CROWDED_LAYERS * 2 + 1 - (POPUP_ROWS_MAX - 1),
+    ],
+  ])("%s: 並べた行と残りの数で、道を漏らさない", (_, lengths, shown, rest) => {
+    expect(rowsOf(lengths, "layer0.a")).toMatchObject({ rows: { length: shown }, rest });
   });
 });

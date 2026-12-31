@@ -23,10 +23,12 @@ import { BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
 import { sceneLayerId, sceneSourceId } from "@/features/map/scene/sceneBuilders";
 import {
   FIRST,
+  bandTagFocusable,
   pointRowName,
   HERE,
   LOOP_CONDITIONS,
   candidateCards,
+  clearAll,
   clickMap,
   generate,
   renderHome,
@@ -34,7 +36,8 @@ import {
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { onBackend } from "@/testing/backendServer";
+import { settle } from "@/testing/settle";
+import { heldReplies, onBackend } from "@/testing/backendServer";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates, RouteGenerateRequest } from "@/types/route";
 
@@ -282,5 +285,99 @@ describe("走りたい所を描く", () => {
     expect(row).toHaveAttribute("data-state", "joined");
     expect(screen.getByRole("button", { name: translate("route.edit.heading") })).toBeDisabled();
     expect(screen.getByText(translate("route.edit.refusal.roadWaypoint"))).toBeInTheDocument();
+  });
+
+  it("道をつなぐ答えを待つ間に別の道具を選ぶと、届いた道は置くが、選んだ道具はそのまま残す", async () => {
+    const { user } = renderHome();
+    const [start, end] = PATH;
+    const held = heldReplies();
+    onBackend("POST", "/api/routes/road-line", held.reply);
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    await user.click(screen.getByRole("button", { name: translate("map.band.must") }));
+    clickMap(start);
+    clickMap(end);
+    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
+    await user.click(pen);
+    expect(pen).toHaveAttribute("aria-pressed", "true");
+
+    await held.answer(0, Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }));
+    await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
+    expect(pen).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("道をつなぐ答えを待つ間に「クリア」すると、後から届いた道を置かない", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    const [start, end] = PATH;
+    const held = heldReplies();
+    onBackend("POST", "/api/routes/road-line", held.reply);
+    await touchConditions(user);
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    await user.click(screen.getByRole("button", { name: translate("map.band.must") }));
+    clickMap(start);
+    clickMap(end);
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    await clearAll(user);
+
+    await held.answer(0, Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }));
+    await settle();
+    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(0);
+  });
+});
+
+describe("描く間と、ルート編集・候補・ロック", () => {
+  const drawButton = () => screen.queryByRole("button", { name: translate("map.band.drawLabel") });
+  const locateShown = () => screen.queryByRole("button", { name: translate("map.locate.label") }) !== null;
+
+  it("「道指定」を開いたまま「編集」で始めると、描く間を終えて地図の上の部品を戻し、編集の間は「ルート設定」を触っても「道指定」を出さない", async () => {
+    const { user } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await touchConditions(user);
+    await user.click(drawButton()!);
+    expect(locateShown()).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: translate("route.edit.heading") }));
+    expect(locateShown()).toBe(true);
+    expect(drawing.finish).toBeNull();
+    await touchConditions(user);
+    expect(drawButton()).toBeNull();
+  });
+
+  it("描く間に候補が届いても、描いた線を地図に出したまま、押して選び直せる", async () => {
+    const { user } = renderHome();
+    const removable = () =>
+      !screen.getByRole<HTMLButtonElement>("button", { name: translate("map.band.remove") }).disabled;
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    drawLine(PATH);
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
+    clickMap(PATH[1]);
+    expect(removable()).toBe(false);
+    clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
+    expect(removable()).toBe(true);
+  });
+
+  it("走行中にロックすると、描いた線の札を押せない", async () => {
+    const { user } = renderHome();
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    drawLine(PATH);
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
+    await touchConditions(user);
+
+    expect(bandTagFocusable(1)).toBe(true);
+    await user.click(screen.getByRole("button", { name: translate("ride.lock.label") }));
+    expect(bandTagFocusable(1)).toBe(false);
   });
 });

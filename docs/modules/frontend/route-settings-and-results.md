@@ -62,9 +62,9 @@
 | `features/route/ErrorText/ErrorText.tsx` | 操作した箇所の直下に出すエラー文言（`role=alert`）。ルート結果とルート編集の面が使う |
 | `features/route/WarningText/WarningText.tsx` | 表示中の結果について注意を促す1行（目的地の補正・前に出た風の予報で作ったこと・所要時間の前提の崩れ）。ルート結果と候補の中身が使う |
 | `features/route/GenerationNotice/GenerationNotice.tsx` | 押した「生成」が候補を出せなかった理由（失敗・候補0件の理由）を知らせる窓。`app/page.tsx`がデスクトップとモバイルの両方に1つ置き、閉じると案内を消す |
-| `features/route/SegmentDetail/SegmentDetail.tsx` | 選んだ区間の地図の小窓の中身（下記「区間クリック詳細」）。上の帯に到達予想と、区間の周りの様子（公園・水辺の層の一番多い区分が区間の3割以上を占めるときだけ「水面沿い」の短い語。言わなくても前提の区分〔土地被覆の生成物の`assumed`〕は語にしない）、その下に「標高・負荷・道路・規制」のタブ。1つのタブは1つのことを1つの形で見せ（標高＝区間の標高の形と、平均勾配と続く坂の最大（応答の`sustained_gradient_percent`）の値。平均は登って下る区間で打ち消し合い、短い急な坂は形だけでは平らに見えるので、形の中の坂を登坂の軸の色で急なほど濃く塗る〔段は生成物の`slope.gradeStepsPercent`、坂は応答の点ごとの勾配`point_grades_percent`〕、負荷＝地図のルートの線と同じ1kmあたりの値〔応答の`lens_seconds_per_km`〕を、同じ段の色の丸〔`lib/mapDisplay/costLensPaint.ts: costLensColorOf`〕を付けて大きい順に〔一番下の段の軸は省く〕並べ、停止の軸〔生成物の`stoppingAxisId`〕の行の下に区間の止まる所の数〔応答の`stops`〕を全部、小窓の幅で折り返して添える、道路＝`features/route/SegmentDetail/segmentSummary.ts: segmentRoadRows`の行、規制＝区間で自転車に効く規制〔応答の`regulations`。ルートが従う規制と、警察の台帳の写しにだけある参考の規制を1つの並びで配る〕を1件1行の種類と効く時で並べ、地図で指す所の無いもの〔向きを問わず道の全体に効くもの〕を印なしで先に、指す所のあるもの〔一方通行と、交差点で効くもの（区間の終わり・曲がる所。応答の`place`）〕を番号付きで後に置き（向きは文に書かない。並びと番号は`lib/regulationRows.ts: regulationRows`）、タブを見せている間は地図が同じ番号の印をその所〔応答の`latitude`・`longitude`〕に出す（向きは印の三角と×が示す。参考の行を並べている間は、地図の出典に警察の規制の出典を出す）。ルートが従わない参考の行〔応答の`followed`が偽〕だけに「参考」の札を付け、札の意味は参考の行があるときだけ出す右上の(i)が言う）。タブの中身の大きさは中身に合わせ、幅はタブの列が入る幅から小窓の幅の上限まで（超える文は折り返す）、高さは小窓の高さの上限まで（あふれたら小窓の中で送る）。行の数には上限（`lib/regulationRows.ts: POPUP_ROWS_MAX`）があり、規制のタブは溢れた分を「ほか N 件」の1行にまとめる。負荷のタブは軸の数を超えないので上限を持たない。タブの選びは地図の小窓の状態が持って渡し（`components/MapPopup/MapPopupParts.tsx: PopupTab`）、端末に覚えて次に押した区間でも同じタブで開く。坂は区間の平均勾配（応答の`average_gradient_percent`）で、区間の中の道の標高から計算し直さない（作り直すと、公道としてありえない間を外す backend の平均と食い違う）。地図で押した道の事実（`domain/route.py: SectionFacts`）も同じ部品で描き、ルートで決まるもの（到達予想・負荷のタブ・規制の見込み）を出さず、坂は向きを付けずに言う（走る向きが決まっていない）。道の小窓が渡す道の事実（路面等）は、「道路」のタブの区分の下に並べる。閉じる・寄せる操作は小窓が持つ。到達予想の書き方もここが持つ。タブの中身はタブごとのファイル（`features/route/SegmentDetail/ElevationTab.tsx`・`BurdenTab.tsx`・`RoadTab.tsx`・`RegulationTab.tsx`）が持つ |
+| `features/route/SegmentDetail/SegmentDetail.tsx` | 選んだ区間の地図の小窓の中身（下記「区間クリック詳細」）。上の帯に到達予想と、区間の周りの様子（公園・水辺の層の一番多い区分が区間の3割以上を占めるときだけ「水面沿い」の短い語。言わなくても前提の区分〔土地被覆の生成物の`assumed`〕は語にしない）、その下に「標高・負荷・道路・規制」のタブ。1つのタブは1つのことを1つの形で見せ（標高＝区間の標高の形と、平均勾配と続く坂の最大（応答の`sustained_gradient_percent`）の値。平均は登って下る区間で打ち消し合い、短い急な坂は形だけでは平らに見えるので、形の中の坂を登坂の軸の色で急なほど濃く塗る〔段は生成物の`slope.gradeStepsPercent`、坂は応答の点ごとの勾配`point_grades_percent`〕、負荷＝地図のルートの線と同じ1kmあたりの値〔応答の`lens_seconds_per_km`〕を、同じ段の色の丸〔`lib/mapDisplay/costLensPaint.ts: costLensColorOf`〕を付けて大きい順に〔一番下の段の軸は省く〕並べ、停止の軸〔生成物の`stoppingAxisId`〕の行の下に区間の止まる所の数〔応答の`stops`〕を全部、小窓の幅で折り返して添える、道路＝`features/route/SegmentDetail/segmentSummary.ts: segmentRoadRows`の行、規制＝区間で自転車に効く規制〔応答の`regulations`。ルートが従う規制と、警察の台帳の写しにだけある参考の規制を1つの並びで配る〕を1件1行の種類と効く時で並べ、地図で指す所の無いもの〔向きを問わず道の全体に効くもの〕を印なしで先に、指す所のあるもの〔一方通行と、交差点で効くもの（区間の終わり・曲がる所。応答の`place`）〕を番号付きで後に置き（向きは文に書かない。並びと番号は`lib/regulationRows.ts: regulationRows`）、タブを見せている間は地図が同じ番号の印をその所〔応答の`latitude`・`longitude`〕に出す（向きは印の三角と×が示す。参考の行を並べている間は、地図の出典に警察の規制の出典を出す）。ルートが従わない参考の行〔応答の`followed`が偽〕だけに「参考」の札を付け、札の意味は参考の行があるときだけ出す右上の(i)が言う）。タブの中身の大きさは中身に合わせ、幅はタブの列が入る幅から小窓の幅の上限まで（超える文は折り返す）、高さは小窓の高さの上限まで（あふれたら小窓の中で送る）。行の数には上限（`lib/regulationRows.ts: POPUP_ROWS_MAX`）があり、規制と道路のタブは溢れた分を「ほか N 件」の1行にまとめる。負荷のタブは軸の数を超えないので上限を持たない。タブの選びは地図の小窓の状態が持って渡し（`components/MapPopup/MapPopupParts.tsx: PopupTab`）、端末に覚えて次に押した区間でも同じタブで開く。坂は区間の平均勾配（応答の`average_gradient_percent`）で、区間の中の道の標高から計算し直さない（作り直すと、公道としてありえない間を外す backend の平均と食い違う）。地図で押した道の事実（`domain/route.py: SectionFacts`）も同じ部品で描き、ルートで決まるもの（到達予想・負荷のタブ・規制の見込み）を出さず、坂は向きを付けずに言う（走る向きが決まっていない）。道の小窓が渡す道の事実（路面等）は、「道路」のタブの区分の下に並べる。閉じる・寄せる操作は小窓が持つ。到達予想の書き方もここが持つ。タブの中身はタブごとのファイル（`features/route/SegmentDetail/ElevationTab.tsx`・`BurdenTab.tsx`・`RoadTab.tsx`・`RegulationTab.tsx`）が持つ |
 | `features/route/SectionOnMapButton/SectionOnMapButton.tsx` | 区間を選んでいる間に道のりのグラフの見出しの行の右（結果では畳んだグラフの開け閉めの行の右）に出す「区間へ移動」（下記「区間クリック詳細」）。区間が地図の見えている所の外にあるときだけ塗って目立たせる |
-| `features/route/SegmentDetail/segmentSummary.ts` | 区間の小窓の「道路」のタブの行（`features/route/SegmentDetail/segmentSummary.ts: segmentRoadRows`）。道の線の層（画面の設定の並び）ごとに、区間の1割以上を占める区分を割合の多い順に（言わなくても前提の区分〔画面の設定の区分の項の`assumed`〕は出さない）、割合では出ない好む・避けるにした道（応答の`avoidance_stretches`。地図のルートの両脇の線の理由）を同じ層の後ろに足し、1つの層は2行まで、道の行の全体は小窓の行の上限（`lib/regulationRows.ts: POPUP_ROWS_MAX`）までで、どちらも上限を掛けるときは好む・避けるにした道の行を先に残す。タブでは層のまとまりの頭に層の絵（`components/ui/icons/mapLayerIcons.ts: roadLayerIcon`）を置き、道路の種類と路面のような違う話を同じ並びに見せない |
+| `features/route/SegmentDetail/segmentSummary.ts` | 区間の小窓の「道路」のタブの行（`features/route/SegmentDetail/segmentSummary.ts: segmentRoadRows`）。道の線の層（画面の設定の並び）ごとに、区間の1割以上を占める区分を割合の多い順に（言わなくても前提の区分〔画面の設定の区分の項の`assumed`〕は出さない）、割合では出ない好む・避けるにした道（応答の`avoidance_stretches`。地図のルートの両脇の線の理由）を同じ層の後ろに足し、1つの層は2行まで、道の行の全体は小窓の行の上限（`lib/regulationRows.ts: POPUP_ROWS_MAX`）までで、どちらも上限を掛けるときは好む・避けるにした道の行を先に残す。どちらかの上限で切れば、残りの数の1行を小窓の行の上限に数える。タブでは層のまとまりの頭に層の絵（`components/ui/icons/mapLayerIcons.ts: roadLayerIcon`）を置き、道路の種類と路面のような違う話を同じ並びに見せない |
 | `features/route/useRouteEdit.ts` | ルート編集1回ぶんの状態と操作（下記「ルート編集」）。返すのは地図へ渡す値と編集の面へ渡す値で、作った経路と元を結果へ足すのは呼び出し側（`features/route/useRouteEdit.ts: onApplied`） |
 | `features/route/useRouteEditLook.ts` | ルート編集の間の地図の見え方（薄める道・押せる候補・囲む所・札）を、編集の面へ渡す値から導く |
 | `features/route/RouteEditPanel/RouteEditPanel.tsx` | ルート編集の面。上の帯（候補へ戻る・逆回り・戻すの行と、道指定の流れの段の行）、たたんでも残す所（ルート全体の値・進めるボタン・候補のカード）、開いた中身（候補が並ぶ間はグラフ、ほかは変更した所と、その中の難所）の3つを、PC は「ルートの候補」の中に積み、スマホは上の帯と下の板へ分けて置く |
@@ -79,12 +79,12 @@
 | `features/route/useStoredConditions.ts` | 端末に保存する生成の条件: 周回か・距離の目標を決めるか（返すのは送るか。周回の間はいつも送り、目的地へ向かうときに選んだ値は周回の間も覚えておく）・距離・候補数・つまみと倍率・除外・道の行ごとの避け方・選んだプリセット（中身ごと。生成には送らない）。保存する値は読むときに今の画面が受け付ける範囲・今の項目へ揃え、倍率は今の費用の軸のものだけを送る（下記「RouteSettingsPanel.tsx」） |
 | `features/route/useRideAgain.ts` | 走行ログのルートを地図の画面で開く行き先（`features/route/useRideAgain.ts: rideAgainHref`）と、その行き先で開いたときに、ルートの両端を条件に置いて評価し直しを頼む口（[管理画面・デバッグ](developer-tools.md)「走りの記録」） |
 | `features/route/useRouteGeneration.ts` | ルート生成: 今の条件で作れない理由（`features/route/useRouteGeneration.ts: blocked`。ある間は、作っている最中に押せるボタンからでも送らない）と送信・実行中の進み方とやめる口（`cancel`。やめた生成は結果も案内も出さずに作る前へ戻し、作っている間に押し直すと前の生成をやめる）・直近の案内（候補0件の理由・失敗の文言）・表示中の候補を作った条件と、そこからいまのフォームで条件を変えたか（`features/route/useRouteGeneration.ts: conditionsDirty`。作り直している間は変えていないとする。比べるのは`features/route/generationRequest.ts: changedConditions`）。生成の入力は生成と「条件が変わったか」の判定が同じ関数で組み立て、目的地が補正されたら補正後の地点で組み直す。補正後の地点で目的地のピンを書き換えるのは、生成を待つ間に目的地を置き直していないときだけ。候補の一覧と選択は持たず、結果を`features/route/useRouteGeneration.ts: onGenerated`で呼び出し側へ渡す（前の候補がある間の候補0件は渡さず、前の候補と作った条件と目的地のピンを残す）。押した「生成」1回ごとに結果の種類（新しい結果か候補0件か失敗か）を`features/route/useRouteGeneration.ts: onOutcome`で1度だけ知らせる——候補が出たときも、候補0件・失敗と同じく知らせる |
-| `features/route/useRoutePlanner.ts` | ルートを作る機能の入口。結果・生成・ルート編集をつなぐ: 生成と編集が作った候補を結果へ入れ、全消去は結果と生成を一緒に消す（編集は生成に結びつくので一緒に終わる）。生成と編集の結果は1本の`features/route/useRoutePlanner.ts: onOutcome`で呼び出し側へ知らせる。地図に描くルート（`features/route/useRoutePlanner.ts: mapRoutes`。編集で作ったルートを選んでいる間は元と2本だけ）もここが決める。作り直すと、それまで出していた候補は新しい候補に入れ替わり、取っておかない |
+| `features/route/useRoutePlanner.ts` | ルートを作る機能の入口。結果・生成・ルート編集をつなぐ: 生成と編集が作った候補を結果へ入れ、全消去は結果と生成を一緒に消し、待っている生成・続きの検索・道をつなぐ要求をやめる（編集は生成に結びつくので一緒に終わる）。生成と編集の結果は1本の`features/route/useRoutePlanner.ts: onOutcome`で呼び出し側へ知らせる。地図に描くルート（`features/route/useRoutePlanner.ts: mapRoutes`。編集で作ったルートを選んでいる間は元と2本だけ）もここが決める。作り直すと、それまで出していた候補は新しい候補に入れ替わり、取っておかない |
 | `features/map/scene/groups/routes.ts` | ルート候補・選択中ルート・区間色分け・選んだ区間の範囲とルート編集で囲む区間の縁取り・ルート編集の候補の当たり判定の宣言。状態から載るべきレイヤーの並びを返すだけで、地図を直接は触らない |
 | `features/map/scene/groups/bands.ts` | 走りたい所の帯の宣言（描いた幅の地上の長さの半透明の線・番号・描いた向きの矢印と、押す当たり。選んだ帯は濃く塗って縁取る）と、必ず通る道の宣言（青い実線・向きの矢印・押す当たり・始まりだけ置いた点。通れない所をつないだ道は破線）。ピンと同じく「ルート設定」を出している間だけ描く。ルートの線を覆わないよう、ルートの層より下に描く（`features/map/scene/buildScene.ts`の群の順） |
 | `features/map/MapView/useBandDrawing.ts`・`MapView/BandControls.tsx` | 走りたい所を描くモード（Terra Draw の自由描画を地図へ付け外しし、描き終えた線を幅と間引いた点にして返す）と、操作のパレット、描く・置く・選ぶ状態〔入れている操作・選んだ帯か経由地〕を持つフック`features/map/MapView/BandControls.tsx: useBandEditing`。`MapView`は帯の口を1つの値で受けてこのフックへ渡す（下記「走りたい所を描く」） |
 | `features/map/MapView/BandMarkTag.tsx` | 地図の帯と必ず通る道に付ける、押せる札（帯は磁石と番号、道は始まりに鍵と番号）。押すとその帯か道を選ぶ |
-| `features/route/useRoadWaypoints.ts` | 経由地の必ず通る道を引く・直す・逆向きにする・消す・戻す操作。押した点と直しの線を`POST /api/routes/road-line`へ送り、返った道を経由地に置く。選んでいる候補がその道でつないだ数（`RouteCandidate.road_joins`）を道ごとに当てる |
+| `features/route/useRoadWaypoints.ts` | 経由地の必ず通る道を引く・直す・逆向きにする・消す・戻す操作。押した点と直しの線を`POST /api/routes/road-line`へ送り、返った道を経由地に置く。待つ間にやめた（全消去）・直している道が変わった（消した・戻した・直した）なら、返った道を置かない。選んでいる候補がその道でつないだ数（`RouteCandidate.road_joins`）を道ごとに当てる |
 | `features/map/scene/groups/routeSources.ts` | ルートの線のソース（候補の参考線・選択中・区間・ルート編集で押せる候補と囲む区間・選んだ区間）の名前と中身（`features/map/scene/groups/routeSources.ts: routeSourceEntries`）。どのレイヤーがどのソースを描くかは`routes.ts`が決める |
 
 ## RouteSettingsPanel.tsx（一般向けメイン設定面）
@@ -212,7 +212,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 
 **「結果を表示」は、一度押したら結果が届くまで押せなくする**（`features/route/useRouteGeneration.ts: showResult`）。結果が届くと同じ所が「ルート生成」に戻るので、続けて押すと作り直しを頼んでしまう。頼めなかった時は押せる形へ戻す。
 
-**候補を足す**: 生成の結果が続けて探せると言う（応答の`has_more`）間、候補の段の右端に「＋ 追加」を出す（`features/route/useRouteGeneration.ts: useRouteGeneration`の`more`）。押すと同じ条件の続きを頼み（`features/route/routeApi.ts: searchMoreRoutes`）、軽くなった候補は名前を変えずに差し替え、新しい候補は足して先頭を選ぶ（`features/route/useRouteResults.ts: mergeMore`。差し替えだけなら選びは変えない。足した候補の名前は前の候補の続きで、おすすめ順では、どちらも並べた値で比べた位置に並ぶ）。差し替えた候補には「更新」、足した候補には「新」の札を名前の横に出し、次に押すまで残す（`features/route/useRouteResults.ts: CandidateNews`）。印は、応答が返す行き先で全部の候補に付け直す。探し尽くした（軽くなった候補も新しい候補も無く、続けて探せない）か、続きの材料が消えた・もう使えない（受け付けの410か、失敗の応答の`sequel_lost`。`features/route/routeApi.ts: SequelLostError`）なら押せなくし、案内の窓で知らせる。どちらも無くても続けて探せる（時間切れ等。応答の理由を出す）か、探す途中でほかの理由で失敗したなら、案内の窓で知らせて押せる形に戻す。作り直す・消すと、探している続きをやめる。生成を待つ間は押せない（作り直す結果で候補が入れ替わる）。続きの切り上げ（`/finish`）は画面に出さない。
+**候補を足す**: 生成の結果が続けて探せると言う（応答の`has_more`）間、候補の段の右端に「＋ 追加」を出す（`features/route/useRouteGeneration.ts: useRouteGeneration`の`more`）。押すと同じ条件の続きを頼み（`features/route/routeApi.ts: searchMoreRoutes`）、軽くなった候補は名前を変えずに差し替え、新しい候補は足して先頭を選ぶ（`features/route/useRouteResults.ts: mergeMore`。差し替えだけなら選びは変えない。走行中と編集中は、足すだけで選びも地図も動かさず、案内・編集しているルートは差し替えない。足した候補の名前は前の候補の続きで、おすすめ順では、どちらも並べた値で比べた位置に並ぶ）。差し替えた候補には「更新」、足した候補には「新」の札を名前の横に出し、次に押すまで残す（`features/route/useRouteResults.ts: CandidateNews`）。印は、応答が返す行き先で全部の候補に付け直す。探し尽くした（軽くなった候補も新しい候補も無く、続けて探せない）か、続きの材料が消えた・もう使えない（受け付けの410か、失敗の応答の`sequel_lost`。`features/route/routeApi.ts: SequelLostError`）なら押せなくし、案内の窓で知らせる。どちらも無くても続けて探せる（時間切れ等。応答の理由を出す）か、探す途中でほかの理由で失敗したなら、案内の窓で知らせて押せる形に戻す。作り直す・消すと、探している続きをやめる。生成を待つ間は押せない（作り直す結果で候補が入れ替わる）。作っている生成は、走り出す・編集を始める・「クリア」するとやめる（後から届いた結果が、案内・編集しているルートや消した候補を替える）。続きの切り上げ（`/finish`）は画面に出さない。
 
 **1回の問い合わせでbackendに、終わるか見せられる本数が変わるまで待たせる秒（`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`、生成物の
 `job_wait_seconds`）は、本番のbackendの手前のnginxが応答を待つ上限（`proxy_read_timeout`、300秒）に収める。** 待ってから
@@ -232,6 +232,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 
 - **画面は、頼んで、返ったものを出すだけ**: 送るのは今のルート・元のルートと変更1つ（要求の`edit`）で、候補・並び・変えた所・今の道との
   対応・見比べる範囲の値・難所は、どれも返った候補に載る。道の選びと値の決め方は[ルート生成の戦略](../backend/route-strategy.md)「`edit`」。
+  生成の目標距離は、編集を始めたルートが1kmあたりで並んでいた（`order.per_km`）ときだけ送り、変えたルートを元と同じ単位で並べさせる。
 - **道指定**: 上の帯に始点・終点・道指定・候補の4段を進む順につなぎ、今する段だけを塗り、済んだ段に印を付ける——先に範囲を置くことを、文でなく帯で
   見せる（帯は閉じられないので、途中でも次が分かる）。まだ何も変えていない間は、端を置く番に、置く所の例として、その端の旗を縁を破線にして今のルートの上に置く（1回でも変えたあとは、続けて変えるか確定するかが決まっていないので誘わない。例なので
   つかめず、ルートのどこを押しても、押した所に置く）。今のルートを押すと選んでいる端の旗が立って次の段へ移り、両方置くと描く間に
@@ -363,8 +364,10 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
 
 地図の右の列の「道指定」から、地図に走りたい所を太い線で描くモードに入る。描く先は地図なので、入口も地図に置き、条件の板には置かない。
 走りたい所は経由地と違い、通る点でも順でもなく、近くを描いた向きに走る道を短く見積もる目安（[評価モデル](../../architecture/evaluation-model.md)の「走りたい帯」）で、
-描いた道は次のルート生成にだけ効くので、「道指定」は地図のピンと同じく「ルート設定」を出している間（走行中に出した板でも）だけ出す
-（`app/usePagePanels.ts: routeMarksShown`）。
+描いた道は次のルート生成にだけ効くので、「道指定」は地図のピンと同じく「ルート設定」を出している間（走行中に出した板でも）だけ出し、
+ルート編集の間は出さない（編集には編集の「道指定」の段があり、2つの描く間に同時に入らない。編集を始めると「ルート設定」の描く間を終える）。
+描く間は、候補が届くなどして効く区分が替わっても、描いた帯と道を地図に出し続ける（描きかけを失わない）。描く間・出すか・入れるかは
+1か所で決める（`app/usePagePanels.ts: bandDrawingOf`）。
 
 - **描くモード**: 地図の上の部品（スマホは下の板も）を隠し、地図を広く使う。操作は、地図の右の列と同じ大きさのボタンを
   縦に詰めた1つのパレットにし、描く間は隠れている右の列の所に置く（ペン・太さ・逆向き・削除・戻す・全削除・完了）。マスの並びは状態で変えず、今は効かないものを押せなくする。
@@ -385,7 +388,7 @@ distance・maxRoutesはいずれもstring stateのまま`useStoredConditions.ts`
   「なるべく通る」（磁石・紫）の2つのボタンを並べ、入ったときは「なるべく通る」が入っている。「なるべく通る」は上の帯を描くペンで、帯に磁石の札を付ける。
   「必ず通る」を入れている間は、地図の2か所を押すと間を道でつないで経由地の道に置く（`features/route/useRoadWaypoints.ts`）。道は青い実線で、
   始まりに鍵と経由地の番号の札を付ける。道を選んでいる間は細いペンで線を引くと、引いた向きに道を直してつなぎ直す（何度でも）。逆向き・削除・戻す・
-  全削除は、道を選んでいるか「必ず通る」を入れている間は道に効き、道を消すと「必ず通る」が入る（効く先は、選ばれて見える種類から変わらない）。つなげなかったときは地図の上にその理由を出す。道は経由地の数に数え、
+  全削除は、道を選んでいるか「必ず通る」を入れている間は道に効き、道を消すと「必ず通る」が入る（効く先は、選ばれて見える種類から変わらない）。つないだ道は選ぶが、待つ間に描く間を出た・別の道具や物を選んだなら選ばない。つなげなかったときは地図の上にその理由を出す。道は経由地の数に数え、
   地点の一覧に番号つきの行で並ぶ（[地点の指定](route-points.md)）。選んでいる候補が道の通れない所を近くの道でつないだら、地図の道を破線にする。
 - **ルート編集の「道指定」**: 同じパレットで同じように描く。違うのは2つ——「経由地」のマスがあり（入れている間は地図を押すたびに置き、置いた経由地を
   押すと選べる。ルート設定は地点の一覧と地図の小窓で経由地を置くので出さない）、上の帯に「1つ戻す」、板に「候補を探す」があるので戻す・全削除・完了を置かない。スマホでも、板は描く間も隠さない。
