@@ -415,6 +415,8 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"waypoints": [_point(CENTER)] * MAX_WAYPOINTS + [DRAWN_ROAD]},  # 点と道を合わせて上限を超える
     {"waypoints": [DRAWN_ROAD], "edit": _keep(SOUTH_ROAD)},
     {"destination": BEYOND_REACH},
+    {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "section", "start_km": 0, "stop_km": 1, "waypoints": [BEYOND_REACH], "bands": []}}},
+    {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "reverse", "band": {**RIDE_BAND, "path": [_point(CENTER), BEYOND_REACH]}}}},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])
@@ -735,6 +737,26 @@ async def test_points_that_cannot_be_joined_by_roads_are_refused_in_words_the_ri
 
     assert response.status_code == 422
     assert JAPANESE.search(response.json()["detail"])
+
+
+async def test_points_off_the_roads_inside_the_network_are_moved_onto_the_roads_and_joined(client):
+    """道から遠い所を押しても、探す範囲を広げて近くの道へ寄せる（範囲の足りなさで例外に終わらない）。"""
+    middle = {key: (_point(CENTER)[key] + _point(NORTH_EAST)[key]) / 2 for key in ("latitude", "longitude")}  # ます目の真ん中
+
+    response = await _post_road_line(client, [middle, {**middle, "longitude": middle["longitude"] + 0.0001}])
+
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("body", [
+    {"points": [_point(CENTER), BEYOND_REACH]},
+    {"points": [_point(CENTER), _point(NORTH_EAST)], "drawn": [{"line": [_point(CENTER), BEYOND_REACH], "half_m": 50.0}]},
+])
+async def test_points_and_lines_too_far_to_join_are_refused_in_words_the_rider_reads(client, body):
+    response = await _post_road_line(client, **body)
+
+    assert response.status_code == 422
+    assert all(JAPANESE.search(error["msg"]) and not error["msg"].startswith("Value error") for error in response.json()["detail"])
 
 
 async def test_too_many_road_lines_from_one_client_are_refused(client):

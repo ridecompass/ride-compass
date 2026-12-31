@@ -8,6 +8,7 @@ import { generateRoutes } from "@/features/route/routeApi";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
+import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import { ringPath } from "@/features/route/useRouteMarks";
 import { errorMessage } from "@/lib/apiError";
 import { bandListEdits, thinnedBandPath } from "@/lib/rideBand";
@@ -59,6 +60,9 @@ interface Placed {
 }
 const NOTHING_PLACED: Placed = { ends: [], waypoints: [], bands: [] };
 
+/** 頼んだ変更に当たる道が無いと、生成の口が答えたこと。 */
+class NoCandidates extends Error {}
+
 interface Session {
   readonly basis: GenerationInput;
   /** 編集を始めたルートのid。 */
@@ -79,6 +83,8 @@ interface Session {
   /** 待っている操作の知らせ。待っていなければnull。 */
   readonly busy: string | null;
   readonly error: string | null;
+  /** 描いた線を通る道が無いと断られたか（通信の失敗や混雑では立てない）。 */
+  readonly refused: boolean;
   readonly abort: AbortController;
 }
 
@@ -99,6 +105,7 @@ const CHOOSING_HOW = {
   chosenId: null,
   focus: [],
   error: null,
+  refused: false,
 } as const;
 
 /** 探している途中も候補選びもやめて、`placed`まで置いた所へ戻す（`abort`を替えると、前の頼みが止まる）。次の操作は、まだ置いていない端か、描くこと。 */
@@ -147,6 +154,12 @@ export function useRouteEdit({
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
+  const refusal =
+    generatedInput === null
+      ? t("refusal.noConditions")
+      : generatedInput.waypoints.some(isDrawnRoad)
+        ? t("refusal.roadWaypoint")
+        : null;
   // 元のルートは、編集を始めた時の形のまま持つ（続きの検索が同じidの軽いルートに差し替えても、見比べる元は変えない）。
   const editingRoute =
     stored?.basis === generatedInput && routes.some(({ id }) => id === stored?.routeId)
@@ -178,7 +191,7 @@ export function useRouteEdit({
       undefined,
       abort.signal,
     );
-    if (found.length === 0) throw new Error(noCandidatesReason ?? t("failed"));
+    if (found.length === 0) throw new NoCandidates(noCandidatesReason ?? t("failed"));
     return found.map(numbered);
   };
   /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。`from`は始めるときの状態（省けば、置いた範囲と描いた線を消した今）。 */
@@ -188,7 +201,7 @@ export function useRouteEdit({
     from: Session | null = session && { ...session, ...CHOOSING_HOW },
   ) => {
     if (from === null || now === null || from.busy !== null) return;
-    patch({ ...from, busy, error: null });
+    patch({ ...from, busy, error: null, refused: false });
     const next = await work(from, now).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
     if (!from.abort.signal.aborted) patch({ ...next, busy: null });
   };
@@ -213,14 +226,21 @@ export function useRouteEdit({
   /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも無ければ、今と違う道を探す。 */
   const search = () => {
     const { ends, waypoints, bands } = session!.placed.at(-1)!;
-    const work = async (session: Session, now: Shape) => {
-      const made = await ask(session, now, {
+    const work = async (session: Session, now: Shape): Promise<Partial<Session>> => {
+      const change: RouteChange = {
         kind: "section",
         start_km: ends[0],
         stop_km: ends[1],
         waypoints: [...waypoints],
         bands: bands.map(mapMark),
-      });
+      };
+      let made: Awaited<ReturnType<typeof ask>>;
+      try {
+        made = await ask(session, now, change);
+      } catch (error) {
+        if (error instanceof NoCandidates) return { error: error.message, refused: true };
+        throw error;
+      }
       // 「ルートの候補」の名前（A・B…）と同じ字にすると、編集している元と取り違える。
       const named = made.map((route, i) => ({
         name: t("option", { number: String(i + 1) }),
@@ -386,9 +406,11 @@ export function useRouteEdit({
     editingRoute,
     /** 見せているルート（候補が並ぶ間は選んでいる候補、ほかは編集中のルート）。 */
     shownRoute,
+    /** 編集を始められない理由（始められればnull）。 */
+    refusal,
     start: (routeId: string) => {
       const route = routes.find(({ id }) => id === routeId);
-      if (generatedInput === null || route === undefined) return;
+      if (generatedInput === null || refusal !== null || route === undefined) return;
       setSession({
         ...CHOOSING_HOW,
         basis: generatedInput,
@@ -404,7 +426,7 @@ export function useRouteEdit({
     draw: {
       bands,
       drawing: step === "draw",
-      refused: session !== null && session.error !== null,
+      refused: session?.refused ?? false,
       ...bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) }))),
       waypoints: {
         places: waypoints,

@@ -22,9 +22,12 @@ from app.domain.route_request import (
     MIN_ROUTES,
     AssumedSpeedKmh,
     DistanceTarget,
+    EDITED_POINTS_TOO_FAR,
     EditTarget,
     FixedPoints,
     NoDistanceTarget,
+    PLACED_POINTS_TOO_FAR,
+    ROAD_LINE_POINTS_TOO_FAR,
     RequestedConditions,
     RouteTarget,
     check_edited_waypoints,
@@ -32,12 +35,13 @@ from app.domain.route_request import (
     nothing_to_generate_error,
 )
 from app.domain.map_marks import MapMarks
-from app.domain.geo import Latitude, Longitude, haversine_distance_km
+from app.domain.geo import Latitude, Longitude
 from app.domain.errors import GENERATION_BUSY_MESSAGE, SequelExpiredError
 from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
-from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints
-from app.domain.route_editing import RouteEdit, edited_bands
+from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints, road_line_reach
+from app.domain.no_route_reasons import RoadLineRefusal
+from app.domain.route_editing import RouteEdit, edited_bands, edited_points
 from app.infrastructure import job_registry
 from app.infrastructure.debug_log import record_rate_limit_rejection
 from app.services.generation_slots import GenerationSlots
@@ -97,11 +101,11 @@ class RouteGenerateRequest(CostPreferenceRequest):
         # 長さの指定がある生成か無い生成かを選ぶのはここだけで、距離の有無だけで選ぶ。
         fixed = FixedPoints(waypoints=self.waypoints or [], destination=self.destination)
         points = fixed.placed
-        if points:
-            origin = Coordinates(latitude=self.latitude, longitude=self.longitude)
-            check_points_within_reach(max(haversine_distance_km(origin, point) for point in points))
+        origin = Coordinates(latitude=self.latitude, longitude=self.longitude)
+        check_points_within_reach(origin, points, PLACED_POINTS_TOO_FAR)
         if self.edit is not None:
             check_edited_waypoints(fixed)
+            check_points_within_reach(origin, edited_points(self.edit), EDITED_POINTS_TOO_FAR)
             self._target = EditTarget(points=fixed, edit=self.edit, distance_km=self.distance_km)
         elif self.distance_km is not None:
             self._target = DistanceTarget(distance_km=self.distance_km, points=fixed)
@@ -262,6 +266,11 @@ class RoadLineRequest(StrictModel):
     def _start_time_in_jst(cls, value: datetime) -> datetime:
         return as_jst(value)
 
+    @model_validator(mode="after")
+    def _within_reach(self) -> "RoadLineRequest":
+        check_points_within_reach(self.points[0], road_line_reach(self.points, self.drawn), ROAD_LINE_POINTS_TOO_FAR)
+        return self
+
 
 @router.post("/api/routes/road-line", response_model=RoadLine)
 async def connect_road(
@@ -284,6 +293,6 @@ async def connect_road(
         raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
     async with _road_line_semaphore:
         line = await connect_road_line(partial(open_setup, requested), request.points, request.drawn, request.start_time)
-    if isinstance(line, str):
-        raise HTTPException(status_code=429 if line == GENERATION_BUSY_MESSAGE else 422, detail=line)
+    if isinstance(line, RoadLineRefusal):
+        raise HTTPException(status_code=429 if line is RoadLineRefusal.BUSY else 422, detail=line.value)
     return line

@@ -309,6 +309,7 @@
       "movable": "可動橋",
       "cantilever": "片持ちの橋",
       "trestle": "架台の上の橋",
+      "suspension_bridge": "吊り橋",
       "low_water_crossing": "沈下橋"
     },
     "tile_property": "bridge",

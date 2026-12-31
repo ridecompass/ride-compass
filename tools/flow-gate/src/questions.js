@@ -176,19 +176,21 @@ function parseAnswer(text) {
 export const answerText = (text) => parseAnswer(text)?.text ?? "";
 
 // 分けてよいと認めた題名: issue のコメント（古い順）の「分割」の問いのうち、次の答えの決定が続けるものの、判断材料の「分けるもの」に「」で
-// 囲んで並べた題名。答えの無い問い・続けると答えなかった問いの題名は入れない。
+// 囲んで並べた題名（次の問いまでの最新の答えで読む）。答えの無い問い・続けると答えなかった問いの題名は入れない。
 export function approvedSplitTitles(comments) {
   const head = questionHead("分割");
   return comments.flatMap((c, i) => {
     if (!norm(c).startsWith(head)) return [];
-    const reply = comments.slice(i + 1).find((x) => isAnswer(x) || isQuestion(x));
-    if (!reply || !isAnswer(reply) || parseAnswer(reply).decision !== "続ける") return [];
+    const after = comments.slice(i + 1);
+    const end = after.findIndex(isQuestion);
+    const reply = (end < 0 ? after : after.slice(0, end)).findLast(isAnswer);
+    if (!reply || parseAnswer(reply).decision !== "続ける") return [];
     const listed = /^\*\*分けるもの\*\*: (.+)$/m.exec(norm(c))?.[1] ?? "";
     return [...listed.matchAll(/「([^」]+)」/g)].map((m) => m[1].trim());
   });
 }
 
-// コメントの並びから今の問いと、その答え（無ければ null）。by は今の問いの書き手（渡したときだけ、ラベルの出す者と照らす）。問いは、ラベルの形と、
+// コメントの並びから今の問いと、その最新の答え（無ければ null。保留を解く言葉は、保留の答えのあとに足した答えで記録する）。by は今の問いの書き手（渡したときだけ、ラベルの出す者と照らす）。問いは、ラベルの形と、
 // 回答内容の節の行（rows）を持つ。読めない問いも答えを待つ問いで、読めない所（problems）を持ち、ラベルの形を持たず、回答内容を無いものとする
 // （回答フォームは書く欄と次遷移だけで答えを受け、ゲートはその次遷移で決める）。
 export function latestQuestion(comments, forms, by = null) {
@@ -197,7 +199,7 @@ export function latestQuestion(comments, forms, by = null) {
   const problems = readProblems(forms, comments[i], by);
   const p = problems.length ? looseQuestion(comments[i]) : parseQuestion(comments[i]);
   return { kind: forms[p.kind] ? p.kind : null, text: p.text, material: p.material, header: p.header, rows: p.rows, form: problems.length ? null : forms[p.kind], problems,
-    answer: comments.slice(i + 1).map(parseAnswer).find(Boolean) ?? null };
+    answer: comments.slice(i + 1).map(parseAnswer).findLast(Boolean) ?? null };
 }
 
 // 読めない問いから読めるだけ読む: 頭の行のラベル・問いの文（頭の次の空でない行）・判断材料。

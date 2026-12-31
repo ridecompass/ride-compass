@@ -32,7 +32,7 @@ interface RouteOutcomeProps {
   results: RouteResults;
   /** 生成の進み方・目的地の補正・候補に添える知らせ。 */
   generation: Pick<RouteGeneration, "destinationCorrected" | "notices" | "running" | "progressLabel" | "more">;
-  edit: Pick<RouteEditView, "panel">;
+  edit: Pick<RouteEditView, "panel" | "refusal">;
 }
 
 /**
@@ -85,6 +85,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
         <WarningText key={notice}>{notice}</WarningText>
       ))}
       {windNotice !== null && <WarningText>{windNotice}</WarningText>}
+      {edit.refusal !== null && <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{edit.refusal}</p>}
       {reusedRouteId !== null && (
         <p className={cn(textVariants({ variant: "hint" }), "m-0")}>
           {t("outcome.reused", { name: nameOf(reusedRouteId) })}
