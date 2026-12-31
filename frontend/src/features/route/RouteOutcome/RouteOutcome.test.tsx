@@ -158,16 +158,16 @@ describe("候補の一覧", () => {
   });
 
   it.each([
-    [true, [["4.0分/km"], ["3.5分/km"], ["4.2分/km"]]],
+    [true, [["4.0分/km"], ["4.7分/km"], ["4.2分/km"]]],
     [false, [["計 40分"], ["計 70分"], ["計 50分"]]],
   ] as const)(
     "おすすめ順の間は、おすすめの順を決めた費用を、編集で作ったルートも同じ単位で強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
     (perKm, sorted) => {
-      // 応答の並びの値（費用 2400秒・10km と 4200秒・20km の1kmあたりか合計）
+      // 応答の並びの値（費用 2400秒・10km と 4200秒・15km の1kmあたりか合計）
       const orderOf = (cost: number, km: number) => ({ per_km: perKm, seconds: perKm ? cost / km : cost });
       const generated = [
         route("a", { distance_km: 10, estimated_duration_seconds: 1800, cost_seconds: 2400, order: orderOf(2400, 10) }),
-        route("b", { distance_km: 20, estimated_duration_seconds: 2520, cost_seconds: 4200, order: orderOf(4200, 20) }),
+        route("b", { distance_km: 15, estimated_duration_seconds: 2520, cost_seconds: 4200, order: orderOf(4200, 15) }),
       ];
       // 編集で作ったルートの並びの値はいつも合計（費用 3000秒・12km）で届く。
       const edited = route("e", { distance_km: 12, cost_seconds: 3000, order: { per_km: false, seconds: 3000 } });

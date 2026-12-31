@@ -2,13 +2,13 @@ import type { RouteCandidate } from "@/types/route";
 
 // 候補の一覧の並び・群・名前を組み立てる純関数。
 //
-// 生成した候補の名前（A・B…）はbackendが返したおすすめの順で振り、並べ替えても名前は変えない。
+// 生成した候補の名前（A・B…）は届いた順に振り、並べ替えても名前は変えない。
 
-/** 生成した候補の並べ方。`recommended`はbackendが返したおすすめの順、ほかは`candidateMeasure`の小さい順。 */
+/** 生成した候補の並べ方。`recommended`はbackendが付けた並べた値（`order`）の小さい順、ほかは`candidateMeasure`の小さい順。 */
 export type CandidateSort = "recommended" | "duration" | "burden" | "distance";
 type CandidateMeasure = Exclude<CandidateSort, "recommended">;
 
-type MeasuredRoute = Pick<RouteCandidate, "id" | "distance_km" | "estimated_duration_seconds" | "penalty">;
+type MeasuredRoute = Pick<RouteCandidate, "id" | "distance_km" | "estimated_duration_seconds" | "penalty" | "order">;
 
 /**
  * 並べ方ごとの、小さいほど前に置く値。距離は、周回で頼んだ距離（`distanceGoalKm`）があればそこからの差、
@@ -45,7 +45,7 @@ export function distanceGoalOf(generated: readonly Pick<RouteCandidate, "kind">[
   return generated.length > 0 && generated.every((route) => route.kind === "loop") ? requestedKm : null;
 }
 
-/** おすすめの順で`index`番目（0から）の候補の名前。地図の札とカードに入る短さにする。 */
+/** 届いた順で`index`番目（0から）の候補の名前。地図の札とカードに入る短さにする。 */
 export function candidateName(index: number): string {
   return String.fromCharCode("A".charCodeAt(0) + index);
 }
@@ -61,8 +61,9 @@ export interface RouteListEntry<T> {
 /**
  * 「ルートの候補」の一覧の並びと名前。
  *
- * 生成した候補におすすめの順で名前（`candidateName`）を振って`sort`の順に並べ、編集で作ったルートを作った順に続ける。編集で作った
- * ルートの名前は、たどった元の候補の名前に、その候補から作った順の番号を付ける（例: `A-1`）。
+ * 生成した候補に届いた順で名前（`candidateName`）を振り、おすすめの順（並べた値`order`の小さい順）にしてから`sort`の順に並べ、
+ * 編集で作ったルートを作った順に続ける。続きで足した候補も、前の候補と同じ値で比べた位置に入る。
+ * 編集で作ったルートの名前は、たどった元の候補の名前に、その候補から作った順の番号を付ける（例: `A-1`）。
  * 値の同じ候補と値の無い候補は、おすすめの順のまま後ろへ置く。
  */
 export function routeListEntries<T extends MeasuredRoute>(
@@ -71,7 +72,9 @@ export function routeListEntries<T extends MeasuredRoute>(
   sort: CandidateSort = "recommended",
   distanceGoalKm: number | null = null,
 ): RouteListEntry<T>[] {
-  const named = generated.map((route, index) => ({ route, name: candidateName(index), compared: true }));
+  const named = generated
+    .map((route, index) => ({ route, name: candidateName(index), compared: true }))
+    .sort((a, b) => a.route.order.seconds - b.route.order.seconds);
   // ルートごとの、たどった元の候補の名前。編集は元より後ろに並ぶので、前から順に引ける。
   const roots = new Map(named.map(({ route, name }) => [route.id, name]));
   const edited = edits.map(({ route, originId }) => {
