@@ -103,13 +103,15 @@ def test_elevation_gain_sums_only_present_values(gains, expected):
 
 
 def test_route_passages_start_each_edge_after_the_ride_and_the_waits_before_it():
-    """区間へ入る時刻は、それまでに走った秒と曲がる待ちの和。区間の値は、その区間を走るレグの配列から読む。"""
-    legs = [LegCostArrays(cost_lazy=np.array(cost), travel_seconds_lazy=np.array(seconds), forecast_index=None, judgement=None)
-            for cost, seconds in (([11.0, 12.0, 13.0], [1.0, 2.0, 3.0]), ([21.0, 22.0, 23.0], [10.0, 20.0, 30.0]))]
+    """区間へ入る時刻は、それまでに走った秒と曲がる待ちの和。区間の値は、その区間を走るレグの配列から読み、
+    前の区間の勢いで変わる分を足す。"""
+    legs = [LegCostArrays(cost_lazy=np.array(cost), travel_seconds_lazy=np.array(seconds), momentum_cost=np.array(lighter) * 2, momentum_seconds=np.array(lighter),
+                         forecast_index=None, judgement=None)
+            for cost, seconds, lighter in (([11.0, 12.0, 13.0], [1.0, 2.0, 3.0], [-0.5, 0.0]), ([21.0, 22.0, 23.0], [10.0, 20.0, 30.0], [0.0, -4.0]))]
 
-    passages = route_passages(legs, [5.0, 7.0], [2, 0, 1], [0, 0, 1])
+    passages = route_passages(legs, [5.0, 7.0], [2, 0, 1], [0, 0, 1], [0, 1])
 
-    assert [(p.elapsed_seconds, p.seconds, p.cost) for p in passages] == [(0.0, 3.0, 13.0), (8.0, 1.0, 11.0), (16.0, 20.0, 22.0)]
+    assert [(p.elapsed_seconds, p.seconds, p.cost) for p in passages] == [(0.0, 3.0, 13.0), (8.0, 0.5, 10.0), (15.5, 16.0, 14.0)]
 
 
 # --------------------------------------------------------------------------------------

@@ -29,13 +29,13 @@ interface LensControlProps {
   onLensChange: (id: LensId) => void;
   /** 総合と費用の軸の順のレンズ。 */
   axisOptions: readonly LensOption[];
-  /** 総合のレンズの名前（費用の軸の一覧の`total_lens.label`）。一覧が届くまで・取れない間はnull。 */
-  totalLabel: string | null;
+  /** 総合のレンズ（名前は費用の軸の一覧の`total_lens.label`）。一覧が届くまで・取れない間・総合を数えない間はnull。 */
+  totalLens: Pick<LensOption, "id" | "label"> | null;
   /** 今のレンズの凡例（ルートの前は道路、後はルートの線。どちらも呼ぶ側が組む）。 */
   legend: readonly LegendEntry[];
   /** 何も塗っていない間（`legend`に段が無い間）にピルへ淡く出す物差しの段（総合のレンズの凡例）。 */
   sampleLegend: readonly LegendEntry[];
-  /** ルート確定済みか（レンズを選んでいないときのピルの名前が、ルートの前後で変わる）。 */
+  /** ルート確定済みか（レンズを選んでいないときに塗るものの名前が、ルートの前後で変わる）。 */
   hasDetail: boolean;
   /** 周りの道の塗りが引いている値の扱いの但し書き（前に出た予報の風で塗っている等）。無ければnull。 */
   caveat: string | null;
@@ -53,7 +53,7 @@ export default function LensControl({
   lens,
   onLensChange,
   axisOptions,
-  totalLabel,
+  totalLens,
   legend,
   sampleLegend,
   hasDetail,
@@ -72,10 +72,11 @@ export default function LensControl({
   // レンズを選んでいないときは、ルートの前は道路を塗らず、ルートの後はルートの線を総合で塗る（費用の軸の一覧が届く前と、取れない間は1色）。
   const unselected = lens === UNSELECTED_LENS_ID;
   const selected = axisOptions.find((option) => option.id === lens);
-  // ルートの後に選んでいなければ総合の名前を出す。ルートの前に選んでいなければ（道路を塗らない）、画面の名前の短い形を出す。
-  const totalPill = unselected && hasDetail ? totalLabel : null;
-  const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
-  const namesLensOnly = unselected && totalPill === null;
+  // ピルに出す文字は、1つの種類で塗るときだけその名前にし、総合で塗るときと何も塗らないときは画面の名前の短い形にする。塗っているかは
+  // 物差しの濃さが見せ、読み上げの名前は塗っているものを言う。
+  const paintsTotal = totalLens !== null && (unselected ? hasDetail : lens === totalLens.id);
+  const axisName = unselected || paintsTotal ? null : (selected?.label ?? lens);
+  const paintedName = paintsTotal ? totalLens.label : axisName;
   // 何も塗っていない（選んでおらず、ルートの線も塗っていない）間だけ、見本の段を淡く出す。選んだレンズの段が無い間は描かない。
   const painting = legend.some((entry) => !entry.isFallback);
   const scale = painting ? legend : unselected ? sampleLegend : [];
@@ -91,16 +92,16 @@ export default function LensControl({
             size="mapPill"
             className="max-w-full"
             aria-label={
-              namesLensOnly
+              paintedName === null
                 ? t("pill", { name: lensScreenName })
-                : t("pillWithLabel", { name: lensScreenName, label: pillLabel })
+                : t("pillWithLabel", { name: lensScreenName, label: paintedName })
             }
             title={statusLabel}
             usage={t("pillUsage", { quantity: LENS_QUANTITY_LABEL })}
           >
             {/* 道のりのグラフの「負荷の色分け」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
-            <span className="flex-shrink-0">{pillLabel}</span>
+            <span className="flex-shrink-0">{axisName ?? tCommon("burdenPaintShort")}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 楔の形で、道を1本の物差しで塗る入口と読ませる。何も塗っていない間も見本の段を淡く出し、形をいつも見せる。 */}
             <LensScale entries={scale} muted={!painting} />
@@ -148,7 +149,7 @@ export default function LensControl({
               size="sm"
               onClick={() => onLensChange(UNSELECTED_LENS_ID)}
               disabled={unselected}
-              usage={t("clearUsage", { total: totalLabel ?? t("oneColor") })}
+              usage={t("clearUsage", { total: String(totalLens !== null) })}
             >
               <ClearLensIcon />
               {t("clear")}

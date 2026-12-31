@@ -50,7 +50,7 @@ def compile_route_kernels() -> None:
     costs = RoadCosts(
         indptr=turns.indptr, target_state=turns.target_state, edge_from=turns.edge_from, edge_to=turns.edge_to, length_m=statics.edge_length_m,
         reverse_edge=statics.reverse_edge, cost=cost, seconds=cost, burden=cost, turn_cost=np.zeros((1, len(turns.target_state))),
-        turn_seconds=turns.turn_seconds, turn_burden=turns.turn_seconds, uturn_cost=1.0, step_ends=np.zeros(0),
+        turn_seconds=turns.turn_seconds, turn_burden=turns.turn_seconds[None], momentum_seconds=np.zeros((1, len(turns.target_state))), uturn_cost=1.0, step_ends=np.zeros(0),
         closed=ClosedAhead.never())
     columns = shortcut_columns(graph.edge_from, graph.edge_to, road, x, y)
     for column in columns.values():

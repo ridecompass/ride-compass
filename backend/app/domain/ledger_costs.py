@@ -20,7 +20,7 @@ import numpy as np
 
 from app.domain.cost_preference import STANDARD_COST_FACTOR, CostPreference
 from app.domain.cost_axes import EFFORT_AXES, EFFORT_ITEM_RULES
-from app.domain.cycling_speed import SegmentRide, SegmentSpeedModel
+from app.domain.cycling_speed import Joins, SegmentRide, SegmentSpeedModel
 from app.domain.tuning import Tuning
 
 
@@ -102,23 +102,27 @@ class LedgerCosts:
         """軸id → 区間ごとの代償の秒（体力の軸は つまみ × α × 倍率 × 体力 ÷ 平地の出力、道のストレスの軸は つまみ × β × 倍率 ×
         重さ×km）。数える軸だけを、体力の軸を`EFFORT_AXES`の順、続けて道のストレスの軸で、和が`penalty_seconds`。`ride`は重みを掛けた体力の内訳で、
         区間の行`rows`だけを走ったもの（`domain/cycling_speed.py: SegmentSpeedModel.ride`に`rows`を渡したもの）なら`rows`も渡す。"""
-        effort = {
+        burden = self._burden_axis_seconds if rows is None else {
+            axis_id: seconds[rows] for axis_id, seconds in self._burden_axis_seconds.items()}
+        return self._effort_by_axis(ride) | burden
+
+    def _effort_by_axis(self, ride: SegmentRide) -> dict[str, np.ndarray]:
+        """`penalty_by_axis`のうち、体力の軸。"""
+        return {
             axis_id: self._seconds_per_j * self._item_multipliers[item] * EFFORT_ITEM_RULES[item].ride_j(ride)
             for axis_id, item in self._effort_axes.items()
         }
-        burden = self._burden_axis_seconds if rows is None else {
-            axis_id: seconds[rows] for axis_id, seconds in self._burden_axis_seconds.items()}
-        return effort | burden
 
     def penalty_seconds(self, ride: SegmentRide) -> np.ndarray:
         """区間ごとの代償の秒（所要時間に足す分。つまみ × (α × 体力 ＋ 道のストレス)）。`ride`は重みを掛けた体力の内訳。"""
         return np.asarray(sum(self.penalty_by_axis(ride).values(), np.zeros(len(ride.seconds))), dtype=np.float64)
 
     def row_seconds(self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray,
-                    temperature_c: np.ndarray, rows: np.ndarray | None = None) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-        """区間の行`rows`（省略すると全部）だけを風の成分と気温（`rows`の並び）で走ったときの`(走行時間, 軸ごとの代償の秒)`
-        （`penalty_by_axis`）。"""
-        ride = model.ride(headwind_ms, crosswind_ms, temperature_c, self._weight_exponent, rows)
+                    temperature_c: np.ndarray, rows: np.ndarray | None = None,
+                    entering_ms: np.ndarray | None = None) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+        """区間の行`rows`（省略すると全部）だけを風の成分と気温（`rows`の並び）と入る速さ`entering_ms`（`SegmentSpeedModel.ride`）で走った
+        ときの`(走行時間, 軸ごとの代償の秒)`（`penalty_by_axis`）。"""
+        ride = model.ride(headwind_ms, crosswind_ms, temperature_c, self._weight_exponent, rows, entering_ms)
         return ride.seconds, self.penalty_by_axis(ride, rows)
 
     def turn_penalty_by_axis(self, kickoffs: float) -> dict[str, float]:
@@ -126,11 +130,14 @@ class LedgerCosts:
         うち通る道筋で決まる分で、軸と別の行を持たない。その軸が無効なら空。"""
         return {} if self._kickoff_axis_id is None else {self._kickoff_axis_id: kickoffs * self._kickoff_seconds}
 
-    def edge_seconds(self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray,
-                    temperature_c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """風の成分と気温で走ったときの、区間ごとの`(走行時間, 代償の秒)`（体力の重みは式の`γ`で掛ける）。"""
-        ride = model.ride(headwind_ms, crosswind_ms, temperature_c, self._weight_exponent)
-        return ride.seconds, self.penalty_seconds(ride)
+    def joined_seconds(
+        self, model: SegmentSpeedModel, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray, joins: Joins,
+    ) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
+        """風の成分と気温で走ったときの、区間ごとの`(走行時間, 代償の秒)`と、遷移ごとの、前の区間の勢いで変わる`(走行時間, 代償の秒)`
+        （`SegmentSpeedModel.ride_joined`。体力の重みは式の`γ`で掛ける）。"""
+        ride, change = model.ride_joined(headwind_ms, crosswind_ms, temperature_c, self._weight_exponent, joins)
+        effort = sum(self._effort_by_axis(change).values(), np.zeros(1, dtype=np.float32))
+        return (ride.seconds, self.penalty_seconds(ride)), (change.seconds, np.broadcast_to(effort, change.seconds.shape))
 
     def transition_costs(self, turn_seconds: np.ndarray, turn_kickoffs: np.ndarray) -> np.ndarray:
         """曲がる所の費用（秒、遷移ごと。`turn_seconds`の型のまま）: 曲がる時間に、漕ぎ出しの回数 × 漕ぎ出し1回の代償を足したもの。
