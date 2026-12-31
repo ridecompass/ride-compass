@@ -3,6 +3,9 @@
 道を選ぶ設定で結果が変わりうる理由は、変えてみる設定として、地図の道路のまとまり（`ROAD_OVERLAY_GROUP`）の名前を名指す。
 """
 
+from enum import Enum
+
+from app.domain.errors import GENERATION_BUSY_MESSAGE
 from app.domain.map_display import ROAD_OVERLAY_GROUP
 
 _ROAD_SETTINGS_TAB = ROAD_OVERLAY_GROUP.label
@@ -29,6 +32,15 @@ UNREACHABLE_POINTS_REASON = (
 )
 #: 必ず通る道の、押した点どうしを道でつなげなかったとき。
 UNCONNECTED_ROAD_REASON = f"押した所を道でつなげませんでした。押す所や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
+
+
+class RoadLineRefusal(Enum):
+    """道をつなぐ口が線を返せない理由。値は利用者へ見せる文で、状態コードは口が種類で決める。"""
+
+    BUSY = GENERATION_BUSY_MESSAGE
+    UNCONNECTED = UNCONNECTED_ROAD_REASON
+
+
 #: 経由地を置かずに、目的地までの経路を結べなかったとき。
 UNREACHABLE_DESTINATION_REASON = (
     f"指定した目的地までの経路が見つかりませんでした。地点や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"

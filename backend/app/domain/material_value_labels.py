@@ -1,8 +1,11 @@
 """材料の値（OSMタグ生値）ごとの日本語ラベル対訳表（`domain/material_catalog.py: MaterialSpec.value_labels`へ渡す）。
 
 地図の表示分類（管理DBの道の区分。多対一で束ねる）とは独立した、1値1ラベルの対訳である。
+橋・トンネルの値だけは、計算が構造物とみなすかも同じ行に持つ（呼び名と扱いが別の表に分かれて食い違わないように）。
 各値のラベルはOSM wikiの各キー（Key:highway・Key:surface等）のタグ定義による。
 """
+
+from typing import NamedTuple
 
 HIGHWAY_VALUE_LABELS: dict[str, str] = {
     "motorway": "高速道路",
@@ -88,23 +91,45 @@ LIT_VALUE_LABELS: dict[str, str] = {
     "disused": "あるが使われていない",
     "no": "なし",
 }
-TUNNEL_VALUE_LABELS: dict[str, str] = {
-    "yes": "トンネル",
-    "avalanche_protector": "雪崩・落石よけの覆い",
-    "building_passage": "建物の下の通り抜け",
-    "culvert": "道の下の水路",
+
+
+class StructureValue(NamedTuple):
+    """橋・トンネルのタグの値1つ。"""
+
+    label: str
+    #: 道が地面・水面から浮いているか地中にあり、地表の起伏を通らないか。表に無い値は偽と同じに読む——
+    #: 知らない値を構造物に入れると、地図に誤った橋・トンネルが出る。
+    off_surface: bool
+
+
+#: 値の意味は OSM wiki の Key:tunnel の値の表による。
+TUNNEL_VALUES: dict[str, StructureValue] = {
+    "yes": StructureValue("トンネル", True),
+    "avalanche_protector": StructureValue("雪崩・落石よけの覆い", True),
+    # 建物の下・道の下を通るのは道ではなく建物・水路で、道は地表にある。
+    "building_passage": StructureValue("建物の下の通り抜け", False),
+    "culvert": StructureValue("道の下の水路", False),
 }
-BRIDGE_VALUE_LABELS: dict[str, str] = {
-    "yes": "橋",
-    "viaduct": "高架橋",
-    "boardwalk": "木道",
-    "aqueduct": "水路橋",
-    "covered": "屋根付きの橋",
-    "movable": "可動橋",
-    "cantilever": "片持ちの橋",
-    "trestle": "架台の上の橋",
-    "low_water_crossing": "沈下橋",
+#: 値の意味は OSM wiki の Key:bridge の値の表による。
+BRIDGE_VALUES: dict[str, StructureValue] = {
+    "yes": StructureValue("橋", True),
+    "viaduct": StructureValue("高架橋", True),
+    "boardwalk": StructureValue("木道", True),
+    # 運河・水を運ぶ橋で、それに沿う道も橋の上を通る。
+    "aqueduct": StructureValue("水路橋", True),
+    "covered": StructureValue("屋根付きの橋", True),
+    # 動く径間の橋。動く径間だけにこの値を付け、動かない径間は別の値で描く。
+    "movable": StructureValue("可動橋", True),
+    "cantilever": StructureValue("片持ちの橋", True),
+    # 短い径間を架台（bent）で支えて連ねた橋。
+    "trestle": StructureValue("架台の上の橋", True),
+    # wiki の値の表には無いが、使われている値で、吊り橋の意味が明らか。
+    "suspension_bridge": StructureValue("吊り橋", True),
+    # 低い水位のときだけ水面の上を通し、増水で沈む橋で、道は水面すれすれにある。
+    "low_water_crossing": StructureValue("沈下橋", False),
 }
+TUNNEL_VALUE_LABELS = {value: spec.label for value, spec in TUNNEL_VALUES.items()}
+BRIDGE_VALUE_LABELS = {value: spec.label for value, spec in BRIDGE_VALUES.items()}
 #: 側ごとのタグ（`sidewalk:left`等）も同じ表で読む（側ごとのタグは yes・no・separate を持つ）。
 SIDEWALK_VALUE_LABELS: dict[str, str] = {
     "both": "両側にある",
