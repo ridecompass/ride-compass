@@ -1,11 +1,12 @@
 """出てくるルートが、合意した要件（#2213の「要求とシステム要件」）を満たすこと。生成の入口から、頼み方ごとに見る。
 
-見るもの: テストの名前の頭の番号の要件。頼み方（周回・目的地と、距離の指定の有無）は、#2213の「どの頼み方で要るか」の表のとおり。
+見るもの: テストの名前の頭の番号の要件。頭に番号の無いテストは、続けて探す材料を、どんな時に使わないか。頼み方（周回・目的地と、距離の指定の有無）は、#2213の「どの頼み方で要るか」の表のとおり。
 
 ここで見ないもの: 規制の道を走らないこと → `test_route_generation_behavior.py`。待ち時間（要件11）と、見つける本数（要件12）は、小さな街では分からない。
 """
 
 import itertools
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -14,7 +15,9 @@ from app.domain.map_marks import RideBandMark
 from app.domain.route import Coordinates, RouteCandidate
 from app.domain.route_request import FixedPoints
 from app.domain.no_route_reasons import OUT_OF_TIME_REASON, TOO_FAR_FOR_LENGTH_NOTICE
-from app.services.generation_slots import SEARCH_CUT, SearchCut
+from app.domain.cost_preference import MAX_COST_STRENGTH, CostPreference
+from app.domain.errors import SequelExpiredError
+from app.services.generation_slots import SEARCH_CUT, SEARCH_SEQUEL, SearchCut, SearchLeft, SearchSequel
 from tests.route_world import DEPARTURE, generator_for, lattice_ways, node_point, nodes_of, passes_in_order, road_network, town_coordinates, town_node, ways_of
 
 COUNT = 8
@@ -178,6 +181,39 @@ async def test_10_a_search_cut_short_before_it_finds_a_route_says_so(road_networ
     far = FixedPoints(waypoints=[], destination=_at((START[0] + 1, START[1] + 1)))
     found = await generator.generate(_at(START), far, 0.5, COUNT, DEPARTURE)
     assert found.candidates and found.notices == [TOO_FAR_FOR_LENGTH_NOTICE]
+
+
+async def _left(generator, resume: SearchLeft | None = None):
+    """周回・距離ありを、前の材料`resume`から探し、続きの材料と見つけたものを返す。"""
+    sequel = SearchSequel(resume, resume)
+    SEARCH_SEQUEL.set(sequel)
+    found = await generator.generate(_at(START), FixedPoints(waypoints=[], destination=None), 10.0, COUNT, DEPARTURE)
+    return sequel, found
+
+
+async def test_10_a_continued_search_cut_short_before_it_finds_a_route_can_be_continued_again(road_network_root):
+    """時間が足りないだけなら、続けて探す材料を捨てない（もう一度頼めば、残りから探す）。"""
+    generator = await generator_for(road_network_root, TOWN)
+    first, _ = await _left(generator)
+    resume = replace(first.left, untried=replace(first.left.untried, kept=()))
+    cut = SearchCut()
+    cut.ask()
+    SEARCH_CUT.set(cut)
+
+    cut_short, found = await _left(generator, resume)
+
+    assert (found.candidates, found.no_candidates_reason) == ([], OUT_OF_TIME_REASON)
+    assert cut_short.left is resume
+
+
+async def test_a_search_is_not_continued_once_the_weights_of_the_roads_have_changed(road_network_root):
+    """前の表の残りは、その時の道の重さで並べてある。同じ道路網でも重さが変われば（較正値・天気・つまみ）、前の残りでは続けない。"""
+    first, _ = await _left(await generator_for(road_network_root, TOWN))
+    heavier = await generator_for(road_network_root, TOWN, cost_preference=CostPreference(strength=MAX_COST_STRENGTH))
+    now, _ = await _left(heavier)
+
+    with pytest.raises(SequelExpiredError):
+        await _left(heavier, replace(first.left, revision=now.left.revision))
 
 
 async def test_10_a_search_tells_how_many_routes_it_would_show_if_cut_short_now(routes_of):

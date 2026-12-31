@@ -18,7 +18,9 @@ from typing import TYPE_CHECKING
 
 from app.services.road_graph_context import PlacedStops, RoadGraphContext, node_coordinates, require_reach
 from app.domain.stopwatch import elapsed_ms, start_timer, steps_note
-from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchAreaTooSmallError, SearchMemoryBusyError
+from app.domain.errors import (
+    GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchAreaTooSmallError, SearchMemoryBusyError, SequelExpiredError,
+)
 from app.domain.geo import haversine_distance_km
 from app.domain.loop_routing import TracedLoop
 from app.domain.no_route_reasons import (
@@ -33,6 +35,7 @@ from app.domain.no_route_reasons import (
     UNRIDABLE_AGAIN_REASON,
 )
 from app.domain.route_editing import KeepChange, RouteEdit, edited_bands, edited_points
+from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.route_rules import RouteRules, reach_beyond
 from app.domain.route_search import order_of_length, order_of_total, quickest_route
@@ -61,15 +64,17 @@ _MARKS = ("is_lightest", "is_closest", "is_fastest", "is_least_burden", "is_shor
 
 def _label(
     drafts: list[EvaluatedRoute], orders: list[CandidateOrder], marks: Sequence[Collection[str]], kind: RouteKind, name: str | None = None,
+    first: int = 0,
 ) -> list[RouteCandidate]:
     """並べ終えた経路へ応答のid・種類・名前・印・並べた値を付けて候補にする。候補を返す経路はすべて最後にここを通る。
 
-    idは種類と並びの位置から作り、応答の中で一意になる。`name`を渡さなければエンジンが方位から付けた名前のまま。
+    idは種類と並びの位置から作り、応答の中で一意になる。続きの生成は、前に出した本数を`first`に渡し、前の応答のidと重ならないようにする。
+    `name`を渡さなければエンジンが方位から付けた名前のまま。
     """
     return [
         RouteCandidate(**{
             **dict(draft),
-            "id": f"{kind}-{rank:02d}",
+            "id": f"{kind}-{first + rank:02d}",
             "kind": kind,
             **{mark: mark in given for mark in _MARKS},
             "order": order,
@@ -235,8 +240,16 @@ class RouteGenerator:
         if order.target_km is None and fixed.closes and not order.points.waypoints:
             # 出発地のすぐ隣で折り返すだけの経路しか作れない。
             return _Selection.empty(NOTHING_TO_GENERATE, "destination snapped to the origin")
+        sequel = SEARCH_SEQUEL.get(None)
+        resume = None if sequel is None else sequel.resume
+        if resume is not None and resume.revision != context.road.network.revision:
+            raise SequelExpiredError
         selected = await self._engine.select_routes(
-            context, fixed, None if order.target_km is None else order.target_km * 1000, order.max_routes)
+            context, fixed, None if order.target_km is None else order.target_km * 1000, order.max_routes,
+            None if resume is None else resume.untried)
+        if sequel is not None and not selected.out_of_time:
+            sequel.left = None if selected.untried is None else SearchLeft(context.road.network.revision, selected.untried)
+        first = 0 if resume is None else len(resume.untried.given)
         if selected.out_of_time:
             return _Selection.empty(OUT_OF_TIME_REASON, selected.summary)
         if not selected.routes:
@@ -246,9 +259,9 @@ class RouteGenerator:
             order_of = order_of_length if selected.of_length else order_of_total
             orders, marks = [order_of(route.unit) for route in selected.routes], [route.marks for route in selected.routes]
             if not fixed.closes:
-                return _label(drafts, orders, marks, "destination", DESTINATION_ROUTE_NAME)
+                return _label(drafts, orders, marks, "destination", DESTINATION_ROUTE_NAME, first)
             # 目標距離がある周回の名前は、エンジンが方位から付けたもの（同じ方位に複数並びうる）。
-            return _label(drafts, orders, marks, "loop", None if selected.of_length else WAYPOINT_LOOP_NAME)
+            return _label(drafts, orders, marks, "loop", None if selected.of_length else WAYPOINT_LOOP_NAME, first)
 
         return _Selection([route.traced for route in selected.routes], arrange, selected.summary, notices=selected.notices)
 
@@ -310,6 +323,7 @@ class RouteGenerator:
         """今のルートを1か所変えた（道を変えないときは評価し直した）ルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
         started = start_timer()
         kept = isinstance(edit.change, KeepChange)
+        kind: RouteKind = "edited"
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
         radius_km = self._first_radius_km(origin, _Order(points, max_routes, None))
         while True:
@@ -322,6 +336,8 @@ class RouteGenerator:
                     return _Generated([], no_candidates_reason=context)
                 end = await self._engine.resolve_end(context, points.destination)
                 corrected = None if end is None else end.corrected_destination
+                if kept and end is not None:
+                    kind = "loop" if end.node == context.origin_node else "destination"
                 found = await edited_routes(self._engine, context, edit, points.waypoints, end, max_routes, start_time)
                 break
             except RoutingError as exc:
@@ -343,9 +359,6 @@ class RouteGenerator:
             "is_lightest": min(routes, key=lambda route: route.cost_seconds), "is_fastest": quickest_route(routes),
             "is_least_burden": min(routes, key=lambda route: route.penalty.burden_seconds), "is_shortest": min(routes, key=lambda route: route.distance_km),
         }
-        kind: RouteKind = "edited"
-        if kept:
-            kind = "loop" if end is not None and end.node == context.origin_node else "destination"
         labelled = _label(routes, [order_of_total(route.cost_seconds) for route in routes],
                           [{mark for mark, chosen in best.items() if chosen is route} for route in routes], kind,
                           RIDDEN_ROUTE_NAME if kept else EDITED_ROUTE_NAME)

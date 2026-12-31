@@ -90,6 +90,44 @@
         }
       }
     },
+    "/api/routes/generate/{job_id}/more": {
+      "post": {
+        "operationId": "search_more_routes_api_routes_generate__job_id__more_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteGenerateJobCreatedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/routes/generate/{job_id}": {
       "get": {
         "operationId": "get_generate_job_api_routes_generate__job_id__get",
@@ -6919,6 +6957,10 @@
             },
             "type": "array",
             "title": "Notices"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
           }
         },
         "additionalProperties": false,
@@ -6927,7 +6969,8 @@
           "routes",
           "conditions",
           "no_candidates_reason",
-          "notices"
+          "notices",
+          "has_more"
         ],
         "title": "RouteGenerateResponse"
       },

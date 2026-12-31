@@ -16,7 +16,7 @@ interface GenerationNoticeProps {
   onClose: () => void;
 }
 
-// 押した「生成」が候補を出せなかった理由（失敗・候補0件の理由）を、パネルの外の窓で知らせる——パネルの中に
+// 押した「生成」・「＋ 追加」が候補を出せなかった理由（失敗・候補0件の理由）を、パネルの外の窓で知らせる——パネルの中に
 // 出すと設定の本文を押し下げ、補足の文では見落とす。生成を待つ間に開いた地点の小窓・検索の画面の後ろに隠れないよう、前面の層に出す。
 // 候補0件の理由と失敗は色で分ける（空と失敗を混ぜない）。
 export default function GenerationNotice({ notice, hasRoutes, onClose }: GenerationNoticeProps) {
@@ -41,7 +41,8 @@ export default function GenerationNotice({ notice, hasRoutes, onClose }: Generat
   );
 }
 
-function noticeTitle(notice: Notice, hasRoutes: boolean): "empty" | "remade" | "failed" {
+function noticeTitle(notice: Notice, hasRoutes: boolean): "empty" | "remade" | "failed" | "moreEmpty" | "moreFailed" {
+  if (notice.more) return notice.kind === "failed" ? "moreFailed" : "moreEmpty";
   if (hasRoutes) return "remade";
   return notice.kind;
 }

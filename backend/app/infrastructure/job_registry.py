@@ -1,16 +1,17 @@
 """汎用の非同期ジョブレジストリ（プロセス内メモリのみ）。
 
 数十秒かかりうる処理をバックグラウンドジョブ化し、問い合わせで進み方と完了を待てるようにする（変わるまで上限つきで待って返せる）。
-`result`が`Any`なのは、呼び出し元の型をこのモジュールが知らずに済ませるため（循環importの回避）。
+終わったジョブは、結果と一緒に、続けて処理する材料（`sequel`）を持てる。
+`result`・`sequel`が`Any`なのは、呼び出し元の型をこのモジュールが知らずに済ませるため（循環importの回避）。
 """
 
 import asyncio
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
-# 完了したジョブを保持する時間。掃除は次の`create_job()`のついでに行い、定期タスクを持たない。
+# 完了したジョブを保持する時間。続けて処理する材料も同じ時間だけ持つ。掃除は次の`create_job()`のついでに行い、定期タスクを持たない。
 # ルート生成のジョブを打ち切る時間でもあり、根拠は docs/modules/backend/cross-cutting-infrastructure.md「非同期ジョブレジストリ詳細」。
 JOB_TTL_SECONDS = 600.0
 
@@ -31,6 +32,8 @@ class JobDone:
     result: Any
     finished_at: float
     status: Literal["done"] = "done"
+    #: 続けて処理する材料。無ければNone。
+    sequel: Any = None
 
 
 @dataclass(frozen=True)
@@ -86,9 +89,18 @@ def set_showable(job_id: str, count: int) -> None:
         _CHANGED[job_id] = asyncio.Event()
 
 
-def set_done(job_id: str, result: Any) -> None:
-    _JOBS[job_id] = JobDone(result=result, finished_at=time.monotonic())
+def set_done(job_id: str, result: Any, sequel: Any = None) -> None:
+    _JOBS[job_id] = JobDone(result=result, finished_at=time.monotonic(), sequel=sequel)
     _announce_finished(job_id)
+
+
+def renewed_sequel(job_id: str) -> Any:
+    """終わったジョブの、続けて処理する材料。持たない・保持する時間を過ぎていればNone。あれば、保持する時間を今から数え直す。"""
+    record = _JOBS.get(job_id)
+    if not isinstance(record, JobDone) or record.sequel is None or time.monotonic() - record.finished_at > JOB_TTL_SECONDS:
+        return None
+    _JOBS[job_id] = replace(record, finished_at=time.monotonic())
+    return record.sequel
 
 
 def set_failed(job_id: str, error: str) -> None:

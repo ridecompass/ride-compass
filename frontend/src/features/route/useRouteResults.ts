@@ -100,6 +100,17 @@ export function useRouteResults(told: RouteResultsEvents) {
     [selectSegment, showOnMap],
   );
 
+  /** 続きで見つかった候補（1件以上）を、生成した候補の後ろに足し、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。 */
+  const appendGenerated = useCallback(
+    (found: RouteCandidate[]) => {
+      setGenerated((current) => [...current, ...found]);
+      setSelection({ ...NO_SELECTION, routeId: found[0].id });
+      showOnMap(found[0], true);
+      selectSegment(null);
+    },
+    [selectSegment, showOnMap],
+  );
+
   // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは`focusRoute`か`selectAndFocus`が頼む）。
   const select = useCallback(
     (routeId: string, reused: boolean) => {
@@ -192,6 +203,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     /** 区間の詳しくの「区間へ移動」へ渡す値。 */
     segmentOnMap,
     replaceWithGenerated,
+    appendGenerated,
     addEdit,
     clear,
     selectRoute,

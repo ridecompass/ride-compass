@@ -4,10 +4,11 @@
 道を替えるのは、受け取る側（`route_finding.py`）がする。
 """
 
+import hashlib
 import heapq
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from functools import partial
+from functools import cached_property, partial
 from typing import NamedTuple
 
 import numpy as np
@@ -60,6 +61,12 @@ class Sieve:
         #: 引いていない値で並べ、先頭に来たものだけ引いて並べ直せば、全部を引いて並べた順と同じになる。
         self.left = [(one.cost / float(effective_m(one.length_m, target_m)), False, at) for at, one in enumerate(self._paths)]
         heapq.heapify(self.left)
+
+    @cached_property
+    def signature(self) -> bytes:
+        """作った組の並びと、それぞれの重さ・長さの指紋。同じ道の重さで作り直したふるいは、同じ組を同じ番号で持ち、同じ指紋になる。"""
+        values = np.array([(one.cost, one.length_m, one.least) for one in self._paths], dtype=np.float64)
+        return hashlib.blake2b(values.tobytes(), digest_size=16).digest()
 
     def take(self, count: int, line: float) -> list[np.ndarray]:
         """単位コスト`line`を超える組を一覧から外し、先頭の`count`本を、戻る回数が一番少なくなるように結び直して渡す。無くなれば空。着く時刻に通れない所は、

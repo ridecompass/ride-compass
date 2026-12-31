@@ -509,6 +509,7 @@ DB は読まない）。
 | `POST /api/routes/generate` | 202を即座に返す非同期ジョブ投稿。受け付け（`services/route_generation_job.py: admit_route_generation`）が`asyncio.create_task`でジョブ本体（`services/route_generation_job.py: run_route_generation_job`）を起動し、タスク参照を`services/generation_slots.py: GenerationSlots`が保持する（`BackgroundTasks`だとレスポンス送出の失敗でジョブが起動せず、記録したジョブが待ちのまま残る） |
 | `GET /api/routes/generate/{job_id}` | ジョブの状態・結果を取得（`job_registry`、サーバー再起動で失われる）。`wait_seconds`を渡すと、終わるか、切り上げれば見せられる本数（`showable_routes`）が渡した値から変わるまで（上限まで）待って返す |
 | `POST /api/routes/generate/{job_id}/finish` | 探すのを切り上げ、見つけたルートで終えるよう頼む（`services/generation_slots.py: GenerationSlots.finish`）。軽くする計算の途中でも効く。見せられるルートがまだそろっていない・終わった・知らないジョブでは何もせず204 |
+| `POST /api/routes/generate/{job_id}/more` | 終わった生成の続きを探すジョブを起こし、202で`job_id`を返す（`api/routers/routes.py: search_more_routes`）。続きの材料（`infrastructure/job_registry.py: JobDone.sequel`）は頼むたびに打ち切りまでの時間を数え直す（`infrastructure/job_registry.py: renewed_sequel`）。持っていない・続けて探せない・材料を作ってから道路網が変わったときは`domain/errors.py: SequelExpiredError`の410 |
 | `DELETE /api/routes/generate/{job_id}` | 生成をやめる（`services/generation_slots.py: GenerationSlots.cancel`）。待ちに並んでいればその場で抜け、作っている途中なら計算の段の切れ目で止めて枠を返す。やめたジョブは`domain/errors.py: GENERATION_CANCELLED_MESSAGE`の失敗として残る。終わった・知らないジョブにも204 |
 
 - **バックグラウンドジョブはリクエストスコープのDBセッションを使えない**。

@@ -33,7 +33,7 @@ from app.api import dependencies
 from app.services.generation_slots import SEARCH_CUT, GenerationSlots, SearchCut, run_step
 from app.config import settings
 from app.domain.cost_axes import EFFORT_AXES
-from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE, SEQUEL_EXPIRED_MESSAGE
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_classes import AvoidanceClassification
@@ -62,7 +62,12 @@ from tests.route_world import (
     Weather,
     at,
     grid_network,
+    lattice_ways,
+    node_point,
+    road_network,
     serve_road_network,
+    town_coordinates,
+    town_node,
 )
 
 #: ASGIの代役がHTTPの相手として名乗る番地（レート制限の鍵になる）。
@@ -472,6 +477,70 @@ async def test_a_search_that_runs_too_long_is_cut_short_and_returns_what_it_foun
     await run_route_generation_job(job_id, GenerationSlots(1, 0), cut, "rider", lambda exc: None, generate)
 
     assert job_registry.get_job(job_id).result is found
+
+
+def _town() -> RoadNetwork:
+    """1辺4kmの街の格子（5kmの周回を、続けて何度も探せるだけの道がある）。"""
+    return road_network(lattice_ways(17), town_coordinates(4))
+
+
+async def _loops(client, town):
+    origin = node_point(town, town_node(2, 2))
+    body = {"latitude": origin.latitude, "longitude": origin.longitude, **ALWAYS_SENT, "distance_km": 5.0, "max_routes": 3}
+    return (await client.post("/api/routes/generate", json=body)).json()["job_id"]
+
+
+async def test_a_search_continues_with_new_routes_until_none_are_left(client, world, monotonic_clock):
+    """続きは前に出したルートを繰り返さず、idも前の応答と重ならない（画面は前の候補の後ろへ足す）。印は最初の応答だけが持つ。
+    探し尽くしたら、続けて探せないと答え、それ以上は頼めない。続きも生成の回数の制限に数えるので、頼む前に窓を進める。"""
+    town = _town()
+    await world.serve(town)
+    job_id, answers = await _loops(client, town), []
+    while not answers or answers[-1]["has_more"]:
+        assert len(answers) < 50, "続きが尽きない"
+        if answers:
+            monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
+            response = await client.post(f"/api/routes/generate/{job_id}/more")
+            assert response.status_code == 202, response.text
+            job_id = response.json()["job_id"]
+        answers.append((await _wait(client, job_id))["result"])
+
+    routes = [route for answer in answers for route in answer["routes"]]
+    assert len(answers) > 2 and answers[0]["routes"]
+    assert len({route["id"] for route in routes}) == len(routes)
+    assert len({frozenset(route["node_ids"]) for route in routes}) == len(routes)
+    assert not any(route[mark] for answer in answers[1:] for route in answer["routes"] for mark in ("is_lightest", "is_closest"))
+    monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
+    response = await client.post(f"/api/routes/generate/{job_id}/more")
+    assert (response.status_code, response.json()["detail"]) == (410, SEQUEL_EXPIRED_MESSAGE)
+
+
+async def test_a_route_to_a_destination_without_a_distance_cannot_be_continued(client):
+    """距離の指定が無ければ、一番良いルートを出しきっている。"""
+    response = await _post(client, distance_km=None)
+    result = (await _wait(client, response.json()["job_id"]))["result"]
+
+    assert not result["has_more"]
+    assert (await client.post(f"/api/routes/generate/{response.json()['job_id']}/more")).status_code == 410
+
+
+async def test_a_search_cannot_be_continued_on_a_road_network_other_than_the_one_it_began_on(client, world):
+    """続きは、前に作った表の残りから探す。道路網が新しくなっていたら、前の表は使えない。"""
+    await world.serve(_town())
+    job_id = await _loops(client, _town())
+    assert (await _wait(client, job_id))["result"]["has_more"]
+    await world.serve(_town())
+
+    more = (await client.post(f"/api/routes/generate/{job_id}/more")).json()["job_id"]
+
+    assert await _wait(client, more) == {"status": "failed", "error": SEQUEL_EXPIRED_MESSAGE}
+
+
+async def test_an_unknown_job_cannot_be_continued(client):
+    """保持する時間を過ぎたジョブは、知らないジョブになる（`test_job_registry.py`）。"""
+    response = await client.post("/api/routes/generate/no-such-job/more")
+
+    assert (response.status_code, response.json()["detail"]) == (410, SEQUEL_EXPIRED_MESSAGE)
 
 
 async def test_asking_an_unknown_job_to_finish_is_not_refused(client):

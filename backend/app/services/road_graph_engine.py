@@ -40,6 +40,7 @@ from app.domain.route import (
 )
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics, build_lazy_road_graph, build_search_graph_statics
 from app.domain.road_shapes import RoadShapes
+from app.domain.route_finding import Untried
 from app.domain.turn_structure import (
     turn_cost,
     TurnExpandedStructure,
@@ -323,10 +324,10 @@ class RoadGraphEngine:
         return PlacedStops(nodes, end.node, tuple(ridden))
 
     async def select_routes(
-        self, context: RoadGraphContext, stops: PlacedStops, target_m: float | None, max_routes: int,
+        self, context: RoadGraphContext, stops: PlacedStops, target_m: float | None, max_routes: int, untried: Untried | None = None,
     ) -> SelectedRoutes:
-        """`stops`を順に通るルートを探して選ぶ（`route_selection.py: select_routes`）。`target_m`は目標距離（指定が無ければNone）。"""
-        return await run_step(select_routes, context, stops, target_m, max_routes)
+        """`stops`を順に通るルートを探して選ぶ（`route_selection.py: select_routes`）。`target_m`は目標距離（指定が無ければNone）、`untried`は続きを探す材料。"""
+        return await run_step(select_routes, context, stops, target_m, max_routes, untried)
 
     def path_of(self, context: RoadGraphContext, edge_ids: Sequence[str]) -> list[int]:
         """送られたルートの道のidの列を、区間の番号の列にする。今の道路網に無い区間があれば`RoutingError`。"""

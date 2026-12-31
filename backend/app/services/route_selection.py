@@ -12,7 +12,7 @@ from app.domain.loop_routing import TracedLoop, waypoint_offsets_along
 from app.domain.dead_ends import beyond_one_road
 from app.domain.road_costs import Closed, ClosedAhead, RoadCosts, lightest_through
 from app.domain.road_network import edge_key
-from app.domain.route_finding import RoadMap, RouteSearch
+from app.domain.route_finding import RoadMap, RouteSearch, Untried
 from app.domain.route_measure import MeasuredRoute
 from app.domain.route_rules import RouteRules, finish_gap
 from app.domain.search_graph import EDGE_VALUE_DTYPE
@@ -40,10 +40,14 @@ class SelectedRoutes:
     #: 目標距離のルートが1本も見つからないうちに、探すのを切り上げたか。
     out_of_time: bool = False
     notices: list[str] = field(default_factory=list)
+    #: 続けて探す材料（`domain/route_finding.py: FoundRoutes.untried`）。
+    untried: Untried | None = None
 
 
-def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float | None, max_routes: int) -> SelectedRoutes:
-    """`stops`を順に通るルートを探して選ぶ。`target_m`は目標距離（指定が無ければNone）。"""
+def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float | None, max_routes: int,
+                  untried: Untried | None = None) -> SelectedRoutes:
+    """`stops`を順に通るルートを探して選ぶ。`target_m`は目標距離（指定が無ければNone）。`untried`は前の検索が残した材料で、あればその続きを探す
+    （同じ条件・同じ出発時刻の要求で使う）。"""
     started, rules = start_timer(), RouteRules.of(context.tuning)
     begins = 0.0 if not stops.ridden else _hours_to_ride(context, stops.ridden)
     places = _places(context, stops)
@@ -66,12 +70,12 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     cut = SEARCH_CUT.get(SearchCut())
     with cut.listened() as stopped:
         search = RouteSearch(costs, roads, rules, stops=places, count=max_routes, finish_gap=finish_gap(context.tuning),
-                             workers=usable_processors(), stopped=stopped, showable=cut.showable)
+                             workers=usable_processors(), stopped=stopped, showable=cut.showable, untried=untried)
         found = search.routes(target_m)
         out_of_time = target_m is not None and stopped() and not found.routes
     routes = [SelectedRoute(_traced(context, stops, picked.route), picked.route.unit, picked.marks) for picked in found.routes]
     summary = f"made={found.made} picked={len(routes)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
-    return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices)
+    return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices, found.untried)
 
 
 def _places(context: RoadGraphContext, stops: PlacedStops) -> list[int]:

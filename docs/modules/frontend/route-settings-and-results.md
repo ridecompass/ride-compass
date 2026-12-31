@@ -69,7 +69,8 @@
 | `features/route/useRouteEditLook.ts` | ルート編集の間の地図の見え方（薄める道・押せる候補・囲む所・札）を、編集の面へ渡す値から導く |
 | `features/route/RouteEditPanel/RouteEditPanel.tsx` | ルート編集の面。上の帯（候補へ戻る・逆回り・戻すの行と、道指定の流れの段の行）、たたんでも残す所（ルート全体の値・進めるボタン・候補のカード）、開いた中身（候補が並ぶ間はグラフ、ほかは変更した所と、その中の難所）の3つを、PC は「ルートの候補」の中に積み、スマホは上の帯と下の板へ分けて置く |
 | `features/route/RouteEditPanel/OverlayProfile.tsx`・`features/route/routeOverlay.ts` | 候補が並ぶ間の、今の道と候補を重ねたグラフと、その横軸（下記「ルート編集」） |
-| `features/route/RouteOutcome/CandidateCards.tsx` | 候補のカードの1段と、その上の並べ方・印の凡例。「ルートの候補」とルート編集の候補が同じものを使う |
+| `features/route/RouteOutcome/CandidateCards.tsx` | 候補のカードの1段と、その上の並べ方・印の凡例。「ルートの候補」とルート編集の候補が同じものを使う。呼ぶ側が渡す物（`trailing`）をカードの段の右端に置く |
+| `features/route/RouteOutcome/MoreRoutesButton.tsx` | 候補のカードの段の右端の「＋ 追加」（下記「候補を足す」）。探している間は、同じ所を経過の秒と ✕ に替える |
 | `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（元にしたルートのidと組で、作った順）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・編集で作ったルートの元との差が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは編集したルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。編集で作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
 | `features/route/RouteOutcome/RouteOutcome.tsx` | 「ルートの候補」の中身: 生成前・生成中・候補0件・失敗の案内、候補の一覧（横に並ぶカード`components/ui/ChoiceCards/ChoiceCards.tsx`。並べ方のボタンと印の凡例の行・上の縁の名前と印・候補全体の1kmあたりの負荷の段の色で塗る下の帯・区切りの線と、見比べる値［`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`］）と、選んだ候補の詳細（`RouteOutcomeDetail`: データが欠けた道のりの注意・道のりのグラフ・編集で作ったルートなら`EditDifference`。カードの下に続ける。道のりのグラフは既定で畳み、「標高と負荷」・獲得標高・候補の負荷の合計の1行のボタンだけを出す——候補を見比べる間は詳細を低く保ち、地図を広く残す。開くと候補を選び直しても開いたままにする。スマホの板では、グラフの開け閉めを板の段と1つにし、`EditDifference`も開いた段でだけ出す。区間を選んでいる間は、その行の右に「区間へ移動」を出し、畳んでいても地図をその区間へ寄せられる）、編集中は`RouteEditPanel.tsx: RouteEditPanel`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。費用の軸の一覧（`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`）を読み、内訳の行の名前と色を引いて、子と編集面へ渡す。編集で作った経路が既にある候補と同じ道で、その候補を選んだときは、一覧の上にそのことを候補の名前で出す。選んだカードは、一覧の横だけを送って見える範囲へ出す |
 | `features/route/RouteCandidateActions/RouteCandidateActions.tsx` | 選んでいる候補1本への操作の持ち主。「走行開始」（`RideRouteButton`。その候補で走行モードを始める。`app/RoutePanels.tsx: outcomeParts`が「ルートの候補」の見出しの行に置き、走っている間は出さない）と「編集」（`EditRouteButton`。ルート編集を始め、区間の選択を外す）と、「その他（⋮）」の奥に並べる「GPX出力」。編集の間は出さない（「その他」ごと出さない） |
@@ -208,6 +209,8 @@
 backendの入れ替えでジョブが消えて見つからない等）、打ち切らずに問い合わせ直す。
 
 **「結果を表示」は、一度押したら結果が届くまで押せなくする**（`features/route/useRouteGeneration.ts: showResult`）。結果が届くと同じ所が「ルート生成」に戻るので、続けて押すと作り直しを頼んでしまう。頼めなかった時は押せる形へ戻す。
+
+**候補を足す**: 生成の結果が続けて探せると言う（応答の`has_more`）間、候補の段の右端に「＋ 追加」を出す（`features/route/useRouteGeneration.ts: useRouteGeneration`の`more`）。押すと同じ条件の続きを頼み（`features/route/routeApi.ts: searchMoreRoutes`）、見つかった候補を一覧の後ろに足して先頭を選ぶ（`features/route/useRouteResults.ts: appendGenerated`）。探し尽くした（新しい候補が無く、続けて探せない）か、続きの材料が消えていた（受け付けで410）なら押せなくし、案内の窓で知らせる。新しい候補が無くても続けて探せる（時間切れ等。応答の理由を出す）か、探す途中で失敗したなら、案内の窓で知らせて押せる形に戻す——ジョブの失敗は種類を文でしか受け取らないので、材料が消えた失敗も押せる形に戻し、もう一度押すと同じ失敗を知らせる。作り直す・消すと、探している続きをやめる。生成を待つ間は押せない（作り直す結果で候補が入れ替わる）。続きの切り上げ（`/finish`）は画面に出さない。
 
 **1回の問い合わせでbackendに、終わるか見せられる本数が変わるまで待たせる秒（`infrastructure/job_registry.py: JOB_WAIT_MAX_SECONDS`、生成物の
 `job_wait_seconds`）は、本番のbackendの手前のnginxが応答を待つ上限（`proxy_read_timeout`、300秒）に収める。** 待ってから

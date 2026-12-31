@@ -31,7 +31,7 @@ from app.domain.route_request import (
 )
 from app.domain.map_marks import MapMarks
 from app.domain.geo import Latitude, Longitude, haversine_distance_km
-from app.domain.errors import GENERATION_BUSY_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, SequelExpiredError
 from app.domain.route import Coordinates, Waypoints
 from app.domain.route_editing import RouteEdit, edited_bands
 from app.infrastructure import job_registry
@@ -169,6 +169,25 @@ async def generate_routes(
     if job_id is None:
         raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
     return RouteGenerateJobCreatedResponse(job_id=job_id)
+
+
+@router.post("/api/routes/generate/{job_id}/more", response_model=RouteGenerateJobCreatedResponse, status_code=202)
+async def search_more_routes(
+    job_id: str, http_request: Request, slots: GenerationSlots = Depends(get_generation_slots),
+) -> RouteGenerateJobCreatedResponse:
+    """終わった生成`job_id`の続きを探すジョブを起こす。進み方・結果・切り上げ・取り消しは、生成と同じ口で扱う。結果の`routes`は新しく見つかった分
+    だけで、そのidは前の応答のidと重ならない。続きのジョブにも、続きを頼める。
+
+    続きの材料は、生成の結果と同じ時間だけ持ち、頼むたびに数え直す。持っていなければ410。"""
+    enforce_rate_limit(http_request, "generate", settings.generate_rate_limit_per_minute)
+    sequel = job_registry.renewed_sequel(job_id)
+    if sequel is None:
+        raise SequelExpiredError
+    generate, left = sequel
+    created = admit_route_generation(slots, client_id(http_request), failure_reply, generate, left)
+    if created is None:
+        raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
+    return RouteGenerateJobCreatedResponse(job_id=created)
 
 
 @router.get("/api/routes/generate/{job_id}", response_model=RouteGenerateJobStatusResponse)

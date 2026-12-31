@@ -33,6 +33,7 @@ export const PROPS: GenerationProps = {
 
 export function renderGeneration(props: Partial<GenerationProps> = {}) {
   const onGenerated = vi.fn();
+  const onMore = vi.fn();
   const onOutcome = vi.fn();
   const onOriginMissing = vi.fn();
   const rendered = renderHook(
@@ -43,6 +44,7 @@ export function renderGeneration(props: Partial<GenerationProps> = {}) {
         origin: ORIGIN,
         ...p,
         onGenerated,
+        onMore,
         onOutcome,
         onOriginMissing,
       });
@@ -50,7 +52,7 @@ export function renderGeneration(props: Partial<GenerationProps> = {}) {
     },
     { initialProps: { ...PROPS, ...props } },
   );
-  return { ...rendered, onGenerated, onOutcome };
+  return { ...rendered, onGenerated, onMore, onOutcome };
 }
 
 export type RenderedGeneration = ReturnType<typeof renderGeneration>;
