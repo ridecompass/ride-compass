@@ -92,7 +92,7 @@ export function BandMarkTags({
           color={palette.semantic.pin_waypoint}
           icon={<Lock />}
           number={number}
-          name={t("road", { number })}
+          name={t("road", { number: String(number) })}
           usage={t("roadUsage")}
           pressed={road.id === selectedRoad}
           onPress={() => onRoadPress(road.id)}
@@ -106,7 +106,7 @@ export function BandMarkTags({
           at={band.path[Math.floor(band.path.length / 2)]}
           color={palette.semantic.ride_band_mark}
           icon={<Magnet />}
-          name={t("magnet", { number: index + 1 })}
+          name={t("magnet", { number: String(index + 1) })}
           usage={t("magnetUsage")}
           pressed={index === selectedBand}
           onPress={() => onBandPress(index)}

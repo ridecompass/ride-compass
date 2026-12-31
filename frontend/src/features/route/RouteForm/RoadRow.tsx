@@ -55,7 +55,7 @@ export default function RoadRow({
           <Lock aria-hidden="true" />
           {t("roadMust")}
         </Badge>
-        {joins !== null && joins > 0 && <Badge variant="warning">{t("roadJoins", { count: joins })}</Badge>}
+        {joins !== null && joins > 0 && <Badge variant="warning">{t("roadJoins", { count: String(joins) })}</Badge>}
       </span>
       <div className="ml-auto flex flex-none items-center gap-0.5">
         <Button
