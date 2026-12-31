@@ -11,15 +11,6 @@ from app.domain.msm import MsmBlock
 from app.domain.msm_grid import ForecastTime
 from app.domain.time_frames import TimeFrame, frames_from
 from app.domain.time_zone import JST
-from app.domain.way_value_formula import (
-    FormulaNode,
-    Unary,
-    const,
-    evaluate_formula,
-    feature,
-    mul,
-    sub,
-)
 
 
 #: 時速（km/h）を秒速（m/s）へ直す割る数。
@@ -28,19 +19,6 @@ _KMH_PER_MS = 3.6
 
 def kmh_to_ms(speed_kmh: float) -> float:
     return speed_kmh / _KMH_PER_MS
-
-
-def _wind_component_formulas(
-    wind_speed_ms: FormulaNode, wind_direction_deg: FormulaNode, travel_bearing_deg: FormulaNode
-) -> tuple[FormulaNode, FormulaNode]:
-    """風を進行方向の成分（正が向かい風）と横成分へ分解する木（m/s）。"""
-    # wind_direction_degは気象学の慣習で「風が吹いてくる方向」。走行方位との差が0で
-    # 正面からの向かい風、180で背後からの追い風。
-    angle = mul(sub(wind_direction_deg, travel_bearing_deg), const(math.pi / 180))
-    return mul(wind_speed_ms, Unary(op="cos", arg=angle)), mul(wind_speed_ms, Unary(op="sin", arg=angle))
-
-
-_HEADWIND, _CROSSWIND = _wind_component_formulas(feature("speed"), feature("direction"), feature("bearing"))
 
 
 @njit(cache=True, nogil=True)
@@ -58,10 +36,12 @@ def drag_increases_m2_s2(headwind_ms: np.ndarray, crosswind_ms: np.ndarray, trav
 
 
 def wind_components(wind_speed_ms, wind_direction_deg, travel_bearing_deg) -> tuple[np.ndarray, np.ndarray]:
-    """`_wind_component_formulas`を値で評価する（m/s）。引数はスカラーまたはnumpyの規則で揃う配列。"""
-    inputs = {"speed": wind_speed_ms, "direction": wind_direction_deg, "bearing": travel_bearing_deg}
-    return evaluate_formula(_HEADWIND, inputs, {}), evaluate_formula(_CROSSWIND, inputs, {})
-
+    """風を進行方向の成分（正が向かい風）と横成分へ分解する（m/s）。引数はスカラーまたはnumpyの規則で揃う配列。"""
+    # wind_direction_degは気象学の慣習で「風が吹いてくる方向」。走行方位との差が0で
+    # 正面からの向かい風、180で背後からの追い風。
+    speed = np.asarray(wind_speed_ms, dtype=float)
+    angle = (np.asarray(wind_direction_deg, dtype=float) - np.asarray(travel_bearing_deg, dtype=float)) * (math.pi / 180)
+    return speed * np.cos(angle), speed * np.sin(angle)
 
 
 def nearest_hour(hours: float | np.ndarray) -> np.ndarray:

@@ -245,8 +245,8 @@ describe("useMapView", () => {
                 { key: "surface", label: "路面", short_label: null },
               ],
               rows: [
-                avoidanceRow("fixed.motorway", "fixed", { heading: "legal", default: "exclude", selectable: false }),
-                avoidanceRow("surface.paved", "surface", { default: "avoid" }),
+                avoidanceRow("fixed", "motorway", { heading: "legal", default: "exclude", selectable: false }),
+                avoidanceRow("surface", "paved", { default: "avoid" }),
               ],
             },
           }),

@@ -10,7 +10,7 @@ from app.domain.time_zone import JST
 from app.domain.traffic_regulation import RegulationSlot
 from tests.route_world import (
     DEPARTURE, STRAIGHT_THROUGH_THE_CENTER, NODE_OF, at, generator_for, lattice_ways, node_point, nodes_of, passes_in_order, road_network,
-    straight_through_the_center_prohibited, town_coordinates, town_node,
+    straight_through_the_center_prohibited, town_coordinates, town_node, ways_of,
 )
 
 _TOWN = road_network(lattice_ways(17), town_coordinates(4))
@@ -64,4 +64,4 @@ async def test_a_blocked_road_does_not_hide_the_open_one_between_the_same_two_pl
     [route, *_] = (await generator.generate(
         node_point(network, 1), FixedPoints(waypoints=[], destination=node_point(network, 3)), None, 3, DEPARTURE)).candidates
 
-    assert nodes_of(route) == [1, 2, 3] and all(not edge.startswith("10") for edge in route.edge_ids)
+    assert nodes_of(route) == [1, 2, 3] and ways_of(route) == [11, 12]

@@ -230,52 +230,42 @@ class DbCategoricalMaterial(_DbMaterial):
     road_fact: RoadFact | None = None
 
 
-class ProfileMaterial(_Material):
+class _ComputedMaterial(_Material):
+    """DBの値式とタイルの欄を持たない材料。"""
+
+    tile_property: ClassVar[None] = None
+    value_sql: ClassVar[None] = None
+    per_km: ClassVar[bool] = False
+    not_applicable_values: ClassVar[frozenset[str]] = frozenset()
+    road_fact: ClassVar[None] = None
+
+
+class ProfileMaterial(_ComputedMaterial):
     """道路網の配列を作るときに区間の標高の断面から求める数値の材料（`domain/road_network_build.py`）。"""
 
     dtype: ClassVar[MaterialDType] = "numeric"
-    tile_property: ClassVar[None] = None
-    value_sql: ClassVar[None] = None
-    per_km: ClassVar[bool] = False
     value_labels: ClassVar[dict[str, str]] = {}
-    not_applicable_values: ClassVar[frozenset[str]] = frozenset()
-    road_fact: ClassVar[None] = None
 
 
-class PointMaterial(_Material):
+class PointMaterial(_ComputedMaterial):
     """道路網の配列を作るときに、区間の上の点（自転車を降りるか通れない点）から求める真偽の材料。"""
 
     dtype: ClassVar[MaterialDType] = "boolean"
-    tile_property: ClassVar[None] = None
-    value_sql: ClassVar[None] = None
-    per_km: ClassVar[bool] = False
     value_labels: ClassVar[dict[str, str]] = {}
-    not_applicable_values: ClassVar[frozenset[str]] = frozenset()
-    road_fact: ClassVar[None] = None
 
 
-class RegulationMaterial(_Material):
+class RegulationMaterial(_ComputedMaterial):
     """区間に当たった交通規制の組から、時刻を決めて求める分類の材料（`domain/traffic_regulation.py`）。配列の列の値は、時刻で変わらない組だけで決めた値。"""
 
     dtype: ClassVar[MaterialDType] = "categorical"
-    tile_property: ClassVar[None] = None
-    value_sql: ClassVar[None] = None
-    per_km: ClassVar[bool] = False
     value_labels: dict[str, str]
-    not_applicable_values: ClassVar[frozenset[str]] = frozenset()
-    road_fact: ClassVar[None] = None
 
 
-class RoadClassMaterial(_Material):
+class RoadClassMaterial(_ComputedMaterial):
     """道の区分から都度作る分類の材料（`domain/road_classes.py: material_spec`。値は`domain/road_classes.py: class_columns`）。タイルに載らず、DBに値を持たないので欠損率も測らない。"""
 
     dtype: ClassVar[MaterialDType] = "categorical"
-    tile_property: ClassVar[None] = None
-    value_sql: ClassVar[None] = None
-    per_km: ClassVar[bool] = False
     value_labels: dict[str, str]
-    not_applicable_values: ClassVar[frozenset[str]] = frozenset()
-    road_fact: ClassVar[None] = None
     coverage: CoverageExcluded
 
 
