@@ -3,9 +3,8 @@
 import { Callout } from "@/components/ui/Callout/Callout";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
-import { LegendBand } from "@/features/map/LegendBand/LegendBand";
 import {
   LAYER_DATA_STATUS_LABELS,
   layerDataStatusNotice,
@@ -32,6 +31,8 @@ interface LensControlProps {
   totalLabel: string | null;
   /** 今のレンズの凡例（ルートの前は道路、後はルートの線。どちらも呼ぶ側が組む）。 */
   legend: readonly LegendEntry[];
+  /** 何も塗っていない間（`legend`に段が無い間）にピルへ淡く出す物差しの段（総合のレンズの凡例）。 */
+  sampleLegend: readonly LegendEntry[];
   /** ルート確定済みか（レンズを選んでいないときのピルの名前が、ルートの前後で変わる）。 */
   hasDetail: boolean;
   /** 周りの道の塗りが引いている値の扱いの但し書き（前に出た予報の風で塗っている等）。無ければnull。 */
@@ -52,6 +53,7 @@ export default function LensControl({
   axisOptions,
   totalLabel,
   legend,
+  sampleLegend,
   hasDetail,
   caveat,
   catalogNotice,
@@ -72,7 +74,8 @@ export default function LensControl({
   const totalPill = unselected && hasDetail ? totalLabel : null;
   const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
-  // 帯には数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと重みを変えたときに色と食い違う。道ごとの値は、
+  const painting = legend.some((entry) => !entry.isFallback);
+  // 物差しには数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと重みを変えたときに色と食い違う。道ごとの値は、
   // 道を押した小窓が出す。
 
   return (
@@ -95,7 +98,8 @@ export default function LensControl({
             <BurdenPaintIcon size={14} />
             <span className="flex-shrink-0 font-bold">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
-            <LegendBand entries={legend} />
+            {/* 楔の形で、道を1本の物差しで塗る入口と読ませる。何も塗っていない間も見本の段を淡く出し、形をいつも見せる。 */}
+            <LensScale entries={painting ? legend : sampleLegend} muted={!painting} />
             <DisclosureMark className="flex-none text-muted" />
           </Button>
         </PopoverTrigger>
@@ -149,5 +153,30 @@ export default function LensControl({
         </PopoverContent>
       </Popover>
     </div>
+  );
+}
+
+/** 段の色を左から右へなめらかにつなぎ、高さが少→多へ増す楔の形の物差し。受け皿の行は段に数えず、段が無ければ何も描かない。 */
+function LensScale({ entries, muted }: { entries: readonly LegendEntry[]; muted: boolean }) {
+  const gradientId = useId();
+  const bands = entries.filter((entry) => !entry.isFallback);
+  if (bands.length === 0) return null;
+  return (
+    <svg
+      aria-hidden="true"
+      width="44"
+      height="12"
+      viewBox="0 0 44 12"
+      className={muted ? "flex-none opacity-55" : "flex-none"}
+    >
+      <defs>
+        <linearGradient id={gradientId}>
+          {bands.map((band, i) => (
+            <stop key={band.key} offset={`${(i / Math.max(1, bands.length - 1)) * 100}%`} stopColor={band.color} />
+          ))}
+        </linearGradient>
+      </defs>
+      <polygon points="0,11 0,7 44,1 44,11" fill={`url(#${gradientId})`} />
+    </svg>
   );
 }

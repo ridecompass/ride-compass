@@ -1,5 +1,5 @@
 /**
- * `LensControl.tsx`——「負荷の色分け」のピルが今のレンズと色の帯を示し、開いた一覧でレンズを1つ選び・外すこと。
+ * `LensControl.tsx`——「負荷の色分け」のピルが今のレンズと色の物差しを示し、開いた一覧でレンズを1つ選び・外すこと。
  *
  * ここで見ないもの:
  * - 選択肢・凡例の中身を費用の軸の一覧から組むこと → `features/map/view/lens.test.ts`
@@ -37,6 +37,7 @@ function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
       axisOptions={OPTIONS}
       totalLabel="総合"
       legend={LEGEND}
+      sampleLegend={LEGEND}
       hasDetail={false}
       caveat={null}
       catalogNotice={null}
