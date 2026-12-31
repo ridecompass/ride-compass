@@ -31,14 +31,12 @@ describe("レンズの線", () => {
 
   it("走る条件だけを変えても、タイルを取り直さない", () => {
     const { map, handle } = createRecordingMap();
-    rebuild(map, shown({ surface: true }, { ...LOOK, wayConditions: { bearing_deg: 0, speed_kmh: 20 } }));
+    rebuild(map, shown({ surface: true }, { ...LOOK, wayConditions: { bearing_deg: 0 } }));
     const callsBefore = handle.trace.length;
 
     applyScene(
       map as never,
-      buildMapScene(
-        sceneInputsFrom(shown({ surface: true }, { ...LOOK, wayConditions: { bearing_deg: 135.5, speed_kmh: 20 } })),
-      ),
+      buildMapScene(sceneInputsFrom(shown({ surface: true }, { ...LOOK, wayConditions: { bearing_deg: 135.5 } }))),
     );
 
     // 条件を読む式の当て直し（塗りと絞り込み）のほかは、地図に何もしない。

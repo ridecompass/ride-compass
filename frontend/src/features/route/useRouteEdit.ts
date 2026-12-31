@@ -11,14 +11,12 @@ import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import { ringPath } from "@/features/route/useRouteMarks";
 import { errorMessage } from "@/lib/apiError";
-import { bandListEdits, thinnedBandPath } from "@/lib/rideBand";
+import { bandListEdits } from "@/lib/rideBand";
 import { kmsAtPoint, pointAtKm, routeTrack } from "@/lib/routeDistance";
 import type { Coordinates, HardSpot, RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
 
 /** 1回に並べる候補の数。 */
 const MAX_OPTIONS = 3;
-/** 逆回りで、今のルートの全体に沿って引く走りたい所の幅（m）。 */
-const REVERSE_BAND_WIDTH_M = 300;
 
 /** 編集中のルートの形。 */
 interface Shape {
@@ -128,7 +126,7 @@ let made = 0;
 /** 生成の口は毎回同じidを返すので、候補の中で重ならないidを振る。 */
 const numbered = (route: RouteCandidate): RouteCandidate => ({ ...route, id: `edit-option-${++made}` });
 
-/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。門・柵等の1か所は、範囲の終わりにあるものまで数える。 */
+/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。柵・エレベーター等の1か所は、範囲の終わりにあるものまで数える。 */
 export const spotsWithin = (spots: readonly HardSpot[], [from, to]: readonly [number, number]) =>
   spots.flatMap(({ start_km, end_km }, i) => (end_km > from && (start_km < to || end_km <= to) ? [i] : []));
 
@@ -260,11 +258,9 @@ export function useRouteEdit({
     const last = session.shapes.at(-2);
     if (last !== undefined && last.reversed !== now.reversed) return last;
     const reversed = !now.reversed;
-    const line = now.current.geometry.coordinates.map(([longitude, latitude]) => ({ longitude, latitude }));
-    const band = mapMark({ path: thinnedBandPath(line.reverse()), widthM: REVERSE_BAND_WIDTH_M });
     // 元の向きへ戻ったら、変更した所は編集を始めたルートと比べて数える。
     const base = reversed ? now.base : (editingRoute ?? now.base);
-    const [made] = await ask(session, { base, current: now.current, reversed }, { kind: "reverse", band });
+    const [made] = await ask(session, { base, current: now.current, reversed }, { kind: "reverse" });
     return { base: reversed ? made : base, current: made, reversed };
   };
   /** 向きを変える。`listed`なら候補に並べ、変える前の形へ戻るだけのときと`listed`でないときは、そのまま変える。 */

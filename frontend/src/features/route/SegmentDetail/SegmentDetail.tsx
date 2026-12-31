@@ -105,7 +105,7 @@ export default function SegmentDetail({
           </TabsList>
           <div className="mt-1.5">
             <TabsContent value="road">
-              <RoadTab rows={segmentRoadRows(segment, layers, avoidance.rows, roadLayerIds)} facts={facts} />
+              <RoadTab {...segmentRoadRows(segment, layers, avoidance.rows, roadLayerIds)} facts={facts} />
             </TabsContent>
             <TabsContent value="elevation">
               <ElevationTab segment={segment} signed={route !== null} />

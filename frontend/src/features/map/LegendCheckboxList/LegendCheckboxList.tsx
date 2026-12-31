@@ -4,9 +4,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { List } from "@/components/ui/List/List";
-import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import { ShortLabel } from "@/components/ui/ShortLabel/ShortLabel";
-import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
+import { ZoomOrCheckbox } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { hiddenAfterToggleAll } from "@/features/map/view/legendFilters";
 import { cn } from "@/lib/cn";
 import { groupRuns } from "@/lib/groupRuns";
@@ -49,16 +48,14 @@ export default function LegendCheckboxList({
   return (
     <>
       <label className="flex cursor-pointer items-center gap-1.5">
-        {onZoomToShow ? (
-          <ZoomToShowButton target={headingName} onPress={onZoomToShow} />
-        ) : (
-          <Checkbox
-            size="compact"
-            checked={hiddenKeys.length === 0}
-            onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
-            aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
-          />
-        )}
+        <ZoomOrCheckbox
+          target={headingName}
+          onZoomToShow={onZoomToShow}
+          size="compact"
+          checked={hiddenKeys.length === 0}
+          onCheckedChange={() => onSetHidden(hiddenAfterToggleAll(legend, hiddenKeys))}
+          aria-label={heading ? t("toggleAllOf", { heading }) : t("toggleAll")}
+        />
         <span className="text-caption font-bold text-muted">{headingName}</span>
       </label>
       {groupRuns(legend, (entry) => entry.group).map((run, index) => (
@@ -69,16 +66,14 @@ export default function LegendCheckboxList({
               <li key={entry.key} className={cn(entry.isFallback && FALLBACK_ROW_CLASS)}>
                 <LegendRow entry={entry}>
                   <label className="text-caption flex items-center gap-1.5 break-words">
-                    {onZoomToShow ? (
-                      <ZoomToShowButton target={entry.label} onPress={onZoomToShow} />
-                    ) : (
-                      <Checkbox
-                        size="compact"
-                        checked={!hiddenKeys.includes(entry.key)}
-                        onCheckedChange={() => onToggle(entry.key)}
-                        aria-label={entry.label}
-                      />
-                    )}
+                    <ZoomOrCheckbox
+                      target={entry.label}
+                      onZoomToShow={onZoomToShow}
+                      size="compact"
+                      checked={!hiddenKeys.includes(entry.key)}
+                      onCheckedChange={() => onToggle(entry.key)}
+                      aria-label={entry.label}
+                    />
                     {renderSwatch(entry)}
                     {entry.note === undefined ? (
                       <ShortLabel label={entry.label} short={entry.shortLabel} />

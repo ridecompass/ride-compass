@@ -73,8 +73,8 @@ class FileColumns:
         self._fixed[name] = array
         return array
 
-    def growing(self, name: str, dtype: Any, trailing: tuple[int, ...] = ()) -> _GrowingFile:
-        file = _GrowingFile(self._path(name), dtype, trailing)
+    def growing(self, name: str, dtype: Any) -> _GrowingFile:
+        file = _GrowingFile(self._path(name), dtype, ())
         self._growing.append(file)
         return file
 

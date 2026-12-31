@@ -9,7 +9,7 @@
 - 並びの鍵の中身（1kmあたりの費用・所要時間の無い候補を末尾へ回すこと） → `test_route_search.py`
 
 エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`create_autospec`）。応答を返すだけで、呼ばれ方を記録しない。
-代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`EvaluatedRoute`・`PlacedStops`・`ResolvedEnd`）で作る。
+代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`PlacedStops`・`ResolvedEnd`）で作る。
 探索の文脈（`context`）は段取りにとって中身を読まない値で、読むのは評価の段ごとの所要時間（`evaluate_steps_ms`）だけのため、その
 属性だけを持つ器で渡す。
 """
@@ -21,7 +21,7 @@ import pytest
 
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.model_settings import ModelSettings
-from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
+from app.domain.route import Coordinates
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.route_request import FixedPoints
 from app.domain.route_editing import RestoreChange, RouteEdit
@@ -33,7 +33,6 @@ from app.services.route_generator import RouteGenerator
 from app.services.route_selection import SelectedRoutes
 from unittest.mock import create_autospec
 from tests.cost_axes_fixture import cost_axes
-from tests.route_world import evaluated_route
 from tests.tuning_fixture import TUNED
 
 ORIGIN = Coordinates(latitude=35.6789, longitude=139.7712)
@@ -44,25 +43,13 @@ AREA_PHRASE = "候補を生成できませんでした。対応エリア外の�
 UNREACHABLE = "指定した経由地・目的地を通る経路が見つかりませんでした。地点や「道路」の設定を変えてお試しください。"
 
 
-def _candidate(key: str, penalty: float = 10.0, **fields) -> EvaluatedRoute:
-    """1km・所要時間100秒・代償`penalty`秒の経路。距離と所要時間が揃うので、周回の並び（1kmあたりの代償の秒）
-    と目的地の並び（費用）が同じ順になる。戦略層は名前を付け替えうるので、どの候補かは`edge_ids`で見分ける。"""
-    return evaluated_route(**{"distance_km": 1.0, "estimated_duration_seconds": 100.0, "cost_seconds": 100.0 + penalty,
-                              "direction_label": f"方位-{key}", "edge_ids": [key], **fields})
-
-
-def _identities(candidates: list[RouteCandidate]) -> list[tuple[str, str, str]]:
-    """候補ごとの（id・種類・名前）。"""
-    return [(c.id, c.kind, c.direction_label) for c in candidates]
-
-
 def _as_engine(fake):
     return create_autospec(getattr(RoadGraphEngine, fake.__name__), side_effect=fake)
 
 
 class FakeEngine:
     """`RoadGraphEngine`の代役（層の境目）。`routes`は評価の答え（経路の鍵 → 候補）、`selected`は選んだ道。終点は、`closes`を渡さなければ
-    目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときの前段）。"""
+    目的地を置かないときだけ出発地（`True`を渡すと、目的地が出発地のNodeへ寄ったときと同じ）。"""
 
     def __init__(self, *, routes=None, context=..., prepare_error=None, selected=(), fixed_error=None, fastest=None, closes=None):
         self.settings = ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes())
@@ -75,10 +62,14 @@ class FakeEngine:
         self.closes = closes
 
     @_as_engine
-    async def prepare(self, origin, points, radius_km, now, *, covering_edge_ids):
+    async def prepare(self, origin, points, radius_km, now, *, covering_edge_ids, ride_bands=()):
         if self.prepare_error is not None:
             raise self.prepare_error
         return self.context
+
+    @_as_engine
+    def route_line(self, edge_ids):
+        return []
 
     @_as_engine
     async def resolve_end(self, context, destination):

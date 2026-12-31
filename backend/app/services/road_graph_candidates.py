@@ -66,15 +66,15 @@ from app.services.road_graph_context import (
 async def evaluate_routes(
     context: RoadGraphContext, traced: list[TracedLoop], start_time: datetime
 ) -> list[EvaluatedRoute]:
+    return await run_step(_build_candidates, context, traced, start_time)
+
+
+def _build_candidates(context: RoadGraphContext, traced: list[TracedLoop], start_time: datetime) -> list[EvaluatedRoute]:
     # 形と断面の点は、距離フィルタを通った候補の区間の分だけ道路網の配列から付ける。
     hydrate_started = start_timer()
     edges = {index: lean_edge(context, index) for index in dict.fromkeys(index for t in traced for index in t.data)}
-    edges_by_candidate: list[list[LeanEdge]] = [[edges[index] for index in t.data] for t in traced]
     add_elapsed_ms(context.evaluate_steps_ms, "hydrate", hydrate_started)
-    return await run_step(
-        lambda: [_build_candidate(context, t, edges_in_path, start_time)
-                 for t, edges_in_path in zip(traced, edges_by_candidate, strict=True)]
-    )
+    return [_build_candidate(context, t, [edges[index] for index in t.data], start_time) for t in traced]
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,10 +204,7 @@ def _build_candidate(
         geometry=geometry,
         point_distances_m=point_distances_m,
         edge_ids=[edge.edge_id for edge in edges_in_path],
-        node_ids=(
-            [edges_in_path[0].from_node_id, *(edge.to_node_id for edge in edges_in_path)]
-            if edges_in_path else []
-        ),
+        node_ids=[edges_in_path[0].from_node_id, *(edge.to_node_id for edge in edges_in_path)],
         turns=turns,
         waypoint_distances_km=[along_km[offset] for offset in ridden.waypoint_offsets],
         segments=bins,
@@ -253,7 +250,7 @@ def _build_segment_details(
     elevation = [elevation_by_edge.get(edge.edge_id) for edge in ridden.edges]
     facts = facts_of_edges(
         ridden.edges, line, elevation,
-        [road_classes.values_at(row, None if regulated is None else regulated.layers[index]) for index, row in enumerate(ridden.rows)],
+        [road_classes.values_at(row, regulated.layers[index]) for index, row in enumerate(ridden.rows)],
         regulation_notes_along(context.road.network, context.road.rows[ridden.rows].tolist(), directed=True),
     )
     # 止まる所の数。曲がる所は、漕ぎ出しと同じく曲がった先の区間に置く。
@@ -274,7 +271,7 @@ def _build_segment_details(
             preferred_seconds=preferred_seconds,
             avoided_seconds=avoided_seconds,
             deciding_row=deciding_row,
-            regulation_margin=regulated is not None and bool(regulated.timed[index]),
+            regulation_margin=bool(regulated.timed[index]),
             stops={TURN_COUNT_LABEL: int(index in turned), **{label: counts[index] for label, counts in place_counts.items()}},
             elevation_gain_m=attribute.elevation_gain_m if (attribute := elevation[index]) is not None else None,
         ))

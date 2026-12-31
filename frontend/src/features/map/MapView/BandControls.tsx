@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, Flag, ListX, Lock, Magnet, Pencil, Plus, Spline, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -14,11 +14,11 @@ import { inkOf } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { type Palette, PlacingPalette } from "@/features/map/MapView/PlacingPalette";
 import { PEN_WIDTHS, useBandDrawing, usePenWidth } from "@/features/map/MapView/useBandDrawing";
-import { longitudeScale } from "@/lib/localPlane";
+import { type RoadEditing, useRoadEditing } from "@/features/map/MapView/useRoadEditing";
 import type { bandListEdits } from "@/lib/rideBand";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import palette from "@/types/generated/palette.json";
-import type { Coordinates, DrawnLine, RideBand } from "@/types/route";
+import type { Coordinates, RideBand } from "@/types/route";
 
 /** 「全削除」。描き直すしかないので、確かめの窓で削除を押したときだけ`onClear`を呼ぶ。`words`はボタンの説明と確かめの窓の語。 */
 function ClearAction({
@@ -58,38 +58,6 @@ function ClearAction({
       </ConfirmDialog>
     </>
   );
-}
-
-/** 必ず通る道1本。`number`は経由地の中の番号、`joins`は選んでいる候補がその道の通れない所を近くの道でつないだ数（分からなければnull）。 */
-interface RoadOnMap {
-  road: {
-    id: number;
-    points: readonly Coordinates[];
-    line: readonly Coordinates[];
-    drawn: readonly DrawnLine[];
-  };
-  number: number;
-  joins: number | null;
-}
-
-/** 必ず通る道（通る順）と、地図で引く・直す操作の知らせ先。 */
-interface RoadEditing {
-  roads: readonly RoadOnMap[];
-  /** 新しい道を足せないか。 */
-  full: boolean;
-  /** 押した点`points`と直しの線`drawn`を道でつなぎ、番号`id`の道を置き換える（nullなら足す）。置いた道の番号を返し、つなげなければnull。 */
-  connect: (points: readonly Coordinates[], drawn: readonly DrawnLine[], id: number | null) => Promise<number | null>;
-  /** 番号`id`の道の向きを逆にして、つなぎ直す。 */
-  reverse: (id: number) => Promise<number | null>;
-  /** 道をつないでいる間か。つなげなかったときの知らせ（無ければnull）と、それを閉じる。 */
-  connecting: boolean;
-  failure: string | null;
-  dismissFailure: () => void;
-  remove: (id: number) => void;
-  /** 最後に引いた道か最後の直しを取り消せるか・取り消す。 */
-  canUndo: boolean;
-  undo: () => void;
-  clear: () => void;
 }
 
 /** 走りたい所の帯と、地図で描く・直す操作の知らせ先。 */
@@ -136,18 +104,6 @@ interface Active {
 }
 const NOTHING: Active = { mark: "band", index: null };
 
-/** 点`p`に一番近い`line`の点の番号。 */
-function nearestIndex(line: readonly Coordinates[], p: Coordinates): number {
-  const scale = longitudeScale(p.latitude);
-  const distance = (q: Coordinates) => ((q.longitude - p.longitude) * scale) ** 2 + (q.latitude - p.latitude) ** 2;
-  return line.reduce((best, q, i) => (distance(q) < distance(line[best]) ? i : best), 0);
-}
-
-/** 道を直すために引いた線を、道の走る向きに揃える（引いた線の終わりのほうが道の始まりに近ければ逆にする）。 */
-function alongRoad(road: readonly Coordinates[], path: readonly Coordinates[]): Coordinates[] {
-  return nearestIndex(road, path[0]) <= nearestIndex(road, path[path.length - 1]) ? [...path] : [...path].reverse();
-}
-
 /**
  * 地図で帯と経由地と必ず通る道を足す・選ぶ操作。描く間に入るとペンが入っていて（帯や道を押して入ったときは、それを選んでいる）、1本描き終えると
  * ペンが切れて、描いた帯を選ぶ。経由地を入れている間は、地図を押すたびに置く。必ず通る道を入れている間は、地図で始まりと終わりを押すと
@@ -163,28 +119,16 @@ export function useBandEditing(
   const waypoints = edit?.waypoints;
   const roads = search?.roads;
   const [active, setActive] = useState(NOTHING);
-  // 引きかけの必ず通る道の始まり。
-  const [roadStart, setRoadStart] = useState<Coordinates | null>(null);
-  const connecting = roads?.connecting ?? false;
-  // 地図から道をつなぎに行ったか。描く間の外（一覧）でつなげなかった知らせは、地図に出さない。
-  const [asked, setAsked] = useState(false);
-  const failure = drawing && asked ? (roads?.failure ?? null) : null;
+  const road = useRoadEditing(roads, drawing, active, (id) => setActive({ mark: "road", index: id }));
   const choose = (next: Active) => {
     setActive(next);
-    setRoadStart(null);
-    if (failure !== null) roads?.dismissFailure();
+    road.reset();
   };
-  // つなぐ口の応答は待った後に届くので、届いたときの描く間と選びを読む。
-  const latest = useRef({ drawing, active });
-  useEffect(() => {
-    latest.current = { drawing, active };
-  });
-  const roadList = roads?.roads ?? [];
-  const count = { band: bands.length, waypoint: waypoints?.places.length ?? 0, road: roadList.length };
+  const count = { band: bands.length, waypoint: waypoints?.places.length ?? 0, road: road.list.length };
   const full = {
     band: count.band >= routeGenerateConfig.max_map_marks,
     waypoint: count.waypoint >= routeGenerateConfig.max_waypoints,
-    road: roads?.full ?? true,
+    road: road.full,
   };
   /** 種類`mark`を足す所から始める。足せない数まで足していれば、直す所から始める。 */
   const adding = (mark: Mark): Active => ({ mark, index: full[mark] ? null : "new" });
@@ -192,11 +136,8 @@ export function useBandEditing(
   const [wasDrawing, setWasDrawing] = useState(false);
   if (wasDrawing !== drawing) {
     setWasDrawing(drawing);
-    setAsked(false);
-    if (!drawing) {
-      setActive(NOTHING);
-      setRoadStart(null);
-    } else if (active.index === null) setActive(adding("band"));
+    if (!drawing) setActive(NOTHING);
+    else if (active.index === null) setActive(adding("band"));
   }
   // 選べない種類（1つも無いまま、足せる数が埋まった）になったら、入ったときと同じ段に戻す。
   const unavailable = search !== undefined && full[active.mark] && count[active.mark] === 0;
@@ -208,45 +149,26 @@ export function useBandEditing(
   const selectedOf = (of: "band" | "waypoint") =>
     mark === of && typeof index === "number" && index < count[of] ? index : null;
   const [selectedBand, selectedWaypoint] = [selectedOf("band"), selectedOf("waypoint")];
-  const selectedRoad = mark === "road" ? (roadList.find(({ road }) => road.id === index)?.road ?? null) : null;
-  /** 道をつなぐ口へ送り、置いた道を選ぶ。待つ間に描く間を出た・別の道具や物を選んだなら、選ばない（その操作を上書きしない）。 */
-  const connect = (job: Promise<number | null>) => {
-    setAsked(true);
-    const asked = active;
-    void job.then((id) => {
-      if (id !== null && latest.current.drawing && latest.current.active === asked) choose({ mark: "road", index: id });
-    });
-  };
+  const selectedRoad = mark === "road" && typeof index === "number" ? road.find(index) : null;
   const penWidth = usePenWidth();
-  const [roadWidth, setRoadWidth] = useState<(typeof PEN_WIDTHS)[number]>(PEN_WIDTHS[0]);
   const pen = tool === "band";
-  const roadPen = selectedRoad !== null && !connecting;
+  const roadPen = selectedRoad !== null && !road.connecting;
   useBandDrawing(
     mapRef,
     pen || roadPen,
-    roadPen ? roadWidth.px : penWidth.width.px,
+    roadPen ? road.pen.width.px : penWidth.width.px,
     (band) => {
-      if (selectedRoad === null) {
-        onDrawn(band);
-        choose({ mark: "band", index: count.band });
-        return;
-      }
-      const road = selectedRoad;
-      const line: DrawnLine = {
-        line: alongRoad(road.line, band.path),
-        half_m: Math.min(routeGenerateConfig.max_drawn_half_m, band.widthM / 2),
-      };
-      // 口が受ける直しの線の数を超えたら、古い直しから落とす。
-      const drawn = [...road.drawn, line].slice(-routeGenerateConfig.max_road_points);
-      connect(roads!.connect(road.points, drawn, road.id));
+      if (selectedRoad !== null) return road.redraw(selectedRoad, band);
+      onDrawn(band);
+      choose({ mark: "band", index: count.band });
     },
-    roadPen ? palette.semantic.pin_waypoint : undefined,
+    roadPen ? road.pen.color : undefined,
   );
 
   const onRoads = mark === "road";
   /** 選んでいる種類の道をつないでいて、次の操作を待つ間か。 */
-  const waiting = onRoads && connecting;
-  const nextEnd = roadStart === null ? "start" : "end";
+  const waiting = onRoads && road.connecting;
+  const nextEnd = road.start === null ? "start" : "end";
   /** パレットに並べるもの。今、地図に何も足せなければnull。 */
   const paletteOf = (): Palette | null => {
     const single = { widths: false, full: [], deselectable: false };
@@ -263,7 +185,7 @@ export function useBandEditing(
         deselectable: true,
       };
     if (pen) return { ...widths, value: penWidth.width.key };
-    if (roadPen) return { ...widths, value: roadWidth.key };
+    if (roadPen) return { ...widths, value: road.pen.width.key };
     return tool === "road" && !waiting ? { ...single, places: [nextEnd], value: nextEnd } : null;
   };
   const onPalette = (value: string) => {
@@ -271,7 +193,7 @@ export function useBandEditing(
     if (value === "waypoint") return choose(adding(value));
     const width = PEN_WIDTHS.find(({ key }) => key === value);
     if (width === undefined) return;
-    if (roadPen) return setRoadWidth(width);
+    if (roadPen) return road.pen.choose(width);
     penWidth.choose(width.key);
     if (!pen) choose(adding("band"));
   };
@@ -293,7 +215,7 @@ export function useBandEditing(
     <StageAction
       usage={t(onRoads ? "reverseRoadUsage" : "reverseUsage")}
       disabled={(selectedBand === null && selectedRoad === null) || waiting}
-      onClick={() => (selectedRoad === null ? onReverse(selectedBand!) : connect(roads!.reverse(selectedRoad.id)))}
+      onClick={() => (selectedRoad === null ? onReverse(selectedBand!) : road.reverse(selectedRoad.id))}
     >
       <ArrowLeftRight />
       {t("reverse")}
@@ -332,7 +254,7 @@ export function useBandEditing(
   const searchBar = () => {
     const { onUndo, onClear, onFinish } = search!;
     const first = { usage: t("addUsage"), disabled: full[mark] || waiting, onClick: () => choose(adding(mark)) };
-    const last = onRoads ? (roadList.at(-1)?.road.id ?? null) : count.band - 1;
+    const last = onRoads ? (road.list.at(-1)?.road.id ?? null) : count.band - 1;
     const steps = onRoads ? (["start", "end", "fix"] as const) : (["line", "fix"] as const);
     const current = fixing ? "fix" : onRoads ? nextEnd : "line";
     const at = steps.findIndex((key) => key === current);
@@ -378,11 +300,11 @@ export function useBandEditing(
           <>
             <StageAction
               usage={t(onRoads ? "roadUndoUsage" : "undoUsage")}
-              disabled={waiting || (roadStart === null && !(onRoads ? roads!.canUndo : count.band > 0))}
+              disabled={waiting || (road.start === null && !(onRoads ? roads!.canUndo : count.band > 0))}
               onClick={() => {
-                if (failure !== null) roads!.dismissFailure();
-                if (roadStart !== null) setRoadStart(null);
-                else if (onRoads) roads!.undo();
+                road.reset();
+                if (road.start !== null) return;
+                if (onRoads) roads!.undo();
                 else onUndo();
               }}
             >
@@ -390,7 +312,7 @@ export function useBandEditing(
               {t("undo")}
             </StageAction>
             <ClearAction
-              disabled={waiting || (roadStart === null && count[mark] === 0)}
+              disabled={waiting || (road.start === null && count[mark] === 0)}
               onClear={() => {
                 choose({ mark, index: null });
                 (onRoads ? roads!.clear : onClear)();
@@ -430,11 +352,7 @@ export function useBandEditing(
         task={
           <>
             {taskLine}
-            {failure !== null && (
-              <p role="alert" className="text-hint m-0 text-danger-text">
-                {failure}
-              </p>
-            )}
+            {road.alert}
           </>
         }
       />
@@ -462,12 +380,7 @@ export function useBandEditing(
   /** 地図の帯か、何も無い所（番号がnull）を押したとき。 */
   const onPress = (index: number | null, at: Coordinates) => {
     if (tool === "waypoint") return waypoints!.onAdd(at);
-    if (tool === "road") {
-      if (connecting) return;
-      if (roadStart === null) return setRoadStart(at);
-      setRoadStart(null);
-      return connect(roads!.connect([roadStart, at], [], null));
-    }
+    if (tool === "road") return road.press(at);
     if (!drawing) onStart!();
     choose({ mark: index === null ? mark : "band", index });
   };
@@ -484,7 +397,7 @@ export function useBandEditing(
     selectedBand,
     selectedWaypoint,
     selectedRoad: selectedRoad?.id ?? null,
-    roadStart: tool === "road" ? roadStart : null,
+    roadStart: tool === "road" ? road.start : null,
     chooseRoad: pick("road"),
     chooseBand: pick("band"),
     pen: pen || roadPen,

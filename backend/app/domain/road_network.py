@@ -476,7 +476,7 @@ def transposed_rows(matrix: np.ndarray, rows: np.ndarray) -> np.ndarray:
     return out
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _gather_transposed(matrix: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
     """`out[c, i] = matrix[rows[i], c]`を1回の走査で書く。行を区切りごとに読み、区切りの中で列ごとに書く——取り出してから
     転置すると区間×列の行列をもう1つ作り、行ごとに全部の列へ書くと書く先が列の数だけ飛ぶ。"""
@@ -605,6 +605,13 @@ def outline_points(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, 
     """全体の行`rows`の区間を順に走る時の、線の点の緯度・経度（度）と、区間ごとの点の数。"""
     points = _points_along(network.edge_shape_start, network.edge_shape_points, network.edge_forward, rows)
     return to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
+
+
+def joined_outline(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """全体の行`rows`の区間を順に走る1本の線の点の緯度・経度（度）。区間の形は両端の交差点を持つので、継ぎ目で重なる点は1つにする。"""
+    lat, lon, _ = outline_points(network, rows)
+    kept = np.concatenate([[True], (lat[1:] != lat[:-1]) | (lon[1:] != lon[:-1])])[:len(lat)]
+    return lat[kept], lon[kept]
 
 
 def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | None], ...]:

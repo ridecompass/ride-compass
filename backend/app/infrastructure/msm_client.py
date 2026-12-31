@@ -21,7 +21,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Protocol
 
 import httpx
 import numpy as np
@@ -62,19 +61,11 @@ class MsmGridPointSeries:
 
 
 @dataclass(frozen=True)
-class MsmGridPointWeatherSeries:
-    """格子点ごとの風・降水・気温の予報の時系列。値は格子点の値のままで、値の配列はどれも[点の数, 時刻数]。"""
+class MsmGridPointWeatherSeries(MsmGridPointSeries):
+    """格子点ごとの風・気温に、降水を足した予報の時系列。"""
 
-    times: list[datetime]
-    points: MsmGridPoints
-    wind_u_ms: np.ndarray
-    wind_v_ms: np.ndarray
     #: その時刻までの1時間の降水量[mm]。
     precipitation_mm: np.ndarray
-    #: 地上2mの気温[℃]。
-    temperature_c: np.ndarray
-    #: 最新のrunの予報の終わり（`MsmGridPointSeries.latest_run_end`）。
-    latest_run_end: datetime
 
 
 @dataclass(frozen=True)
@@ -380,20 +371,11 @@ def _synced_chunk_path(variable: str, chunk_number: int) -> Path:
     return path
 
 
-class _Selection(Protocol):
-    """全体格子から切り出す範囲。"""
-
-    @property
-    def lat_slice(self) -> slice: ...
-
-    @property
-    def lon_slice(self) -> slice: ...
-
-
-def _read_block(variable: str, chunk_number: int, selection: _Selection, t0: int, t1: int) -> np.ndarray:
+def _read_values(variable: str, chunk_number: int, points: MsmGridPoints, t0: int, t1: int) -> np.ndarray:
+    """選んだ格子点ごとの時系列（[点の数, 時刻数]）。"""
     with OmFileReader(str(_synced_chunk_path(variable, chunk_number))) as reader:
-        block = np.asarray(reader[selection.lat_slice, selection.lon_slice, t0:t1], dtype=np.float64)
-    return block
+        block = np.asarray(reader[points.block.lat_slice, points.block.lon_slice, t0:t1], dtype=np.float64)
+    return points.values(block)
 
 
 # 配信元メタ情報のcrs_wktが持つ範囲指定。WKTのBBOXは南・西・北・東の順に並ぶ。
@@ -408,15 +390,13 @@ def _grid_from_meta(meta: dict, n_lat: int, n_lon: int) -> MsmGrid:
     return MsmGrid.from_bbox_and_shape((south, west, north, east), n_lat, n_lon)
 
 
-def _read_sync[S: _Selection](
-    select: Callable[[MsmGrid], S],
-    extract: Callable[[S, np.ndarray], np.ndarray],
+def _read_sync[P: MsmGridPoints](
+    select: Callable[[MsmGrid], P],
     variables: tuple[str, ...],
     now: int,
-) -> tuple[S, list[datetime], dict[str, np.ndarray], datetime]:
+) -> tuple[P, list[datetime], dict[str, np.ndarray], datetime]:
     """`now`の正時から`domain/weather_elements.py: MSM_FORECAST_HOURS`時間ぶんの`variables`を、格子から`select`で
-    選んだ範囲について読む。`extract`は切り出した部分ブロック（形状[緯度, 経度, 時刻]）から[点の数, 時刻数]の値を
-    取り出す。戻り値の値は`FORECAST_VARIABLES`の項目ごとで、最後は最新のrunの予報の終わり（系列の時刻の形）。
+    選んだ格子点について読む。戻り値の値は`FORECAST_VARIABLES`の項目ごとで、最後は最新のrunの予報の終わり（系列の時刻の形）。
 
     読むのは最新のrunの終わり（メタ情報の`data_end_time`）までではなく、チャンクに値のある時刻まで。配信元のチャンクは
     最新のrunの終わりより先にも、前に出た長いrunの値を持つ（新しいrunが出ない間も、それが尽きるまでは読める）。
@@ -434,7 +414,7 @@ def _read_sync[S: _Selection](
     sample_path = _synced_chunk_path(variables[0], _chunk_number(start, chunk_hours))
     with OmFileReader(str(sample_path)) as reader:
         n_lat, n_lon = int(reader.shape[0]), int(reader.shape[1])
-    selection = select(_grid_from_meta(meta, n_lat, n_lon))
+    points = select(_grid_from_meta(meta, n_lat, n_lon))
 
     series: dict[str, list[np.ndarray]] = {variable: [] for variable in variables}
     times: list[datetime] = []
@@ -447,7 +427,7 @@ def _read_sync[S: _Selection](
         t0 = (cursor - chunk_begin) // 3600
         t1 = min((end - chunk_begin) // 3600, chunk_hours)
         for variable in variables:
-            series[variable].append(extract(selection, _read_block(variable, chunk_number, selection, t0, t1)))
+            series[variable].append(_read_values(variable, chunk_number, points, t0, t1))
         times.extend(
             as_series_time(datetime.fromtimestamp(chunk_begin + hour * 3600, JST)) for hour in range(t0, t1)
         )
@@ -460,16 +440,15 @@ def _read_sync[S: _Selection](
         raise MsmUnavailableError("MSMの予報データに現在時刻の値がありません")
     latest_run_end = as_series_time(datetime.fromtimestamp(int(meta["data_end_time"]), JST))
     return (
-        selection, times[:available], {item: value[:, :available] for item, value in values.items()}, latest_run_end,
+        points, times[:available], {item: value[:, :available] for item, value in values.items()}, latest_run_end,
     )
 
 
-def _read_logged[S: _Selection](
-    select: Callable[[MsmGrid], S],
-    extract: Callable[[S, np.ndarray], np.ndarray],
+def _read_logged[P: MsmGridPoints](
+    select: Callable[[MsmGrid], P],
     variables: tuple[str, ...],
     now: int,
-) -> tuple[S, list[datetime], dict[str, np.ndarray], datetime]:
+) -> tuple[P, list[datetime], dict[str, np.ndarray], datetime]:
     """`_read_sync`を回し、読みを記録する（ファイルを同期で読むので、イベントループの外で呼ぶ）。
 
     同期が済んでいない・現在時刻にどのrunの値も無い・置き場のファイルが読めない（壊れたメタ情報・チャンク）・
@@ -478,7 +457,7 @@ def _read_logged[S: _Selection](
     with log_external_call("msm:read", hours=MSM_FORECAST_HOURS) as fields:
         fields["cache"] = "hit"
         try:
-            result = _read_sync(select, extract, variables, now)
+            result = _read_sync(select, variables, now)
         except (OSError, ValueError, KeyError) as exc:
             raise MsmUnavailableError(f"MSMの置き場を読めません: {exc!r}") from exc
         _, times, values, _ = result
@@ -488,20 +467,19 @@ def _read_logged[S: _Selection](
         return result
 
 
-async def _read[S: _Selection](
-    select: Callable[[MsmGrid], S],
-    extract: Callable[[S, np.ndarray], np.ndarray],
+async def _read[P: MsmGridPoints](
+    select: Callable[[MsmGrid], P],
     variables: tuple[str, ...],
-) -> tuple[S, list[datetime], dict[str, np.ndarray], datetime]:
+) -> tuple[P, list[datetime], dict[str, np.ndarray], datetime]:
     """`_read_logged`を今の時刻で、別スレッドで回す。"""
-    return await asyncio.to_thread(_read_logged, select, extract, variables, int(time.time()))
+    return await asyncio.to_thread(_read_logged, select, variables, int(time.time()))
 
 
 async def read_grid_points(latitudes: np.ndarray, longitudes: np.ndarray) -> MsmGridPointWeatherSeries:
     """地点ごとの最寄りの格子点の風・降水・気温の時系列（格子点の値のまま、現在時刻の正時から`domain/weather_elements.py: MSM_FORECAST_HOURS`時間ぶん）。読めなければ
     `MsmUnavailableError`。"""
     points, times, values, latest_run_end = await _read(
-        lambda grid: grid.nearest_points(latitudes, longitudes), MsmGridPoints.values, tuple(FORECAST_VARIABLES),
+        lambda grid: grid.nearest_points(latitudes, longitudes), tuple(FORECAST_VARIABLES),
     )
     return MsmGridPointWeatherSeries(times=times, points=points, latest_run_end=latest_run_end, **values)
 
@@ -512,7 +490,7 @@ async def forecast_times() -> ForecastTimes:
     _, times, _, latest_run_end = await _read(
         lambda grid: grid.nearest_points(grid.latitude_of(np.array([grid.n_lat // 2])),
                                          grid.longitude_of(np.array([grid.n_lon // 2]))),
-        MsmGridPoints.values, _WIND_VARIABLES,
+        _WIND_VARIABLES,
     )
     return ForecastTimes(times=times, latest_run_end=latest_run_end)
 
@@ -521,8 +499,8 @@ def read_grid_block(south: float, west: float, north: float, east: float) -> Msm
     """矩形を覆う格子点（`domain/msm.py: MsmGrid.block_covering`）の全部の風と気温の時系列（格子点の値のまま、点の番号の順）。
     読めなければ`MsmUnavailableError`。ファイルを同期で読むので、イベントループの外で呼ぶ（どのスレッドで走らせるかは呼び手が決める）。"""
     points, times, values, latest_run_end = _read_logged(
-        lambda grid: grid.block_covering(south, west, north, east).all_points(), MsmGridPoints.values,
-        _WIND_AND_TEMPERATURE_VARIABLES, int(time.time()),
+        lambda grid: grid.block_covering(south, west, north, east).all_points(), _WIND_AND_TEMPERATURE_VARIABLES,
+        int(time.time()),
     )
     return MsmGridPointSeries(times=times, points=points, latest_run_end=latest_run_end, **values)
 
@@ -535,7 +513,6 @@ async def read_weather_grid(
     読めなければ`MsmUnavailableError`。"""
     points, times, values, latest_run_end = await _read(
         lambda grid: grid.block_overlapping(south, west, north, east).thinned_points(max_points),
-        MsmGridPoints.values,
         _WIND_AND_PRECIPITATION_VARIABLES,
     )
     return MsmWeatherGridSeries(times=times, points=points, latest_run_end=latest_run_end, **values)

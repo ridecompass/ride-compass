@@ -110,7 +110,6 @@ function edited(names: string, before: [number, number], after: [number, number]
     scattered: true,
     start_km,
     end_km,
-    axis_id: null,
   };
   return {
     ...made,

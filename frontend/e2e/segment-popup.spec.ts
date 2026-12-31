@@ -16,6 +16,18 @@ import {
 
 const SEGMENT_HEADER = translate("route.segment.header");
 
+/** 地図が止まり、読み終えたか。小窓は開いた次のフレームで地図を寄せる（見せる要求）ので、2フレーム待ってから読む——待たずに読むと、
+ * 寄せる前を「止まった」と読み、そのあとテストが動かした地図を、残った要求が寄せ直す。 */
+const mapSettled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) =>
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve(!window.__liveMap().isMoving() && window.__liveMap().loaded())),
+        ),
+      ),
+  );
+
 // 地図で押した区間の小窓の、×の大きさと置き方（パターン4 観点1・3）。
 
 // 観点3（カスケードの勝ち負け）: 地図で押した区間の小窓の×は、MapLibreの既定の大きさに負けず、押せる範囲の下限（24px四方、WCAG 2.2 SC 2.5.8）を持つ。
@@ -24,9 +36,7 @@ test("モバイル: 地図で押した区間の小窓の×は、24px四方以上
   await openMobileApp(page);
   await generateRoutes(page);
   // 板が候補の顔の間は、押した区間の中身を小窓に出す。
-  await expect
-    .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), { timeout: 15_000 })
-    .toBe(true);
+  await expect.poll(() => mapSettled(page), { timeout: 15_000 }).toBe(true);
 
   await clickFeature(page, "routeSegment");
 
@@ -81,7 +91,7 @@ test("モバイル: 地図で押した区間の小窓は、押した区間の線
 }) => {
   await openNorthSouthRoute(page);
   await generateRoutes(page);
-  const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
+  const settled = () => mapSettled(page);
   const camera = () =>
     page.evaluate(() => {
       const map = window.__liveMap();
@@ -189,7 +199,7 @@ test("モバイル: 区間の小窓で規制のタブを開くと、画面の外
     },
   ]);
   await generateRoutes(page);
-  const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
+  const settled = () => mapSettled(page);
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
   /** 印の地点が画面のどこに映るかと、そこで一番上にある物が地図か（小窓・板に隠れていないか）。 */
   const mark = () =>
@@ -212,6 +222,8 @@ test("モバイル: 区間の小窓で規制のタブを開くと、画面の外
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   await clickFeature(page, "routeSegment");
   await expect(popup).toBeVisible();
+  // 開いた小窓の入る所を作る寄せは、次の描画で始まる。それより前に落ち着いたと読んでずらすと、寄せがずらした後に地図を戻す。
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   // 印の地点（区間の北の端）が画面の上の外へ出るまで、地図を南へずらす。
   await page.evaluate(
@@ -254,7 +266,7 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
       avoidance: {
         levels: AVOIDANCE_LEVELS,
         sections: [{ key: "highway", label: "道路の種類", short_label: null }],
-        rows: [avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" })],
+        rows: [avoidanceRow("highway", "footway_bicycle", { label: "歩行者専用道（自転車可）" })],
       },
     }),
   });
@@ -284,9 +296,7 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
     },
   });
   await generateRoutes(page);
-  await expect
-    .poll(() => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded()), { timeout: 15_000 })
-    .toBe(true);
+  await expect.poll(() => mapSettled(page), { timeout: 15_000 }).toBe(true);
   await clickFeature(page, "routeSegment");
 
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });
@@ -294,7 +304,7 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
   const rows = panel.getByRole("listitem");
   // 小窓は開いたあとに置き直されるので、枠は行を見るたびに測る。行を切るのはタブの中身を包む枠（タブの中身の親）。
   const rowsInside = async () => {
-    await expect.poll(() => page.evaluate(() => !window.__liveMap().isMoving()), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => mapSettled(page), { timeout: 15_000 }).toBe(true);
     const content = (await popup.locator(".maplibregl-popup-content").boundingBox())!;
     const canvas = (await page.locator(".maplibregl-canvas").boundingBox())!;
     expect(content.x).toBeGreaterThanOrEqual(canvas.x);
@@ -336,7 +346,7 @@ test("モバイル: 区間の小窓の中身を流しても、上の帯が見え
     },
   });
   await generateRoutes(page);
-  const settled = () => page.evaluate(() => !window.__liveMap().isMoving() && window.__liveMap().loaded());
+  const settled = () => mapSettled(page);
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   await clickFeature(page, "routeSegment");
   const popup = page.locator(".maplibregl-popup", { has: page.getByRole("group", { name: SEGMENT_HEADER }) });

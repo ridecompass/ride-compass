@@ -48,8 +48,8 @@ backendは1プロセスでしか正しく動かない（[cross-cutting-infrastru
 
 クライアント取得と`log_external_call`での計測は、
 `redis_json_cache.py: get_json`/`redis_json_cache.py: set_json`が内包している。値がバイナリなら
-`redis_json_cache.py: get_bytes`/`redis_json_cache.py: set_bytes`を使う（base64にしてJSONへ包まない）。キーごとの項目を
-まとめて書くなら、Hashの`redis_json_cache.py: get_hash`/`redis_json_cache.py: set_hashes`（pipelineで1往復）を使う。**呼び出し元が持つのは
+`redis_json_cache.py: get_bytes`/`redis_json_cache.py: set_bytes`を使う（base64にしてJSONへ包まない）。多くのキーを
+まとめて書くなら、`redis_json_cache.py: set_many_bytes`（pipelineで1往復）を使う。**呼び出し元が持つのは
 キー設計・TTL・値の意味づけだけ**にする。
 
 **呼び出し元は`infrastructure/`のモジュールにする**。鍵・保存する形・TTL・保存した形の検査はそのモジュールが持ち、

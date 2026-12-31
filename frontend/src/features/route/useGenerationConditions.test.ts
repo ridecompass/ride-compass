@@ -48,7 +48,7 @@ it("周回は既定で入り、距離の目標は既定で外れ、変えた条�
     short_label: null,
     description: "",
     cost_preference: STANDARD_COST_PREFERENCE,
-    road_avoidance: { gravel: "exclude" as const },
+    road_avoidance: { "surface.gravel": "exclude" as const },
   };
 
   act(() => {
@@ -56,7 +56,7 @@ it("周回は既定で入り、距離の目標は既定で外れ、変えた条�
     first.result.current.setDistanceInput("55");
     first.result.current.setMaxRoutesInput("3");
     first.result.current.setCostPreference(costPreference);
-    first.result.current.setRoadAvoidance({ gravel: "exclude" });
+    first.result.current.setRoadAvoidance({ "surface.gravel": "exclude" });
     first.result.current.setChosenProfile(night);
   });
   first.unmount();
@@ -69,6 +69,6 @@ it("周回は既定で入り、距離の目標は既定で外れ、変えた条�
     maxRoutesInput: "3",
   });
   expect(result.current.costPreference).toEqual(costPreference);
-  expect(result.current.roadAvoidance).toEqual({ gravel: "exclude" });
+  expect(result.current.roadAvoidance).toEqual({ "surface.gravel": "exclude" });
   expect(result.current.chosenProfile).toEqual(night);
 });

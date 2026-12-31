@@ -147,7 +147,7 @@ export const weatherGroup = declareGroup<WeatherState>((state) => {
     const { drawing } = element;
 
     const sourceLayer = element.sourceLayer === undefined ? {} : { sourceLayer: element.sourceLayer };
-    sources.push({ id, spec: element.sourceSpec, ...sourceLayer, ...contentOf(payload, element.placeholder) });
+    sources.push({ id, spec: element.sourceSpec, ...contentOf(payload, element.placeholder) });
 
     const visible = (shown?.visible ?? false) && payload !== undefined;
     const layerOf = (role: string, paint: SceneLayerEntry["paint"]): SceneLayerEntry => ({

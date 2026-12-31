@@ -145,7 +145,7 @@ def build_turn_expanded_structure(
     渡ると、信号の頂点を2つ続けて通る。始点が分かれ道でない（道のデータの継ぎ目。信号の交差点は半径で点を入れるので、継ぎ目も
     入る）なら、そこは交差点ではないので数える。曲がりの減速は、曲がった頂点で数える。
 
-    `on_foot`は状態ごとの、自転車を降りて進む道（押して歩く・担いで運ぶ区分）か。降りて進まない状態から降りて進む状態への遷移に、降りて乗る出来事（`TurnCostSpec.dismount`）の時間を足す。乗り直す所は数えないので、降りて進む道が
+    `on_foot`は状態ごとの、自転車を降りて進む道（押して歩く・担いで運ぶ区分）か。降りて進まない状態から降りて進む状態への遷移に、降りて乗る出来事（`TurnCostSpec.dismount`）の時間を足し、曲がりの減速は足さない（降りる前の減速と乗り直す加速は降りて乗る出来事が持つ）。乗り直す所は数えないので、降りて進む道が
     何本に分かれていても1回になる。漕ぎ出しは乗り直す1回で、入る所で止まる曲がりの漕ぎ出しは起きない（降りて歩き出す）ので、
     曲がる所の漕ぎ出しと大きい方を数える。降りて進む道からの遷移（道の中と出る所）は、乗り直しを入る所で数え済みなので漕ぎ出しを数えず（Uターンは1回分を数える）、歩いて曲がるので曲がりの
     減速も足さない（信号・一時停止の待ちは歩いていても要るので足す）。
@@ -191,7 +191,7 @@ _STRAIGHT, _LEFT, _RIGHT, _UTURN = (int(kind) for kind in (TurnKind.STRAIGHT, Tu
 _KIND_COUNT = len(TurnKind)
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _expand_turns(
     out_start, reverse_edge, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
     node_signal_place, node_rank, node_branch_count, on_foot, dismount_seconds, dismount_kickoffs,
@@ -239,7 +239,7 @@ def _expand_turns(
             if on_foot[state]:
                 seconds, kickoffs = wait_table[code], kickoffs_table[code] if uturn else 0.0
             elif on_foot[target]:
-                seconds += dismount_seconds
+                seconds = wait_table[code] + dismount_seconds
                 kickoffs = max(kickoffs, dismount_kickoffs)
             target_state[position + k] = target
             turn_seconds[position + k] = seconds
