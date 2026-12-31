@@ -131,6 +131,9 @@ class RouteGenerateJobDone(StrictModel):
 class RouteGenerateJobFailed(StrictModel):
     status: Literal["failed"] = "failed"
     error: str
+    # 続きのジョブ（`POST /api/routes/generate/{job_id}/more`）が、続きの材料をもう使えずに失敗したか（道路網・道の重さが材料を作った時と
+    # 変わった）。Trueなら、同じ生成からは続けて探せない。
+    sequel_lost: bool
 
 
 # ジョブの状態。結果は完了のときだけ、失敗の理由は失敗のときだけ在る。
@@ -176,17 +179,19 @@ async def search_more_routes(
     job_id: str, http_request: Request, slots: GenerationSlots = Depends(get_generation_slots),
 ) -> RouteGenerateJobCreatedResponse:
     """終わった生成`job_id`の続きを探すジョブを起こす。進み方・結果・切り上げ・取り消しは、生成と同じ口で扱う。結果の`routes`は新しく見つかった分
-    だけで、そのidは前の応答のidと重ならない。続きのジョブにも、続きを頼める。
+    だけで、そのidは前の応答のidと重ならない。続きのジョブにも、続きを頼める。同じ生成に重ねて頼むと、前に頼んだ続きは取り消す。
 
-    続きの材料は、生成の結果と同じ時間だけ持ち、頼むたびに数え直す。持っていなければ410。"""
+    続きの材料は、生成の結果と同じ時間だけ持ち、頼むたびに数え直す。続きが終えたら、材料は続きのジョブへ移る。持っていなければ410。"""
     enforce_rate_limit(http_request, "generate", settings.generate_rate_limit_per_minute)
     sequel = job_registry.renewed_sequel(job_id)
     if sequel is None:
         raise SequelExpiredError
     generate, left = sequel
-    created = admit_route_generation(slots, client_id(http_request), failure_reply, generate, left)
+    created = admit_route_generation(slots, client_id(http_request), failure_reply, generate, (job_id, left))
     if created is None:
         raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
+    if (previous := job_registry.continue_with(job_id, created)) is not None:
+        slots.cancel(previous)
     return RouteGenerateJobCreatedResponse(job_id=created)
 
 
@@ -208,7 +213,7 @@ async def get_generate_job(
     if isinstance(record, job_registry.JobDone):
         return RouteGenerateJobDone(result=record.result)
     if isinstance(record, job_registry.JobFailed):
-        return RouteGenerateJobFailed(error=record.error)
+        return RouteGenerateJobFailed(error=record.error, sequel_lost=record.sequel_lost)
     return RouteGenerateJobPending(status=record.status, showable_routes=record.showable)
 
 

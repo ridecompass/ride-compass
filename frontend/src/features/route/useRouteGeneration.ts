@@ -3,13 +3,12 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiHttpError } from "@/lib/apiClient";
 import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { buildGenerateRequest, changedConditions, type GenerationInput } from "@/features/route/generationRequest";
-import { generateRoutes, searchMoreRoutes, type GenerationProgress } from "@/features/route/routeApi";
+import { SequelLostError, generateRoutes, searchMoreRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { Coordinates, GenerationConditions, RouteCandidate } from "@/types/route";
 
@@ -228,7 +227,7 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
-  /** 並んだ候補の続きを探し、見つかった候補を`onMore`で渡す。探し尽くした・続きの材料が消えた（410）なら、もう押せない形にして知らせる。
+  /** 並んだ候補の続きを探し、見つかった候補を`onMore`で渡す。探し尽くした・続きの材料が消えたか使えなくなったなら、もう押せない形にして知らせる。
    * 新しい候補が無くても続けて探せる（時間切れ・混み）か、探す途中で失敗したなら、知らせて押せるまま残す。 */
   async function searchMore() {
     if (more.status !== "ready") return;
@@ -250,7 +249,7 @@ export function useRouteGeneration({
       if (abort.signal.aborted) return;
       const message = errorMessage(error, t("route.generation.unknownError"));
       notice = { kind: "failed", message, more: true };
-      if (error instanceof ApiHttpError && error.status === 410) next = { status: "exhausted" };
+      if (error instanceof SequelLostError) next = { status: "exhausted" };
       debugLog("api:route", "ルートの続きの検索で例外", { error: message }, "error");
     } finally {
       if (moreAbort.current === abort) {

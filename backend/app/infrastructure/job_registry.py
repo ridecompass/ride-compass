@@ -34,6 +34,8 @@ class JobDone:
     status: Literal["done"] = "done"
     #: 続けて処理する材料。無ければNone。
     sequel: Any = None
+    #: 最後に頼まれた、この材料で続けて処理するジョブ。頼まれていなければNone。
+    continued_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,8 @@ class JobFailed:
     error: str
     finished_at: float
     status: Literal["failed"] = "failed"
+    #: 続けて処理するジョブが、受け取った材料をもう使えずに失敗したか。
+    sequel_lost: bool = False
 
 
 #: ジョブの状態。終わった状態だけが終わった時刻を持ち、失敗だけが理由を持つ。
@@ -103,8 +107,29 @@ def renewed_sequel(job_id: str) -> Any:
     return record.sequel
 
 
-def set_failed(job_id: str, error: str) -> None:
-    _JOBS[job_id] = JobFailed(error=error, finished_at=time.monotonic())
+def continue_with(job_id: str, continuation: str) -> str | None:
+    """終わったジョブ`job_id`の材料で続けて処理するジョブを`continuation`にする。前に頼まれた続きのジョブがあれば、そのidを返す。"""
+    record = _JOBS.get(job_id)
+    if not isinstance(record, JobDone):
+        return None
+    _JOBS[job_id] = replace(record, continued_by=continuation)
+    return record.continued_by
+
+
+def hand_over_sequel(job_id: str, continuation: str) -> bool:
+    """続きのジョブ`continuation`が、`job_id`の材料を引き取って終えた（か、材料が使えないと分かった）ので、`job_id`の材料を捨てる。
+    `job_id`の材料で後から続きが頼まれていれば何もせずFalse（同じ材料から続けたジョブが2つ終わると、結果のidが重なる）。"""
+    record = _JOBS.get(job_id)
+    if not isinstance(record, JobDone):
+        return True
+    if record.continued_by != continuation:
+        return False
+    _JOBS[job_id] = replace(record, sequel=None)
+    return True
+
+
+def set_failed(job_id: str, error: str, sequel_lost: bool = False) -> None:
+    _JOBS[job_id] = JobFailed(error=error, finished_at=time.monotonic(), sequel_lost=sequel_lost)
     _announce_finished(job_id)
 
 

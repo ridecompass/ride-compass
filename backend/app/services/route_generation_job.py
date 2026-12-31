@@ -12,7 +12,7 @@ from pydantic import RootModel
 
 from app.config import settings
 from app.domain.cost_preference import CostPreference
-from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE, SequelExpiredError
 from app.domain.map_marks import RideBandMark
 from app.domain.road_avoidance import AvoidanceLevel
 from app.domain.road_network import RoadNetwork
@@ -119,10 +119,10 @@ def admit_route_generation(
     client: str,
     failure_reply: Callable[[BaseException], tuple[int, str] | None],
     generate: Callable[[], Awaitable[RouteGenerateResponse]],
-    resume: SearchLeft | None = None,
+    resume: tuple[str, SearchLeft] | None = None,
 ) -> str | None:
-    """枠に空きがあれば生成のジョブを登録して起動し、そのidを返す。走る分と待つ分が上限に達していれば断りを記録してNone。`resume`は前の生成が
-    残した材料で、あれば`generate`はその続きを探す（前と同じ条件の`generate`を渡す）。
+    """枠に空きがあれば生成のジョブを登録して起動し、そのidを返す。走る分と待つ分が上限に達していれば断りを記録してNone。`resume`は前の生成の
+    ジョブのidと、それが残した材料で、あれば`generate`はその続きを探す（前と同じ条件の`generate`を渡す）。
 
     同期の関数なので、空きの判定から起動までにawaitを挟めない（挟むと、ほぼ同時に届いた要求が上限を超えて受理される）。"""
     if slots.full():
@@ -153,11 +153,15 @@ async def run_route_generation_job(
     client: str,
     failure_reply: Callable[[BaseException], tuple[int, str] | None],
     generate: Callable[[], Awaitable[RouteGenerateResponse]],
-    resume: SearchLeft | None = None,
+    resume: tuple[str, SearchLeft] | None = None,
 ) -> None:
     """`slots`の枠で`generate`を走らせ、結果か失敗の文を`job_registry`へ記録する。`failure_reply`は想定した失敗を利用者へ
-    返す状態と文（決め方に無い例外ならNone。状態は使わない）。`resume`は続きを探す材料。生成が続けて探す材料を残せば、結果と一緒に
+    返す状態と文（決め方に無い例外ならNone。状態は使わない）。`resume`は続ける元のジョブのidと、続きを探す材料。生成が続けて探す材料を残せば、結果と一緒に
     `generate`とその材料を続きの材料（`job_registry.JobDone.sequel`）として記録する。
+
+    続きは、終えたら元のジョブの材料を引き取る（元から続けられなくする）。元から後で別の続きが頼まれていれば、結果を返さずに
+    取り消しとして残す（同じ材料から続けた結果どうしは、idが重なる）。材料がもう使えずに失敗したら、元の材料も捨て、失敗に
+    その印（`job_registry.JobFailed.sequel_lost`）を付ける。
 
     例外はここで捕捉して記録する——切り離されたタスクの例外はどこにも伝播せず、素通しするとサーバーログにしか残らず
     クライアントは永久にポーリングし続けることになる。
@@ -177,7 +181,8 @@ async def run_route_generation_job(
     loop = asyncio.get_running_loop()
     limits = [loop.call_later(job_registry.JOB_TTL_SECONDS, at_limit)]
     SEARCH_CUT.set(cut)
-    sequel = SearchSequel(resume, resume)
+    left = None if resume is None else resume[1]
+    sequel = SearchSequel(left, left)
     SEARCH_SEQUEL.set(sequel)
     try:
         if not await slots.acquire(settings.generate_queue_wait_seconds):
@@ -190,7 +195,9 @@ async def run_route_generation_job(
         limits.append(loop.call_later(settings.generate_search_seconds, cut.ask))
         job_registry.set_running(job_id)
         response = await generate()
-        if sequel.left is None:
+        if resume is not None and not job_registry.hand_over_sequel(resume[0], job_id):
+            job_registry.set_failed(job_id, GENERATION_CANCELLED_MESSAGE)
+        elif sequel.left is None:
             job_registry.set_done(job_id, response)
         else:
             job_registry.set_done(job_id, response.model_copy(update={"has_more": True}), (generate, sequel.left))
@@ -200,6 +207,9 @@ async def run_route_generation_job(
             job_id, f"ルート生成が{job_registry.JOB_TTL_SECONDS:.0f}秒のうちに終わりませんでした" if expired else GENERATION_CANCELLED_MESSAGE)
     # ジョブの例外は何であれジョブの失敗としてポーリングへ返す（握りつぶさない）。
     except Exception as exc:  # noqa: BLE001
+        lost = isinstance(exc, SequelExpiredError)
+        if lost and resume is not None:
+            job_registry.hand_over_sequel(resume[0], job_id)
         if (reply := failure_reply(exc)) is not None:
             message = reply[1]
         else:
@@ -208,7 +218,7 @@ async def run_route_generation_job(
             logger.error("ルート生成が想定外の例外で失敗しました job_id=%s error=%s\n%s", job_id, error_type_label(exc),
                          "".join(traceback.format_tb(exc.__traceback__)).rstrip())
             message = "ルート生成に失敗しました。時間をおいて再度お試しください。"
-        job_registry.set_failed(job_id, message)
+        job_registry.set_failed(job_id, message, lost)
     finally:
         for limit in limits:
             limit.cancel()
