@@ -12,7 +12,7 @@ from app.domain.loop_routing import TracedLoop, waypoint_offsets_along
 from app.domain.dead_ends import beyond_one_road
 from app.domain.fixed_roads import ON_LINE_M, FixedRoad, fixed_road, spelled_out
 from app.domain.map_marks import along_line
-from app.domain.road_costs import Closed, ClosedAhead, RoadCosts, lightest_through
+from app.domain.road_costs import Closed, ClosedAhead, Exits, RoadCosts, lightest_through
 from app.domain.road_network import edge_key
 from app.domain.route import Coordinates, DrawnLine
 from app.domain.route_finding import RoadMap, RouteSearch, Untried
@@ -73,9 +73,10 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     road, rows = context.road, context.road.rows[context.lazy_graph.edge_rows]
     graph = context.lazy_graph
     road_of_edge = edge_key(road.network.edge_way_id[rows], road.network.edge_segment[rows])
+    shapes, last = context.shapes, context.shapes.start[1:] - 1
     roads = RoadMap(
-        context.shapes, lambda: shortcuts_within(road.network, rows),
-        None if road.network.within(context.area) else np.flatnonzero(context.outside[graph.edge_to]),
+        shapes, lambda: shortcuts_within(road.network, rows),
+        None if road.network.within(context.area) else Exits(np.flatnonzero(context.outside[graph.edge_to]), shapes.x[last], shapes.y[last]),
         beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, spelled_out(costs, places, paths)))
     shape_ms = elapsed_ms(started)
 

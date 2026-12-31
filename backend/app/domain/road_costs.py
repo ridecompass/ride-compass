@@ -335,10 +335,41 @@ def _walk(indptr, target_state, cost, seconds, turn_cost, turn_seconds, momentum
     return lightest, elapsed, before
 
 
-def lightest_through(costs: RoadCosts, places: Sequence[int], exits: np.ndarray | None = None,
+@dataclass(frozen=True)
+class Exits:
+    """切り出した範囲の外へ出る区間と、区間ごとの終わりの位置（平面のm）。"""
+
+    edges: np.ndarray
+    x: np.ndarray
+    y: np.ndarray
+
+    def may_be_lighter(self, costs: RoadCosts, walk: tuple[np.ndarray, np.ndarray, np.ndarray], roots: np.ndarray) -> bool:
+        """`walk`で着いた`roots`のどれよりも、範囲の外を回って軽く着けそうか。外へ出てからは、見つけた一番軽い道と同じ1mあたりの重さで、
+        まっすぐ着けるものとして見積もる。`roots`が空（範囲の中では着けない）なら、外へ出られるか。"""
+        lightest, _, before = walk
+        if not len(roots):
+            return bool(np.isfinite(lightest[self.edges]).any())
+        last = int(roots[np.argmin(lightest[roots])])
+        path = followed(before, last)
+        ridden_m = costs.length_m[path[:-1]].sum()
+        per_m = (lightest[last] - lightest[path[-1]]) / ridden_m if ridden_m else 0.0
+        left_m = np.hypot(self.x[self.edges] - self.x[last], self.y[self.edges] - self.y[last])
+        return bool((lightest[self.edges] + per_m * left_m < lightest[last]).any())
+
+
+def followed(nearer: np.ndarray, edge: int) -> np.ndarray:
+    """区間`edge`から、根に1つ近い区間`nearer`を根までたどった区間。"""
+    path = []
+    while edge >= 0:
+        path.append(edge)
+        edge = int(nearer[edge])
+    return np.array(path, dtype=np.int64)
+
+
+def lightest_through(costs: RoadCosts, places: Sequence[int], exits: Exits | None = None,
                      fixed: Mapping[int, np.ndarray] | None = None) -> tuple[list[np.ndarray], float]:
     """`places`の交差点を順に通る一番軽い道の、間ごとの区間の並びと重さ。着けなければ空と無限大。重さは、走って着いた時刻の刻みで数える。
-    `exits`は、終わりが切り出した範囲の外にある区間。そこを通ればもっと軽く着けるかもしれない時は`SearchAreaTooSmallError`。
+    `exits`があれば、範囲の外を回るほうが軽く着けそうな時（`Exits.may_be_lighter`）は`SearchAreaTooSmallError`。
     `fixed`は、間の番号→その間を走る決まった道（`fixed_roads.py: FixedRoad.path`）。決まった道へは、その始めの区間へ曲がって入れる区間から入る。"""
     fixed = fixed or {}
     roots = costs.leaving(places[0])
@@ -372,7 +403,7 @@ def lightest_through(costs: RoadCosts, places: Sequence[int], exits: np.ndarray 
         if (latest := walk[1][roots].max(initial=0.0)) > until:
             costs.closed.cover(latest)
             return lightest_through(costs, places, exits, fixed)
-        if exits is not None and walk[0][exits].min(initial=np.inf) < walk[0][roots].max(initial=-np.inf if len(roots) else np.inf):
+        if exits is not None and exits.may_be_lighter(costs, walk, roots):
             raise SearchAreaTooSmallError
         values, seconds = walk[0][roots], walk[1][roots]
     if not len(roots):
@@ -384,10 +415,8 @@ def lightest_through(costs: RoadCosts, places: Sequence[int], exits: np.ndarray 
             legs.insert(0, np.array(fixed[index], dtype=np.int64))
             state = walk
             continue
-        path = [state]
-        while walk[2][path[-1]] >= 0:
-            path.append(int(walk[2][path[-1]]))
-        state = path[-1]
+        path = followed(walk[2], state)
+        state = int(path[-1])
         # 2つ目からの道は、前の交差点へ着いた区間から始まる。
-        legs.insert(0, np.array(path[::-1] if index == 0 else path[-2::-1], dtype=np.int64))
+        legs.insert(0, path[::-1] if index == 0 else path[-2::-1])
     return legs, float(values.min())

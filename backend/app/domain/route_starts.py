@@ -8,7 +8,7 @@ from itertools import islice
 import numpy as np
 from numba import njit
 
-from app.domain.road_costs import RoadCosts
+from app.domain.road_costs import RoadCosts, followed
 from app.domain.route_dots import RoadDots, metres_beside
 from app.domain.route_rules import directions
 from app.domain.shortcut_costs import Reach, ShortcutCosts
@@ -185,15 +185,6 @@ class RouteStarts:
         if k - 1 in self._fixed:
             roots = roots[np.isin(roots, costs.out_of(int(self._fixed[k - 1][-1])))]
         return self._table.reach(roots, costs.cost[0, roots], costs.length_m[roots], longest_m, to_root=False)
-
-
-def followed(nearer: np.ndarray, edge: int) -> np.ndarray:
-    """区間`edge`から、根に1つ近い区間`nearer`を根までたどった区間。"""
-    path = []
-    while edge >= 0:
-        path.append(edge)
-        edge = int(nearer[edge])
-    return np.array(path, dtype=np.int64)
 
 
 @njit(cache=True, nogil=True)
