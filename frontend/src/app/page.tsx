@@ -32,7 +32,7 @@ import HomeMapPane from "./HomeMapPane";
 import { DesktopRoutePanels } from "./DesktopRoutePanels";
 import { MobileRoutePanels } from "./MobileRoutePanels";
 import { MobileRouteEditBar } from "@/features/route/RouteEditPanel/RouteEditPanel";
-import { mapTapModeOf, usePagePanels } from "./usePagePanels";
+import { bandDrawingOf, mapTapModeOf, usePagePanels } from "./usePagePanels";
 import { usePointPlacing } from "./usePointPlacing";
 import { readRideSession } from "@/features/ride/rideSession";
 import { useRideGuidance } from "./useRideGuidance";
@@ -108,6 +108,8 @@ function HomeMap({ open }: { open: boolean }) {
     departure: ride.departure,
     assumedSpeedKmh: ride.speedKmh,
     onOutcome: (outcome) => panels.notifyRouteOutcome(outcome),
+    // ルート編集を始めたら、「ルート設定」の道指定の描く間を終える（編集を終えたあとに描く間へ戻らない）。
+    onEditStart: () => conditions.setDrawing(false),
     told: {
       // 区間の選びが替わったら、前の選びで開いた地図の小窓を閉じる。
       onSegmentChange: () => panels.openPopup(null),
@@ -173,11 +175,14 @@ function HomeMap({ open }: { open: boolean }) {
   // 地図は出発地を真ん中にして開くので、地図が範囲を知らせる前は出発地が真ん中。
   const placeLookup = usePlaceLookup(mapView.center ?? location);
 
-  const tapMode = mapTapModeOf(
-    panels.activePanel,
-    route.edit.editingRoute !== null,
-    conditions.drawing || route.edit.draw.drawing,
-  );
+  const editing = route.edit.editingRoute !== null;
+  const bandDrawing = bandDrawingOf({
+    editing,
+    editDrawing: route.edit.draw.drawing,
+    conditionsDrawing: conditions.drawing,
+    routeMarksShown: panels.routeMarksShown,
+  });
+  const tapMode = mapTapModeOf(panels.activePanel, editing, bandDrawing.drawing);
 
   // 出発時刻と巡航速度を変える札（旅程の出発地の行の札）。
   const rideConditionProps = {
@@ -265,7 +270,7 @@ function HomeMap({ open }: { open: boolean }) {
   }, [plan, progressKm, riding.fixedAtMs]);
 
   return (
-    <MapDrawingContext value={conditions.drawing || route.edit.draw.drawing}>
+    <MapDrawingContext value={bandDrawing.drawing}>
       <div className="flex h-dvh flex-col">
         {/* ルート編集の間、スマホはページの上の帯をルート編集の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
           天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
@@ -304,6 +309,7 @@ function HomeMap({ open }: { open: boolean }) {
               rideArrivalClock={warningRoute?.clock ?? null}
               tapMode={tapMode}
               routeMarksShown={panels.routeMarksShown}
+              bandDrawing={bandDrawing}
               panels={panels}
               camera={{ request: cameraRequest, show: showOnMap }}
               isMobile={isMobile}

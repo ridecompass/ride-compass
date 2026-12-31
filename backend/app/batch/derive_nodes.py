@@ -30,7 +30,6 @@ from app.domain.traffic import (
     stop_cluster_sql,
     vending_kind_sql,
 )
-from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
 from app.infrastructure.source_models import NODES_SOURCE_SQL
 
 logger = logging.getLogger("ridecompass.derive_nodes")
@@ -92,7 +91,6 @@ ORDER BY near.osm_node_id, ST_Distance(s.geom::geography, near.geom::geography),
 async def derive(conn: asyncpg.Connection, *, signal_radius_m: float, cluster_distance_m: float) -> None:
     """`signal_radius_m`は較正値`signal.match_radius_m`（信号の点から何m以内の点をその交差点のものとみなすか）、
     `cluster_distance_m`は較正値`stop.cluster_distance_m`（信号の点をまとめる距離）。"""
-    require_tuning({STOP_CLUSTER_DISTANCE_ID: cluster_distance_m}, cluster_distance_m >= 0, "0以上")
     started = time.perf_counter()
 
     async with conn.transaction():

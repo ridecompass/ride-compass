@@ -19,7 +19,7 @@ import type { CameraRequest } from "@/features/map/MapView/mapCamera";
 import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { initialAim } from "@/features/map/StreetViewAim/streetViewAim";
 import { StreetViewAimBar, StreetViewAimButton } from "@/features/map/StreetViewAim/StreetViewAimControls";
-import type { usePagePanels } from "./usePagePanels";
+import type { bandDrawingOf, usePagePanels } from "./usePagePanels";
 import { routeOnlyLook } from "@/features/map/view/mapLook";
 import { useRouteEditLook } from "@/features/route/useRouteEditLook";
 import { useRouteMarks } from "@/features/route/useRouteMarks";
@@ -57,8 +57,10 @@ interface HomeMapPaneProps {
   /** 走行中に、選んだ候補の上の距離を通る見込みの時刻（ms）を返す関数（走行の帯の到着予想と同じもの）。無ければnull。 */
   rideArrivalClock: ((km: number) => number) | null;
   tapMode: MapTapMode;
-  /** 地図に地点のピンと走りたい所の帯を出すか。 */
+  /** 地図に地点のピンを出すか。 */
   routeMarksShown: boolean;
+  /** 道指定で描く間か・描いたものを地図に出すか・地図から描く間に入れるか。 */
+  bandDrawing: ReturnType<typeof bandDrawingOf>;
   /** ページの画面の状態（開いた小窓・Street View の矢印・走行中の黒い画面）と、それを変える操作。 */
   panels: ReturnType<typeof usePagePanels>;
   /** 寄せの頼みと、置く操作（ページが持つ）。 */
@@ -88,6 +90,7 @@ export default function HomeMapPane({
   rideArrivalClock,
   tapMode,
   routeMarksShown,
+  bandDrawing,
   panels,
   camera,
   isMobile,
@@ -218,16 +221,17 @@ export default function HomeMapPane({
             ? edit.draw
             : {
                 bands: conditions.bands,
-                drawing: conditions.drawing,
+                drawing: bandDrawing.drawing,
                 refused: false,
                 ...conditions.bandEdits,
                 roads: route.roads,
-                onStart: () => conditions.setDrawing(true),
+                ...(bandDrawing.enterable && { onStart: () => conditions.setDrawing(true) }),
                 onFinish: () => conditions.setDrawing(false),
               }
         }
         tapMode={tapMode}
         routeMarksShown={routeMarksShown}
+        bandsShown={bandDrawing.shown}
         popup={panels.screen.popup}
         onPopupChange={panels.openPopup}
         onSpotPlace={onSpotPlace}
@@ -305,8 +309,7 @@ export default function HomeMapPane({
           navigating ? "top-(--map-ctrl-ride-stack-top)" : "top-(--map-ctrl-stack-top)",
         )}
       >
-        {/* 描いた道は次のルート生成にだけ効くので、地図のピンと同じく「ルート設定」を出している間だけ出す（走行中に出した板でも）。 */}
-        {routeMarksShown && (
+        {bandDrawing.enterable && (
           <Button
             variant="mapCtrl"
             size="mapCtrl"

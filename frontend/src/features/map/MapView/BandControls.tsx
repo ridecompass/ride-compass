@@ -418,11 +418,11 @@ export function useBandEditing(
     roadStart: tool === "road" ? roadStart : null,
     /** 地図の札で、道（番号`id`）か帯（0から数えた番号）を選ぶ。描いていない間は、描く間に入る。 */
     chooseRoad: (id: number) => {
-      if (!drawing) onStart?.();
+      if (!drawing) onStart!();
       choose({ mark: "road", index: id });
     },
     chooseBand: (index: number) => {
-      if (!drawing) onStart?.();
+      if (!drawing) onStart!();
       choose({ mark: "band", index });
     },
     pen: pen || roadPen,

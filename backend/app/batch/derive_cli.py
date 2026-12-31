@@ -94,6 +94,8 @@ from app.domain.tuning import (
     REGULATION_MATCH_RADIUS_ID,
     SIGNAL_MATCH_RADIUS_ID,
     STOP_CLUSTER_DISTANCE_ID,
+    TUNING_PARAMETERS_BY_ID,
+    require_in_range,
 )
 from app.infrastructure.road_graph_repository import RoadGraphRepository
 from app.infrastructure.source_models import LATEST_SUCCEEDED_RUNS_SQL, Source
@@ -120,7 +122,12 @@ class DeriveStage:
     reads_road_classes: bool = False
 
     async def run(self, conn: asyncpg.Connection, tuning: Mapping[str, float], road_classes: RoadClassDefinitions) -> None:
-        await self.module.derive(conn, **{argument: tuning[param] for argument, param in self.tuning.items()},
+        """較正値は、宣言に範囲があれば、範囲の外の値で段を流さずに断る。"""
+        values = {argument: tuning[param] for argument, param in self.tuning.items()}
+        for argument, param in self.tuning.items():
+            if TUNING_PARAMETERS_BY_ID[param].allowed is not None:
+                require_in_range(param, values[argument])
+        await self.module.derive(conn, **values,
                                  **({"road_classes": road_classes} if self.reads_road_classes else {}))
         # 後ろの段と配信はこれらの表を読む。autovacuumは既定60秒周期の背景処理で、派生は数秒で走り切るため、
         # 統計が付くのを待てない。無いまま読まれると実行計画が桁で外れる。

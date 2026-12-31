@@ -18,6 +18,8 @@ interface RoutePlannerInputs extends Pick<
 > {
   /** 生成の結果か、編集で作った経路が出た。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
+  /** ルート編集を始めた。 */
+  onEditStart: () => void;
   /** 結果の操作が知らせること（選んだ区間が替わった・地図に収める・見せる）。 */
   told: RouteResultsEvents;
   /** 走行中か（案内しているルートを、後から届いた結果で替えない）。 */
@@ -29,7 +31,7 @@ interface RoutePlannerInputs extends Pick<
  * つなぐ。生成と編集が作った候補を結果へ入れ、全消去は結果と生成の両方を消し、待っている生成・続きの検索・道をつなぐ要求をやめる
  * （編集は生成に結びつくので一緒に終わる）。
  */
-export function useRoutePlanner({ onOutcome, told, riding, ...generationInputs }: RoutePlannerInputs) {
+export function useRoutePlanner({ onOutcome, onEditStart, told, riding, ...generationInputs }: RoutePlannerInputs) {
   const results = useRouteResults(told);
   const { replaceWithGenerated, clearNews, mergeMore, addEdit, selectReused, clear: clearResults } = results;
   // 走行中か編集中か。続きの検索の結果は待った後に届くので、届いたときの値を読む。
@@ -54,6 +56,11 @@ export function useRoutePlanner({ onOutcome, told, riding, ...generationInputs }
       onOutcome("fresh");
     },
     onShowPath: (path) => told.onShowRoute(path, false),
+    // 編集を始めたら、作っている生成はやめる（届いた結果が、編集しているルートの元を替える）。
+    onStart: () => {
+      cancelGeneration();
+      onEditStart();
+    },
   });
 
   useEffect(() => {
@@ -102,14 +109,7 @@ export function useRoutePlanner({ onOutcome, told, riding, ...generationInputs }
   return {
     results: { ...results, selectedRouteSegment },
     generation,
-    // 編集を始めたら、作っている生成はやめる（届いた結果が、編集しているルートの元を替える）。
-    edit: {
-      ...edit,
-      start: (routeId: string) => {
-        cancelGeneration();
-        edit.start(routeId);
-      },
-    },
+    edit,
     /** 経由地の必ず通る道を引く操作。 */
     roads,
     clear,
