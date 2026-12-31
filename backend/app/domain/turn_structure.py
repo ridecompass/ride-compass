@@ -191,7 +191,7 @@ _STRAIGHT, _LEFT, _RIGHT, _UTURN = (int(kind) for kind in (TurnKind.STRAIGHT, Tu
 _KIND_COUNT = len(TurnKind)
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _expand_turns(
     out_start, reverse_edge, edge_from, edge_to, start_bearing_deg, end_bearing_deg, edge_rank,
     node_signal_place, node_rank, node_branch_count, on_foot, dismount_seconds, dismount_kickoffs,

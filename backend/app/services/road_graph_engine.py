@@ -281,7 +281,7 @@ class RoadGraphEngine:
         範囲を広げて呼び直す時は、前の範囲の分の生成のメモリを返してから切り出す。"""
         self._graph_service.release_search_memory()
         # nowは出発時刻。区間ごとの通過時刻（風・昼夜）はここからの経過で決まる。
-        bbox = self._graph_service.bbox_covering([origin, *points], covering_edge_ids, radius_km)
+        bbox = await run_step(self._graph_service.bbox_covering, [origin, *points], covering_edge_ids, radius_km)
         # 置いた点も範囲に入れる区間も無ければ、届く先は出発地からどの方位にも同じ半径なので、矩形の隅を切り出さない。
         disc = SearchDisc(origin, radius_km) if not points and not covering_edge_ids else None
 
