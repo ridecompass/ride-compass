@@ -33,6 +33,25 @@ export function mapTapModeOf(panel: Panel | null, editing: boolean, drawing: boo
   return "open";
 }
 
+/**
+ * 道指定で描く間と、描いたものを地図に出すか・地図から描く間に入れるかを決める。ルート編集の間は、その道指定の段だけが描く間で、
+ * 「ルート設定」の道指定には入れない（2つの描く間に同時に入らない）。描く間は、効く区分が替わっても描いたものを出し続ける（描きかけを失わない）。
+ */
+export function bandDrawingOf({
+  editing,
+  editDrawing,
+  conditionsDrawing,
+  routeMarksShown,
+}: {
+  editing: boolean;
+  editDrawing: boolean;
+  conditionsDrawing: boolean;
+  routeMarksShown: boolean;
+}) {
+  const drawing = editing ? editDrawing : conditionsDrawing;
+  return { drawing, enterable: !editing && routeMarksShown, shown: editing || routeMarksShown || drawing };
+}
+
 /** ページの画面の状態の初めの値（板の段は端末に覚えるので別に持つ）。 */
 const INITIAL_SCREEN = {
   sidebarCollapsed: false,
