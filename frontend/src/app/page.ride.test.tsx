@@ -2,7 +2,7 @@
  * `app/page.tsx`——トップページの走行モードのうち、走っている間に見えるもの。
  *
  * 見ること: 走行モードの間の配置（上の帯を走りの数字に替え、パネルと「現在地に移動」を隠し、選んだ候補のプロファイルを
- * 見るだけで地図の下に出すこと・「地図に表示する情報」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
+ * 地図の下に出し、1行に畳めること・「地図に表示する情報」と「負荷の色分け」は走っていないときと同じに出し、走行中に効かない操作は出さないこと・
  * 方位磁針で北が上と進む向きが上を切り替え、地図を指で動かして休んでいる間はその場で北が上に戻すこと）と、
  * 届いた現在地がプロファイルの印と地図のルート線の薄めと走りの帯の残りへ同じ距離で渡り、到着予想が位置を受けた時刻と選んだ候補の計画から出ること、この先の経由地の印に同じ見込みの時刻が添わること、
  * ルートを外れた・戻ったことが走りの帯に出ること、往復の帰りで位置が持つ進む向きに合う側の残りを出すこと、読み込み直しても走行モードが続くこと、
@@ -97,6 +97,28 @@ describe("走行モード", () => {
     expect(screen.queryByRole("group", { name: translate("ride.bar.label") })).toBeNull();
     expect(shownWhileIdle().every((element) => element !== null)).toBe(true);
     expect(rideProfile()).toBeNull();
+  });
+
+  it("走行中のグラフは見出しの行を押すと1行に畳み、画面を開き直しても畳んだまま走行を続ける", async () => {
+    const chart = () => screen.queryByRole("slider", { name: new RegExp(`^${translate("route.profile.chart")}`) });
+    const row = async () =>
+      within(await screen.findByRole("region", { name: translate("ride.bottom.profile") })).getByRole("button", {
+        name: new RegExp(`^${translate("route.profile.chart")}`),
+      });
+    const { user, unmount } = renderHome();
+    jobs.respond([FIRST], LOOP_CONDITIONS);
+    await generate(user);
+    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
+    expect(chart()).toBeInTheDocument();
+    await user.click(await row());
+    expect(chart()).toBeNull();
+
+    unmount();
+    renderHome();
+    const reopened = await row();
+    expect(chart()).toBeNull();
+    await user.click(reopened);
+    expect(chart()).toBeInTheDocument();
   });
 
   it("走り始めても倍率を変えずにその倍率で追い、休んでいる間につまんだ倍率は追い直しても変えない", async () => {

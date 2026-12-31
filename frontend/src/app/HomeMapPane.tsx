@@ -31,7 +31,7 @@ import RideModeButton from "@/features/ride/RideModeButton/RideModeButton";
 import RideVoiceButton from "@/features/ride/RideVoiceButton/RideVoiceButton";
 import TurnCard from "@/features/ride/TurnCard/TurnCard";
 import type { useRideMode } from "@/features/ride/useRideMode";
-import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
+import RouteProfileDisclosure from "@/features/route/RouteProfile/RouteProfileDisclosure";
 import { profileLayers } from "@/features/route/RouteProfile/profileLayers";
 import SegmentDetail from "@/features/route/SegmentDetail/SegmentDetail";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
@@ -41,11 +41,14 @@ import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import type { useLocation } from "@/hooks/useLocation";
 import { FIT_NATURAL_ATTRIBUTE, useCramped } from "@/hooks/useCramped";
 import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
+import { useStoredState } from "@/hooks/useStoredState";
 import { cn } from "@/lib/cn";
 import type { Coordinates, PlaceCandidate, SpotPlacement, SpotState } from "@/types/route";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
 import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import type { useRideGuidance } from "./useRideGuidance";
+
+const RIDE_PROFILE_OPEN_STORAGE_KEY = "ridecompass:ride-profile-open";
 
 interface HomeMapPaneProps {
   route: ReturnType<typeof useRoutePlanner>;
@@ -104,6 +107,7 @@ export default function HomeMapPane({
 }: HomeMapPaneProps) {
   const costCatalog = useCostAxisCatalog();
   const tBand = useTranslations("map.band");
+  const tRide = useTranslations("ride");
   const mapOverlayEdge = useMapOverlayEdge();
   const { results, edit } = route;
   const { progress, upcomingTurn, voice, remaining } = guidance;
@@ -120,6 +124,8 @@ export default function HomeMapPane({
   const selection = results.selectedRouteSegment;
   // 走行中の道のりのグラフ（候補が無ければ出さない。結果の図と同じくなぞると地点を選び、地図にその区間の小窓を出す）。
   const profile = selected !== null && selected.segments.length > 0 ? selected : null;
+  // 走りながら地図を広く見られるよう畳める。開け閉めは端末に覚える。
+  const [profileOpen, setProfileOpen] = useStoredState(RIDE_PROFILE_OPEN_STORAGE_KEY, tRide("bottom.stored"), true);
   // 区間の小窓の「道路」のタブが組む、道の区分の層の全部。
   const roadLayers = useClientConfig().roadClasses.map_layers;
   const segmentLayers = useMemo(
@@ -398,7 +404,10 @@ export default function HomeMapPane({
           overview={overview}
           profile={
             profile !== null ? (
-              <RouteProfile
+              <RouteProfileDisclosure
+                open={profileOpen}
+                onOpenChange={setProfileOpen}
+                heading={null}
                 segments={profile.segments}
                 catalog={costCatalog}
                 penalty={profile.penalty}

@@ -16,7 +16,6 @@ import {
 } from "@/features/route/ProfileChart/profileScale";
 import { SpotMarks, type SpotChoice } from "@/features/route/ProfileChart/SpotMarks";
 import { useProfileZoom } from "@/features/route/ProfileChart/useProfileZoom";
-import { SectionOnMapButton, type SectionOnMap } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
@@ -40,17 +39,11 @@ interface RouteProfileProps {
   segments: readonly RouteSegmentDetail[];
   /** 費用の軸の名前・色・レンズの段。 */
   catalog: CostAxisCatalog;
-  /** ルート全体の代償の内訳（RouteCandidate.penalty）。札と負荷の合計に出す。 */
+  /** ルート全体の代償の内訳（RouteCandidate.penalty）。札に出す。 */
   penalty: PenaltyBreakdown;
-  /** ルートの登りの合計（m）。無ければnull。 */
-  elevationGainM: number | null;
-  /** 題・獲得標高・負荷の合計の見出しの行を出すか。外の見出し（畳む操作の行）が同じものを出すときはfalse。 */
-  heading?: boolean;
   selected: SelectedRouteSegment | null;
   /** なぞる・押して離すと、その地点の区間を選ぶ。無ければ見るだけの図にする。 */
   onSelect?: (selection: SelectedRouteSegment | null) => void;
-  /** 地点を選んでいる間に見出しの右に出す「区間へ移動」。無ければ出さない。 */
-  segmentOnMap?: SectionOnMap;
   /** 走行中の現在地のルートの上の距離。 */
   progressKm?: number | null;
   /** 置いた経由地を通る所のルートの上の距離（置いた順）。 */
@@ -73,11 +66,8 @@ export default function RouteProfile({
   segments,
   catalog,
   penalty,
-  elevationGainM,
-  heading = true,
   selected,
   onSelect,
-  segmentOnMap,
   progressKm = null,
   waypointKms,
   arrivalClock,
@@ -191,24 +181,9 @@ export default function RouteProfile({
     riding,
   });
   const wholeXOf = (km: number) => (km / scale.widthKm) * PROFILE_VIEW_WIDTH;
-  const gain = elevationGainM === null ? null : tp("ascent", { value: String(Math.round(elevationGainM)) });
 
   return (
     <div ref={bindContainer} className="flex flex-col gap-1" {...pinchHandlers}>
-      {heading && (
-        <div className={cn("flex min-h-8 items-center gap-2 px-0.5", textClass)}>
-          <span className="text-muted-strong">{tp("chart")}</span>
-          {gain !== null && <span className="font-bold whitespace-nowrap tabular-nums">{gain}</span>}
-          <span className="font-bold whitespace-nowrap tabular-nums">
-            {tp("burdenTotal", { value: formatPenalty(penalty.burden_seconds) })}
-          </span>
-          {selected !== null && segmentOnMap !== undefined && (
-            <span className="ml-auto flex items-center">
-              <SectionOnMapButton onMap={segmentOnMap} />
-            </span>
-          )}
-        </div>
-      )}
       <BurdenChipRow chips={chips} shown={shown} onToggle={toggle} catalog={catalog} />
       <div className="relative">
         <ProfileChart
