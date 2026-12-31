@@ -52,10 +52,27 @@ class TuningEffect(Enum):
 
     #: 次のリクエストから効く（リクエストごとのコスト合成が読む）。
     IMMEDIATE = ("immediate", "次のルート生成から反映")
+    #: 地図の塗りだけが読み、画面が地図の材料（費用の軸の一覧）を取り直す（読み込み直す）と効く。ルート生成は読まない。
+    MAP_RELOAD = ("map_reload", "地図を読み込み直すと反映")
     #: 派生の作り直し（`batch/derive_cli.py`）をやり直さないと効かない。派生バッチは作り直しを始めるときに値を読み、
     #: 段の較正値はそれを読む段を選んで作り直すと効き、道路網の配列の較正値は配列を作り直すと効く。派生の外の読み手は
     #: 管理画面の今の値を読むので、作り直すまで派生の値と食い違いうる（`docs/architecture/design-principles.md`の構造仕様19）。
     DERIVE_REBUILD = ("derive_rebuild", "派生データを作り直すまで反映されない")
+
+
+@dataclass(frozen=True)
+class TuningRange:
+    """較正値の値が取れる範囲。管理画面の説明の文と、値を使う所の確かめを、この1つから作る（片方だけ書くと、説明が確かめない
+    範囲を約束するか、確かめが説明に無い範囲で断る）。"""
+
+    #: 「0以上」のように、後ろへ「であること」「。」を続けて読める言い方。
+    text: str
+    holds: Callable[[float], bool]
+
+
+_POSITIVE = TuningRange("0より大きい", lambda v: v > 0)
+_NON_NEGATIVE = TuningRange("0以上", lambda v: v >= 0)
+_DISCOUNT = TuningRange("0より大きく1以下", lambda v: 0 < v <= 1)
 
 
 @dataclass(frozen=True)
@@ -76,6 +93,13 @@ class TuningParameter:
     #: 利用者の画面の説明文に値を出すか。出すものはカタログ取得でフロントへ配る
     #: ——文に数を直書きすると、管理画面で変えたときに文が嘘になる。
     shown_to_users: bool = False
+    #: 値を使う計算が成り立つ範囲。範囲の外の値は、使う所が`Tuning.checked`・`require_in_range`で断る。
+    allowed: TuningRange | None = None
+
+    @property
+    def screen_description(self) -> str:
+        """管理画面のⓘへ出す説明（範囲があれば末尾に添える）。"""
+        return f"{self.description}値は{self.allowed.text}。" if self.allowed else self.description
 
 
 def _event_parameters(kind: StopEventKind) -> dict[str, TuningParameter]:
@@ -86,10 +110,10 @@ def _event_parameters(kind: StopEventKind) -> dict[str, TuningParameter]:
     return {
         event_share_parameter_id(kind.group, kind.name): TuningParameter(
             share_label, "", TuningEffect.IMMEDIATE,
-            "通るたびに止まる（減速する）割合。所要時間と漕ぎ出しの体力に同じ割合を使う。",
+            "通るたびに止まる（減速する）割合。所要時間と漕ぎ出しの体力に同じ割合を使う。", allowed=TuningRange("0以上1以下", lambda v: 0 <= v <= 1),
         ),
         event_seconds_parameter_id(kind.group, kind.name): TuningParameter(seconds_label, "秒", TuningEffect.IMMEDIATE,
-                                                                           kind.description),
+                                                                           kind.description, allowed=_NON_NEGATIVE),
     }
 
 
@@ -159,7 +183,7 @@ _DECLARED: dict[str, TuningParameter] = {
     "stop.slowed_speed_ratio": TuningParameter(
         "減速の出来事で残る速さの割合", "", TuningEffect.IMMEDIATE,
         "止まらずに減速する所（左折・車止め等）で、巡航速度のうち残る速さの割合。漕ぎ出しの体力は、止まる出来事の"
-        "（1 − 割合²）倍になる。",
+        "（1 − 割合²）倍になる。", allowed=TuningRange("-1以上1以下", lambda v: -1 <= v <= 1),
     ),
     # --- 交差点と停止の点 ---
     SIGNAL_MATCH_RADIUS_ID: TuningParameter(
@@ -171,22 +195,24 @@ _DECLARED: dict[str, TuningParameter] = {
         "停止の点をまとめる距離", "m", TuningEffect.DERIVE_REBUILD,
         "同じ場所にある同種の停止要因の点を、1回の停止としてまとめる距離。日本のOSMは1つの信号交差点を流入路ごとの"
         "信号と横断歩道の位置の複数の点で描くため、点をそのまま数えると停止回数を上回る。地図の停止の点は保存するとすぐに、"
-        "停止回数とルートの印は派生データを作り直すとこの値でまとめる。",
+        "停止回数とルートの印は派生データを作り直すとこの値でまとめる。", allowed=_NON_NEGATIVE,
     ),
     TURN_BEARING_DISTANCE_ID: TuningParameter(
         "曲がりの向きを測る長さ", "m", TuningEffect.DERIVE_REBUILD,
         "交差点での曲がり（直進・左・右）を、区間の端からこの道のりの点までの向きで測る。区間がこれより短ければ端から端を見る。",
+        allowed=_NON_NEGATIVE,
     ),
     # --- 標高 ---
     ELEVATION_PROFILE_STEP_ID: TuningParameter(
         "標高を拾う間隔", "m", TuningEffect.DERIVE_REBUILD,
         "区間をこの道のり以下の等しい間隔に分けた点で標高を引く。標高データの格子より広げると、格子が持つ短い起伏を拾わない。"
-        "狭めるほど作り直しの時間が延びる。",
+        "狭めるほど作り直しの時間が延びる。", allowed=_POSITIVE,
     ),
     ELEVATION_PROFILE_TOLERANCE_ID: TuningParameter(
         "標高の揺れを消す閾値", "m", TuningEffect.DERIVE_REBUILD,
         "拾った標高のうち、この高さ以下の上下を揺れとして消し、残した点の間で獲得標高と勾配を出す。高さがこの数倍に満たない"
         "短い段は、なだらかに残ることがある。広げるほど短い起伏も消え、狭めるほど標高データの誤差による上下も登りとして数える。",
+        allowed=_NON_NEGATIVE,
     ),
     MAX_PLAUSIBLE_GRADE_ID: TuningParameter(
         "公道としてありうる勾配の上限", "%", TuningEffect.DERIVE_REBUILD,
@@ -202,14 +228,14 @@ _DECLARED: dict[str, TuningParameter] = {
     ),
     LANDCOVER_RING_INNER_ID: TuningParameter(
         "土地被覆を数える帯の内の幅", "m", TuningEffect.DERIVE_REBUILD,
-        "道の中心線からこの距離までは、路面そのものとして土地被覆の帯から除く。外の幅以下でなければならない。",
+        "道の中心線からこの距離までは、路面そのものとして土地被覆の帯から除く。外の幅より狭くなければならない（等しいと帯が空になる）。",
     ),
     # --- 交通規制 ---
     REGULATION_EDGE_SHARE_ID: TuningParameter(
         "交通規制を区間へ当てる長さの割合", "", TuningEffect.DERIVE_REBUILD,
         "線の規制は、線から探す半径の帯に、区間の長さのこの割合以上が入る区間へ当てる。"
-        "面の規制は、区間の長さのうちこの割合以上が面の中にある区間へ当てる。0より大きく1以下。下げるほど規制の端を少しだけ越える"
-        "区間や、規制の場所を横切るだけの区間にも当たり、上げるほど規制の端に掛かる区間が漏れる。",
+        "面の規制は、区間の長さのうちこの割合以上が面の中にある区間へ当てる。下げるほど規制の端を少しだけ越える"
+        "区間や、規制の場所を横切るだけの区間にも当たり、上げるほど規制の端に掛かる区間が漏れる。", allowed=_DISCOUNT,
     ),
     REGULATION_MATCH_RADIUS_ID: TuningParameter(
         "交通規制を区間へ当てるときに探す半径", "m", TuningEffect.DERIVE_REBUILD,
@@ -220,13 +246,15 @@ _DECLARED: dict[str, TuningParameter] = {
     REGULATION_BEARING_TOLERANCE_ID: TuningParameter(
         "交通規制の線を区間へ当てる向きの差", "度", TuningEffect.DERIVE_REBUILD,
         "JARTIC の線の規制は、区間の向きが線のそばの向きと同じか逆向きの、この角度の中にある区間にだけ当てる。広げるほど曲がった"
-        "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。",
+        "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。直角まで広げると"
+        "線を横切る区間にも当たり、向きが決まらない。",
+        allowed=TuningRange("0より大きく90より小さい", lambda v: 0 < v < 90),
     ),
     # --- 上下線 ---
     DIVIDED_NAMED_GAP_ID: TuningParameter(
         "上下線の相方を同じ路線番号・名前で探す距離", "m", TuningEffect.DERIVE_REBUILD,
         "一方通行の道に、同じ路線番号か名前の逆向きの一方通行がこの距離以内を並走していれば、上下線の分かれた道の片側とみなし、"
-        "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。0より大きい。",
+        "一方通行に数えない。名前が同じなら同じ道路だとOSMが言っているので、間隔は広めに許す。", allowed=_POSITIVE,
     ),
     DIVIDED_GEOMETRIC_GAP_ID: TuningParameter(
         "上下線の相方を形だけで探す距離", "m", TuningEffect.DERIVE_REBUILD,
@@ -305,7 +333,7 @@ _DECLARED: dict[str, TuningParameter] = {
     ),
     "speed.mass_kg": TuningParameter(
         "総質量", "kg", TuningEffect.IMMEDIATE,
-        "体重＋車体＋装備。" + _UNSOURCED,
+        "体重＋車体＋装備。" + _UNSOURCED, allowed=_POSITIVE,
     ),
     "speed.max_descent_kmh": TuningParameter(
         "下りの速度上限", "km/h", TuningEffect.IMMEDIATE,
@@ -315,22 +343,25 @@ _DECLARED: dict[str, TuningParameter] = {
     "speed.walking_kmh": TuningParameter(
         "押して歩く速度", "km/h", TuningEffect.IMMEDIATE,
         "登りでこれ以下になったら押して歩くとみなす。道の区分で押して歩くとした道も、この速度で歩く。" + _UNSOURCED,
+        allowed=_POSITIVE,
     ),
     "speed.carrying_kmh": TuningParameter(
         "担いで運ぶ速度", "km/h", TuningEffect.IMMEDIATE,
         "道の区分で担いで運ぶとした道（押せない階段等）を、自転車を担いで進む水平の速度。上りにも下りにも使う。"
         "根拠と、担ぐ重さで遅くなる分を推測で置いたことは docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
+        allowed=_POSITIVE,
     ),
     "cost.effort_alpha": TuningParameter(
         "体力の換算", "倍", TuningEffect.IMMEDIATE,
         "平地の出力を超えて使った体力を、平地を何秒走る分に当たるかに換算し、その秒に掛ける倍率（費用の式のα）。"
         "標準の人が、体力の1秒分を何秒の所要時間と引き換えにするかの交換比。体力の軸のすべてに共通。"
-        + _PREFERENCE_DEFINITION,
+        + _PREFERENCE_DEFINITION, allowed=_NON_NEGATIVE,
     ),
     "cost.burden_seconds_per_km": TuningParameter(
         "道のストレスの換算", "秒/km", TuningEffect.IMMEDIATE,
         "道のストレスの基準の重さ（1）の道を1km走ることを、何秒の負荷とみなすか（費用の式のβ）。標準の人が、その1kmを何秒の"
         "所要時間と引き換えにするかの交換比。道のストレスのすべての種類に共通。" + _PREFERENCE_DEFINITION,
+        allowed=_NON_NEGATIVE,
     ),
     "cost.effort_weight_exponent": TuningParameter(
         "体力の重みの指数", "", TuningEffect.IMMEDIATE,
@@ -343,10 +374,12 @@ _DECLARED: dict[str, TuningParameter] = {
         "何W余分に踏むか。抵抗の種類によらず同じ決まりで踏み増す。巡航速度（m/s）より大きければ巡航速度で止める（巡航が遅い人が"
         "登りや向かい風で巡航より速くならない）。値の出典は坂での速さの実測（Flügel ら 2017・Belikhov ら 2025）で、支える値の幅と"
         "合わせ方は docs/modules/backend/routing-engine.md「較正値（走ってみて決める値）」。",
+        allowed=_NON_NEGATIVE,
     ),
     "speed.max_climb_power_ratio": TuningParameter(
         "踏み増しの上限倍率", "倍", TuningEffect.IMMEDIATE,
         "平地の巡航に対して何倍まで踏むか。踏み増しをここで頭打ちにする。" + _UNSOURCED,
+        allowed=TuningRange("1以上", lambda v: v >= 1),
     ),
     # --- 道の避け方 ---
     "avoidance.avoid_cost_multiplier": TuningParameter(
@@ -354,50 +387,50 @@ _DECLARED: dict[str, TuningParameter] = {
         "道のレイヤの行を「なるべく避ける」にしたとき、その行に当たる区間の所要時間に掛けて探索の費用にする倍率（代償には"
         "掛けない）。2なら、代償が同じなら、その区間を通るより所要時間が倍までの回り道を選ぶ。1は避けない。「少し避ける」は"
         "その平方根。道路タブの段の名前は、掛ける倍率で出す。ルート編集で道を選び直すときは、範囲の中の今の道の費用（代償も含む）にも"
-        "掛けて、別の道を選ばせる。" + _PREFERENCE_DEFINITION,
+        "掛けて、別の道を選ばせる。" + _PREFERENCE_DEFINITION, allowed=TuningRange("1以上", lambda v: v >= 1),
     ),
     "avoidance.prefer_cost_multiplier": TuningParameter(
         "「好む」の割り引き", "倍", TuningEffect.IMMEDIATE,
         "道のレイヤの行を「好む」にしたとき、その行に当たる区間の所要時間に掛けて探索の費用にする倍率（代償には掛けない）。"
         "0.8なら好む道の1分を0.8分とみなし、代償が同じなら、好む道を通る時間がほかの道の1.25倍以内のとき好む道を選ぶ。"
-        "0より大きく1以下。「少し好む」はその平方根。" + _PREFERENCE_DEFINITION,
+        "「少し好む」はその平方根。" + _PREFERENCE_DEFINITION, allowed=_DISCOUNT,
     ),
     "avoidance.ride_band_cost_multiplier": TuningParameter(
         "走りたい帯の割り引き", "倍", TuningEffect.IMMEDIATE,
         "地図に描いた走りたい帯の線に沿って、描いた向きへ進む区間の所要時間に掛けて探索の費用にする倍率（代償には掛けない）。0.6なら帯の道の1分を"
-        "0.6分とみなす。「好む」と同じ扱いで、強さだけを別に決める。0より大きく1以下。"
-        + _PREFERENCE_DEFINITION,
+        "0.6分とみなす。「好む」と同じ扱いで、強さだけを別に決める。" + _PREFERENCE_DEFINITION, allowed=_DISCOUNT,
     ),
     # --- 候補の選び方 ---
     DISTANCE_TOLERANCE_ID: TuningParameter(
         "ルート選びの安全マージン", "", TuningEffect.IMMEDIATE,
         "ルート選びで、根拠の立てようがない許容の幅を全部これ1つにそろえる（0.15なら15%）: 全長の目標からのずれ・一番軽いルートより重くてよい分・"
-        "余計に走ったとみなす一番軽い道からの差・似たルートとみなす重なり。0より大きく1未満。",
+        "余計に走ったとみなす一番軽い道からの差・似たルートとみなす重なり。",
+        allowed=TuningRange("0より大きく1未満", lambda v: 0 < v < 1),
     ),
     SAME_PLACE_ID: TuningParameter(
         "同じ道とみなす幅", "m", TuningEffect.IMMEDIATE,
-        "水平にこの距離より近い所を、同じ道とみなす（高さは見ない）。1本のルートの中の戻りにも、ルートどうしの似かたにも当てる。0より大きい。",
+        "水平にこの距離より近い所を、同じ道とみなす（高さは見ない）。1本のルートの中の戻りにも、ルートどうしの似かたにも当てる。",
+        allowed=_POSITIVE,
     ),
     FINISH_GAP_ID: TuningParameter(
         "軽くするのを終える重さの差", "", TuningEffect.IMMEDIATE,
         "目標距離のあるルート生成で、一番軽いルートとの重さの差がこの割合に収まったルートは、それ以上軽くしない（0.06なら6%。一番軽い1本には当てない）。"
-        "小さいほど、ほかのルートを軽くするのに長くかかる。妥当な値かは確かめていない。0以上。",
+        "小さいほど、ほかのルートを軽くするのに長くかかる。妥当な値かは確かめていない。", allowed=_NON_NEGATIVE,
     ),
     LEAST_GAIN_ID: TuningParameter(
         "軽くなったとみなす差", "", TuningEffect.IMMEDIATE,
         "続きの検索で、前に出したルートがこの割合より大きく軽くなった時だけ、軽いルートに差し替える（0.01なら1%）。小さいほど、わずかな差のために"
-        "長くかかる。妥当な値かは確かめていない。0以上1未満。",
+        "長くかかる。妥当な値かは確かめていない。", allowed=TuningRange("0以上1未満", lambda v: 0 <= v < 1),
     ),
     # --- 地図の評価 ---
     # どちらも backend が費用の軸の一覧（`/api/cost-axes`）を組むときに読み、画面は値そのものを読まない（画面へ配らない）。
-    # 地図に効くのは、画面が一覧を取り直した（読み込み直した）とき。
     "gradient.perpendicular_band_deg": TuningParameter(
-        "きつい向きで塗る直角からの幅", "度", TuningEffect.IMMEDIATE,
+        "きつい向きで塗る直角からの幅", "度", TuningEffect.MAP_RELOAD,
         "走る向きに対して直角からこの角度以内の道は、どちら向きに辿るか決まらないため、地図では両向きのうちきつい向きの値で"
         "塗る。広げるほどきつい向きで塗る道が増える。",
     ),
     LENS_SCALE_STEPS_ID: TuningParameter(
-        "色の物差しを刻む数", "段", TuningEffect.IMMEDIATE,
+        "色の物差しを刻む数", "段", TuningEffect.MAP_RELOAD,
         "地図の負荷の塗りの色の物差しを、端から端までこの数に刻む。",
     ),
 }
@@ -414,8 +447,8 @@ TUNING_VALUES: dict[str, float] = {}
 
 
 class TuningValueError(ValueError):
-    """較正値の値では、それを使う計算が成り立たない（壊れた結果を出さずに止まる）。条件は値を使う計算の所が持ち、
-    管理者が直せるよう較正値の見出し・id・値を名指す。"""
+    """較正値の値では、それを使う計算が成り立たない（壊れた結果を出さずに止まる）。1つの値の範囲は宣言
+    （`TuningParameter.allowed`）が、値どうしの関係は値を使う計算の所が持ち、管理者が直せるよう較正値の見出し・id・値を名指す。"""
 
 
 def require_tuning(values: Mapping[str, float], holds: bool, condition: str) -> None:
@@ -424,6 +457,15 @@ def require_tuning(values: Mapping[str, float], holds: bool, condition: str) -> 
         return
     named = "、".join(f"{TUNING_PARAMETERS_BY_ID[param_id].label}（{param_id}）= {value!r}" for param_id, value in values.items())
     raise TuningValueError(f"較正値 {named} では計算できません（{condition}であること）。管理画面で値を直してください")
+
+
+def require_in_range(param_id: str, value: float) -> float:
+    """較正値`param_id`を使う値`value`。宣言の範囲（`TuningParameter.allowed`）の外なら断る。"""
+    allowed = TUNING_PARAMETERS_BY_ID[param_id].allowed
+    if allowed is None:
+        raise LookupError(f"較正値 {param_id} は範囲を宣言していない")
+    require_tuning({param_id: value}, allowed.holds(value), allowed.text)
+    return value
 
 
 @dataclass(frozen=True)
@@ -435,11 +477,9 @@ class Tuning:
     def value(self, param_id: str) -> float:
         return self.values[param_id]
 
-    def checked(self, param_id: str, holds: Callable[[float], bool], condition: str) -> float:
-        """較正値。`holds`を満たさなければ`require_tuning`で断る。"""
-        value = self.values[param_id]
-        require_tuning({param_id: value}, holds(value), condition)
-        return value
+    def checked(self, param_id: str) -> float:
+        """較正値。宣言の範囲の外なら断る（`require_in_range`）。"""
+        return require_in_range(param_id, self.values[param_id])
 
 
 def current_tuning() -> Tuning:
