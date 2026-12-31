@@ -9,7 +9,6 @@
 
 import asyncio
 import os
-import signal
 from datetime import datetime
 from functools import partial
 from pickle import PicklingError
@@ -154,7 +153,8 @@ def test_an_error_crosses_the_process_as_the_same_kind_with_the_same_values(erro
 @forks
 async def test_a_generation_starts_again_after_the_template_died(run):
     await run.refresh()
-    os.kill(run._template._process.pid, signal.SIGKILL)
+    run._template._process.kill()
+    run._template._process.wait()
 
     assert await run(partial(generation_calls.allocate, 1)) == 2**20
 
