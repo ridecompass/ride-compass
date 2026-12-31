@@ -31,7 +31,7 @@ export function RegulationTab({ segment }: { segment: SectionFacts }) {
             </div>
           ))}
         </dl>
-        {rest > 0 && <p className="text-muted">{t("regulationRest", { count: rest })}</p>}
+        {rest > 0 && <p className="text-muted">{t("rowsRest", { count: rest })}</p>}
       </div>
       {rows.some(({ row }) => !row.followed) && (
         <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("regulationReference") })}>

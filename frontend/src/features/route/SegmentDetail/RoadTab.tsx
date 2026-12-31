@@ -14,7 +14,16 @@ export interface RoadFactLine {
   readonly value: string;
 }
 
-export function RoadTab({ rows, facts }: { rows: readonly SegmentRoadRow[]; facts: readonly RoadFactLine[] }) {
+export function RoadTab({
+  rows,
+  rest,
+  facts,
+}: {
+  rows: readonly SegmentRoadRow[];
+  /** 上限で切って並べなかった道の数。 */
+  rest: number;
+  facts: readonly RoadFactLine[];
+}) {
   const t = useTranslations("route.segment");
   const { map_layers: roadLayers, avoidance } = useClientConfig().roadClasses;
   return (
@@ -62,6 +71,7 @@ export function RoadTab({ rows, facts }: { rows: readonly SegmentRoadRow[]; fact
           })}
         </ul>
       )}
+      {rest > 0 && <p className="text-muted">{t("rowsRest", { count: rest })}</p>}
       {facts.length > 0 && (
         <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
           {facts.map((fact) => (
