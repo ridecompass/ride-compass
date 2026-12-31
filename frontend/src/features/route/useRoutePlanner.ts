@@ -28,12 +28,13 @@ interface RoutePlannerInputs extends Pick<
  */
 export function useRoutePlanner({ onOutcome, told, ...generationInputs }: RoutePlannerInputs) {
   const results = useRouteResults(told);
-  const { replaceWithGenerated, addEdit, selectReused, clear: clearResults } = results;
+  const { replaceWithGenerated, appendGenerated, addEdit, selectReused, clear: clearResults } = results;
 
   const generation = useRouteGeneration({
     ...generationInputs,
     hasRoutes: results.hasRoutes,
     onGenerated: replaceWithGenerated,
+    onMore: appendGenerated,
     onOutcome,
   });
   const { clear: clearGeneration } = generation;

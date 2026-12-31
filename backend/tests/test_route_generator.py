@@ -92,7 +92,7 @@ class FakeEngine:
         return PlacedStops([0] * (len(waypoints) + 1), end.node)
 
     @_as_engine
-    async def select_routes(self, context, stops, target_m, max_routes):
+    async def select_routes(self, context, stops, target_m, max_routes, untried=None):
         return SelectedRoutes(list(self.selected), of_length=False, summary="selected")
 
     @_as_engine

@@ -1,9 +1,10 @@
 // @vitest-environment node
 /**
- * `features/route/routeApi.ts: generateRoutes`——生成のジョブをbackendへ出し、終わるまで状態を問い合わせて結果を返す口。
+ * `features/route/routeApi.ts: generateRoutes`・`features/route/routeApi.ts: searchMoreRoutes`——生成のジョブ（と、終わった生成の続き）を
+ * backendへ出し、終わるまで状態を問い合わせて結果を返す口。
  * - 出した直後に問い合わせ、backendに終わるまで（生成物`route-generate-config.json: job_wait_seconds`まで）待たせる。
  *   待ってから返ればすぐ次を問い合わせ、待たずに返れば前の問い合わせから間をおく。待ち・実行中の応答のたびに知らせる
- * - 終われば候補と条件を返す
+ * - 終われば候補と条件を返す。backendが続けて探せると言えば、続きを頼む宛てを添える
  * - 問い合わせの失敗は取り直す
  *
  * ここで見ないもの:
@@ -21,7 +22,7 @@ import { makeRouteCandidate } from "@/testing/routeFixtures";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { GenerationConditions, RouteGenerateRequest } from "@/types/route";
 
-import { generateRoutes } from "./routeApi";
+import { generateRoutes, searchMoreRoutes } from "./routeApi";
 
 const REQUEST: RouteGenerateRequest = {
   latitude: 35.68,
@@ -54,10 +55,10 @@ function stubJob(polls: Response[] | ((request: SentRequest) => Promise<Response
 
 const pending = (status: "queued" | "running", showable: number | null = null) =>
   Response.json({ status, showable_routes: showable });
-const done = (routes = [makeRouteCandidate({ id: "r1" })], noCandidatesReason: string | null = null) =>
+const done = (routes = [makeRouteCandidate({ id: "r1" })], hasMore = false) =>
   Response.json({
     status: "done",
-    result: { routes, conditions: CONDITIONS, no_candidates_reason: noCandidatesReason, notices: [] },
+    result: { routes, conditions: CONDITIONS, no_candidates_reason: null, notices: [], has_more: hasMore },
   });
 
 const failure = () => new Response(null, { status: 503 });
@@ -83,6 +84,7 @@ describe("generateRoutes", () => {
       conditions: CONDITIONS,
       noCandidatesReason: undefined,
       notices: [],
+      sequel: null,
     });
     expect(sent).toEqual([
       { method: "POST", path: "/api/routes/generate", query: {}, body: REQUEST },
@@ -156,5 +158,17 @@ describe("generateRoutes", () => {
     }
     await expect(result).resolves.toMatchObject({ routes: [expect.objectContaining({ id: "r1" })] });
     expect(polled(sent)).toBe(3);
+  });
+});
+
+describe("searchMoreRoutes", () => {
+  it("終わった生成に続きを頼み、返ったジョブを問い合わせて新しい候補を返す。backendが続けて探せると言えば、そのジョブを次の続きの宛てにする", async () => {
+    const continued = onBackend("POST", "/api/routes/generate/:jobId/more", () => Response.json({ job_id: "job-1" }));
+    const routes = [makeRouteCandidate({ id: "r3" })];
+    const polls = stubJob([done(routes, true)]);
+
+    await expect(searchMoreRoutes("job-0")).resolves.toMatchObject({ routes, sequel: "job-1" });
+    expect(continued.map((request) => request.path)).toEqual(["/api/routes/generate/job-0/more"]);
+    expect(polls.map((request) => request.path)).toEqual([JOB_PATH]);
   });
 });

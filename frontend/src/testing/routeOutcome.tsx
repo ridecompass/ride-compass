@@ -64,6 +64,7 @@ export function resultsOf(
     setSegmentOutsideMap: vi.fn(),
     segmentOnMap: { outside: false, onShow: vi.fn() },
     replaceWithGenerated: vi.fn(),
+    appendGenerated: vi.fn(),
     addEdit: vi.fn(),
     clear: vi.fn(),
     selectRoute: vi.fn(),
@@ -76,7 +77,7 @@ export function resultsOf(
 export type Generation = ComponentProps<typeof RouteOutcome>["generation"];
 
 export function generationOf(overrides: Partial<Generation> = {}): Generation {
-  return { ...IDLE_GENERATION, destinationCorrected: false, notices: [], ...overrides };
+  return { ...IDLE_GENERATION, destinationCorrected: false, notices: [], more: null, ...overrides };
 }
 
 export function renderOutcome({

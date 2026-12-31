@@ -101,7 +101,7 @@ beforeEach(() => {
     const no_candidates_reason = routes.length > 0 ? null : "別の道がありません";
     return Response.json({
       status: "done",
-      result: { routes, conditions: makeGenerationConditions(), no_candidates_reason, notices: [] },
+      result: { routes, conditions: makeGenerationConditions(), no_candidates_reason, notices: [], has_more: false },
     });
   });
 });

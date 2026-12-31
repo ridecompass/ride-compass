@@ -475,10 +475,16 @@
       "cancel": "キャンセル",
       "cancelUsage": "ルートの生成をキャンセルして、作る前の画面に戻ります。",
       "cancelErrorLabel": "ルート生成のキャンセル",
+      "more": "＋ 追加",
+      "moreUsage": "同じ条件でほかのルートを生成し、候補の後ろに追加します。これ以上の候補が無いときは押せません。",
+      "moreCancelUsage": "候補の追加をキャンセルします。",
+      "moreExhausted": "これ以上の候補は見つかりませんでした。",
       "noticeTitle": {
         "empty": "候補が見つかりませんでした",
         "remade": "再生成できませんでした",
-        "failed": "ルートを生成できませんでした"
+        "failed": "ルートを生成できませんでした",
+        "moreEmpty": "候補の追加",
+        "moreFailed": "候補を追加できませんでした"
       },
       "statusErrorLabel": "ルート生成の状態",
       "requestFailed": "リクエストに失敗しました。時間をおいて再度お試しください",

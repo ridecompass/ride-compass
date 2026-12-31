@@ -10,6 +10,7 @@ from queue import SimpleQueue
 
 import numpy as np
 
+from app.domain.errors import SequelExpiredError
 from app.domain.no_route_reasons import TOO_FAR_FOR_LENGTH_NOTICE, no_route_of_length_reason
 from app.domain.road_costs import RoadCosts, lightest_through
 from app.domain.road_shapes import RoadShapes
@@ -37,6 +38,27 @@ class RoadMap:
     dead: np.ndarray
 
 
+#: ふるいに残った組を持つ形（`route_sieve.py: Sieve.left`の1つ）。
+_LEFT = np.dtype([("unit", np.float64), ("subtracted", np.bool_), ("at", np.int32)])
+
+
+@dataclass(frozen=True)
+class Untried:
+    """目標距離に合わせた検索の続きを探す材料。道の重さや近道の表は持たず、同じ条件で作り直した表と合わせて使う（同じ条件なら同じ表になる）。"""
+
+    #: ふるいを作った線（単位コスト）と、ふるいが作った組の指紋（`route_sieve.py: Sieve.signature`）。作り直したふるいの指紋が違えば、道の重さか表が違う。
+    line: float
+    signature: bytes
+    #: ふるいに残った組（`route_sieve.py: Sieve.left`の並びのまま）。
+    left: np.ndarray
+    #: 出したルート。続きでは、これと同じルートを出さない。
+    given: tuple[MeasuredRoute, ...]
+    #: 出さずに残した、画面に出してよいルートの道の並びと、どこまで細かく見たか（`_Line.step`・`_Line.looked`）。
+    kept: tuple[tuple[np.ndarray, int, bool], ...]
+    #: 見つけたうちの一番軽い単位コスト。続きでも、出すルートの重さはこれを基準に決める。
+    least: float
+
+
 @dataclass(frozen=True)
 class FoundRoutes:
     routes: list[PickedRoute]
@@ -47,6 +69,8 @@ class FoundRoutes:
     steps_ms: dict[str, int] = field(default_factory=dict)
     #: 画面に出してよいルートの数。
     made: int = 0
+    #: 続けて探す材料。目標距離に合わせて探さなかった・1本も出せなかった・試すものが残っていなければNone。
+    untried: Untried | None = None
 
 
 class _Steps:
@@ -79,6 +103,8 @@ class RouteSearch:
     stopped: Callable[[], bool]
     #: 出すルートを一通り見直し終えてから、切り上げれば出せる本数を伝える。
     showable: Callable[[int], None]
+    #: 前の検索が残した材料。あれば、初めのルートを作らずに、その続きから探す。
+    untried: Untried | None = None
 
     @property
     def loop(self) -> bool:
@@ -100,20 +126,24 @@ class RouteSearch:
             place = ((shapes.x[first] + shapes.x[last]) / 2, (shapes.y[first] + shapes.y[last]) / 2)
             starts = RouteStarts(self.costs, table, dots, place, rules.margin, self.roads.dead)
             steps.passed("tables")
+            lightening = None
             if target_m is not None:
-                picking, values = self._of_length(target_m, table, starts, dots, place, pool, steps)
-                if not values and placed and not self.stopped():
+                picking, values, lightening = self._of_length(target_m, table, starts, dots, place, pool, steps)
+                if not values and placed and not self.stopped() and self.untried is None:
                     notices = [no_route_of_length_reason(target_m / 1000, closes_alone=False)]
-                    target_m = None
+                    target_m, lightening = None, None
             if target_m is None:
                 picking, values = self._free(starts, pool, steps)
             picked = picking.pick(values)
             steps.passed("pick")
-        return FoundRoutes(picked, target_m is not None, notices, steps.ms, len(values))
+        return FoundRoutes(picked, target_m is not None, notices, steps.ms, len(values),
+                           None if lightening is None else lightening.untried(picked))
 
     def _picking(self, target_m: float | None, measured: Callable[..., MeasuredRoute | None], pool: ThreadPoolExecutor) -> Picking:
+        untried = self.untried
         return Picking(self.rules, self.count, target_m=target_m,
-                       measure=lambda some: pool.map(measured, [route.path for route in some]), at_once=self.workers)
+                       measure=lambda some: pool.map(measured, [route.path for route in some]), at_once=self.workers,
+                       given=() if untried is None else untried.given, floor=np.inf if untried is None else untried.least)
 
     def _measurer(self, rows: ShortcutRows | None, target_m: float | None) -> RouteMeasurer:
         return RouteMeasurer(self.costs, self.roads.shapes, rows, self.rules, target_m=target_m, origin=self.stops[0], stops=self.stops[1:])
@@ -133,12 +163,12 @@ class RouteSearch:
         return self._picking(None, measurer.measure, pool), values
 
     def _of_length(self, target_m: float, table: ShortcutCosts, starts: RouteStarts, dots: RoadDots,
-                   place: tuple[np.ndarray, np.ndarray], pool: ThreadPoolExecutor, steps: _Steps) -> tuple[Picking, list[MeasuredRoute]]:
-        """目標距離に合うルート。"""
+                   place: tuple[np.ndarray, np.ndarray], pool: ThreadPoolExecutor, steps: _Steps) -> tuple[Picking, list[MeasuredRoute], "_Lightening"]:
+        """目標距離に合うルート。続きなら、初めのルートは作らない。"""
         ways = self.count
         changes = RouteChanges(table, dots, place, self.rules, target_m=target_m, stops=self.stops, dead=self.roads.dead)
         gaps = starts.gaps(self.stops, target_m, ways, pool)
-        begun = starts.begun(gaps, self.stops, target_m, ways, pool)
+        begun = [] if self.untried is not None else starts.begun(gaps, self.stops, target_m, ways, pool)
         steps.passed("starts")
 
         def sifted(line: float) -> Sieve:
@@ -149,9 +179,10 @@ class RouteSearch:
         kept = 4 * math.ceil(self.rules.longest_m(target_m) / float(self.costs.length_m.mean()))
         measurers = _Measurers([self._measurer(ShortcutRows(table, kept), target_m) for _ in range(self.workers)])
         picking = self._picking(target_m, measurers.measured, pool)
-        values = _Lightening(self, target_m, changes, measurers, picking, pool).run(begun, sifted)
+        lightening = _Lightening(self, target_m, changes, measurers, picking, pool)
+        values = lightening.run(begun, sifted)
         steps.passed("lighten")
-        return picking, values
+        return picking, values, lightening
 
 
 class _Measurers:
@@ -216,17 +247,33 @@ class _Lightening:
         #: 画面に出すうちの一番軽いルート、見つけたうちの一番軽い単位コスト、そこから`finish_gap`以内のルート。どれも、全部の継ぎ目で量った値で
         #: 決める（`_weigh`）。
         self._lightest: _Line | None = None
-        self._least = np.inf
+        #: 前の検索で見つけた一番軽い単位コスト。続きでも、線と細かく見なくてよい範囲は、これより重くしない。
+        self._floor = np.inf if search.untried is None else search.untried.least
+        self._least = self._floor
         self._near: set[tuple[int, ...]] = set()
+        self._sieve: Sieve | None = None
+        self._sieve_line = np.inf
 
     def run(self, begun: Sequence[np.ndarray], sifted: Callable[[float], Sieve]) -> list[MeasuredRoute]:
         """初めのルート`begun`と、`sifted`（線からふるいを作る）の一覧から始め、画面に出してよいルートを返す。今出すとしたら候補数に入るルートを、1段ずつ
         細かい間隔で替えては、選び直す。
 
         一番軽いルートが、一番粗い間隔より細かい間隔で一度見て軽くならなければ、終わる。ほかのルートが途中でも、候補数に足りなくても待たない。ほかのルートは、
-        一番軽いルートから`finish_gap`以内になるか、同じように見て軽くならなければ、それより細かくは見ない。切り上げるよう伝えられたら、そこまでに見つけたもので終わる。"""
-        self._add(begun)
-        sieve, wanted, showable = sifted(self._line()), set[tuple[int, ...]](), False
+        一番軽いルートから`finish_gap`以内になるか、同じように見て軽くならなければ、それより細かくは見ない。切り上げるよう伝えられたら、そこまでに見つけたもので終わる。
+
+        前の検索の材料（`RouteSearch.untried`）があれば、`begun`の代わりに、前に見つけたルートと、ふるいに残った組から続ける。一番軽いルートは、前に出した
+        ルートと同じでないもののうちで決める。"""
+        if (untried := self._search.untried) is None:
+            self._add(begun)
+            self._sieve_line = self._line()
+            sieve = sifted(self._sieve_line)
+        else:
+            self._resume(untried)
+            self._sieve_line, sieve = untried.line, sifted(untried.line)
+            if sieve.signature != untried.signature:
+                raise SequelExpiredError
+            sieve.left = untried.left.tolist()
+        self._sieve, wanted, showable = sieve, set[tuple[int, ...]](), False
         while not self._search.stopped():
             self._add(sieve.take(self._search.count, self._line()))
             self._blend()
@@ -247,6 +294,36 @@ class _Lightening:
                 self._search.showable(len(picked))
         return list(self._shown.values())
 
+    def _resume(self, untried: Untried) -> None:
+        """前の検索の材料からルートを加える。前に出したルートは、もう細かく見ないものとして、道を貸すのと見直さない方角を決めるのにだけ使う。"""
+        done = len(self._spacings_m)
+        for given in untried.given:
+            self._found.add(given.path)
+            self._changes.lend(np.array(given.path, dtype=np.int64))
+            self._lines[given.path] = _Line(given, self._way(given), done, looked=True)
+        kept = list(untried.kept)
+        for (_, step, looked), route in zip(kept, list(self._pool.map(self._estimate, [path for path, _, _ in kept])), strict=True):
+            if route is not None:
+                self._keep([route], step=step)
+                if route.path in self._lines:
+                    self._lines[route.path].looked = looked
+        self._weigh()
+
+    def untried(self, picked: Sequence[PickedRoute]) -> Untried | None:
+        """続けて探す材料。`picked`は今回出すルート。1本も出さない・試すものが残っていなければNone。"""
+        if not picked or self._sieve is None:
+            return None
+        given = (*(() if self._search.untried is None else self._search.untried.given), *(one.route for one in picked))
+        out = {route.path for route in given}
+        kept = tuple((np.array(path, dtype=np.int32), self._lines[path].step, self._lines[path].looked) for path in self._shown if path not in out)
+        left = np.array(self._sieve.left, dtype=_LEFT)
+        if not len(left) and not kept:
+            return None
+        return Untried(self._sieve_line, self._sieve.signature, left, given, kept, self._least)
+
+    def _way(self, route: MeasuredRoute) -> int:
+        return route_direction(route.x, route.y, self._search.count) if self._search.loop else 0
+
     def _line(self) -> float:
         """これより重いルートは出さない単位コスト。"""
         return self._least * (1 + self._rules.margin)
@@ -256,7 +333,7 @@ class _Lightening:
         lightest, one_way = self._picking.lightest(list(self._shown.values()))
         if lightest is None:
             return
-        self._lightest, self._least = self._lines[(one_way or lightest).path], lightest.unit
+        self._lightest, self._least = self._lines[(one_way or lightest).path], min(lightest.unit, self._floor)
         most = self._least * (1 + self._search.finish_gap)
         # 見積もりは量った値と同じか軽いので、見積もりで超えるものは量らなくてよい。
         self._near = {route.path for route in self._picking.exact([line.route for line in self._lines.values() if line.route.unit <= most])
@@ -382,4 +459,4 @@ class _Lightening:
                 self._found.add(route.path)
                 self._changes.lend(np.array(route.path, dtype=np.int64))
                 if fits:
-                    self._lines[route.path] = _Line(route, route_direction(route.x, route.y, self._search.count) if self._search.loop else 0, step)
+                    self._lines[route.path] = _Line(route, self._way(route), step)

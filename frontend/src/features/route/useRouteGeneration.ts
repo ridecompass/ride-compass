@@ -3,23 +3,32 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ApiHttpError } from "@/lib/apiClient";
 import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import { errorMessage } from "@/lib/apiError";
 import { SECOND_MS } from "@/lib/duration";
 import { buildGenerateRequest, changedConditions, type GenerationInput } from "@/features/route/generationRequest";
-import { generateRoutes, type GenerationProgress } from "@/features/route/routeApi";
+import { generateRoutes, searchMoreRoutes, type GenerationProgress } from "@/features/route/routeApi";
 import type { GenerationConditionsState } from "@/features/route/useGenerationConditions";
 import type { Coordinates, GenerationConditions, RouteCandidate } from "@/types/route";
 
-/** 押した「生成」の直近の結果。失敗は前の候補を残したまま出すため、候補0件の理由と分けて持つ。 */
-export type GenerationNotice = { kind: "failed" | "empty"; message: string };
+/** 押した「生成」か「＋ 追加」の直近の結果。失敗は前の候補を残したまま出すため、候補0件の理由と分けて持つ。`more`は「＋ 追加」の結果。 */
+export type GenerationNotice = { kind: "failed" | "empty"; message: string; more?: true };
 
 /** ルート生成の進み方。同時に成り立つのは1つだけ。実行中は押した時刻（`performance.now()`）を持つ。 */
 type Generation =
   | { status: "idle"; notice: GenerationNotice | null }
   | { status: "running"; progress: GenerationProgress | null; startedAt: number };
 const GENERATION_IDLE: Generation = { status: "idle", notice: null };
+
+/** 並んだ候補の続きを探す「＋ 追加」の状態。`sequel`は続ける生成のジョブ。実行中は押した時刻（`performance.now()`）を持つ。 */
+type More =
+  | { status: "none" }
+  | { status: "ready"; sequel: string }
+  | { status: "running"; sequel: string; startedAt: number }
+  | { status: "exhausted" };
+const NO_MORE: More = { status: "none" };
 
 const NO_NOTICES: readonly string[] = [];
 
@@ -46,6 +55,8 @@ export interface RouteGenerationInputs {
   hasRoutes: boolean;
   /** 生成の結果（backendの並び＝先頭が最も良い候補）と、生成に使った距離の目標。候補0件は、前の候補が無いときだけ呼ぶ。 */
   onGenerated: (routes: RouteCandidate[], requestedKm: number | null) => void;
+  /** 「＋ 追加」で見つかった新しい候補（並んだ候補の後ろに足すもの。idは並んだ候補と重ならない）。 */
+  onMore: (routes: RouteCandidate[]) => void;
   /** 押した「生成」の結果（候補・候補0件・失敗）。押した操作1回に1度。 */
   onOutcome: (outcome: RouteOutcomeKind) => void;
   /** 出発地が実際の位置でないまま「生成」を押した（生成せず、結果も知らせない）。 */
@@ -70,6 +81,7 @@ export function useRouteGeneration({
   assumedSpeedKmh,
   hasRoutes,
   onGenerated,
+  onMore,
   onOutcome,
   onOriginMissing,
 }: RouteGenerationInputs) {
@@ -79,17 +91,22 @@ export function useRouteGeneration({
   const [generatedConditions, setGeneratedConditions] = useState<GeneratedConditions | null>(null);
   // 作っている生成をやめる口（作っていなければnull）。
   const runningAbort = useRef<AbortController | null>(null);
+  const [more, setMore] = useState<More>(NO_MORE);
+  // 探している続きをやめる口（探していなければnull）。
+  const moreAbort = useRef<AbortController | null>(null);
   // 経過時間は問い合わせの応答に依らず、画面の時計で1秒ごとに数える
   // （docs/modules/frontend/route-settings-and-results.md「生成を待つ時間・投げる回数の根拠」）。
   const [now, setNow] = useState(() => performance.now());
   // 「結果を表示」を押してから、結果が届くまでか。
   const [finishing, setFinishing] = useState(false);
   const runningSince = generation.status === "running" ? generation.startedAt : null;
+  const moreSince = more.status === "running" ? more.startedAt : null;
+  const ticking = runningSince !== null || moreSince !== null;
   useEffect(() => {
-    if (runningSince === null) return;
+    if (!ticking) return;
     const timer = window.setInterval(() => setNow(performance.now()), SECOND_MS);
     return () => window.clearInterval(timer);
-  }, [runningSince]);
+  }, [ticking]);
 
   // 目的地は周回の間を外した値（覚えている目的地は送らない）。距離の目標を送るかも、周回の間はいつも送る値。
   const {
@@ -126,6 +143,15 @@ export function useRouteGeneration({
     runningSince === null &&
     changedConditions(generatedConditions.input, buildCurrentGenerationInput()).length > 0;
 
+  /** 探している続きをやめ、「＋ 追加」を押せる形へ戻す（探していなければ何もしない）。続きの投稿が返るのは待たない。 */
+  const stopMore = useCallback(() => {
+    const abort = moreAbort.current;
+    if (abort === null) return;
+    moreAbort.current = null;
+    abort.abort();
+    setMore((current) => (current.status === "running" ? { status: "ready", sequel: current.sequel } : current));
+  }, []);
+
   async function generate() {
     const startedAt = performance.now();
     setNow(startedAt);
@@ -133,6 +159,7 @@ export function useRouteGeneration({
     setGeneration({ status: "running", progress: null, startedAt });
     // 作っている間に押し直したら、前の生成はやめる（押し直した条件で作り直す）。
     runningAbort.current?.abort();
+    stopMore();
     const abort = new AbortController();
     runningAbort.current = abort;
     let notice: GenerationNotice | null = null;
@@ -143,6 +170,7 @@ export function useRouteGeneration({
         conditions: used,
         noCandidatesReason,
         notices,
+        sequel,
       } = await generateRoutes(
         buildGenerateRequest(generationInput),
         (progress) => setGeneration({ status: "running", progress, startedAt }),
@@ -158,6 +186,7 @@ export function useRouteGeneration({
         }
         // 並びはbackendのおすすめの順のまま（先頭が最も良い候補）。
         onGenerated(candidates, used.distance_km);
+        setMore(sequel === null ? NO_MORE : { status: "ready", sequel });
         // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
         const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;
         setGeneratedConditions({
@@ -199,6 +228,43 @@ export function useRouteGeneration({
     setGeneration({ status: "idle", notice: null });
   }, []);
 
+  /** 並んだ候補の続きを探し、見つかった候補を`onMore`で渡す。探し尽くした・続きの材料が消えた（410）なら、もう押せない形にして知らせる。
+   * 新しい候補が無くても続けて探せる（時間切れ・混み）か、探す途中で失敗したなら、知らせて押せるまま残す。 */
+  async function searchMore() {
+    if (more.status !== "ready") return;
+    const { sequel } = more;
+    const startedAt = performance.now();
+    setNow(startedAt);
+    setMore({ status: "running", sequel, startedAt });
+    const abort = new AbortController();
+    moreAbort.current = abort;
+    let next: More = { status: "ready", sequel };
+    let notice: GenerationNotice | null = null;
+    try {
+      const { routes, sequel: following, noCandidatesReason } = await searchMoreRoutes(sequel, undefined, abort.signal);
+      if (routes.length > 0) onMore(routes);
+      else if (following === null) notice = { kind: "empty", message: t("route.generation.moreExhausted"), more: true };
+      else notice = { kind: "failed", message: noCandidatesReason ?? t("route.generation.unknownError"), more: true };
+      next = following !== null ? { status: "ready", sequel: following } : { status: "exhausted" };
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      const message = errorMessage(error, t("route.generation.unknownError"));
+      notice = { kind: "failed", message, more: true };
+      if (error instanceof ApiHttpError && error.status === 410) next = { status: "exhausted" };
+      debugLog("api:route", "ルートの続きの検索で例外", { error: message }, "error");
+    } finally {
+      if (moreAbort.current === abort) {
+        moreAbort.current = null;
+        setMore(next);
+        // 生成を押し直していれば、案内はその生成が持つ。
+        const shown = notice;
+        if (shown !== null) {
+          setGeneration((current) => (current.status === "idle" ? { status: "idle", notice: shown } : current));
+        }
+      }
+    }
+  }
+
   /** 今の条件で作れない理由（目的地へ向かうのに目的地が無い）。作れるならnull。この間は作っている最中でも送らない。 */
   const blocked: "noDestination" | null = !loop && destination === null ? "noDestination" : null;
 
@@ -222,9 +288,11 @@ export function useRouteGeneration({
   /** 生成の結果（作った条件・案内）を消す。 */
   const clear = useCallback(() => {
     setGeneratedConditions(null);
+    stopMore();
+    setMore(NO_MORE);
     // 消した候補に向けた作り直しの失敗は、生成前の案内の場所へ持ち越さない。
     clearNotice();
-  }, [clearNotice]);
+  }, [clearNotice, stopMore]);
 
   /** 検索を切り上げるよう頼む。結果が届くまでに同じ所をもう一度押すと、次の生成を頼んでしまうので、頼めなかった時だけ押せる形へ戻す。 */
   async function showResult(finish: () => Promise<unknown>) {
@@ -235,7 +303,10 @@ export function useRouteGeneration({
   const running = generation.status === "running";
   const queued = generation.status === "running" && generation.progress?.status === "queued";
   const outcome: GenerationNotice | null = generation.status === "idle" ? generation.notice : null;
-  const seconds = runningSince === null ? undefined : String(Math.round((now - runningSince) / SECOND_MS));
+  const secondsSince = (since: number | null) =>
+    since === null ? undefined : String(Math.round((now - since) / SECOND_MS));
+  const seconds = secondsSince(runningSince);
+  const moreSeconds = secondsSince(moreSince);
   const showable = generation.status === "running" ? (generation.progress?.showable ?? null) : null;
 
   return {
@@ -270,6 +341,18 @@ export function useRouteGeneration({
     generatedInput: generatedConditions?.input ?? null,
     /** 表示中の候補を作った生成で、backendが実際に使った条件（生成していなければnull）。 */
     appliedConditions: generatedConditions?.applied ?? null,
+    /** 並んだ候補の続きを探す「＋ 追加」（続けて探せない生成の結果ならnull）。`state`は押せる・探している・もう見つからない。 */
+    more:
+      more.status === "none"
+        ? null
+        : {
+            state: more.status,
+            /** 探し始めてからの経過秒の短い文言（探していなければundefined）。 */
+            elapsedLabel:
+              moreSeconds === undefined ? undefined : t("route.generation.elapsed", { seconds: moreSeconds }),
+            search: () => void searchMore(),
+            cancel: stopMore,
+          },
     clearNotice,
     clear,
   };

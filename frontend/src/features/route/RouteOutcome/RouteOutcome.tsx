@@ -16,6 +16,7 @@ import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { formatPenalty } from "@/lib/routePenalty";
 import { SectionOnMapButton } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
+import { MoreRoutesButton } from "@/features/route/RouteOutcome/MoreRoutesButton";
 import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteEditPanel from "@/features/route/RouteEditPanel/RouteEditPanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
@@ -30,7 +31,7 @@ type RouteGeneration = ReturnType<typeof useRouteGeneration>;
 interface RouteOutcomeProps {
   results: RouteResults;
   /** 生成の進み方・目的地の補正・候補に添える知らせ。 */
-  generation: Pick<RouteGeneration, "destinationCorrected" | "notices" | "running" | "progressLabel">;
+  generation: Pick<RouteGeneration, "destinationCorrected" | "notices" | "running" | "progressLabel" | "more">;
   edit: Pick<RouteEditView, "panel">;
 }
 
@@ -104,6 +105,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
           sort={sort}
           onSort={results.setSort}
           distanceGoalKm={results.distanceGoalKm}
+          trailing={generation.more && <MoreRoutesButton more={generation.more} generating={generation.running} />}
         />
         <RouteOutcomeDetail results={results} />
       </div>

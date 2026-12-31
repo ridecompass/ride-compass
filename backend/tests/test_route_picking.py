@@ -36,3 +36,15 @@ def test_routes_there_and_back_are_shown_when_every_other_route_is_too_heavy():
 
 def test_routes_there_and_back_are_hidden_when_another_route_is_light_enough():
     assert _numbers(_picked([_route(1, 1.0, repeated_m=9000), _route(2, 1.1)])) == [2]
+
+
+def test_a_sequel_shows_only_routes_unlike_those_shown_before_and_weighs_them_against_the_lightest_found_before():
+    """続きは前に出したルートを繰り返さず（30m隣を走るものも同じルート）、前の一番軽いルートより15%を超えて重いものも出さない。
+    印は前のルートと比べないと決まらないので付けない。"""
+    shown = _route(1, 1.0)
+    picking = Picking(RouteRules(0.15, 80.0), 8, target_m=TARGET_M, measure=lambda some: some, at_once=2, given=[shown], floor=1.0)
+
+    picked = picking.pick([shown, _route(3, 1.05, beside=1), _route(2, 1.1), _route(4, 1.2)])
+
+    assert _numbers(picked) == [2]
+    assert picked[0].marks == frozenset()

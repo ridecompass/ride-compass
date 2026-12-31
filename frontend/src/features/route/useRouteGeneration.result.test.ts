@@ -146,6 +146,7 @@ describe("生成の結果", () => {
             conditions: used({ destination: A, corrected_destination: B }),
             no_candidates_reason: null,
             notices: [],
+            has_more: false,
           },
         }),
       );
