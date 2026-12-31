@@ -159,7 +159,7 @@ issue の題名を「」で囲んで並べる）。ユーザーが続けると�
 答えの前に起こした issue は、1件ずつ採否を問われる（不具合は問われない。「起票する」）。
 分けた issue どうしは、後が前の結果を使うときだけ blocked by を張り（「前後関係と組」。「念のため」「層の順に」は理由にしない）、
 後の本文のやることの最後に、張った理由か「前提なし」を1行書く。
-約束の行を元から移すときは、元を前提に張った issue（`GH_TOKEN=$FLOW_BOT_TOKEN gh api repos/ridecompass/ride-compass-tasks/issues/<元>/dependencies/blocking`）を
+約束の行を元から移すときは、元を前提に張った issue（`GH_TOKEN=$FLOW_BOT_TOKEN gh api --paginate repos/ridecompass/ride-compass-tasks/issues/<元>/dependencies/blocking`）を
 読み、移す行を待つものは前提を移した先へ付け替え（`--add-blocked-by <移した先>`。元に残る行を待たなければ `--remove-blocked-by <元>`）、
 付け替えた理由をその issue に1行書く（付け替えないと、元が閉じた時点で、待っている約束が済まないまま振り出される）。
 
