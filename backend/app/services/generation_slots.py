@@ -1,10 +1,13 @@
-"""ルート生成の同時実行の枠と、枠を待つ待ち行列、受け付けた生成の取り消しと切り上げ。"""
+"""ルート生成の同時実行の枠と、枠を待つ待ち行列、受け付けた生成の取り消しと切り上げ、生成の続きを探す材料の受け渡し。"""
 
 import asyncio
 import contextlib
 from collections.abc import Callable, Coroutine, Iterator
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any
+
+from app.domain.route_finding import Untried
 
 
 class GenerationSlots:
@@ -91,6 +94,26 @@ class SearchCut:
 
 #: いまの生成の合図。`run_step`で移した先のスレッドからも読める。
 SEARCH_CUT: ContextVar[SearchCut] = ContextVar("search_cut")
+
+
+@dataclass(frozen=True)
+class SearchLeft:
+    """1回の生成が残した、続けて探す材料と、それを作った道路網の世代（`domain/road_network.py: RoadNetwork.revision`）。"""
+
+    revision: int
+    untried: Untried
+
+
+@dataclass
+class SearchSequel:
+    """生成の続き。`resume`は、続きを探す生成が受け取る材料。生成が道を選び終えると、`left`に続けて探す材料（無ければNone）が入る。"""
+
+    resume: SearchLeft | None = None
+    left: SearchLeft | None = None
+
+
+#: いまの生成の続き。生成のジョブだけが置き、ルート編集は置かない。
+SEARCH_SEQUEL: ContextVar[SearchSequel] = ContextVar("search_sequel")
 
 
 async def run_step[T](step: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:

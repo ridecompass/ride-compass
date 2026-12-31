@@ -149,6 +149,7 @@ async function generateAndServeEdits(user: User) {
         conditions: makeGenerationConditions(),
         no_candidates_reason: null,
         notices: [],
+        has_more: false,
       },
     }),
   );

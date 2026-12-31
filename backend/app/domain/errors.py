@@ -35,3 +35,14 @@ class SearchMemoryBusyError(Exception):
         super().__init__(f"edges={edges} available={available}")
         self.edges = edges
         self.available = available
+
+
+#: 続けて探す材料が無いときに利用者へ出す文。持つ時間が過ぎた・アプリが入れ替わった・道路網が作り直された時に出す。
+SEQUEL_EXPIRED_MESSAGE = "時間が経ったため続きを探せません。もう一度検索してください。"
+
+
+class SequelExpiredError(Exception):
+    """続けて探す材料が、もう使えない（持つ時間が過ぎた・作り直した表が、材料を作った時と違う）。"""
+
+    def __init__(self) -> None:
+        super().__init__(SEQUEL_EXPIRED_MESSAGE)

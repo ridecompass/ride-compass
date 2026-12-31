@@ -22,7 +22,7 @@ from app.domain.strict_model import StrictModel
 from app.infrastructure import job_registry
 from app.infrastructure.debug_log import error_type_label, record_rate_limit_rejection
 from app.infrastructure.heap_release import release_freed_heap
-from app.services.generation_slots import SEARCH_CUT, GenerationSlots, SearchCut
+from app.services.generation_slots import SEARCH_CUT, SEARCH_SEQUEL, GenerationSlots, SearchCut, SearchLeft, SearchSequel
 from app.services.route_generation_setup import RouteGenerationSetup, generate_route_candidates
 
 logger = logging.getLogger("ridecompass.route_generation_job")
@@ -73,6 +73,8 @@ class RouteGenerateResponse(StrictModel):
     no_candidates_reason: str | None
     # 条件のとおりには出せなかったことの、利用者へ見せる知らせ（指定した距離では着けない等。無ければ空）。
     notices: list[str]
+    # 続けて探せるか（`POST /api/routes/generate/{job_id}/more`）。続きの`routes`は、新しく見つかった分だけを持つ。
+    has_more: bool
 
 
 async def generate_route_response(
@@ -86,7 +88,7 @@ async def generate_route_response(
     waypoints: list[Coordinates] | None,
     destination: Coordinates | None,
 ) -> RouteGenerateResponse:
-    """候補を作り、実際に適用した条件のエコーを添える（経由地・目的地は要求のまま返す）。"""
+    """候補を作り、実際に適用した条件のエコーを添える（経由地・目的地は要求のまま返す）。続けて探せるかは、生成のジョブが決める。"""
     generated = await generate_route_candidates(
         partial(open_setup, requested), origin=origin, target=target, start_time=start_time, max_routes=max_routes)
     applied = generated.conditions
@@ -94,6 +96,7 @@ async def generate_route_response(
         routes=generated.candidates,
         no_candidates_reason=generated.no_candidates_reason,
         notices=generated.notices,
+        has_more=False,
         conditions=GenerationConditions(
             latitude=origin.latitude,
             longitude=origin.longitude,
@@ -116,8 +119,10 @@ def admit_route_generation(
     client: str,
     failure_reply: Callable[[BaseException], tuple[int, str] | None],
     generate: Callable[[], Awaitable[RouteGenerateResponse]],
+    resume: SearchLeft | None = None,
 ) -> str | None:
-    """枠に空きがあれば生成のジョブを登録して起動し、そのidを返す。走る分と待つ分が上限に達していれば断りを記録してNone。
+    """枠に空きがあれば生成のジョブを登録して起動し、そのidを返す。走る分と待つ分が上限に達していれば断りを記録してNone。`resume`は前の生成が
+    残した材料で、あれば`generate`はその続きを探す（前と同じ条件の`generate`を渡す）。
 
     同期の関数なので、空きの判定から起動までにawaitを挟めない（挟むと、ほぼ同時に届いた要求が上限を超えて受理される）。"""
     if slots.full():
@@ -137,7 +142,7 @@ def admit_route_generation(
         loop.call_soon_threadsafe(job_registry.set_showable, job_id, count)
 
     cut = SearchCut(on_showable)
-    slots.start(job_id, cut, partial(run_route_generation_job, job_id, slots, cut, client, failure_reply, generate))
+    slots.start(job_id, cut, partial(run_route_generation_job, job_id, slots, cut, client, failure_reply, generate, resume))
     return job_id
 
 
@@ -148,9 +153,11 @@ async def run_route_generation_job(
     client: str,
     failure_reply: Callable[[BaseException], tuple[int, str] | None],
     generate: Callable[[], Awaitable[RouteGenerateResponse]],
+    resume: SearchLeft | None = None,
 ) -> None:
     """`slots`の枠で`generate`を走らせ、結果か失敗の文を`job_registry`へ記録する。`failure_reply`は想定した失敗を利用者へ
-    返す状態と文（決め方に無い例外ならNone。状態は使わない）。
+    返す状態と文（決め方に無い例外ならNone。状態は使わない）。`resume`は続きを探す材料。生成が続けて探す材料を残せば、結果と一緒に
+    `generate`とその材料を続きの材料（`job_registry.JobDone.sequel`）として記録する。
 
     例外はここで捕捉して記録する——切り離されたタスクの例外はどこにも伝播せず、素通しするとサーバーログにしか残らず
     クライアントは永久にポーリングし続けることになる。
@@ -170,6 +177,8 @@ async def run_route_generation_job(
     loop = asyncio.get_running_loop()
     limits = [loop.call_later(job_registry.JOB_TTL_SECONDS, at_limit)]
     SEARCH_CUT.set(cut)
+    sequel = SearchSequel(resume)
+    SEARCH_SEQUEL.set(sequel)
     try:
         if not await slots.acquire(settings.generate_queue_wait_seconds):
             record_rate_limit_rejection(
@@ -181,7 +190,10 @@ async def run_route_generation_job(
         limits.append(loop.call_later(settings.generate_search_seconds, cut.ask))
         job_registry.set_running(job_id)
         response = await generate()
-        job_registry.set_done(job_id, response)
+        if sequel.left is None:
+            job_registry.set_done(job_id, response)
+        else:
+            job_registry.set_done(job_id, response.model_copy(update={"has_more": True}), (generate, sequel.left))
     except asyncio.CancelledError:
         # 取り消しはここで止める（このタスクを待つ者はいない）。
         job_registry.set_failed(

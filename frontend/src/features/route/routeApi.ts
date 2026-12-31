@@ -17,6 +17,8 @@ interface GenerateRoutesResult {
   noCandidatesReason?: string;
   /** 条件のとおりには出せなかったことの、backendの知らせの文。 */
   notices: string[];
+  /** 続けて探すときに`searchMoreRoutes`へ渡すジョブ。続けて探せなければnull。 */
+  sequel: string | null;
 }
 
 /** ルート生成の進捗（待ちか実行中か）。 */
@@ -84,6 +86,12 @@ function finishGenerationJob(jobId: string): Promise<unknown> {
   );
 }
 
+// 投稿の失敗の文言は、失敗したことと次の手に留め、詳細はbackendのdetailに委ねる。
+const POST_MESSAGES = {
+  failure: translate("route.generation.requestFailed"),
+  parseFailure: translate("route.generation.parseFailed"),
+};
+
 /** ルート生成はバックグラウンドジョブ化されている。`POST /api/routes/generate`は
  * 即座（数百ms）にjob_idを返すため、`GET /api/routes/generate/{job_id}`で
  * 完了を待つ（backendが、終わるか見せられる本数が変わるまで待って返すので、返ったらすぐ次を問い合わせる）。`onProgress`は
@@ -94,18 +102,33 @@ export async function generateRoutes(
   onProgress?: (progress: GenerationProgress) => void,
   signal?: AbortSignal,
 ): Promise<GenerateRoutesResult> {
-  // 文言は失敗したことと次の手に留め、詳細はbackendのdetailに委ねる。
   const { job_id: jobId } = await requestApi(
     (init) => backendApi.POST("/api/routes/generate", { body: request, ...init }),
-    {
-      category: "api:route",
-      messages: {
-        failure: translate("route.generation.requestFailed"),
-        parseFailure: translate("route.generation.parseFailed"),
-      },
-      requestMeta: { body: request },
-    },
+    { category: "api:route", messages: POST_MESSAGES, requestMeta: { body: request } },
   );
+  return awaitGeneration(jobId, onProgress, signal);
+}
+
+/** 終わった生成`sequel`（`GenerateRoutesResult.sequel`）の続きを探す。結果の`routes`は新しく見つかった分だけで、idは前の候補と
+ * 重ならない。進み方とやめ方は`generateRoutes`と同じ。 */
+export async function searchMoreRoutes(
+  sequel: string,
+  onProgress?: (progress: GenerationProgress) => void,
+  signal?: AbortSignal,
+): Promise<GenerateRoutesResult> {
+  const { job_id: jobId } = await requestApi(
+    (init) => backendApi.POST("/api/routes/generate/{job_id}/more", { params: { path: { job_id: sequel } }, ...init }),
+    { category: "api:route", messages: POST_MESSAGES },
+  );
+  return awaitGeneration(jobId, onProgress, signal);
+}
+
+/** 受け付けた生成のジョブ`jobId`が終わるのを待つ。 */
+async function awaitGeneration(
+  jobId: string,
+  onProgress?: (progress: GenerationProgress) => void,
+  signal?: AbortSignal,
+): Promise<GenerateRoutesResult> {
   // 投稿は待ち切る（途中でやめると、作られたジョブのidが分からず、backend へやめたことを伝えられない）。
   if (signal?.aborted) cancelGenerationJob(jobId);
   // 終わったジョブは、あとで`signal`がやめても取り消さない。
@@ -143,6 +166,7 @@ export async function generateRoutes(
         conditions: result.conditions,
         noCandidatesReason: result.no_candidates_reason ?? undefined,
         notices: result.notices,
+        sequel: result.has_more ? jobId : null,
       };
     }
     if (status.status === "failed") {

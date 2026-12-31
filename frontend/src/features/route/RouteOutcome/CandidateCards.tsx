@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import {
@@ -34,6 +34,8 @@ interface CandidateCardsProps {
   onSort: (sort: CandidateSort) => void;
   /** 距離で並べるときの基準（周回で頼んだ距離。null なら短い順）。 */
   distanceGoalKm: number | null;
+  /** 列の右端に固定して置くもの（列を横に送っても動かない）。 */
+  trailing?: ReactNode;
 }
 
 /**
@@ -50,6 +52,7 @@ export function CandidateCards({
   sort,
   onSort,
   distanceGoalKm,
+  trailing,
 }: CandidateCardsProps) {
   // 選んだカードを一覧の見える範囲へ送る（地図や元のルートを表示するボタンで選び直したとき・編集で作った経路と同じ道だったので
   // 選んだとき・並べ替えたとき）。送るのは一覧の横だけで、板やパネルを縦に動かさない（下の中身を読んでいる最中に上へ飛ばない）。
@@ -83,47 +86,52 @@ export function CandidateCards({
       )}
       {/* 候補は1枚ずつのカードで横に並べ、幅に収まらない分は一覧の中だけを横へ送る。縦には動かないので、縦のなぞりは
           板・パネルのスクロールへ渡る（縦に動く所を1つにする）。 */}
-      <ChoiceCards ref={listRef} aria-label={label}>
-        {entries.map(({ route, name, compared: comparable, change }, index) => {
-          const selected = route.id === selectedId;
-          return (
-            <Fragment key={route.id}>
-              {index > 0 && comparable !== entries[index - 1].compared && <ChoiceCardsDivider />}
-              {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
-              <ChoiceCard
-                ref={selected ? selectedCardRef : undefined}
-                selected={selected}
-                usage={usage}
-                onClick={() => onPress(route)}
-                bandColor={burdenColor(
-                  route.penalty,
-                  change === undefined
-                    ? route.penalty_seconds_per_km
-                    : change.section.penalty.burden_seconds / change.section.distance_km,
-                )}
-                name={name}
-                marks={comparing && comparable && <CandidateMarks route={route} />}
-              >
-                {/* 1段目に所要時間と距離、2段目に並べ方に合わせた値を置く。 */}
-                <span className="grid grid-cols-[auto_auto] items-baseline justify-between gap-x-1.5 whitespace-nowrap">
-                  {change === undefined ? (
-                    <CandidateCardFigures
-                      route={route}
-                      sort={comparing ? sort : null}
-                      perKm={compared[0].order.per_km}
-                    />
-                  ) : (
-                    <CandidateChangeFigures
-                      figures={change.from === null ? change.section : route}
-                      from={change.from}
-                    />
-                  )}
-                </span>
-              </ChoiceCard>
-            </Fragment>
-          );
-        })}
-      </ChoiceCards>
+      <div className="flex">
+        <div className="min-w-0 flex-1">
+          <ChoiceCards ref={listRef} aria-label={label}>
+            {entries.map(({ route, name, compared: comparable, change }, index) => {
+              const selected = route.id === selectedId;
+              return (
+                <Fragment key={route.id}>
+                  {index > 0 && comparable !== entries[index - 1].compared && <ChoiceCardsDivider />}
+                  {/* 段の中の空白は見た目には出ず、読み上げの名前でだけ項目を区切る。 */}
+                  <ChoiceCard
+                    ref={selected ? selectedCardRef : undefined}
+                    selected={selected}
+                    usage={usage}
+                    onClick={() => onPress(route)}
+                    bandColor={burdenColor(
+                      route.penalty,
+                      change === undefined
+                        ? route.penalty_seconds_per_km
+                        : change.section.penalty.burden_seconds / change.section.distance_km,
+                    )}
+                    name={name}
+                    marks={comparing && comparable && <CandidateMarks route={route} />}
+                  >
+                    {/* 1段目に所要時間と距離、2段目に並べ方に合わせた値を置く。 */}
+                    <span className="grid grid-cols-[auto_auto] items-baseline justify-between gap-x-1.5 whitespace-nowrap">
+                      {change === undefined ? (
+                        <CandidateCardFigures
+                          route={route}
+                          sort={comparing ? sort : null}
+                          perKm={compared[0].order.per_km}
+                        />
+                      ) : (
+                        <CandidateChangeFigures
+                          figures={change.from === null ? change.section : route}
+                          from={change.from}
+                        />
+                      )}
+                    </span>
+                  </ChoiceCard>
+                </Fragment>
+              );
+            })}
+          </ChoiceCards>
+        </div>
+        {trailing}
+      </div>
     </>
   );
 }

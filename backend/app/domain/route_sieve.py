@@ -61,6 +61,11 @@ class Sieve:
         self.left = [(one.cost / float(effective_m(one.length_m, target_m)), False, at) for at, one in enumerate(self._paths)]
         heapq.heapify(self.left)
 
+    @property
+    def ways(self) -> int:
+        """作った組の数。同じ条件で作り直したふるいは、同じ組を同じ番号で持つ。"""
+        return len(self._paths)
+
     def take(self, count: int, line: float) -> list[np.ndarray]:
         """単位コスト`line`を超える組を一覧から外し、先頭の`count`本を、戻る回数が一番少なくなるように結び直して渡す。無くなれば空。着く時刻に通れない所は、
         つなぎ直す。"""

@@ -97,6 +97,7 @@ export function routeGenerateResponseFixture(): DoneJob["result"] {
     routes: [makeRouteCandidate("route-1", "北", 20.3, 66 * 60), makeRouteCandidate("route-2", "南", 19.8, 60 * 60)],
     no_candidates_reason: null,
     notices: [],
+    has_more: false,
     conditions: makeGenerationConditions({
       latitude: 35.7597,
       longitude: 139.7387,
