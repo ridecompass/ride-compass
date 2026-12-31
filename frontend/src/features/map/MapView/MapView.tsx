@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -147,6 +148,7 @@ export default function MapView({
   streetViewAim,
   onStreetViewAimChange,
 }: MapViewProps) {
+  const tPin = useTranslations("map.pin");
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const {
@@ -396,9 +398,9 @@ export default function MapView({
           const movable = pinsMovable && onMove !== undefined;
           const press =
             edit === null
-              ? () => popups.openSpot([...at])
+              ? { run: () => popups.openSpot([...at]), usage: tPin("openUsage") }
               : bandEditing.drawing && index !== undefined
-                ? () => bandEditor.onWaypointPress(index)
+                ? { run: () => bandEditor.onWaypointPress(index), usage: tPin("chooseUsage") }
                 : undefined;
           return (
             <MapPinMark
@@ -407,7 +409,7 @@ export default function MapView({
               pin={pin}
               movable={movable}
               selected={index === bandEditor.selectedWaypoint}
-              onPress={press}
+              press={press}
             />
           );
         })}

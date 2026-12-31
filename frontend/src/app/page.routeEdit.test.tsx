@@ -331,7 +331,7 @@ describe("ルート編集", () => {
     pressRoute("B");
     pressRoute("C");
     const waypoint = (number: number) =>
-      screen.queryByRole("img", { name: translate("common.pin.waypoint", { label: String(number) }) });
+      screen.queryByRole("button", { name: translate("common.pin.waypoint", { label: String(number) }) });
     const remove = () => screen.queryByRole("button", { name: translate("map.band.remove") });
     clickMap(pointOf("P"));
     expect(waypoint(1)).toBeNull();

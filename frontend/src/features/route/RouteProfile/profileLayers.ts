@@ -1,7 +1,7 @@
-// 区間の場所の事実のレイヤ。各レイヤの描き方と、応答の区間から値を引く所をここで宣言する。
+// 区間の場所の事実。応答の区間から値を引く所をここで宣言する。
 //
-// 描き方は2つ。折れ線は区間の形の点ごとの値（標高は点の3つ目。RFC 7946）を点ごとの道のりに沿ってつなぎ、値の無い点で線を切る（道のりのグラフの
-// 標高の図）。帯は区間の中の区分の並び（応答の`road_classes`）で、区間の小窓が区分ごとの割合を出す。帯のレイヤと名前・行（色と呼び名）は
+// 標高は区間の形の点ごとの値（点の3つ目。RFC 7946）で、道のりのグラフの標高の図が使う。
+// 帯は区間の中の区分の並び（応答の`road_classes`）で、区間の小窓が区分ごとの割合を出す。帯のレイヤと名前・行（色と呼び名）は
 // 「地図に表示する情報」と同じ宣言から引く。
 
 import { LANDCOVER_CLASSES } from "@/lib/mapDisplay/landcoverClasses";
@@ -15,27 +15,12 @@ import type { RoadMapLayerView, RouteSegmentDetail } from "@/types/route";
 type LayerSegment = Pick<RouteSegmentDetail, "road_classes"> & RouteSegmentShape;
 type RoadClassValue = RouteSegmentDetail["road_classes"][string][number]["value"];
 
-/** 折れ線の点。値が無ければnull（線を切る）。 */
-type LineValue = { readonly km: number; readonly value: number | null };
-
-export type LineLayer = {
-  readonly draw: {
-    readonly kind: "line";
-    readonly unit: string;
-    /** 区間の形の点ごとの、ルートの上の距離と値を通る順に。形の無い区間は点を持たない。 */
-    readonly points: (column: RouteStretch<LayerSegment>) => readonly LineValue[];
-  };
-};
-
 export type BandLayer = {
   /** 地図のレイヤのid。区間の`road_classes`の鍵でもある。 */
   readonly id: string;
   readonly label: string;
-  readonly draw: {
-    readonly kind: "band";
-    /** 区分の値が入る行。 */
-    readonly rowOf: (value: RoadClassValue) => RoadTrackRow;
-  };
+  /** 区分の値が入る行。 */
+  readonly rowOf: (value: RoadClassValue) => RoadTrackRow;
 };
 
 const LANDCOVER_ROWS: readonly RoadTrackRow[] = [
@@ -57,26 +42,18 @@ function landcoverRowOf(value: RoadClassValue): RoadTrackRow {
   return row;
 }
 
-export const ELEVATION_LAYER: LineLayer = {
-  draw: {
-    kind: "line",
-    unit: "m",
-    points: ({ segment, startKm }) => {
-      if (segment.geometry === null) return [];
-      const kms = segmentPointKms(segment, startKm);
-      return segment.geometry.coordinates.map((point, i) => ({
-        km: kms[i],
-        value: point.length > 2 ? point[2] : null,
-      }));
-    },
-  },
-};
+/** 区間の形の点ごとの、ルートの上の距離と標高（無ければnull）を通る順に。形の無い区間は点を持たない。 */
+function elevationPoints({ segment, startKm }: RouteStretch<LayerSegment>): { km: number; value: number | null }[] {
+  if (segment.geometry === null) return [];
+  const kms = segmentPointKms(segment, startKm);
+  return segment.geometry.coordinates.map((point, i) => ({ km: kms[i], value: point.length > 2 ? point[2] : null }));
+}
 
 type SegmentSeries = NonNullable<(typeof mapDisplay.layers)[number]["segmentSeries"]>;
 
 /** 区間の区分の並びの値の語彙ごとの、値の入る行。語彙が増えれば型検査が落ちる。 */
-const SERIES_BANDS: Record<SegmentSeries, Pick<BandLayer["draw"], "rowOf">> = {
-  landcoverClass: { rowOf: landcoverRowOf },
+const SERIES_BANDS: Record<SegmentSeries, BandLayer["rowOf"]> = {
+  landcoverClass: landcoverRowOf,
 };
 
 // 区間に区分の並びを載せると宣言した層。並びと名前は「地図に表示する情報」のレイヤのまま。
@@ -87,7 +64,7 @@ const DECLARED_LAYERS = mapDisplay.layers.flatMap((layer): BandLayer[] =>
         {
           id: layer.id,
           label: layer.label,
-          draw: { kind: "band", ...SERIES_BANDS[layer.segmentSeries] },
+          rowOf: SERIES_BANDS[layer.segmentSeries],
         },
       ],
 );
@@ -105,7 +82,7 @@ export function profileLayers(
       return {
         id: layer.id,
         label: layer.label,
-        draw: { kind: "band", rowOf: (value) => roadTrackRowOf(layer, value, order) },
+        rowOf: (value) => roadTrackRowOf(layer, value, order),
       };
     }),
   ];
@@ -113,11 +90,11 @@ export function profileLayers(
 
 export type LinePoint = { readonly km: number; readonly value: number };
 
-/** 折れ線の切れ目の無い連なりと、値の最低・最高。値の無い点・形の無い区間で線を切る。値が1つも無ければ`range`はnull。 */
-export function layerLine(
-  columns: readonly RouteStretch<LayerSegment>[],
-  layer: LineLayer,
-): { runs: LinePoint[][]; range: { min: number; max: number } | null } {
+/** 標高の折れ線の切れ目の無い連なりと、値の最低・最高。値の無い点・形の無い区間で線を切る。値が1つも無ければ`range`はnull。 */
+export function elevationLine(columns: readonly RouteStretch<LayerSegment>[]): {
+  runs: LinePoint[][];
+  range: { min: number; max: number } | null;
+} {
   const runs: LinePoint[][] = [];
   let run: LinePoint[] = [];
   const close = () => {
@@ -125,7 +102,7 @@ export function layerLine(
     run = [];
   };
   for (const column of columns) {
-    const points = layer.draw.points(column);
+    const points = elevationPoints(column);
     if (points.length === 0) close();
     for (const { km, value } of points) {
       if (value === null) {
@@ -142,7 +119,7 @@ export function layerLine(
   return { runs, range: values.length === 0 ? null : { min: Math.min(...values), max: Math.max(...values) } };
 }
 
-/** 距離`km`の地点の値。`runs`は`layerLine`の折れ線。点の間は両端の値を距離で割り振り、ルートの範囲の外は端へ寄せる。
+/** 距離`km`の地点の値。`runs`は`elevationLine`の折れ線。点の間は両端の値を距離で割り振り、ルートの範囲の外は端へ寄せる。
  * 線の切れ目ではnull。走行中は位置が届くたびに呼ぶので、折れ線を組み直さずに受け取る。 */
 export function layerValueAtKm(
   columns: readonly RouteStretch<LayerSegment>[],
@@ -172,7 +149,7 @@ export function segmentBandShares(
   let totalKm = 0;
   for (const { distance_km, value } of segment.road_classes[layer.id] ?? []) {
     totalKm += distance_km;
-    const row = layer.draw.rowOf(value);
+    const row = layer.rowOf(value);
     if (isUnclassifiedRow(row)) continue;
     const counted = kmByRow.get(row.key);
     kmByRow.set(row.key, { row, km: (counted?.km ?? 0) + distance_km });
