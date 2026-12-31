@@ -152,7 +152,7 @@ export function useRouteGeneration({
         sequel,
       } = await generateRoutes(
         {
-          // 残すルートは1本で比べる相手が無いので、目標距離で並べさせない。
+          // 編集の要求は目標距離を使わないので送らない。
           ...buildGenerateRequest(keptEdgeIds ? { ...generationInput, distanceKm: null } : generationInput),
           ...(keptEdgeIds && {
             edit: { edge_ids: keptEdgeIds, base_edge_ids: keptEdgeIds, change: { kind: "keep" } },

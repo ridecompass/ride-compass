@@ -59,6 +59,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
   }
 
   const { entries, nameOf } = results;
+  const origins = new Map(results.edits.map(({ route, origin }) => [route.id, origin]));
   const selectedRoute = results.shownCandidate;
   // 編集中は同じ場所が編集面になる（「ルート編集」という別の置き場を持たない）。元は1本に固定で、相手を
   // 選び直しても変わらない。
@@ -95,7 +96,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
         <CandidateCards
           label={t("outcome.list")}
           usage={tabUsage}
-          entries={entries}
+          entries={entries.map((entry) => ({ ...entry, origin: origins.get(entry.route.id) }))}
           compared={results.generated}
           news={results.news}
           selectedId={selectedRoute?.id ?? null}

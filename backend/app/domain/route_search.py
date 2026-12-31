@@ -65,10 +65,10 @@ CANDIDATE_ORDER_WORDING = {
 
 
 def order_of_length(unit: float) -> CandidateOrder:
-    """目標距離がある生成と、その目標距離を添えたルート編集の、並べた値。`unit`は有効距離1mあたりの費用の秒。"""
+    """目標距離がある生成の、並べた値。`unit`は有効距離1mあたりの費用の秒。"""
     return CandidateOrder(per_km=True, seconds=float(round_lens_values(unit * 1000.0)))
 
 
 def order_of_total(cost_seconds: float) -> CandidateOrder:
-    """目標距離が無い生成と、目標距離を添えないルート編集の、並べた値。`cost_seconds`は費用の合計の秒。"""
+    """目標距離が無い生成と、区間を乗り換えた経路の、並べた値。`cost_seconds`は費用の合計の秒。"""
     return CandidateOrder(per_km=False, seconds=round(cost_seconds, COST_SECONDS_DECIMALS))

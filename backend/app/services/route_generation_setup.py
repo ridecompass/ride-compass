@@ -111,7 +111,7 @@ async def generate_route_candidates(
         generator = setup.generator
         match target:
             case EditTarget():
-                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time, target.distance_km)
+                generated = await generator.edit(origin, target.points, target.edit, max_routes, start_time)
             case NoDistanceTarget() | DistanceTarget():
                 generated = await generator.generate(
                     origin=origin,
