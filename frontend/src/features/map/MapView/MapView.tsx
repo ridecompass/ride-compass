@@ -10,6 +10,9 @@ import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { BandMarkTags } from "@/features/map/MapView/BandMarkTag";
 import { applyScene } from "@/features/map/scene/applyToMap";
+import { buildMapScene } from "@/features/map/scene/buildScene";
+import { interactiveSceneLayerIds } from "@/features/map/scene/mapScene";
+import { sceneInputsFrom } from "@/features/map/scene/sceneInputs";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
@@ -21,7 +24,6 @@ import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
 import { useMapPopupMount } from "@/features/map/MapView/useMapPopupMount";
 import { useMapPopups, type OpenedPopup } from "@/features/map/MapView/useMapPopups";
-import { useMapScene } from "@/features/map/MapView/useMapScene";
 import { useRideFollow, type RideFollow } from "@/features/map/MapView/useRideFollow";
 import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
 import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
@@ -208,26 +210,31 @@ export default function MapView({
       regulationRows(shownRegulations).some(({ row }) => !row.followed),
     [popupTab, shownRegulations],
   );
-  const { scene, interactiveLayerIds } = useMapScene({
-    look,
-    basemapRoadWidth,
-    catalog: mapCatalog,
-    routes,
-    selectedRouteId,
-    edit,
-    ringed: marks.ringed,
-    inspectedShape,
-    travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
-    selectedSection,
-    routePath: side?.path ?? null,
-    bands: bandsShown ? bandEditing.bands : [],
-    selectedBand: bandEditor.selectedBand,
-    bandRefused: bandEditing.refused,
-    roads: roadMarks,
-    selectedRoad: bandEditor.selectedRoad,
-    roadStart: bandEditor.roadStart,
-    regulationCited,
-  });
+  // 帯を出さない間の空の並びと小窓の点は描くたびに新しくなるので、覚え置かずに描くたびに組む（当てる側が前回との差だけを当てる）。
+  const scene = buildMapScene(
+    sceneInputsFrom({
+      look,
+      basemapRoadWidth,
+      catalog: mapCatalog,
+      routes,
+      selectedRouteId,
+      edit,
+      ringed: marks.ringed,
+      inspectedShape,
+      travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
+      selectedSection,
+      routePath: side?.path ?? null,
+      bands: bandsShown ? bandEditing.bands : [],
+      selectedBand: bandEditor.selectedBand,
+      bandRefused: bandEditing.refused,
+      roads: roadMarks,
+      selectedRoad: bandEditor.selectedRoad,
+      roadStart: bandEditor.roadStart,
+      regulationCited,
+    }),
+  );
+  // 押せるのは scene が当たり判定を宣言したレイヤーだけ。
+  const interactiveLayerIds = interactiveSceneLayerIds(scene);
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
   // 帯と道の札は、ロックしていない間で、描く間か、押して描く間に入れる間だけ押せる。

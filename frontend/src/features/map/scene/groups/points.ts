@@ -43,7 +43,7 @@ import {
 import { drawPointIcon } from "@/features/map/layers/pointIcon";
 import { basemapPoisHiddenBy } from "@/features/map/scene/groups/pointBasemapPois";
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry, SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 
 const POINT = mapDisplay.point;
 
@@ -246,7 +246,7 @@ function pointLook(
   };
 }
 
-export const pointGroup = declareGroup<PointState>((state) => {
+export const pointGroup: SceneGroup<PointState> = (state) => {
   const tiles = state.tiles;
   const shows = (layer: PointLayer) => state.visible[layer.attr_id] === true;
 
@@ -270,4 +270,4 @@ export const pointGroup = declareGroup<PointState>((state) => {
   const images = STACKED_POINT_LAYERS.filter(shows).flatMap(pointImagesOf);
 
   return { sources, layers: points, images };
-});
+};

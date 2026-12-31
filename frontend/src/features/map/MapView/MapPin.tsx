@@ -91,7 +91,7 @@ export function MapPinMark({
     });
     return marker;
   }, [name, movable, placed]);
-  const element = useMapMarker(mapRef, pin.at, create);
+  const element = useMapMarker(mapRef, pin.at, create)?.getElement() ?? null;
   return (
     element &&
     createPortal(

@@ -30,7 +30,7 @@ const FORMULA: NonNullable<AxisLineState["painted"]>["formula"] = {
 
 /** 材料`materials`の道が、走る条件`conditions`で入る線と、その色・線種。 */
 function lookOf(materials: Record<string, number>, conditions: AxisLineState["conditions"] = { bearing_deg: 0 }) {
-  const { layers } = axisLineGroup.build({
+  const { layers } = axisLineGroup({
     painted: { axisId: "ax", bands: THREE_BANDS, formula: FORMULA, tileUrl: "https://tiles.test/{z}/{x}/{y}.pbf" },
     conditions,
   });

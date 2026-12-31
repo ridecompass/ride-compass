@@ -51,7 +51,6 @@ export function sceneState(overrides: SceneStateOverrides = {}): SceneState {
     catalog: {
       lenses: [],
       roadLayers: [],
-      routeStyleModes: [],
       ...catalog,
     },
   };

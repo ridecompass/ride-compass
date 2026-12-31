@@ -15,7 +15,7 @@ import { roadTilesFrom } from "./roadTiles";
 const TILES = roadTilesFrom(regionTileConfig.road_layers, null);
 
 function build(layer: RegulationLayer, state: Partial<RegulationState> = {}) {
-  return regulationGroup.build({
+  return regulationGroup({
     tiles: TILES,
     visible: { [layer.id]: true },
     hiddenKeys: {},

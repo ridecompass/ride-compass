@@ -29,7 +29,7 @@ const SURFACE_LAYER = roadMapLayer("surface", {
 const TUNNEL_LAYER = roadMapLayer("tunnel", { hide_missing_rows: true, classes: [roadClass("tunnel")] });
 
 function pointLayerOf(role: string, hiddenKeys: Readonly<Record<string, readonly string[]>> = {}) {
-  const layers = pointGroup.build({ tiles: POINT_TILES, visible: { [role]: true }, hiddenKeys, nearPath: null }).layers;
+  const layers = pointGroup({ tiles: POINT_TILES, visible: { [role]: true }, hiddenKeys, nearPath: null }).layers;
   const layer = layers.find((l) => l.role === role);
   if (layer === undefined) throw new Error(`${role} の層が無い`);
   return layer;
@@ -200,7 +200,7 @@ describe.each(
 
   /** 凡例で`hidden`の行を隠した地図に、地物`properties`が描かれるか。 */
   function drawn(hidden: readonly string[], properties: Record<string, unknown>): boolean {
-    const { layers } = regulationGroup.build({
+    const { layers } = regulationGroup({
       tiles: roadTilesFrom(regionTileConfig.road_layers, null),
       visible: { [layer.id]: true },
       hiddenKeys: { [layer.id]: hidden },

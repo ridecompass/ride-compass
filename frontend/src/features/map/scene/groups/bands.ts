@@ -9,9 +9,9 @@ import type { RideBand } from "@/types/route";
 import { groundMetersPerPixel } from "@/lib/mapScale";
 import type { SemanticColors } from "@/lib/mapTheme";
 
-import { declareGroup } from "@/features/map/scene/mapSceneGroups";
-import { sceneSourceId } from "@/features/map/scene/sceneBuilders";
-import { HIT_WIDTH_PX, ROUTE_ARROW_IMAGE } from "@/features/map/scene/groups/routes";
+import type { SceneGroup } from "@/features/map/scene/mapSceneGroups";
+import { geojsonSource, lineFeature, pointFeature, sceneSourceId } from "@/features/map/scene/sceneBuilders";
+import { HIT_WIDTH_PX, ROUTE_ARROW_IMAGE, ROUTE_ARROW_LAYOUT } from "@/features/map/scene/groups/routes";
 
 const SOURCE = {
   lines: sceneSourceId("ride-bands"),
@@ -20,7 +20,6 @@ const SOURCE = {
 const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
 
 const BAND = mapDisplay.band;
-const ROUTE = mapDisplay.route;
 
 const WIDTH_AT_ZOOM_0 = "w0";
 const NUMBER = "n";
@@ -51,39 +50,27 @@ export type BandState = {
   readonly semantic: SemanticColors;
 };
 
-export const bandGroup = declareGroup<BandState>(({ bands, selected, refused, semantic }) => ({
+export const bandGroup: SceneGroup<BandState> = ({ bands, selected, refused, semantic }) => ({
   sources: [
-    {
-      id: SOURCE.lines,
-      spec: { type: "geojson" },
-      data: {
-        type: "FeatureCollection",
-        features: bands.map((band, index) => {
-          const metersPerPx = groundMetersPerPixel(band.path[0].latitude, 0);
-          return {
-            type: "Feature",
-            geometry: { type: "LineString", coordinates: band.path.map((p) => [p.longitude, p.latitude]) },
-            properties: {
-              [WIDTH_AT_ZOOM_0]: band.widthM / metersPerPx,
-              [NUMBER]: index + 1,
-              [SELECTED]: index === selected ? 1 : 0,
-            },
-          };
-        }),
-      },
-    },
-    {
-      id: SOURCE.starts,
-      spec: { type: "geojson" },
-      data: {
-        type: "FeatureCollection",
-        features: bands.map((band, index) => ({
-          type: "Feature" as const,
-          geometry: { type: "Point" as const, coordinates: [band.path[0].longitude, band.path[0].latitude] },
-          properties: { [NUMBER]: index + 1 },
-        })),
-      },
-    },
+    geojsonSource(
+      SOURCE.lines,
+      bands.map((band, index) =>
+        lineFeature(
+          band.path.map((p) => [p.longitude, p.latitude]),
+          {
+            [WIDTH_AT_ZOOM_0]: band.widthM / groundMetersPerPixel(band.path[0].latitude, 0),
+            [NUMBER]: index + 1,
+            [SELECTED]: index === selected ? 1 : 0,
+          },
+        ),
+      ),
+    ),
+    geojsonSource(
+      SOURCE.starts,
+      bands.map((band, index) =>
+        pointFeature([band.path[0].longitude, band.path[0].latitude], { [NUMBER]: index + 1 }),
+      ),
+    ),
   ],
   layers: [
     {
@@ -132,13 +119,7 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, refused, se
       type: "symbol",
       visible: bands.length > 0,
       // 帯の向きはルートの線の向きと同じ印として読ませるので、矢印の絵と間隔をルートの矢印の宣言から引く。
-      layout: {
-        "icon-image": ROUTE_ARROW_IMAGE.id,
-        "symbol-placement": "line",
-        "symbol-spacing": ROUTE.arrowSpacingPx,
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-      },
+      layout: ROUTE_ARROW_LAYOUT,
       paint: { "icon-color": semantic.ride_band_mark, "icon-opacity": BAND.arrowOpacity },
     },
     {
@@ -172,4 +153,4 @@ export const bandGroup = declareGroup<BandState>(({ bands, selected, refused, se
     },
   ],
   images: [ROUTE_ARROW_IMAGE],
-}));
+});
