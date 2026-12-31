@@ -188,10 +188,10 @@
   --map-top-left-inset: var(--space-3);
   --map-top-left-gap: var(--space-2);
   /* 「地図に表示する情報」のボタンの幅。上端の中央の段がこの幅を避ける。 */
-  --map-overlay-button-width: 74px;
+  --map-overlay-button-width: 70px;
   --map-top-left-second: calc(var(--map-top-left-inset) + var(--map-ctrl-button-size) + var(--map-top-left-gap));
   /* 上端の中央の段（「負荷の色分け」）の左右の余白。左は「地図に表示する情報」のボタンを、右は縦の列を避ける。 */
-  --map-top-center-left: calc(var(--map-top-left-inset) + var(--map-overlay-button-width) + var(--space-2));
+  --map-top-center-left: calc(var(--map-top-left-inset) + var(--map-overlay-button-width) + var(--space-1));
   --map-top-center-right: calc(var(--map-ctrl-margin) + var(--map-ctrl-column-width) + var(--space-2));
 
   /* スマホ幅かどうか。**幅の分岐を書けるのはメディアクエリだけ**なので、

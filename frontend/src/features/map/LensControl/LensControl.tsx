@@ -167,7 +167,7 @@ function LensScale({ entries, muted }: { entries: readonly LegendEntry[]; muted:
   if (bands.length === 0) return null;
   return (
     // 狭いときは隣の名前より先に縮める。ボタンが中の svg の大きさと縮みを決めるので、包みの span で大きさを持たせる。
-    <span aria-hidden="true" className={`flex h-3 w-8 min-w-0 shrink-8 ${muted ? "opacity-55" : ""}`}>
+    <span aria-hidden="true" className={`flex h-3 w-7 min-w-0 shrink-8 ${muted ? "opacity-55" : ""}`}>
       <svg viewBox="0 0 44 12" preserveAspectRatio="none" style={{ width: "100%", height: "100%" }}>
         <defs>
           <linearGradient id={gradientId}>

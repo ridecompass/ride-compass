@@ -179,11 +179,11 @@ export default function MapOverlayControls({
           <LayersStackIcon />
           {t("buttonShort")}
           {shownCount > 0 && (
-            <Badge variant="count" aria-hidden="true" className="absolute top-0 right-0.5">
+            <Badge variant="count" aria-hidden="true" className="absolute -top-1.5 -right-1.5">
               {shownCount}
             </Badge>
           )}
-          {anyFiltered && <FilteredMark className="absolute top-0.5 left-1" />}
+          {anyFiltered && <FilteredMark className="absolute -top-1 -left-1" />}
         </Button>
       </PopoverTrigger>
       <PopoverContent
