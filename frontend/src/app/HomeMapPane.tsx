@@ -129,6 +129,8 @@ export default function HomeMapPane({
   const paneRef = useRef<HTMLDivElement>(null);
   const { viewport } = mapView;
   const editing = edit.editingRoute !== null;
+  // 端を置く番は、地図の押しで置ける間（編集の面を出している間）だけ。
+  const placing = tapMode === "edit" ? edit.draw.edit.placing : null;
   const editLook = useRouteEditLook(edit.panel);
   // 走行中と、走りたい所を描いている間は、難所の印を出さない（描く指を印が受けてしまう）。
   const spotMarks = useRouteMarks(navigating || tapMode === "band" ? null : selected, {
@@ -218,7 +220,7 @@ export default function HomeMapPane({
         onRouteSelect={results.selectRoute}
         bandEditing={
           editing
-            ? edit.draw
+            ? { ...edit.draw, edit: { ...edit.draw.edit, placing } }
             : {
                 bands: conditions.bands,
                 drawing: bandDrawing.drawing,
@@ -329,7 +331,7 @@ export default function HomeMapPane({
         {!navigating && (
           <>
             {/* ルート編集で端を置く番の間は、置けるものだけを出す。 */}
-            {!edit.draw.edit.placing && (
+            {placing === null && (
               <LocateButton
                 locating={place.locating}
                 error={place.locateError}

@@ -112,7 +112,7 @@ export interface BandEditing extends Pick<ReturnType<typeof bandListEdits>, "onD
       onAdd: (at: Coordinates) => void;
       onRemove: (index: number) => void;
     };
-    /** 描く間の、今することの行を描く所。 */
+    /** 描く間の、今することの行を描く所。無ければ（編集の面を畳んでいる）、地図の上に描く。 */
     taskHost: HTMLElement | null;
   };
   /** 始めの条件の道指定で描く間のもの。渡すと、地図の上に、種類（必ず通る・なるべく通る）を選んで段を進める帯を出す。 */
@@ -198,15 +198,17 @@ export function useBandEditing(
       setRoadStart(null);
     } else if (active.index === null) setActive(adding("band"));
   }
-  const { mark } = active;
+  // 選べない種類（1つも無いまま、足せる数が埋まった）になったら、入ったときと同じ段に戻す。
+  const unavailable = search !== undefined && full[active.mark] && count[active.mark] === 0;
+  const { mark, index } = unavailable ? adding("band") : active;
   // 直すものが無い種類は、足すところへ戻す（ルート編集は、ペンを切って地図を動かせるよう戻さない）。
-  const isNew = active.index === "new" || (search !== undefined && count[mark] === 0);
+  const isNew = index === "new" || (search !== undefined && count[mark] === 0);
   /** 地図に足す操作のうち、入れているもの。 */
   const tool = drawing && isNew && !full[mark] ? mark : null;
   const selectedOf = (of: "band" | "waypoint") =>
-    mark === of && typeof active.index === "number" && active.index < count[of] ? active.index : null;
+    mark === of && typeof index === "number" && index < count[of] ? index : null;
   const [selectedBand, selectedWaypoint] = [selectedOf("band"), selectedOf("waypoint")];
-  const selectedRoad = mark === "road" ? (roadList.find(({ road }) => road.id === active.index)?.road ?? null) : null;
+  const selectedRoad = mark === "road" ? (roadList.find(({ road }) => road.id === index)?.road ?? null) : null;
   /** 道をつなぐ口へ送り、置いた道を選ぶ。待つ間に描く間を出た・別の道具や物を選んだなら、選ばない（その操作を上書きしない）。 */
   const connect = (job: Promise<number | null>) => {
     setAsked(true);
@@ -438,15 +440,16 @@ export function useBandEditing(
       />
     );
   };
+  const bar = drawing && (search ? searchBar() : edit?.taskHost ? null : taskLine);
   // 描く間は隠れている、地図の上と右の列の所に置く。スマホは帯が画面の上の端を占め、パレットはその下に置く。
   const controls = (
     <>
       {edit?.taskHost && drawing && createPortal(taskLine, edit.taskHost)}
-      {(paletteElement || (search && drawing)) && (
+      {(paletteElement || bar) && (
         <div className="pointer-events-none absolute inset-0 z-(--z-map-detail) flex items-start justify-end gap-2 p-(--map-ctrl-margin) max-mobile:flex-col max-mobile:items-stretch max-mobile:justify-start max-mobile:gap-0 max-mobile:p-0">
-          {search && drawing && (
+          {bar && (
             <div className="pointer-events-auto mx-auto max-w-md min-w-0 flex-1 rounded-md bg-surface px-3 py-2 shadow-float max-mobile:m-0 max-mobile:max-w-none max-mobile:flex-none max-mobile:rounded-none max-mobile:border-b max-mobile:border-border max-mobile:py-1 max-mobile:shadow-none">
-              {searchBar()}
+              {bar}
             </div>
           )}
           <div className="flex w-(--map-ctrl-column-width) flex-none max-mobile:m-(--map-ctrl-margin) max-mobile:self-end">
@@ -481,7 +484,7 @@ export function useBandEditing(
     selectedBand,
     selectedWaypoint,
     selectedRoad: selectedRoad?.id ?? null,
-    roadStart,
+    roadStart: tool === "road" ? roadStart : null,
     chooseRoad: pick("road"),
     chooseBand: pick("band"),
     pen: pen || roadPen,

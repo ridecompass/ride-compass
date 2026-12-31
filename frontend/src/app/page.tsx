@@ -275,7 +275,7 @@ function HomeMap({ open }: { open: boolean }) {
         {/* ルート編集と道指定で描く間、スマホはページの上の帯をその作業の帯に替え、地図を広く残す（専用の画面）。ページの上の帯は
           天気の取得等を持つので、外さずに隠す（付け直すと取り直す）。 */}
         {panels.editScreen && <MobileRouteEditBar {...panels.editScreen} />}
-        <div className={panels.editScreen || (isMobile && bandDrawing.drawing) ? "hidden" : "contents"}>
+        <div className={panels.editScreen || (isMobile && !editing && bandDrawing.drawing) ? "hidden" : "contents"}>
           <HomeHeader
             ride={
               navigating

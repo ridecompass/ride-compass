@@ -293,6 +293,24 @@ describe("ルート編集", () => {
     ]);
   });
 
+  it("PC の左の列を畳むと、端は置けないので地図の操作を残し、描いた線は地図の上の「削除」で消せる", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    await press(user, translate("route.panels.close"));
+    expect(screen.queryByRole("radiogroup", { name: translate("map.band.palette") })).toBeNull();
+    expect(screen.getByRole("button", { name: translate("map.navigation.zoomIn") })).toBeInTheDocument();
+
+    await press(user, translate("route.panels.open"));
+    pressRoute("B");
+    pressRoute("C");
+    await press(user, translate("route.panels.close"));
+    drawing.line = { geometry: { type: "LineString", coordinates: path("PQ") } };
+    act(() => drawing.finish!("line"));
+    await press(user, translate("map.band.remove"));
+    expect(screen.queryByRole("button", { name: translate("map.band.remove") })).toBeNull();
+  });
+
   it("描いた所の札は、道指定の段では押せ、始点・終点を選び直している段では押せない", async () => {
     const { user } = renderHome();
     await generateAndServeEdits(user);
