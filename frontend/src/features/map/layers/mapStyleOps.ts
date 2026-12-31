@@ -9,7 +9,6 @@ import type {
 } from "maplibre-gl";
 import { hasBaseMapLoaded, hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { themedPaint } from "@/features/map/basemapTheme";
-import { mergeRoadLines } from "@/features/map/layers/basemapRoadLines";
 import { ROAD_NETWORK_SOURCE_LAYER } from "@/features/map/layers/basemapRoadWidth";
 import { debugLog } from "@/lib/debugLog";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
@@ -103,8 +102,6 @@ interface BasemapTag {
   __rcAreaLayerAnchorId?: string;
   /** 基礎地図の店・施設を描くレイヤーの配信元の絞り（id → 絞り）。 */
   __rcBasemapPoiFilters?: ReadonlyMap<string, FilterSpecification | undefined>;
-  /** 配信元のスタイルの層（手当ての前の形）。 */
-  __rcBasemapDeliveredLayers?: readonly LayerSpecification[];
   /** 基礎地図の層の、明るい地図の色の塗り（id → `*-color`の名前 → 値）。 */
   __rcBasemapPaint?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
   /** 基礎地図の色の塗りへ今当てている地の明るさ。 */
@@ -116,7 +113,7 @@ function tagOf(map: MapLibreMap): BasemapTag {
 }
 
 /** 基礎地図をこのアプリの層を重ねられる形にする。同じスタイルに対しては1度しか実行しない。
- * - 細い道の縁取りを源泉の濃い灰へ描き替え、道の線の層を描いた画素を変えずにまとめる（`features/map/layers/basemapRoadLines.ts: mergeRoadLines`）
+ * - 細い道の縁取りを源泉の濃い灰へ描き替える
  * - 地上の歩く道の線の直後に、階段を描き直す層を足す（色は地の明るさで`themeBasemap`が替える）
  * - 店・施設を描くレイヤーの配信元の絞りを記録する（隠すのは`hideBasemapPois`）
  * - 面レイヤーの差し込み位置を求めて記録し、基礎地図が道路より後ろに置いている面をその手前へ動かす
@@ -137,21 +134,12 @@ export function prepareBasemap(map: MapLibreMap): void {
   const style: StyleSpecification | undefined = map.getStyle();
   if (style === undefined) return;
   tagged.__rcBasemapPrepared = true;
-  tagged.__rcBasemapDeliveredLayers = style.layers;
 
   const recolored = style.layers.filter((layer) => MINOR_ROAD_CASING_LAYER_ID.test(layer.id)).map((layer) => layer.id);
   for (const layerId of recolored) {
     map.setPaintProperty(layerId, "line-color", palette.semantic.basemap_minor_road_casing);
   }
   debugLog("map:lifecycle", "基礎地図の細い道の縁取りを描き替えた層", { layers: recolored });
-  const merged = mergeRoadLines(map.getStyle().layers);
-  for (const { layer, members } of merged) {
-    const order = map.getLayersOrder();
-    const before = order[order.indexOf(members[members.length - 1]) + 1];
-    for (const member of members) map.removeLayer(member);
-    map.addLayer(layer, before);
-  }
-  debugLog("map:lifecycle", "基礎地図の道の線をまとめた層", { layers: merged.map(({ layer }) => layer.id) });
 
   const { layers } = map.getStyle();
   tagged.__rcBasemapPoiFilters = new Map(
@@ -235,12 +223,6 @@ export function themeBasemap(map: MapLibreMap, theme: MapTheme): void {
     map.setPaintProperty(BASEMAP_STEPS_LAYER_ID, "line-color", stepsColor(theme));
   tagged.__rcBasemapTheme = theme;
   debugLog("map:lifecycle", "基礎地図の地の明るさ", { theme, layers: recorded.size });
-}
-
-/** 配信元のスタイルの層（`prepareBasemap`が層をまとめる前の形）。手当ての前ならいまのスタイルの層。 */
-export function deliveredBasemapLayers(map: MapLibreMap): readonly LayerSpecification[] {
-  const tagged = tagOf(map);
-  return (tagged.__rcBasemapPrepared ? tagged.__rcBasemapDeliveredLayers : undefined) ?? map.getStyle().layers;
 }
 
 /** 面レイヤーの差し込み位置（`prepareBasemap`が記録したもの）。記録が無い・今のスタイルに無いときは
