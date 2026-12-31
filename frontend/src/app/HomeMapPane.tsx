@@ -229,8 +229,9 @@ export default function HomeMapPane({
                 ...(bandDrawing.enterable && { onStart: () => conditions.setDrawing(true) }),
                 search: {
                   roads: route.roads,
-                  onUndo: conditions.bandEdits.onUndo,
-                  onClear: conditions.bandEdits.onClear,
+                  canUndo: conditions.canUndoDrawn,
+                  onUndo: conditions.undoDrawn,
+                  onClear: conditions.clearDrawn,
                   onFinish: () => conditions.setDrawing(false),
                 },
               }

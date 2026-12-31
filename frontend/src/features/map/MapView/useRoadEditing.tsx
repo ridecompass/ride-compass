@@ -34,10 +34,6 @@ export interface RoadEditing {
   failure: string | null;
   dismissFailure: () => void;
   remove: (id: number) => void;
-  /** 最後に引いた道か最後の直しを取り消せるか・取り消す。 */
-  canUndo: boolean;
-  undo: () => void;
-  clear: () => void;
 }
 
 /** 点`p`に一番近い`line`の点の番号。 */

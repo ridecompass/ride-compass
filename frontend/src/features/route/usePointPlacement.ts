@@ -52,6 +52,20 @@ export function pointSequence<T>(
   ];
 }
 
+/** 描く操作1つを取り消すのに要る、その前の形。走りたい所なら帯の並び、必ず通る道なら道`id`の形（無かったならnull）と経由地の中の席。 */
+type DrawnStep = { bands: readonly RideBand[] } | { id: number; before: DrawnRoad | null; at: number };
+
+/** 経由地と走りたい所と、描いた順の手順（最後のものから取り消す）。 */
+interface Placed {
+  waypoints: readonly PlacedWaypoint[];
+  bands: readonly RideBand[];
+  steps: readonly DrawnStep[];
+}
+const NOTHING_PLACED: Placed = { waypoints: [], bands: [], steps: [] };
+
+const roadIndex = (waypoints: readonly PlacedWaypoint[], id: number) =>
+  waypoints.findIndex((waypoint) => isDrawnRoad(waypoint) && waypoint.id === id);
+
 interface PointPlacementInputs {
   /** 周回か（終点を出発地にする）。周回の間も置いた目的地は消さずに覚えておき、生成にも画面にも使わない（外すと戻る）。 */
   loop: boolean;
@@ -64,33 +78,49 @@ interface PointPlacementInputs {
  * 場所は保存しない——行くたびに変わるうえ、古いピンが残っていると気づかないまま生成してしまう。
  */
 export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs) {
-  // 経由地（通る順。点と必ず通る道）。
-  const [waypoints, setWaypoints] = useState<PlacedWaypoint[]>([]);
-  const moveWaypoint = useCallback((index: number, point: Coordinates) => {
-    setWaypoints((prev) => prev.map((current, i) => (i === index ? point : current)));
-  }, []);
-  const addWaypoint = useCallback((point: Coordinates) => {
-    setWaypoints((prev) => [...prev, point]);
-  }, []);
+  // 経由地（通る順。点と必ず通る道）と、走りたい所として描いた帯（描いた順）。
+  const [{ waypoints, bands, steps }, setPlaced] = useState(NOTHING_PLACED);
+  const setWaypoints = useCallback(
+    (next: (waypoints: readonly PlacedWaypoint[]) => readonly PlacedWaypoint[]) =>
+      setPlaced((prev) => ({ ...prev, waypoints: next(prev.waypoints) })),
+    [],
+  );
+  const moveWaypoint = useCallback(
+    (index: number, point: Coordinates) => {
+      setWaypoints((prev) => prev.map((current, i) => (i === index ? point : current)));
+    },
+    [setWaypoints],
+  );
+  const addWaypoint = useCallback(
+    (point: Coordinates) => {
+      setWaypoints((prev) => [...prev, point]);
+    },
+    [setWaypoints],
+  );
   /** 必ず通る道を置く。同じ`id`の道があればその席で置き換え、無ければ`fresh`（新しく引いた道）のときだけ末尾に足す（生成が受け付ける数までで、超えれば置かない）。 */
   const placeRoad = useCallback((road: DrawnRoad, fresh: boolean) => {
-    setWaypoints((prev) => {
-      const at = prev.findIndex((waypoint) => isDrawnRoad(waypoint) && waypoint.id === road.id);
-      if (at >= 0) return prev.map((waypoint, i) => (i === at ? road : waypoint));
-      return !fresh || waypointsFull(prev) ? prev : [...prev, road];
+    setPlaced((prev) => {
+      const at = roadIndex(prev.waypoints, road.id);
+      if (at < 0 && (!fresh || waypointsFull(prev.waypoints))) return prev;
+      const before = at < 0 ? null : (prev.waypoints[at] as DrawnRoad);
+      return {
+        ...prev,
+        waypoints: at < 0 ? [...prev.waypoints, road] : prev.waypoints.with(at, road),
+        steps: [...prev.steps, { id: road.id, before, at }],
+      };
     });
   }, []);
 
-  // 走りたい所として描いた帯（描いた順）と、地図に描いている間か。
-  const [bands, setBands] = useState<readonly RideBand[]>([]);
+  // 地図に描いている間か。
   const [drawing, setDrawing] = useState(false);
   const bandEdits = useMemo(
-    () => ({
-      ...bandListEdits(setBands),
-      /** 最後の帯を消す。 */
-      onUndo: () => setBands((bands) => bands.slice(0, -1)),
-      onClear: () => setBands([]),
-    }),
+    () =>
+      bandListEdits((next) =>
+        setPlaced((prev) => {
+          const bands = next(prev.bands);
+          return bands === prev.bands ? prev : { ...prev, bands, steps: [...prev.steps, { bands: prev.bands }] };
+        }),
+      ),
     [],
   );
 
@@ -124,42 +154,88 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
       const end = loop ? null : next[last];
       if (first === null || isDrawnRoad(first) || (end != null && isDrawnRoad(end))) return;
       if (first !== origin) onOriginPlace(first);
-      setWaypoints(next.slice(1, last).filter((point) => point !== null));
+      setWaypoints(() => next.slice(1, last).filter((point) => point !== null));
       if (!loop) setDestination(end ?? null);
       if (chosenPoint === null || (chosenPoint.role === "waypoint" && chosenPoint.index === null)) return;
       const chosenAt = order.findIndex((slot) => samePointTarget(slot.target, selectedPoint));
       if (chosenAt < 0 || order[chosenAt].at === null) return;
       setChosenPoint(order[reorderedIndex(chosenAt, from, to)].target);
     },
-    [waypoints, loop, placedDestination, onOriginPlace, chosenPoint, selectedPoint],
+    [waypoints, setWaypoints, loop, placedDestination, onOriginPlace, chosenPoint, selectedPoint],
   );
   // 経由地を消すと後ろの番号を詰めるので、選んでいる経由地も同じに詰める（番号のまま残すと、次の経由地を選んだことになる）。
   const removeWaypoint = useCallback((index: number) => {
-    setWaypoints((prev) => prev.filter((_, i) => i !== index));
+    setPlaced((prev) => {
+      const removed = prev.waypoints[index];
+      return {
+        ...prev,
+        waypoints: prev.waypoints.filter((_, i) => i !== index),
+        // 一覧で消した道は、描く操作の取り消しでは戻さない。
+        steps: isDrawnRoad(removed)
+          ? prev.steps.filter((step) => !("id" in step) || step.id !== removed.id)
+          : prev.steps,
+      };
+    });
     setChosenPoint((current) => {
       if (current?.role !== "waypoint" || current.index === null || current.index < index) return current;
       return current.index === index ? null : { role: "waypoint", index: current.index - 1 };
     });
   }, []);
 
-  /** 番号`ids`の必ず通る道を消し、選んでいる経由地の番号も詰める（消した道を選んでいたら、選びを外す）。 */
-  const removeRoads = useCallback(
-    (ids: ReadonlySet<number>) => {
-      const removed = waypoints.map((waypoint) => isDrawnRoad(waypoint) && ids.has(waypoint.id));
-      setWaypoints((prev) => prev.filter((waypoint) => !(isDrawnRoad(waypoint) && ids.has(waypoint.id))));
+  /** 経由地を`order`（今の番号か、足す道）の並びにし、選んでいる経由地の番号も合わせる（消えたら、選びを外す）。 */
+  const arrangeWaypoints = useCallback(
+    (order: readonly (number | DrawnRoad)[], rest: Omit<Placed, "waypoints">) => {
+      setPlaced({ ...rest, waypoints: order.map((slot) => (typeof slot === "number" ? waypoints[slot] : slot)) });
       setChosenPoint((current) => {
         if (current?.role !== "waypoint" || current.index === null) return current;
-        if (removed[current.index]) return null;
-        return { role: "waypoint", index: current.index - removed.slice(0, current.index).filter(Boolean).length };
+        const index = order.indexOf(current.index);
+        return index < 0 ? null : { role: "waypoint", index };
       });
     },
     [waypoints],
   );
+  /** 番号`id`の必ず通る道を消す。 */
+  const removeRoad = useCallback(
+    (id: number) => {
+      const at = roadIndex(waypoints, id);
+      if (at < 0) return;
+      const step = { id, before: waypoints[at] as DrawnRoad, at };
+      arrangeWaypoints([...waypoints.keys()].toSpliced(at, 1), { bands, steps: [...steps, step] });
+    },
+    [waypoints, bands, steps, arrangeWaypoints],
+  );
+  const lastStep = steps.at(-1);
+  /** 走りたい所と必ず通る道を描く・直す・消す操作の、最後の1つを取り消せるか（消した道は、経由地が数に達していれば戻せない）。 */
+  const canUndoDrawn =
+    lastStep !== undefined &&
+    ("bands" in lastStep ||
+      lastStep.before === null ||
+      roadIndex(waypoints, lastStep.id) >= 0 ||
+      !waypointsFull(waypoints));
+  const undoDrawn = useCallback(() => {
+    if (!canUndoDrawn) return;
+    const rest = { bands, steps: steps.slice(0, -1) };
+    if ("bands" in lastStep) return setPlaced({ ...rest, waypoints, bands: lastStep.bands });
+    const at = roadIndex(waypoints, lastStep.id);
+    const order = [...waypoints.keys()];
+    if (lastStep.before === null) arrangeWaypoints(order.toSpliced(at, 1), rest);
+    else if (at < 0)
+      arrangeWaypoints((order as (number | DrawnRoad)[]).toSpliced(lastStep.at, 0, lastStep.before), rest);
+    else setPlaced({ ...rest, waypoints: waypoints.with(at, lastStep.before) });
+  }, [canUndoDrawn, lastStep, waypoints, bands, steps, arrangeWaypoints]);
+  /** 走りたい所と必ず通る道を全部消す（点の経由地は残す）。取り消せない。 */
+  const clearDrawn = useCallback(
+    () =>
+      arrangeWaypoints(
+        [...waypoints.keys()].filter((i) => !isDrawnRoad(waypoints[i])),
+        NOTHING_PLACED,
+      ),
+    [waypoints, arrangeWaypoints],
+  );
 
   /** 置いた経由地・目的地（周回の間に覚えている目的地も）・走りたい所を消し、選んでいる地点を既定へ戻す。出発地は位置の持ち主が持つので残る。 */
   const clearPoints = useCallback(() => {
-    setWaypoints([]);
-    setBands([]);
+    setPlaced(NOTHING_PLACED);
     setDestination(null);
     setChosenPoint(null);
   }, []);
@@ -204,7 +280,10 @@ export function usePointPlacement({ loop, onOriginPlace }: PointPlacementInputs)
     removeWaypoint,
     moveWaypoint,
     placeRoad,
-    removeRoads,
+    removeRoad,
+    canUndoDrawn,
+    undoDrawn,
+    clearDrawn,
     reorderPoints,
     /** 生成と画面（地点の並び・地図のピン）が使う目的地（周回の間はnull）。 */
     destination,
