@@ -58,11 +58,9 @@ interface MapViewInputs {
   /** 費用のレンズを塗る利用者のつまみと倍率（生成の要求へ送る形）。ルートを出している間はそのルートを生成したときの値、
    * 無ければ今の設定——ルートの線と周りの道を同じ量で塗る。 */
   costPreference: CostPreference;
-  /** 道の区分ごとの今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。道路の色を避け方ごとにしている間、出している道の
+  /** 道の区分ごとの今の避け方（選んだ避け方だけ。選んでいない行は既定の避け方）。「避け方の色で表示」を押している間、出している道の
    * 層の道にその避け方を塗る。 */
   roadAvoidance: RoadAvoidanceOverride;
-  /** 道の区分ごとの避け方を選ぶ所を開く（項目のタブの「避け方を変える」。呼ぶ側が持つ）。 */
-  onOpenRoadSettings: () => void;
   /** 避け方を選ぶ所の「避け方の色で表示」を押しているか（呼ぶ側が持つ）と、それを変える手続き。 */
   roadsOnMap: boolean;
   onRoadsOnMapChange: (on: boolean) => void;
@@ -76,7 +74,7 @@ interface MapViewState {
   overlayControls: ComponentProps<typeof MapOverlayControls>;
   /** 押した人の地図だけを、スタイルから取り直して組み直す。 */
   redrawMap: () => void;
-  /** 避け方を選ぶ所の「避け方の色で表示」。押している間は、保存した地図の設定を変えずに道路の色を避け方ごとにし（避け方の層を1つも出して
+  /** 避け方を選ぶ所の「避け方の色で表示」。押している間は、保存した地図の設定を変えずに道を避け方の色で塗り（避け方の層を1つも出して
    * いなければ、塗る行のある層も出す）。 */
   roadsOnMap: { pressed: boolean; onPressedChange: (pressed: boolean) => void };
   /** 地図の見えている範囲の真ん中。地図がまだ範囲を知らせていなければnull。 */
@@ -94,7 +92,6 @@ export function useMapView({
   now,
   costPreference,
   roadAvoidance,
-  onOpenRoadSettings,
   roadsOnMap,
   onRoadsOnMapChange,
   onZoomTo,
@@ -134,9 +131,7 @@ export function useMapView({
     mapTheme,
     roadsOnMap,
     onRoadsOnMapChange,
-    hidden,
     debouncedHidden,
-    setHidden,
   });
   const { layerVisibility } = avoidanceColoring;
   const [viewport, setViewport] = useState<MapViewport | null>(null);
@@ -195,7 +190,7 @@ export function useMapView({
       costsCounted: totalCounted,
       surroundingsShown,
       roadAvoidance: avoidanceColoring.choice,
-      roadColorByAvoidance: avoidanceColoring.byAvoidance,
+      roadColorByAvoidance: avoidanceColoring.roadsOnMap.pressed,
       footpathAvoidance: avoidanceColoring.footpath,
       lensTileUrl,
       wayConditions: formulaConditions,
@@ -214,7 +209,7 @@ export function useMapView({
       totalCounted,
       surroundingsShown,
       avoidanceColoring.choice,
-      avoidanceColoring.byAvoidance,
+      avoidanceColoring.roadsOnMap.pressed,
       avoidanceColoring.footpath,
       lensTileUrl,
       formulaConditions,
@@ -242,7 +237,7 @@ export function useMapView({
     avoidanceColoring.releaseRoadsOnMap();
   };
   const setShown = (id: string, on: boolean) => setShownLayers((prev) => ({ ...prev, [id]: on }));
-  // 凡例に出ていない行の鍵（道路の色を避け方ごとにしている間の区分の外の行等）は、凡例でまとめて切り替えても残す。
+  // 凡例に出ていない行の鍵（避け方の色で塗っている間の区分の外の行等）は、凡例でまとめて切り替えても残す。
   const setHiddenFor = (key: string, keys: readonly string[]) => {
     const listed = new Set(
       chips
@@ -280,20 +275,13 @@ export function useMapView({
           ...Object.fromEntries(chips.map((chip) => [chip.id, false])),
         }));
       },
-      anyLegendHidden: chips.some(isLegendFiltered) || avoidanceColoring.levelsFiltered,
+      anyLegendHidden: chips.some(isLegendFiltered),
       // 最初に隠す行を持つ層も、空の並びで「出す」と覚える。
       onShowAllLegendRows: () => setHidden((prev) => Object.fromEntries(Object.keys(prev).map((key) => [key, []]))),
       open: overlayOpen,
       onOpenChange: setOverlayOpen,
       tab: overlayTab,
       onTabChange: setOverlayTab,
-      roadColoring: {
-        ...avoidanceColoring.control,
-        onOpenRoadSettings: () => {
-          setOverlayOpen(false);
-          onOpenRoadSettings();
-        },
-      },
     },
     redrawMap: () => setRefreshToken((token) => token + 1),
     roadsOnMap: avoidanceColoring.roadsOnMap,

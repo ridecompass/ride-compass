@@ -13,16 +13,15 @@
 
 | ファイル | 責務 |
 |---|---|
-| `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「地図に表示する情報」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「項目」「見た目」のタブに分ける。「項目」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、道路の群には道路の色の切り替え（下記「道路の色」）を置き、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「見た目」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く。一覧の開け閉めと開くタブは`useMapView.ts`が持つ |
+| `features/map/MapOverlayControls/MapOverlayControls.tsx` | 地図の左上の「地図に表示する情報」のボタンと、押すと開く地図に出す情報の一覧（下記「最上位グルーピング」）。群への束ね方と並びはレイヤーカタログ（`features/map/MapOverlayControls/MapOverlayControls.tsx: mapOverlayGroupFor`・`mapLayers.ts: MAP_OVERLAY_GROUP_ORDER`）から導く。一覧は「項目」「見た目」のタブに分ける。「項目」は群の見出しで中身をたため、群ごとに一覧に並べる項目を選べ、末尾にまとめて戻す操作（下記「まとめて戻す操作」）を並べる。「見た目」は`features/map/MapOverlayControls/MapLookSettings.tsx`が描く。一覧の開け閉めと開くタブは`useMapView.ts`が持つ |
 | `features/map/ZoomToShowButton/ZoomToShowButton.tsx` | 今の拡大率では地図に描かないもののチェックの代わりに置く拡大の印。押すと確かめてから描ける拡大率まで地図を拡大する（下記「「拡大すると表示します」の案内」） |
 | `features/map/MapOverlayControls/MapLookSettings.tsx` | 「地図に表示する情報」の「見た目」のタブ。表示する範囲（ルート沿い・地図全体。[地図: 静的レイヤー・道路表示](static-map-layers.md)「ルートの近くの点」）と地図の色（明るい・暗い。[地図: 配色と濃さ](map-colors.md)「暗い地図」）を2択で選び、説明は見出しのⓘで行のすぐ下に開く |
-| `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の▾1つで、説明と凡例の内訳か案内・取得状態を一緒に行のすぐ下に開く（説明が上。印を2つ並べない）。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）も持つ |
+| `features/map/MapOverlayControls/OverlayLayerRow.tsx` | 一覧の1行（`features/map/MapOverlayControls/OverlayLayerRow.tsx: OverlayLayerChip`）。行のチェックでON/OFFし、行の右端の▾1つで、説明と凡例の内訳か案内・取得状態を一緒に行のすぐ下に開く（説明が上。印を2つ並べない）。絞り込みの合図（漏斗の印と`features/map/MapOverlayControls/OverlayLayerRow.tsx: isLegendFiltered`）と、地図に出している行の名前の後ろの見本の帯（下記「行の見本」）も持つ |
+| `features/map/LegendBand/LegendBand.tsx` | 凡例の色の段を横に並べた帯（受け皿の行は並べない）。一覧の行の見本と「負荷の色分け」のピルが使う |
 | `features/map/useShownDataStatus.ts` | 一覧の行とレンズのピルが描く取得の状態。待ちは少し続いてから出す（下記「レイヤーのデータ取得状態（地図上チップの状態ドット）」） |
 | `features/map/MapOverlayControls/LegendDetails.tsx` | ▾の中の凡例の内訳（`features/map/MapOverlayControls/LegendDetails.tsx: LegendFilterSummaryAxis`）と、地図と同じ形の色見本。`features/map/MapOverlayControls/LegendDetails.tsx: axisId`を持つ軸はその場で絞り込める |
-| `features/map/MapOverlayControls/AvoidanceLevelChecks.tsx` | 道路の色を避け方ごとにしている間の、避け方の段ごとのチェックと全部の段のチェックの並び。押した段の名前を短く出す（下記「道路の色」） |
-| `features/map/view/avoidanceLevelChecks.ts` | 段ごとのチェックの状態を、凡例で隠す鍵の保存先に覚えた塗らない段から読み（`features/map/view/avoidanceLevelChecks.ts: levelChecksOf`）、押したあとの塗らない段を返す（`features/map/view/avoidanceLevelChecks.ts: hiddenAfterLevelCheck`） |
-| `features/map/view/useRoadAvoidanceColoring.ts` | 道路の色を避け方ごとにするか（一覧の切り替えと、詳細設定の道路の「避け方の色で表示」・スマホの道路のタブ）と、している間に地図の道へ塗る避け方・層の表示・段ごとのチェック（下記「道路の色」） |
-| `features/map/MapOverlayControls/ItemChooser.tsx`・`useOverlayGroupChoices.ts` | 群ごとに一覧へ並べる項目を選ぶ一覧と、群のたたみ・外した項目の保存（下記「最上位グルーピング」の保存の鍵） |
+| `features/map/view/useRoadAvoidanceColoring.ts` | 避け方の色で塗るか（詳細設定の道路の「避け方の色で表示」・スマホの道路のタブ）と、塗る間に地図の道へ塗る避け方と層の表示（下記「避け方の色」） |
+| `features/map/MapOverlayControls/ItemChooser.tsx`・`useOverlayGroupChoices.ts` | 群ごとに一覧へ並べる項目を選ぶ一覧と、群のたたみ（開け閉めしたことの無い群の既定も）・外した項目の保存（下記「最上位グルーピング」の保存の鍵） |
 | `features/map/scene/legends.ts` | 上の宣言から凡例の行を作る（色と分類の正本はグループにしかない）。災害チップの要素ごとの表示切替の行も、源泉の要素の宣言（backend `domain/weather_elements.py: WEATHER_ELEMENTS`の`features/map/scene/legends.ts: label`、色見本は塗る段`level_scale`）から作る |
 | `lib/mapDisplay/legendFilter.ts` | 凡例の行の型（`lib/mapDisplay/legendFilter.ts: LegendEntry`）と、凡例で隠した行を落とす絞り込み式の組み立て（ルート線のモードが使う） |
 | `features/map/layers/readOnlyLegends.ts` | 絞り込めない表示専用の凡例（`features/map/layers/readOnlyLegends.ts: READ_ONLY_LEGENDS`。土地被覆・降水ナウキャスト・風の矢印・災害）。災害の凡例は、同じ段で塗る要素の名前を見出しにして段を並べる。降水ナウキャストの凡例は、降水の強さの段に、凡例の色を宣言した要素（源泉の`legendColor`）の行を名前ごとに1ブロックで足す |
@@ -123,32 +122,22 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 引いた地図で描かない区分（管理データ）の道は、背景の地図も細い道を描かない縮尺でだけ道の線から省く（`domain/region.py: ROAD_SURFACE_ALL_WAYS_MIN_ZOOM`）。
 背景に写らない道なので、省いていることの案内（層のチップ・レンズの但し書き・詳細設定の道路の行の印）は出さない。背景が細い道を描く縮尺で省くと、背景に写る色の無い細い道が「規制が無い」「路面が良い」と読まれる。
 
-## 道路の色
+## 避け方の色
 
-詳細設定の道路（[ルート設定・結果パネル](route-settings-and-results.md)「RouteSettingsPanel.tsx」）は避け方を選ぶだけで、選んだ避け方を地図で見るのは項目のタブの
-道路の層が持つ（詳細設定の道路の「避け方の色で表示」〔スマホは道路のタブ〕は、詳細設定を出している間だけ同じ塗り方を借りる。下記「行き来」。詳細設定の道路の行は項目のタブの道路の層の
-凡例の行と同じなので、別のタブに同じ並びを持たない）。避け方はここでは変えない——避け方はルートを変え、凡例のチェックは地図の見え方だけを変える。
+詳細設定の道路（[ルート設定・結果パネル](route-settings-and-results.md)「RouteSettingsPanel.tsx」）は避け方を選ぶだけで、選んだ避け方を地図で見るのは
+詳細設定の道路の見出しの行の「避け方の色で表示」（スマホは道路のタブ）だけが持つ。一覧には道路の色の切り替えも避け方の行も置かない——一覧は
+出している層の区分の色を読む所で、避け方は詳細設定を見ながら確かめる。避け方はここでは変えない——避け方はルートを変え、凡例のチェックは地図の見え方だけを変える。
 
-- **切り替え**: 詳細設定の道路に避け方の行のある層（画面の設定の`road_classes.avoidance.rows`の`section`が層のid）を持つ群の見出しの下に、
-  「道路の色」（種類ごと／避け方ごと）を置く（`MapOverlayControls.tsx`の`roadColoring`）。選んだ分け方は端末に覚える（`features/map/view/useRoadAvoidanceColoring.ts`）。
-- **避け方ごと**: 出している層の道（凡例で隠した行を除く）を、詳細設定の道路の今の避け方の色で塗り、層の区分の色の線は描かない
-  （[地図: 静的レイヤー](static-map-layers.md)の「詳細設定の道路の避け方」）。凡例は地図が塗るものだけを並べ（避け方の行の無い区分と区分の外の
+- **塗り方**: 押している間（スマホは道路のタブを開いている間）は、出している層の道（凡例で隠した行を除く）を詳細設定の道路の今の避け方の色で塗り、
+  層の区分の色の線は描かない（[地図: 静的レイヤー](static-map-layers.md)の「詳細設定の道路の避け方」）。凡例は地図が塗るものだけを並べ（避け方の行の無い区分と区分の外の
   行は出さない）、見本を避け方の色にし、行の右に避け方の名前を同じ行に添え、層の説明は避け方の色で描くことを言う文にする
   （`view/overlayChips.ts`・`scene/legends.ts: roadLegendAxes`）。塗る道は凡例のチェックで絞る。自転車の通行規制の層は印を変えない。
   いつも通れない道（詳細設定の道路の選べない行。道の線の層に無い）は、区分を塗る層が1つでもある間、通らないの色で塗り、道の凡例には並べない
   （同じ道を自転車の通行規制の凡例が持ち、縞で通れないことが分かる）。凡例でまとめて切り替えても、凡例に出ていない行の鍵（区分の色のときに隠した区分の外の行等）は残す。
-  歩行者用の道は、宣言の段（`mapDisplay.footpath.avoidanceLevel`。ルートは通らない）の色で塗り、凡例にその段の名前を添える。段のチェックで
-  その段を外すと、段の色と名前をやめて種類ごとのときの色で描く（道を出し入れするのは層のチェック）。
-- **段ごとのチェック**: 避け方ごとの間は、切り替えの下に、避け方の段ごとのチェックを詳細設定の道路の目盛りと同じ並び（画面の設定の段の並び）で
-  1本の線の上に並べ、仕切りの右に全部の段のチェックを置く（`MapOverlayControls/AvoidanceLevelChecks.tsx`。「なるべく避ける
-  だけ」を、凡例の行を1つずつ外さずに選ぶ）。段のチェックは、道に当たる行の段を組んだ段がその段になる道を塗るかで、凡例の行のチェックは
-  変えない（行の段で選ぶと、2つ以上の行に当たる道が組んだ段の色で塗られ、選んだ段と違う色の道が残る）。塗らない段は凡例で隠す鍵の保存先に
-  覚え（既定は全部の段を塗る。`view/avoidanceLevelChecks.ts`）、詳細設定の道路で避け方を変えても付け直さない。チェックは段の色で、名前は長押しの説明と読み上げに持ち、押したときだけ
-  押したチェックの上に短く出す（6つの段の名前を並べると、スマホの一覧の幅に1行で収まらない）。
-  警察の規制情報は分け方によらない。
-- **行き来**: 避け方ごとの間は、群の末尾の「避け方を変える」が一覧を閉じて詳細設定を開き、道路のまとまりを見える所へ送る。詳細設定の道路の見出しの行の「避け方の色で表示」を
-  押している間（スマホは道路のタブを開いている間）は、端末に覚えた分け方と層の表示を変えずに避け方ごとに塗り（一覧は開かない）、避け方の層を
-  1つも出していなければ、塗る行のある層も地図にだけ出す（出さないと何も塗られない）。もう一度押す・詳細設定を閉じる（スマホは負荷のタブへ移っても）・一覧で分け方を選ぶ・層を出し入れすると外れる（スマホは詳細設定も閉じる）。
+  歩行者用の道は、宣言の段（`mapDisplay.footpath.avoidanceLevel`。ルートは通らない）の色で塗り、凡例にその段の名前を添える。
+  警察の規制情報は塗り方によらない。
+- **押している間と外れるとき**: 端末に覚えた層の表示を変えずに塗り（一覧は開かない）、避け方の層を1つも出していなければ、塗る行のある層も地図にだけ出す
+  （出さないと何も塗られない）。もう一度押す・詳細設定を閉じる（スマホは負荷のタブへ移っても）・一覧で層を出し入れすると外れる（スマホは詳細設定も閉じる）。
 
 ## 最上位グルーピング（道路/環境/スポット）
 
@@ -166,7 +155,8 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 グループは表示上のまとまりだけを表し、**どのレイヤーも複数同時にONにできる**。重なって
 読みにくくなった場合は、各行の▾パネルで要素・カテゴリ単位に絞り込む（下記「凡例
 カテゴリの絞り込み」節）。道路グループの線同士は`line-offset`による並行トラック
-（`scene/groups/roadLines.ts`の横位置の割り付け）で重ならずに並ぶ。
+（`scene/groups/roadLines.ts`の太さと横位置の割り付け）で重ならずに並ぶ。線は背景の地図がその道を描く太さを出している本数で分けて道の幅の中に並べ、
+幹線と細い道が太さで分かる（道の外側に描く規制の帯ともぶつからない。分けた太さが線の最小の太さを下回る細い道では、線を消さないことを先に取り、道の幅からはみ出す）。
 
 **ある行をONにしたことにつられて、別の行をONにしない**。裏からONにされると、一覧を開くまで出した覚えの無いものが地図に出続ける。
 
@@ -190,8 +180,12 @@ ONにしても何も塗られない。「データが無い地域」と区別で
 たたみを開いても並べず、地図に出していればOFFにする。並べ直してもONにはしない）。項目を選んだことの無い群は、並びの先頭から
 群の宣言の数（`backend/app/domain/map_display.py: OverlayGroup.initial_items`）だけを並べ、並べていない数を「項目」に添える。並べるかは
 チェックではなく目の絵で切り替える——地図に出すチェックと同じ形にすると、選んだ項目を地図に出したように見える。地図に出している
-項目は、外していても並べる（並べないと消す手段が無くなる）。たたんだ群と外した項目は次の訪問でも保つ
-（`useOverlayGroupChoices.ts`の保存の鍵。外した項目は群ごとのレイヤーidの並び）。▾の開閉は一時の確かめなので保たない。
+項目は、外していても並べる（並べないと消す手段が無くなる）。開け閉めした群と外した項目は次の訪問でも保つ
+（`useOverlayGroupChoices.ts`の保存の鍵。外した項目は群ごとのレイヤーidの並び）。開け閉めしたことの無い群は、地図に出している項目が無ければ
+たたんで出す（一覧を開いた時点で出していた群は、開いている間に項目を消してもその場ではたたまない。押した行が消えない）。▾の開閉は一時の確かめなので保たない。
+
+**行の見本**: 地図に出している行（今の拡大率で描かない行を除く）は、名前の後ろに、凡例で隠していない段の色を「負荷の色分け」のピルと同じ帯で並べる
+（`features/map/LegendBand/LegendBand.tsx`）。▾を開かなくても、地図の縞・印・道の色がどの行の物かが分かる。名前は添えない（段の名前は▾の凡例が持つ）。
 
 レンズの層（`isLensLayer`、レンズの線）は一覧に
 現れず、`layerVisibility`の対象外——表示ON/OFFはレンズ（`LensControl`）が

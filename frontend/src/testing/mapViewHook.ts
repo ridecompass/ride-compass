@@ -48,7 +48,6 @@ export function renderMapView(inputs: Partial<Inputs> = {}) {
       now: NOW,
       costPreference: STANDARD_COST_PREFERENCE,
       roadAvoidance: {},
-      onOpenRoadSettings: () => {},
       roadsOnMap: false,
       onRoadsOnMapChange: () => {},
       onZoomTo: () => {},

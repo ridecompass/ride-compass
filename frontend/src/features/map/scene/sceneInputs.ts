@@ -62,9 +62,9 @@ export interface SceneLook {
   readonly surroundingsShown: boolean;
   /** 地図の道に塗る、道の区分ごとの避け方。 */
   readonly roadAvoidance: AvoidanceChoice;
-  /** 道路の色を避け方ごとにしているか。している間は、道の線の層を区分の色で描かず、避け方の色で塗る。 */
+  /** 避け方の色で表示しているか。している間は、道の線の層を区分の色で描かず、避け方の色で塗る。 */
   readonly roadColorByAvoidance: boolean;
-  /** 歩行者用の道に塗る、この道の扱いの段（`mapDisplay.footpath.avoidanceLevel`）。道路の色を避け方ごとにしていないか、段のチェックでその段を外していれば null。 */
+  /** 歩行者用の道に塗る、この道の扱いの段（`mapDisplay.footpath.avoidanceLevel`）。避け方の色で表示していなければ null。 */
   readonly footpathAvoidance: LevelPaint | null;
   /** 塗っているレンズのタイルのURL（`lensTiles.ts: useLensTileUrl`。取れない間はnullかundefined）。 */
   readonly lensTileUrl: string | null | undefined;

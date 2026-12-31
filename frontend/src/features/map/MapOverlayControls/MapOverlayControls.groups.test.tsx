@@ -1,6 +1,7 @@
 /**
  * `MapOverlayControls.tsx`——「地図に表示する情報」の一覧が、レイヤーを源泉の群へ束ねて並べ、群をたため、群ごとに一覧に並べる項目を選べ、
- * どちらも次の訪問でも保つこと。項目を選んだことの無い群は、並びの先頭から宣言の数だけを並べること。
+ * どちらも次の訪問でも保つこと。開け閉めを触っていない群は、地図に出している項目が無ければたたんで出すこと。項目を選んだことの無い群は、
+ * 並びの先頭から宣言の数だけを並べること。
  *
  * 群・カテゴリの名前と並びはbackendの宣言（生成物）から導き、テストでも書き写さない。
  *
@@ -16,6 +17,7 @@ import { translate } from "@/i18n/config";
 
 const ROAD_LABEL = MAP_OVERLAY_GROUP_LABELS[ROAD];
 const INITIAL = MAP_OVERLAY_GROUP_INITIAL_ITEMS[ROAD];
+const heading = () => within(screen.getByRole("dialog", { name: LIST_NAME })).getByRole("button", { name: ROAD_LABEL });
 const chooser = () => screen.getByRole("button", { name: new RegExp(`^${translate("map.overlay.chooseItems")}`) });
 
 afterEach(() => {
@@ -27,7 +29,7 @@ describe("群", () => {
     const members = MAP_OVERLAY_GROUP_ORDER.flatMap((group) =>
       categoriesOf(group)
         .slice(0, MAP_OVERLAY_GROUP_INITIAL_ITEMS[group])
-        .map((category) => chip(`member_${category}`, { category })),
+        .map((category) => chip(`member_${category}`, { category, on: true })),
     );
     expect(members.length).toBeGreaterThan(MAP_OVERLAY_GROUP_ORDER.length);
     const { list } = await setup([...members].reverse());
@@ -41,9 +43,7 @@ describe("群", () => {
   });
 
   it("群の見出しを押すと中身をたたみ、もう一度押すと開く。たたんだ群は次の訪問でも保つ", async () => {
-    const first = await setup([chip("member")]);
-    const heading = () =>
-      within(screen.getByRole("dialog", { name: LIST_NAME })).getByRole("button", { name: ROAD_LABEL });
+    const first = await setup([chip("member", { on: true })]);
     expect(heading()).toHaveAttribute("aria-expanded", "true");
 
     await first.user.click(heading());
@@ -52,10 +52,23 @@ describe("群", () => {
     expect(rowNames(first.list)).toEqual([]);
     first.unmount();
 
-    const second = await setup([chip("member")]);
+    const second = await setup([chip("member", { on: true })]);
     expect(rowNames(second.list)).toEqual([]);
     await second.user.click(heading());
     expect(rowNames(second.list)).toEqual(["member"]);
+  });
+
+  it("開け閉めを触っていない群は、地図に出している項目が無ければたたんで出し、開いた後はその開け閉めを次の訪問でも保つ", async () => {
+    const first = await setup([chip("member")]);
+    expect(heading()).toHaveAttribute("aria-expanded", "false");
+    expect(rowNames(first.list)).toEqual([]);
+
+    await first.user.click(heading());
+    expect(rowNames(first.list)).toEqual(["member"]);
+    first.unmount();
+
+    await setup([chip("member")]);
+    expect(heading()).toHaveAttribute("aria-expanded", "true");
   });
 
   it("項目を選んだことの無い群は、並びの先頭から宣言の数だけを並べ、並べていない数を「項目」に出す。地図に出している項目は先頭でなくても並べる", async () => {
@@ -78,7 +91,7 @@ describe("群", () => {
     expect(first.props.onToggle.mock.calls).toEqual([["dropped", false]]);
     first.unmount();
 
-    const second = await setup([chip("kept"), chip("dropped")]);
+    const second = await setup([chip("kept", { on: true }), chip("dropped")]);
     expect(rowNames(second.list)).toEqual(["kept"]);
     await second.user.click(chooser());
     expect(

@@ -4,7 +4,8 @@ import { Callout } from "@/components/ui/Callout/Callout";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { legendSwatchBackground, type LegendEntry } from "@/lib/mapDisplay/legendFilter";
+import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
+import { LegendBand } from "@/features/map/LegendBand/LegendBand";
 import {
   LAYER_DATA_STATUS_LABELS,
   layerDataStatusNotice,
@@ -71,9 +72,8 @@ export default function LensControl({
   const totalPill = unselected && hasDetail ? totalLabel : null;
   const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
-  // 帯は色の段だけを並べ（受け皿の「データなし」等は除く）、数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと
-  // 重みを変えたときに色と食い違う。道ごとの値は、道を押した小窓が出す。
-  const bands = legend.filter((entry) => !entry.isFallback);
+  // 帯には数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと重みを変えたときに色と食い違う。道ごとの値は、
+  // 道を押した小窓が出す。
 
   return (
     <div className="pointer-events-auto min-w-0 max-w-56">
@@ -95,19 +95,7 @@ export default function LensControl({
             <BurdenPaintIcon size={14} />
             <span className="flex-shrink-0 font-bold">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
-            {/* 段の数に依らず固定の幅で等分し、段の多い軸でもピルを横に伸ばさない。地図が狭いときは名前より先に縮める。 */}
-            {bands.length > 0 && (
-              <span
-                className="text-caption flex min-w-0 shrink-8 items-center gap-0.5 overflow-hidden text-foreground"
-                aria-hidden="true"
-              >
-                <span className="flex h-1.5 w-12 min-w-0 shrink overflow-hidden rounded-sm">
-                  {bands.map((entry) => (
-                    <span key={entry.key} className="flex-1" style={{ background: legendSwatchBackground(entry) }} />
-                  ))}
-                </span>
-              </span>
-            )}
+            <LegendBand entries={legend} />
             <DisclosureMark className="flex-none text-muted" />
           </Button>
         </PopoverTrigger>

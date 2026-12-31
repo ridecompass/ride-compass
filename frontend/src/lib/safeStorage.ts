@@ -58,6 +58,9 @@ const RETIRED_STORED_KEYS: readonly { key: string; removeAfter: string }[] = [
   { key: "ridecompass:saved-conditions", removeAfter: "2027-03-12" },
   // 標高グラフに重ねる情報の選択。
   { key: "ridecompass:profile-layers", removeAfter: "2027-03-20" },
+  // 地図の一覧の道路の色の分け方と、たたんだ群。
+  { key: "ridecompass:road-coloring", removeAfter: "2027-03-31" },
+  { key: "ridecompass:map-overlay-collapsed-groups", removeAfter: "2027-03-31" },
 ];
 
 /** 使わなくなった保存値を端末から消す。 */

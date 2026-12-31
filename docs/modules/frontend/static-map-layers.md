@@ -13,12 +13,12 @@
 |---|---|
 | `lib/mapDisplay/roadTracks.ts` | 道の線の層（画面の設定が配る`road_classes.map_layers`）の凡例の行（区分・その他／該当なし・データなし）と、道の区分が入る行（`lib/mapDisplay/roadTracks.ts: roadTrackRowOf`）。地図の線・地図の凡例・区間の小窓の区分が同じ行を読むので、同じ道が地図と小窓で同じ色・呼び名になる |
 | `lib/valueMembers.ts` | 1つの区間が並べて持つ値（区分の組・タグに並んだ値）を区切りで分ける（`lib/valueMembers.ts: valueMembers`）のと、地図のタイルの値が並んだ値のどれかを持つかの式（`lib/valueMembers.ts: hasMemberExpression`）。区切りはbackendの生成物から読む |
-| `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、道路の色を避け方ごとにしている間に詳細設定の道路の避け方を塗る線（下記「詳細設定の道路の避け方」）。**線レイヤーで分類を運ぶのは色だけで、太さは情報を持たず、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は横へ平行に割り付けて分ける |
+| `features/map/scene/groups/roadLines.ts` | 道路の線（例: 路面の種類・トンネル・自転車レーン）を、路面タイルに焼いた層の値と`roadTracks.ts`の行から式へ組んだ配色と、避け方の色で表示している間に詳細設定の道路の避け方を塗る線（下記「詳細設定の道路の避け方」）。**線レイヤーで層の分類を運ぶのは色だけで、太さは背景の地図の道の太さ（道の種類）だけを運び、線種が運ぶのは値が無いこと（タグが無い道＝「データなし」の破線）だけ**——1本の線へ複数の分類を載せると、色の意味が他方のON/OFFで入れ替わる。同時表示は道の幅を分けて横へ平行に割り付ける |
 | `features/map/scene/groups/roadTiles.ts` | 道の区間の線のタイル（生成物`region-tile-config.json`の`road_layers`の層ごと）の配信先と地図のソースの宣言。同じタイルを読む部品はソースを分け合う |
 | `features/map/scene/groups/inspected.ts` | 詳細を見ている1本の道の強調と、地点・点の小窓が指す所の印。押した道の答えの線の形を自分のソースで描き、道のタイルを読まない |
 | `features/map/scene/groups/regulationLayers.ts` | 道に規制を描く層（下の「道に規制を描く層」）。どの層も宣言（`lib/mapDisplay/regulationLayers.ts: REGULATION_LAYERS`）を読む同じ部品で、縞（通れない道）・帯（一方通行の通れる向き）・曲がる所の印・一時停止の丸を描き |
 | `lib/mapDisplay/regulationLayers.ts` | 道に規制を描く層の宣言（backend の`mapDisplay.regulation`）の形と並びと、宣言の行から描く値を引く判断。地図の描き方と凡例が同じ宣言を読む |
-| `features/map/scene/groups/footpaths.ts` | 歩行者用の道の層（backend の`mapDisplay.footpath`）。ルートに使わない歩道・階段・歩道橋等を、道の種類ごとに線の形（太さ・破線・薄さ）を変えて、地の明るさで選ぶ1色で描く。道路の色を避け方ごとにしている間は、宣言の段（`avoidanceLevel`）の色で描く。凡例の行は`features/map/scene/legends.ts: footpathLegendAxes`が同じ宣言から作る |
+| `features/map/scene/groups/footpaths.ts` | 歩行者用の道の層（backend の`mapDisplay.footpath`）。ルートに使わない歩道・階段・歩道橋等を、道の種類ごとに線の形（太さ・破線・薄さ）を変えて、地の明るさで選ぶ1色で描く。避け方の色で表示している間は、宣言の段（`avoidanceLevel`）の色で描く。凡例の行は`features/map/scene/legends.ts: footpathLegendAxes`が同じ宣言から作る |
 | `lib/mapDisplay/pointLayers.ts` | 点で描く属性（`lib/mapDisplay/pointLayers.ts: POINT_LAYERS`）と、点の値が入る行（`lib/mapDisplay/pointLayers.ts: pointCategoryOf`）・大きさの軸と行の半径・点の名前（`lib/mapDisplay/pointLayers.ts: pointPlaceName`）・束ねた代表点の中の名前のある点（`lib/mapDisplay/pointLayers.ts: pointMembers`）。地図の点・地図の凡例・点のポップアップ・道のりのグラフの印が同じ宣言を読むので、同じ点が地図とグラフで同じ色・呼び名になる |
 | `features/map/scene/groups/points.ts` | 停止要因POI・補給休憩POI・事故・立ち寄り先の分類・配色・点の絵と枠・描き始める縮尺と積む順・束ねた点の数の文字と、同じタイルを分け合う条件・ルートの近くだけに絞る条件（下記「ルートの近くの点」） |
 | `features/map/scene/groups/pointBasemapPois.ts` | 点の層の行が出ている間に基礎地図から隠す店・施設の種類 |
@@ -120,12 +120,12 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 持たない。ルートの区間の帯も同じ値を持つ）。地図はタイルの値を読んで塗るだけで、区分の条件を当てない。路面タイルは
 生成物`region-tile-config.json`の`road_layers`の路面タイルの`min_zoom`から読み、どのズームも値が同じでつながる道をつないだ
 地物（フィーチャーごとの値を置くレンズ・押した道は`ROAD_TILE_MIN_ZOOM`から）。`scene/groups/roadLines.ts`は層ごとに色式・
-不透明度式を宣言する——**どちらの色の意味も、もう一方のON/OFFでは変わらない**。太さは全レイヤー共通で源泉が配る値
-（`mapDisplay.road.lineWidthPx`）を使い、線種は「データなし」の破線にだけ使う。凡例で隠した行は絞り込み（`filter`）で落とし、
+不透明度式を宣言する——**どちらの色の意味も、もう一方のON/OFFでは変わらない**。太さは背景の地図がその道を描く太さを出している層の本数で分けたもの
+（下記「並列トラック分離」）で、線種は「データなし」の破線にだけ使う。凡例で隠した行は絞り込み（`filter`）で落とし、
 データなしの道は実線から落として破線だけの線で描く。タイルの取得の状態は、出ている道の線の層のチップの状態ドットに出る。両方ONのときは
 下記の並列トラックが横へ分ける。押した道の小窓が出す層の行は、押した所に近い道の答えの層の値（地図が今塗っている路面タイルのコマの印を送り、backend が同じ値で求める。古い印で断られたら小窓は開かず、コマの一覧を読み直す）から引く（`MapView/mapTaps.ts`）。
 
-**詳細設定の道路の避け方**: 「地図に表示する情報」の道路の色を避け方ごとにしている間（[地図: 情報の一覧](map-overlay-controls.md)「道路の色」）、出している層の
+**詳細設定の道路の避け方**: 詳細設定の道路の「避け方の色で表示」を押している間（[地図: 情報の一覧](map-overlay-controls.md)「避け方の色」）、出している層の
 凡例で隠していない行の道を、今の詳細設定の道路の避け方（`lib/roadAvoidance.ts: avoidanceLevelOf`。選んでいない行は既定の段）の色で不透明の線で塗り、
 層の区分の色の線（実線・データなしの破線）は描かない。下の基礎地図はそのまま出す。詳細設定の道路が画面に見えているかによらず、塗る行が1つでもあれば塗る。段の名前・並び・色（明るい地と暗い地の別）は画面の設定の`road_classes.avoidance.levels`が配り、行の鍵は`<タイルのプロパティ>.<値>`なので、
 画面は段も行も名指さない。道の値に当たる行の段を費用と同じに組んだ段（層の中は強い段（同じ強さなら行の並びで先）を取り、層どうしは段の数を足して、配られた段の数の
@@ -137,9 +137,7 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 選べない行（0次ハードフィルタ。いつも通れない道。行の`section`は路面タイルの`hard-filter`）も同じ式で通らないの色に塗る。この行は道の線の
 層に無いので、区分を塗っている層が1つでもある間は、どの区分の道でも塗る（道の凡例には並べない。
 `lib/roadAvoidance.ts: avoidanceChoiceOf`・`features/map/view/useRoadAvoidanceColoring.ts`）。道の区分と規制の決まりを名前で結ばない。自転車の通行規制の縞は上に重なるので、縞を出している間は縞が見える。
-太さは背景の地図がその道を描く太さ（下の「背景の地図の道の太さ」）。チェックした行は端末に覚え（既定は無し）、
-チェックした行が1つでもある間だけ塗る（`features/map/view/useRoadAvoidanceColoring.ts`）。一覧の段ごとのチェックを外した段は、組んだ段がその段になる道を
-塗らない（[地図: オーバーレイ・凡例](map-overlay-controls.md)「道路の色」）。
+太さは背景の地図がその道を描く太さ（下の「背景の地図の道の太さ」）。塗る行が1つでもある間だけ塗る（`features/map/view/useRoadAvoidanceColoring.ts`）。
 
 **道に規制を描く層**（地図の層「自転車の通行規制」と「警察の規制情報（参考）」。backend の宣言`mapDisplay.regulation.layers`）:
 どの層も同じ形の宣言を持ち、同じ部品（`features/map/scene/groups/regulationLayers.ts`・絵は`features/map/layers/regulationPatterns.ts`）で
@@ -164,12 +162,12 @@ JSONや落雷の地点のGeoJSONのようにアプリのfetch()で読む小さ�
 宣言で決め（`domain/map_display.py: MapLayerSpec.initially_shown`）、種類の行は最初はどれも出す。表示の入り切りは、
 利用者が触った層の値だけを端末に覚え、触っていない層は宣言の値で出す（`features/map/layers/mapLayers.ts: INITIAL_LAYER_VISIBILITY`の上に重ねる）。
 
-**背景の地図の道の太さ**: 縞・帯と詳細設定の道路の段の線は、背景の地図がその道を描く太さ（縁取りを含む）で描く。地図が背景の地図を読み込むと、
+**背景の地図の道の太さ**: 縞・帯と詳細設定の道路の段の線と道路の線は、背景の地図がその道を描く太さ（縁取りを含む）で描く。地図が背景の地図を読み込むと、
 道の種類ごとの太さの式を、路面タイルの道の種別で引く1つの式にまとめて状態に持つ（`features/map/layers/basemapRoadWidth.ts:
 basemapRoadWidthExpression`。道の種類ごとに層を分けると、層の数だけ描く重さが増える）。太さは、層をまとめる前の配信元の層から読む（`features/map/layers/mapStyleOps.ts: deliveredBasemapLayers`）。背景の地図の道の種類の対応は背景の地図の決まりの
 写しで、背景の地図の語彙を持つ画面に置く。式は太さから値を作る写しを受け、参考の層は同じ式で縞・帯と当たりの線を道の縁の外へずらす（参考の層の
 タイルも道の種別を載せる）。背景の地図を読み込むまでと、太さの式を読めない背景の地図（書き方が変わった）では、縞・帯と段の線を
-地図のライブラリの既定の太さで描き（縞は安全の印なので消さない）、参考の層は太さ0の道の脇へずらし、読めないことをログへ残す。
+地図のライブラリの既定の太さで、道路の線を源泉が配る太さと間隔（`mapDisplay.road`）で描き（縞は安全の印なので消さない）、参考の層は太さ0の道の脇へずらし、読めないことをログへ残す。
 
 区分に当てはまらない道は2種類を分ける。**事実の無い道は「データなし」**（値が無い。薄い灰の破線、刻みは`mapDisplay.noDataDash`）、
 **事実はあるが区分の外の道は「その他」**（値はある。薄い灰の実線）。分けるかは層が決め（`has_no_data`）、分けない層は「データなし」の
@@ -185,8 +183,9 @@ basemapRoadWidthExpression`。道の種類ごとに層を分けると、層の�
 
 同じ道路ジオメトリへ複数の線を重ねると、後から描いた方が前を覆い隠す。`line-offset`で
 道路と平行な複数トラックへ横並びに分離する——**出ている本数から対称に割り付ける**ので、
-どれかをOFFにすると残りが自動で中央（実際の道路の位置）へ寄り直す。間隔は線の太さより
-狭くして隣どうしをわずかに重ねる（離すと1本の道が複数に見える）。
+どれかをOFFにすると残りが自動で中央（実際の道路の位置）へ寄り直す。各線の太さは背景の地図がその道を描く太さを本数で分けたもの（引いた地図でも
+消えない最小の太さは残す）で、隣どうしを隙間なく並べて背景の道の幅に収める——離すと1本の道が複数に見え、幅を超えると道の外側に描く規制の帯とぶつかる。
+幹線は太く細い道は細く出るので、背景の地図と同じく道の種類が太さで分かる。
 
 ## 出典表記（`domain/attributions.py: ALWAYS_SHOWN_ATTRIBUTIONS`）
 

@@ -40,6 +40,7 @@ import {
   spotButton,
   serveHome,
   pointRowName,
+  openOverlayList,
 } from "@/testing/homePage";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { pointTitle } from "@/features/route/pointNames";
@@ -156,7 +157,7 @@ describe("地図で扱えること", () => {
 
   it("効いているパネルが別のパネルへ移ると、前のパネルで地図に出した選択（選んだ区間・小窓）を外し、閉じるだけなら外さない", async () => {
     const { user } = renderHome();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "補給・休憩" }));
     await user.keyboard("{Escape}");
     const shop: PointedFeature = {
@@ -298,7 +299,7 @@ describe("拡大の印", () => {
     const bounds = { west: 139.69, south: 35.64, east: 139.73, north: 35.71 };
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo(bounds, 1));
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     const [button] = screen.getAllByRole("button", { name: ZOOM_TO_SHOW });
     const layer = button.getAttribute("aria-description")!;
 
