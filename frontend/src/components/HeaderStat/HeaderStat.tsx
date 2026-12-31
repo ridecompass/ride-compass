@@ -39,7 +39,7 @@ export function StatValue({ unit, children }: { unit: string; children: ReactNod
   return (
     <span>
       {children}
-      <span className="text-caption font-normal text-muted">{unit}</span>
+      <span className="text-caption font-normal text-muted group-data-[cramped=true]/fit:sr-only">{unit}</span>
     </span>
   );
 }

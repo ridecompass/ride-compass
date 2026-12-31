@@ -1,6 +1,8 @@
 import { expect, test } from "./test";
 import { translate } from "@/i18n/config";
 import { TWO_COST_AXES } from "@/testing/costAxes";
+import { moved } from "@/testing/movedPoint";
+import type { components } from "@/types/generated/api";
 import {
   MOBILE_VIEWPORT,
   doneJobFixture,
@@ -9,6 +11,7 @@ import {
   openMobileApp,
   routeGenerateResponseFixture,
 } from "./fixtures";
+import { START } from "./rideMap";
 
 /** 道のりのグラフの、なぞって地点を選ぶ図の名前（後ろに今の地点が付く）。 */
 const STARTS_WITH_PROFILE_CHART = new RegExp(`^${translate("route.profile.chart")}`);
@@ -158,4 +161,43 @@ test.describe("タッチ端末", () => {
     await drag({ x: moved.x + moved.width * 0.2, y: row }, { x: moved.x + moved.width * 0.6, y: row });
     await expect(sheet.getByRole("button", { name: SHOW_SEGMENT })).toBeVisible();
   });
+});
+
+// 観点1（重ならない）: 走行中の上の帯は、警報・注意報が何件も出てルートを外れているときも、走りの数字・警報の印・「ルート」のボタンが
+// 重ならずに画面の幅に収まる。文字の幅は実寸でしか決まらない。
+test("モバイル: 走行中の上の帯は、注意報が何件も出てルートを外れていても、数字と印とボタンが重ならない", async ({
+  page,
+  context,
+}) => {
+  const advisory = (code: string) => ({ code, name: `注意報${code}`, level: "advisory" as const, additions: [] });
+  const warnings: components["schemas"]["WeatherWarnings"] = {
+    warnings: ["1", "2", "3"].map(advisory),
+    valid_area: null,
+  };
+  await openMobileApp(page, {
+    routes: async (page) => {
+      await page.route("**/api/weather/warnings*", (route) => route.fulfill({ json: warnings }));
+      await context.setGeolocation(START);
+    },
+  });
+  const sheet = await generateRoutes(page);
+  await sheet.getByRole("button", { name: translate("route.candidate.ride") }).click();
+  await context.setGeolocation(moved(START, 0, 3000));
+  await expect(page.getByRole("status", { name: translate("ride.offRoute") })).toBeVisible();
+  const warning = page.getByRole("button", {
+    name: new RegExp(`^${translate("conditions.warning.summaryLabel", { summary: "" }).split(":")[0]}`),
+  });
+  await expect(warning).toBeVisible();
+
+  const boxes = await page.locator("header").evaluate((header) =>
+    [...header.children]
+      .flatMap((group) => [...group.children])
+      .map((item) => {
+        const { left, right } = item.getBoundingClientRect();
+        return { text: item.textContent, left, right };
+      }),
+  );
+  expect(boxes.length).toBeGreaterThan(5);
+  expect(boxes.filter(({ left }, index) => index > 0 && left < boxes[index - 1].right)).toEqual([]);
+  expect(boxes.at(-1)!.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
 });

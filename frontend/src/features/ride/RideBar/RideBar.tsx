@@ -24,7 +24,11 @@ interface RideBarProps {
 export default function RideBar({ remaining, offRoute, mapBearingDeg, speedKmh, wind }: RideBarProps) {
   const t = useTranslations("ride");
   return (
-    <div role="group" aria-label={t("bar.label")} className="flex min-w-0 items-center gap-3">
+    <div
+      role="group"
+      aria-label={t("bar.label")}
+      className="flex shrink-0 items-center gap-3 group-data-[cramped=true]/fit:gap-2"
+    >
       {remaining !== null && (
         <>
           {offRoute && (

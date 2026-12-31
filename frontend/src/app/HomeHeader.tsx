@@ -14,6 +14,7 @@ import RideBar from "@/features/ride/RideBar/RideBar";
 import type { RideRemaining } from "@/features/ride/rideRemaining";
 import { clientConfigFetchFailure, useClientConfig } from "@/hooks/useClientConfig";
 import { costAxisCatalogFetchFailure, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
+import { useCramped } from "@/hooks/useCramped";
 import { useDebugEnabled } from "@/hooks/useDebugLog";
 import { cn } from "@/lib/cn";
 import { observeLongFrames } from "@/lib/longFrameLog";
@@ -56,6 +57,7 @@ export default function HomeHeader({
 }: HomeHeaderProps) {
   const t = useTranslations();
   const debugEnabled = useDebugEnabled();
+  const rowRef = useCramped<HTMLElement>();
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
   // デバッグモードの間は、画面を止めた長いコマをデバッグログへ出す（重さの原因を利用者の端末で測る）。
   useEffect(() => (debugEnabled ? observeLongFrames() : undefined), [debugEnabled]);
@@ -77,11 +79,13 @@ export default function HomeHeader({
 
   return (
     <>
-      {/* 走行中の上の帯は案内の知らせなので、知らせの面と下の線で描く。 */}
+      {/* 走行中の上の帯は案内の知らせなので、知らせの面と下の線で描く。走りの数字はどれも隠さず、収まらない間は警報の文字と数字の
+          単位を省く（`group/fit`）。 */}
       <header
+        ref={rowRef}
         className={cn(
           "flex flex-shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          ride !== null ? "border-b border-notice-edge bg-notice" : "border-b border-border bg-surface",
+          ride !== null ? "group/fit border-b border-notice-edge bg-notice" : "border-b border-border bg-surface",
         )}
       >
         {ride !== null ? (
