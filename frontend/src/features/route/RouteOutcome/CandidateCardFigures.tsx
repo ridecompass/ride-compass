@@ -147,17 +147,21 @@ export function CandidateCardFigures({
             amount: () => <CardValue text={formatPenalty(route.penalty.burden_seconds)} sorted={sort === "burden"} />,
           })
         )}
-        {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。 */}
+        {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。
+            表示の桁で0kmに丸まる長さ（交差点で渡るだけ等）は、通すと言わない。 */}
         {avoided !== formatMetric(DISTANCE_SHOWN, 0) && (
-          <span
-            role="img"
-            aria-label={avoidedName}
-            title={avoidedName}
-            className="ml-1.5 inline-flex items-center gap-0.5 text-warning-strong"
-          >
-            <WarningTriangleIcon size={10} aria-hidden />
-            {avoided}
-          </span>
+          <>
+            {" "}
+            <span
+              role="img"
+              aria-label={avoidedName}
+              title={avoidedName}
+              className="ml-1 inline-flex items-center gap-0.5 text-warning-strong"
+            >
+              <WarningTriangleIcon size={10} aria-hidden />
+              {avoided}
+            </span>
+          </>
         )}
       </span>
     </>
