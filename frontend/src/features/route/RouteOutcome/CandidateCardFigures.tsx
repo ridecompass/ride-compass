@@ -132,6 +132,7 @@ export function CandidateCardFigures({
     .filter((stretch) => stretch.seconds > 0)
     .reduce((sum, stretch) => sum + stretch.distance_km, 0);
   const avoided = formatMetric(DISTANCE_SHOWN, avoidedKm);
+  const avoidedName = t("outcome.avoidedRoad", { km: avoided });
   return (
     <>
       <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />{" "}
@@ -146,14 +147,19 @@ export function CandidateCardFigures({
             amount: () => <CardValue text={formatPenalty(route.penalty.burden_seconds)} sorted={sort === "burden"} />,
           })
         )}
+        {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。 */}
+        {avoided !== formatMetric(DISTANCE_SHOWN, 0) && (
+          <span
+            role="img"
+            aria-label={avoidedName}
+            title={avoidedName}
+            className="ml-1.5 inline-flex items-center gap-0.5 text-warning-strong"
+          >
+            <WarningTriangleIcon size={10} aria-hidden />
+            {avoided}
+          </span>
+        )}
       </span>
-      {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。 */}
-      {avoided !== formatMetric(DISTANCE_SHOWN, 0) && (
-        <span className="text-caption col-span-2 inline-flex items-center gap-0.5 font-normal text-warning-strong">
-          <WarningTriangleIcon size={10} aria-hidden />
-          {t("outcome.avoidedRoad", { km: avoided })}
-        </span>
-      )}
     </>
   );
 }
