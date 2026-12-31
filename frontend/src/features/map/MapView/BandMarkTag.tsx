@@ -31,11 +31,13 @@ interface BandMarkTagProps {
   name: string;
   usage: string;
   pressed: boolean;
+  /** 押せない間は、押しを下の地図へ通す。 */
+  pressable: boolean;
   onPress: () => void;
 }
 
 /** 道指定で地図に置いたもの1つの札。押すとそれを選ぶ。 */
-function BandMarkTag({ mapRef, at, color, icon, number, name, usage, pressed, onPress }: BandMarkTagProps) {
+function BandMarkTag({ mapRef, at, color, icon, number, name, usage, pressed, pressable, onPress }: BandMarkTagProps) {
   const element = useMapMarker(mapRef, [at.longitude, at.latitude], createTag);
   if (element === null) return null;
   return createPortal(
@@ -45,6 +47,7 @@ function BandMarkTag({ mapRef, at, color, icon, number, name, usage, pressed, on
       className="gap-0.5 rounded-full border-2 border-white px-1.5 py-0.5 font-bold text-white shadow-float hover:enabled:bg-[unset] aria-pressed:ring-2 aria-pressed:ring-foreground [&_svg]:size-4"
       style={{ backgroundColor: color }}
       aria-pressed={pressed}
+      inert={!pressable}
       aria-label={name}
       usage={usage}
       onClick={(event) => {
@@ -67,6 +70,8 @@ interface BandMarkTagsProps {
   roads: readonly { road: { id: number; line: readonly Coordinates[] }; number: number }[];
   selectedBand: number | null;
   selectedRoad: number | null;
+  /** 札を押せるか。 */
+  pressable: boolean;
   onBandPress: (index: number) => void;
   onRoadPress: (id: number) => void;
 }
@@ -78,6 +83,7 @@ export function BandMarkTags({
   roads,
   selectedBand,
   selectedRoad,
+  pressable,
   onBandPress,
   onRoadPress,
 }: BandMarkTagsProps) {
@@ -95,6 +101,7 @@ export function BandMarkTags({
           name={t("road", { number: String(number) })}
           usage={t("roadUsage")}
           pressed={road.id === selectedRoad}
+          pressable={pressable}
           onPress={() => onRoadPress(road.id)}
         />
       ))}
@@ -109,6 +116,7 @@ export function BandMarkTags({
           name={t("magnet", { number: String(index + 1) })}
           usage={t("magnetUsage")}
           pressed={index === selectedBand}
+          pressable={pressable}
           onPress={() => onBandPress(index)}
         />
       ))}
