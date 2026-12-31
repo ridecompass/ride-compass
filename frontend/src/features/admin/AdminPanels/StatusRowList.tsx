@@ -51,6 +51,7 @@ export function StatusRowList({
               className="border-b border-border"
               triggerClassName="group flex items-center gap-2 py-2"
               usage={null}
+              heading={null}
               summary={
                 <>
                   <DisclosureChevron />

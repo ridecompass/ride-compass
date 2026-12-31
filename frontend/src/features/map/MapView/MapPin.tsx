@@ -43,35 +43,34 @@ export const pointPin = (
 /**
  * 地点の印1つ。どの役割も同じ白い丸（左右対称なので、中心を地点に合わせる）で、中の記号をportalで描く。`movable`はつかんで動かせるかで、
  * 動かせない間は、押すのもなぞるのも地図へ通す。印は最初に置くときに1度だけ作るので、`movable`か、置く所の例かどうかが変わるときは部品ごと作り直す（呼ぶ側が
- * `key`に入れる）。`onPress`は押したときで、無ければ押しを地図へ通す。動かした終わりの押しは、MapLibre の`Marker`が動かす間は印に押しを
- * 当てないので来ない。
+ * `key`に入れる）。`press`は押したときとその使い方の文で、無ければ押しを地図へ通す。動かした終わりの押しは、MapLibre の`Marker`が動かす間は印に押しを
+ * 当てないので来ない。押せる間（動かせて`press`がある）はボタンの役割を持ち、Enter・Spaceでも押せる（MapLibre は呼び手が渡した印の
+ * キーの扱いを持たない）。
  */
 export function MapPinMark({
   mapRef,
   pin,
   movable,
   selected,
-  onPress,
+  press,
 }: {
   mapRef: RefObject<MapLibreMap | null>;
   pin: MapPin;
   movable: boolean;
   /** 選んでいるか。 */
   selected: boolean;
-  onPress?: () => void;
+  press?: { run: () => void; usage: string };
 }) {
-  const latest = useRef({ pin, onPress });
+  const latest = useRef({ pin, press });
   useEffect(() => {
-    latest.current = { pin, onPress };
+    latest.current = { pin, press };
   });
   const { name, role, index, originColor } = pin;
   const placed = pin.onMove !== undefined;
   const create = useCallback(() => {
     const element = document.createElement("div");
-    if (placed) {
-      element.setAttribute("role", "img");
-      element.setAttribute("aria-label", name);
-    } else element.setAttribute("aria-hidden", "true");
+    if (placed) element.setAttribute("aria-label", name);
+    else element.setAttribute("aria-hidden", "true");
     // 影はどの配色の上でも輪郭が消えないため、touch-action:noneは指の起点がピンに乗ってもパンとして確定させるため。
     element.style.cssText =
       `width:32px; height:32px; border-radius:50%; background:${PIN_MARK_BACKGROUND}; display:flex; ` +
@@ -85,13 +84,32 @@ export function MapPinMark({
     });
     marker.on("dragend", () => latest.current.pin.onMove?.(at()));
     element.addEventListener("click", (event) => {
-      if (latest.current.onPress === undefined) return;
+      if (latest.current.press === undefined) return;
       event.stopPropagation();
-      latest.current.onPress();
+      latest.current.press.run();
+    });
+    element.addEventListener("keydown", (event) => {
+      if ((event.key !== "Enter" && event.key !== " ") || latest.current.press === undefined) return;
+      event.preventDefault();
+      event.stopPropagation();
+      latest.current.press.run();
     });
     return marker;
   }, [name, movable, placed]);
   const element = useMapMarker(mapRef, pin.at, create);
+  // 押せるかは印を作り直さずに変わる（ルート編集で道指定を描き始める等）ので、役割は描くたびに合わせる。
+  const usage = placed && movable ? press?.usage : undefined;
+  useEffect(() => {
+    if (element === null || !placed) return;
+    element.setAttribute("role", usage === undefined ? "img" : "button");
+    if (usage === undefined) {
+      element.removeAttribute("tabindex");
+      element.removeAttribute("data-usage");
+    } else {
+      element.setAttribute("tabindex", "0");
+      element.setAttribute("data-usage", usage);
+    }
+  }, [element, placed, usage]);
   return (
     element &&
     createPortal(

@@ -61,7 +61,6 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
   // 輪は地図と一緒に回るので、輪を時計回りになぞった分だけ地図の向きを反時計回りへ戻す（指の下の方位が指に付いてくる）。
   // pointer capture は環境によって効かないことがあるので、window で動きを受ける。
   function startDrag(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.target instanceof Element && event.target.closest("button")) return;
     const startAngle = angleAt(event.clientX, event.clientY);
     const startBearing = bearing;
     const onMove = (move: PointerEvent) =>
@@ -100,63 +99,65 @@ export default function HeadingDial({ bearing, heading, onBearingChange, onReset
           <span className="text-body text-muted">{t("degrees", { degrees: String(heading.degrees) })}</span>
         </span>
       </div>
-      <div
-        ref={dialRef}
-        className="relative cursor-grab touch-none active:cursor-grabbing rounded-full"
-        style={{ width: DIAL_SIZE_PX, height: DIAL_SIZE_PX }}
-        role="slider"
-        aria-label={tNavigation("compass")}
-        aria-valuemin={0}
-        aria-valuemax={360}
-        aria-valuenow={heading.degrees}
-        aria-valuetext={t("value", { label: heading.label, degrees: String(heading.degrees) })}
-        tabIndex={0}
-        data-usage={t("dialUsage")}
-        onPointerDown={startDrag}
-        onKeyDown={turnByKey}
-      >
-        <svg viewBox="-100 -100 200 200" width={DIAL_SIZE_PX} height={DIAL_SIZE_PX} aria-hidden="true">
-          <circle r={RING_RADIUS} fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth={2} />
-          <g transform={`rotate(${-bearing})`}>
-            {ticks.map((deg) => {
-              const major = deg % 45 === 0;
-              const [x1, y1] = pointAt(deg, RING_RADIUS - 2);
-              const [x2, y2] = pointAt(deg, RING_RADIUS - (major ? 14 : 8));
-              return (
-                <line
-                  key={deg}
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
-                  stroke={deg === 0 ? "var(--color-danger)" : "var(--color-muted)"}
-                  strokeWidth={major ? 3 : 1.5}
-                  strokeLinecap="round"
-                />
-              );
-            })}
-            {HEADING_LABELS.map((label, index) => {
-              const cardinal = index % 2 === 0;
-              const [x, y] = pointAt(index * 45, LABEL_RADIUS);
-              return (
-                <text
-                  key={label}
-                  x={x}
-                  y={y}
-                  // 輪は回しても、文字は正立のまま読ませる。
-                  transform={`rotate(${bearing} ${x} ${y})`}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  className={cardinal ? textVariants({ variant: "heading" }) : "text-caption"}
-                  fill={label === "N" ? "var(--color-danger)" : cardinal ? "var(--foreground)" : "var(--color-muted)"}
-                >
-                  {label}
-                </text>
-              );
-            })}
-          </g>
-          <path d="M0 -100 -8 -88H8Z" fill="var(--color-accent)" />
-        </svg>
+      <div className="relative" style={{ width: DIAL_SIZE_PX, height: DIAL_SIZE_PX }}>
+        <div
+          ref={dialRef}
+          className="size-full cursor-grab touch-none active:cursor-grabbing rounded-full"
+          role="slider"
+          aria-label={tNavigation("compass")}
+          aria-valuemin={0}
+          aria-valuemax={360}
+          aria-valuenow={heading.degrees}
+          aria-valuetext={t("value", { label: heading.label, degrees: String(heading.degrees) })}
+          tabIndex={0}
+          data-usage={t("dialUsage")}
+          onPointerDown={startDrag}
+          onKeyDown={turnByKey}
+        >
+          <svg viewBox="-100 -100 200 200" width={DIAL_SIZE_PX} height={DIAL_SIZE_PX} aria-hidden="true">
+            <circle r={RING_RADIUS} fill="var(--color-surface-2)" stroke="var(--color-border)" strokeWidth={2} />
+            <g transform={`rotate(${-bearing})`}>
+              {ticks.map((deg) => {
+                const major = deg % 45 === 0;
+                const [x1, y1] = pointAt(deg, RING_RADIUS - 2);
+                const [x2, y2] = pointAt(deg, RING_RADIUS - (major ? 14 : 8));
+                return (
+                  <line
+                    key={deg}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={deg === 0 ? "var(--color-danger)" : "var(--color-muted)"}
+                    strokeWidth={major ? 3 : 1.5}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+              {HEADING_LABELS.map((label, index) => {
+                const cardinal = index % 2 === 0;
+                const [x, y] = pointAt(index * 45, LABEL_RADIUS);
+                return (
+                  <text
+                    key={label}
+                    x={x}
+                    y={y}
+                    // 輪は回しても、文字は正立のまま読ませる。
+                    transform={`rotate(${bearing} ${x} ${y})`}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className={cardinal ? textVariants({ variant: "heading" }) : "text-caption"}
+                    fill={label === "N" ? "var(--color-danger)" : cardinal ? "var(--foreground)" : "var(--color-muted)"}
+                  >
+                    {label}
+                  </text>
+                );
+              })}
+            </g>
+            <path d="M0 -100 -8 -88H8Z" fill="var(--color-accent)" />
+          </svg>
+        </div>
+        {/* 輪の真ん中に重ねる。slider の外に置く（slider の中身は読み上げで1つの値として扱われ、押せるボタンを入れられない）。 */}
         <Button
           variant="float"
           size="bare"

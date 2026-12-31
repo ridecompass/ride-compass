@@ -122,7 +122,7 @@ describe("HardFilterPanel", () => {
     );
     await userEvent.click(sectionTrigger("路面"));
 
-    expect(screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([
+    expect(screen.getAllByRole("heading", { level: 5 }).map((heading) => heading.textContent)).toEqual([
       "舗装",
       "未舗装",
     ]);

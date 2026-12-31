@@ -120,6 +120,7 @@ function OsmTags({ wayId, result }: { wayId: number | null; result: RoadInspecti
       className="border-t border-border pt-1"
       triggerClassName={cn(hintClass, "group flex items-center gap-1")}
       usage={t("osmTagsUsage")}
+      heading={null}
       summary={
         <>
           <DisclosureChevron />
