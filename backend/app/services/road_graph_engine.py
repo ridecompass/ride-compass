@@ -6,13 +6,12 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 
 - **Road Graphの取得は1リクエストにつき1回だけ。** 候補ごとにbboxで問い合わせず、
   `prepare`が取った1つのグラフを全候補で共有する。
-- **Edgeコストはbbox全体ぶんを1回だけnumpyで合成し、探索へは配列のまま渡す。**
+- **Edgeコストはbbox全体ぶんを、値の変わらない時間ごとにnumpyで合成し、探索へは配列のまま渡す。**
   探索中にPythonのコールバックもEdgeごとのオブジェクトも作らない。
 """
 
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from datetime import datetime
 
 import numpy as np
@@ -33,7 +32,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers
 from app.domain.region import BoundingBox, SearchDisc
-from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of, outline_points
+from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of, joined_outline
 from app.domain.route import (
     MAX_ROAD_LINE_POINTS,
     Coordinates,
@@ -72,22 +71,6 @@ from app.services.route_selection import SelectedRoutes, connected_road, select_
 
 
 logger = logging.getLogger("ridecompass.graph")
-
-
-@dataclass
-class _SearchGraph:
-    """`prepare`が組む「bboxに対する探索用グラフ＋材料一式」。
-    0次ハードフィルタ等の探索コスト算出の組み立ては`_build_search_graph`1箇所にある。
-    """
-
-    road: RoadSlice
-    lazy_graph: LazyRoadGraph
-    # `road_graph_context.py: RoadGraphContext`と同じ意味。
-    composer: LegCostComposer
-    node_lat: np.ndarray
-    node_lon: np.ndarray
-    # `road_graph_context.py: RoadGraphContext`と同じ意味。
-    outside: np.ndarray
 
 
 def _snapped_node(context: RoadGraphContext, point: Coordinates) -> int:
@@ -137,14 +120,15 @@ class RoadGraphEngine:
         return self._settings
 
     async def _build_search_graph(
-        self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime,
-    ) -> _SearchGraph | None:
-        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築する。円`disc`があれば、区間はその円で切り出す。
+        self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime, ride_bands: Sequence[RideBandMark],
+    ) -> tuple[RoadSlice, LazyRoadGraph, LegCostComposer] | None:
+        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築し、切り出した区間と一緒に返す。円`disc`があれば、区間はその円で切り出す。
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
+        `ride_bands`は、要求の印の後ろに足す走りたい帯。
 
         `GraphService.get_search_slice`が切り出した区間の材料から探索の材料の表（`SearchMaterials`）を組み、費目の帳簿の式
-        （`domain/ledger_costs.py`）でコスト配列を**bbox全体ぶん1回だけ**numpyで合成する。探索本体へは合成済みのnumpy配列を
-        そのまま渡すだけにする。
+        （`domain/ledger_costs.py`）でコスト配列を**bbox全体ぶん**numpyで合成する部品（`LegCostComposer`）を作る。値の変わらない
+        時間ごとの配列は、使う時刻まで来たら`road_graph_context.py: cover_hours`が足す。
         """
         stage_started = start_timer()
         road = await self._graph_service.get_search_slice(bbox, disc, self._settings.road_classes)
@@ -177,7 +161,7 @@ class RoadGraphEngine:
         lazy_graph = await run_step(build_lazy_road_graph, road.edge_from, road.edge_to, road.node_count)
         graph_ms = elapsed_ms(graph_started)
 
-        # --- bbox全体ぶんのコスト配列の合成（レグごと。まず起点から離れるレグ） ---
+        # --- bbox全体ぶんのコスト配列を合成する部品（配列は値の変わらない時間ごとに、使うときに作る） ---
         cost_started = start_timer()
         def build_composer() -> LegCostComposer:
             search_masks = compute_search_exclusion(materials, self._road_avoidance, self._avoidance_multipliers)
@@ -192,7 +176,7 @@ class RoadGraphEngine:
                 burden_fills=network_burden_fills(road.network, self._settings),
                 settings=self._settings,
                 parameters=ledger_parameters(self._cost_preference, self._settings.tuning),
-                ride_bands=RideBandRows.of(self._ride_bands, road.edge_ends(), materials.distance_m, self._ride_band_multiplier),
+                ride_bands=RideBandRows.of((*self._ride_bands, *ride_bands), road.edge_ends(), materials.distance_m, self._ride_band_multiplier),
                 regulations=regulations,
             )
 
@@ -208,24 +192,18 @@ class RoadGraphEngine:
             self._assumed_speed_kmh,
         )
 
-        return _SearchGraph(
-            road=road,
-            lazy_graph=lazy_graph,
-            composer=composer,
-            node_lat=road.node_lat,
-            node_lon=road.node_lon,
-            outside=~(disc or bbox).covers(road.node_lat, road.node_lon),
-        )
+        return road, lazy_graph, composer
 
-    async def _build_search_structures(self, search: _SearchGraph) -> tuple[SearchGraphStatics, TurnExpandedStructure]:
+    async def _build_search_structures(
+        self, road: RoadSlice, lazy_graph: LazyRoadGraph, composer: LegCostComposer,
+    ) -> tuple[SearchGraphStatics, TurnExpandedStructure]:
         """CSR・ターン構造を組む。"""
         started = start_timer()
-        road = search.road
         road_key = edge_key(road.network.edge_way_id[road.rows], road.network.edge_segment[road.rows])
-        statics = await run_step(build_search_graph_statics, search.lazy_graph, search.composer.distance_m, road_key)
+        statics = await run_step(build_search_graph_statics, lazy_graph, composer.distance_m, road_key)
         index_ms = elapsed_ms(started)
         turn_started = start_timer()
-        turn_structure = await run_step(self._build_turn_structure, search, statics)
+        turn_structure = await run_step(self._build_turn_structure, road, lazy_graph, composer.on_foot, statics)
         logger.info(
             "prepare structures edges=%d states=%d transitions=%d index_ms=%d turn_ms=%d",
             road.edge_count, turn_structure.state_count, len(turn_structure.target_state),
@@ -246,9 +224,10 @@ class RoadGraphEngine:
                 float(context.node_lat[context.origin_node]), float(context.node_lon[context.origin_node]),
             )
 
-    def _build_turn_structure(self, search: _SearchGraph, statics: SearchGraphStatics) -> TurnExpandedStructure:
+    def _build_turn_structure(
+        self, road: RoadSlice, lazy_graph: LazyRoadGraph, on_foot: np.ndarray, statics: SearchGraphStatics,
+    ) -> TurnExpandedStructure:
         """状態＝有向区間の遷移構造。区間と頂点の階級・端のそばの向き・信号の交差点は道路網の配列の欄を読む。"""
-        road, lazy_graph = search.road, search.lazy_graph
         network = road.network
         rows = road.rows[lazy_graph.edge_rows]
         return build_turn_expanded_structure(
@@ -258,7 +237,7 @@ class RoadGraphEngine:
             np.asarray(network.node_signal_place[road.nodes], dtype=np.int32),
             np.asarray(network.node_max_rank[road.nodes], dtype=np.int64),
             np.asarray(network.node_branch_count[road.nodes], dtype=np.int16),
-            search.composer.on_foot[lazy_graph.edge_rows],
+            on_foot[lazy_graph.edge_rows],
         )
 
     async def prepare(
@@ -269,11 +248,12 @@ class RoadGraphEngine:
         now: datetime,
         *,
         covering_edge_ids: Sequence[str],
+        ride_bands: Sequence[RideBandMark] = (),
     ) -> RoadGraphContext | None:
         """`points`は置いた点（経由地・目的地）、`radius_km`はルートがその矩形の外へ届きうる長さ（置いた点だけを
         つなぐなら0）。出発地と置いた点を覆う矩形をその分だけ広げるので、途中の点がどの方位に選ばれても
         この1回の取得で足りる。`covering_edge_ids`は範囲に必ず入れる区間（送られた確定済みの経路）で、
-        道路網から引いた両端の地点も矩形に含める。
+        道路網から引いた両端の地点も矩形に含める。`ride_bands`は、要求の印の後ろに足す走りたい帯（ルート編集の変更の帯）。
 
         起点は一番近い行き来できる道へ寄せ（`road_graph_context.py: snap_point`）、寄せられなければ`RoutingError`。範囲が足りなければ
         `SearchAreaTooSmallError`。
@@ -281,39 +261,41 @@ class RoadGraphEngine:
         範囲を広げて呼び直す時は、前の範囲の分の生成のメモリを返してから切り出す。"""
         self._graph_service.release_search_memory()
         # nowは出発時刻。区間ごとの通過時刻（風・昼夜）はここからの経過で決まる。
-        bbox = self._graph_service.bbox_covering([origin, *points], covering_edge_ids, radius_km)
+        bbox = await run_step(self._graph_service.bbox_covering, [origin, *points], covering_edge_ids, radius_km)
         # 置いた点も範囲に入れる区間も無ければ、届く先は出発地からどの方位にも同じ半径なので、矩形の隅を切り出さない。
         disc = SearchDisc(origin, radius_km) if not points and not covering_edge_ids else None
 
-        search = await self._build_search_graph(bbox, disc, origin, now)
+        search = await self._build_search_graph(bbox, disc, origin, now, ride_bands)
         if search is None:
             return None
-        statics, turn_structure = await self._build_search_structures(search)
-        edge_rows = search.lazy_graph.edge_rows
+        road, lazy_graph, composer = search
+        statics, turn_structure = await self._build_search_structures(road, lazy_graph, composer)
+        edge_rows = lazy_graph.edge_rows
+        area = disc or bbox
         context = RoadGraphContext(
-            road=search.road,
+            road=road,
             origin_node=-1,
-            shapes=await run_step(RoadShapes.of, search.road.network, search.road.rows[edge_rows], origin),
+            shapes=await run_step(RoadShapes.of, road.network, road.rows[edge_rows], origin),
             accessible=np.zeros(0, dtype=bool),
-            passable=~search.composer.excluded_at(None)[edge_rows],
-            outside=search.outside,
-            area=disc or bbox,
-            lazy_graph=search.lazy_graph,
-            composer=search.composer,
+            passable=~composer.excluded_at(None)[edge_rows],
+            outside=~area.covers(road.node_lat, road.node_lon),
+            area=area,
+            lazy_graph=lazy_graph,
+            composer=composer,
             legs=[],
             origin=origin,
-            node_lat=search.node_lat,
-            node_lon=search.node_lon,
+            node_lat=road.node_lat,
+            node_lon=road.node_lon,
             statics=statics,
             turn_structure=turn_structure,
-            transition_cost=search.composer.transition_costs(turn_structure.turn_seconds, turn_structure.turn_kickoffs),
+            transition_cost=composer.transition_costs(turn_structure.turn_seconds, turn_structure.turn_kickoffs),
             tuning=self._settings.tuning,
         )
         await run_step(self._place_origin, context)
         return context
 
     async def resolve_end(self, context: RoadGraphContext, destination: Coordinates | None) -> ResolvedEnd | None:
-        """道の選びの終点（`road_graph_context.py: resolve_end`）。前段とルート編集の確かめへ渡す。"""
+        """道の選びの終点（`road_graph_context.py: resolve_end`）。点の寄せ（`place_stops`）とルート編集の確かめへ渡す。"""
         return await run_step(resolve_end, context, destination)
 
     async def place_stops(
@@ -353,10 +335,7 @@ class RoadGraphEngine:
         if road is None:
             return None
         path = road.path
-        lat, lon, _ = outline_points(context.road.network, context.road.rows[context.lazy_graph.edge_rows[path]])
-        # 区間の形は両端の交差点を持つので、継ぎ目の点が重なる。
-        kept = np.concatenate([[True], (lat[1:] != lat[:-1]) | (lon[1:] != lon[:-1])])
-        lat, lon = lat[kept], lon[kept]
+        lat, lon = joined_outline(context.road.network, context.road.rows[context.lazy_graph.edge_rows[path]])
         if len(lat) > MAX_ROAD_LINE_POINTS:
             # 線に沿うかは区間の両端の交差点で見るので、交差点だけの線でも同じ道を通る。
             nodes = [int(context.lazy_graph.edge_from[path[0]]), *context.lazy_graph.edge_to[path].tolist()]
@@ -368,6 +347,10 @@ class RoadGraphEngine:
             line=[Coordinates(latitude=float(a), longitude=float(b)) for a, b in zip(lat, lon, strict=True)],
             length_km=path_km(context, path.tolist()),
         )
+
+    def route_line(self, edge_ids: Sequence[str]) -> list[Coordinates]:
+        """送られたルートの道のidの列を順に走る線の点（`graph_service.py: GraphService.route_line`）。"""
+        return self._graph_service.route_line(edge_ids)
 
     def path_of(self, context: RoadGraphContext, edge_ids: Sequence[str]) -> list[int]:
         """送られたルートの道のidの列を、区間の番号の列にする。今の道路網に無い区間があれば`RoutingError`。"""
@@ -417,7 +400,7 @@ class RoadGraphEngine:
         leg_of_edge, hours, _ = legs_along(context, path)
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[edge]) for edge, leg in zip(path, leg_of_edge, strict=True))
         regulated = context.composer.regulated_along(context.lazy_graph.edge_rows[path], np.array(hours))
-        if blocked or (regulated is not None and regulated.closed):
+        if blocked or regulated.closed:
             raise RoutingError(f"経路が、通る時刻に通れない所を通ります count={blocked}")
         return TracedLoop(bearing=None, distance_km=path_km(context, path), data=path, leg_of_edge=leg_of_edge,
                           waypoint_offsets=waypoint_offsets_along([tails[0], *heads], [None if found is None else found[0] for found in snapped]),

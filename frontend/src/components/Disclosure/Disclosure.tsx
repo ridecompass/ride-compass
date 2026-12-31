@@ -29,6 +29,8 @@ interface DisclosureProps {
   usage: string | null;
   /** 見出しの今の状態を、名前とは別に読み上げで添える文。 */
   description?: string;
+  /** 押すと開閉する行の見出しの段（`h<段>`）。画面の見出しの並びに入らない小さな欄は`null`で、見出しにしない。 */
+  heading: 2 | 3 | 4 | 5 | 6 | null;
 }
 
 const ITEM_VALUE = "content";
@@ -53,20 +55,24 @@ export default function Disclosure({
   keepBody = false,
   usage,
   description,
+  heading,
 }: DisclosureProps) {
+  const Heading = heading === null ? "div" : (`h${heading}` as const);
   const [opened, setOpened] = useState(false);
   if (open && !opened) setOpened(true);
   const handleValueChange = onOpenChange ? (value: string) => onOpenChange(value === ITEM_VALUE) : undefined;
 
   const trigger = (
-    <Accordion.Header className={cn("m-0 [font:inherit]", !trailing && headerClassName)}>
-      <Accordion.Trigger
-        className={cn("block min-h-9 w-full cursor-pointer text-left", triggerClassName)}
-        data-usage={usage ?? undefined}
-        aria-description={description}
-      >
-        {summary}
-      </Accordion.Trigger>
+    <Accordion.Header asChild>
+      <Heading className={cn("m-0 [font:inherit]", !trailing && headerClassName)}>
+        <Accordion.Trigger
+          className={cn("block min-h-9 w-full cursor-pointer text-left", triggerClassName)}
+          data-usage={usage ?? undefined}
+          aria-description={description}
+        >
+          {summary}
+        </Accordion.Trigger>
+      </Heading>
     </Accordion.Header>
   );
 

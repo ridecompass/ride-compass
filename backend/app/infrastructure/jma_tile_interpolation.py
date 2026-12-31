@@ -13,35 +13,17 @@ from shapely.affinity import scale, translate
 from shapely.geometry import GeometryCollection, box, shape
 from shapely.geometry.base import BaseGeometry
 
-from app.domain.jma_tile_specs import JmaTile, jma_tile_path
-from app.infrastructure.jma_tile_paths import read_jma_tile_path
-
-class TileCoords:
-    """タイルパスから読み取った座標と、親タイルのパスを組み立てる手段。"""
-
-    def __init__(self, tile: JmaTile, ext: str):
-        self._tile = tile
-        self.element = tile.element_id
-        self.z = tile.z
-        self.x = tile.x
-        self.y = tile.y
-        self.ext = ext
-
-    def parent_path(self) -> str:
-        """1段上（z-1）のタイルのパス。"""
-        return jma_tile_path(self._tile._replace(z=self.z - 1, x=self.x // 2, y=self.y // 2))
-
-    @property
-    def quadrant(self) -> tuple[int, int]:
-        """親タイルのどの象限に対応するか（左上を(0,0)とする）。"""
-        return self.x % 2, self.y % 2
+from app.domain.jma_tile_specs import JmaTile
 
 
-def parse_tile_path(path: str) -> TileCoords | None:
-    """タイルパスを解析する。タイル以外（時刻一覧・地点のGeoJSON等）と宣言の無い要素はNone。"""
-    tile = read_jma_tile_path(path)
-    # 読み戻せたパスはテンプレートどおりに拡張子（ベクタは`pbf`、ラスタは`png`）で終わる。
-    return None if tile is None else TileCoords(tile, path.rsplit(".", 1)[1])
+def parent_tile(tile: JmaTile) -> JmaTile:
+    """1段上（z-1）のタイル。"""
+    return tile._replace(z=tile.z - 1, x=tile.x // 2, y=tile.y // 2)
+
+
+def quadrant_of(tile: JmaTile) -> tuple[int, int]:
+    """親タイルのどの象限に対応するか（左上を(0,0)とする）。"""
+    return tile.x % 2, tile.y % 2
 
 
 def crop_and_upscale(parent_png: bytes, quadrant: tuple[int, int]) -> bytes:

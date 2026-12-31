@@ -158,11 +158,9 @@ function levelColor(levels: readonly { key: string; color: string }[], key: stri
   return level.color;
 }
 
-/** 段で塗る災害の要素の色見本にする段。注意を促す段の色（平常時の色を見本にすると、どの要素も同じに見える）。 */
-const SWATCH_LEVEL_KEY: Record<NonNullable<DisasterElement["levelScale"]>, string> = {
+/** 範囲の印を持たない、段で塗る災害の要素の色見本にする段。注意を促す段の色（平常時の色を見本にすると、どの要素も同じに見える）。 */
+const SWATCH_LEVEL_KEY: Record<NonNullable<Exclude<DisasterElement, { kind: "rasterTile" }>["levelScale"]>, string> = {
   risk_levels: "level2",
-  thunder_activity: "level2",
-  tornado_potential: "potential1",
 };
 
 /** 段で塗らない災害の要素の見本（地図と同じ印）。鍵は源泉が段を宣言していないソースで、要素が増えれば型検査が落ちる。 */
@@ -175,11 +173,8 @@ const UNSCALED_SOURCE_SWATCH: Record<
 
 function disasterSwatch(element: DisasterElement): Pick<LegendEntry, "color" | "mark" | "badge"> {
   if (element.levelScale === null) return UNSCALED_SOURCE_SWATCH[element.source];
-  return (
-    hazardLegendSwatch(element.source) ?? {
-      color: levelColor(weatherScales[element.levelScale], SWATCH_LEVEL_KEY[element.levelScale]),
-    }
-  );
+  if (element.kind === "rasterTile") return hazardLegendSwatch(element);
+  return { color: levelColor(weatherScales[element.levelScale], SWATCH_LEVEL_KEY[element.levelScale]) };
 }
 
 /** 災害チップの要素ごとの表示切替。隠した要素は取りに行かない（地図の絞り込みではなく取得を止める）。

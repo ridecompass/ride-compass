@@ -19,7 +19,7 @@ import { jmaPlaceholderTileUrl } from "@/features/map/layers/jmaDelivery";
 import { withJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
 
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry, SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 import { sceneSourceId, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
 import {
   drawingOf,
@@ -136,7 +136,7 @@ function contentOf(payload: DynamicWeatherRenderPayload | undefined, placeholder
   return isTilePayload(payload) ? { tiles: [withJmaTileProtocol(payload.tileUrlTemplate)] } : { data: payload.geojson };
 }
 
-export const weatherGroup = declareGroup<WeatherState>((state) => {
+export const weatherGroup: SceneGroup<WeatherState> = (state) => {
   const sources: SceneSourceEntry[] = [];
   const layers: SceneLayerEntry[] = [];
 
@@ -147,7 +147,7 @@ export const weatherGroup = declareGroup<WeatherState>((state) => {
     const { drawing } = element;
 
     const sourceLayer = element.sourceLayer === undefined ? {} : { sourceLayer: element.sourceLayer };
-    sources.push({ id, spec: element.sourceSpec, ...sourceLayer, ...contentOf(payload, element.placeholder) });
+    sources.push({ id, spec: element.sourceSpec, ...contentOf(payload, element.placeholder) });
 
     const visible = (shown?.visible ?? false) && payload !== undefined;
     const layerOf = (role: string, paint: SceneLayerEntry["paint"]): SceneLayerEntry => ({
@@ -180,4 +180,4 @@ export const weatherGroup = declareGroup<WeatherState>((state) => {
   });
 
   return { sources, layers, images: WEATHER_IMAGES };
-});
+};

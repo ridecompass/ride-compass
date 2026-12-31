@@ -20,7 +20,7 @@ import { POINT_ICONS, pointGroup } from "./points";
 /** 寄せた地図の倍率。 */
 const NEAR_ZOOM = 20;
 
-const POINT_SCENE_LAYERS = pointGroup.build({ tiles: POINT_TILES, visible: {}, hiddenKeys: {}, nearPath: null }).layers;
+const POINT_SCENE_LAYERS = pointGroup({ tiles: POINT_TILES, visible: {}, hiddenKeys: {}, nearPath: null }).layers;
 
 function layerOf(role: string) {
   const layer = POINT_SCENE_LAYERS.find((l) => l.role === role);

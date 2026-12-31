@@ -14,12 +14,13 @@ import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import {
   LENS_NEUTRAL_COLOR,
   ROUTE_LENS_SECONDS_PROPERTY,
-  UNSELECTED_LENS_ID,
+  lensRouteStyleMode,
+  routeLens,
   type LensId,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
 import type { Coordinates, RideBand, RoadMapLayerView, RouteCandidate } from "@/types/route";
-import type { RoadMark } from "./groups/bands";
+import type { RoadMark } from "./groups/drawnRoads";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
@@ -84,7 +85,6 @@ type SceneWiringProps = {
   readonly look: SceneLook;
   readonly catalog: {
     readonly lenses: readonly MapLens[];
-    readonly routeStyleModes: readonly RouteStyleMode[];
     readonly roadLayers: readonly RoadMapLayerView[];
   };
   readonly routes: readonly RouteCandidate[];
@@ -120,9 +120,7 @@ type SceneWiringProps = {
 function routeStateFrom(props: SceneWiringProps): RouteState {
   const { look, edit } = props;
   const selected = props.routes.find((route) => route.id === props.selectedRouteId) ?? null;
-  const mode = look.costsCounted
-    ? getRouteStyleMode(props.catalog.routeStyleModes, look.lens)
-    : UNPAINTED_ROUTE_STYLE_MODE;
+  const mode = look.costsCounted ? getRouteStyleMode(props.catalog.lenses, look.lens) : UNPAINTED_ROUTE_STYLE_MODE;
   const segments = selected?.segments ?? [];
   // 地物の属性は、区間の番号と線を塗る値（色分けのモードの式が読む値）だけ。押した区間の中身は、
   // 選んでいる候補の同じ番号の区間から引く（`docs/architecture/data-model.md`の、押したときにしか使わない詳しさは載せない決まり）。
@@ -220,6 +218,7 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
   // 家族はどれも自分の役割の鍵だけを読むため、状態をそのまま渡す。
   const visible = props.look.layerVisibility;
   const hiddenKeys = props.look.hiddenLegendKeys;
+  const semantic = semanticColorsOn(props.look.mapTheme);
   return {
     area: {
       visible,
@@ -264,31 +263,25 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       bands: props.bands,
       selected: props.selectedBand,
       refused: props.bandRefused,
-      roads: props.roads,
-      selectedRoad: props.selectedRoad,
-      roadStart: props.roadStart,
-      semantic: semanticColorsOn(props.look.mapTheme),
+      semantic,
     },
+    drawnRoad: { roads: props.roads, selected: props.selectedRoad, start: props.roadStart, semantic },
   };
 }
 
-// 負荷を数える軸が無い間と、費用の軸の一覧が届く前・失敗の間（モードが0件）のルートの線。値を読まず中立色の1色で塗り、凡例を持たない。
-const UNPAINTED_ROUTE_STYLE_MODE: RouteStyleMode = {
-  id: UNSELECTED_LENS_ID,
-  legend: [],
-  colorExpression: ["to-color", LENS_NEUTRAL_COLOR],
-};
+// 負荷を数える軸が無い間と、費用の軸の一覧が届く前・失敗の間（レンズが0件）のルートの線。値を読まず中立色の1色で塗る。
+const UNPAINTED_ROUTE_STYLE_MODE: RouteStyleMode = { colorExpression: ["to-color", LENS_NEUTRAL_COLOR] };
 
-function getRouteStyleMode(modes: readonly RouteStyleMode[], id: LensId): RouteStyleMode {
-  const found = modes.find((mode) => mode.id === id);
-  if (found) return found;
-  if (modes.length === 0) return UNPAINTED_ROUTE_STYLE_MODE;
-  // 軸が消えた等でidのモードが無くなっていたら先頭へ倒す。選択中の色分けが黙って変わるため警告を残す。
+function getRouteStyleMode(lenses: readonly MapLens[], id: LensId): RouteStyleMode {
+  if (lenses.length === 0) return UNPAINTED_ROUTE_STYLE_MODE;
+  const found = routeLens(lenses, id);
+  if (found) return lensRouteStyleMode(found);
+  // 軸が消えた等でidのレンズが無くなっていたら先頭へ倒す。選択中の色分けが黙って変わるため警告を残す。
   debugLog(
     "map:route-style-mode",
-    `route style mode "${id}" not found, falling back to "${modes[0].id}"`,
-    { requestedId: id, availableIds: modes.map((mode) => mode.id) },
+    `route style mode "${id}" not found, falling back to "${lenses[0].lensId}"`,
+    { requestedId: id, availableIds: lenses.map((lens) => lens.lensId) },
     "warn",
   );
-  return modes[0];
+  return lensRouteStyleMode(lenses[0]);
 }

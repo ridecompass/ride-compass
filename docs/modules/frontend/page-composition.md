@@ -127,6 +127,11 @@ HTTPステータスが`message`に入るのは、応答に`detail`が無い（JS
   目的地のままのときだけピンを動かす（`useRouteGeneration.ts`）。
 - **始めた1回が続いているかで決まる判断は、その1回に中止の印（`AbortController`）を持たせ、待った後に見る**: 終わらせる所は印を
   中止にするだけで、待つ側が何を捨てるかを知らなくてよい。例: ルート編集の1回（`features/route/useRouteEdit.ts`）。
+- **鍵が1つの値でないなら、始めた時点の値を取っておき、届いたときの値（`useRef`で持つ最新）と比べる**: 例: 長押しで道を問う
+  間に小窓・押す意味が替わった（`features/map/MapView/mapTaps.ts`）、道をつなぐ間に直している道が変わった
+  （`features/route/useRoadWaypoints.ts`）。
+- **待つ間に別の操作が届いた結果の意味を替えるなら、その操作の側で待ちをやめる**: 走り出す・編集を始める・全消去は作っている
+  生成をやめ（`features/route/useRoutePlanner.ts`）、走行中と編集中に届いた「＋ 追加」の結果は足すだけにする。
 - **照合しなくてよいのは、その流れだけが書く状態**（自分の結果・自分の失敗）で、始める操作が待つ間押せないとき
   （`ReportCard.tsx`）。
 - **`useMutation`は使わない**。`mutate`ごとの後書き（`onSuccess`等）を捨てるのは、同じ観測者で次の`mutate`を呼んだときと
@@ -402,7 +407,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 時刻依存）が、「向き」は1つの値（走る向き）を風・勾配の両方が使う:
 
 ```
-走る向き（走行中の実際に走る向きを[0, 360)の段に丸めた値。走っていなければ無い。`features/map/view/useMapView.ts: wayConditions`）。出発時刻は`features/conditions/useDepartureTime.ts: at`、巡航速度は`useRideConditions.ts: speedKmh`（いずれも地図右上の条件アイコン列`features/conditions/RideConditionBar/RideConditionBar.tsx`で操作し、生成リクエストの`start_time`/`assumed_speed_kmh`と地図の式の条件`speed_kmh`へ同じ値が乗る）
+走る向き（走行中の実際に走る向きを[0, 360)の段に丸めた値。走っていなければ無い。`features/map/view/useMapView.ts: wayConditions`）。出発時刻は`features/conditions/useDepartureTime.ts: at`、巡航速度は`useRideConditions.ts: speedKmh`（いずれも地図右上の条件アイコン列`features/conditions/RideConditionBar/RideConditionBar.tsx`で操作し、生成リクエストの`start_time`/`assumed_speed_kmh`とレンズのタイルの要求の`speed_kmh`へ同じ値が乗る）
   │
   ├─→ 風:   [時刻]出発時刻（useDepartureTime由来）
   │           └─→ レンズの線: 塗っているレンズの式が風の材料を読む間だけ（下記の共通経路）
@@ -414,7 +419,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
     塗っているレンズ = lens（ルート確定後は、表示する範囲が地図全体の間だけ。それ以外は無し）
     useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, つまみと倍率)
       （useLensControlの中。走る条件は、レンズの materialConditions にある名前だけがそのレンズのタイルの要求に載る）
-    走る条件 {bearing_deg: 走行方位, speed_kmh: 巡航速度} → レンズの線の式へ埋め込む（要求に載せない条件は、変えてもタイルを取り直さない）
+    走る条件 {bearing_deg: 走行方位} → レンズの線の式へ埋め込む（要求に載せない条件は、変えてもタイルを取り直さない）
     レンズの層を出すか = 周りを出す間で、レンズid === lens（地図側のsceneが導く）
 ```
 
@@ -716,8 +721,9 @@ CSSの変数`--mobile-sheet-height`へ置き、地図の帰属表示と左下の
 決めて結果（`useRouteResults.ts: nameOf`）が持ち、カード・地図の名前の札・編集で作ったルートの元との差が同じ名前を出す。
 カードは**候補ごと**の2行で、名前は上の縁に載せ、1行目に所要時間と距離、2行目に並べ方に合わせた値（おすすめ順ではおすすめの順を
 決めた値［候補の`order`。長さの指定があれば1kmあたり、無ければ合計］、ほかは「負荷 +○分」）を持ち、幅は中身に合わせる——スマホの幅でも候補をほぼ並べて
-見比べるため。今の並べ方の値は太いアクセントの色で強める——並べた値をカードに出せば、並びの根拠がカードで読めるため。編集で作ったルートも
-同じ並べ方・同じ単位の値を出して強める。比べる相手の無い1本は、負荷を強めずに出す。
+見比べるため。今の並べ方の値は太いアクセントの色で強める——並べた値をカードに出せば、並びの根拠がカードで読めるため。編集で作ったルートの
+カードは、並べ方に関わらず、直接の元のルートとの差（所要時間・距離・負荷）だけを出し、強めない——編集は一部の道を付け替えて元よりどれだけ
+変わるかを知るためのもので、並べた値（`order`）は生成した候補どうしを比べる値だから。比べる相手の無い1本は、負荷を強めずに出す。
 「走行開始」はカードを選んだあとに押せる所（「ルートの候補」の見出しの行の右。右端は「その他」）に置く——どれで走るかを選んでから押すため（`features/route/RouteCandidateActions/RouteCandidateActions.tsx: RideRouteButton`）。選んだカードは枠を消して地の色と文字の色で分ける（枠の太さを変えると、選ぶたびに中身が動く）。カードのいちばん下には、1kmあたりの負荷を
 地図の総合のレンズと同じ段の色で塗る細い帯を引き（段がまだ届いていなければ値なしの色）、地図の線の色とカードを結びつける。経由地を通る候補も、ほかの生成した候補と同じく名付ける。
 時間はどのカードもその候補の所要時間で、カードごとに数字の意味を変えない——候補を見比べる

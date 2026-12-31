@@ -11,14 +11,12 @@ import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import { ringPath } from "@/features/route/useRouteMarks";
 import { errorMessage } from "@/lib/apiError";
-import { bandListEdits, thinnedBandPath } from "@/lib/rideBand";
+import { bandListEdits } from "@/lib/rideBand";
 import { kmsAtPoint, pointAtKm, routeTrack } from "@/lib/routeDistance";
 import type { Coordinates, HardSpot, RideBand, RoadSpan, RouteCandidate, RouteChange } from "@/types/route";
 
 /** 1回に並べる候補の数。 */
 const MAX_OPTIONS = 3;
-/** 逆回りで、今のルートの全体に沿って引く走りたい所の幅（m）。 */
-const REVERSE_BAND_WIDTH_M = 300;
 
 /** 編集中のルートの形。 */
 interface Shape {
@@ -128,7 +126,7 @@ let made = 0;
 /** 生成の口は毎回同じidを返すので、候補の中で重ならないidを振る。 */
 const numbered = (route: RouteCandidate): RouteCandidate => ({ ...route, id: `edit-option-${++made}` });
 
-/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。門・柵等の1か所は、範囲の終わりにあるものまで数える。 */
+/** 難所`spots`の番号のうち、範囲`from`〜`to`（km）に掛かるもの。柵・エレベーター等の1か所は、範囲の終わりにあるものまで数える。 */
 export const spotsWithin = (spots: readonly HardSpot[], [from, to]: readonly [number, number]) =>
   spots.flatMap(({ start_km, end_km }, i) => (end_km > from && (start_km < to || end_km <= to) ? [i] : []));
 
@@ -157,6 +155,7 @@ export function useRouteEdit({
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
+  const [taskHost, setTaskHost] = useState<HTMLElement | null>(null);
   const refusal =
     generatedInput === null
       ? t("refusal.noConditions")
@@ -179,12 +178,13 @@ export function useRouteEdit({
   }, []);
 
   /** ルート`current`に変更`change`をしたルートを、生成の口に頼む。経由地は、変えたあとのルートが回る向き（`reversed`）に通る順で送る。
-   * 無ければ理由を投げる。 */
+   * 編集は目標距離を使わないので送らない。無ければ理由を投げる。 */
   const ask = async ({ basis, abort }: Session, { base, current, reversed }: Shape, change: RouteChange) => {
     const { routes: found, noCandidatesReason } = await generateRoutes(
       {
         ...buildGenerateRequest({
           ...basis,
+          distanceKm: null,
           waypoints: reversed ? [...basis.waypoints].reverse() : basis.waypoints,
           maxRoutes: MAX_OPTIONS,
         }),
@@ -258,11 +258,9 @@ export function useRouteEdit({
     const last = session.shapes.at(-2);
     if (last !== undefined && last.reversed !== now.reversed) return last;
     const reversed = !now.reversed;
-    const line = now.current.geometry.coordinates.map(([longitude, latitude]) => ({ longitude, latitude }));
-    const band = mapMark({ path: thinnedBandPath(line.reverse()), widthM: REVERSE_BAND_WIDTH_M });
     // 元の向きへ戻ったら、変更した所は編集を始めたルートと比べて数える。
     const base = reversed ? now.base : (editingRoute ?? now.base);
-    const [made] = await ask(session, { base, current: now.current, reversed }, { kind: "reverse", band });
+    const [made] = await ask(session, { base, current: now.current, reversed }, { kind: "reverse" });
     return { base: reversed ? made : base, current: made, reversed };
   };
   /** 向きを変える。`listed`なら候補に並べ、変える前の形へ戻るだけのときと`listed`でないときは、そのまま変える。 */
@@ -360,6 +358,8 @@ export function useRouteEdit({
           spots,
           edits,
           onOpen: (open: boolean) => patch({ open }),
+          /** 描く間の、今することの行を描く所を渡す。 */
+          onTaskHost: setTaskHost,
           onFocus: focusOn,
           onPoint: point,
           chosen,
@@ -431,12 +431,17 @@ export function useRouteEdit({
       drawing: step === "draw",
       refused: session?.refused ?? false,
       ...bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) }))),
-      waypoints: {
-        places: waypoints,
-        onAdd: (at: Coordinates) => place(({ waypoints }) => ({ waypoints: [...waypoints, at] })),
-        onMove: (index: number, at: Coordinates) =>
-          place(({ waypoints }) => ({ waypoints: waypoints.map((was, i) => (i === index ? at : was)) }), true),
-        onRemove: (index: number) => place(({ waypoints }) => ({ waypoints: waypoints.filter((_, i) => i !== index) })),
+      edit: {
+        placing: step === "draw" ? null : step,
+        taskHost,
+        waypoints: {
+          places: waypoints,
+          onAdd: (at: Coordinates) => place(({ waypoints }) => ({ waypoints: [...waypoints, at] })),
+          onMove: (index: number, at: Coordinates) =>
+            place(({ waypoints }) => ({ waypoints: waypoints.map((was, i) => (i === index ? at : was)) }), true),
+          onRemove: (index: number) =>
+            place(({ waypoints }) => ({ waypoints: waypoints.filter((_, i) => i !== index) })),
+        },
       },
     },
     /** 地図のルートの線を押したとき。候補が並ぶ間はその候補を選び、始点・終点を選んでいる間は押した所に置く。 */

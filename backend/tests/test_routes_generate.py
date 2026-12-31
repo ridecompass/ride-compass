@@ -252,6 +252,22 @@ async def test_a_ridden_route_comes_back_on_the_same_roads(client):
         assert (route["edge_ids"], route["kind"], route["edit"]) == (roads, kind, None)
 
 
+async def test_an_edit_ignores_the_distance_it_is_sent_with(client, world):
+    """編集の要求に目標距離が付いていても、断らずに無視し、付けないときと同じ答え（並べた値は費用の合計）を返す——古い画面と道具は
+    目標距離を付けて送る。"""
+    town = _town()
+    await world.serve(town)
+    origin = node_point(town, town_node(1, 1))
+    body = {"latitude": origin.latitude, "longitude": origin.longitude, "destination": None}
+    (route, *_) = (await _generate(client, **body, distance_km=2.0, max_routes=3))["result"]["routes"]
+
+    sent = (await _generate(client, **body, distance_km=2.0, edit=_keep(route["edge_ids"])))["result"]["routes"]
+    alone = (await _generate(client, **body, distance_km=None, edit=_keep(route["edge_ids"])))["result"]["routes"]
+
+    assert sent == alone
+    assert alone[0]["order"] == {"per_km": False, "seconds": alone[0]["cost_seconds"]}
+
+
 @pytest.mark.parametrize("edit", [_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]), _keep(["way-999-seg0-fwd"])])
 async def test_a_route_with_a_road_the_network_does_not_have_says_why(client, edit):
     """道路網に無い区間（古い候補の区間等）は利用者の側の事情なので、ジョブは終わり、0本と理由を返す。"""
@@ -398,7 +414,6 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"waypoints": [DRAWN_ROAD], "edit": _keep(SOUTH_ROAD)},
     {"destination": BEYOND_REACH},
     {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "section", "start_km": 0, "stop_km": 1, "waypoints": [BEYOND_REACH], "bands": []}}},
-    {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "reverse", "band": {**RIDE_BAND, "path": [_point(CENTER), BEYOND_REACH]}}}},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])

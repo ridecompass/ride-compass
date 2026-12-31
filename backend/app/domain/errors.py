@@ -2,6 +2,10 @@ class RoutingError(Exception):
     pass
 
 
+class WriteRejectedError(ValueError):
+    """管理APIが書く全体を断った。文は運用者が読む断りの文。"""
+
+
 class SearchAreaTooSmallError(Exception):
     """探した範囲の外に、もっと軽いか早い道か、置いた点にもっと近い道がありうる。範囲を広げて探し直す。"""
 

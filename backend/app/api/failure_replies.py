@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
-from app.domain.errors import SequelExpiredError
+from app.domain.errors import SequelExpiredError, WriteRejectedError
 from app.domain.time_frames import StaleTimeFrameError
 from app.domain.tuning import TuningValueError
 from app.infrastructure.database import DB_UNAVAILABLE_ERRORS
@@ -58,6 +58,7 @@ _REPLIES: tuple[tuple[tuple[type[Exception], ...], Callable[[Exception], tuple[i
     # 画面はコマの一覧を読み直してから求め直す。
     ((StaleTimeFrameError,), lambda exc: (status.HTTP_409_CONFLICT, "選んだ時刻の情報が古くなりました")),
     ((SequelExpiredError,), lambda exc: (status.HTTP_410_GONE, str(exc))),
+    ((WriteRejectedError,), lambda exc: (status.HTTP_409_CONFLICT, str(exc))),
     (DB_UNAVAILABLE_ERRORS, _db_failure_reply),
 )
 

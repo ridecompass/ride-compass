@@ -48,34 +48,30 @@ export type SceneSourceEntry = {
   readonly data?: unknown;
 };
 
-/** 地図に載るもののひとまとまり。状態から、ソースとレイヤーの並びと、記号のレイヤーが名指す絵を返す。 */
-export type SceneGroup<State> = {
-  readonly build: (state: State) => {
-    readonly sources: readonly SceneSourceEntry[];
-    readonly layers: readonly SceneLayerEntry[];
-    /** 同じ id を複数のグループが名乗ってもよい——束ねる側が1つへ畳む。 */
-    readonly images?: readonly MapSceneImage[];
-  };
+/** 地図に載るもののひとまとまりの中身。ソースとレイヤーの並びと、記号のレイヤーが名指す絵。 */
+export type SceneGroupContent = {
+  readonly sources: readonly SceneSourceEntry[];
+  readonly layers: readonly SceneLayerEntry[];
+  /** 同じ id を複数のグループが名乗ってもよい——束ねる側が1つへ畳む。 */
+  readonly images?: readonly MapSceneImage[];
 };
 
-export function declareGroup<State>(build: SceneGroup<State>["build"]): SceneGroup<State> {
-  return { build };
-}
+/** 地図に載るもののひとまとまり。状態から中身を返す。 */
+export type SceneGroup<State> = (state: State) => SceneGroupContent;
 
 /**
- * グループの並びを scene へ畳む。
+ * グループの中身の並びを scene へ畳む。
  *
  * **重なりは段（tier）だけが決める**ので、グループをどの順で並べても結果は変わらない
  * （同じ段の中だけは、宣言の順を保つ）。ソースと絵は、id ごとに先に名乗った1つへ畳む——地図には同じ id の
  * ものを1つしか作れないため。
  */
-export function composeScene<State>(groups: readonly SceneGroup<State>[], state: State): MapScene {
+export function composeScene(groups: readonly SceneGroupContent[]): MapScene {
   const sources = new Map<string, MapSceneSource>();
   const layers: MapSceneLayer[] = [];
   const images = new Map<string, MapSceneImage>();
 
-  for (const group of groups) {
-    const built = group.build(state);
+  for (const built of groups) {
     for (const entry of built.sources) mergeSource(sources, entry);
     for (const entry of built.layers) layers.push(toSceneLayer(entry));
     for (const image of built.images ?? []) if (!images.has(image.id)) images.set(image.id, image);

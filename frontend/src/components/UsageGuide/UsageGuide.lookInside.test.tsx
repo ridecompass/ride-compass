@@ -114,7 +114,7 @@ describe("UsageGuide", () => {
     it("閉じた折りたたみの見出しは「中を表示」で開き、中の部品も説明する", async () => {
       render(
         <>
-          <Disclosure summary="条件" usage="条件の欄を開きます。">
+          <Disclosure summary="条件" usage="条件の欄を開きます。" heading={null}>
             <Button usage="距離を決めます。">距離</Button>
           </Disclosure>
           <UsageGuide onEnd={vi.fn()} />

@@ -2,7 +2,6 @@
 
 入口は次のとおり。
 - `batch/derive_landcover.py: class_percentages_sql`: 区間ごとのクラス別の画素数から割合の行を返すSQL（PostGISで実行して確かめる）
-- `domain/landcover.py: LandcoverPercentages`: その行を受け取るモデル
 
 ここで見ないもの:
 - 道の周りの帯から画素を数えること → `test_derive_landcover.py`
@@ -70,15 +69,11 @@ async def test_each_segment_has_the_shares_of_its_valid_pixels_when_it_has_enoug
 
 
 @on_postgis
-async def test_every_class_in_the_declaration_is_counted_and_the_row_fits_the_model(road_graph_session):
+async def test_every_class_in_the_declaration_is_counted_in_its_own_column(road_graph_session):
     """クラスごとに違う画素数を与え、どのクラスの数もそのクラスの列にだけ入ることを見る。画素の無いクラスは0。"""
     counts = {value: 10 * (position + 1) for position, value in enumerate(CLASS_VALUES[:-1])}
     [row] = await percentages(road_graph_session, [(1, 0, value, n) for value, n in counts.items()])
     total = sum(counts.values())
 
-    percentages_row = landcover.LandcoverPercentages(
-        **{name: value for name, value in row.items() if name not in ("osm_way_id", "segment_index", "valid_pixels")}
-    )
-
     for cls in landcover.LANDCOVER_CLASSES:
-        assert getattr(percentages_row, cls.percent_field) == pytest.approx(100.0 * counts.get(LULC_CLASS_PIXELS[cls.percent_field], 0) / total)
+        assert float(row[cls.percent_field]) == pytest.approx(100.0 * counts.get(LULC_CLASS_PIXELS[cls.percent_field], 0) / total)

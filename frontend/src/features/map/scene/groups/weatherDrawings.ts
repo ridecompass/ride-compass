@@ -211,7 +211,7 @@ export function drawingOf(element: DeclaredElement): Drawing {
 }
 
 /** 範囲の印を描く、段で塗る災害の要素（配信元のラスタ）。 */
-type HazardElement = Extract<DeclaredElement, { kind: "rasterTile"; levelScale: string }>;
+export type HazardElement = Extract<DeclaredElement, { kind: "rasterTile"; levelScale: string }>;
 type HazardSource = HazardElement["source"];
 
 export const HAZARD_ELEMENTS: readonly HazardElement[] = mapDisplay.weatherElements.filter(
@@ -256,9 +256,7 @@ export const HAZARD_MARK_IMAGES: readonly MapSceneImage[] = HAZARD_ELEMENTS.flat
 );
 
 /** 要素の行の凡例の見本。地図の範囲の印の中の絵だけを見せる（背景の形と色は段の行が見せる）。 */
-export function hazardLegendSwatch(source: string): { color: string; mark: WeatherMark } | null {
-  const element = HAZARD_ELEMENTS.find((candidate) => candidate.source === source);
-  if (element === undefined) return null;
+export function hazardLegendSwatch(element: HazardElement): { color: string; mark: WeatherMark } {
   return { color: palette.semantic.mark_ink, mark: HAZARD_MARK[element.source] };
 }
 

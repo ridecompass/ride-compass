@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/Badge/Badge";
@@ -114,34 +115,17 @@ function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
 
 /**
  * カードの見比べる値。2列の格子の項目として、1行目に所要時間と距離（どの並べ方でも出す）、2行目に、おすすめ順の間はおすすめの順を
- * 決めた値（1kmあたりか合計。`perKm`は生成した候補を1kmあたりで並べたか）、ほかは負荷を置く。今の並べ方の値を強める。
+ * 決めた値（`order`。1kmあたりか合計）、ほかは負荷を置く。今の並べ方の値を強める。
  * `sort`が null（比べる相手が無い）なら、負荷を強めずに置く。
  */
-export function CandidateCardFigures({
-  route,
-  sort,
-  perKm,
-}: {
-  route: RouteCandidate;
-  sort: CandidateSort | null;
-  perKm: boolean;
-}) {
+export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort | null }) {
   const t = useTranslations("route");
   const duration = route.estimated_duration_seconds;
   const orderFigure = () => {
-    const { per_km, seconds: ordered } = route.order;
-    // 編集で作ったルートの`order`は合計なので、生成した候補が1kmあたりなら単位をそろえる。
-    const seconds = perKm && !per_km ? route.cost_seconds / route.distance_km : ordered;
-    if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
+    const { per_km, seconds } = route.order;
+    if (!per_km) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
     return formatMetric({ digits: 1, unit: t("outcome.sort.figure.unit") }, seconds / 60);
   };
-  // 避ける側の段で通した道は、倍率が秒を足した行（好む段の行は0以下）。
-  const avoidedKm = route.segments
-    .flatMap((segment) => segment.avoidance_stretches)
-    .filter((stretch) => stretch.seconds > 0)
-    .reduce((sum, stretch) => sum + stretch.distance_km, 0);
-  const avoided = formatMetric(DISTANCE_SHOWN, avoidedKm);
-  const avoidedName = t("outcome.avoidedRoad", { km: avoided });
   return (
     <>
       <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />{" "}
@@ -156,22 +140,37 @@ export function CandidateCardFigures({
             amount: () => <CardValue text={formatPenalty(route.penalty.burden_seconds)} sorted={sort === "burden"} />,
           })
         )}
-        {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。
-            表示の桁で0kmに丸まる長さ（交差点で渡るだけ等）は、通すと言わない。 */}
-        {avoided !== formatMetric(DISTANCE_SHOWN, 0) && (
-          <>
-            {" "}
-            <span
-              role="img"
-              aria-label={avoidedName}
-              title={avoidedName}
-              className="ml-1 inline-flex items-baseline gap-0.5 text-warning-strong"
-            >
-              <WarningTriangleIcon size={10} aria-hidden />
-              {avoided}
-            </span>
-          </>
-        )}
+        <AvoidedRoadMark route={route} />
+      </span>
+    </>
+  );
+}
+
+/**
+ * 避けるにした道を通す候補だけに出す、通す長さの警告（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。
+ * 表示の桁で0kmに丸まる長さ（交差点で渡るだけ等）は、通すと言わない。
+ */
+export function AvoidedRoadMark({ route }: { route: RouteCandidate }) {
+  const t = useTranslations("route");
+  // 避ける側の段で通した道は、倍率が秒を足した行（好む段の行は0以下）。
+  const avoidedKm = route.segments
+    .flatMap((segment) => segment.avoidance_stretches)
+    .filter((stretch) => stretch.seconds > 0)
+    .reduce((sum, stretch) => sum + stretch.distance_km, 0);
+  const avoided = formatMetric(DISTANCE_SHOWN, avoidedKm);
+  if (avoided === formatMetric(DISTANCE_SHOWN, 0)) return null;
+  const avoidedName = t("outcome.avoidedRoad", { km: avoided });
+  return (
+    <>
+      {" "}
+      <span
+        role="img"
+        aria-label={avoidedName}
+        title={avoidedName}
+        className="ml-1 inline-flex items-baseline gap-0.5 text-warning-strong"
+      >
+        <WarningTriangleIcon size={10} aria-hidden />
+        {avoided}
       </span>
     </>
   );
@@ -181,7 +180,16 @@ export function CandidateCardFigures({
  * 今のルートと見比べる候補の値。1行目に所要時間と距離、2行目に負荷を置く。見比べる元`from`があれば差だけを、無ければ値`figures`を
  * 書く（値と差を並べるとカードが横に伸び、見比べる枚数が減る）。
  */
-export function CandidateChangeFigures({ figures, from }: { figures: RouteFigures; from: RouteFigures | null }) {
+export function CandidateChangeFigures({
+  figures,
+  from,
+  mark,
+}: {
+  figures: RouteFigures;
+  from: RouteFigures | null;
+  /** 負荷の右に添えるもの。 */
+  mark?: ReactNode;
+}) {
   const t = useTranslations("route.figures");
   const { distance, duration, burden } = metricDifferences(from ?? figures, figures);
   const written = (metric: MetricDifference) =>
@@ -192,6 +200,7 @@ export function CandidateChangeFigures({ figures, from }: { figures: RouteFigure
       <span className="text-caption col-span-2 font-normal text-muted">
         {t("burden")}
         {written(burden)}
+        {mark}
       </span>
     </>
   );

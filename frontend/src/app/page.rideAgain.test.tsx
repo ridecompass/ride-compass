@@ -88,7 +88,7 @@ describe("走行ログのルートを地図で開く", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     openRide(() => new Response(null, { status: 500 }));
 
-    expect(await screen.findByText(translate("account.api.ride"), { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText(translate("account.api.rides"), { exact: false })).toBeInTheDocument();
     expect(jobs.submitted).toHaveLength(0);
   });
 });

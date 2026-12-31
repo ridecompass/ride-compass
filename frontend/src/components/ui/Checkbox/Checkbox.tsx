@@ -1,8 +1,9 @@
 import * as RadixCheckbox from "@radix-ui/react-checkbox";
+import type { Ref } from "react";
 
 import { cn } from "@/lib/cn";
 
-interface CheckboxProps {
+export interface CheckboxProps {
   /** `indeterminate`は一部だけ入っている（まとめて切り替えるチェック）。押すと入る。 */
   checked: boolean | "indeterminate";
   onCheckedChange: (checked: boolean) => void;
@@ -14,6 +15,7 @@ interface CheckboxProps {
   color?: string;
   /** 長押しで出す説明。 */
   usage?: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Checkbox({ checked, onCheckedChange, size = "row", color, usage, ...props }: CheckboxProps) {

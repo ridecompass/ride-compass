@@ -41,7 +41,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.model_settings import current_model_settings
 from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints, road_line_reach
 from app.domain.no_route_reasons import RoadLineRefusal
-from app.domain.route_editing import RouteEdit, edited_bands, edited_points
+from app.domain.route_editing import RouteEdit, edited_points
 from app.infrastructure import job_registry
 from app.infrastructure.debug_log import record_rate_limit_rejection
 from app.services.generation_slots import GenerationSlots
@@ -172,7 +172,7 @@ async def generate_routes(
             cost_preference=request.cost_preference,
             road_avoidance=dict(request.road_avoidance.root),
             assumed_speed_kmh=request.assumed_speed_kmh,
-            map_marks=(*(request.map_marks or ()), *edited_bands(request.edit)),
+            map_marks=tuple(request.map_marks or ()),
             settings=request.settings,
         ),
         origin=Coordinates(latitude=request.latitude, longitude=request.longitude),

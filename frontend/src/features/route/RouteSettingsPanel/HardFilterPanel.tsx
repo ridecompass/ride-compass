@@ -105,6 +105,7 @@ export default function HardFilterPanel({
                 triggerClassName="text-body group flex items-center gap-2 font-bold"
                 bodyClassName="pb-1 pl-name"
                 usage={t("route.hardFilter.sectionUsage")}
+                heading={4}
                 summary={
                   <>
                     <span className="inline-flex w-mark flex-none justify-center">
@@ -119,7 +120,7 @@ export default function HardFilterPanel({
               >
                 {groupRuns(rows, (row) => row.group).map((run, index) => (
                   <section key={`${index}:${run.group}`}>
-                    {run.group !== null && <h4 className="text-caption pt-1 font-bold text-muted">{run.group}</h4>}
+                    {run.group !== null && <h5 className="text-caption pt-1 font-bold text-muted">{run.group}</h5>}
                     <List textRows={!run.items.some((row) => row.selectable)}>
                       {run.items.map((row) =>
                         row.selectable ? (

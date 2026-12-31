@@ -337,7 +337,7 @@ describe("スマホの板", () => {
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "surface", label: "路面", short_label: null }],
-            rows: [avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" })],
+            rows: [avoidanceRow("surface", "gravel", { label: "砂利", default: "avoid" })],
           },
         }),
       }),

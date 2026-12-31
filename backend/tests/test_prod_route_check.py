@@ -19,7 +19,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 GENERATED = BACKEND.parent / "frontend/src/types/generated"
 NOW = datetime(2026, 10, 10, 7, 0, tzinfo=check.JST)
 
-@pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.edit_request(now, ["way-1-seg0-fwd"], [[139.7, 35.7, 3.0]] * 1001)])
+@pytest.mark.parametrize("request_of", [check.generation_request, lambda now: check.edit_request(now, ["way-1-seg0-fwd"])])
 def test_requests_are_accepted_by_the_api(request_of):
     """要求の形がAPIの型に合わないと、本番の確かめが毎回422で落ち、壊れを見張れなくなる。"""
     RouteGenerateRequest.model_validate(request_of(NOW))

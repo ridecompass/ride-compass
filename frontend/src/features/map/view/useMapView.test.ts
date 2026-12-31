@@ -56,6 +56,20 @@ describe("useMapView", () => {
     expect(result.current.look.surroundingsShown).toBe(true);
   });
 
+  it("災害の印が1つも無い間は、見えている範囲が変わっても地図へ渡す値を作り直さない（地図の中身を組み直さない）", async () => {
+    serve();
+    const { result } = renderMapView();
+    await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
+    act(() => result.current.look.onViewportChange(VIEWPORT));
+    await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
+    const look = result.current.look;
+
+    act(() => result.current.look.onViewportChange({ ...VIEWPORT, west: VIEWPORT.west + 0.0005 }));
+    await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
+
+    expect(result.current.look).toBe(look);
+  });
+
   it("塗っているレンズだけタイルを読み、タイルを取れなかったことをレンズに出す", async () => {
     serve();
     const { result } = renderMapView();
@@ -175,7 +189,7 @@ describe("useMapView", () => {
     expect(result.current.look).toMatchObject({ lens: UNSELECTED_LENS_ID, costsCounted: false });
   });
 
-  it("走っていない間は地図を回しても走る向きを渡さず、取り直さない。走行中は実際に走る向きを10°刻みへ丸めて速度と渡し、方位磁針の印の条件に向きが入る", async () => {
+  it("走っていない間は地図を回しても走る向きを渡さず、取り直さない。走行中は実際に走る向きを10°刻みへ丸めて渡し、方位磁針の印の条件に向きが入る", async () => {
     serve(
       undefined,
       costAxisCatalog(
@@ -189,17 +203,17 @@ describe("useMapView", () => {
 
     act(() => result.current.look.onViewportChange({ ...VIEWPORT, bearing: 30 }));
     await waitFor(() => expect(result.current.look.lensTileUrl).toBeTypeOf("string"));
-    expect(result.current.look.wayConditions).toEqual({ speed_kmh: 20 });
+    expect(result.current.look.wayConditions).toEqual({});
     const fetched = result.current.look.lensTileUrl;
 
     act(() => result.current.look.onViewportChange({ ...VIEWPORT, bearing: -42.5 }));
-    expect(result.current.look.wayConditions).toEqual({ speed_kmh: 20 });
+    expect(result.current.look.wayConditions).toEqual({});
     // 間引きの待ちを越えてから、タイルのURLが変わっていない（取り直さない）ことを見る。
     await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
     expect(result.current.look.lensTileUrl).toBe(fetched);
 
     rerender({ riding: { bearingDeg: 183, speedKmh: 15 } });
-    expect(result.current.look.wayConditions).toEqual({ bearing_deg: 180, speed_kmh: 15 });
+    expect(result.current.look.wayConditions).toEqual({ bearing_deg: 180 });
   });
 
   it("「絞り込みをすべて解除」が押せるのは地図に出しているものの凡例で隠している間だけで、出していないレイヤーの最初に隠す行は数えない", async () => {
@@ -231,8 +245,8 @@ describe("useMapView", () => {
                 { key: "surface", label: "路面", short_label: null },
               ],
               rows: [
-                avoidanceRow("fixed.motorway", "fixed", { heading: "legal", default: "exclude", selectable: false }),
-                avoidanceRow("surface.paved", "surface", { default: "avoid" }),
+                avoidanceRow("fixed", "motorway", { heading: "legal", default: "exclude", selectable: false }),
+                avoidanceRow("surface", "paved", { default: "avoid" }),
               ],
             },
           }),

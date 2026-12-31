@@ -1,5 +1,8 @@
 /** scene を組み立てる道具のうち、どの家族でも同じ形になるもの。 */
+import type { Feature, LineString, Point, Position } from "geojson";
+
 import type { MapSceneSourceContent } from "./mapScene";
+import type { SceneSourceEntry } from "./mapSceneGroups";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 
 declare const sceneSourceBrand: unique symbol;
@@ -56,6 +59,24 @@ export function tilesContent(tiles: readonly string[]): MapSceneSourceContent {
       (source as { setTiles: (tiles: string[]) => void }).setTiles([...tiles]);
     },
   };
+}
+
+/** 地物の並びを中身に持つ GeoJSON のソース。 */
+export function geojsonSource(id: SceneSourceId, features: readonly Feature[]): SceneSourceEntry {
+  return { id, spec: { type: "geojson" }, data: { type: "FeatureCollection", features: [...features] } };
+}
+
+/** [経度, 緯度] の並びを結ぶ線の地物。 */
+export function lineFeature(
+  path: readonly Position[],
+  properties: Readonly<Record<string, unknown>> = {},
+): Feature<LineString> {
+  return { type: "Feature", geometry: { type: "LineString", coordinates: [...path] }, properties: { ...properties } };
+}
+
+/** [経度, 緯度] の1点の地物。 */
+export function pointFeature(at: Position, properties: Readonly<Record<string, unknown>> = {}): Feature<Point> {
+  return { type: "Feature", geometry: { type: "Point", coordinates: at }, properties: { ...properties } };
 }
 
 const RAIL = mapDisplay.avoidanceRail;

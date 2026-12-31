@@ -47,7 +47,6 @@ describe("レイヤーを横断する要求", () => {
     for (const layer of POINT_LAYERS) visibility[layer.attr_id] = true;
     for (const role of Object.keys(AREA_SOURCE_ID)) visibility[role] = true;
     visibility.route = true;
-    const mode = { id: "unselected", colorExpression: ["literal", "#16a34a"], legend: [] };
     const line = {
       type: "LineString",
       coordinates: [
@@ -76,7 +75,7 @@ describe("レイヤーを横断する要求", () => {
     const firstBandAndNoData = (bands: readonly { key: string }[]) => [bands[0].key, LEGEND_NO_DATA_KEY];
     // レンズは一度に1つしか塗らないが、どのレンズのレイヤーも常に宣言され、塗るかは表示だけが変わる。
     return sceneState({
-      catalog: { ...CATALOG, routeStyleModes: [mode] as never },
+      catalog: CATALOG,
       look: {
         layerVisibility: visibility,
         lens: LENSES[0].lensId,

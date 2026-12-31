@@ -7,7 +7,8 @@ import {
   ROUTE_HIT_TARGET_EDIT_OPTION,
 } from "@/features/map/scene/groups/routes";
 import { POINT_HIT_TARGET, pointLayerOfSceneLayer } from "@/features/map/scene/groups/points";
-import { BAND_HIT_TARGET, ROAD_HIT_TARGET } from "@/features/map/scene/groups/bands";
+import { BAND_HIT_TARGET } from "@/features/map/scene/groups/bands";
+import { ROAD_HIT_TARGET } from "@/features/map/scene/groups/drawnRoads";
 
 /**
  * 地図を押したときの意味（帯のほかは、点を押すとその小窓を開き、長押しすると押した所に近い道を開く）。開く: 何も無い所・

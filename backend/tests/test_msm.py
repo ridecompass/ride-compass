@@ -122,7 +122,7 @@ def test_each_place_reads_the_value_of_its_nearest_grid_point_unchanged(points):
     selected = GRID.nearest_points(latitudes, longitudes)
     rows, cols = _grid_indices(latitudes, longitudes)
 
-    np.testing.assert_array_equal(selected.values(NOISE[selected.lat_slice, selected.lon_slice]), NOISE[rows, cols])
+    np.testing.assert_array_equal(selected.values(NOISE[selected.block.lat_slice, selected.block.lon_slice]), NOISE[rows, cols])
     point_latitudes, point_longitudes = selected.coordinates()
     assert np.all(np.abs(point_latitudes - latitudes) <= GRID.d_lat / 2 + 1e-9)
     assert np.all(np.abs(point_longitudes - longitudes) <= GRID.d_lon / 2 + 1e-9)

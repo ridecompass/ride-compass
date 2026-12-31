@@ -279,9 +279,9 @@ frontend側（`src/proxy.ts`）も同じ資格情報を別のBasic認証チェ�
 正本で、ここは実装の説明に絞る。
 
 「クライアント取得→`log_external_call`で計測→未保存・壊れた値を外れとして数える」という定型文を1本にまとめたもの。値の形で入口が分かれる——
-JSONは`get_json`/`set_json`、バイナリは`get_bytes`/`set_bytes`、観測所ごとのような複数の項目はHashの`get_hash`と、
-複数のキーのHashをTTLとともに1往復（pipeline）で書く`set_hashes`。接続は値を生のバイト列で返し、JSONはここでデコードする。
-`get_bytes`・`get_hash`は呼び出し元の解釈関数へ生のバイト列を渡し、解釈できない値は未キャッシュ（miss）として扱う。呼び出し元はキー設計・TTL・値の意味づけだけを持つ。
+JSONは`get_json`/`set_json`、バイナリは`get_bytes`/`set_bytes`と、観測所ごとのような多くのキーをTTLとともに1往復（pipeline）で書く
+`set_many_bytes`。接続は値を生のバイト列で返し、JSONはここでデコードする。
+`get_bytes`は呼び出し元の解釈関数へ生のバイト列を渡し、解釈できない値は未キャッシュ（miss）として扱う。呼び出し元はキー設計・TTL・値の意味づけだけを持つ。
 
 Redisの障害（届かない・コマンドの失敗）は捕まえずに送り出す。`log_external_call`が失敗として記録し、その要求・バッチの回が失敗する。
 
@@ -302,7 +302,7 @@ JMA気象データの短命キャッシュが使う共有接続。値を生の�
 
 タイルを中継するクライアントとMSMの同期は、上流から1件取る所を`fetch_upstream`へ寄せる。上流の404（このパスで得るものが無い事実）は
 `UPSTREAM_NOT_FOUND`で返して`log_external_call`の失敗に数えず、条件付きの要求への304は応答のまま返し、ほかの失敗は`httpx`の例外のまま投げる。404を受けた応答の本文と
-`Cache-Control`は、配信元ごとの宣言（`api/routers/_tile_http.py: UpstreamReplies`）から引く。
+`Cache-Control`は、口が配信元ごとの宣言（`api/cache_policy.py`）から選んで`api/routers/_tile_http.py: found`へ渡す。
 
 上流から取れなかった例外（`httpx.HTTPError`・JSONでない本文・`UnexpectedShapeError`）は、途中の層で値に替えず、口の1か所
 （`api/failure_replies.py`）が502と失敗の種類の文（「外部の配信元から取得できませんでした[…]」）にする。

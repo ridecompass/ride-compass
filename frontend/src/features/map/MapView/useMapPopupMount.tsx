@@ -73,29 +73,9 @@ function targetOf(popup: MapPopup, segmentPath: Shape | null): PopupTarget {
 /** 小窓を地図へ載せ、中身をportalで描く。返した要素を地図の部品の中に置く。 */
 export function useMapPopupMount(
   mapRef: RefObject<MapLibreMap | null>,
-  {
-    shown,
-    controls,
-    segmentDetail,
-    segmentPath,
-    roadSection,
-    spotArea,
-    travelledKm,
-    onBackToSegment,
-    onFocus,
-    onSpotPlace,
-    spotState,
-    placing,
-    reveal,
-    onRevealed,
-    onMakeRoom,
-    locked,
-    mapMarks,
-    tab,
-    onTabChange,
-  }: MapPopupMountOptions,
+  { shown, controls, segmentPath, reveal, onRevealed, onMakeRoom, locked, mapMarks, ...content }: MapPopupMountOptions,
 ): ReactNode {
-  const onMap = shown !== null && (shown.kind !== "segment" || segmentDetail !== null) ? shown : null;
+  const onMap = shown !== null && (shown.kind !== "segment" || content.segmentDetail !== null) ? shown : null;
   // 区間の小窓は、選び直す（グラフをなぞる）たびに作り直さず、同じ器を指す地点だけ動かす。ほかの中身は入れ替えるたびに器を作り直す
   // （前の中身の部品の状態を、新しい中身へ持ち越さない）。
   const mountKey: MapPopup | "segment" | null = onMap === null ? null : onMap.kind === "segment" ? "segment" : onMap;
@@ -344,21 +324,7 @@ export function useMapPopupMount(
   if (onMap === null || mount?.key !== mountKey) return null;
   return createPortal(
     <FloatingWindowBody>
-      <MapPopupContent
-        popup={onMap}
-        shape={targetOf(onMap, segmentPath).shape}
-        segmentDetail={segmentDetail}
-        roadSection={roadSection}
-        spotArea={spotArea}
-        travelledKm={travelledKm}
-        onBackToSegment={onBackToSegment}
-        onFocus={onFocus}
-        onSpotPlace={onSpotPlace}
-        spotState={spotState}
-        placing={placing}
-        tab={tab}
-        onTabChange={onTabChange}
-      />
+      <MapPopupContent popup={onMap} shape={targetOf(onMap, segmentPath).shape} {...content} />
     </FloatingWindowBody>,
     mount.container,
   );

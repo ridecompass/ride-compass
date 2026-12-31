@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -10,6 +11,9 @@ import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
 import { BandMarkTags } from "@/features/map/MapView/BandMarkTag";
 import { applyScene } from "@/features/map/scene/applyToMap";
+import { buildMapScene } from "@/features/map/scene/buildScene";
+import { interactiveSceneLayerIds } from "@/features/map/scene/mapScene";
+import { sceneInputsFrom } from "@/features/map/scene/sceneInputs";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
 import { useJmaTileIndex } from "@/features/map/useJmaTileIndex";
@@ -21,7 +25,6 @@ import type { MapTapMode } from "@/features/map/MapView/mapTapHits";
 import { useMapLifecycle } from "@/features/map/MapView/useMapLifecycle";
 import { useMapPopupMount } from "@/features/map/MapView/useMapPopupMount";
 import { useMapPopups, type OpenedPopup } from "@/features/map/MapView/useMapPopups";
-import { useMapScene } from "@/features/map/MapView/useMapScene";
 import { useRideFollow, type RideFollow } from "@/features/map/MapView/useRideFollow";
 import { useSectionFocus } from "@/features/map/MapView/useSectionFocus";
 import { useStreetViewAim } from "@/features/map/MapView/useStreetViewAim";
@@ -147,6 +150,7 @@ export default function MapView({
   streetViewAim,
   onStreetViewAimChange,
 }: MapViewProps) {
+  const tPin = useTranslations("map.pin");
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const {
@@ -159,13 +163,6 @@ export default function MapView({
     revealed,
   } = useMapPopups(openedPopup, onPopupChange, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
-  // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
-  const inspectedShape =
-    popup?.kind === "road"
-      ? popup.shape
-      : popup?.kind === "spot" || popup?.kind === "point"
-        ? [popup.lngLat]
-        : (streetViewAim?.road ?? null);
   // 選んでいる区間（選んでいる候補の区間のときだけ）と、その形。
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedSegments = selectedRoute?.segments;
@@ -185,7 +182,7 @@ export default function MapView({
   const keepBasemapRoadWidth = useCallback((width: BasemapRoadWidth) => setBasemapRoadWidth(() => width), []);
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, bandsShown ? bandEditing : { ...bandEditing, bands: [] });
-  const allRoads = bandEditing.roads?.roads;
+  const allRoads = bandEditing.search?.roads.roads;
   const shownRoads = useMemo(() => (bandsShown ? (allRoads ?? []) : []), [bandsShown, allRoads]);
   const roadMarks = useMemo(
     () => shownRoads.map(({ road, joins }) => ({ id: road.id, line: road.line, joined: joins !== null && joins > 0 })),
@@ -208,26 +205,62 @@ export default function MapView({
       regulationRows(shownRegulations).some(({ row }) => !row.followed),
     [popupTab, shownRegulations],
   );
-  const { scene, interactiveLayerIds } = useMapScene({
+  const shadedKm = travelledKm === null ? null : shadedTravelledKm(travelledKm);
+  const routePath = side?.path ?? null;
+  const scene = useMemo(() => {
+    // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
+    const inspectedShape =
+      popup?.kind === "road"
+        ? popup.shape
+        : popup?.kind === "spot" || popup?.kind === "point"
+          ? [popup.lngLat]
+          : (streetViewAim?.road ?? null);
+    return buildMapScene(
+      sceneInputsFrom({
+        look,
+        basemapRoadWidth,
+        catalog: mapCatalog,
+        routes,
+        selectedRouteId,
+        edit,
+        ringed: marks.ringed,
+        inspectedShape,
+        travelledKm: shadedKm,
+        selectedSection,
+        routePath,
+        bands: bandsShown ? bandEditing.bands : [],
+        selectedBand: bandEditor.selectedBand,
+        bandRefused: bandEditing.refused,
+        roads: roadMarks,
+        selectedRoad: bandEditor.selectedRoad,
+        roadStart: bandEditor.roadStart,
+        regulationCited,
+      }),
+    );
+  }, [
     look,
     basemapRoadWidth,
-    catalog: mapCatalog,
+    mapCatalog,
     routes,
     selectedRouteId,
     edit,
-    ringed: marks.ringed,
-    inspectedShape,
-    travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
+    marks.ringed,
+    popup,
+    streetViewAim?.road,
+    shadedKm,
     selectedSection,
-    routePath: side?.path ?? null,
-    bands: bandsShown ? bandEditing.bands : [],
-    selectedBand: bandEditor.selectedBand,
-    bandRefused: bandEditing.refused,
-    roads: roadMarks,
-    selectedRoad: bandEditor.selectedRoad,
-    roadStart: bandEditor.roadStart,
+    routePath,
+    bandsShown,
+    bandEditing.bands,
+    bandEditor.selectedBand,
+    bandEditing.refused,
+    roadMarks,
+    bandEditor.selectedRoad,
+    bandEditor.roadStart,
     regulationCited,
-  });
+  ]);
+  // 押せるのは scene が当たり判定を宣言したレイヤーだけ。
+  const interactiveLayerIds = useMemo(() => interactiveSceneLayerIds(scene), [scene]);
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
   // 帯と道の札は、ロックしていない間で、描く間か、押して描く間に入れる間だけ押せる。
@@ -240,7 +273,7 @@ export default function MapView({
     interactiveLayerIds,
     tapMode,
     tapsLocked: (ride?.locked ?? false) || bandEditor.pen,
-    popupShown: popup !== null,
+    popup,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       if (selection !== null) popups.revealSelected(selection);
       onRouteSegmentSelect(selection);
@@ -366,22 +399,25 @@ export default function MapView({
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div ref={mapContainerRef} style={{ width: "100%", height: "100%" }} />
-      <MapNavigationControl
-        bearing={mapBearing}
-        onZoomIn={() => mapRef.current?.zoomIn()}
-        onZoomOut={() => mapRef.current?.zoomOut()}
-        onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
-        onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
-        ride={
-          ride && {
-            headingUp: ride.headingUp,
-            following: ride.following,
-            onCompass: rideControls.onCompass,
-            zoomBase: ride.zoomBase,
-            onNextZoom: rideControls.onNextZoom,
+      {/* 端を置く番の間は、同じ所に置けるもののパレットを出す。 */}
+      {!bandEditing.edit?.placing && (
+        <MapNavigationControl
+          bearing={mapBearing}
+          onZoomIn={() => mapRef.current?.zoomIn()}
+          onZoomOut={() => mapRef.current?.zoomOut()}
+          onBearingChange={(bearing) => mapRef.current?.setBearing(bearing)}
+          onResetNorth={() => mapRef.current?.easeTo({ bearing: 0 })}
+          ride={
+            ride && {
+              headingUp: ride.headingUp,
+              following: ride.following,
+              onCompass: rideControls.onCompass,
+              zoomBase: ride.zoomBase,
+              onNextZoom: rideControls.onNextZoom,
+            }
           }
-        }
-      />
+        />
+      )}
       <MapLoadStatus loading={initialTilesLoading} failed={styleLoadFailed} />
       {popupContent}
       {turnMarkContent}
@@ -393,9 +429,9 @@ export default function MapView({
           const movable = pinsMovable && onMove !== undefined;
           const press =
             edit === null
-              ? () => popups.openSpot([...at])
+              ? { run: () => popups.openSpot([...at]), usage: tPin("openUsage") }
               : bandEditing.drawing && index !== undefined
-                ? () => bandEditor.onWaypointPress(index)
+                ? { run: () => bandEditor.onWaypointPress(index), usage: tPin("chooseUsage") }
                 : undefined;
           return (
             <MapPinMark
@@ -404,7 +440,7 @@ export default function MapView({
               pin={pin}
               movable={movable}
               selected={index === bandEditor.selectedWaypoint}
-              onPress={press}
+              press={press}
             />
           );
         })}

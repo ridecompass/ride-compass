@@ -20,6 +20,7 @@
 from collections import Counter
 
 import json
+import math
 
 import asyncpg
 import httpx
@@ -163,6 +164,33 @@ async def test_stop_pois_merge_within_the_distance_set_on_the_admin_page(
     assert response.status_code == 200
     assert [f["properties"][POINT_COUNT_PROPERTY] for f in _features(before, "poi")] == [1]
     assert [f["properties"][POINT_COUNT_PROPERTY] for f in _features(after, "poi")] == [2]
+
+
+def _mercator(latitude: float) -> float:
+    return math.log(math.tan(math.pi / 4 + math.radians(latitude) / 2))
+
+
+def _tile_position(lon: float, lat: float, extent: int) -> tuple[float, float]:
+    """経度・緯度を、`TILE`の中のタイル座標（左下が原点。`mapbox_vector_tile.decode`の既定の向き）へ写す。"""
+    return ((lon - TILE.min_longitude) / (TILE.max_longitude - TILE.min_longitude) * extent,
+            (_mercator(lat) - _mercator(TILE.min_latitude)) / (_mercator(TILE.max_latitude) - _mercator(TILE.min_latitude))
+            * extent)
+
+
+async def test_a_poi_stands_where_its_nodes_stand(road_graph_repository):
+    """点は元のノードの位置に出て、まとめた停止の点はまとめたノードの真ん中に出る。位置がずれると、押して開く外の地図が
+    別の所を指す。タイルの座標は整数へ丸められるので、1単位の差を許す。"""
+    await _ingest_pois([(LON, LAT, TOILETS), (LON, LAT - FAR, BOLLARD), (LON + NEAR, LAT - FAR, BOLLARD)])
+
+    tile = await _tile(road_graph_repository, "poi")
+    extent = mapbox_vector_tile.decode(tile)[POINT_TILE_LAYERS["poi"].source_layer]["extent"]
+    features = _features(tile, "poi")
+
+    assert sorted((f["properties"]["kind"], f["properties"][POINT_COUNT_PROPERTY],
+                   f["properties"][POINT_SOURCE_KEY_PROPERTY], tuple(f["geometry"]["coordinates"])) for f in features) == [
+        ("barrier", 1, "node/2 node/3", pytest.approx(_tile_position(LON + NEAR / 2, LAT - FAR, extent), abs=1)),
+        ("toilets", 1, "node/1", pytest.approx(_tile_position(LON, LAT, extent), abs=1)),
+    ]
 
 
 async def test_supply_pois_are_not_merged_into_one_place(road_graph_repository):

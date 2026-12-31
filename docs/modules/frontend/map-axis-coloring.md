@@ -13,9 +13,9 @@
 | ファイル | 責務 |
 |---|---|
 | `lib/mapDisplay/mapLens.ts` | 地図のレンズの形（`lib/mapDisplay/mapLens.ts: MapLens`。id・名前・説明・アイコン・値が変わる走る条件・材料の要求へ載せる条件・塗る段・式の木） |
-| `lib/mapDisplay/routeStyleModes.ts` | ルート確定後の色分けモードの形（`lib/mapDisplay/routeStyleModes.ts: RouteStyleMode`）と、段で塗るモードの組み立て（`lib/mapDisplay/routeStyleModes.ts: buildRangeSteppedMode`）・未選択のレンズのid・区間の地物が1kmあたりの代償の秒を持つ欄の名前（下記「routeStyleModes.ts」） |
-| `features/map/costLens.ts` | 費用の軸の一覧から、地図のレンズ（`features/map/costLens.ts: costLenses`）・レンズの選択肢（`features/map/costLens.ts: costLensOptions`）・ルートの線のレンズのモード（`features/map/costLens.ts: costRouteStyleModes`。区間の1kmあたりの代償の秒を地図と同じ段で塗り、レンズを選んでいないときは総合で塗る）を導く |
-| `features/map/mapCatalog.ts`・`features/map/useMapCatalog.ts` | 画面の設定と費用の軸の一覧のうち、地図だけが読むもの（`features/map/mapCatalog.ts: MapCatalog`。レンズ・ルートの線のモード・事故の収録年・較正値・道の線の層・地図に載るものの一覧）。届くまで・失敗の間はどれも無い |
+| `lib/mapDisplay/routeStyleModes.ts` | ルート確定後の色分けモードの形（`lib/mapDisplay/routeStyleModes.ts: RouteStyleMode`）と、レンズからモードを導くもの（`lib/mapDisplay/routeStyleModes.ts: lensRouteStyleMode`）・ルートの線を塗るレンズ（`lib/mapDisplay/routeStyleModes.ts: routeLens`）・未選択のレンズのid・区間の地物が1kmあたりの代償の秒を持つ欄の名前（下記「routeStyleModes.ts」） |
+| `features/map/costLens.ts` | 費用の軸の一覧から、地図のレンズ（`features/map/costLens.ts: costLenses`）・レンズの選択肢（`features/map/costLens.ts: costLensOptions`）を導く |
+| `features/map/mapCatalog.ts`・`features/map/useMapCatalog.ts` | 画面の設定と費用の軸の一覧のうち、地図だけが読むもの（`features/map/mapCatalog.ts: MapCatalog`。レンズ・事故の収録年・較正値・道の線の層・地図に載るものの一覧）。届くまで・失敗の間はどれも無い |
 | `lib/mapDisplay/costLensPaint.ts` | 費用のレンズの段の塗りの宣言（`lib/mapDisplay/costLensPaint.ts: costLensPaint`）と、レンズの値と事実の数の書き方。地図の道・ルートの線・道の窓が同じ段と同じ書き方にする |
 | `hooks/useCostAxisCatalog.ts` | 費用の軸の一覧（`GET /api/cost-axes`）を画面が読む形で共有する取得（`services/costAxisCatalogApi.ts: getCostAxisCatalog`） |
 | `lib/mapDisplay/valueScale.ts` | 地図が値を塗る宣言（`lib/mapDisplay/valueScale.ts: MapPaintDeclaration`）・段の並び（`lib/mapDisplay/valueScale.ts: valueBands`）・値が入る段を選ぶ式（`lib/mapDisplay/valueScale.ts: bandStep`）。ルート前の道の線・ルート後の色分け・凡例が共有する（下記「valueScale.ts」） |
@@ -23,7 +23,7 @@
 | `features/map/scene/wayValueFormula.ts` | 式の木をMapLibreの式へ置き換える唯一の所（下記「レンズの線」）。木の中身は持たず、節の種類ごとの置き換え方だけを持つ |
 | `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標とその逆・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）・災害の範囲の印の格子（`hazardRanges.ts`）が同じ式を通る |
 | `lib/mapDisplay/mapColorLegend.ts` | 地図上の色分け凡例（`lib/mapDisplay/mapColorLegend.ts: MapColorLegendBand`型・`lib/mapDisplay/mapColorLegend.ts: buildRangeLegendBands`・`lib/mapDisplay/mapColorLegend.ts: rangeStepLabel`）の共通ロジックと、値が無い行（`lib/mapDisplay/mapColorLegend.ts: NO_DATA_LEGEND_BAND`）。凡例を作る関数（`features/map/view/lens.ts`）・道の属性の凡例（`features/map/scene/legends.ts`）が使う |
-| `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
+| `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線を塗るレンズの凡例） |
 | `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、名前（1つの種類で塗るときはその軸の名前、総合で塗るときと何も塗らないときは画面の名前の短い形）と色の物差し（段の色を左から右へなめらかにつなぎ、高さが少→多へ増す楔の形。段の数に依らない固定の幅で、狭いときは名前より先に縮む）を示す（物差しに数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）。物差しの楔の形は「地図に表示する情報」の一覧の行の見本の平らな帯と分け、1本の物差しで道を塗る入口と層を重ねる入口を、説明の文字なしで見分けさせる。何も塗っていない間も総合のレンズの段を淡く出して形をいつも見せ、選んだレンズの段が無い間は描かない。ピルをタップすると縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの物差しの色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
 | `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「地図に表示する情報」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を行のすぐ下に開く |
 | `features/map/layers/mapLayers.ts` | レンズの層（`features/map/layers/mapLayers.ts: isLensLayer`。記述子の印で判定。地図上チップの一覧`overlayChips`が除くのに使う） |
@@ -60,7 +60,7 @@
 - **段**: backend が色の物差しを事実の値で刻んで配る段（名前は事実の値の範囲）をそのまま塗る。その道の本当の事実は道を押したときの窓に出す。
 - **ルートの線**: backendは区間に代償の内訳（`penalty`）と、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。レンズid→1kmあたりの
   代償の秒。区間で曲がる所の漕ぎ出しも入る）を載せる。ルートの線のモードはこの値を地図と同じ段で塗る。
-- **一覧が届く前**（ルートの線のモードが0件の間）と**数える軸が1つも無い間**は、ルートの線を値に依らず中立色の1色で引く
+- **一覧が届く前**（レンズが0件の間）と**数える軸が1つも無い間**は、ルートの線を値に依らず中立色の1色で引く
   （`features/map/scene/sceneInputs.ts`）。何も数えていないのに総合で塗ると、評価して1色になったように読める。
 
 ## レンズの選び方
@@ -136,9 +136,8 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 
 ## routeStyleModes.ts（ルート確定後）
 
-- `buildRangeSteppedMode`: 塗る宣言の境界の**長さがそのまま段階数を決める**汎用関数。ラベルは`valueBands`が凡例の目盛りの
-  境界の数字から機械的に生成する（ルート前の凡例と同じ規則）。モードは
-  `features/map/costLens.ts: costRouteStyleModes`が、未選択（総合で塗る）・総合・軸ごとに組む。
+- ルートの線は、地図の道と同じレンズ（`features/map/mapCatalog.ts: MapCatalog.lenses`）から色の式を導き、別の一覧を持たない。
+  レンズを選んでいないときは先頭の総合のレンズで塗り、凡例（`features/map/view/lens.ts: lensLegend`）も同じレンズから引く。
 
 **ルート確定の前と後は同じ段で塗る**（どちらも同じレンズの`lens`の境界）。同じ理由で段の識別子も前後で共通
 （`mapColorLegend.ts: legendBandKey`＝`step-N`、値を持たない道の受け皿は`LEGEND_NO_DATA_KEY`）。値を持たない道・区間の行は、
@@ -217,7 +216,7 @@ id）と、値の無い道の破線（役割は`<レンズのid>-no-data`）の2
 ```
 features/map/view/useMapView.ts → useLensControl.ts
   ├─ 塗っているレンズ（周りを出す間の lens）
-  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）, speed_kmh: 巡航速度}
+  ├─ 走る条件 = {bearing_deg: 走行方位（段に丸める）}
   ├─ useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, 利用者の値, 総合のレンズのid) → タイルのURL
   ▼
 <MapView look={{ …, lens, surroundingsShown, lensTileUrl, wayConditions: 走る条件 }} .../>
@@ -248,4 +247,4 @@ features/map/view/useMapView.ts → useLensControl.ts
 | 表示ON/OFF（レンズ選択） | レンズと周りを出すか（`useMapView`の`surroundingsShown`）から`scene/sceneInputs.ts`が導く |
 | レンズのタイルのURLと載せる条件の取捨 | `lensTiles.ts` + 一覧のレンズごとの`map_lens.material_conditions` |
 | 道の値の式 | 一覧のレンズごとの`map_lens.formula`（`scene/wayValueFormula.ts`が地図の式へ置き換える） |
-| 塗る段・凡例・ルートの線のモード | `costLenses`（レンズの`display`）・`lensLegend`・`costRouteStyleModes` |
+| 塗る段・凡例・ルートの線のモード | `costLenses`（レンズの`display`）・`lensLegend`・`lensRouteStyleMode` |

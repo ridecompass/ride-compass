@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type * as maplibregl from "maplibre-gl";
 import type { ErrorEvent as MapLibreErrorEvent, Map as MapLibreMap } from "maplibre-gl";
 
 import type { Coordinates } from "@/types/route";
 import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
 import { hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
-import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
+import { basemapRoadWidthOf, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { deliveredBasemapLayers, reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
 import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
@@ -85,9 +84,6 @@ export function useMapLifecycle(
     // Mapを作る前に要る（スタイルの適用でタイル要求が始まる）。
     registerJmaTileProtocol();
 
-    // 片付けた後に"idle"が届いても状態を書かない。
-    let cancelled = false;
-
     const center: [number, number] = [initialCenter.longitude, initialCenter.latitude];
     const map = createBaseMap({ container: containerRef.current, center, zoom: INITIAL_ZOOM });
     mapRef.current = map;
@@ -125,16 +121,9 @@ export function useMapLifecycle(
         refreshTimeFramesIfStale((e.error as { status?: number } | undefined)?.status);
     }
     function handleFirstIdle() {
-      if (cancelled) return;
       layerDataStatusRef.current.recompute();
       // 一度も動かさなくても、初期位置の範囲を取りに行けるよう伝える。
       reportViewport();
-    }
-    function handleTrackedSourceDataLoading(e: maplibregl.MapSourceDataEvent) {
-      layerDataStatusRef.current.clearSourceLoading(e.sourceId);
-    }
-    function handleTrackedSourceData(e: maplibregl.MapSourceDataEvent) {
-      layerDataStatusRef.current.notifySourceData(e.sourceId);
     }
     // 見えている範囲だけを取りに行くレイヤーへ、今の範囲を渡す（間引きは受け取る側）。
     function reportViewport() {
@@ -158,36 +147,23 @@ export function useMapLifecycle(
       layerDataStatusRef.current.settleViewport();
       reportViewport();
     }
-    // 地図が落ち着いたら、0件かまで数え直す（取得失敗の印は外さない。`useLayerDataStatus.ts: settleViewport`）。
-    function handleIdleRecompute() {
-      layerDataStatusRef.current.recompute();
-    }
-    function handleRotate() {
-      setMapBearing(map.getBearing());
-    }
 
     map.on("error", handleMapError);
     map.on("moveend", handleMoveEnd);
     map.on("resize", handleResize);
-    map.on("sourcedataloading", handleTrackedSourceDataLoading);
-    map.on("sourcedata", handleTrackedSourceData);
-    map.on("idle", handleIdleRecompute);
-    map.on("rotate", handleRotate);
+    map.on("sourcedataloading", (e) => layerDataStatusRef.current.clearSourceLoading(e.sourceId));
+    map.on("sourcedata", (e) => layerDataStatusRef.current.notifySourceData(e.sourceId));
+    // 地図が落ち着いたら、0件かまで数え直す（取得失敗の印は外さない。`useLayerDataStatus.ts: settleViewport`）。
+    map.on("idle", () => layerDataStatusRef.current.recompute());
+    map.on("rotate", () => setMapBearing(map.getBearing()));
     map.once("idle", handleFirstIdle);
 
+    // 受け手は外さない。消した地図は、ソースと描画と操作の出来事をもう出さない。
     return () => {
-      cancelled = true;
       resizeObserver.disconnect();
       unbindInteractions();
       unbindRideMetrics();
       unbindErroredTileRetry();
-      map.off("error", handleMapError);
-      map.off("moveend", handleMoveEnd);
-      map.off("resize", handleResize);
-      map.off("sourcedataloading", handleTrackedSourceDataLoading);
-      map.off("sourcedata", handleTrackedSourceData);
-      map.off("idle", handleIdleRecompute);
-      map.off("rotate", handleRotate);
       map.remove();
       mapRef.current = null;
     };
@@ -218,9 +194,7 @@ export function useMapLifecycle(
 function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: BasemapRoadWidth) => void): void {
   const layers = deliveredBasemapLayers(map);
   try {
-    // 読めない背景の地図は、描くたびでなく読み込んだときに知らせる。
-    basemapRoadWidthExpression(layers);
-    onBasemapRoadWidth((shape) => basemapRoadWidthExpression(layers, shape));
+    onBasemapRoadWidth(basemapRoadWidthOf(layers));
   } catch (error) {
     debugLog("map:error", "背景の地図の道の太さを読めない", { message: String(error) }, "error");
   }

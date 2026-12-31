@@ -10,7 +10,7 @@ import type { ExpressionSpecification } from "maplibre-gl";
 
 import { createRouteArrowIcon, ROUTE_ARROW_ICON_ID } from "@/features/map/layers/routeArrowIcon";
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
-import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
 import { avoidanceRailPaint, noDataDashExpression, zoomScaleExpression } from "@/features/map/scene/sceneBuilders";
 import {
   ROUTE_SEGMENT_AVOIDED_PROPERTY,
@@ -79,8 +79,16 @@ export const ROUTE_ARROW_IMAGE: MapSceneImage = {
   draw: () => ({ data: createRouteArrowIcon(), options: { sdf: true } }),
 };
 
-export const routeGroup = declareGroup<RouteState>((state) => {
-  // 衝突判定を無効にする——有効にすると、同じ位置の2層のうち後ろが丸ごと落ちる。
+/** 線に沿って進む向きの矢印を置く配置。衝突判定を無効にする——有効にすると、同じ位置の2層のうち後ろが丸ごと落ちる。 */
+export const ROUTE_ARROW_LAYOUT = {
+  "icon-image": ROUTE_ARROW_IMAGE.id,
+  "symbol-placement": "line",
+  "symbol-spacing": ROUTE.arrowSpacingPx,
+  "icon-allow-overlap": true,
+  "icon-ignore-placement": true,
+} as const;
+
+export const routeGroup: SceneGroup<RouteState> = (state) => {
   const arrowLayer = (role: string, scale: number, color: string, opacity: number): SceneLayerEntry => ({
     role,
     tier: "route",
@@ -88,11 +96,7 @@ export const routeGroup = declareGroup<RouteState>((state) => {
     type: "symbol",
     visible: true,
     layout: {
-      "icon-image": ROUTE_ARROW_ICON_ID,
-      "symbol-placement": "line",
-      "symbol-spacing": ROUTE.arrowSpacingPx,
-      "icon-allow-overlap": true,
-      "icon-ignore-placement": true,
+      ...ROUTE_ARROW_LAYOUT,
       "icon-size": zoomScaleExpression(scale, ROUTE.arrowSizeByZoom),
       // 矢印の絵は右が進む向きで、線に沿って回ると上（負）が進む向きの左になる。ずらしは大きさ倍されるので、大きさで割る。
       "icon-offset": [
@@ -248,4 +252,4 @@ export const routeGroup = declareGroup<RouteState>((state) => {
   ];
 
   return { sources, layers, images: [ROUTE_ARROW_IMAGE] };
-});
+};

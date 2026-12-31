@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RouteProfile } from "@/features/admin/adminApi";
 import { DISABLED_LABEL, STANDARD_COST_PREFERENCE } from "@/lib/costPreference";
-import { onSameOrigin, inTurn, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
+import { heldReplies, inTurn, onSameOrigin, serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
 import {
   AVOIDANCE_LEVELS,
   avoidanceLevelName,
@@ -59,7 +59,7 @@ describe("AdminPage ひな形", () => {
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "surface", label: "路面", short_label: null }],
-            rows: [avoidanceRow("surface.gravel", "surface")],
+            rows: [avoidanceRow("surface", "gravel")],
           },
         }),
       }),
@@ -113,5 +113,23 @@ describe("AdminPage ひな形", () => {
     await user.click(screen.getByRole("button", { name: SAVE }));
     await waitFor(() => expect(panelState()).toBe("saved"));
     expect(sent.map(({ body }) => body)).toEqual([edited, edited]);
+  });
+
+  it("保存を待つ間に打った字は、保存が返ったあとも残り、保存していない全体として残る", async () => {
+    serveCostAxisCatalog();
+    serveClientConfig();
+    const user = await openWith([NIGHT]);
+    const held = heldReplies();
+    onSameOrigin("PUT", PATH, held.reply);
+    const description = screen.getByRole("textbox", { name: translate("admin.routeProfiles.description") });
+
+    await user.type(description, "。");
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await user.type(description, "雨も");
+    await held.answer(0, Response.json({ profiles: [{ ...NIGHT, description: "暗い道を避けます。" }] }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: SAVE })).toBeEnabled());
+    expect(description).toHaveValue("暗い道を避けます。雨も");
+    expect(panelState()).toBe("unsaved");
   });
 });

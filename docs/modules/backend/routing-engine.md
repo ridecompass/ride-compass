@@ -12,8 +12,8 @@
 
 | レイヤー | ファイル |
 |---|---|
-| domain | `route_finding.py`（ルートを見つけて選ぶ全体。初めのルートとふるいから拾い、途中の道を替えて軽くする）・`route_starts.py`（初めのルート。方角ごとの折り返す所まで行き、違う道で戻る）・`route_sieve.py`（ふるい。地図のマスの組を、重いものを落として軽そうな順に並べる）・`route_changes.py`（ルートの2か所の間を別の道に替える替え方）・`route_measure.py`（ルートの単位コスト・有効距離を量る）・`route_picking.py`（見つけたルートから選んで並べ、目的別の印を付ける）・`route_rules.py`（許容の幅と、そこから決まる値）・`route_dots.py`（道に等間隔に置いた点で、同じ道を走っているかを見る）・`road_costs.py`（1回の検索で使う道の値と、着く時刻の値で道をたどる計算）・`road_shapes.py`（区間の形を平面のmで並べたものと、置いた点からの遠さ）・`shortcut_shape.py`（近道の形。道路網を作るときに1回作る）・`shortcut_costs.py`（近道の形に今の重さを入れ、区間どうしの一番軽い道を引く）・`dead_ends.py`（来た道を戻るしかない所）・`route_kernels.py`（ルート生成のJITをイメージの組み立てで焼く）・`search_graph.py`（探索用グラフと、同じ番号を持つCSRの構造）・`turn_structure.py`（状態＝有向区間・辺＝ターンの遷移構造と、経路の曲がる所）・`graph.py`・`route.py`・`route_line.py`（ルートの線と、点ごとの道のり・勾配の組み立て。道の形の点に断面の点を差し込む）・`route_road_classes.py`（区間に載せる道の区分の値を道路網の行から読む`route_road_classes.py: SegmentClassReader`。値は地図がそのレイヤを塗るのと同じ値で、「公園・水辺」は割合が最も多いクラス。「公園・水辺」の鍵は、区間に土地被覆のクラスの並びを載せると宣言した地図の層（`domain/map_display.py: MapLayerSpec.segment_series`）のid）・`geo.py`・`errors.py`・`region.py`（矩形（`domain/region.py: BoundingBox`）と地点を覆う矩形の組み立て、XYZタイルとの相互変換（緯度経度・Web Mercatorのメートル・同じ式のSQL）。タイル座標の型（路面のズーム`domain/region.py: RoadTileZoom`・列と行`domain/region.py: TileIndex`。ほかのレイヤーのズームの型はそのレイヤーの宣言の隣）と、列・行がズームの範囲にあるかの検査`domain/region.py: check_tile_index`も持ち、タイルを受ける入口（path・本文）はどれもこれで書く。タイル配信・取込・派生バッチ・推計気象分布の画素（`infrastructure/jma_suikei_client.py`）もこの変換を共有する）・`cycling_speed.py`（自転車の走行モデル。平地・無風の巡航速度からホイール出力を逆算し、勾配・向かい風・空気密度（区間の標高と気温）・転がり抵抗から区間ごとの速度を走行方程式で解く。速度の逆算は`v`の3次方程式になるため二分法で、区間ごとのループをnumbaでJITする。候補の所要時間がここから出る）・`tuning.py`（ルーティング評価が読む固定値の宣言。走ってみて決める値と標準の人の好みの定義［較正値］のid・効き方はここが持ち（値はDBの表）、エンジンが読む値・管理画面が並べる項目・変更が効くために何をやり直す必要があるかをそこから導く。較正値ではない固定値は載せない。管理画面の保存は値を断らず、値で計算が成り立たないときは使う所が`tuning.py: require_tuning`で較正値を名指して止まる——1つの値の範囲は宣言（`tuning.py: TuningParameter.allowed`）が持ち、管理画面の説明と使う所の確かめの両方がそれを読む。値どうしの関係は使う所が持つ）・`model_settings.py`（1回の計算が読む較正値・道の区分・費用の軸の定義の束と、全体からの写し方）・`tuning_labels.py`（較正値の管理画面での名前。値を使う側の宣言が持つ対象を添える。管理画面に並べる項目の形`tuning_labels.py: TuningParameterView`も今の値から組む）・`route_search.py`（経路を区間の順にたどった時刻と費用、応答に出す並びの値と、並べ方を言う文）・`loop_routing.py`（周回・目的地ルートの探索結果を運ぶ型と、置いた経由地を組んだ経路が通る所`loop_routing.py: waypoint_offsets_along`。探索の実装と候補を並べる戦略のどちらにも属さない）・`route_request.py`（ルート生成の要求が受け付ける値の範囲（返す候補数の既定と上限・巡航速度の既定と範囲の型`route_request.py: AssumedSpeedKmh`を含む。巡航速度は地図のレンズの入口も同じ型で受ける）と、その外れを知らせる文。探す範囲に入れる点（経由地・目的地・ルート編集の経由地と走りたい所・必ず通る道の押した点と線）が始まりの点から届く範囲にあるかの検査`route_request.py: check_points_within_reach`。要求の検証と、画面が操作を止める上限の生成物が同じ宣言を読む。検証を通った要求が何を生成するか（長さの指定あり・なし・差し替えた経路）の型も持ち、生成の入口を選ぶのはこの型だけ）・`wind.py`（風と気温の予報の系列と格子・出発時点の風・通過予定時刻の模型）・`wind_context.py`（区間ごとに風と気温を引く入力［区間の向き・最寄りの格子点・風の高さの倍率］を1か所で組み、時刻ごとの乗り手の高さの風を区間の向きへ分けた成分と、区間の気温を出す。走行モデルと区間の表示が同じ値を読む）・`wind_height.py`（予報の地上10mの風を、土地被覆の粗度長で乗り手の高さの風へ直す倍率と、通る日の季節の倍率。出し方は下の走行モデルの段落）・`leg_costs.py`（レグごとのコスト配列の合成。探索の材料の表・費用の軸の定義・0次フィルタ・風の予報から、探索のコストと区間の表示が読む配列を作る。外部とやり取りせず配列だけを受け取るので、エンジンの途中状態を組まずに確かめられる。下記「時刻ごとのコスト配列」）・`fixed_roads.py`（必ず通る道（経由地の道）を、押した点を順に通り線の上をできるだけ走る区間の並びにする`fixed_roads.py: fixed_road`）・`map_marks.py`（生成の要求の地図の印の形と数の上限、走りたい帯に沿う区間とそこへ掛ける費用の倍率`map_marks.py: RideBandRows`） |
-| services | `road_graph_engine.py`（探索範囲の準備・置いた点の寄せ・送られた経路の確かめ）・`route_selection.py`（道の選びへのつなぎ目。探索の土台から道の値を組み、`domain/route_finding.py`へ渡す）・`road_graph_context.py`（1回の生成の間、エンジン・道の選び・候補の組み立てが共有する状態`road_graph_context.py: RoadGraphContext`と順に通る交差点`road_graph_context.py: PlacedStops`、生成とつないだ経路の評価が共に使う終点`road_graph_context.py: ResolvedEnd`、そこから区間・ノードを引く部品）・`road_graph_candidates.py`（選んだ経路を応答の候補へ組み立てる`road_graph_candidates.py: evaluate_routes`）・`route_generation_job.py`（生成の受け付け`route_generation_job.py: admit_route_generation`——混み合いなら断りを記録し、空いていればジョブを登録して枠へ入れる。空きの判定から起動までを1つの同期の関数に閉じる——と、生成のジョブの本体: 枠を待ち、候補に実際に適用した条件のエコーを添えて結果か失敗の文を記録する。結果の型`route_generation_job.py: RouteGenerateResponse`は応答の型でもある）・`generation_slots.py`（同時実行の枠と、枠を待つ待ち行列。プロセスに1つ）・`route_generation_setup.py`（エンジンの組み立てと評価条件の既定の解決。組んだエンジンで要求の対象の候補を作る段取り`route_generation_setup.py: generate_route_candidates`。道路網はここで生成ごとに1度だけ読んで`GraphService`へ渡し、生成の間はそれだけを切り出し、候補にその世代`network_revision`を付ける） |
+| domain | `route_finding.py`（ルートを見つけて選ぶ全体。初めのルートとふるいから拾い、途中の道を替えて軽くする）・`route_starts.py`（初めのルート。方角ごとの折り返す所まで行き、違う道で戻る）・`route_sieve.py`（ふるい。地図のマスの組を、重いものを落として軽そうな順に並べる）・`route_changes.py`（ルートの2か所の間を別の道に替える替え方）・`route_measure.py`（ルートの単位コスト・有効距離を量る）・`route_picking.py`（見つけたルートから選んで並べ、目的別の印を付ける）・`route_rules.py`（許容の幅と、そこから決まる値）・`route_dots.py`（道に等間隔に置いた点で、同じ道を走っているかを見る）・`road_costs.py`（1回の検索で使う道の値と、着く時刻の値で道をたどる計算）・`road_shapes.py`（区間の形を平面のmで並べたものと、置いた点からの遠さ）・`shortcut_shape.py`（近道の形。道路網を作るときに1回作る）・`shortcut_costs.py`（近道の形に今の重さを入れ、区間どうしの一番軽い道を引く）・`dead_ends.py`（来た道を戻るしかない所）・`route_kernels.py`（ルート生成のJITをイメージの組み立てで焼く）・`search_graph.py`（探索用グラフと、同じ番号を持つCSRの構造）・`turn_structure.py`（状態＝有向区間・辺＝ターンの遷移構造と、経路の曲がる所）・`graph.py`・`route.py`・`route_line.py`（ルートの線と、点ごとの道のり・勾配の組み立て。道の形の点に断面の点を差し込む）・`route_road_classes.py`（区間に載せる道の区分の値を道路網の行から読む`route_road_classes.py: SegmentClassReader`。値は地図がそのレイヤを塗るのと同じ値で、「公園・水辺」は割合が最も多いクラス。「公園・水辺」の鍵は、区間に土地被覆のクラスの並びを載せると宣言した地図の層（`domain/map_display.py: MapLayerSpec.segment_series`）のid）・`geo.py`・`errors.py`・`region.py`（矩形（`domain/region.py: BoundingBox`）と地点を覆う矩形の組み立て、XYZタイルとの相互変換（緯度経度・Web Mercatorのメートル・同じ式のSQL）。タイル座標の型（路面のズーム`domain/region.py: RoadTileZoom`・列と行`domain/region.py: TileIndex`。ほかのレイヤーのズームの型はそのレイヤーの宣言の隣）と、列・行がズームの範囲にあるかの検査`domain/region.py: check_tile_index`も持ち、タイルを受ける入口（path・本文）はどれもこれで書く。タイル配信・取込・派生バッチ・推計気象分布の画素（`infrastructure/jma_suikei_client.py`）もこの変換を共有する）・`cycling_speed.py`（自転車の走行モデル。平地・無風の巡航速度からホイール出力を逆算し、勾配・向かい風・空気密度（区間の標高と気温）・転がり抵抗から区間ごとの速度を走行方程式で解く。速度の逆算は`v`の3次方程式になるため二分法で、区間ごとのループをnumbaでJITする。候補の所要時間がここから出る）・`tuning.py`（ルーティング評価が読む固定値の宣言。走ってみて決める値と標準の人の好みの定義［較正値］のid・効き方はここが持ち（値はDBの表）、エンジンが読む値・管理画面が並べる項目・変更が効くために何をやり直す必要があるかをそこから導く。較正値ではない固定値は載せない。管理画面の保存は値を断らず、値で計算が成り立たないときは使う所が`tuning.py: require_tuning`で較正値を名指して止まる——1つの値の範囲は宣言（`tuning.py: TuningParameter.allowed`）が持ち、管理画面の説明と使う所の確かめの両方がそれを読む。値どうしの関係は使う所が持つ）・`model_settings.py`（1回の計算が読む較正値・道の区分・費用の軸の定義の束と、全体からの写し方）・`tuning_labels.py`（較正値の管理画面での名前。値を使う側の宣言が持つ対象を添える。管理画面に並べる項目の形`tuning_labels.py: TuningParameterView`も今の値から組む）・`route_search.py`（経路を区間の順にたどった時刻と費用、応答に出す並びの値と、並べ方を言う文）・`loop_routing.py`（周回・目的地ルートの探索結果を運ぶ型と、置いた経由地を組んだ経路が通る所`loop_routing.py: waypoint_offsets_along`。探索の実装と候補を並べる戦略のどちらにも属さない）・`route_request.py`（ルート生成の要求が受け付ける値の範囲（返す候補数の既定と上限・巡航速度の既定と範囲の型`route_request.py: AssumedSpeedKmh`を含む。巡航速度は地図のレンズの入口も同じ型で受ける）と、その外れを知らせる文。探す範囲に入れる点（経由地・目的地・ルート編集の経由地と走りたい所・必ず通る道の押した点と線）が始まりの点から届く範囲にあるかの検査`route_request.py: check_points_within_reach`。要求の検証と、画面が操作を止める上限の生成物が同じ宣言を読む。検証を通った要求が何を生成するか（長さの指定あり・なし・今のルートの変更）の型も持ち、生成の入口を選ぶのはこの型だけ）・`wind.py`（風と気温の予報の系列と格子・出発時点の風・通過予定時刻の模型）・`wind_context.py`（区間ごとに風と気温を引く入力［区間の向き・最寄りの格子点・風の高さの倍率］を1か所で組み、時刻ごとの乗り手の高さの風を区間の向きへ分けた成分と、区間の気温を出す。走行モデルと区間の表示が同じ値を読む）・`wind_height.py`（予報の地上10mの風を、土地被覆の粗度長で乗り手の高さの風へ直す倍率と、通る日の季節の倍率。出し方は下の走行モデルの段落）・`leg_costs.py`（レグごとのコスト配列の合成。探索の材料の表・費用の軸の定義・0次フィルタ・風の予報から、探索のコストと区間の表示が読む配列を作る。外部とやり取りせず配列だけを受け取るので、エンジンの途中状態を組まずに確かめられる。下記「時刻ごとのコスト配列」）・`fixed_roads.py`（必ず通る道（経由地の道）を、押した点を順に通り線の上をできるだけ走る区間の並びにする`fixed_roads.py: fixed_road`）・`map_marks.py`（生成の要求の地図の印の形と数の上限、走りたい帯に沿う区間とそこへ掛ける費用の倍率`map_marks.py: RideBandRows`） |
+| services | `road_graph_engine.py`（探索範囲の準備・置いた点の寄せ・送られた経路の確かめ）・`route_selection.py`（道の選びへのつなぎ目。探索の土台から道の値を組み、`domain/route_finding.py`へ渡す）・`road_graph_context.py`（1回の生成の間、エンジン・道の選び・候補の組み立てが共有する状態`road_graph_context.py: RoadGraphContext`と順に通る交差点`road_graph_context.py: PlacedStops`、生成とルート編集が共に使う終点`road_graph_context.py: ResolvedEnd`、そこから区間・ノードを引く部品）・`road_graph_candidates.py`（選んだ経路を応答の候補へ組み立てる`road_graph_candidates.py: evaluate_routes`）・`route_generation_job.py`（生成の受け付け`route_generation_job.py: admit_route_generation`——混み合いなら断りを記録し、空いていればジョブを登録して枠へ入れる。空きの判定から起動までを1つの同期の関数に閉じる——と、生成のジョブの本体: 枠を待ち、候補に実際に適用した条件のエコーを添えて結果か失敗の文を記録する。結果の型`route_generation_job.py: RouteGenerateResponse`は応答の型でもある）・`generation_slots.py`（同時実行の枠と、枠を待つ待ち行列。プロセスに1つ）・`route_generation_setup.py`（エンジンの組み立てと評価条件の既定の解決。組んだエンジンで要求の対象の候補を作る段取り`route_generation_setup.py: generate_route_candidates`。道路網はここで生成ごとに1度だけ読んで`GraphService`へ渡し、生成の間はそれだけを切り出し、候補にその世代`network_revision`を付ける） |
 | infrastructure | `cache_identity.py`（キャッシュ鍵の組み立て方の正本。手で書くリビジョンと、焼き込みSQL・列構成から導く署名を合成する。道路網の置き場の形の署名とタイル配信側の世代も同じ関数を使う）・`derived_data_meta.py`（派生データの世代と、今の派生の表を作った全ソースの取込。世代はバッチが中身を書き直すたびに進む単調カウンタで、デプロイを伴わない変化を表せる唯一の経路。配信するタイルのために生データの世代も一緒に読む） |
 | api | `routes.py` |
 
@@ -62,8 +62,8 @@ z0g は中点に一番近い MSM の格子点が同じ区間どうしの z0r の
 
 Edgeコストは「探索の材料の表（[費用・材料](evaluation-scoring.md)「探索の材料の表」）＋リクエスト時ベクトル計算」方式で
 算出する——探索が実際に訪れたEdgeに対してPythonのコスト計算コールバックを都度呼ぶのでは
-なく、`prepare`が対象bbox全体ぶんの
-コスト配列を1回だけnumpyで合成し、探索へは合成済みの配列をそのまま渡す（探索中にPythonの
+なく、対象bbox全体ぶんの
+コスト配列をレグごとにnumpyで合成し、探索へは合成済みの配列をそのまま渡す（探索中にPythonの
 関数フレームを作らない）。
 標高（勾配）は派生済みの`edge_elevation`の断面から道路網の配列を作るときに出し、組み込み済み
 （探索中にGSI API呼び出しは発生しない）。風と気温は、時刻ごとの予報で効く
@@ -214,7 +214,7 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 （`road_graph_candidates.py`）は、1回の生成の状態`RoadGraphContext`を渡して呼び出す。
 
 自前Road Graphを`GraphService`経由で取得し、有向区間を状態にして
-探索する。Edgeコストは対象bbox全体ぶんをレグごとに**1回だけnumpyで合成**し、探索へは
+探索する。Edgeコストは対象bbox全体ぶんを、値の変わらない時間（レグ）ごとに使うときにnumpyで合成し、探索へは
 合成済みのnumpy配列をそのまま渡す
 ——探索中にPythonのコールバックを作らない（本ファイル冒頭「road_graphエンジン」節参照。
 グラフ構造自体は必要になった時点でEdgeを実体化するlazy構築のままで、「lazy」が指すのは
@@ -246,9 +246,8 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 （`domain/map_marks.py: RideBandRows`。区間の両端が帯の線から幅の半分以内で、向きが描いた向きに沿う区間。帯は探索の範囲を
 広げないので、範囲の外の帯は効かない）を決めて`LegCostComposer`を組む。コスト配列は、道の選びが要る時刻の分を費目の帳簿の式で合成し（[費用・材料](evaluation-scoring.md)「費目の帳簿の式」）、
 `RoadGraphContext.legs`が保持する（上記「時刻ごとのコスト配列」節）。並行Edge
-（同一Node間の複数Edge）は、`build_lazy_road_graph`が元の行（切り出した区間の順＝道路網全体の行の昇順）が
-最も小さい1本を採る決定的な規則で解消する——コストはリクエストごとに変わるため、トポロジを組む時点では
-コストで選べない。`_build_segment_details`（区間表示）は区間の番号→切り出した
+（同一Node間の複数Edge）は、`build_lazy_road_graph`が1本に絞らず全部を別の区間として持つ——コストはリクエストごとに
+変わるため、トポロジを組む時点ではどれが軽いか決められない。`_build_segment_details`（区間表示）は区間の番号→切り出した
 区間の行（`road_graph_context.py: slice_row_of`）で、同じ合成器から経路上の行だけを読む。
 
 **走行モデルが読む入力は費用の軸の構成に依存しない**。読む材料は`domain/cycling_speed.py: travel_model_material_ids`が
@@ -266,7 +265,7 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 遷移ごとに**時間**（`turn_seconds`。割合 × 待ち）と**漕ぎ出しの回数**（`turn_kickoffs`。重なる出来事は大きい方の1回）を持つ。
 どちらも利用者に依らない（曲がり方4通り × 事実の組8通り ＋ 同じ交差点の中の表から引く）。
 走る道から自転車を降りて進む道（押して歩く・担いで運ぶ区分。`domain/cycling_speed.py: SegmentSpeedModel.on_foot`）へ入る遷移には、
-曲がり方に依らず降りて乗る出来事（`TurnCostSpec.dismount`。信号・一時停止と同じ止まる出来事で、待ちは乗り直すまでの手間と前後の減速・加速）を足す。
+曲がり方に依らず降りて乗る出来事（`TurnCostSpec.dismount`。信号・一時停止と同じ止まる出来事で、待ちは乗り直すまでの手間と前後の減速・加速）を足し、曲がりの減速は足さない（降りる前の減速は降りて乗る出来事が持つ）。
 数えるのは入る所だけなので、降りて進む道が何本に分かれていても、出る所でも重ねない。漕ぎ出しは乗り直す1回で、入る所の曲がりの
 漕ぎ出しとは大きい方を数える（降りて歩き出すので、曲がりで止まった後の漕ぎ出しは起きない）。押して歩く区間の中と、そこから出る遷移は漕ぎ出しを数えず、曲がりの減速も足さない（歩いて曲がるので減速は無いが、信号・一時停止の待ちは歩いていても要るので待ちの表の升は足す）。
 Uターンは、待ちを足さず、漕ぎ出し1回と数える。禁じると行き止まりから出られない。
@@ -274,7 +273,7 @@ Uターンは、待ちを足さず、漕ぎ出し1回と数える。禁じると
 が持ち、探索へ値で渡す（時間に漕ぎ出しの代償を足したもの。`domain/ledger_costs.py: LedgerCosts.transition_costs`）。これに、
 1つ前の区間の勢いで遷移先の区間が変わる分（`domain/leg_costs.py: LegCostArrays`の`momentum_cost`・`momentum_seconds`。風で決まるので
 レグごと）を足す。折り返しと、押して歩く区間と標高の無い所のある区間の前後では足さない。自転車も対象で効いている曲がる所の規制（指定方向外進行禁止）が禁じる遷移は、レグの間ずっと効くならそのレグの遷移の費用を無限大にし（`road_graph_context.py: leg_turns`）、着く時刻しだいなら区間と同じ表で照らす。禁止は入る区間×出る区間の対に付くので、上下線の分かれた交差点の中の区間を通って2度曲がる形は禁じられず、規制は最初の分かれ道の曲がりにだけ写す。同じ道をすぐ戻る遷移はどの区間にも置き（無い所は`route_selection.py: _road_costs`が足す）、漕ぎ出し1回の代償を費用にする。到達の時刻と経路の所要時間は時間だけを足す。曲がる所の漕ぎ出しの代償は、
-その費目を持つ軸の秒として内訳に入れ、所要時間と内訳の和が費用に合う。方位差は、入る区間の交差点へ入る直前の向きと、出る区間の交差点を出てすぐの向きの差で測る
+その費目を持つ軸の秒として内訳に入れ、走りたい帯の割り引きの分を除けば、所要時間と内訳の和が費用に合う。方位差は、入る区間の交差点へ入る直前の向きと、出る区間の交差点を出てすぐの向きの差で測る
 （道路網の列`edge_end_bearing_deg`・`edge_start_bearing_deg`。区間の端から端の向きで測ると、交差点から離れた所のカーブが
 交差点の曲がりに混ざる）。**曲がりの減速と下の待ちの表の待ちは、分かれ道（3本以上の道が集まる点）
 でだけ足す**——分かれ道でない点は道のデータの継ぎ目で、そこでは道を選ばない。
@@ -282,7 +281,7 @@ Uターンは、待ちを足さず、漕ぎ出し1回と数える。禁じると
 向こうから来る一方通行の道や部分グラフの外へ出る道も交差点の道で、進める道だけで数えると、そうした交差点の曲がりが
 継ぎ目に見え、待ちも案内も消える。
 **曲がる所の時間は、曲がりの減速の層と待ちの表の和**（宣言は`domain/stop_events.py`）。
-- **曲がりの減速の層**: 曲がり方（左・右）だけで決まる、曲がるために速さを落とす分。信号の有無によらず、曲がった頂点で数える（押して歩く区間の中と、そこから出る遷移では数えない）。
+- **曲がりの減速の層**: 曲がり方（左・右）だけで決まる、曲がるために速さを落とす分。信号の有無によらず、曲がった頂点で数える（押して歩く区間へ入る遷移・区間の中・そこから出る遷移では数えない）。
 - **待ちの表**: 交差点の事実2つ（信号・大きさ）× 通り方の事実2つ（立場・動き〔直進・左・右〕）の升ごとの待ち。升は鍵の組み合わせから
   導き（`WAIT_PASSAGES`）、基準の通り方（上位の道を渡らずに直進。信号ありは道の側の信号の基本の待ちだけ、信号なしは何も起きない）だけは
   升を持たない。升の値は、基準より増える分。
@@ -331,8 +330,8 @@ Uターンは、待ちを足さず、漕ぎ出し1回と数える。禁じると
 #### 候補の経由地の道のり（`RouteCandidate.waypoint_distances_km`）
 
 候補は、置いた経由地を通る所の始点からの道のり（線の点ごとの道のりと同じ物差し）を、置いた順に持つ。画面はこれを道のりのグラフの
-番号つきの目印にする。見つけたルートが置いた点を置いた順に通る所を探して決める（`domain/loop_routing.py: waypoint_offsets_along`）。ルート編集でつないだ
-経路も同じ。1つでも通らなければ（差し替えで経由地を飛ばした）空にする——並びの何番目が何番目の経由地かを崩さないため、
+番号つきの目印にする。見つけたルートが置いた点を置いた順に通る所を探して決める（`domain/loop_routing.py: waypoint_offsets_along`）。ルート編集の
+経路も同じ。1つでも通らなければ（ルート編集で経由地を通らない道に替えた等）空にする——並びの何番目が何番目の経由地かを崩さないため、
 通らない経由地だけを抜かない。経由地の道は、道の始まりを通る所を数える。
 
 #### 候補の経由地の道のつなぎ（`RouteCandidate.road_joins`）
@@ -346,7 +345,7 @@ Uターンは、待ちを足さず、漕ぎ出し1回と数える。禁じると
 （`edge_id`、`domain/graph.py: edge_id_of`）とノードの鍵は、**経路に載った区間の分だけ**番号から作る
 （`lean_edge`・`node_key_of`）——範囲全体ぶんの鍵や区間オブジェクトを作ると、範囲の区間数に比例した
 メモリを生成のたびに払うため。クライアントが送り返す鍵（ルート編集の区間）は`lazy_index_of`が番号へ戻す。
-道路網に無い区間・並行区間の採られなかった側は番号を持たない（None）。
+道路網に無い区間は番号を持たない（None）。
 
 探索用グラフ・CSR・索引・ターン構造はキャッシュしない（リクエストごとに組む）。範囲ごとに
 キャッシュすると範囲の数だけ常駐が積み上がり、コンテナのメモリ上限へ届くため。生成をまたいで持つ値も無い
@@ -393,16 +392,17 @@ DB は読まない）。
 - `LazyRoadGraph`/`build_lazy_road_graph`: 探索用グラフ。区間の始点・終点（ノード番号）の配列から組み、
   区間の番号（`edge_rows`の添字＝探索の状態）は`(始点, 終点)`の昇順に並ぶ。`edge_rows`が番号→元の行
   （切り出した区間の順）を結ぶ。探索はコストをnumpy配列のまま受け取る（探索中に
-  Pythonのコールバックを作らない設計の核心）。並行Edge（同じnode対の重複辺）は元の行が最も
-  小さい1本を採る決定的な選択で解消する（コストはリクエストごとに変わるため、コストでは選べない）。
+  Pythonのコールバックを作らない設計の核心）。並行Edge（同じnode対の重複辺）も1本に絞らず、元の行の順に
+  別の区間として並べる（コストはリクエストごとに変わるため、組む時点ではどれが軽いか決められない）。
   区間の両端は切り出し（`domain/road_network.py: slice_rows`）が必ずノードの行を持つ形で作るため、ここでは確かめない。
 - **`CsrGraphStructure`/`_build_csr_structure`・`SearchGraphStatics`/
   `build_search_graph_statics`**: `LazyRoadGraph`と同じNode/区間の番号を持つ
   CSR（圧縮行格納）**構造のみ**（Edge重みは持たない）。区間の番号が既に`(始点, 終点)`の昇順のため、
   行ごとの範囲を数えるだけで組め、各行の中は終点の昇順になる。`SearchGraphStatics`は
-  この構造とEdge実距離配列（m）と、区間ごとの同じNode対の逆向きの区間の番号（`reverse_edge`。`(始点, 終点)`の鍵を
-  二分探索で1回に引く）を束ねる。**どちらも転置は返さない**——逆向きが要るのは
-  Nodeではなく辺基準の遷移で、そちらは近道の表が作る。辺基準グラフの遷移は`build_turn_expanded_structure`が
+  この構造とEdge実距離配列（m）と、区間ごとの同じ道を逆に走る区間の番号（`reverse_edge`。道の番号
+  （`domain/road_network.py: edge_key`）で並べ替え、同じ番号の行きと帰りの2本を組にする。並行Edgeがあっても
+  別の道は組にならない）を束ねる。Nodeへ着く区間の表（転置）は、要る所が読んだときだけ
+  `domain/search_graph.py: CsrGraphStructure.arriving`が作る。辺基準グラフの遷移は`build_turn_expanded_structure`が
   CSRの3配列から導くため、Node対からCSRエントリ位置を引き直す整列キーは持たない。
 - **列の型（`domain/search_graph.py: SEARCH_INDEX_DTYPE`・`domain/search_graph.py: EDGE_VALUE_DTYPE`）**: 生成1本が持つ配列は
   区間の数に比例し、1回の生成が切り出してよい区間の上限はその大きさから決まる（`services/graph_service.py: BYTES_PER_EDGE`）ため、区間・遷移ごとの列を狭い型で持つ。CSRとターン構造の番号の列は
@@ -431,9 +431,9 @@ DB は読まない）。
   焼くので、検索が呼ぶJITを足しても、焼く側に書き足さずに済む。numbaは引数の型（dtype・並び・読み取り専用か）ごとに
   別々にコンパイルするため、道の値の配列は`kernel_array`で1つの型へ揃える——揃えないと、焼いたものと型の違う呼び出しが本番で初めてコンパイルを払う。
   焼き漏れは、焼いたあとの別のプロセスで生成を動かして見る（`backend/tests/first_generation_after_baking.py`）。
-- **GILを放す**: Pythonから呼ぶJITは`nogil=True`でコンパイルする。エンジンは生成の重い段（コストの合成・
-  探索用グラフの派生物・置いた点と目的地の寄せ・道の選び・送られたルートの確かめと突き合わせ・候補の組み立て）をどれも`services/generation_slots.py: run_step`（`asyncio.to_thread`）の先で流すので、その間もイベントループ（地図のタイル・
-  ジョブのポーリング）と、同時に走るほかの生成が止まらない。スレッドは`asyncio.to_thread`の既定のプールを
+- **GILを放す**: JITは`nogil=True`でコンパイルする（`backend/tests/test_jit_nogil.py`が`app`のモジュールの最上位のJITを全部見る）。エンジンは生成の、区間の数に比例する段（探索の範囲の矩形・コストの合成・
+  探索用グラフの派生物・置いた点と目的地の寄せ・道の選び・送られたルートの確かめと突き合わせ・候補の区間の読み込みと組み立て）をどれも`services/generation_slots.py: run_step`（`asyncio.to_thread`）の先で流すので、その間もイベントループ（地図のタイル・
+  ジョブのポーリング）と、同時に走るほかの生成が止まらない。候補の数だけの仕事（候補を並べて名前を付ける）はループの上で流す。スレッドは`asyncio.to_thread`の既定のプールを
   タイルのディスクI/Oと共有する——1回の生成は段を順に待つので、同時に使うスレッドは同時の生成の上限
   （`config.py: Settings.generate_max_concurrent`）の数まで。道の選びだけは、その段の中でさらに自分のスレッドを使う。
   キャッシュが効く条件（CPUの型・元のファイルの更新時刻）は[tech-stack.md](../../architecture/tech-stack.md)
@@ -488,7 +488,7 @@ DB は読まない）。
   （`node_ids[i]`が`edge_ids[i]`の始点、末尾が終点）。
 - **`RouteCandidate.edge_ids`は畳む前の経路そのもの**（`_build_candidate`が
   `edges_in_path`から起点順に載せる）。`segments`は約500m単位へ畳まれてEdgeと1対1に
-  ならないため、経路の同一性を判定できるのはこちらだけ。**差し替えた経路もこのidの列で
+  ならないため、経路の同一性を判定できるのはこちらだけ。**ルート編集で送り返す経路もこのidの列で
   受け取って評価し直す**——ステートレスのため、経路の指定はこの形でしか受けられない。
 
 
@@ -521,17 +521,17 @@ DB は読まない）。
 | `POST /api/routes/generate/{job_id}/more` | 終わった生成の続きを探すジョブを起こし、202で`job_id`を返す（`api/routers/routes.py: search_more_routes`）。続きの材料（`infrastructure/job_registry.py: JobDone.sequel`）は頼むたびに打ち切りまでの時間を数え直す（`infrastructure/job_registry.py: renewed_sequel`）。同じ生成に重ねて頼むと、前に頼んだ続きを取り消す。続きが終えると材料は続きのジョブへ移り、渡し終えた生成へ頼むと、材料を持つ先（`infrastructure/job_registry.py: sequel_holder`）から続ける。持っていない・続けて探せないときは`domain/errors.py: SequelExpiredError`の410。材料を作ってから道路網・道の重さが変わっていたら、続きのジョブが`sequel_lost`を立てた失敗で終わる |
 | `DELETE /api/routes/generate/{job_id}` | 生成をやめる（`services/generation_slots.py: GenerationSlots.cancel`）。待ちに並んでいればその場で抜け、作っている途中なら計算の段の切れ目で止めて枠を返す。やめたジョブは`domain/errors.py: GENERATION_CANCELLED_MESSAGE`の失敗として残る。終わった・知らないジョブにも204 |
 
-- **バックグラウンドジョブはリクエストスコープのDBセッションを使えない**。
+- **バックグラウンドジョブは応答を返したあとも走るので、リクエストの依存を使えない**。
   ハンドラへは開き方（`api/dependencies.py: get_route_generation_setup_opener`）を注入し、ジョブは要求の条件を
-  束ねた開き方を`services/route_generation_setup.py: generate_route_candidates`へ渡す。そこが独立したセッションを開き、
-  対象（周回・経由地と目的地・差し替えた経路）で分岐して候補を作る。ジョブの受付（`services/route_generation_job.py: admit_route_generation`）と
+  束ねた開き方を`services/route_generation_setup.py: generate_route_candidates`へ渡す。そこが道路網を1度だけ読んでエンジンを組み、
+  対象（長さの指定あり・なし・今のルートの変更）で分岐して候補を作る。ジョブの受付（`services/route_generation_job.py: admit_route_generation`）と
   応答の組み立て（`services/route_generation_job.py: generate_route_response`）は、ルーターでなくジョブの側が持つ。
 - **エンジンを組むのは`services/route_generation_setup.py: assemble_route_generation_setup`だけ**。ルート生成の
   ジョブとテストのどれもここを通り、省略された評価条件（利用者の値・巡航速度・避け方）の既定もここで1度だけ決める。
   エンジンは既定を持たず、解決済みの値だけを受け取る——既定を2か所で持つと、経路ごとに
   違う条件で探すことになり、しかもどちらも正常に見える。
 - **画面の操作で届く上限の外れは、日本語の文で断る**（`domain/route_request.py: _request_error`）。
-  例: 経由地の数・経由地と目的地の遠さ・つないで組んだ経路の長さ。画面は422の文を結果欄へ
+  例: 経由地の数・経由地と目的地の遠さ・地図に描いた線の長さ。画面は422の文を結果欄へ
   そのまま出すため、組み込みの制約の英語の文（`ValueError`なら「Value error, 」の前置き）が利用者に見える。
   件数の制約は契約（OpenAPI）に載せるため残し、制約より先に動く検証（`mode="before"`）で日本語にする。
   画面から届かない値は組み込みの文のままにする。

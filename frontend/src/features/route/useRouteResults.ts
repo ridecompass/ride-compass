@@ -112,10 +112,19 @@ export function useRouteResults(told: RouteResultsEvents) {
 
   const clearNews = useCallback(() => setNews(NO_NEWS), []);
 
+  // 続きの結果が届いたときの選び（届くのは待った後なので、そのときの値を読む）。
+  const selectionNow = useRef(selection);
+  useEffect(() => {
+    selectionNow.current = selection;
+  });
+
   /** 続きの結果を候補に入れる: 軽くなった候補はその場で差し替え（名前は並びの番号で決まるので変わらない）、新しい候補は後ろに足す。
-   * 新しい候補があれば、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。 */
+   * 新しい候補があれば、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。`holding`（走行中か編集中）なら、
+   * 新しい候補を足すだけにし、選んでいるルートも差し替えず、選びと地図を動かさない（案内しているルート・編集しているルートの元を替えない）。 */
   const mergeMore = useCallback(
-    ({ routes: added, renewed, best }: MoreRoutes) => {
+    ({ routes: added, renewed: found, best }: MoreRoutes, holding: boolean) => {
+      const kept = holding ? selectionNow.current.routeId : null;
+      const renewed = found.filter((route) => route.id !== kept);
       const replaced = new Map(renewed.map((route) => [route.id, route]));
       setGenerated((current) =>
         [...current.map((route) => replaced.get(route.id) ?? route), ...added].map((route) => ({
@@ -129,6 +138,7 @@ export function useRouteResults(told: RouteResultsEvents) {
           ...added.map((route) => [route.id, "added"] as const),
         ]),
       );
+      if (holding) return;
       if (added.length > 0) {
         setSelection({ ...NO_SELECTION, routeId: added[0].id });
         showOnMap(added[0], true);
@@ -139,9 +149,10 @@ export function useRouteResults(told: RouteResultsEvents) {
     [selectSegment, showOnMap],
   );
 
-  // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは`focusRoute`か`selectAndFocus`が頼む）。
-  const select = useCallback(
-    (routeId: string, reused: boolean) => {
+  /** ルートを選ぶ（候補のカード・地図の候補の線）。押していた区間は外し、地図は動かさない（収めるのは`focusRoute`か`showRoute`が頼む）。
+   * `reused`は、編集で作った経路が既にある候補と同じ道だったので、足さずにその候補を選んだこと。 */
+  const selectRoute = useCallback(
+    (routeId: string, reused = false) => {
       selectSegment(null);
       setSelection({ ...NO_SELECTION, routeId, reused });
     },
@@ -151,34 +162,26 @@ export function useRouteResults(told: RouteResultsEvents) {
   /** ルート`route`の全体を、今より寄る場合も含めて見えている所いっぱいに収める。 */
   const focusRoute = useCallback((route: RouteCandidate) => showOnMap(route, true), [showOnMap]);
 
-  const selectAndFocus = useCallback(
-    (route: RouteCandidate, reused: boolean) => {
-      select(route.id, reused);
+  /** ルートを選び、その全体へ地図を収める（`reused`は`selectRoute`と同じ）。 */
+  const showRoute = useCallback(
+    (route: RouteCandidate, reused = false) => {
+      selectRoute(route.id, reused);
       showOnMap(route, false);
     },
-    [select, showOnMap],
+    [selectRoute, showOnMap],
   );
 
   /** ルート編集で作ったルートを足して選ぶ。idは、ほかのルートと重ならないものを編集の側が振る。 */
   const addEdit = useCallback(
     (route: RouteCandidate, origin: RouteCandidate) => {
       setEdits((current) => [...current, { route, originId: origin.id, origin }]);
-      selectAndFocus(route, false);
+      showRoute(route);
     },
-    [selectAndFocus],
+    [showRoute],
   );
 
   /** 候補・選択を消す。 */
   const clear = useCallback(() => replaceWithGenerated([]), [replaceWithGenerated]);
-
-  /** ルートを選ぶ（候補のカード・地図の候補の線）。地図は動かさない。 */
-  const selectRoute = useCallback((routeId: string) => select(routeId, false), [select]);
-
-  /** ルートを選び、その全体へ地図を収める。 */
-  const showRoute = useCallback((route: RouteCandidate) => selectAndFocus(route, false), [selectAndFocus]);
-
-  /** 編集で作った経路が既にある候補と同じ道だったので、足さずにその候補を選んで収める。 */
-  const selectReused = useCallback((route: RouteCandidate) => selectAndFocus(route, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
   const entries = useMemo(
@@ -236,7 +239,6 @@ export function useRouteResults(told: RouteResultsEvents) {
     selectRoute,
     showRoute,
     focusRoute,
-    selectReused,
   };
 }
 

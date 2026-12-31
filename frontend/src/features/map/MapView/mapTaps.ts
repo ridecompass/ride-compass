@@ -1,9 +1,5 @@
-import {
-  BAND_HIT_TARGET,
-  BAND_NUMBER_PROPERTY,
-  ROAD_HIT_TARGET,
-  ROAD_ID_PROPERTY,
-} from "@/features/map/scene/groups/bands";
+import { BAND_HIT_TARGET, BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
+import { ROAD_HIT_TARGET, ROAD_ID_PROPERTY } from "@/features/map/scene/groups/drawnRoads";
 import type { Map as MapLibreMap, MapGeoJSONFeature, MapMouseEvent, MapTouchEvent, Subscription } from "maplibre-gl";
 
 import type { Coordinates, RoadMapLayerView, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
@@ -21,7 +17,7 @@ import { shownRoadTracksOf } from "@/features/map/scene/groups/roadLines";
 import { withFreshFrames } from "@/features/map/useTimeFrames";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { distinctFacilities, facilityOf } from "@/components/MapPopup/facilityRows";
-import type { MapPopupControls } from "@/features/map/MapView/useMapPopups";
+import type { MapPopup, MapPopupControls } from "@/features/map/MapView/useMapPopups";
 import { pointMembers } from "@/lib/mapDisplay/pointLayers";
 import { nearestEdge } from "@/lib/localPlane";
 import { groundMetersPerPixel } from "@/lib/mapScale";
@@ -53,8 +49,8 @@ export interface MapTapState {
   tapMode: MapTapMode;
   /** 走行中のロックの間か・ペンで帯を描いている間か。その間は押しても何もしない（雨粒・なぞる指を押しと取らない）。 */
   tapsLocked: boolean;
-  /** 地図の小窓を開いているか。開いている間に何も無い所を押すと、小窓を閉じるだけにする。 */
-  popupShown: boolean;
+  /** 地図に出している小窓（無ければnull）。開いている間に何も無い所を押すと、小窓を閉じるだけにする。 */
+  popup: MapPopup | null;
   onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => void;
   /** 選んでいる候補。押した区間は、この候補の同じ番号の区間。 */
   selectedRoute: { readonly segments: readonly RouteSegmentDetail[] } | null;
@@ -156,7 +152,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const features = interactiveFeaturesAt(e.point);
     const hit = openableAt(features);
     if (hit !== null) return { hitsTarget: true, run: () => openHit(hit, e, features) };
-    const { popupShown, tapMode } = latest.current;
+    const { popup, tapMode } = latest.current;
     if (tapMode === "band") {
       return {
         hitsTarget: false,
@@ -166,7 +162,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
         },
       };
     }
-    if (popupShown || tapMode !== "open") return { hitsTarget: false, run: popups.close };
+    if (popup !== null || tapMode !== "open") return { hitsTarget: false, run: popups.close };
     return { hitsTarget: false, run: () => popups.openSpot([e.lngLat.lng, e.lngLat.lat]) };
   }
 
@@ -208,9 +204,13 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   /** 何度目の押しか。近い道の答えが、それを問うた押しのものかを見分ける。 */
   let roadAsk = 0;
 
-  // 押した所に近い道を backend に問い、近い順の先頭の道の小窓を開く。
+  // 押した所に近い道を backend に問い、近い順の先頭の道の小窓を開く。問う間に地図の押しの外で押して開いた小窓か押す意味が
+  // 替わったら（ピンを押して小窓を開いた・描き始めた・走り出した）、答えは捨てる。区間の小窓は区間の選びから出るので比べない
+  // （続きの検索の結果が届くと選びが外れ、利用者が何もしなくても替わる）。
   async function openRoadAt(e: PointedAt) {
     const ask = roadAsk;
+    const openedOf = (popup: MapPopup | null) => (popup?.kind === "segment" ? null : popup);
+    const { popup: asked, tapMode: askedMode, tapsLocked: askedLocked } = latest.current;
     const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
     // 道の層の値は、地図が今塗っている路面タイルのコマで backend が求める（地図の線の色と同じ値）。押すたびの補助の操作なので、
     // 取れなければ道が無いのと同じに扱う（古い印で断られたら、コマの一覧を読み直す）。
@@ -218,8 +218,9 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
       () => null,
     );
     const road = near?.[0] ?? null;
+    const { look, roadLayers, popup, tapMode, tapsLocked } = latest.current;
     if (ask !== roadAsk || road === null) return;
-    const { look, roadLayers } = latest.current;
+    if (openedOf(popup) !== openedOf(asked) || tapMode !== askedMode || tapsLocked !== askedLocked) return;
     popups.openRoad({
       tracks: shownRoadTracksOf(road.layers, roadLayers, look.layerVisibility, look.roadAvoidance),
       lngLat,

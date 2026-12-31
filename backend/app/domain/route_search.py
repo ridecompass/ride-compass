@@ -7,7 +7,7 @@ import numpy as np
 
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.lens_total import round_lens_values
-from app.domain.route import COST_SECONDS_DECIMALS, CandidateOrder, EvaluatedRoute
+from app.domain.route import COST_SECONDS_DECIMALS, CandidateOrder
 
 
 @dataclass(frozen=True)
@@ -72,11 +72,3 @@ def order_of_length(unit: float) -> CandidateOrder:
 def order_of_total(cost_seconds: float) -> CandidateOrder:
     """目標距離が無い生成と、区間を乗り換えた経路の、並べた値。`cost_seconds`は費用の合計の秒。"""
     return CandidateOrder(per_km=False, seconds=round(cost_seconds, COST_SECONDS_DECIMALS))
-
-
-def quickest_route(drafts: list[EvaluatedRoute]) -> EvaluatedRoute | None:
-    """最速の印を付ける1本。見積もりの所要時間がいちばん短い候補（同着は並びの先の方）。候補が2本に満たないなら、比べる相手が
-    無いのでNone。"""
-    if len(drafts) < 2:
-        return None
-    return min(drafts, key=lambda draft: draft.estimated_duration_seconds)

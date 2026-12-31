@@ -137,8 +137,8 @@ def flatten_spans(start: np.ndarray, points: np.ndarray, forward: np.ndarray, el
     for row in range(len(points)):
         total += max(points[row] - 1, 0) + (len(fill_grade) if unknown_m[row] > 0 else 0)
     span_row = np.empty(total, dtype=np.int32)
-    span_length = np.empty(total, dtype=np.float32)
-    span_grade = np.empty(total, dtype=np.float32)
+    span_length = np.empty(total)
+    span_grade = np.empty(total)
     span_carries = np.zeros(total, dtype=np.bool_)
     found = 0
     for row in range(len(points)):
@@ -206,7 +206,7 @@ def profile_spans(profiles: ElevationProfiles, distance_m: np.ndarray) -> Profil
         np.asarray(profiles.distribution.grade, dtype=np.float64), np.asarray(profiles.distribution.share, dtype=np.float64),
         profiles.max_grade)
     count = np.bincount(span_row, minlength=len(points)).astype(np.int32)
-    return ProfileSpans(np.cumsum(count, dtype=np.int64) - count, count, length, grade, carries, unknown,
+    return ProfileSpans(np.cumsum(count, dtype=np.int64) - count, count, length.astype(np.float32), grade.astype(np.float32), carries, unknown,
                         row_elevations_m(start, points, elevation))
 
 
@@ -262,38 +262,15 @@ def profile_summaries(start: np.ndarray, points: np.ndarray, forward: np.ndarray
     return summaries
 
 
-@njit(cache=True, nogil=True)
-def _known_grades(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
-                  distance_m: np.ndarray, max_grade: float) -> tuple[np.ndarray, np.ndarray]:
-    """値のある点の間の`(順方向に読んだ勾配, 長さ)`。"""
-    total = 0
-    for row in range(len(points)):
-        total += max(points[row] - 1, 0)
-    grades = np.empty(total)
-    lengths = np.empty(total)
-    found = 0
-    for row in range(len(points)):
-        count = points[row]
-        if count < 2:
-            continue
-        first = start[row]
-        for i in range(count - 1):
-            step = distance_m[row] * (position[first + i + 1] - position[first + i])
-            grade = interval_grade(elevation_m[first + i], elevation_m[first + i + 1], step, max_grade)
-            if not np.isnan(grade):
-                grades[found] = grade
-                lengths[found] = step
-                found += 1
-    return grades[:found], lengths[:found]
-
-
 def grade_weights(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray, position: np.ndarray,
                   distance_m: np.ndarray, max_grade: float) -> np.ndarray:
     """区間ごとに1行で渡した点の間の、順方向に読んだ勾配の階級ごとの道のり。区間を束に分けて足し合わせた和を
     `distribution_of`へ渡すと、全区間を一度に渡したときと同じ分布になる。"""
-    grades, lengths = _known_grades(np.asarray(start, dtype=np.int64), np.asarray(points, dtype=np.int64),
-                                    np.asarray(elevation_m, dtype=np.float32), np.asarray(position, dtype=np.float32),
-                                    np.asarray(distance_m, dtype=np.float64), max_grade)
+    count = len(points)
+    # 標高の分からない道のり（`unknown_m`）を0で渡すので、埋める勾配と割合の配列は読まれず、空でよい。
+    _, lengths, grades, _ = flatten_spans(np.asarray(start, dtype=np.int64), np.asarray(points, dtype=np.int64), np.ones(count, dtype=np.bool_),
+                                          np.asarray(elevation_m, dtype=np.float32), np.asarray(position, dtype=np.float32),
+                                          np.asarray(distance_m, dtype=np.float64), np.zeros(count), np.empty(0), np.empty(0), max_grade)
     bins = np.clip(np.rint(grades / _DISTRIBUTION_STEP).astype(np.int64) + len(GRADE_CLASSES) // 2, 0, len(GRADE_CLASSES) - 1)
     return np.bincount(bins, weights=lengths, minlength=len(GRADE_CLASSES)).astype(np.float64)
 

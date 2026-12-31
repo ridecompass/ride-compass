@@ -6,24 +6,24 @@ import type { MapLens } from "@/lib/mapDisplay/mapLens";
 import { NO_DATA_LEGEND_BAND, type MapColorLegendBand } from "@/lib/mapDisplay/mapColorLegend";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { LegendEntry } from "@/lib/mapDisplay/legendFilter";
-import type { LensId } from "@/lib/mapDisplay/routeStyleModes";
+import { routeLens, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import type { MapCatalog } from "@/features/map/mapCatalog";
 
 /** レンズの凡例。地図がいま塗っているものの凡例だけを出す——塗っていない間に出すと、
- * 地図のどこにも無い色見本の表になる。ルート確定後はルート線のモードの凡例。 */
+ * 地図のどこにも無い色見本の表になる。ルート確定後はルート線を塗るレンズの凡例。 */
 export function lensLegend(
   lens: LensId,
   hasDetail: boolean,
-  catalog: Pick<MapCatalog, "routeStyleModes" | "lenses">,
+  catalog: Pick<MapCatalog, "lenses">,
 ): readonly LegendEntry[] {
-  if (hasDetail) return catalog.routeStyleModes.find((mode) => mode.id === lens)?.legend ?? [];
-  const painted = catalog.lenses.find((candidate) => candidate.lensId === lens);
+  const painted = hasDetail
+    ? routeLens(catalog.lenses, lens)
+    : catalog.lenses.find((candidate) => candidate.lensId === lens);
   return painted === undefined ? [] : mapLensLegend(painted);
 }
 
 /** 地図上の色分け凡例。地図の線と同じ配色・しきい値から段階ラベル付きの凡例を組み立てる。
- * 末尾の「データなし」は値を受け取れなかった道路の受け皿で、ルート確定後のルート線の凡例（`routeStyleModes.ts`）と
- * 段階の並び・キーを揃える。 */
+ * 末尾の「データなし」は値を受け取れなかった道路・区間の受け皿。 */
 function mapLensLegend(lens: MapLens): MapColorLegendBand[] {
   const bands = valueBands(lens.display).map(({ key, label, color }) => ({ key, label, color }));
   return [...bands, NO_DATA_LEGEND_BAND];

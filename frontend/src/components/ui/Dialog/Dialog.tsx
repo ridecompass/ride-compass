@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { createContext, useContext, useMemo, type ComponentProps } from "react";
+import { createContext, useContext, useMemo, useRef, type ComponentProps } from "react";
 
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -41,17 +41,55 @@ interface DialogContentProps {
   /** 重なり順（globals.cssの--z-*）。`confirm`は確認の窓と、利用者の操作の結果を知らせる窓で、開いた浮きパネル（「地図に表示する
    * 情報」の一覧・地点の小窓・全面の画面等）があってもその上に出す。 */
   layer?: "panel" | "confirm";
+  /** 閉じたあと。渡すと、開いた口へ焦点を戻す既定の代わりに、呼び手がここで焦点を移す。 */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 const DIALOG_LAYER = { panel: "z-(--z-floating-panel)", confirm: "z-(--z-confirm-dialog)" };
 
-export function DialogContent({ title, children, layer = "panel" }: DialogContentProps) {
+/** `element`へ焦点を移し、移ったかを返す（消えた・押せない・隠れた要素は焦点を受けない）。 */
+function focusOn(element: Element): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  element.focus();
+  return document.activeElement === element;
+}
+
+/** 窓を開いた所へ、閉じたら焦点を戻す（Radix は Trigger の部品から開いた窓にしか戻さない）。消えていればその近くへ。 */
+function useReturnFocus(onCloseAutoFocus?: (event: Event) => void) {
+  const opener = useRef<{ element: Element; ancestors: Element[] } | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      const element = document.activeElement;
+      const ancestors: Element[] = [];
+      for (let up = element?.parentElement; up && up !== document.body; up = up.parentElement) ancestors.push(up);
+      opener.current = element && element !== document.body ? { element, ancestors } : null;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      const from = opener.current;
+      opener.current = null;
+      if (onCloseAutoFocus) return onCloseAutoFocus(event);
+      event.preventDefault();
+      if (!from || focusOn(from.element)) return;
+      from.ancestors.some(
+        (ancestor) =>
+          ancestor.isConnected &&
+          Array.from(
+            ancestor.querySelectorAll(":is(button, [href], input, select, textarea, [tabindex]):not([tabindex='-1'])"),
+          ).some(focusOn),
+      );
+    },
+  };
+}
+
+export function DialogContent({ title, children, layer = "panel", onCloseAutoFocus }: DialogContentProps) {
   const t = useTranslations("common");
   useBackClosesDialog();
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className={cn("fixed inset-0 bg-black/40", DIALOG_LAYER[layer])} />
       <RadixDialog.Content
+        {...returnFocus}
         className={cn(
           "fixed left-1/2 top-1/2 w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
           DIALOG_LAYER[layer],
@@ -108,6 +146,7 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** 見出しの問いに添える本文。問いだけで足りれば渡さない。 */
   children?: React.ReactNode;
+  onCloseAutoFocus?: DialogContentProps["onCloseAutoFocus"];
 }
 
 // 消す等の取り消せない操作や、事故で起きると困る操作の前の確認の窓。確かめるボタンを押したときだけonConfirmを呼び、閉じるのは
@@ -120,6 +159,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   children,
+  onCloseAutoFocus,
 }: ConfirmDialogProps) {
   const t = useTranslations("common");
   return (
@@ -129,7 +169,7 @@ export function ConfirmDialog({
         if (!next) onCancel();
       }}
     >
-      <DialogContent title={title} layer="confirm">
+      <DialogContent title={title} layer="confirm" onCloseAutoFocus={onCloseAutoFocus}>
         {children && <p className={cn(textVariants({ variant: "hint" }), "mb-3")}>{children}</p>}
         <div className="flex justify-end gap-2">
           <Button usage={t("dialog.cancelUsage")} onClick={onCancel}>

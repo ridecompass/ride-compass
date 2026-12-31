@@ -120,8 +120,8 @@ OSMは**行だけを絞り、タグは絞らない**。タグは容量の1.9%し
 | 探索可否（0次フィルタ） | `domain/legal_rules.py: PROHIBITED_RULES` | 探索グラフへ入れるか | 法規・実務判断（[費用・材料](evaluation-scoring.md)「0次ハードフィルタ」） |
 | 表示グルーピング | 管理DBの道の区分（`domain/road_classes.py: RoadClassDefinitions`。フロントは画面の設定で受け取る） | 地図でどの行に束ねるか・行の名前と、凡例の（i）から開く行の説明 | 地図の見やすさ（デプロイを待たずに管理画面で直す） |
 
-**取込スコープと探索スコープは意図的に食い違う**（幹線国道は幹線道路の把握・回避判断の
-ために取り込むが、探索からは外す）。**表示グルーピングを取込プロファイルへ機械的に
+**取込スコープと探索スコープは意図的に食い違う**（高速道路・自動車専用道路は道のつながりと地図の
+ために取り込むが、探索からは外す。幹線国道は探索に入れる）。**表示グルーピングを取込プロファイルへ機械的に
 合わせることもしない**——取込スコープを広げたときに凡例が壊れないことを優先する。
 凡例に取込対象外の値が並ぶのは、この選択の結果である。
 
@@ -233,7 +233,7 @@ LATEST_SUCCEEDED_RUNS_SQL`）を、そうでなければ前回の記録を、段
 | 段 | 何を作るか |
 |---|---|
 | `derive_topology.py` | 道を交差点で切って`road_edges`。道の区分の車道に付く区分に当たる道と、行き止まりの枝（端が1つの頂点を繰り返し外して消える区間）は道路網に入れず、残る道の2本以上が通るノードで切る（外した枝が取り付いていた頂点は、通る道が1本に減れば切らない）。区間を持つ道の鍵（`road_ways`）と区間の端点（`road_nodes`。位置は区間の形の端の点から取るので、取込範囲の外の端点も持つ。頂点に集まる道の本数は頂点を端に持つ区間の端の数で、交差点の数・JARTIC の規制の交差点中央部・道路網の頂点の列が読む）も作る。区分の定義は作り直しを始めるときに読むので、車道に付く区分と、それを持つ分け方の条件の書き換えは次の作り直しで効く |
-| `derive_nodes.py` | ノードの種別（`node_kinds`）と、信号の交差点（信号の点をまとめた場所`signal_places`と、そこに入る点`signal_place_nodes`） |
+| `derive_nodes.py` | ノードの種別と位置（`node_kinds`）と、信号の交差点（信号の点をまとめた場所`signal_places`と、そこに入る点`signal_place_nodes`） |
 | `derive_counts.py` | 区間に付く数の値（事故・停止要因・交差点）と、区間の上の柵・車止め等の点の種類（`barrier`の値の全部。止まる回数に数えない値も持つ）（`edge_counts`）と、停止要因の場所の内側の頂点と種別の組（`stop_place_nodes`。区間の数と同じ内側から書く）と、区間の上の自転車を降りるか通れない点（`edge_dismount_points`。区間のどこにあるかと種類の組で、1つの点に当たる種類は全部を持つ。難所にどれを言うかは読む側が選ぶ。エレベーターは分かれ目でも当てる）。停止要因と柵等の種類の点は、道路網の道の構成ノードにその id がある道の区間に当て、柵等の点のうち道路網の分かれ目（`road_nodes`の道の本数が交差点の下限以上の頂点）の点は当てない（OSM は分かれ目に`barrier`を置かないと決めており、置かれた点を当てると枝の道の入口の門が本線に付く） |
 | `derive_elevation.py` | 標高のタイルを区間を等しい刻みに分けた点で引き、間引いた区間の標高の断面にする（`derive_elevation.py: edge_elevation`） |
 | `derive_landcover.py` | 土地被覆の画像を区間の周りの帯で数え、区間の土地被覆の割合にする（`derive_landcover.py: edge_landcover`） |
@@ -248,7 +248,7 @@ LATEST_SUCCEEDED_RUNS_SQL`）を、そうでなければ前回の記録を、段
 
 **生データの読み方（`source`の値・キーの型）は`infrastructure/source_models.py`の副問い合わせ（JARTIC の交通規制は`infrastructure/jartic_regulation_source.py`）だけが持つ**
 （例: 道の`ways_source_sql`・`ways_lookup_sql`、ノードの`NODES_SOURCE_SQL`・`nodes_lookup_sql`、事故の
-`ACCIDENTS_SOURCE_SQL`・`accidents_within_sql`、Overtureの地点の`OVERTURE_PLACES_SOURCE_SQL`、文化財の建造物の`BUNKA_HERITAGES_SOURCE_SQL`、交通規制の`JARTIC_REGULATIONS_SOURCE_SQL`、住所の`ABR_PREFECTURES_SOURCE_SQL`・`ABR_CITIES_SOURCE_SQL`・`ABR_TOWNS_SOURCE_SQL`・`ESTAT_SMALL_AREAS_SOURCE_SQL`、土地被覆のタイル`LANDCOVER_TILES_SQL`）。
+`accidents_within_sql`、Overtureの地点の`OVERTURE_PLACES_SOURCE_SQL`、文化財の建造物の`BUNKA_HERITAGES_SOURCE_SQL`、交通規制の`JARTIC_REGULATIONS_SOURCE_SQL`、住所の`ABR_PREFECTURES_SOURCE_SQL`・`ABR_CITIES_SOURCE_SQL`・`ABR_TOWNS_SOURCE_SQL`・`ESTAT_SMALL_AREAS_SOURCE_SQL`、土地被覆のタイル`LANDCOVER_TILES_SQL`）。
 配布の列の名前・JSON の入れ子・配布元のコード（ABR の町字区分・交通規制の時刻と車両のコード・土地被覆の画素値）も、この副問い合わせか、
 副問い合わせの出す列を読み替える関数・表（交通規制の条件の組の`infrastructure/jartic_regulation_source.py: jartic_slots`、土地被覆の`infrastructure/source_models.py: LULC_CLASS_PIXELS`）が値へ戻し、
 domainの判断へは値で渡す。
@@ -779,7 +779,8 @@ MVTエンコードはPostGIS側（`ST_AsMVT`、`road_graph_repository.py`・`poi
 フィーチャーへ値の表（区間・道の値）を結合するJOINは、**主キー検索に
 なる形**を保つこと——道・ノードの生データは`natural_key`（text）が主キーのため、`natural_key::bigint`
 で突き合わせると索引が使えず、全件に対する総当たりに落ちる（`ways_lookup_sql`・`nodes_lookup_sql`）。
-点のタイルは向きが逆で、ノードの生データを空間索引で絞ってから`node_kinds`を主キー（bigint）で引く。
+点のタイルはノードの生データを読まず、種別の表（`node_kinds`）が種別と一緒に持つ位置を空間索引で引く。ノードの生データの
+大半は種別の無い点で、生データを範囲で絞ってから種別を引くと、使わない点の行まで読む。
 
 **同時実行数制限**: 路面・点のタイルは`api/routers/_tile_http.py: region_tile_semaphore`
 （`settings.road_tile_max_concurrent`）を共有する（DB接続プール上限を超えないため専用
@@ -801,7 +802,7 @@ PBF取込時にしか変わらないため、再訪時の同一タイル再取�
 |---|---|
 | `attributes.py` | `attributes.py: ElevationAttribute`・DBと道路網の置き場が運ぶ材料の配列（`attributes.py: EdgeMaterialArrays`）と、静的スコア行列を組む入力（`attributes.py: EdgeMaterialColumns`）と標高計算のSQL（[elevation.md](elevation.md)が主に扱う） |
 | `stop_place.py` | 立ち寄り先の群（`stop_place.py: StopPlaceGroup`。点のタイルの属性`stop_place.py: group`の値）・文化財の所有者から寺社を見分ける語と式・寺社をまとめる距離（`stop_place.py: TEMPLE_SHRINE_SUFFIXES`・`stop_place.py: temple_shrine_owner_sql`・較正値`place.heritage_merge_radius_m`等）・Overtureの分類の語から群への表と式（`stop_place.py: OVERTURE_GROUP_WORDS`・`stop_place.py: overture_group_sql`）・同じ店をまとめる距離とチェーンの見分け方（較正値`place.chain_merge_radius_m`・`stop_place.py: CHAIN_WORDS`・`stop_place.py: chain_text_sql`・`stop_place.py: chain_sql`）・群の決め直し（`stop_place.py: CONVENIENCE_CHAINS`・`stop_place.py: BIKE_SHARE_CHAINS`・`stop_place.py: place_group_sql`）・言語違いの同じ場所を連絡先で寄せる群と距離・日本語の名前か・連絡先の比べる形（`stop_place.py: CONTACT_MERGE_GROUPS`・`stop_place.py: japanese_name_sql`・`stop_place.py: contacts_sql`）・ATMの地点の名前の直し（`stop_place.py: store_name_sql`）・外の地図へ渡す住所（`stop_place.py: address_sql`）・名前の揃え方（`stop_place.py: normalized_sql`）・地点の検索で打った語を群・チェーンとして読む語と判断と、検索に出さない分類（`stop_place.py: PLACE_GROUP_WORDS`・`stop_place.py: queried_group`・`stop_place.py: queried_chain`・`stop_place.py: SEARCH_EXCLUDED_CATEGORIES`。使い方は[地点の検索](place-search.md)「引き方」）。配布の列と JSON の読み替え（分類の道筋・連絡先の配列と書き方の揺れ・住所の最初の1件）は`infrastructure/source_models.py: OVERTURE_PLACES_SOURCE_SQL`・`BUNKA_HERITAGES_SOURCE_SQL`が持つ |
-| `accident.py` | 警察庁の事故を地図の点に出すときの判断。生データの列から判定を組み立てるSQL断片・自転車とみなす当事者種別（本票の度分秒の読み取りは取込のアダプタ`npa_honhyo.py`が、本票の列名と当事者種別のコードの読み替えは`infrastructure/source_models.py`の事故の副問い合わせ（全件の`infrastructure/source_models.py: ACCIDENTS_SOURCE_SQL`と範囲で絞る`infrastructure/source_models.py: accidents_within_sql`が共有する）が持つ） |
+| `accident.py` | 警察庁の事故を地図の点に出すときの判断。生データの列から判定を組み立てるSQL断片・自転車とみなす当事者種別（本票の度分秒の読み取りは取込のアダプタ`npa_honhyo.py`が、本票の列名と当事者種別のコードの読み替えは`infrastructure/source_models.py`の事故の副問い合わせ（範囲で絞る`infrastructure/source_models.py: accidents_within_sql`）が持つ） |
 | `traffic.py` | OSMタグの解釈。停止要因POI・補給休憩POIの種別の引き当ての表と式（`traffic.py: TAG_KIND_RULES`・`traffic.py: rule_match_sql`・`traffic.py: first_rule_sql`・`traffic.py: vending_kind_sql`。文は`derive_nodes.py: tag_kind_sql`）、信号の判定（`traffic.py: TRAFFIC_SIGNAL_SQL`）、取込が道の頂点でなくても採る補給・休憩のタグ（`traffic.py: SUPPLY_POI_TAGS`・`traffic.py: has_supply_poi_tag`）、停止要因の数える種別への畳み方と信号の読み替え（`traffic.py: COUNT_KIND_OF`・`traffic.py: count_kind_sql`・`traffic.py: stop_kind_sql`）、通行方向の解決の表と式（`traffic.py: DIRECTION_RULES`・`traffic.py: direction_or_default_sql`・`traffic.py: physical_direction_sql`。文は`derive_way_directions.py: direction_sql`）と片方向にだけ通れるかの式（`traffic.py: one_way_sql`）・道の形の向きと逆向きのそれぞれに通れるか（`traffic.py: travel_allowed`）、交差点判定の次数しきい値、停止要因の場所・交差点を端で分け持つ割合（`traffic.py: PLACE_SHARE_PER_END`・`traffic.py: place_count_sql`）、停止要因の点のまとめ方と、範囲の境目の外へ読む幅（`traffic.py: stop_cluster_sql`・`traffic.py: STOP_CLUSTER_REACH_STEPS`）、交差点の階級（`traffic.py: HIGHWAY_RANK`）。取込のタグ（取込のアダプタが1件ずつ当てる）を除き、派生バッチへSQLとして渡す表と式で、タグを読むためだけに行を取り出さない |
 | `stop_events.py` | 止まる出来事（停止要因と曲がる所）の種類の宣言（`stop_events.py: STOP_EVENT_KINDS`）。種類ごとの置き場・名前・止まるか減速するだけか・待ちの較正値の説明を持つ。曲がる所の待ちの表の鍵（`stop_events.py: SIGNALS`・`SIZES`・`STANDINGS`・`MOVEMENTS`）と、そこから導く升（`stop_events.py: WAIT_PASSAGES`。基準の通り方`REFERENCE_PASSAGES`は升を持たない）も持つ（使い方は[探索](routing-engine.md)「探索の状態」）。較正値のidの綴り（`stop_events.py: event_share_parameter_id`・`event_seconds_parameter_id`）も持つ |
 | `divided_carriageway.py` | 上下線が分かれた道の片側かのしきい値と判定のSQL式（`divided_carriageway.py: divided_sql`）。材料`oneway`の値式（`divided_carriageway.py: oneway_material_sql`。地図の一方通行と評価が同じ式を読む）は、片方向にだけ通れる道（`traffic.py: one_way_sql`）から上下線の片側を外す |
@@ -849,5 +850,4 @@ PBF取込時にしか変わらないため、再訪時の同一タイル再取�
   （`edge_landcover`に行が無い）。ラスタが覆っていない場所でもっともらしい
   数値を書かない。覆うラスタを足して派生を流し直せば値が付く。帯は中心線から
   外の幅（`domain/tuning.py: LANDCOVER_RING_OUTER_ID`）までで、内の幅（`domain/tuning.py: LANDCOVER_RING_INNER_ID`）より内側
-  （路面そのもの）の画素は数えない——道の周りの景色を表す値で、道の舗装の画素を混ぜない。幅は派生の作り直しで効く較正値で、
-  地図の土地被覆の説明が出す幅は、`/api/client-config`の`client_tuning`が配る管理画面の今の値で埋まる。
+  （路面そのもの）の画素は数えない——道の周りの景色を表す値で、道の舗装の画素を混ぜない。幅は派生の作り直しで効く較正値。
