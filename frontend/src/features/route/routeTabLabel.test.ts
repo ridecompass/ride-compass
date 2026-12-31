@@ -2,7 +2,7 @@
 /**
  * `features/route/routeTabLabel.ts`——「ルートの候補」の一覧の並び・名前。
  * - `routeListEntries`: 生成した候補（届いた順にA・B…）・編集で作ったルート（元の候補の名前に番号）の順に置く。
- *   生成した候補は並べ方の値の小さい順に並べ替え、名前はおすすめの順のまま変えない
+ *   生成した候補は並べ方の値の小さい順に並べ替え、名前は届いた順のまま変えない
  * - `distanceGoalOf`: 距離で並べる基準（周回だけが頼んだ距離に近い順）
  *
  * ここで見ないもの:
@@ -43,6 +43,12 @@ describe("routeListEntries", () => {
       "e3:false:A-1",
       "e4:false:B-3",
     ]);
+  });
+
+  it("おすすめ順では、続きで後ろに足した候補も並べた値の小さい位置に入り、名前は届いた順のまま変わらない", () => {
+    const order = (seconds: number) => ({ order: { per_km: true, seconds } });
+    const generated = [route("a", 900, order(2.1)), route("b", 600, order(2.6)), route("c", 500, order(2.3))];
+    expect(entriesOf(routeListEntries(generated, []))).toEqual(["a:true:A", "c:true:C", "b:true:B"]);
   });
 
   it.each([
