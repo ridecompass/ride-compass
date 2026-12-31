@@ -118,6 +118,16 @@ _STAGE_USES = [(stage, param_id) for stage in STAGES for param_id in stage.tunin
 _NETWORK_USES = {TURN_BEARING_DISTANCE_ID}
 
 
+@_ON_DATABASE
+async def test_the_speed_model_stops_when_the_rider_cannot_ride_on_the_flat(road_graph_session: AsyncSession):
+    """体格と機材の組で平地の出力が0以下になると、体力と所要時間が負か NaN になる。"""
+    await TuningService(road_graph_session, TuningOverrideStore(road_graph_session)).save_value(
+        TUNING_PARAMETERS_BY_ID["speed.cda_m2"], -1.0)
+
+    with pytest.raises(TuningValueError, match="speed.cda_m2"):
+        _speed_model()
+
+
 def _outside(allowed: TuningRange | None) -> float:
     assert allowed is not None
     return next(value for value in (-2.0, 0.0, 1.5, 90.0) if not allowed.holds(value))

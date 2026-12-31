@@ -246,8 +246,8 @@ _DECLARED: dict[str, TuningParameter] = {
     REGULATION_BEARING_TOLERANCE_ID: TuningParameter(
         "交通規制の線を区間へ当てる向きの差", "度", TuningEffect.DERIVE_REBUILD,
         "JARTIC の線の規制は、区間の向きが線のそばの向きと同じか逆向きの、この角度の中にある区間にだけ当てる。広げるほど曲がった"
-        "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。90度以上では線を横切る区間にも当たり、向きが"
-        "決まらない。",
+        "道に沿う線の区間にも当たり、狭めるほど線を横切る道へ当たりにくくなる。直角まで広げると"
+        "線を横切る区間にも当たり、向きが決まらない。",
         allowed=TuningRange("0より大きく90より小さい", lambda v: 0 < v < 90),
     ),
     # --- 上下線 ---
