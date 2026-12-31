@@ -370,6 +370,18 @@ describe("道指定", () => {
   });
 });
 
+it.each([true, false])(
+  "目標距離は、編集を始めたルートが1kmあたりで並んでいたときだけ送る（1kmあたり: %s）",
+  async (perKm) => {
+    const loop = { ...LOOP, order: { per_km: perKm, seconds: 1 } };
+    const edit = startEdit({ routes: [loop] });
+    await edit.reverse();
+    edit.take();
+    await edit.draw();
+    expect(requests().map((request) => request.distance_km)).toEqual(perKm ? [10, 10] : [undefined, undefined]);
+  },
+);
+
 describe("逆回り", () => {
   it("今のルートを終わりから始まりへたどる線で頼み、ルート全体が変わる候補を1つ並べて全体を見せる。もう一度押すと、頼み直さずに変える前の形へ戻す", async () => {
     const edit = startEdit();

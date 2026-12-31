@@ -363,14 +363,16 @@ class RouteGenerator:
                           renewed=candidates[:selection.renewed], best=selection.best)
 
     async def edit(
-        self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime,
+        self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime, target_km: float | None,
     ) -> _Generated:
-        """今のルートを1か所変えた（道を変えないときは評価し直した）ルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
+        """今のルートを1か所変えた（道を変えないときは評価し直した）ルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。
+        `target_km`は元のルートを探した目標距離で、あれば候補を、その目標距離で探した生成と同じ物差し（有効距離1kmあたり）で並べた値にする。"""
         started = start_timer()
         kept = isinstance(edit.change, KeepChange)
         kind: RouteKind = "edited"
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
-        radius_km = self._first_radius_km(origin, _Order(points, max_routes, None))
+        radius_km = self._first_radius_km(origin, _Order(points, max_routes, target_km))
+        units: list[float] | None = None
         while True:
             corrected = None
             try:
@@ -384,6 +386,10 @@ class RouteGenerator:
                 if kept and end is not None:
                     kind = "loop" if end.node == context.origin_node else "destination"
                 found = await edited_routes(self._engine, context, edit, passed_points(points.waypoints), end, max_routes, start_time)
+                if target_km is not None and not isinstance(found, str):
+                    stops = await self._engine.place_stops(context, passed_points(points.waypoints), end)
+                    paths = [self._engine.path_of(context, route.edge_ids) for route, _ in found]
+                    units = await self._engine.units_of_length(context, stops, paths, target_km * 1000)
                 break
             except RoutingError as exc:
                 # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。
@@ -400,11 +406,12 @@ class RouteGenerator:
         # 変更の帯は条件に描いた帯ではないので、帯ごとの値には数えない。
         placed_bands = len(found[0][0].ride_band_km) - len(edited_bands(edit))
         routes = [route for route, _ in found]
+        orders = [order_of_total(route.cost_seconds) for route in routes] if units is None else [order_of_length(unit) for unit in units]
         best = {
-            "is_lightest": min(routes, key=lambda route: route.cost_seconds), "is_fastest": quickest_route(routes),
+            "is_lightest": routes[min(range(len(routes)), key=lambda at: orders[at].seconds)], "is_fastest": quickest_route(routes),
             "is_least_burden": min(routes, key=lambda route: route.penalty.burden_seconds), "is_shortest": min(routes, key=lambda route: route.distance_km),
         }
-        labelled = _label(routes, [order_of_total(route.cost_seconds) for route in routes],
+        labelled = _label(routes, orders,
                           [{mark for mark, chosen in best.items() if chosen is route} for route in routes], kind,
                           RIDDEN_ROUTE_NAME if kept else EDITED_ROUTE_NAME)
         return _Generated([

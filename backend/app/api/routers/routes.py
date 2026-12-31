@@ -78,7 +78,8 @@ class RouteGenerateRequest(CostPreferenceRequest):
     destination: Coordinates | None = None
     # 出発時刻。風の時間変化評価（レグごとの通過予測時刻）の起点になる。naive値はJSTとして扱い、JSTの時刻にして持つ。
     start_time: datetime
-    # ルート編集: 今のルートを1か所変えた候補を、`max_routes`本まで返す。`waypoints`は変えたあとのルートが通る順に並べ、`distance_km`は使わない。
+    # ルート編集: 今のルートを1か所変えた候補を、`max_routes`本まで返す。`waypoints`は変えたあとのルートが通る順に並べる。`distance_km`は、
+    # 元のルートを目標距離で探して1kmあたりで並べた（`order.per_km`）ときにその目標距離を送り、変えたルートを同じ物差しで並べさせる。
     edit: RouteEdit | None = None
     # 地図に描いた印（今は走りたい帯だけ）。帯は通る点にならず、沿う道の所要時間を割り引いて数える
     # （`domain/map_marks.py`）。
@@ -101,7 +102,7 @@ class RouteGenerateRequest(CostPreferenceRequest):
             check_points_within_reach(max(haversine_distance_km(origin, point) for point in points))
         if self.edit is not None:
             check_edited_waypoints(fixed)
-            self._target = EditTarget(points=fixed, edit=self.edit)
+            self._target = EditTarget(points=fixed, edit=self.edit, distance_km=self.distance_km)
         elif self.distance_km is not None:
             self._target = DistanceTarget(distance_km=self.distance_km, points=fixed)
         elif points:
