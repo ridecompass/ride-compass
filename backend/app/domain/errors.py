@@ -29,6 +29,10 @@ GENERATION_BUSY_MESSAGE = "ルート生成が混み合っています。しば�
 GENERATION_CANCELLED_MESSAGE = "ルート生成をやめました。"
 
 
+class GenerationMemoryError(Exception):
+    """生成が、1件に許したメモリを使い切って終わった。"""
+
+
 class SearchMemoryBusyError(Exception):
     """探索範囲は1回の生成に使えるメモリへ収まるが、同時に動くほかの生成が使っている分と合わせると収まらない。
 
@@ -48,5 +52,5 @@ SEQUEL_EXPIRED_MESSAGE = "時間が経ったため続きを探せません。も
 class SequelExpiredError(Exception):
     """続けて探す材料が、もう使えない（持つ時間が過ぎた・作り直した表が、材料を作った時と違う）。"""
 
-    def __init__(self) -> None:
-        super().__init__(SEQUEL_EXPIRED_MESSAGE)
+    def __init__(self, message: str = SEQUEL_EXPIRED_MESSAGE) -> None:
+        super().__init__(message)

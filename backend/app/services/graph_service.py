@@ -1,5 +1,7 @@
 import logging
 from collections.abc import Mapping, Sequence
+from contextvars import ContextVar
+from typing import Protocol
 
 import numpy as np
 
@@ -33,42 +35,62 @@ logger = logging.getLogger("ridecompass.graph")
 
 #: 生成以外（地図タイルの配信・プロセスの常駐分と、生成のあとに返しきれずに残る領域）のために取り置くメモリ。
 RESERVED_BYTES = 2 * 1024**3
-#: 1件の生成が、切り出した有向の区間1本あたりに使うメモリ（探索用グラフ・コスト配列・ターン構造・近道の表・候補の評価の合計）。
+#: 1件の生成が、切り出した有向の区間1本あたりに使うメモリの見積もり（探索用グラフ・コスト配列・ターン構造・近道の表・候補の評価の合計）。
+#: ほかの生成と同時に動かせるかだけを決める。
 BYTES_PER_EDGE = 2200
+#: 区間1本あたりこれだけのメモリにも収まらない範囲は、組まずに断る。収まるなら、見積もりが足りなくても作ってみる
+#: （使い切っても終わるのはその1件だけ。`services/generation_process.py`）。
+LEAST_BYTES_PER_EDGE = 1100
+
+
+def generation_memory_bytes() -> int | None:
+    """生成に回せるメモリ（コンテナのメモリ上限から取り置きを引いた分）。コンテナのメモリ上限が無ければNone。"""
+    limit = container_memory.memory_limit_bytes()
+    return None if limit is None else max(0, limit - RESERVED_BYTES)
+
+
+class MemoryShares(Protocol):
+    """同時に動く生成どうしが分け合うメモリの、1件の生成から見た口。"""
+
+    async def reserve(self, edges: int) -> int:
+        """区間`edges`本の生成の分を取り、取ったバイト数を返す。範囲が大きすぎれば`SearchAreaTooLargeError`、ほかの生成の分と
+        合わせて収まらなければ`SearchMemoryBusyError`。"""
+        ...
+
+    def release(self, reserved: int) -> None:
+        """`reserve`が返したバイト数を返す。"""
+        ...
 
 
 class SearchMemory:
-    """同時に動く生成どうしが分け合う、生成に回せるメモリ（コンテナのメモリ上限から取り置きを引いた分）。
+    """同時に動く生成どうしが分け合うメモリ（`generation_memory_bytes`）の元締め。
 
-    プロセスに1つ置き、生成ごとの`GraphService`へ渡す。上限を超えるとプロセスごと落ち、全員の生成と地図が止まるので、
-    生成は切り出した区間の数に比例する分を組む前に取り、終わったら返す。数えるのはイベントループの中だけで、
-    確かめてから足すまでに`await`を挟まない（別のスレッドから呼ぶとほかの生成の分と競う）。
+    アプリのプロセスに1つ置く。生成は切り出した区間の数に比例する見積もりの分を組む前に取り、終わったら返す。数えるのはイベントループの
+    中だけで、確かめてから足すまでに`await`を挟まない（別のスレッドから呼ぶとほかの生成の分と競う）。
     """
 
     def __init__(self) -> None:
         self._in_use = 0
 
-    def reserve(self, edges: int) -> int:
-        """区間`edges`本の生成の分を取り、取ったバイト数を返す。コンテナのメモリ上限が無ければ取らない（0、断らない）。
-
-        生成に回せる全部へ1件でも収まらなければ`SearchAreaTooLargeError`、ほかの生成の分と合わせて収まらなければ
-        `SearchMemoryBusyError`を送出する。
-        """
-        limit = container_memory.memory_limit_bytes()
-        if limit is None:
+    async def reserve(self, edges: int) -> int:
+        """コンテナのメモリ上限が無ければ取らない（0、断らない）。見積もりが生成に回せる全部を超える生成は、全部を取って1件だけで動く。"""
+        budget = generation_memory_bytes()
+        if budget is None:
             return 0
-        budget = max(0, limit - RESERVED_BYTES)
-        needed = edges * BYTES_PER_EDGE
-        if needed > budget:
-            raise SearchAreaTooLargeError(edges, budget // BYTES_PER_EDGE)
+        if edges * LEAST_BYTES_PER_EDGE > budget:
+            raise SearchAreaTooLargeError(edges, budget // LEAST_BYTES_PER_EDGE)
+        needed = min(edges * BYTES_PER_EDGE, budget)
         if self._in_use + needed > budget:
             raise SearchMemoryBusyError(edges, (budget - self._in_use) // BYTES_PER_EDGE)
         self._in_use += needed
         return needed
 
     def release(self, reserved: int) -> None:
-        """`reserve`が返したバイト数を返す。"""
         self._in_use -= reserved
+
+
+#: いまの生成が分け合うメモリの口。別のプロセスで動く生成は、アプリのプロセスの元締めへ頼む口をここに置く。
+SEARCH_MEMORY: ContextVar[MemoryShares] = ContextVar("search_memory")
 
 
 #: 最後に作った区分の列と、作ったときの道路網・区分の全体。どちらかが入れ替わったら作り直す。
@@ -131,7 +153,7 @@ class GraphService:
     作ったときに渡した道路網だけを切り出す（切り出しのたびに置き場を読み直さない）。
     """
 
-    def __init__(self, memory: SearchMemory, network: RoadNetwork):
+    def __init__(self, memory: MemoryShares, network: RoadNetwork):
         self._memory = memory
         self._network = network
         self._reserved = 0
@@ -153,7 +175,7 @@ class GraphService:
         # 全区間を走査するので、イベントループの外で切り出す。
         road = await run_step(_slice, self._network, bbox, reach, road_classes)
         try:
-            self._reserved += self._memory.reserve(road.edge_count)
+            self._reserved += await self._memory.reserve(road.edge_count)
         except (SearchAreaTooLargeError, SearchMemoryBusyError) as exc:
             logger.warning(
                 "探索範囲の区間がメモリに収まらないため使わない bbox=(%.2f,%.2f,%.2f,%.2f) edges=%d %s",

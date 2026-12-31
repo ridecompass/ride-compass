@@ -16,7 +16,7 @@ from app.domain.errors import SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.region import BoundingBox
 from app.domain.road_classes import current_road_classes
 from app.infrastructure import container_memory
-from app.services.graph_service import BYTES_PER_EDGE, RESERVED_BYTES, GraphService, SearchMemory
+from app.services.graph_service import BYTES_PER_EDGE, LEAST_BYTES_PER_EDGE, RESERVED_BYTES, GraphService, SearchMemory
 from tests.east_west_network import network
 
 #: `east_west_network.network()`の西側の2本の道（35.00N・139.00〜139.02E）を覆う。
@@ -45,6 +45,18 @@ async def test_a_range_too_large_for_the_memory_limit_is_refused(monkeypatch, tm
         await GraphService(SearchMemory(), road_network).get_search_slice(BBOX, None, current_road_classes())
 
     assert (raised.value.edges, raised.value.limit) == (3, 0)
+
+
+async def test_a_range_over_the_estimate_is_made_alone(monkeypatch, tmp_path, road_network):
+    """見積もりでは収まらなくても、少なくとも要るメモリが収まるなら作ってみる。その間、ほかの生成は待つ。"""
+    _memory_limit(monkeypatch, tmp_path, str(RESERVED_BYTES + 3 * LEAST_BYTES_PER_EDGE))
+    memory = SearchMemory()
+
+    road = await GraphService(memory, road_network).get_search_slice(BBOX, None, current_road_classes())
+
+    assert road.edge_count == 3
+    with pytest.raises(SearchMemoryBusyError):
+        await memory.reserve(1)
 
 
 async def test_generations_share_the_memory_by_the_size_of_their_ranges(monkeypatch, tmp_path, road_network):

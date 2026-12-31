@@ -21,7 +21,6 @@ from app.domain.route_request import DistanceTarget, RequestedConditions, RouteT
 from app.domain.strict_model import StrictModel
 from app.infrastructure import job_registry
 from app.infrastructure.debug_log import error_type_label, record_rate_limit_rejection
-from app.infrastructure.heap_release import release_freed_heap
 from app.services.generation_slots import SEARCH_CUT, SEARCH_SEQUEL, GenerationSlots, SearchCut, SearchLeft, SearchSequel
 from app.services.route_generation_setup import RouteGenerationSetup, generate_route_candidates
 
@@ -227,6 +226,3 @@ async def run_route_generation_job(
             limit.cancel()
         if acquired:
             slots.release()
-            # 生成が作って捨てた配列の領域を返す。返さないと、それまでで一番大きい生成の分が anon に残り、
-            # 生成どうしが分け合うメモリ（`services/graph_service.py: SearchMemory`）が前提にする取り置きを食う。
-            await asyncio.to_thread(release_freed_heap)

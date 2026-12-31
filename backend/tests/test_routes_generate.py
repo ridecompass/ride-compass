@@ -33,7 +33,8 @@ from app.api import dependencies
 from app.services.generation_slots import SEARCH_CUT, GenerationSlots, SearchCut, run_step
 from app.config import settings
 from app.domain.cost_axes import EFFORT_AXES
-from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE, SEQUEL_EXPIRED_MESSAGE
+from app.domain.errors import GENERATION_BUSY_MESSAGE, GENERATION_CANCELLED_MESSAGE, SEQUEL_EXPIRED_MESSAGE, GenerationMemoryError
+from app.domain.no_route_reasons import SEARCH_AREA_TOO_LARGE_REASON
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork
 from app.domain.road_classes import AvoidanceClassification
@@ -484,6 +485,15 @@ async def test_a_job_is_cut_short_only_after_it_has_routes_to_show():
         slots.finish("job")
         assert stopped()
     release.set()
+
+
+async def test_a_generation_that_used_up_its_memory_says_how_to_make_it_smaller(client, override_dependency):
+    async def run_out(call):
+        raise GenerationMemoryError
+
+    override_dependency(dependencies.get_generation_runner, lambda: run_out)
+
+    assert await _generate(client) == {"status": "failed", "error": SEARCH_AREA_TOO_LARGE_REASON, "sequel_lost": False}
 
 
 async def test_a_search_that_runs_too_long_is_cut_short_and_returns_what_it_found(monkeypatch):

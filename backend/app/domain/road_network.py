@@ -282,6 +282,11 @@ class RoadNetwork:
         latitudes, longitudes = self._corners
         return bool(latitudes[0] <= point.latitude <= latitudes[-1] and longitudes[0] <= point.longitude <= longitudes[-1])
 
+    def middle(self) -> LatLonPoint:
+        """道路網の全部のNodeに外接する矩形の真ん中の地点。"""
+        latitudes, longitudes = self._corners
+        return LatLonPoint(float(latitudes.mean()), float(longitudes.mean()))
+
     def within(self, area: BoundingBox | SearchReach) -> bool:
         """道路網の全部が範囲`area`に入るか（これより広げても、道は増えない）。"""
         return bool(area.covers(*self._corners).all())
