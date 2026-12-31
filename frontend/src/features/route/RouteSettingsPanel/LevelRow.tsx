@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { inkOf } from "@/components/ui/Text/Text";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
 import { cn } from "@/lib/cn";
 
@@ -44,15 +45,10 @@ export default function LevelRow<K extends string>({
     <div className={cn("flex flex-col pt-1 pb-1", className)}>
       <div className="flex min-h-6 min-w-0 items-center gap-1">{name}</div>
       <div className="flex items-center gap-2">
-        {/* 塗らない段（標準・数えない）は目立たない色。色の付く段は、段の色に本文の色を混ぜて同じ色合いのまま地の上で読める濃さに
-            する（明るい画面では暗く、暗い画面では明るくなる）。割合は、いちばん薄い段の色でも明るい地・暗い地で 4.5:1 以上になる量。 */}
+        {/* 塗らない段（標準・数えない）は目立たない色。 */}
         <span
           className={cn("text-caption", selected?.color ? "font-bold" : "text-muted")}
-          style={
-            selected?.color
-              ? { color: `color-mix(in srgb, ${selected.color} 45%, var(--color-foreground))` }
-              : undefined
-          }
+          style={selected?.color ? { color: inkOf(selected.color) } : undefined}
         >
           {selected?.label}
         </span>

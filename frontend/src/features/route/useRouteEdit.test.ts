@@ -296,6 +296,16 @@ describe("道指定", () => {
     expect(placed()).toEqual({ bands: [], waypoints: [], ends: [] });
   });
 
+  it("探すのが道の有無と関係なく失敗したら、理由は出すが、描いた線を道が無いとは見せない", async () => {
+    onBackend("GET", "/api/routes/generate/:id", () =>
+      Response.json({ status: "failed", error: "混んでいます", sequel_lost: false }),
+    );
+    const edit = startEdit();
+    await edit.draw();
+    expect(edit.panel()).toMatchObject({ options: null, error: "混んでいます" });
+    expect(edit.view().draw.refused).toBe(false);
+  });
+
   it("範囲の中に何も置かなくても探せる。候補が並ぶ間も旗は範囲の端に残り、段を押しても旗を引いても、置いた範囲から直せる。経由地は置いた順に頼む", async () => {
     const edit = startEdit();
     edit.place("origin", "C");

@@ -4,7 +4,7 @@
  * 見ること: 「編集」で始めると候補への操作の代わりに編集の面を出し、地図はルートだけにすること。ルートを2か所押して
  * 始点・終点を置き、間を描くと候補が並び、カードと地図の線・名前の札のどれを押しても選べること。変更すると変更した所が一覧と地図に並び、難所と合わせて押した所を地図で囲み、
  * 1つずつ取り消せ、確定すると編集で作ったルートを元のルートと重ねて出すこと。スマホでは上の帯と下の板の専用の画面を出し、変更を残して
- * 戻るときだけ確かめること。
+ * 戻るときだけ確かめること。作ったときの条件が無い候補（読み込み直して走行に戻った）では、理由を出して「編集」を押せないこと。
  *
  * ここで見ないもの: 要求の中身・取り消しの積み方・待ちと失敗 → `features/route/useRouteEdit.test.ts`。
  * グラフの重ね方 → `features/route/routeOverlay.test.ts`。
@@ -14,6 +14,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { saveRideProgress, saveRideRoute } from "@/features/ride/rideSession";
 import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { onBackend } from "@/testing/backendServer";
@@ -21,6 +22,7 @@ import {
   ELSEWHERE,
   bandTagFocusable,
   LOOP_CONDITIONS,
+  RIDDEN,
   type User,
   candidateCards,
   clickMap,
@@ -209,6 +211,16 @@ describe("ルート編集", () => {
     await press(user, translate("ride.mode.label"));
     await press(user, translate("ride.mode.end"));
     expect(screen.queryByRole("group", { name: translate("ride.bar.label") })).toBeNull();
+  });
+
+  it("読み込み直して走行に戻ったルートは、理由を出して編集を押せない", async () => {
+    saveRideRoute(RIDDEN);
+    saveRideProgress({ route: RIDDEN, km: null, resting: false }, Date.now());
+    const { user } = renderHome();
+    await screen.findByRole("group", { name: translate("ride.bar.label") });
+    await press(user, translate("ride.routePanels"));
+    expect(screen.getByRole("button", { name: EDIT })).toBeDisabled();
+    expect(screen.getByText(translate("route.edit.refusal.noConditions"))).toBeInTheDocument();
   });
 
   it("始めると、候補への操作の代わりに編集の面を出し、重ねた情報と地点・区間の操作を外して、やめると元へ戻す", async () => {
