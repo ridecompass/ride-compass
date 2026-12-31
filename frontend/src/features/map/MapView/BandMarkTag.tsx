@@ -31,7 +31,7 @@ interface BandMarkTagProps {
   name: string;
   usage: string;
   pressed: boolean;
-  /** 押せない間は、押しを下の地図へ通す。 */
+  /** 押せない間は、押しもフォーカスも受けない。 */
   pressable: boolean;
   onPress: () => void;
 }
