@@ -89,7 +89,7 @@ export function MapPinMark({
       latest.current.press.run();
     });
     element.addEventListener("keydown", (event) => {
-      if ((event.key !== "Enter" && event.key !== " ") || latest.current.press === undefined) return;
+      if ((event.key !== "Enter" && event.key !== " ") || event.repeat || latest.current.press === undefined) return;
       event.preventDefault();
       event.stopPropagation();
       latest.current.press.run();
@@ -103,6 +103,7 @@ export function MapPinMark({
     if (element === null || !placed) return;
     element.setAttribute("role", usage === undefined ? "img" : "button");
     if (usage === undefined) {
+      if (document.activeElement === element) element.blur();
       element.removeAttribute("tabindex");
       element.removeAttribute("data-usage");
     } else {
