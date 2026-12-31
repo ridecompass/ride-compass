@@ -328,7 +328,7 @@
       "stopCount": "{label} {count, number}か所",
       "burdenNone": "目立つ負荷なし",
       "regulationNone": "規制の記録なし",
-      "regulationRest": "ほか{count, number}件",
+      "rowsRest": "ほか{count, number}件",
       "regulationReference": "参考",
       "regulationReferenceNotice": "「参考」の付いた行は、ルートに反映しない参考情報です。",
       "along": "{label}沿い",
