@@ -33,7 +33,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers
 from app.domain.region import BoundingBox, SearchDisc
-from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of, outline_points
+from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of, joined_outline
 from app.domain.route import (
     MAX_ROAD_LINE_POINTS,
     Coordinates,
@@ -137,10 +137,11 @@ class RoadGraphEngine:
         return self._settings
 
     async def _build_search_graph(
-        self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime,
+        self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime, ride_bands: Sequence[RideBandMark],
     ) -> _SearchGraph | None:
         """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築する。円`disc`があれば、区間はその円で切り出す。
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
+        `ride_bands`は、要求の印の後ろに足す走りたい帯。
 
         `GraphService.get_search_slice`が切り出した区間の材料から探索の材料の表（`SearchMaterials`）を組み、費目の帳簿の式
         （`domain/ledger_costs.py`）でコスト配列を**bbox全体ぶん1回だけ**numpyで合成する。探索本体へは合成済みのnumpy配列を
@@ -192,7 +193,7 @@ class RoadGraphEngine:
                 burden_fills=network_burden_fills(road.network, self._settings),
                 settings=self._settings,
                 parameters=ledger_parameters(self._cost_preference, self._settings.tuning),
-                ride_bands=RideBandRows.of(self._ride_bands, road.edge_ends(), materials.distance_m, self._ride_band_multiplier),
+                ride_bands=RideBandRows.of((*self._ride_bands, *ride_bands), road.edge_ends(), materials.distance_m, self._ride_band_multiplier),
                 regulations=regulations,
             )
 
@@ -269,11 +270,12 @@ class RoadGraphEngine:
         now: datetime,
         *,
         covering_edge_ids: Sequence[str],
+        ride_bands: Sequence[RideBandMark] = (),
     ) -> RoadGraphContext | None:
         """`points`は置いた点（経由地・目的地）、`radius_km`はルートがその矩形の外へ届きうる長さ（置いた点だけを
         つなぐなら0）。出発地と置いた点を覆う矩形をその分だけ広げるので、途中の点がどの方位に選ばれても
         この1回の取得で足りる。`covering_edge_ids`は範囲に必ず入れる区間（送られた確定済みの経路）で、
-        道路網から引いた両端の地点も矩形に含める。
+        道路網から引いた両端の地点も矩形に含める。`ride_bands`は、要求の印の後ろに足す走りたい帯（ルート編集の変更の帯）。
 
         起点は一番近い行き来できる道へ寄せ（`road_graph_context.py: snap_point`）、寄せられなければ`RoutingError`。範囲が足りなければ
         `SearchAreaTooSmallError`。
@@ -285,7 +287,7 @@ class RoadGraphEngine:
         # 置いた点も範囲に入れる区間も無ければ、届く先は出発地からどの方位にも同じ半径なので、矩形の隅を切り出さない。
         disc = SearchDisc(origin, radius_km) if not points and not covering_edge_ids else None
 
-        search = await self._build_search_graph(bbox, disc, origin, now)
+        search = await self._build_search_graph(bbox, disc, origin, now, ride_bands)
         if search is None:
             return None
         statics, turn_structure = await self._build_search_structures(search)
@@ -353,10 +355,7 @@ class RoadGraphEngine:
         if road is None:
             return None
         path = road.path
-        lat, lon, _ = outline_points(context.road.network, context.road.rows[context.lazy_graph.edge_rows[path]])
-        # 区間の形は両端の交差点を持つので、継ぎ目の点が重なる。
-        kept = np.concatenate([[True], (lat[1:] != lat[:-1]) | (lon[1:] != lon[:-1])])
-        lat, lon = lat[kept], lon[kept]
+        lat, lon = joined_outline(context.road.network, context.road.rows[context.lazy_graph.edge_rows[path]])
         if len(lat) > MAX_ROAD_LINE_POINTS:
             # 線に沿うかは区間の両端の交差点で見るので、交差点だけの線でも同じ道を通る。
             nodes = [int(context.lazy_graph.edge_from[path[0]]), *context.lazy_graph.edge_to[path].tolist()]
@@ -368,6 +367,10 @@ class RoadGraphEngine:
             line=[Coordinates(latitude=float(a), longitude=float(b)) for a, b in zip(lat, lon, strict=True)],
             length_km=path_km(context, path.tolist()),
         )
+
+    def route_line(self, edge_ids: Sequence[str]) -> list[Coordinates]:
+        """送られたルートの道のidの列を順に走る線の点（`graph_service.py: GraphService.route_line`）。"""
+        return self._graph_service.route_line(edge_ids)
 
     def path_of(self, context: RoadGraphContext, edge_ids: Sequence[str]) -> list[int]:
         """送られたルートの道のidの列を、区間の番号の列にする。今の道路網に無い区間があれば`RoutingError`。"""

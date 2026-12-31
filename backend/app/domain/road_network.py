@@ -607,6 +607,13 @@ def outline_points(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, 
     return to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), network.edge_shape_points[rows]
 
 
+def joined_outline(network: RoadNetwork, rows: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """全体の行`rows`の区間を順に走る1本の線の点の緯度・経度（度）。区間の形は両端の交差点を持つので、継ぎ目で重なる点は1つにする。"""
+    lat, lon, _ = outline_points(network, rows)
+    kept = np.concatenate([[True], (lat[1:] != lat[:-1]) | (lon[1:] != lon[:-1])])[:len(lat)]
+    return lat[kept], lon[kept]
+
+
 def edge_profile(network: RoadNetwork, row: int) -> tuple[tuple[float, float | None], ...]:
     """全体の行`row`の区間の断面の点を、走る向きに並べた`(区間の長さに対する位置, 標高（m。値が無ければNone）)`で。"""
     points = _points_of(network.edge_profile_start, network.edge_profile_points, network.edge_forward, row)

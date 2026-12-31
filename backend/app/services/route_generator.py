@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from functools import partial
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
@@ -36,6 +37,7 @@ from app.domain.no_route_reasons import (
     UNEDITABLE_REASON,
     UNRIDABLE_AGAIN_REASON,
 )
+from app.domain.map_marks import RideBandMark
 from app.domain.route_editing import KeepChange, RouteEdit, edited_bands, edited_points
 from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
@@ -224,6 +226,7 @@ class RouteGenerator:
         start_time: datetime,
         *,
         covering_edge_ids: tuple[str, ...] = (),
+        ride_bands: tuple[RideBandMark, ...] = (),
         log_label: str,
         log_detail: str,
     ) -> "RoadGraphContext | _Unprepared":
@@ -236,7 +239,7 @@ class RouteGenerator:
         origin_label = _origin_label(origin)
         try:
             context = await self._engine.prepare(
-                origin, points, radius_km, now=start_time, covering_edge_ids=covering_edge_ids)
+                origin, points, radius_km, now=start_time, covering_edge_ids=covering_edge_ids, ride_bands=ride_bands)
         except SearchAreaTooLargeError as exc:
             logger.warning(
                 "%s origin=%s %s -> search area too large edges=%d limit=%d prepare_ms=%d",
@@ -402,11 +405,12 @@ class RouteGenerator:
         started = start_timer()
         kept = isinstance(edit.change, KeepChange)
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
+        bands = edited_bands(edit, partial(self._engine.route_line, edit.edge_ids))
 
         async def attempt(radius_km: float) -> "tuple[list[tuple[EvaluatedRoute, RouteEditResult | None]] | str, Coordinates | None, RouteKind] | _Unprepared":
             context = await self._prepare(
                 origin, [*points.placed, *edited_points(edit)], radius_km, start_time,
-                covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
+                covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), ride_bands=bands, log_label="edit", log_detail=detail)
             if isinstance(context, _Unprepared):
                 return context
             corrected: Coordinates | None = None
@@ -431,7 +435,7 @@ class RouteGenerator:
         if isinstance(found, str):
             return _Generated([], found, corrected)
         # 変更の帯は条件に描いた帯ではないので、帯ごとの値には数えない。
-        placed_bands = len(found[0][0].ride_band_km) - len(edited_bands(edit))
+        placed_bands = len(found[0][0].ride_band_km) - len(bands)
         routes = [route for route, _ in found]
         best = {
             "is_lightest": min(routes, key=lambda route: route.cost_seconds), "is_fastest": quickest_route(routes),

@@ -5378,16 +5378,12 @@
             "type": "string",
             "const": "reverse",
             "title": "Kind"
-          },
-          "band": {
-            "$ref": "#/components/schemas/RideBandMark"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "kind",
-          "band"
+          "kind"
         ],
         "title": "ReverseChange"
       },

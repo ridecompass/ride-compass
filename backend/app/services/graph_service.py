@@ -1,10 +1,13 @@
 import logging
 from collections.abc import Mapping, Sequence
 
+import numpy as np
+
 from app.services.generation_slots import run_step
 from app.domain.stopwatch import elapsed_ms, start_timer
 from app.domain.errors import SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.geo import LatLon
+from app.domain.route import Coordinates
 from app.domain.graph import parse_edge_id
 from app.domain.region import BoundingBox, SearchDisc
 from app.domain.attributes import CategoricalColumn
@@ -15,7 +18,9 @@ from app.domain.road_network import (
     RoadNetwork,
     RoadSlice,
     bbox_covering_edges,
+    edge_row_of,
     network_material_column,
+    joined_outline,
     road_class_columns,
     rows_in_bounds,
     rows_in_disc,
@@ -165,3 +170,10 @@ class GraphService:
         形の合わない鍵と道路網に無い区間は飛ばす。"""
         edges = [parsed for edge_id in edge_ids if (parsed := parse_edge_id(edge_id)) is not None]
         return bbox_covering_edges(self._network, points, edges, margin_km)
+
+    def route_line(self, edge_ids: Sequence[str]) -> list[Coordinates]:
+        """区間の鍵の列`edge_ids`を順に走る線の点（`domain/road_network.py: joined_outline`）。形の合わない鍵と道路網に無い区間は飛ばす。"""
+        rows = [row for edge_id in edge_ids
+                if (parsed := parse_edge_id(edge_id)) is not None and (row := edge_row_of(self._network, *parsed)) is not None]
+        latitudes, longitudes = joined_outline(self._network, np.array(rows, dtype=np.int64))
+        return [Coordinates(latitude=float(a), longitude=float(b)) for a, b in zip(latitudes, longitudes, strict=True)]
