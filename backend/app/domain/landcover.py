@@ -8,24 +8,23 @@ Esri×Impact Observatory Sentinel-2 10m Annual LULCの画素値ヒストグラ�
 """
 
 from dataclasses import dataclass, field, fields, replace
-from typing import Annotated, Any
+from typing import Annotated
 
-from pydantic import Field, create_model
+from pydantic import Field
 
-from app.domain.strict_model import StrictModel
 
 @dataclass(frozen=True)
 class LandcoverClass:
     """土地被覆1クラスの表示上の定義。
 
-    `LandcoverPercentages`の割合列・表示名・色を1組で持つ（配布の画素値との対応は取り込む側の
+    割合列（材料のid）・表示名・色を1組で持つ（配布の画素値との対応は取り込む側の
     `infrastructure/source_models.py: LULC_CLASS_PIXELS`が持つ）。地図タイルの
     塗り（`infrastructure/landcover_raster.py`）も、凡例と道の窓の表示名
     （frontendへは`scripts/export_openapi.py`が`landcover-classes.json`として書き出す）も、
     このレジストリだけを見る。
     """
 
-    #: `LandcoverPercentages`の対応する割合列の名前。宣言（`LANDCOVER_CLASSES`）の欄の名前から入る。
+    #: 対応する割合列の名前（材料のid）。宣言（`LANDCOVER_CLASSES`）の欄の名前から入る。
     percent_field: str = field(default="", kw_only=True)
     label: str
     #: 地図へ塗る色。配信元の公式配色をそのまま使わない——建物が鮮やかな赤で、この
@@ -114,25 +113,9 @@ LANDCOVER_CLASSES: tuple[LandcoverClass, ...] = tuple(
     replace(cls, percent_field=name) for name, cls in _CLASSES.items())
 
 
-#: 割合列の名前（名前の順）。
-PERCENT_FIELDS: tuple[str, ...] = tuple(sorted(cls.percent_field for cls in LANDCOVER_CLASSES))
-
-
 def landcover_key(percent_field: str) -> str:
     """割合列の名前（`crops_percent`）から、材料の列（`lc_crops`）・集計SQLの別名が使うクラスの鍵（`crops`）。"""
     return percent_field.removesuffix(_PERCENT_SUFFIX)
-
-
-#: 材料の割合列（`lc_*`）と1対1のモデル。**クラスの宣言から作る**
-#: ——手で並べると、宣言したクラスに対応する項目が無いまま集計だけが走り、その列の
-#: 割合がどこへも入らない（SQLは列を吐き、読む側はその名前を知らない）。
-_PERCENT_FIELDS: dict[str, Any] = {name: (float, ...) for name in PERCENT_FIELDS}
-
-LandcoverPercentages = create_model(
-    "LandcoverPercentages",
-    __base__=StrictModel,
-    **_PERCENT_FIELDS,
-)
 
 
 # 地図タイルとして配信するズーム範囲。

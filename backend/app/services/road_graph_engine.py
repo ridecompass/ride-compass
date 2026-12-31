@@ -417,7 +417,7 @@ class RoadGraphEngine:
         leg_of_edge, hours, _ = legs_along(context, path)
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[edge]) for edge, leg in zip(path, leg_of_edge, strict=True))
         regulated = context.composer.regulated_along(context.lazy_graph.edge_rows[path], np.array(hours))
-        if blocked or (regulated is not None and regulated.closed):
+        if blocked or regulated.closed:
             raise RoutingError(f"経路が、通る時刻に通れない所を通ります count={blocked}")
         return TracedLoop(bearing=None, distance_km=path_km(context, path), data=path, leg_of_edge=leg_of_edge,
                           waypoint_offsets=waypoint_offsets_along([tails[0], *heads], [None if found is None else found[0] for found in snapped]),

@@ -175,7 +175,7 @@ describe("useMapView", () => {
     expect(result.current.look).toMatchObject({ lens: UNSELECTED_LENS_ID, costsCounted: false });
   });
 
-  it("走っていない間は地図を回しても走る向きを渡さず、取り直さない。走行中は実際に走る向きを10°刻みへ丸めて速度と渡し、方位磁針の印の条件に向きが入る", async () => {
+  it("走っていない間は地図を回しても走る向きを渡さず、取り直さない。走行中は実際に走る向きを10°刻みへ丸めて渡し、方位磁針の印の条件に向きが入る", async () => {
     serve(
       undefined,
       costAxisCatalog(
@@ -189,17 +189,17 @@ describe("useMapView", () => {
 
     act(() => result.current.look.onViewportChange({ ...VIEWPORT, bearing: 30 }));
     await waitFor(() => expect(result.current.look.lensTileUrl).toBeTypeOf("string"));
-    expect(result.current.look.wayConditions).toEqual({ speed_kmh: 20 });
+    expect(result.current.look.wayConditions).toEqual({});
     const fetched = result.current.look.lensTileUrl;
 
     act(() => result.current.look.onViewportChange({ ...VIEWPORT, bearing: -42.5 }));
-    expect(result.current.look.wayConditions).toEqual({ speed_kmh: 20 });
+    expect(result.current.look.wayConditions).toEqual({});
     // 間引きの待ちを越えてから、タイルのURLが変わっていない（取り直さない）ことを見る。
     await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
     expect(result.current.look.lensTileUrl).toBe(fetched);
 
     rerender({ riding: { bearingDeg: 183, speedKmh: 15 } });
-    expect(result.current.look.wayConditions).toEqual({ bearing_deg: 180, speed_kmh: 15 });
+    expect(result.current.look.wayConditions).toEqual({ bearing_deg: 180 });
   });
 
   it("「絞り込みをすべて解除」が押せるのは地図に出しているものの凡例で隠している間だけで、出していないレイヤーの最初に隠す行は数えない", async () => {

@@ -23,7 +23,7 @@ from app.domain.strict_model import StrictModel
 _NODE_CONFIG = ConfigDict(frozen=True, allow_inf_nan=False)
 
 #: 木が読む要求の条件の名前。地図の配信の要求のクエリパラメータの名前でもある。
-_FormulaConditionName = Literal["bearing_deg", "speed_kmh"]
+_FormulaConditionName = Literal["bearing_deg"]
 
 
 #: 地図の式の木が読む走る条件（条件の葉`condition`の名前）。地図のレンズの要求のクエリパラメータの名前でもある。

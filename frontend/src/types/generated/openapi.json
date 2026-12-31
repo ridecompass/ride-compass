@@ -3239,10 +3239,7 @@
           },
           "name": {
             "type": "string",
-            "enum": [
-              "bearing_deg",
-              "speed_kmh"
-            ],
+            "const": "bearing_deg",
             "title": "Name"
           }
         },
@@ -4182,10 +4179,6 @@
           "end_km": {
             "type": "number",
             "title": "End Km"
-          },
-          "axis_id": {
-            "type": "null",
-            "title": "Axis Id"
           }
         },
         "additionalProperties": false,
@@ -4196,8 +4189,7 @@
           "name",
           "scattered",
           "start_km",
-          "end_km",
-          "axis_id"
+          "end_km"
         ],
         "title": "HardSpot"
       },
@@ -7461,14 +7453,7 @@
             "title": "Regulations"
           },
           "estimated_arrival_time": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
             "title": "Estimated Arrival Time"
           },
           "penalty": {
