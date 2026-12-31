@@ -8,7 +8,7 @@ import type { Coordinates } from "@/types/route";
 import { createBaseMap, whenBaseMapSettled } from "@/components/BaseMap/baseMap";
 import { hasBaseMapStyle } from "@/components/BaseMap/baseMapStage";
 import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
-import { basemapRoadWidthExpression, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
+import { basemapRoadWidthOf, type BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { deliveredBasemapLayers, reloadStyle } from "@/features/map/layers/mapStyleOps";
 import { registerJmaTileProtocol } from "@/features/map/layers/jmaTileProtocol";
 import type { MapLook, MapViewport } from "@/features/map/view/mapLook";
@@ -218,9 +218,7 @@ export function useMapLifecycle(
 function reportBasemapRoadWidth(map: MapLibreMap, onBasemapRoadWidth: (width: BasemapRoadWidth) => void): void {
   const layers = deliveredBasemapLayers(map);
   try {
-    // 読めない背景の地図は、描くたびでなく読み込んだときに知らせる。
-    basemapRoadWidthExpression(layers);
-    onBasemapRoadWidth((shape) => basemapRoadWidthExpression(layers, shape));
+    onBasemapRoadWidth(basemapRoadWidthOf(layers));
   } catch (error) {
     debugLog("map:error", "背景の地図の道の太さを読めない", { message: String(error) }, "error");
   }
