@@ -69,19 +69,19 @@ export function avoidanceLevelName(key: (typeof AVOIDANCE_LEVELS)[number]["key"]
   return AVOIDANCE_LEVELS.find((level) => level.key === key)!.name;
 }
 
-/** 避け方の行1つ。既定は選べる「通る」の行で、見出しは`section`。区分の鍵は`key`の`.`より後（無ければ`key`）。 */
+/** 分け方`section`の区分`classKey`の避け方の行1つ。鍵は`<分け方>.<区分>`。既定は選べる「通る」の行で、見出しは`section`。 */
 export function avoidanceRow(
-  key: string,
   section: string,
-  overrides: Partial<RoadAvoidanceView["rows"][number]> = {},
+  classKey: string,
+  overrides: Partial<Omit<RoadAvoidanceView["rows"][number], "key" | "section" | "class_key">> = {},
 ): RoadAvoidanceView["rows"][number] {
   return {
-    key,
+    key: `${section}.${classKey}`,
     section,
-    class_key: key.slice(key.indexOf(".") + 1),
+    class_key: classKey,
     heading: section,
     group: null,
-    label: key,
+    label: `${section}.${classKey}`,
     short_label: null,
     description: "",
     default: "pass",

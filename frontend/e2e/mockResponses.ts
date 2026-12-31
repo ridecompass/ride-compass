@@ -168,7 +168,7 @@ const E2E_ROAD_CLASSES = roadClassCatalog({
   avoidance: {
     levels: AVOIDANCE_LEVELS,
     sections: [{ key: "surface", label: "路面", short_label: null }],
-    rows: [avoidanceRow("unpaved", "surface", { label: "未舗装", default: "avoid" })],
+    rows: [avoidanceRow("surface", "unpaved", { label: "未舗装", default: "avoid" })],
   },
 });
 
