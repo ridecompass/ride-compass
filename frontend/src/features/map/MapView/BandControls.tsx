@@ -113,7 +113,7 @@ function ClearCell({
 }
 
 /** 必ず通る道1本。`number`は経由地の中の番号、`joins`は選んでいる候補がその道の通れない所を近くの道でつないだ数（分からなければnull）。 */
-export interface RoadOnMap {
+interface RoadOnMap {
   road: {
     id: number;
     points: readonly Coordinates[];
@@ -125,7 +125,7 @@ export interface RoadOnMap {
 }
 
 /** 必ず通る道（通る順）と、地図で引く・直す操作の知らせ先。 */
-export interface RoadEditing {
+interface RoadEditing {
   roads: readonly RoadOnMap[];
   /** 新しい道を足せないか。 */
   full: boolean;
