@@ -207,9 +207,7 @@ async def run_route_generation_job(
             job_id, f"ルート生成が{job_registry.JOB_TTL_SECONDS:.0f}秒のうちに終わりませんでした" if expired else GENERATION_CANCELLED_MESSAGE)
     # ジョブの例外は何であれジョブの失敗としてポーリングへ返す（握りつぶさない）。
     except Exception as exc:  # noqa: BLE001
-        lost = isinstance(exc, SequelExpiredError)
-        if lost and resume is not None:
-            job_registry.hand_over_sequel(resume[0], job_id)
+        lost = isinstance(exc, SequelExpiredError) and resume is not None and job_registry.hand_over_sequel(resume[0], job_id)
         if (reply := failure_reply(exc)) is not None:
             message = reply[1]
         else:

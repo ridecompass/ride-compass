@@ -181,16 +181,18 @@ async def search_more_routes(
     """終わった生成`job_id`の続きを探すジョブを起こす。進み方・結果・切り上げ・取り消しは、生成と同じ口で扱う。結果の`routes`は新しく見つかった分
     だけで、そのidは前の応答のidと重ならない。続きのジョブにも、続きを頼める。同じ生成に重ねて頼むと、前に頼んだ続きは取り消す。
 
-    続きの材料は、生成の結果と同じ時間だけ持ち、頼むたびに数え直す。続きが終えたら、材料は続きのジョブへ移る。持っていなければ410。"""
+    続きの材料は、生成の結果と同じ時間だけ持ち、頼むたびに数え直す。続きが終えたら、材料は続きのジョブへ移り、元の生成へ頼んでも
+    移った先から続ける（移った先の結果を受け取らずにやめた呼び手も、続けて探せる）。持っていなければ410。"""
     enforce_rate_limit(http_request, "generate", settings.generate_rate_limit_per_minute)
-    sequel = job_registry.renewed_sequel(job_id)
+    holder = job_registry.sequel_holder(job_id)
+    sequel = job_registry.renewed_sequel(holder)
     if sequel is None:
         raise SequelExpiredError
     generate, left = sequel
-    created = admit_route_generation(slots, client_id(http_request), failure_reply, generate, (job_id, left))
+    created = admit_route_generation(slots, client_id(http_request), failure_reply, generate, (holder, left))
     if created is None:
         raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
-    if (previous := job_registry.continue_with(job_id, created)) is not None:
+    if (previous := job_registry.continue_with(holder, created)) is not None:
         slots.cancel(previous)
     return RouteGenerateJobCreatedResponse(job_id=created)
 

@@ -107,6 +107,14 @@ def renewed_sequel(job_id: str) -> Any:
     return record.sequel
 
 
+def sequel_holder(job_id: str) -> str:
+    """`job_id`の材料を今持つジョブ。続きのジョブへ渡し終えていれば、渡した先をたどる（続きの結果を受け取らずにやめた呼び手が、
+    元のジョブへ頼み直しても続けられる）。"""
+    while isinstance(record := _JOBS.get(job_id), JobDone) and record.sequel is None and record.continued_by is not None:
+        job_id = record.continued_by
+    return job_id
+
+
 def continue_with(job_id: str, continuation: str) -> str | None:
     """終わったジョブ`job_id`の材料で続けて処理するジョブを`continuation`にする。前に頼まれた続きのジョブがあれば、そのidを返す。"""
     record = _JOBS.get(job_id)
@@ -118,7 +126,8 @@ def continue_with(job_id: str, continuation: str) -> str | None:
 
 def hand_over_sequel(job_id: str, continuation: str) -> bool:
     """続きのジョブ`continuation`が、`job_id`の材料を引き取って終えた（か、材料が使えないと分かった）ので、`job_id`の材料を捨てる。
-    `job_id`の材料で後から続きが頼まれていれば何もせずFalse（同じ材料から続けたジョブが2つ終わると、結果のidが重なる）。"""
+    `job_id`の材料で後から続きが頼まれていれば何もせずFalse（同じ材料から続けたジョブが2つ終わると、結果のidが重なる）。
+    `job_id`が既に消えていればTrue。"""
     record = _JOBS.get(job_id)
     if not isinstance(record, JobDone):
         return True

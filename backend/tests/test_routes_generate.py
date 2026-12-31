@@ -525,24 +525,27 @@ async def test_a_search_cannot_be_continued_on_a_road_network_other_than_the_one
 
 async def test_continuing_the_same_search_twice_never_returns_the_same_route_ids_twice(client, world, monotonic_clock):
     """同じ生成に続きを重ねて頼むと、前の続きは取り消す。同じ材料から続けた結果が2つ届くと、idが重なって画面の候補が入れ替わる。
-    続きが終えたら、材料は続きのジョブへ移り、元の生成からはもう続けられない。"""
+    続きが終えたあとに元の生成へ頼んでも、続きが引き取った材料から続ける（続きの結果を受け取らずにやめた画面も、続けて探せる）。"""
     town = _town()
     await world.serve(town)
     job_id = await _loops(client, town)
-    first = (await _wait(client, job_id))["result"]
+    routes = (await _wait(client, job_id))["result"]["routes"]
 
+    world.weather = GatedWeather()
     continued = []
     for _ in range(2):
         monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
         continued.append((await client.post(f"/api/routes/generate/{job_id}/more")).json()["job_id"])
+    world.weather.gate.set()
     answers = [await _wait(client, more) for more in continued]
+    monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
+    answers.append(await _wait(client, (await client.post(f"/api/routes/generate/{job_id}/more")).json()["job_id"]))
 
     assert answers[0] == {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE, "sequel_lost": False}
-    assert answers[1]["result"]["routes"]
-    routes = first["routes"] + answers[1]["result"]["routes"]
+    for answer in answers[1:]:
+        assert answer["result"]["routes"]
+        routes += answer["result"]["routes"]
     assert len({route["id"] for route in routes}) == len(routes)
-    monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
-    assert (await client.post(f"/api/routes/generate/{job_id}/more")).status_code == 410
 
 
 async def test_an_unknown_job_cannot_be_continued(client):

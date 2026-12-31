@@ -436,7 +436,7 @@ describe("戻す", () => {
 });
 
 it("待つ間に、戻す・線を直す・編集を始め直すと、頼みを取り消して結果を当てない", async () => {
-  const held = heldReplies(() => Response.json({ status: "failed", error: "テストが終わった" }));
+  const held = heldReplies(() => Response.json({ status: "failed", error: "テストが終わった", sequel_lost: false }));
   onBackend("GET", "/api/routes/generate/:id", () => held.reply());
   const cancelled = onBackend("DELETE", "/api/routes/generate/:id", () => new Response(null, { status: 204 }));
   const edit = startEdit();
