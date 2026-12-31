@@ -453,8 +453,8 @@ class EvaluatedRoute(StrictModel):
 class CandidateOrder(StrictModel):
     """生成の応答が候補を比べた値。応答はこの値の小さい順に並ぶ。"""
 
-    # 目標距離がある生成ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりにした秒（レンズの値と同じ桁へ
-    # 丸めたもの）。無い生成と、区間を差し替えて作った経路はFalseで、`seconds`は費用（`cost_seconds`）の合計。
+    # 目標距離がある生成と、その目標距離を添えたルート編集ならTrueで、`seconds`は費用を有効距離（余計に走った分を引いた道のり）1kmあたりに
+    # した秒（レンズの値と同じ桁へ丸めたもの）。ほかはFalseで、`seconds`は費用（`cost_seconds`）の合計。
     per_km: bool
     seconds: float
 

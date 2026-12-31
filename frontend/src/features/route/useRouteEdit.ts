@@ -179,12 +179,13 @@ export function useRouteEdit({
   }, []);
 
   /** ルート`current`に変更`change`をしたルートを、生成の口に頼む。経由地は、変えたあとのルートが回る向き（`reversed`）に通る順で送る。
-   * 無ければ理由を投げる。 */
-  const ask = async ({ basis, abort }: Session, { base, current, reversed }: Shape, change: RouteChange) => {
+   * 目標距離は、編集を始めたルートが1kmあたりで並んでいたときだけ送り、変えたルートを同じ物差しで並べさせる。無ければ理由を投げる。 */
+  const ask = async ({ basis, abort, shapes }: Session, { base, current, reversed }: Shape, change: RouteChange) => {
     const { routes: found, noCandidatesReason } = await generateRoutes(
       {
         ...buildGenerateRequest({
           ...basis,
+          distanceKm: shapes[0].base.order.per_km ? basis.distanceKm : null,
           waypoints: reversed ? [...basis.waypoints].reverse() : basis.waypoints,
           maxRoutes: MAX_OPTIONS,
         }),
