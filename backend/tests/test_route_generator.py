@@ -21,7 +21,7 @@ import pytest
 
 from app.domain.errors import GENERATION_BUSY_MESSAGE, RoutingError, SearchAreaTooLargeError, SearchMemoryBusyError
 from app.domain.model_settings import ModelSettings
-from app.domain.route import Coordinates, EvaluatedRoute, RouteCandidate
+from app.domain.route import Coordinates
 from app.domain.road_classes import EMPTY_ROAD_CLASSES
 from app.domain.route_request import FixedPoints
 from app.domain.route_editing import RestoreChange, RouteEdit
@@ -33,7 +33,6 @@ from app.services.route_generator import RouteGenerator
 from app.services.route_selection import SelectedRoutes
 from unittest.mock import create_autospec
 from tests.cost_axes_fixture import cost_axes
-from tests.route_world import evaluated_route
 from tests.tuning_fixture import TUNED
 
 ORIGIN = Coordinates(latitude=35.6789, longitude=139.7712)
@@ -42,18 +41,6 @@ DESTINATION = Coordinates(latitude=35.70, longitude=139.80)
 START = datetime(2026, 9, 24, 8, 0, tzinfo=JST)
 AREA_PHRASE = "候補を生成できませんでした。対応エリア外の可能性があります。"
 UNREACHABLE = "指定した経由地・目的地を通る経路が見つかりませんでした。地点や「道路」の設定を変えてお試しください。"
-
-
-def _candidate(key: str, penalty: float = 10.0, **fields) -> EvaluatedRoute:
-    """1km・所要時間100秒・代償`penalty`秒の経路。距離と所要時間が揃うので、周回の並び（1kmあたりの代償の秒）
-    と目的地の並び（費用）が同じ順になる。戦略層は名前を付け替えうるので、どの候補かは`edge_ids`で見分ける。"""
-    return evaluated_route(**{"distance_km": 1.0, "estimated_duration_seconds": 100.0, "cost_seconds": 100.0 + penalty,
-                              "direction_label": f"方位-{key}", "edge_ids": [key], **fields})
-
-
-def _identities(candidates: list[RouteCandidate]) -> list[tuple[str, str, str]]:
-    """候補ごとの（id・種類・名前）。"""
-    return [(c.id, c.kind, c.direction_label) for c in candidates]
 
 
 def _as_engine(fake):

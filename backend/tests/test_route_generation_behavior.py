@@ -15,18 +15,17 @@
 道路網と、それをエンジンへ渡す道具は`tests/route_world.py`が持つ（HTTPの入口のテストと共有）。
 """
 
-import math
 from contextlib import ExitStack
 from itertools import accumulate
 
 import numpy as np
 import pytest
 
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per_degree_longitude
+from app.domain.geo import haversine_distance_km
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork, edge_row_of
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
-from app.domain.route import Coordinates, DrawnLine, RoadLine, RoadWaypoint
+from app.domain.route import DrawnLine, RoadLine, RoadWaypoint
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
@@ -190,38 +189,7 @@ async def test_the_same_request_returns_the_same_routes(engine_over):
     assert [c.edge_ids for c in first] == [c.edge_ids for c in second]
 
 
-#: `_dead_end_network`の袋小路のノード。東の1本道（途中の2点と行き止まり）・北の先に小さな輪のある1本道・西の1本道。
-EAST_SPUR = (9001, 9002, 9003)
-NORTH_POCKET = (9101, 9102, 9103)
-WEST_SPUR = (9201, 9202)
-
-
-def _dead_end_network() -> RoadNetwork:
-    """1辺6kmの街の格子（どの道も避けたい道）に、易しい道の袋小路を3つ付けた道路網。東は南東の角から東へ3kmの
-    行き止まり、北は北西の角から北へ1kmの道の先に1辺約1kmの三角の輪、西は中ほどの西の端から西へ2kmの行き止まり。"""
-    side_km = 6
-    coordinates, ways = town_coordinates(side_km), lattice_ways(side_km * TOWN_BLOCKS_PER_KM + 1)
-    bad_ways = list(ways)
-
-    def spur(start: int, nodes: tuple[int, ...], steps: list[tuple[float, float]]) -> None:
-        lat, lon = coordinates[start]
-        previous = start
-        for node, (north, east) in zip(nodes, steps):
-            coordinates[node] = (lat + north * LAT_STEP, lon + east * LON_STEP)
-            ways[len(ways) + 1] = (previous, node)
-            previous = node
-
-    spur(town_node(0, side_km), EAST_SPUR, [(0, 1), (0, 2), (0, 3)])
-    spur(town_node(side_km, 0), NORTH_POCKET, [(1, 0), (1.9, 0.5), (1.9, -0.5)])
-    ways[len(ways) + 1] = (NORTH_POCKET[2], NORTH_POCKET[0])
-    spur(town_node(3, 0), WEST_SPUR, [(0, -1), (0, -2)])
-    return road_network(ways, coordinates, bad_ways=bad_ways)
-
-
 # --- 経由地・目的地の扱い ---
-
-
-#: 置いた点（経由地・目的地）を通る生成を見る街。
 
 
 #: 1周8kmの輪。出発地Oから北のAを通って北東のWまで2km、反対回り（南西の4点）でWまで6km。O→A→Wの向きだけ
@@ -259,30 +227,6 @@ async def test_no_loop_is_ridden_through_a_prohibited_turn_whichever_way_round_i
     for candidate in candidates:
         ways = ways_of(candidate)
         assert (4, 3) not in set(zip(ways, ways[1:]))
-
-
-#: `_relay_detour_network`の寄り道の先のノード。
-DETOUR_TIP = 6
-
-
-def _relay_detour_network(regulations: NetworkRegulations | None = None) -> tuple[RoadNetwork, Coordinates]:
-    """出発地（ノード1）を角の1つとする5角の道の、出発地の向かいの辺 A–B（ノード3–4、0.3km）の外へ、易しい道の寄り道
-    A→`DETOUR_TIP`→B（各0.7km）を付けた道路網と出発地。5角の辺は避けたい道。5角を回る周回（11.5km）も、寄り道へ回る周回（12.6km）も、12km±1.5kmに入る。"""
-    km_lon = km_per_degree_longitude(BASE_LAT)
-    far_side_km = 1.2 + math.sqrt(3.58**2 - 1.45**2)
-    east_north_km = {
-        1: (0.0, 0.0), 2: (-1.6, 1.2), 3: (-0.15, far_side_km), 4: (0.15, far_side_km), 5: (1.6, 1.2),
-        DETOUR_TIP: (0.0, far_side_km + math.sqrt(0.7**2 - 0.15**2)),
-    }
-    # 寄り道の付け根から1kmの所。遠回りは決まった長さの区間で見るので、付け根のそばの道をその長さより短くしておく。
-    for node, root, corner in ((7, 3, 2), (8, 4, 5)):
-        ratio = 1.0 / math.dist(east_north_km[root], east_north_km[corner])
-        east_north_km[node] = tuple(a + (b - a) * ratio for a, b in zip(east_north_km[root], east_north_km[corner]))
-    coordinates = {node: (BASE_LAT + north / KM_PER_DEGREE_LATITUDE, BASE_LON + east / km_lon)
-                   for node, (east, north) in east_north_km.items()}
-    ways = {1: (1, 2), 2: (7, 3), 3: (3, 4), 4: (4, 8), 5: (5, 1), 6: (3, DETOUR_TIP), 7: (DETOUR_TIP, 4), 8: (2, 7), 9: (8, 5)}
-    network = road_network(ways, coordinates, bad_ways={1, 2, 3, 4, 5, 8, 9}, regulations=regulations)
-    return network, node_point(network, 1)
 
 
 @pytest.mark.parametrize(

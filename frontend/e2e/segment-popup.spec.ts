@@ -212,6 +212,8 @@ test("モバイル: 区間の小窓で規制のタブを開くと、画面の外
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   await clickFeature(page, "routeSegment");
   await expect(popup).toBeVisible();
+  // 開いた小窓の入る所を作る寄せは、次の描画で始まる。それより前に落ち着いたと読んでずらすと、寄せがずらした後に地図を戻す。
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect.poll(settled, { timeout: 15_000 }).toBe(true);
   // 印の地点（区間の北の端）が画面の上の外へ出るまで、地図を南へずらす。
   await page.evaluate(
@@ -254,7 +256,7 @@ test("モバイル: 名前の長い道を通る区間の小窓は、地図の枠
       avoidance: {
         levels: AVOIDANCE_LEVELS,
         sections: [{ key: "highway", label: "道路の種類", short_label: null }],
-        rows: [avoidanceRow("highway.footway_bicycle", "highway", { label: "歩行者専用道（自転車可）" })],
+        rows: [avoidanceRow("highway", "footway_bicycle", { label: "歩行者専用道（自転車可）" })],
       },
     }),
   });

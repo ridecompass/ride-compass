@@ -122,10 +122,10 @@ describe("道の区分ごとの避け方の段", () => {
       levels: AVOIDANCE_LEVELS,
       rows: [
         // 選べない行（自転車が通れない道）。タイルのプロパティとその値は配られたまま読む。
-        avoidanceRow("fixed.closed", "fixed", { default: "exclude", selectable: false }),
-        avoidanceRow("surface.gravel", "surface"),
-        avoidanceRow("surface.dirt", "surface"),
-        avoidanceRow("highway.trunk", "highway", { default: "avoid" }),
+        avoidanceRow("fixed", "closed", { default: "exclude", selectable: false }),
+        avoidanceRow("surface", "gravel"),
+        avoidanceRow("surface", "dirt"),
+        avoidanceRow("highway", "trunk", { default: "avoid" }),
       ],
     },
   }).avoidance;
@@ -206,7 +206,10 @@ describe("backend が出す段の組み方の表", () => {
     const rowLevels = row.levels as unknown as Record<string, (typeof AVOIDANCE_LEVELS)[number]["key"]>;
     const choice = avoidanceChoiceOf(
       roadClassCatalog({
-        avoidance: { levels, rows: Object.keys(rowLevels).map((key) => avoidanceRow(key, key.split(".")[0]!)) },
+        avoidance: {
+          levels,
+          rows: Object.keys(rowLevels).map((key) => avoidanceRow(...(key.split(".") as [string, string]))),
+        },
       }).avoidance,
       rowLevels,
       "light",
@@ -233,7 +236,7 @@ describe("2つ以上の区分に当たる道", () => {
     roadClassCatalog({
       avoidance: {
         levels: AVOIDANCE_LEVELS,
-        rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+        rows: [avoidanceRow("surface", "paved"), avoidanceRow("surface", "gravel")],
       },
     }).avoidance,
     { "surface.gravel": "avoid" },
@@ -257,7 +260,7 @@ describe("2つ以上の区分に当たる道", () => {
       roadClassCatalog({
         avoidance: {
           levels: AVOIDANCE_LEVELS,
-          rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+          rows: [avoidanceRow("surface", "paved"), avoidanceRow("surface", "gravel")],
         },
       }).avoidance,
       { "surface.paved": "prefer", "surface.gravel": "slight_prefer" },
@@ -272,7 +275,7 @@ describe("2つ以上の区分に当たる道", () => {
         roadClassCatalog({
           avoidance: {
             levels: levelsOf(avoidStrength),
-            rows: [avoidanceRow("surface.paved", "surface"), avoidanceRow("surface.gravel", "surface")],
+            rows: [avoidanceRow("surface", "paved"), avoidanceRow("surface", "gravel")],
           },
         }).avoidance,
         { "surface.paved": "slight_avoid", "surface.gravel": "avoid" },
