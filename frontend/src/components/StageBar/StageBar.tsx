@@ -17,9 +17,9 @@ export interface Stage {
   press?: { usage: string; disabled: boolean; onClick: () => void };
 }
 
-/** 帯の操作のボタン。押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。 */
-export function StageAction(props: Omit<ComponentProps<typeof Button>, "variant" | "size">) {
-  return <Button variant={props.disabled ? "ghost" : "text"} size="sm" {...props} />;
+/** 帯の操作のボタン。押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。右端のボタンは、文字の右端を帯の端にそろえる。 */
+export function StageAction(props: Omit<ComponentProps<typeof Button>, "variant" | "size" | "className">) {
+  return <Button variant={props.disabled ? "ghost" : "text"} size="sm" className="last:pr-0" {...props} />;
 }
 
 /** 今することの1行と、選んでいるものを直す操作。 */
@@ -29,7 +29,7 @@ export function StageTask({ children, actions }: { children: ReactNode; actions?
       <p className="text-body m-0 min-w-0 flex-1 font-semibold" aria-live="polite">
         {children}
       </p>
-      <div className="flex flex-none *:last:pr-0">{actions}</div>
+      <div className="flex flex-none">{actions}</div>
     </div>
   );
 }
@@ -80,18 +80,16 @@ export function StageBar({
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center justify-between">
         {exit}
-        <div className="ml-auto flex *:last:pr-0">{actions}</div>
+        <div className="ml-auto flex">{actions}</div>
       </div>
       {mode}
       <div className="flex items-center gap-1">
-        <ol
-          aria-label={label}
-          className={cn("my-0 flex min-w-0 flex-1 list-none p-0", EDGE_START, !add && "[&>:last-child>*]:pr-0")}
-        >
+        <ol aria-label={label} className={cn("my-0 flex min-w-0 flex-1 list-none p-0", EDGE_START)}>
           {stages.map((stage, i) => {
             const isCurrent = stage.key === current;
             const mark = <StageMark stage={stage} current={isCurrent} />;
             const last = i === stages.length - 1;
+            const edge = last && !add && "last:pr-0";
             return (
               <li
                 key={stage.key}
@@ -106,6 +104,7 @@ export function StageBar({
                   <Button
                     variant={stage.press.disabled ? "ghost" : "text"}
                     size="xs"
+                    className={cn(edge)}
                     aria-current={isCurrent ? "step" : undefined}
                     {...stage.press}
                   >
@@ -116,6 +115,7 @@ export function StageBar({
                     className={cn(
                       buttonVariants({ variant: "ghost", size: "xs" }),
                       "cursor-default",
+                      edge,
                       isCurrent || stage.done ? "text-accent-text" : "opacity-50",
                     )}
                   >
