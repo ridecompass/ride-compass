@@ -14,6 +14,8 @@ import {
 import { UNSELECTED_LENS_ID, type LensId } from "@/lib/mapDisplay/routeStyleModes";
 import { Button } from "@/components/ui/Button/Button";
 import { ToggleGroup } from "@/components/ui/ToggleGroup/ToggleGroup";
+import { textVariants } from "@/components/ui/Text/Text";
+import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
 import { ClearLensIcon } from "@/components/ui/icons/icons";
 import { BurdenPaintIcon } from "@/components/ui/icons/lucideIcons";
@@ -86,8 +88,8 @@ export default function LensControl({
         <PopoverTrigger asChild>
           <Button
             variant="float"
-            size="bare"
-            className="text-body min-h-(--map-ctrl-button-size) max-w-full flex-row rounded-sm items-center gap-1 px-2.5 py-1 whitespace-nowrap"
+            size="mapPill"
+            className="max-w-full"
             aria-label={
               namesLensOnly
                 ? t("pill", { name: lensScreenName })
@@ -98,7 +100,7 @@ export default function LensControl({
           >
             {/* 道のりのグラフの「負荷の色分け」の切り替えと同じ絵で、どちらも同じ入口と分かるようにする。 */}
             <BurdenPaintIcon size={14} />
-            <span className="flex-shrink-0 font-bold">{pillLabel}</span>
+            <span className="flex-shrink-0">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 楔の形で、道を1本の物差しで塗る入口と読ませる。何も塗っていない間も見本の段を淡く出し、形をいつも見せる。 */}
             <LensScale entries={scale} muted={!painting} />
@@ -111,7 +113,7 @@ export default function LensControl({
           side="bottom"
           align="start"
         >
-          <p className="mb-1.5 font-bold">{lensScreenName}</p>
+          <p className={cn(textVariants({ variant: "heading" }), "mb-1.5")}>{lensScreenName}</p>
           {/* ピルの状態ドットの意味。titleはスマホでは出ないため、開いた先で文として読ませる。 */}
           {statusNotice && (
             <Callout tone={statusNotice.tone} className="mb-1.5" role="status">
@@ -165,7 +167,7 @@ function LensScale({ entries, muted }: { entries: readonly LegendEntry[]; muted:
   if (bands.length === 0) return null;
   return (
     // 狭いときは隣の名前より先に縮める。ボタンが中の svg の大きさと縮みを決めるので、包みの span で大きさを持たせる。
-    <span aria-hidden="true" className={`flex h-3 w-11 min-w-0 shrink-8 ${muted ? "opacity-55" : ""}`}>
+    <span aria-hidden="true" className={`flex h-3 w-7 min-w-0 shrink-8 ${muted ? "opacity-55" : ""}`}>
       <svg viewBox="0 0 44 12" preserveAspectRatio="none" style={{ width: "100%", height: "100%" }}>
         <defs>
           <linearGradient id={gradientId}>

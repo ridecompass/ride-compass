@@ -4,7 +4,9 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/ToggleGroup/ToggleGroup";
+import { textVariants } from "@/components/ui/Text/Text";
 import { useRowDescription } from "@/features/map/LegendCheckboxList/LegendRow";
+import { cn } from "@/lib/cn";
 import type { MapTheme } from "@/lib/mapTheme";
 import { MAP_OVERLAY_GROUP_LABELS } from "@/lib/mapDisplay/overlayGroups";
 
@@ -21,7 +23,7 @@ function Setting({ label, description, children }: { label: string; description:
   const hint = useRowDescription(label, description, t("infoUsage"), false);
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-1 font-bold">
+      <span className={cn(textVariants({ variant: "label" }), "flex items-center gap-1")}>
         {label}
         {hint.toggle}
       </span>

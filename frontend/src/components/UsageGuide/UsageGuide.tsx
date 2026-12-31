@@ -150,7 +150,7 @@ export default function UsageGuide({ onEnd }: UsageGuideProps) {
   return (
     <>
       <div {...{ [USAGE_GUIDE_ATTRIBUTE]: "" }} role="status">
-        {/* 案内は見出しと×の1行だけ。地図の上の段（「負荷で色分け」等）の下に開き、つまみで動かせる。浮きパネルを開いている間も、その上に出す。 */}
+        {/* 案内は見出しと×の1行だけ。地図の上の段（「負荷」等）の下に開き、つまみで動かせる。浮きパネルを開いている間も、その上に出す。 */}
         <FloatingPanel open onClose={onEnd} title={t("usageGuide.title")} layer="guide" topRem={4.25} belowMapTop />
       </div>
       {target && highlight?.element === target.element && (
