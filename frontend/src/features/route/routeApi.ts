@@ -12,8 +12,17 @@ import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 
-interface GenerateRoutesResult {
+/** 続きの検索が返す候補。 */
+export interface MoreRoutes {
+  /** 新しく見つかった候補。idは前の候補と重ならない。 */
   routes: RouteCandidate[];
+  /** 軽くなった前の候補。idは替わる前と同じ。 */
+  renewed: RouteCandidate[];
+  /** 印の欄の名前（`is_lightest`等）→前の候補も合わせて一番のもののid。 */
+  best: Readonly<Record<string, string>>;
+}
+
+interface GenerateRoutesResult extends MoreRoutes {
   conditions: GenerationConditions;
   /** routesが空のときに、backendが返した原因。 */
   noCandidatesReason?: string;
@@ -114,8 +123,8 @@ export async function generateRoutes(
   return awaitGeneration(jobId, onProgress, signal);
 }
 
-/** 終わった生成`sequel`（`GenerateRoutesResult.sequel`）の続きを探す。結果の`routes`は新しく見つかった分だけで、idは前の候補と
- * 重ならない。進み方とやめ方は`generateRoutes`と同じ。続きの材料が消えた・もう使えなければ`SequelLostError`を投げる。 */
+/** 終わった生成`sequel`（`GenerateRoutesResult.sequel`）の続きを探す。結果は`MoreRoutes`で、前の候補の
+ * うち変わらなかったものは含まない。進み方とやめ方は`generateRoutes`と同じ。続きの材料が消えた・もう使えなければ`SequelLostError`を投げる。 */
 export async function searchMoreRoutes(
   sequel: string,
   onProgress?: (progress: GenerationProgress) => void,
@@ -170,6 +179,8 @@ async function awaitGeneration(
       }
       return {
         routes: result.routes,
+        renewed: result.renewed,
+        best: result.best,
         conditions: result.conditions,
         noCandidatesReason: result.no_candidates_reason ?? undefined,
         notices: result.notices,

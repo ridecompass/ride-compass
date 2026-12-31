@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from app.domain.tuning import DISTANCE_TOLERANCE_ID, FINISH_GAP_ID, SAME_PLACE_ID, Tuning
+from app.domain.tuning import DISTANCE_TOLERANCE_ID, FINISH_GAP_ID, LEAST_GAIN_ID, SAME_PLACE_ID, Tuning
 
 
 #: 距離の指定がある時、2本のルートのどちらかが、これ以上の割合でもう1本と同じ道を走れば、同じルートとして束ねる。大半が同じ道、という決めごとで、測って選んだ値ではない。
@@ -59,10 +59,17 @@ class RouteRules:
     margin: float
     #: 同じ道とみなす幅（m）。
     same_place_m: float
+    #: 前に出したルートが軽くなったとみなす、重さの差の割合。
+    least_gain: float
 
     @classmethod
     def of(cls, tuning: Tuning) -> "RouteRules":
-        return cls(safety_margin(tuning), tuning.checked(SAME_PLACE_ID, lambda v: v > 0, "0より大きい"))
+        return cls(safety_margin(tuning), tuning.checked(SAME_PLACE_ID, lambda v: v > 0, "0より大きい"),
+                   tuning.checked(LEAST_GAIN_ID, lambda v: 0 <= v < 1, "0以上1未満"))
+
+    def lighter(self, unit: float, shown: float) -> bool:
+        """単位コスト`unit`は、前に出したルートの`shown`より、軽くなったとみなすほど軽いか。"""
+        return unit < shown * (1 - self.least_gain)
 
     @property
     def step_m(self) -> float:

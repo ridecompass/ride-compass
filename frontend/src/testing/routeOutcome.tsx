@@ -8,7 +8,7 @@ import { vi } from "vitest";
 
 import RouteOutcome from "@/features/route/RouteOutcome/RouteOutcome";
 import { routeListEntries } from "@/features/route/routeTabLabel";
-import type { RouteResults } from "@/features/route/useRouteResults";
+import type { EditedRoute, RouteResults } from "@/features/route/useRouteResults";
 import { candidatePenaltyFields, makeRouteCandidate } from "@/testing/routeFixtures";
 import { IDLE_GENERATION } from "@/testing/routeForm";
 import type { RouteCandidate } from "@/types/route";
@@ -28,12 +28,15 @@ export function resultsOf(
   state: Partial<
     Pick<
       RouteResults,
-      "generated" | "edits" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment" | "sort" | "distanceGoalKm"
+      "generated" | "selectedRouteId" | "reusedRouteId" | "selectedRouteSegment" | "sort" | "distanceGoalKm"
     >
-  > = {},
+  > & { edits?: Omit<EditedRoute, "origin">[] } = {},
 ): RouteResults {
   const generated = state.generated ?? [];
-  const edits = state.edits ?? [];
+  const edits = (state.edits ?? []).map((edit, at, all) => ({
+    ...edit,
+    origin: [...generated, ...all.map(({ route }) => route)].find(({ id }) => id === edit.originId)!,
+  }));
   const routes = [...generated, ...edits.map((edit) => edit.route)];
   const selectedRouteId = state.selectedRouteId ?? null;
   const selectedCandidate = routes.find((candidate) => candidate.id === selectedRouteId) ?? null;
@@ -55,7 +58,7 @@ export function resultsOf(
     reusedRouteId: state.reusedRouteId ?? null,
     selectedCandidate,
     shownCandidate: selectedCandidate ?? routes[0] ?? null,
-    selectedEdit: edit ? { ...edit, origin: routes.find((candidate) => candidate.id === edit.originId) ?? null } : null,
+    selectedEdit: edit ?? null,
     hasDetail: (selectedCandidate?.segments.length ?? 0) > 0,
     selectedRouteSegment: state.selectedRouteSegment ?? null,
     selectSegment: vi.fn(),
@@ -64,7 +67,9 @@ export function resultsOf(
     setSegmentOutsideMap: vi.fn(),
     segmentOnMap: { outside: false, onShow: vi.fn() },
     replaceWithGenerated: vi.fn(),
-    appendGenerated: vi.fn(),
+    news: new Map(),
+    clearNews: vi.fn(),
+    mergeMore: vi.fn(),
     addEdit: vi.fn(),
     clear: vi.fn(),
     selectRoute: vi.fn(),

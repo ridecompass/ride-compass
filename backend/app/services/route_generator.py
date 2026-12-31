@@ -68,24 +68,29 @@ _MARKS = ("is_lightest", "is_closest", "is_fastest", "is_least_burden", "is_shor
 
 def _label(
     drafts: list[EvaluatedRoute], orders: list[CandidateOrder], marks: Sequence[Collection[str]], kind: RouteKind, name: str | None = None,
-    first: int = 0,
+    ranks: Sequence[int] | None = None,
 ) -> list[RouteCandidate]:
     """並べ終えた経路へ応答のid・種類・名前・印・並べた値を付けて候補にする。候補を返す経路はすべて最後にここを通る。
 
-    idは種類と並びの位置から作り、応答の中で一意になる。続きの生成は、前に出した本数を`first`に渡し、前の応答のidと重ならないようにする。
+    idは種類と並びの位置から作り、応答の中で一意になる。続きの生成は、前の応答から通した番号を`ranks`に渡し、新しい
+    ルートのidを前の応答と重ならないように、軽くなったルートのidを前と同じにする。
     `name`を渡さなければエンジンが方位から付けた名前のまま。
     """
     return [
         RouteCandidate(**{
             **dict(draft),
-            "id": f"{kind}-{first + rank:02d}",
+            "id": _route_id(kind, rank),
             "kind": kind,
             **{mark: mark in given for mark in _MARKS},
             "order": order,
             **({"direction_label": name} if name is not None else {}),
         })
-        for rank, (draft, order, given) in enumerate(zip(drafts, orders, marks, strict=True))
+        for rank, draft, order, given in zip(range(len(drafts)) if ranks is None else ranks, drafts, orders, marks, strict=True)
     ]
+
+
+def _route_id(kind: RouteKind, rank: int) -> str:
+    return f"{kind}-{rank:02d}"
 
 
 def _origin_label(origin: Coordinates) -> str:
@@ -106,6 +111,10 @@ class _Selection:
     no_candidates_reason: str | None = None
     # 条件のとおりには出せなかったことの、利用者へ見せる知らせ。
     notices: list[str] = field(default_factory=list)
+    # `traced`の先頭の、前に出したルートの替わりの本数。
+    renewed: int = 0
+    # 続きの時の、印ごとの一番の候補のid。
+    best: dict[str, str] = field(default_factory=dict)
 
     @staticmethod
     def empty(reason: str, summary: str) -> "_Selection":
@@ -127,12 +136,16 @@ class _Generated:
     """1回の生成の結果。"""
 
     candidates: list[RouteCandidate]
-    # 候補が空のときの、利用者へ見せられる理由。
+    # 候補も`renewed`も空のときの、利用者へ見せられる理由。
     no_candidates_reason: str | None = None
     # 目的地をアクセス可能な最寄りNodeへ寄せ直したときの座標（`road_graph_context.py: ResolvedEnd.corrected_destination`）。
     corrected_destination: Coordinates | None = None
     # 条件のとおりには出せなかったことの、利用者へ見せる知らせ。
     notices: list[str] = field(default_factory=list)
+    # 続きで、前に出したルートが軽くなったもの（idは前と同じ）。
+    renewed: list[RouteCandidate] = field(default_factory=list)
+    # 続きの時の、印ごとの一番の候補のid。
+    best: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -275,23 +288,26 @@ class RouteGenerator:
         selected = await self._engine.select_routes(
             context, fixed, None if order.target_km is None else order.target_km * 1000, order.max_routes,
             None if resume is None else resume.untried)
-        if sequel is not None and not selected.out_of_time:
+        # 時間が足りずに何も出せなくても、続きなら、前に出したルートをどこまで磨いたかは残す。
+        if sequel is not None and (selected.untried is not None or not selected.out_of_time):
             sequel.left = None if selected.untried is None else SearchLeft(context.road.network.revision, selected.untried)
         first = 0 if resume is None else len(resume.untried.given)
         if selected.out_of_time:
             return _Selection.empty(OUT_OF_TIME_REASON, selected.summary)
-        if not selected.routes:
+        shown = [*selected.renewed.values(), *selected.routes]
+        if not shown:
             return _Selection.empty(order.no_routes_reason(fixed.closes), selected.summary)
 
         def arrange(drafts: list[EvaluatedRoute]) -> list[RouteCandidate]:
             order_of = order_of_length if selected.of_length else order_of_total
-            orders, marks = [order_of(route.unit) for route in selected.routes], [route.marks for route in selected.routes]
-            if not fixed.closes:
-                return _label(drafts, orders, marks, "destination", DESTINATION_ROUTE_NAME, first)
+            orders, marks = [order_of(route.unit) for route in shown], [route.marks for route in shown]
             # 目標距離がある周回の名前は、エンジンが方位から付けたもの（同じ方位に複数並びうる）。
-            return _label(drafts, orders, marks, "loop", None if selected.of_length else WAYPOINT_LOOP_NAME, first)
+            name = (None if selected.of_length else WAYPOINT_LOOP_NAME) if fixed.closes else DESTINATION_ROUTE_NAME
+            return _label(drafts, orders, marks, kind, name, [*selected.renewed, *range(first, first + len(selected.routes))])
 
-        return _Selection([route.traced for route in selected.routes], arrange, selected.summary, notices=selected.notices)
+        kind: RouteKind = "loop" if fixed.closes else "destination"
+        return _Selection([route.traced for route in shown], arrange, selected.summary, notices=selected.notices, renewed=len(selected.renewed),
+                          best={mark: _route_id(kind, rank) for mark, rank in selected.best.items()})
 
     async def _search(self, context: "RoadGraphContext", order: _Order) -> _Searched:
         """前段（置いた点を順につなぐ）→ 道の選び。"""
@@ -343,7 +359,8 @@ class RouteGenerator:
             origin_label, order.log_detail, len(candidates), selection.summary, steps, elapsed_ms(evaluate_started),
             steps_note(context.evaluate_steps_ms), elapsed_ms(started),
         )
-        return _Generated(candidates, corrected_destination=corrected, notices=selection.notices)
+        return _Generated(candidates[selection.renewed:], corrected_destination=corrected, notices=selection.notices,
+                          renewed=candidates[:selection.renewed], best=selection.best)
 
     async def edit(
         self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime,

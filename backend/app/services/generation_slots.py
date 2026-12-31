@@ -107,7 +107,7 @@ class SearchLeft:
 @dataclass
 class SearchSequel:
     """生成の続き。`resume`は、続きを探す生成が受け取る材料。生成が道を選び終えると、`left`に続けて探す材料（無ければNone）が入る。
-    道を選ぶ前に終わったか、時間が足りずに1本も見つけなかったら、`left`は置いたときのまま変わらない（前の材料からもう一度探せる）。"""
+    道を選ぶ前に終わったら、`left`は置いたときのまま変わらない（前の材料からもう一度探せる）。"""
 
     resume: SearchLeft | None
     left: SearchLeft | None

@@ -2224,6 +2224,12 @@ export interface components {
         RouteGenerateResponse: {
             /** Routes */
             routes: components["schemas"]["RouteCandidate"][];
+            /** Renewed */
+            renewed: components["schemas"]["RouteCandidate"][];
+            /** Best */
+            best: {
+                [key: string]: string;
+            };
             conditions: components["schemas"]["GenerationConditions"];
             /** No Candidates Reason */
             no_candidates_reason: string | null;

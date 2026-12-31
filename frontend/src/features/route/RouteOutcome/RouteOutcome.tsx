@@ -96,6 +96,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
           usage={tabUsage}
           entries={entries}
           compared={results.generated}
+          news={results.news}
           selectedId={selectedRoute?.id ?? null}
           // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
           onPress={(route) => {

@@ -486,18 +486,19 @@ async def test_a_search_that_runs_too_long_is_cut_short_and_returns_what_it_foun
 
 
 def _town() -> RoadNetwork:
-    """1辺4kmの街の格子（5kmの周回を、続けて何度も探せるだけの道がある）。"""
-    return road_network(lattice_ways(17), town_coordinates(4))
+    """1辺2kmの街の格子（2kmの周回を、続けて何度か探せるだけの道があり、尽きるまで探しても数秒で終わる）。"""
+    return road_network(lattice_ways(9), town_coordinates(2))
 
 
 async def _loops(client, town):
-    origin = node_point(town, town_node(2, 2))
-    body = {"latitude": origin.latitude, "longitude": origin.longitude, **ALWAYS_SENT, "distance_km": 5.0, "max_routes": 3}
+    origin = node_point(town, town_node(1, 1))
+    body = {"latitude": origin.latitude, "longitude": origin.longitude, **ALWAYS_SENT, "distance_km": 2.0, "max_routes": 3}
     return (await client.post("/api/routes/generate", json=body)).json()["job_id"]
 
 
 async def test_a_search_continues_with_new_routes_until_none_are_left(client, world, monotonic_clock):
-    """続きは前に出したルートを繰り返さず、idも前の応答と重ならない（画面は前の候補の後ろへ足す）。印は最初の応答だけが持つ。
+    """新しいルートは前に出したルートを繰り返さず、idも前の応答と重ならない（画面は前の候補の後ろへ足す）。軽くなったルートは前と同じidで、
+    前より軽い。続きの印は、画面にあるルートのidで返す。
     探し尽くしたら、続けて探せないと答え、それ以上は頼めない。続きも生成の回数の制限に数えるので、頼む前に窓を進める。"""
     town = _town()
     await world.serve(town)
@@ -511,6 +512,14 @@ async def test_a_search_continues_with_new_routes_until_none_are_left(client, wo
             job_id = response.json()["job_id"]
         answers.append((await _wait(client, job_id))["result"])
 
+    screen: dict[str, dict] = {}
+    for answer in answers:
+        for route in answer["renewed"]:
+            # 応答の値は丸めてある。
+            assert route["order"]["seconds"] <= screen[route["id"]]["order"]["seconds"]
+        screen |= {route["id"]: route for route in [*answer["renewed"], *answer["routes"]]}
+        assert set(answer["best"].values()) <= set(screen)
+    assert answers[0]["renewed"] == [] and answers[0]["best"] == {}
     routes = [route for answer in answers for route in answer["routes"]]
     assert len(answers) > 2 and answers[0]["routes"]
     assert len({route["id"] for route in routes}) == len(routes)

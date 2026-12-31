@@ -65,6 +65,7 @@ TUNING = {
     'avoidance.ride_band_cost_multiplier': 0.6,
     'search.same_place_m': 80.0,
     'search.finish_gap_ratio': 0.06,
+    'search.least_gain_ratio': 0.01,
     'search.distance_tolerance_ratio': 0.15,
     'gradient.perpendicular_band_deg': 15.0,
     'wind.rider_height_m': 1.0,

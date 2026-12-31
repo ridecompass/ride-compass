@@ -94,7 +94,10 @@ class _GeneratedRoutes:
     """1回の生成の候補と、それに実際に適用された条件。"""
 
     candidates: list[RouteCandidate]
-    # 候補が0件のときの原因の要約。1件以上ならNone。
+    # 続きで、前に出したルートが軽くなったもの（idは前と同じ）と、印ごとの一番の候補のid。
+    renewed: list[RouteCandidate]
+    best: dict[str, str]
+    # 候補も`renewed`も0件のときの原因の要約。
     no_candidates_reason: str | None
     # 目的地を道路網の届く点へ補正したときの座標。
     corrected_destination: Coordinates | None
@@ -137,11 +140,14 @@ async def generate_route_candidates(
                 )
             case _:
                 assert_never(target)
+
+        def of_network(candidates: list[RouteCandidate]) -> list[RouteCandidate]:
+            return [candidate.model_copy(update={"network_revision": network.revision}) for candidate in candidates]
+
         return _GeneratedRoutes(
-            candidates=[
-                candidate.model_copy(update={"network_revision": network.revision})
-                for candidate in generated.candidates
-            ],
+            candidates=of_network(generated.candidates),
+            renewed=of_network(generated.renewed),
+            best=generated.best,
             no_candidates_reason=generated.no_candidates_reason,
             corrected_destination=generated.corrected_destination,
             notices=generated.notices,

@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
+import type { MoreRoutes } from "@/features/route/routeApi";
 import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features/route/routeTabLabel";
+
+/** 直前の「＋ 追加」で、候補に起きたこと: 新しく足された・軽いルートに替わった。 */
+export type CandidateNews = "added" | "renewed";
+const NO_NEWS: ReadonlyMap<string, CandidateNews> = new Map();
 
 const NO_SPOTS: readonly number[] = [];
 const NO_SELECTION = { routeId: null, reused: false, spots: NO_SPOTS };
@@ -13,6 +18,8 @@ export interface EditedRoute {
   route: RouteCandidate;
   /** 元にしたルートのid（生成した候補か、先に作った編集）。 */
   originId: string;
+  /** 元にした時のルート。続きの検索で同じidの軽いルートに差し替わっても、違いはこれと比べる。 */
+  origin: RouteCandidate;
 }
 
 /** 結果の操作が知らせること。地図を寄せるのは呼ぶ側で、ここは操作の中で知らせるだけ。 */
@@ -31,6 +38,8 @@ export interface RouteResultsEvents {
  */
 export function useRouteResults(told: RouteResultsEvents) {
   const [generated, setGenerated] = useState<RouteCandidate[]>([]);
+  // 候補のid→直前の「＋ 追加」で起きたこと。次に押すまで残す。
+  const [news, setNews] = useState(NO_NEWS);
   // 作った順。生成し直す・消すと一緒に消える（編集は元にした生成に結びつく）。
   const [edits, setEdits] = useState<EditedRoute[]>([]);
   // 選んだルートと、編集で作った経路が既にあるこのルートと同じ道だったために選んだのかと、囲んでいる難所の番号。後ろの2つは、どの操作で選び直しても外れる。
@@ -89,6 +98,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   const replaceWithGenerated = useCallback(
     (generated: RouteCandidate[], requestedKm: number | null = null) => {
       setGenerated(generated);
+      setNews(NO_NEWS);
       setSort("recommended");
       setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
       setEdits([]);
@@ -100,12 +110,30 @@ export function useRouteResults(told: RouteResultsEvents) {
     [selectSegment, showOnMap],
   );
 
-  /** 続きで見つかった候補（1件以上）を、生成した候補の後ろに足し、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。 */
-  const appendGenerated = useCallback(
-    (found: RouteCandidate[]) => {
-      setGenerated((current) => [...current, ...found]);
-      setSelection({ ...NO_SELECTION, routeId: found[0].id });
-      showOnMap(found[0], true);
+  const clearNews = useCallback(() => setNews(NO_NEWS), []);
+
+  /** 続きの結果を候補に入れる: 軽くなった候補はその場で差し替え（名前は並びの番号で決まるので変わらない）、新しい候補は後ろに足す。
+   * 新しい候補があれば、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。 */
+  const mergeMore = useCallback(
+    ({ routes: added, renewed, best }: MoreRoutes) => {
+      const replaced = new Map(renewed.map((route) => [route.id, route]));
+      setGenerated((current) =>
+        [...current.map((route) => replaced.get(route.id) ?? route), ...added].map((route) => ({
+          ...route,
+          ...Object.fromEntries(Object.entries(best).map(([mark, id]) => [mark, id === route.id])),
+        })),
+      );
+      setNews(
+        new Map([
+          ...renewed.map((route) => [route.id, "renewed"] as const),
+          ...added.map((route) => [route.id, "added"] as const),
+        ]),
+      );
+      if (added.length > 0) {
+        setSelection({ ...NO_SELECTION, routeId: added[0].id });
+        showOnMap(added[0], true);
+      }
+      // 候補が差し替わると、押していた区間も意味を失う。
       selectSegment(null);
     },
     [selectSegment, showOnMap],
@@ -133,8 +161,8 @@ export function useRouteResults(told: RouteResultsEvents) {
 
   /** ルート編集で作ったルートを足して選ぶ。idは、ほかのルートと重ならないものを編集の側が振る。 */
   const addEdit = useCallback(
-    (route: RouteCandidate, originId: string) => {
-      setEdits((current) => [...current, { route, originId }]);
+    (route: RouteCandidate, origin: RouteCandidate) => {
+      setEdits((current) => [...current, { route, originId: origin.id, origin }]);
       selectAndFocus(route, false);
     },
     [selectAndFocus],
@@ -162,10 +190,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     [entries],
   );
   const selectedCandidate = routes.find((route) => route.id === selectedRouteId) ?? null;
-  const selectedEdit = useMemo(() => {
-    const edit = edits.find((item) => item.route.id === selectedRouteId);
-    return edit ? { ...edit, origin: routes.find((route) => route.id === edit.originId) ?? null } : null;
-  }, [edits, routes, selectedRouteId]);
+  const selectedEdit = edits.find((item) => item.route.id === selectedRouteId) ?? null;
 
   return {
     /** 生成した候補と編集で作ったルートの全部（どちらも選べる）。 */
@@ -173,6 +198,7 @@ export function useRouteResults(told: RouteResultsEvents) {
     /** 候補が1本でもあるか。 */
     hasRoutes: routes.length > 0,
     generated,
+    news,
     edits,
     /** 一覧の並び・群・名前（`routeListEntries`）。 */
     entries,
@@ -203,7 +229,8 @@ export function useRouteResults(told: RouteResultsEvents) {
     /** 区間の詳しくの「区間へ移動」へ渡す値。 */
     segmentOnMap,
     replaceWithGenerated,
-    appendGenerated,
+    clearNews,
+    mergeMore,
     addEdit,
     clear,
     selectRoute,

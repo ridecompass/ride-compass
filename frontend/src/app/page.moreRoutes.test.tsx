@@ -1,5 +1,5 @@
 /**
- * `app/page.tsx`——候補の列の右端の「＋ 追加」で、並んだ候補の続きを探して列の後ろに足す流れ（生成・結果・候補の一覧の受け渡し）。
+ * `app/page.tsx`——候補の列の右端の「＋ 追加」で、並んだ候補の続きを探し、軽くなった候補を差し替え、新しい候補を列の後ろに足す流れ（生成・結果・候補の一覧の受け渡し）。
  *
  * ここで見ないもの: 続きの要求と応答の形 → `features/route/routeApi.test.ts`。続きで何を探すか → backend のテスト。
  *
@@ -56,6 +56,29 @@ describe("「＋ 追加」", () => {
     expect(jobs.continued.at(-1)?.path).toBe("/api/routes/generate/job-2/more");
     expect(candidateCards()).toHaveLength(2);
     expect(moreButton()).toBeDisabled();
+  });
+
+  it("軽くなった候補は同じ位置で差し替えて「更新」、足した候補は「新」と出し、次に押すまで残す。差し替えだけなら選びは変えない", async () => {
+    const { user } = renderHome();
+    await generateContinuable(user);
+    const renewedTag = translate("route.outcome.news.renewed");
+    const addedTag = translate("route.outcome.news.added");
+
+    const lighter = { ...FIRST, distance_km: FIRST.distance_km + 7 };
+    jobs.respond([SECOND], LOOP_CONDITIONS, undefined, [], true, { renewed: [lighter] });
+    await user.click(moreButton()!);
+    await waitFor(() => expect(candidateCards()).toHaveLength(2));
+    expect(candidateCards()[0]).toHaveTextContent(renewedTag);
+    expect(candidateCards()[0]).toHaveTextContent(String(lighter.distance_km));
+    expect(candidateCards()[1]).toHaveTextContent(addedTag);
+
+    await user.click(candidateCards()[0]);
+    jobs.respond([], LOOP_CONDITIONS, undefined, [], true, { renewed: [{ ...SECOND, id: SECOND.id }] });
+    await user.click(moreButton()!);
+    await waitFor(() => expect(candidateCards()[1]).toHaveTextContent(renewedTag));
+    expect(candidateCards()[0]).not.toHaveTextContent(renewedTag);
+    expect(candidateCards().map((card) => card.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("探している間は同じ場所が経過秒と ✕ になり、✕ でやめると押せる形に戻る。続きが失敗したら窓で知らせ、候補を残して押せる形に戻る", async () => {

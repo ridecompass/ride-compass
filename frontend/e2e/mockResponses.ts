@@ -95,6 +95,8 @@ export function doneJobFixture(result: DoneJob["result"] = routeGenerateResponse
 export function routeGenerateResponseFixture(): DoneJob["result"] {
   return {
     routes: [makeRouteCandidate("route-1", "北", 20.3, 66 * 60), makeRouteCandidate("route-2", "南", 19.8, 60 * 60)],
+    renewed: [],
+    best: {},
     no_candidates_reason: null,
     notices: [],
     has_more: false,

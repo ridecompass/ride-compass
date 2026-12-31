@@ -67,9 +67,13 @@ class GenerationConditions(StrictModel):
 
 class RouteGenerateResponse(StrictModel):
     routes: list[RouteCandidate]
+    # 続きで、前に出したルートが軽くなったもの。idは、替わる前のルートと同じ。最初の生成では空。
+    renewed: list[RouteCandidate]
+    # 続きの、印の欄の名前（`is_lightest`等）→前に出したルートも合わせて一番のもののid。最初の生成では空（`routes`の印の欄が持つ）。
+    best: dict[str, str]
     conditions: GenerationConditions
-    # routesが空のとき、原因の要約。サーバーログを見ずに利用者が原因を切り分けられるようにする。
-    # routesが1件以上あるときは常にNone。
+    # routesもrenewedも空のとき、原因の要約。サーバーログを見ずに利用者が原因を切り分けられるようにする。
+    # どちらかが1件以上あるときは常にNone。
     no_candidates_reason: str | None
     # 条件のとおりには出せなかったことの、利用者へ見せる知らせ（指定した距離では着けない等。無ければ空）。
     notices: list[str]
@@ -94,6 +98,8 @@ async def generate_route_response(
     applied = generated.conditions
     return RouteGenerateResponse(
         routes=generated.candidates,
+        renewed=generated.renewed,
+        best=generated.best,
         no_candidates_reason=generated.no_candidates_reason,
         notices=generated.notices,
         has_more=False,

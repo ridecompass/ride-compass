@@ -9,10 +9,12 @@ import {
   CandidateChangeFigures,
   CandidateMarkLegend,
   CandidateMarks,
+  CandidateNewsTag,
 } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import { CandidateSortMenu } from "@/features/route/RouteOutcome/CandidateSortControl";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { CandidateSort, RouteListEntry } from "@/features/route/routeTabLabel";
+import type { CandidateNews } from "@/features/route/useRouteResults";
 import type { RouteCandidate } from "@/types/route";
 
 /** カード1枚。`compared`が変わる所に区切りの線を引く。 */
@@ -28,6 +30,8 @@ interface CandidateCardsProps {
   entries: readonly CandidateCardEntry[];
   /** 並べ替えと印の対象の候補（backendが返した順）。 */
   compared: readonly RouteCandidate[];
+  /** 候補のid→直前の「＋ 追加」で起きたこと。 */
+  news?: ReadonlyMap<string, CandidateNews>;
   selectedId: string | null;
   onPress: (route: RouteCandidate) => void;
   sort: CandidateSort;
@@ -47,6 +51,7 @@ export function CandidateCards({
   usage,
   entries,
   compared,
+  news,
   selectedId,
   onPress,
   sort,
@@ -107,7 +112,12 @@ export function CandidateCards({
                         : change.section.penalty.burden_seconds / change.section.distance_km,
                     )}
                     name={name}
-                    marks={comparing && comparable && <CandidateMarks route={route} />}
+                    marks={
+                      <>
+                        <CandidateNewsTag news={news?.get(route.id)} />
+                        {comparing && comparable && <CandidateMarks route={route} />}
+                      </>
+                    }
                   >
                     {/* 1段目に所要時間と距離、2段目に並べ方に合わせた値を置く。 */}
                     <span className="grid grid-cols-[auto_auto] items-baseline justify-between gap-x-1.5 whitespace-nowrap">

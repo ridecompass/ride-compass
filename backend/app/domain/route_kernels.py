@@ -63,4 +63,4 @@ def compile_route_kernels() -> None:
     dead = beyond_one_road(graph.edge_from, graph.edge_to, road, np.ones(edges, dtype=np.bool_), np.zeros(count, dtype=np.bool_), [begin])
     roads = RoadMap(shapes, lambda: shortcuts_within(network, np.arange(edges)), None, dead)
     for stops, target_m in (([begin, begin], 4000.0), ([begin, stop, begin], 4000.0), ([begin, goal], None)):
-        RouteSearch(costs, roads, RouteRules(0.15, 80.0), stops=stops, count=2, finish_gap=0.0, workers=2, stopped=lambda: False, showable=lambda count: None).routes(target_m)
+        RouteSearch(costs, roads, RouteRules(0.15, 80.0, 0.01), stops=stops, count=2, finish_gap=0.0, workers=2, stopped=lambda: False, showable=lambda count: None).routes(target_m)

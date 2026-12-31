@@ -358,6 +358,16 @@ describe("道指定", () => {
     act(() => edit.panel().onApply());
     expect(edit.onApplied).toHaveBeenCalledWith(same, null);
   });
+
+  it("編集の途中で元の候補が軽いルートに差し替わっても、始めた時のルートを元にし続ける", async () => {
+    const edit = startEdit({ routes: [LOOP] });
+    edit.rerender({ ...PROPS, routes: [route("ABPQFGA", { id: LOOP.id })] });
+    expect(edit.view().editingRoute).toEqual(LOOP);
+    await edit.draw();
+    edit.take();
+    act(() => edit.panel().onApply());
+    expect(edit.onApplied).toHaveBeenCalledWith(expect.anything(), LOOP);
+  });
 });
 
 describe("逆回り", () => {
