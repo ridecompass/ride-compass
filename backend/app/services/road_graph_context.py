@@ -19,7 +19,7 @@ from app.domain.errors import RoutingError, SearchAreaTooSmallError
 from app.domain.geo import plane_m
 from app.domain.leg_costs import LegCostArrays, LegCostComposer
 from app.domain.graph import LeanEdge, node_key, parse_edge_id
-from app.domain.region import BoundingBox, SearchDisc
+from app.domain.region import BoundingBox, SearchReach
 from app.domain.road_network import RoadSlice, edge_row_of, lean_edge_at
 from app.domain.route import (
     Coordinates,
@@ -51,7 +51,7 @@ class RoadGraphContext:
     # 範囲の外にあるNode（ノード番号順の真偽）。範囲に掛かる区間の端だけが切り出しに入り、その先の区間は入っていない。
     outside: np.ndarray
     # 切り出した範囲。
-    area: BoundingBox | SearchDisc
+    area: BoundingBox | SearchReach
     # 探索用グラフ（区間は番号、domain/search_graph.py: LazyRoadGraph参照）。
     lazy_graph: LazyRoadGraph
     # 区間の値を合成する部品と、出発からの時間の順の、合成済みの値（値の変わらない時間ごと。`cover_hours`が足す）。
@@ -181,9 +181,8 @@ def snap_point(context: RoadGraphContext, point: Coordinates, open_then: np.ndar
 
 
 def require_reach(context: RoadGraphContext, nodes: list[int], reach_km: float) -> None:
-    """通るNode`nodes`のどれからも`reach_km`先までが範囲に入っていなければ`SearchAreaTooSmallError`。"""
-    if not context.road.network.within(context.area) and min(
-            context.area.clear_km(node_coordinates(context, node)) for node in nodes) < reach_km:
+    """Node`nodes`を順に通り、つないだ線の外へ`reach_km`まで届くルートが、範囲に全部入っていなければ`SearchAreaTooSmallError`。"""
+    if not context.road.network.within(context.area) and not context.area.holds([node_coordinates(context, node) for node in nodes], reach_km):
         raise SearchAreaTooSmallError
 
 

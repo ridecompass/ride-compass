@@ -1,6 +1,8 @@
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import cached_property
+from itertools import pairwise
 from types import MappingProxyType
 from typing import Annotated, TypeVar
 
@@ -138,6 +140,10 @@ class BoundingBox(StrictModel):
             (point.longitude - self.min_longitude) * km_per_degree_longitude(point.latitude),
             (self.max_longitude - point.longitude) * km_per_degree_longitude(point.latitude))
 
+    def holds(self, stops: Sequence[LatLon], beyond_km: float) -> bool:
+        """`stops`のどれからも`beyond_km`先までが、矩形の中か。"""
+        return min(self.clear_km(stop) for stop in stops) >= beyond_km
+
     def contains(self, point: LatLon) -> bool:
         """地点が範囲に入るか（縁の上も入る）。"""
         return (self.min_latitude <= point.latitude <= self.max_latitude
@@ -160,28 +166,58 @@ def bbox_covering_points(points: Sequence[LatLon], margin_km: float) -> Bounding
 
 
 @dataclass(frozen=True)
-class SearchDisc:
-    """中心`center`から半径`radius_km`の円。経度方向の距離は中心の緯度で度へ換算し、`bbox`はこの円に外接する矩形。"""
+class SearchReach:
+    """地点`stops`を順に通るルートのうち、直線でつないだ長さより`spare_km`まで長いものが届きうる範囲。続く2点ごとに、2点からの距離の和が、
+    2点の間の距離より`spare_km`まで長い所（2点を焦点にする楕円。2点が同じなら円）を合わせたもの。`bbox`はそれを覆う矩形。
+    経度方向の距離は、どこも`stops`の平均緯度で度へ換算する（場所ごとに換算を変えると、楕円の縁がずれる）。"""
 
-    center: LatLon
-    radius_km: float
+    stops: tuple[LatLon, ...]
+    spare_km: float
+    bbox: BoundingBox
 
-    @property
-    def bbox(self) -> BoundingBox:
-        return bbox_covering_points([self.center], self.radius_km)
+    @classmethod
+    def of(cls, stops: Sequence[LatLon], beyond_km: float) -> "SearchReach":
+        """一番離れた続く2点を結ぶ線から、横へ`beyond_km`まで届く範囲（`domain/route_rules.py: reach_beyond`の逆）。"""
+        reach = cls(tuple(stops), 0.0, bbox_covering_points(stops, beyond_km))
+        apart = max(reach._apart_km(a, b) for a, b in pairwise(stops))
+        return replace(reach, spare_km=math.hypot(2 * beyond_km, apart) - apart)
 
     def covers(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
-        """地点ごとの、円の中にあるか。"""
-        return self._away_km(latitudes, longitudes) <= self.radius_km
+        """地点ごとの、範囲の中にあるか。"""
+        return self._longer_km(latitudes, longitudes) <= self.spare_km
+
+    def may_touch(self, south: np.ndarray, west: np.ndarray, north: np.ndarray, east: np.ndarray) -> np.ndarray:
+        """矩形ごとの、範囲に掛かるか。掛かるものは必ず真。掛からなくても、縁から矩形の大きさまでの所は真になりうる。"""
+        middle_lat, middle_lon = (south + north) / 2, (west + east) / 2
+        across = np.hypot((north - south) * KM_PER_DEGREE_LATITUDE, (east - west) * self._km_per_degree_longitude)
+        # 矩形のどこも真ん中から対角線の半分までで、そこまで動くと、2点からの距離の和は対角線の長さまで縮む。
+        return self._longer_km(middle_lat, middle_lon) - across <= self.spare_km
 
     def clear_km(self, point: LatLon) -> float:
-        """地点から、この長さまでは円の中だと言える長さ（外の地点は負）。"""
-        return self.radius_km - float(self._away_km(np.float64(point.latitude), np.float64(point.longitude)))
+        """地点から、この長さまでは範囲の中だと言える長さ（外の地点は負）。"""
+        return (self.spare_km - float(self._longer_km(np.float64(point.latitude), np.float64(point.longitude)))) / 2
 
-    def _away_km(self, latitudes: _Coordinate, longitudes: _Coordinate) -> _Coordinate:
-        """中心からの距離。"""
-        return np.hypot((latitudes - self.center.latitude) * KM_PER_DEGREE_LATITUDE,
-                        (longitudes - self.center.longitude) * km_per_degree_longitude(self.center.latitude))
+    def holds(self, stops: Sequence[LatLon], beyond_km: float) -> bool:
+        """`stops`を道へ寄せた地点`stops`の`of`の範囲が、全部入るか。"""
+        moved = max(self._apart_km(a, b) - self._apart_km(c, d) + self._apart_km(a, c) + self._apart_km(b, d)
+                    for (a, b), (c, d) in zip(pairwise(stops), pairwise(self.stops), strict=True))
+        return SearchReach.of(stops, beyond_km).spare_km + moved <= self.spare_km
+
+    def _longer_km(self, latitudes: _Coordinate, longitudes: _Coordinate) -> _Coordinate:
+        """地点を通ると、続く2点の間が直線より長くなる分の、一番短いもの。"""
+        away = [self._away_km(stop, latitudes, longitudes) for stop in self.stops]
+        return np.minimum.reduce([near + far - self._apart_km(a, b) for (near, far), (a, b) in zip(pairwise(away), pairwise(self.stops), strict=True)])
+
+    @cached_property
+    def _km_per_degree_longitude(self) -> float:
+        return km_per_degree_longitude(sum(stop.latitude for stop in self.stops) / len(self.stops))
+
+    def _away_km(self, point: LatLon, latitudes: _Coordinate, longitudes: _Coordinate) -> _Coordinate:
+        """地点`point`からの距離。"""
+        return np.hypot((latitudes - point.latitude) * KM_PER_DEGREE_LATITUDE, (longitudes - point.longitude) * self._km_per_degree_longitude)
+
+    def _apart_km(self, a: LatLon, b: LatLon) -> float:
+        return float(self._away_km(a, np.float64(b.latitude), np.float64(b.longitude)))
 
 
 def _tile_lonlat(x: float, y: float, z: int) -> tuple[float, float]:

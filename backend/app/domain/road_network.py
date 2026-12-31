@@ -33,16 +33,14 @@ from app.domain.elevation_profile import ProfileSpans
 from app.domain.graph import LeanEdge, edge_id_of, node_key
 from app.domain.geo import (
     COORDINATE_UNITS_PER_DEGREE,
-    KM_PER_DEGREE_LATITUDE,
     LatLon,
     LatLonPoint,
-    km_per_degree_longitude,
     to_degrees,
 )
 from app.domain.material_catalog import GRADIENT_PERCENT
 from app.domain.msm import MsmGrid
 from app.domain.place_cells import covering_cell_ranges
-from app.domain.region import BoundingBox, SearchDisc, bbox_covering_points
+from app.domain.region import BoundingBox, SearchReach, bbox_covering_points
 from app.domain.road_classes import RoadClassDefinitions, class_columns, layer_columns
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.search_graph import EdgeValues, range_members, range_positions, run_starts
@@ -284,7 +282,7 @@ class RoadNetwork:
         latitudes, longitudes = self._corners
         return bool(latitudes[0] <= point.latitude <= latitudes[-1] and longitudes[0] <= point.longitude <= longitudes[-1])
 
-    def within(self, area: BoundingBox | SearchDisc) -> bool:
+    def within(self, area: BoundingBox | SearchReach) -> bool:
         """道路網の全部が範囲`area`に入るか（これより広げても、道は増えない）。"""
         return bool(area.covers(*self._corners).all())
 
@@ -435,16 +433,11 @@ def rows_in_bounds(network: RoadNetwork, bbox: BoundingBox) -> np.ndarray:
     return rows_in_bbox(network, bbox.min_longitude, bbox.min_latitude, bbox.max_longitude, bbox.max_latitude)
 
 
-def rows_in_disc(network: RoadNetwork, disc: SearchDisc) -> np.ndarray:
-    """区間の形の外接矩形が円`disc`に掛かる区間の行（昇順）。円に外接する矩形に重なる区間（`rows_in_bounds`）のうち、外接矩形の
-    中で円の中心に一番近い点が円に入るものに絞る。円の外へはみ出す区間も、端点ごと含む。"""
-    rows = rows_in_bounds(network, disc.bbox)
-    center = disc.center
-    nearest_lat = np.clip(center.latitude, to_degrees(network.edge_min_lat_e7[rows]), to_degrees(network.edge_max_lat_e7[rows]))
-    nearest_lon = np.clip(center.longitude, to_degrees(network.edge_min_lon_e7[rows]), to_degrees(network.edge_max_lon_e7[rows]))
-    north_km = (nearest_lat - center.latitude) * KM_PER_DEGREE_LATITUDE
-    east_km = (nearest_lon - center.longitude) * km_per_degree_longitude(center.latitude)
-    return rows[north_km**2 + east_km**2 <= disc.radius_km**2]
+def rows_in_reach(network: RoadNetwork, reach: SearchReach) -> np.ndarray:
+    """区間の形の外接矩形が範囲`reach`に掛かる区間の行（昇順。`SearchReach.may_touch`）。範囲の外へはみ出す区間も、端点ごと含む。"""
+    rows = rows_in_bounds(network, reach.bbox)
+    return rows[reach.may_touch(*(to_degrees(side[rows]) for side in (
+        network.edge_min_lat_e7, network.edge_min_lon_e7, network.edge_max_lat_e7, network.edge_max_lon_e7)))]
 
 
 def _units_bound(rounding: Callable[[float], float], degrees: float) -> np.int32:
