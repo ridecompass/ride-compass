@@ -205,9 +205,9 @@ const ROAD_LINE_MESSAGES = {
 };
 
 /** 押した点`request.points`を、道の避け方に従って道でつなぐ（引いた線`request.drawn`があれば、そこを通る道にする）。その場で返る。
- * つなげなければ、backend の断りの文で`ApiHttpError`を投げる。 */
-export function connectRoad(request: RoadLineRequest): Promise<RoadLine> {
-  return requestApi((init) => backendApi.POST("/api/routes/road-line", { body: request, ...init }), {
+ * つなげなければ、backend の断りの文で`ApiHttpError`を投げる。やめたら（`signal`）要求をやめる。 */
+export function connectRoad(request: RoadLineRequest, signal?: AbortSignal): Promise<RoadLine> {
+  return requestApi((init) => backendApi.POST("/api/routes/road-line", { body: request, ...init, signal }), {
     category: "api:road-line",
     messages: ROAD_LINE_MESSAGES,
     successMeta: (road) => ({ lengthKm: road.length_km, points: road.line.length }),

@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { apiPath } from "@/lib/apiPath";
 
 describe("apiPath", () => {
-  // 落ちることは型検査（`tsc --noEmit`）が`@ts-expect-error`の行で見る（型が緩むと、使われない印として落ちる）。
+  // 落ちることは型検査（`npm run typecheck`）が`@ts-expect-error`の行で見る（型が緩むと、使われない印として落ちる）。
   it("backendの宣言に無いパス・名前は型検査で落ちる", () => {
     const neverCalled = () => {
       // @ts-expect-error backendの宣言に無いパス。

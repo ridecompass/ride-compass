@@ -204,9 +204,7 @@ class RouteSearch:
             return Sieve(self.costs, table, dots, place, self.rules, gaps=gaps, stops=self.spelled, target_m=target_m, line=line,
                          dead=self.roads.dead, pool=pool)
 
-        # 一番長いルートを1本量る間に読む行の数。区間ごとに、そこから・そこまでの行を、逆向きの区間の分と合わせて読む。
-        kept = 4 * math.ceil(self.rules.longest_m(target_m) / float(self.costs.length_m.mean()))
-        measurers = _Measurers([self._measurer(ShortcutRows(table, kept), target_m) for _ in range(self.workers)])
+        measurers = _Measurers([self._measurer(length_rows(table, self.rules, target_m), target_m) for _ in range(self.workers)])
         picking = self._picking(target_m, measurers.measured, pool)
         lightening = _Lightening(self, target_m, changes, measurers, picking, pool)
         values = lightening.run(begun, sifted)
@@ -223,6 +221,22 @@ def _held(stops: Sequence[int], fixed: Mapping[int, np.ndarray]) -> frozenset[in
             held.update(range(at, at + count))
         at += count
     return frozenset(held)
+
+
+def length_rows(table: ShortcutCosts, rules: RouteRules, target_m: float) -> ShortcutRows:
+    """目標距離`target_m`のルートを量る道具が使う、近道の表の置き場。"""
+    # 一番長いルートを1本量る間に読む行の数。区間ごとに、そこから・そこまでの行を、逆向きの区間の分と合わせて読む。
+    return ShortcutRows(table, 4 * math.ceil(rules.longest_m(target_m) / float(table.costs.length_m.mean())))
+
+
+def measure_of_length(costs: RoadCosts, roads: RoadMap, rules: RouteRules, stops: Sequence[int], target_m: float,
+                      paths: Sequence[Sequence[int]], workers: int) -> list[MeasuredRoute | None]:
+    """`stops`（出発地から終点までの交差点）を順に通るルート`paths`を、目標距離`target_m`に合わせて探す検索（`RouteSearch.routes`）が
+    出すルートと同じ物差しで量る。通れない所があるルートはNone。"""
+    with ThreadPoolExecutor(workers) as pool:
+        table = ShortcutCosts(roads.shortcuts(), costs.unchanging(), pool, workers)
+    measurer = RouteMeasurer(costs, roads.shapes, length_rows(table, rules, target_m), rules, target_m=target_m, origin=stops[0], stops=stops[1:])
+    return [measurer.measure(path) for path in paths]
 
 
 class _Measurers:

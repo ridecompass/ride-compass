@@ -22,9 +22,11 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Self
 
 from repo_git import merge_base, run
 from repo_population import (
@@ -159,6 +161,33 @@ def _description(rel_path: str, lines: list[str], at: int) -> str:
     return "".join(part for part in parts if part)
 
 
+class _BlobReader:
+    """`<版>:<パス>`の中身を、1本の`git cat-file --batch`で読む（組ごとに git を起こすと、範囲の広いレビューで数分かかる）。"""
+
+    def __init__(self, root: Path) -> None:
+        self._process = subprocess.Popen(["git", "cat-file", "--batch"], cwd=root,
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._process.stdin.close()
+        self._process.wait()
+        self._process.stdout.close()
+
+    def lines(self, spec: str) -> list[str]:
+        """中身の行。読めなければ git の応答つきの例外（空の中身として続けると、説明の行を範囲の外から引く）。"""
+        self._process.stdin.write(spec.encode("utf-8") + b"\n")
+        self._process.stdin.flush()
+        header = self._process.stdout.readline().decode("utf-8", errors="replace").strip()
+        fields = header.split(" ")
+        if len(fields) != 3 or fields[1] != "blob":
+            raise RuntimeError(f"git cat-file --batch: {spec} を読めない（{header or '応答なし'}）")
+        body = self._process.stdout.read(int(fields[2]) + 1)
+        return body[:-1].decode("utf-8", errors="replace").splitlines()
+
+
 _COMMIT = re.compile(r"^commit ([0-9a-f]{40})$")
 _HUNK = re.compile(r"^@@ -(\d+)")
 
@@ -167,27 +196,24 @@ def removed_descriptions(root: Path, rev_range: str | None, names: set[str]) -> 
     """`names`の定義の、消す前の版での説明（説明の無い定義は出さない）。定義の行だけを消して説明を書き直した差分もあるので、
     説明は削除行でなく消す前の版のファイルから読む。"""
     sources: dict[tuple[str, str], list[str]] = {}
-
-    def before(base: str, rel_path: str) -> list[str]:
-        if (base, rel_path) not in sources:
-            sources[base, rel_path] = run("show", f"{base}:{rel_path}", cwd=root).stdout.splitlines()
-        return sources[base, rel_path]
-
     descriptions: dict[str, str] = {}
-    for patch in _range_output(root, rev_range, ["-p", "-U0", "--format=commit %H"], ["-U0"]):
-        base, current, line_no, in_header = "HEAD", None, 0, False
-        for line in patch.splitlines():
-            if m := _COMMIT.match(line):
-                base = f"{m.group(1)}^"
-            elif m := _FILE_HEADER.match(line):
-                current, in_header = m.group(1), True
-            elif m := _HUNK.match(line):
-                in_header, line_no = False, int(m.group(1))
-            elif not in_header and current is not None and line.startswith("-"):
-                for name in _defined(current, [line[1:]]) & names - descriptions.keys():
-                    if text := _description(current, before(base, current), line_no - 1):
-                        descriptions[name] = text
-                line_no += 1
+    with _BlobReader(root) as blobs:
+        for patch in _range_output(root, rev_range, ["-p", "-U0", "--format=commit %H"], ["-U0"]):
+            base, current, line_no, in_header = "HEAD", None, 0, False
+            for line in patch.splitlines():
+                if m := _COMMIT.match(line):
+                    base = f"{m.group(1)}^"
+                elif m := _FILE_HEADER.match(line):
+                    current, in_header = m.group(1), True
+                elif m := _HUNK.match(line):
+                    in_header, line_no = False, int(m.group(1))
+                elif not in_header and current is not None and line.startswith("-"):
+                    for name in _defined(current, [line[1:]]) & names - descriptions.keys():
+                        if (base, current) not in sources:
+                            sources[base, current] = blobs.lines(f"{base}:{current}")
+                        if text := _description(current, sources[base, current], line_no - 1):
+                            descriptions[name] = text
+                    line_no += 1
     return descriptions
 
 

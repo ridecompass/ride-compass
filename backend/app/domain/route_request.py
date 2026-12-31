@@ -111,6 +111,8 @@ class EditTarget:
 
     points: FixedPoints
     edit: RouteEdit
+    # 元のルートを1kmあたりで並べた生成の目標距離。あれば、変えたルートを同じ物差しで並べる。無ければ費用の合計で並べる。
+    distance_km: float | None
 
 
 # 検証を通った要求が何を生成するか。長さの指定があるかは要求の検証がここで1回だけ選び、生成は型だけを見る。

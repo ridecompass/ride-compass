@@ -240,7 +240,7 @@ export default function MapView({
     interactiveLayerIds,
     tapMode,
     tapsLocked: (ride?.locked ?? false) || bandEditor.pen,
-    popupShown: popup !== null,
+    popup,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       if (selection !== null) popups.revealSelected(selection);
       onRouteSegmentSelect(selection);

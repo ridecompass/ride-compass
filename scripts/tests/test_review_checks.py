@@ -175,7 +175,7 @@ def test_trigger_for_the_session_start_says_nothing_until_it_fires(repo, capsys,
     assert ("判定: **該当（変更行数）**" in out) if fired else out == ""
 
 
-def test_friction_picks_the_friction_and_maintenance_lines_written_after_the_review_including_quoted_and_listed_ones():
+def test_friction_picks_the_friction_and_maintenance_lines_written_after_the_review_including_quoted_listed_and_continued_ones():
     since = rc.dt.datetime(2026, 10, 7, 3, 39, 2, tzinfo=rc.dt.timezone.utc)
     comments = [
         {"createdAt": "2026-10-07T03:39:01Z", "body": "流れの摩擦: 前のレビューより前"},
@@ -187,7 +187,15 @@ def test_friction_picks_the_friction_and_maintenance_lines_written_after_the_rev
             "保守の候補: 地の文\n"
             "> - 保守の候補: 引用の箇条書き\n"
             "本文の中の 流れの摩擦: は拾わない\n"
-            "  - 流れの摩擦: 字下げ"
+            "  - 流れの摩擦: 字下げ\n"
+            "> 保守の候補:\n"
+            ">\n"
+            "> - 続きの1件目\n"
+            ">   - 細目は拾わない\n"
+            "> - 続きの2件目\n"
+            "- 引用の外の箇条は拾わない\n"
+            "流れの摩擦:\r\n"
+            "続きが箇条でなければ頭の行を残す"
         )},
     ]
     assert rc.reported_lines(805, comments, since) == [
@@ -198,6 +206,9 @@ def test_friction_picks_the_friction_and_maintenance_lines_written_after_the_rev
         "#805 保守の候補: 地の文",
         "#805 > - 保守の候補: 引用の箇条書き",
         "#805   - 流れの摩擦: 字下げ",
+        "#805 > 保守の候補: 続きの1件目",
+        "#805 > 保守の候補: 続きの2件目",
+        "#805 流れの摩擦:",
     ]
 
 

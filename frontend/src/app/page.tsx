@@ -117,6 +117,7 @@ function HomeMap({ open }: { open: boolean }) {
       onShowSegment: () => showOnMap({ kind: "section" }),
     },
     onOriginMissing: askOrigin,
+    riding: navigating,
   });
   const { results } = route;
   useRideAgain({

@@ -54,7 +54,7 @@ function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
   const tBand = useTranslations("map.band");
   const [discarding, setDiscarding] = useState(false);
-  const { step } = props;
+  const { step, onTaskHost } = props;
   const waiting = props.busy !== null;
   const actions = [
     { key: "reverse", icon: <ArrowLeftRight />, disabled: waiting || !props.canReverse, onClick: props.onReverse },
@@ -100,9 +100,7 @@ function Bar(props: RouteEditPanelProps) {
       label={tBand("stages")}
       stages={[...steps, { key: "options", name: t("options"), icon: <Spline />, done: false }]}
       current={step ?? "options"}
-      task={
-        step === "draw" ? <div ref={props.onTaskHost} /> : step !== null && <StageTask>{t(`${step}Task`)}</StageTask>
-      }
+      task={step === "draw" ? <div ref={onTaskHost} /> : step !== null && <StageTask>{t(`${step}Task`)}</StageTask>}
     />
   );
 }
