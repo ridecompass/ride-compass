@@ -29,11 +29,6 @@ from app.batch.structure_gaps import BRIDGE, GROUND, TUNNEL, Gaps, Lines, struct
 from app.domain.footpaths import STEPS_HIGHWAY
 from app.domain.gsi_tiles import PRODUCT_PRIORITY
 from app.domain.material_sql import IS_BRIDGE_SQL, IS_TUNNEL_SQL
-from app.domain.tuning import (
-    ELEVATION_PROFILE_STEP_ID,
-    ELEVATION_PROFILE_TOLERANCE_ID,
-    require_tuning,
-)
 from app.infrastructure import road_centerline
 from app.infrastructure.binary_copy import read_columns, write_columns
 from app.infrastructure.dem_elevation import elevations_at
@@ -210,7 +205,5 @@ async def _derive_elevation(conn: asyncpg.Connection, profile_step_m: float, pro
 async def derive(conn: asyncpg.Connection, *, profile_step_m: float, profile_tolerance_m: float, chunk_points: int = CHUNK_POINTS) -> None:
     """`profile_step_m`は標高を拾う間隔の上限（m）、`profile_tolerance_m`は揺れを消す閾値（m）、`chunk_points`は1つの塊に入れる点の数の
     目安。塊の分け方は値を変えない。"""
-    require_tuning({ELEVATION_PROFILE_STEP_ID: profile_step_m}, profile_step_m > 0, "0より大きい")
-    require_tuning({ELEVATION_PROFILE_TOLERANCE_ID: profile_tolerance_m}, profile_tolerance_m >= 0, "0以上")
     async with conn.transaction():
         await _derive_elevation(conn, profile_step_m, profile_tolerance_m, chunk_points)

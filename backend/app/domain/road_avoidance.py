@@ -45,8 +45,8 @@ def level_multipliers(tuning: Tuning) -> dict[AvoidanceLevel, float]:
     「なるべく避ける」と「好む」はそれぞれの較正値（標準の人の好みの定義）で、「好む」は避ける側の逆数にしない——避けるのと
     好むのとで、道を選び替える強さが同じである理由は無い。「少し」の段はそれぞれの平方根（倍率の対数で「通る」との真ん中）。
     「通らない」は探索から除くので無限大。段の数（`AVOIDANCE_LEVEL_STEPS`）の端の段がそれぞれの較正値で、間の段は対数で等分する。"""
-    avoid = tuning.checked("avoidance.avoid_cost_multiplier", lambda v: v >= 1, "1以上")
-    prefer = tuning.checked("avoidance.prefer_cost_multiplier", lambda v: 0 < v <= 1, "0より大きく1以下")
+    avoid = tuning.checked("avoidance.avoid_cost_multiplier")
+    prefer = tuning.checked("avoidance.prefer_cost_multiplier")
     lowest, highest = min(AVOIDANCE_LEVEL_STEPS.values()), max(AVOIDANCE_LEVEL_STEPS.values())
     return {
         **{level: avoid ** (step / highest) if step > 0 else prefer ** (step / lowest)

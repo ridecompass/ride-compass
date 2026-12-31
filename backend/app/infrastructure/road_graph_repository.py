@@ -45,7 +45,7 @@ from app.domain.traffic_regulation import (
     RegulationSlot,
     RegulationSource,
 )
-from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, TURN_BEARING_DISTANCE_ID, require_tuning
+from app.domain.tuning import MAX_PLAUSIBLE_GRADE_ID, TURN_BEARING_DISTANCE_ID, require_in_range
 from app.infrastructure import derived_data_meta
 from app.infrastructure.ground_m_srs import insert_ground_m_srs
 from app.infrastructure.material_joins import material_from_clause
@@ -276,8 +276,7 @@ class RoadGraphRepository:
 
     def stream_network_edges(self, chunk_size: int, tuning: Mapping[str, float]) -> AsyncIterator[Sequence[Row]]:
         """取込範囲全体の区間を`chunk_size`行ずつ流す（`_NETWORK_EDGES_SQL`の並び）。`tuning`は`get_network_tuning`の値。"""
-        bearing_distance_m = tuning[TURN_BEARING_DISTANCE_ID]
-        require_tuning({TURN_BEARING_DISTANCE_ID: bearing_distance_m}, bearing_distance_m >= 0, "0以上")
+        bearing_distance_m = require_in_range(TURN_BEARING_DISTANCE_ID, tuning[TURN_BEARING_DISTANCE_ID])
         return self._stream(_NETWORK_EDGES_SQL.bindparams(bearing_distance_m=bearing_distance_m), chunk_size)
 
     async def get_network_regulations(self) -> NetworkRegulations:
