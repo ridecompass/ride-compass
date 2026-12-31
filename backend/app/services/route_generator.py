@@ -419,10 +419,11 @@ class RouteGenerator:
                 corrected = None if end is None else end.corrected_destination
                 if kept and end is not None:
                     kind = "loop" if end.node == context.origin_node else "destination"
-                found = await edited_routes(self._engine, context, edit, passed_points(points.waypoints), end, max_routes, start_time)
+                waypoints = passed_points(points.waypoints)
+                found = await edited_routes(self._engine, context, edit, waypoints, end, max_routes, start_time)
                 units: list[float] | None = None
-                if target_km is not None and not isinstance(found, str):
-                    stops = await self._engine.place_stops(context, passed_points(points.waypoints), end)
+                if target_km is not None and end is not None and not isinstance(found, str):
+                    stops = await self._engine.place_stops(context, waypoints, end)
                     paths = [self._engine.path_of(context, route.edge_ids) for route, _ in found]
                     units = await self._engine.units_of_length(context, stops, paths, target_km * 1000)
                 return found, corrected, kind, units
@@ -443,8 +444,10 @@ class RouteGenerator:
         placed_bands = len(found[0][0].ride_band_km) - len(edited_bands(edit))
         routes = [route for route, _ in found]
         orders = [order_of_total(route.cost_seconds) for route in routes] if units is None else [order_of_length(unit) for unit in units]
+        # 軽さは丸める前の値で比べる（並べた値は見せるために丸めてあり、近い2本が同じ値になる）。
+        lightness = [route.cost_seconds for route in routes] if units is None else units
         best = {
-            "is_lightest": routes[min(range(len(routes)), key=lambda at: orders[at].seconds)], "is_fastest": quickest_route(routes),
+            "is_lightest": routes[min(range(len(routes)), key=lightness.__getitem__)], "is_fastest": quickest_route(routes),
             "is_least_burden": min(routes, key=lambda route: route.penalty.burden_seconds), "is_shortest": min(routes, key=lambda route: route.distance_km),
         }
         labelled = _label(routes, orders,
