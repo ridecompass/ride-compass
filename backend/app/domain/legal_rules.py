@@ -51,7 +51,7 @@ PROHIBITED_RULES: dict[str, LegalRule] = {
     ),
     "closing_point": LegalRule(
         "通れない門や柵のある道",
-        "道の途中に、鍵のかかった門や、自転車の通行止めと書かれた柵・門がある道。自転車は通れず、いつも外します。",
+        "道の途中に、鍵のかかった門や、道をふさぐ柵・壁や、自転車の通行止めと書かれた柵・門がある道。自転車は通れず、いつも外します。",
         [_fact_is(CLOSING_POINT, TRUE_FACT_VALUE)],
     ),
     "closure": _regulated(

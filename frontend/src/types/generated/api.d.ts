@@ -1259,7 +1259,7 @@ export interface components {
              */
             kind: "walk" | "slip" | "tunnel";
             /** Dismount */
-            dismount: ("elevator" | "cycle_barrier") | "carry" | null;
+            dismount: ("elevator" | "cycle_barrier" | "stile") | "carry" | null;
             /** Name */
             name: string;
             /** Scattered */

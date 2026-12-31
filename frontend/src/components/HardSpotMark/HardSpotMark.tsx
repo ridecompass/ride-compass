@@ -7,6 +7,7 @@ const DISMOUNT_ICONS: Record<NonNullable<HardSpot["dismount"]>, MapIconComponent
   carry: StairsIcon,
   cycle_barrier: BarrierIcon,
   elevator: ElevatorIcon,
+  stile: BarrierIcon,
 };
 const KIND_ICONS: Record<HardSpot["kind"], MapIconComponent> = {
   walk: FootpathIcon,

@@ -48,7 +48,7 @@
 直す前に読み込んだ画面が消えた行の鍵を送りうる。今の行へ揃えるのは`domain/road_avoidance.py: resolve_road_avoidance`で、
 応答には揃えた後の今の行を全部返す。
 
-- 0次フィルタは自転車がいつも通れない道（法の決まりの通行禁止と、OSM に自転車は通れないと書かれた道と、途中に鍵のかかった門か自転車の通行止めと書かれた柵・門の点がある区間）を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`、通れない点の種類は`domain/hard_spots.py: CLOSING_POINTS`）。降りて押せば通れる点（自転車止めの柵・エレベーター）の区間は外さず、難所に出す。
+- 0次フィルタは自転車がいつも通れない道（法の決まりの通行禁止と、OSM に自転車は通れないと書かれた道と、途中に鍵のかかった門か道をふさぐ柵・壁か自転車の通行止めと書かれた柵・門の点がある区間）を外す（法の決まりは`domain/legal_rules.py: PROHIBITED_RULES`、通れない点の種類は`domain/hard_spots.py: CLOSING_POINTS`）。降りれば通れる点（自転車止めの柵・踏み越し段・エレベーター）の区間は外さず、難所に出す。
   走れるが走りにくい道（国道等）は、0次フィルタではなく下の避け方で扱う。時刻で変わる事実（交通規制の種類ごとの材料。種類は`domain/traffic_regulation.py: REGULATION_SPECS`）を読むフィルタは、
   ルートは区間を通るころの時間帯の事実へ当て直し（`domain/timed_regulations.py: TimedRegulations`。区分の段と同じ判定の中で）、
   地図は出発時刻のコマの事実へ当てて焼く。

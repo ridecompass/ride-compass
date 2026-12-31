@@ -22,11 +22,14 @@ from app.domain.traffic import BARRIER_TAG, BARRIER_VALUES
 #: 区間の上の点の種類: 自転車を降りる点と、自転車では通れない点。
 type EdgePoint = DismountPoint | Literal["locked", "closed"]
 #: 降りる点の種類 → 画面の名前。
-_DISMOUNT_NAMES: dict[DismountPoint, str] = {"elevator": "エレベーター", "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label}
+_DISMOUNT_NAMES: dict[DismountPoint, str] = {
+    "elevator": "エレベーター", "cycle_barrier": BARRIER_VALUES["cycle_barrier"].label, "stile": BARRIER_VALUES["stile"].label}
 #: 自転車では通れない点の種類。難所には出さない。
 CLOSING_POINTS: tuple[EdgePoint, ...] = ("locked", "closed")
 #: 区間の上の点の種類の並び（道路網は種類をこの並びの番号で持つ）。1つの点に降りる点がいくつも当たれば、難所は先のものを言う。
-DISMOUNT_POINTS: tuple[EdgePoint, ...] = ("elevator", *CLOSING_POINTS, "cycle_barrier")
+DISMOUNT_POINTS: tuple[EdgePoint, ...] = ("elevator", *CLOSING_POINTS, "cycle_barrier", "stile")
+#: 道をふさぐ柵等。門や切れ目の値が並ぶ点は、そこを抜けられる。
+_SHUTTING_BARRIERS = frozenset({"fence", "wall"})
 #: 降りる点の、`DISMOUNT_POINTS`での番号 → 種類。
 _DISMOUNT_OF_CODE: dict[int, DismountPoint] = {DISMOUNT_POINTS.index(point): point for point in _DISMOUNT_NAMES}
 #: 難所に出す長さの下限（km）。短いトンネルは線路や道の下をくぐる所で、短い未舗装は歩道の継ぎ目等で、どちらもすぐ抜ける。
@@ -40,13 +43,15 @@ type _Label = tuple[Dismount | None, str]
 
 def dismount_points(tags: Mapping[str, str], conditionals: Conditionals) -> list[EdgePoint]:
     """OSM の点のタグ`tags`（値は前後の空白を落とした小文字）と時間帯つきの値から決まる、当たる全部の点の種類
-    （`DISMOUNT_POINTS`）。鍵のかかった柵等は、自転車を許すと書いてなければ通れない。"""
+    （`DISMOUNT_POINTS`）。鍵のかかった柵等は自転車を、道をふさぐ柵・壁は自転車か全部の通行を許すと書いてなければ通れない。"""
     barriers = value_members(tags.get(BARRIER_TAG, ""))
+    default = {"access": "no"} if barriers and _SHUTTING_BARRIERS.issuperset(barriers) else {}
     met: dict[EdgePoint, bool] = {
         "elevator": tags.get("highway") == "elevator",
         "locked": bool(barriers) and tags.get("locked") == "yes" and always_closed({**tags, "access": "no"}, conditionals),
-        "closed": bool(barriers) and always_closed(tags, conditionals),
+        "closed": bool(barriers) and always_closed({**default, **tags}, conditionals),
         "cycle_barrier": "cycle_barrier" in barriers,
+        "stile": "stile" in barriers,
     }
     return [kind for kind in DISMOUNT_POINTS if met[kind]]
 
