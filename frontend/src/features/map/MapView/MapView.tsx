@@ -69,8 +69,10 @@ interface MapViewProps {
   bandEditing: BandEditing;
   /** 地図を押したときの意味（効いているパネルが決める）。 */
   tapMode: MapTapMode;
-  /** 条件の地点の印と走りたい所の帯を出すか。出さない間は、帯の押しも無い。 */
+  /** 条件の地点を置ける間か（地点の小窓に置くボタンを出す）。 */
   routeMarksShown: boolean;
+  /** 走りたい所の帯と必ず通る道を出すか。出さない間は、帯の押しも無い。 */
+  bandsShown: boolean;
   /** 押して開いた小窓（呼ぶ側が持つ。区分を選び直すと閉じる）と、それを変える手続き。 */
   popup: OpenedPopup | null;
   onPopupChange: (popup: OpenedPopup | null) => void;
@@ -130,6 +132,7 @@ export default function MapView({
   bandEditing,
   tapMode,
   routeMarksShown,
+  bandsShown,
   popup: openedPopup,
   onPopupChange,
   onSpotPlace,
@@ -180,8 +183,6 @@ export default function MapView({
   const [basemapRoadWidth, setBasemapRoadWidth] = useState<BasemapRoadWidth | null>(null);
   // 太さの式は関数なので、状態の更新の関数として呼ばれないよう包んでしまう。
   const keepBasemapRoadWidth = useCallback((width: BasemapRoadWidth) => setBasemapRoadWidth(() => width), []);
-  // 走りたい所の帯は、ルート設定を出している間と、描いて直すルート編集の間に出す。
-  const bandsShown = routeMarksShown || edit !== null;
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, bandsShown ? bandEditing : { ...bandEditing, bands: [] });
   const allRoads = bandEditing.roads?.roads;
@@ -229,6 +230,8 @@ export default function MapView({
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
+  // 帯と道の札は、ロックしていない間で、描く間か、押して描く間に入れる間だけ押せる。
+  const tagsPressable = !(ride?.locked ?? false) && (bandEditing.drawing || bandEditing.onStart !== undefined);
   // 地図のイベント（初期化のeffectで一度だけ登録する）が、いまのpropsを読むための参照。
   const latestProps = {
     scene,
@@ -237,7 +240,7 @@ export default function MapView({
     interactiveLayerIds,
     tapMode,
     tapsLocked: (ride?.locked ?? false) || bandEditor.pen,
-    popupShown: popup !== null,
+    popup,
     onRouteSegmentSelect: (selection: SelectedRouteSegment | null) => {
       if (selection !== null) popups.revealSelected(selection);
       onRouteSegmentSelect(selection);
@@ -415,6 +418,7 @@ export default function MapView({
           roads={shownRoads}
           selectedBand={bandEditor.selectedBand}
           selectedRoad={bandEditor.selectedRoad}
+          pressable={tagsPressable}
           onBandPress={bandEditor.chooseBand}
           onRoadPress={bandEditor.chooseRoad}
         />

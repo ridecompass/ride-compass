@@ -20,7 +20,7 @@ import pytest
 from app.domain.elevation_profile import profile_spans
 from app.domain import leg_costs, traffic
 from app.domain.attributes import CategoricalColumn
-from app.domain.search_materials import SearchMaterials
+from app.domain.search_materials import ColumnsOrEmpty, SearchMaterials
 from app.domain.cost_axes import CostAxisDefinitions
 from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import LedgerParameters
@@ -30,8 +30,10 @@ from app.domain.road_network import MaterialFills
 from app.domain.map_marks import RideBandRows, ride_band_cost_multiplier
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
+from app.domain.timed_regulations import TimedRegulations
 from app.domain.turn_structure import TurnExpandedStructure, TurnKind
 from app.domain.wind_height import WindHeights
+from tests.regulated_network_fixture import regulated_network
 from tests.weather_forecast import weather_forecast
 from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
 from tests.profile_fixture import grade_spans, profiles
@@ -94,12 +96,15 @@ def _composer(matrix: SearchMaterials, *, levels: list[AvoidanceLevel] | None = 
     levels = ["pass"] * n if levels is None else levels
     masks = road_avoidance_masks({class_material_id("kind"): CategoricalColumn.encode(levels)},
                                  {f"kind.{level}": level for level in levels}, MULTIPLIERS, n)
+    # 規制の当たる区間が無い道路網（時刻で変わる交通規制の判定は`test_timed_regulations.py`が見る）。
+    regulations = TimedRegulations(regulated_network([[]] * n), np.arange(n), ColumnsOrEmpty({}, n, EMPTY_ROAD_CLASSES), masks, EMPTY_ROAD_CLASSES, {}, MULTIPLIERS)  # type: ignore[arg-type]
     return LegCostComposer(
         matrix, masks, series, START, CRUISE_KMH,
         np.arange(n) if lazy is None else np.asarray(lazy), material_fills=fills, burden_fills=burden_fills,
         settings=ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes() if axes is None else axes), parameters=parameters,
         ride_bands=RideBandRows(begins=np.zeros((1, n)), ends=np.where([False] * n if on_band is None else on_band, matrix.distance_m, 0.0)[None],
                                 length_m=matrix.distance_m, multiplier=RIDE_BAND),
+        regulations=regulations,
     )
 
 

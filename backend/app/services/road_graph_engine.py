@@ -68,7 +68,7 @@ from app.services.road_graph_context import (
     resolve_end,
     snap_point,
 )
-from app.services.route_selection import SelectedRoutes, connected_road, select_routes
+from app.services.route_selection import SelectedRoutes, connected_road, select_routes, units_of_length
 
 
 logger = logging.getLogger("ridecompass.graph")
@@ -281,7 +281,7 @@ class RoadGraphEngine:
         範囲を広げて呼び直す時は、前の範囲の分の生成のメモリを返してから切り出す。"""
         self._graph_service.release_search_memory()
         # nowは出発時刻。区間ごとの通過時刻（風・昼夜）はここからの経過で決まる。
-        bbox = self._graph_service.bbox_covering([origin, *points], covering_edge_ids, radius_km)
+        bbox = await run_step(self._graph_service.bbox_covering, [origin, *points], covering_edge_ids, radius_km)
         # 置いた点も範囲に入れる区間も無ければ、届く先は出発地からどの方位にも同じ半径なので、矩形の隅を切り出さない。
         disc = SearchDisc(origin, radius_km) if not points and not covering_edge_ids else None
 
@@ -342,6 +342,10 @@ class RoadGraphEngine:
     ) -> SelectedRoutes:
         """`stops`を順に通るルートを探して選ぶ（`route_selection.py: select_routes`）。`target_m`は目標距離（指定が無ければNone）、`untried`は続きを探す材料。"""
         return await run_step(select_routes, context, stops, target_m, max_routes, untried)
+
+    async def units_of_length(self, context: RoadGraphContext, stops: PlacedStops, paths: Sequence[Sequence[int]], target_m: float) -> list[float] | None:
+        """ルート`paths`の、目標距離`target_m`で道を選んだ時に並べる値（`route_selection.py: units_of_length`）。"""
+        return await run_step(units_of_length, context, stops, paths, target_m)
 
     async def road_line(self, context: RoadGraphContext, points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> RoadLine | None:
         """押した点`points`を順に道でつないだ線（`route_selection.py: connected_road`）。点を寄せられなければ`RoutingError`、つなげないか、交差点だけでも線の点の上限を超えればNone。"""
@@ -417,7 +421,7 @@ class RoadGraphEngine:
         leg_of_edge, hours, _ = legs_along(context, path)
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[edge]) for edge, leg in zip(path, leg_of_edge, strict=True))
         regulated = context.composer.regulated_along(context.lazy_graph.edge_rows[path], np.array(hours))
-        if blocked or (regulated is not None and regulated.closed):
+        if blocked or regulated.closed:
             raise RoutingError(f"経路が、通る時刻に通れない所を通ります count={blocked}")
         return TracedLoop(bearing=None, distance_km=path_km(context, path), data=path, leg_of_edge=leg_of_edge,
                           waypoint_offsets=waypoint_offsets_along([tails[0], *heads], [None if found is None else found[0] for found in snapped]),

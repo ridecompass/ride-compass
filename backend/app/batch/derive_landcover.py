@@ -19,6 +19,7 @@ import asyncpg
 
 from app.batch.common import affected_rows
 from app.domain.landcover import landcover_key
+from app.domain.tuning import LANDCOVER_RING_INNER_ID, LANDCOVER_RING_OUTER_ID, require_tuning
 from app.infrastructure.source_models import LANDCOVER_TILES_SQL, LULC_CLASS_PIXELS, valid_pixel_sql
 
 logger = logging.getLogger("ridecompass.derive_landcover")
@@ -101,7 +102,9 @@ async def _derive_edges(conn: asyncpg.Connection, ring_outer_m: float, ring_inne
 
 async def derive(conn: asyncpg.Connection, *, ring_outer_m: float, ring_inner_m: float, min_valid_pixels: float) -> None:
     """帯は道の中心線から`ring_inner_m`より外・`ring_outer_m`までで、路面そのものの幅を除く。有効な画素が`min_valid_pixels`
-    より少ない区間は割合を持たない。"""
+    より少ない区間は割合を持たない。内の幅が外の幅に届けば帯が空になり、どの区間も値を持たないまま終わるので、流さずに断る。"""
+    require_tuning({LANDCOVER_RING_INNER_ID: ring_inner_m, LANDCOVER_RING_OUTER_ID: ring_outer_m}, ring_inner_m < ring_outer_m,
+                   "内の幅が外の幅より狭い")
     async with conn.transaction():
         await conn.execute("TRUNCATE edge_landcover")
         await _derive_edges(conn, ring_outer_m, ring_inner_m, min_valid_pixels)

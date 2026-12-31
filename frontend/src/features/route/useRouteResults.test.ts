@@ -82,7 +82,9 @@ describe("続きの結果", () => {
     pressSegment(rendered);
     const lighter = { ...SECOND, distance_km: 33 };
 
-    act(() => rendered.result.current.mergeMore({ routes: [], renewed: [lighter], best: { is_lightest: "r2" } }));
+    act(() =>
+      rendered.result.current.mergeMore({ routes: [], renewed: [lighter], best: { is_lightest: "r2" } }, false),
+    );
 
     const { result } = rendered;
     expect(result.current.routes).toEqual([
@@ -100,7 +102,7 @@ describe("続きの結果", () => {
     act(() => rendered.result.current.addEdit(EDITED, FIRST));
 
     const lighter = { ...FIRST, distance_km: 29 };
-    act(() => rendered.result.current.mergeMore({ routes: [], renewed: [lighter], best: {} }));
+    act(() => rendered.result.current.mergeMore({ routes: [], renewed: [lighter], best: {} }, false));
 
     expect(rendered.result.current.generated[0]).toEqual(lighter);
     expect(rendered.result.current.selectedEdit?.origin).toEqual(FIRST);
@@ -109,7 +111,7 @@ describe("続きの結果", () => {
   it("起きたことの札は、続きを頼み直すか生成し直すと消える", () => {
     const rendered = renderResults();
     const { result } = rendered;
-    const renew = () => act(() => result.current.mergeMore({ routes: [], renewed: [SECOND], best: {} }));
+    const renew = () => act(() => result.current.mergeMore({ routes: [], renewed: [SECOND], best: {} }, false));
     generated(rendered);
     renew();
     expect([...result.current.news]).toEqual([["r2", "renewed"]]);

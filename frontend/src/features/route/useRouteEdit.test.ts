@@ -77,7 +77,7 @@ let answers: Record<Exclude<RouteChange["kind"], "keep">, RouteCandidate[]>;
 let submitted: { body: unknown }[];
 
 /** 道指定の1番目の候補の難所。変えた所の外と中に1つずつ。 */
-const SPOT = { kind: "slip", dismount: null, name: "砂利", scattered: false, axis_id: null } as const;
+const SPOT = { kind: "slip", dismount: null, name: "砂利", scattered: false } as const;
 const OUTSIDE_SPOT = { ...SPOT, start_km: 0, end_km: 1 };
 const INSIDE_SPOT = { ...SPOT, start_km: 3, end_km: 4 };
 
@@ -116,7 +116,7 @@ function startEdit(props: Partial<Props> = {}) {
   const onShowPath = vi.fn();
   const rendered = renderHook(
     (p: Props) => {
-      const edit = useRouteEdit({ ...p, onApplied, onShowPath });
+      const edit = useRouteEdit({ ...p, onApplied, onShowPath, onStart: () => {} });
       return { ...edit, look: useRouteEditLook(edit.panel) };
     },
     {
@@ -379,6 +379,18 @@ describe("道指定", () => {
     expect(edit.onApplied).toHaveBeenCalledWith(expect.anything(), LOOP);
   });
 });
+
+it.each([true, false])(
+  "目標距離は、編集を始めたルートが1kmあたりで並んでいたときだけ送る（1kmあたり: %s）",
+  async (perKm) => {
+    const loop = { ...LOOP, order: { per_km: perKm, seconds: 1 } };
+    const edit = startEdit({ routes: [loop] });
+    await edit.reverse();
+    edit.take();
+    await edit.draw();
+    expect(requests().map((request) => request.distance_km)).toEqual(perKm ? [10, 10] : [undefined, undefined]);
+  },
+);
 
 describe("逆回り", () => {
   it("今のルートを終わりから始まりへたどる線で頼み、ルート全体が変わる候補を1つ並べて全体を見せる。もう一度押すと、頼み直さずに変える前の形へ戻す", async () => {

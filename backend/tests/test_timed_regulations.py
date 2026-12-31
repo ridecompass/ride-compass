@@ -8,8 +8,6 @@
 """
 
 from datetime import datetime
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 
@@ -18,7 +16,8 @@ from app.domain.road_classes import EMPTY_ROAD_CLASSES, RoadClassDefinitions, cl
 from app.domain.search_materials import ColumnsOrEmpty
 from app.domain.timed_regulations import TimedRegulations
 from app.domain.time_zone import JST
-from app.domain.traffic_regulation import BICYCLE_PROHIBITED, REGULATION_KINDS, RegulationKind, RegulationSlot
+from app.domain.traffic_regulation import BICYCLE_PROHIBITED, RegulationKind, RegulationSlot
+from tests.regulated_network_fixture import regulated_network
 from tests.road_class_fixture import classification, fact_is, map_layer, road_classes
 
 DEFINITIONS = EMPTY_ROAD_CLASSES
@@ -32,12 +31,7 @@ def _regulations(definitions: RoadClassDefinitions = DEFINITIONS,
                  kind: RegulationKind = RegulationKind.TRAFFIC_CLOSURE) -> TimedRegulations:
     """区間0は昼の規制、区間1は朝の規制、区間2はその両方、区間3は規制が無い。区間4は組を持たない
     規制（いつでも全部の車両に効く）。規制はどれも種類`kind`。"""
-    network = SimpleNamespace(
-        edge_regulation_count=np.array([1, 1, 2, 0, 1]), edge_regulation_start=np.array([0, 1, 2, 4, 4]),
-        regulation_index=np.array([0, 1, 0, 1, 2]), regulation_slot_start=np.array([0, 1, 2]),
-        regulation_slot_count=np.array([1, 1, 0]), regulation_kind=np.full(3, REGULATION_KINDS.index(kind)),
-        regulation_slot_values=np.array([DAYTIME.as_values(), MORNING.as_values()], dtype=np.int16),
-        turn_hit_rows=(np.zeros(0, dtype=np.int64),) * 3)
+    network = regulated_network([[0], [1], [0, 1], [], [2]], [(kind, [DAYTIME]), (kind, [MORNING]), (kind, [])])
     facts = ColumnsOrEmpty({}, 5, definitions)
     base = road_avoidance_masks(class_columns(definitions, facts, 5), LEVELS, MULTIPLIERS, 5)
     return TimedRegulations(network, np.arange(5), facts, base, definitions, LEVELS, MULTIPLIERS)  # type: ignore[arg-type]

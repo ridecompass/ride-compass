@@ -55,7 +55,7 @@ def _view(parameter: TuningParameter, subjects_by_id: dict[str, tuple[str, ...]]
         id=parameter.id,
         label=tuning_label(parameter, subjects_by_id),
         unit=parameter.unit,
-        description=parameter.description,
+        description=parameter.screen_description,
         effect=parameter.effect.value,
         effect_title=parameter.effect.title,
         value=tuning.value(parameter.id),

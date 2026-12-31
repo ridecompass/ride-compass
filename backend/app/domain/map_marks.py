@@ -56,7 +56,7 @@ MapMarks = Annotated[list[RideBandMark], Field(max_length=MAX_MAP_MARKS), Before
 
 def ride_band_cost_multiplier(tuning: Tuning) -> float:
     """帯に沿って進む分の所要時間に掛けて、費用にする倍率。"""
-    return tuning.checked(RIDE_BAND_COST_MULTIPLIER_ID, lambda v: 0 < v <= 1, "0より大きく1以下")
+    return tuning.checked(RIDE_BAND_COST_MULTIPLIER_ID)
 
 
 @dataclass(frozen=True)

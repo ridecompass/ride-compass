@@ -20,6 +20,7 @@ import { translate } from "@/i18n/config";
 import { onBackend } from "@/testing/backendServer";
 import {
   ELSEWHERE,
+  bandTagFocusable,
   LOOP_CONDITIONS,
   RIDDEN,
   type User,
@@ -109,7 +110,6 @@ function edited(names: string, before: [number, number], after: [number, number]
     scattered: true,
     start_km,
     end_km,
-    axis_id: null,
   };
   return {
     ...made,
@@ -263,6 +263,19 @@ describe("ルート編集", () => {
     expect(flags()).toEqual([false, false]);
     await press(user, translate("map.band.pen"));
     expect(flags()).toEqual([true, true]);
+  });
+
+  it("描いた所の札は、道指定の段では押せ、始点・終点を選び直している段では押せない", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    pressRoute("B");
+    pressRoute("C");
+    drawing.line = { geometry: { type: "LineString", coordinates: path("PQ") } };
+    act(() => drawing.finish!("line"));
+    expect(bandTagFocusable(1)).toBe(true);
+    await press(user, translate("route.edit.origin"));
+    expect(bandTagFocusable(1)).toBe(false);
   });
 
   it("経由地を入れている間は地図を押すたびに番号の順に置き、置いた経由地を押すと「削除」で消せる", async () => {

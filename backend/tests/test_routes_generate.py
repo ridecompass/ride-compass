@@ -252,6 +252,24 @@ async def test_a_ridden_route_comes_back_on_the_same_roads(client):
         assert (route["edge_ids"], route["kind"], route["edit"]) == (roads, kind, None)
 
 
+async def test_a_route_edited_with_the_distance_it_was_searched_for_is_ordered_by_the_same_measure(client, world):
+    """目標距離で探したルートを、その目標距離を添えて編集に通すと、元の候補と同じ物差し（有効距離1kmあたり）の値で返る。目標距離を
+    添えなければ費用の合計で返る（画面は、1kmあたりで並んだ候補と見比べる値を、自分で割り直さない）。"""
+    town = _town()
+    await world.serve(town)
+    origin = node_point(town, town_node(1, 1))
+    body = {"latitude": origin.latitude, "longitude": origin.longitude, "destination": None}
+    generated = (await _generate(client, **body, distance_km=2.0, max_routes=3))["result"]["routes"]
+
+    for route in generated:
+        (searched,) = (await _generate(client, **body, distance_km=2.0, edit=_keep(route["edge_ids"])))["result"]["routes"]
+        (alone,) = (await _generate(client, **body, distance_km=None, edit=_keep(route["edge_ids"])))["result"]["routes"]
+
+        assert route["order"]["per_km"]
+        assert searched["order"] == route["order"]
+        assert alone["order"] == {"per_km": False, "seconds": alone["cost_seconds"]}
+
+
 @pytest.mark.parametrize("edit", [_restore(["way-999-seg0-fwd"], ["way-999-seg0-fwd"]), _keep(["way-999-seg0-fwd"])])
 async def test_a_route_with_a_road_the_network_does_not_have_says_why(client, edit):
     """道路網に無い区間（古い候補の区間等）は利用者の側の事情なので、ジョブは終わり、0本と理由を返す。"""
@@ -397,6 +415,8 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"waypoints": [_point(CENTER)] * MAX_WAYPOINTS + [DRAWN_ROAD]},  # 点と道を合わせて上限を超える
     {"waypoints": [DRAWN_ROAD], "edit": _keep(SOUTH_ROAD)},
     {"destination": BEYOND_REACH},
+    {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "section", "start_km": 0, "stop_km": 1, "waypoints": [BEYOND_REACH], "bands": []}}},
+    {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "reverse", "band": {**RIDE_BAND, "path": [_point(CENTER), BEYOND_REACH]}}}},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])
@@ -717,6 +737,26 @@ async def test_points_that_cannot_be_joined_by_roads_are_refused_in_words_the_ri
 
     assert response.status_code == 422
     assert JAPANESE.search(response.json()["detail"])
+
+
+async def test_points_off_the_roads_inside_the_network_are_moved_onto_the_roads_and_joined(client):
+    """道から遠い所を押しても、探す範囲を広げて近くの道へ寄せる（範囲の足りなさで例外に終わらない）。"""
+    middle = {key: (_point(CENTER)[key] + _point(NORTH_EAST)[key]) / 2 for key in ("latitude", "longitude")}  # ます目の真ん中
+
+    response = await _post_road_line(client, [middle, {**middle, "longitude": middle["longitude"] + 0.0001}])
+
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("body", [
+    {"points": [_point(CENTER), BEYOND_REACH]},
+    {"points": [_point(CENTER), _point(NORTH_EAST)], "drawn": [{"line": [_point(CENTER), BEYOND_REACH], "half_m": 50.0}]},
+])
+async def test_points_and_lines_too_far_to_join_are_refused_in_words_the_rider_reads(client, body):
+    response = await _post_road_line(client, **body)
+
+    assert response.status_code == 422
+    assert all(JAPANESE.search(error["msg"]) and not error["msg"].startswith("Value error") for error in response.json()["detail"])
 
 
 async def test_too_many_road_lines_from_one_client_are_refused(client):

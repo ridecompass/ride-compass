@@ -9,13 +9,11 @@ export interface RoutePlan {
   estimated_duration_seconds: RouteCandidate["estimated_duration_seconds"];
 }
 
-/** 計画で、ルートの上の距離を通る時刻（ms）を返す関数。区間の中は距離に比例させる。区間が無い・計画の時刻が欠けていればnull。 */
+/** 計画で、ルートの上の距離を通る時刻（ms）を返す関数。区間の中は距離に比例させる。区間が無い・計画の時刻が読めなければnull。 */
 export function routeClock(plan: RoutePlan): ((km: number) => number) | null {
   if (plan.segments.length === 0) return null;
   const stretches = routeStretches(plan.segments);
-  const entries = plan.segments.map((segment) =>
-    segment.estimated_arrival_time === null ? Number.NaN : Date.parse(segment.estimated_arrival_time),
-  );
+  const entries = plan.segments.map((segment) => Date.parse(segment.estimated_arrival_time));
   if (entries.some((at) => Number.isNaN(at))) return null;
   const finishedAt = entries[0] + plan.estimated_duration_seconds * 1000;
   return (km: number) => {
