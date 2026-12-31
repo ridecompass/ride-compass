@@ -149,9 +149,10 @@ export function useRouteResults(told: RouteResultsEvents) {
     [selectSegment, showOnMap],
   );
 
-  // 選び直すと、押していた区間は外す。地図は動かさない（収めるのは`focusRoute`か`selectAndFocus`が頼む）。
-  const select = useCallback(
-    (routeId: string, reused: boolean) => {
+  /** ルートを選ぶ（候補のカード・地図の候補の線）。押していた区間は外し、地図は動かさない（収めるのは`focusRoute`か`showRoute`が頼む）。
+   * `reused`は、編集で作った経路が既にある候補と同じ道だったので、足さずにその候補を選んだこと。 */
+  const selectRoute = useCallback(
+    (routeId: string, reused = false) => {
       selectSegment(null);
       setSelection({ ...NO_SELECTION, routeId, reused });
     },
@@ -161,34 +162,26 @@ export function useRouteResults(told: RouteResultsEvents) {
   /** ルート`route`の全体を、今より寄る場合も含めて見えている所いっぱいに収める。 */
   const focusRoute = useCallback((route: RouteCandidate) => showOnMap(route, true), [showOnMap]);
 
-  const selectAndFocus = useCallback(
-    (route: RouteCandidate, reused: boolean) => {
-      select(route.id, reused);
+  /** ルートを選び、その全体へ地図を収める（`reused`は`selectRoute`と同じ）。 */
+  const showRoute = useCallback(
+    (route: RouteCandidate, reused = false) => {
+      selectRoute(route.id, reused);
       showOnMap(route, false);
     },
-    [select, showOnMap],
+    [selectRoute, showOnMap],
   );
 
   /** ルート編集で作ったルートを足して選ぶ。idは、ほかのルートと重ならないものを編集の側が振る。 */
   const addEdit = useCallback(
     (route: RouteCandidate, origin: RouteCandidate) => {
       setEdits((current) => [...current, { route, originId: origin.id, origin }]);
-      selectAndFocus(route, false);
+      showRoute(route);
     },
-    [selectAndFocus],
+    [showRoute],
   );
 
   /** 候補・選択を消す。 */
   const clear = useCallback(() => replaceWithGenerated([]), [replaceWithGenerated]);
-
-  /** ルートを選ぶ（候補のカード・地図の候補の線）。地図は動かさない。 */
-  const selectRoute = useCallback((routeId: string) => select(routeId, false), [select]);
-
-  /** ルートを選び、その全体へ地図を収める。 */
-  const showRoute = useCallback((route: RouteCandidate) => selectAndFocus(route, false), [selectAndFocus]);
-
-  /** 編集で作った経路が既にある候補と同じ道だったので、足さずにその候補を選んで収める。 */
-  const selectReused = useCallback((route: RouteCandidate) => selectAndFocus(route, true), [selectAndFocus]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
   const entries = useMemo(
@@ -246,7 +239,6 @@ export function useRouteResults(told: RouteResultsEvents) {
     selectRoute,
     showRoute,
     focusRoute,
-    selectReused,
   };
 }
 

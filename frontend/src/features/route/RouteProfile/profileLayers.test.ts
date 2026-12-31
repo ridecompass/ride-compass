@@ -11,7 +11,7 @@ import { routeStretches } from "@/lib/routeDistance";
 import { roadClass, roadMapLayer } from "@/testing/clientConfig";
 import { makeRouteSegment } from "@/testing/routeFixtures";
 
-import { layerLine, layerValueAtKm, profileLayers, ELEVATION_LAYER, segmentBandShares } from "./profileLayers";
+import { elevationLine, layerValueAtKm, profileLayers, segmentBandShares } from "./profileLayers";
 
 // 道の線の層は画面の設定が配る（本番の層は管理DBが持つ）ので、テストが組む。
 const LAYERS = profileLayers(
@@ -24,7 +24,6 @@ const LAYERS = profileLayers(
   ],
   { levels: [], rows: [] },
 );
-const elevation = ELEVATION_LAYER;
 const band = (id: string) => LAYERS.find((layer) => layer.id === id)!;
 const surface = band("surface");
 
@@ -49,9 +48,9 @@ function stretches(...segments: (Point[] | { gapKm: number })[]) {
   );
 }
 
-describe("layerLine", () => {
+describe("elevationLine", () => {
   it("形の点の標高を点ごとの道のりでつなぎ、標高の無い点・形の無い区間で線を切り、区間の境目の同じ点は1つにする", () => {
-    const line = layerLine(
+    const line = elevationLine(
       stretches(
         [
           [0, 10],
@@ -77,7 +76,6 @@ describe("layerLine", () => {
           [7, 5],
         ],
       ),
-      elevation,
     );
     expect(line.runs).toEqual([
       [
@@ -100,12 +98,11 @@ describe("layerLine", () => {
 
   it("値が1つも無ければ、線も最高・最低も無い", () => {
     expect(
-      layerLine(
+      elevationLine(
         stretches([
           [0, null],
           [1, null],
         ]),
-        elevation,
       ),
     ).toEqual({ runs: [], range: null });
   });
@@ -134,7 +131,7 @@ describe("layerValueAtKm", () => {
         [4, 60],
       ],
     );
-    expect(layerValueAtKm(columns, layerLine(columns, elevation).runs, km)).toBe(value);
+    expect(layerValueAtKm(columns, elevationLine(columns).runs, km)).toBe(value);
   });
 });
 
@@ -147,7 +144,7 @@ describe("区分の値が入る行", () => {
     { id: "landcover", value: "trees_percent", key: "trees_percent", why: "公園・水辺は最も多いクラスの行" },
     { id: "landcover", value: null, key: "nodata", why: "公園・水辺の割合が無ければデータなし" },
   ])("$why", ({ id, value, key }) => {
-    expect(band(id).draw.rowOf(value).key).toBe(key);
+    expect(band(id).rowOf(value).key).toBe(key);
   });
 });
 

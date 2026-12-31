@@ -33,7 +33,7 @@ interface RoutePlannerInputs extends Pick<
  */
 export function useRoutePlanner({ onOutcome, onEditStart, told, riding, ...generationInputs }: RoutePlannerInputs) {
   const results = useRouteResults(told);
-  const { replaceWithGenerated, clearNews, mergeMore, addEdit, selectReused, clear: clearResults } = results;
+  const { replaceWithGenerated, clearNews, mergeMore, addEdit, showRoute, clear: clearResults } = results;
   // 走行中か編集中か。続きの検索の結果は待った後に届くので、届いたときの値を読む。
   const holding = useRef(false);
 
@@ -51,7 +51,7 @@ export function useRoutePlanner({ onOutcome, onEditStart, told, riding, ...gener
     routes: results.routes,
     generatedInput: generation.generatedInput,
     onApplied: (route, origin) => {
-      if (origin === null) selectReused(route);
+      if (origin === null) showRoute(route, true);
       else addEdit(route, origin);
       onOutcome("fresh");
     },

@@ -88,7 +88,7 @@ function WarningFetchFailureMark({ failures }: { failures: readonly FetchFailure
                 usage={t("conditions.warning.retryUsage")}
               >
                 <RetryIcon />
-                {t("conditions.warning.retry")}
+                {t("common.retry")}
               </Button>
             )}
           </li>

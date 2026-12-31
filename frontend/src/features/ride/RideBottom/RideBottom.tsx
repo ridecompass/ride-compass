@@ -32,7 +32,8 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
   const t = useTranslations("ride");
   const mapOverlayEdge = useMapOverlayEdge();
   const awayNotice = status === "following" && offRoute;
-  const resumable = status === "paused" || status === "resting";
+  const resting = status === "resting";
+  const resumable = status === "paused" || resting;
   if (profile === null && overview === null && !resumable && !awayNotice) return null;
   return (
     <div
@@ -40,28 +41,16 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
       className="pointer-events-none absolute inset-x-2 bottom-2 z-(--z-map-control) flex flex-col items-center gap-2"
     >
       {overview !== null && <div className="self-start">{overview}</div>}
-      {status === "resting" && (
+      {resumable && (
         <Button
           variant="primary"
           size="md"
           className="pointer-events-auto gap-1.5 shadow-float"
           onClick={onResume}
-          usage={t("bottom.resumeUsage")}
+          usage={t(resting ? "bottom.resumeUsage" : "bottom.followAgainUsage")}
         >
-          <RideModeIcon />
-          {t("resume")}
-        </Button>
-      )}
-      {status === "paused" && (
-        <Button
-          variant="primary"
-          size="md"
-          className="pointer-events-auto gap-1.5 shadow-float"
-          onClick={onResume}
-          usage={t("bottom.followAgainUsage")}
-        >
-          <LocateIcon />
-          {t("followAgain")}
+          {resting ? <RideModeIcon /> : <LocateIcon />}
+          {t(resting ? "resume" : "followAgain")}
         </Button>
       )}
       {awayNotice && (
