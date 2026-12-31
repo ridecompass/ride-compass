@@ -233,7 +233,7 @@ LATEST_SUCCEEDED_RUNS_SQL`）を、そうでなければ前回の記録を、段
 | 段 | 何を作るか |
 |---|---|
 | `derive_topology.py` | 道を交差点で切って`road_edges`。道の区分の車道に付く区分に当たる道と、行き止まりの枝（端が1つの頂点を繰り返し外して消える区間）は道路網に入れず、残る道の2本以上が通るノードで切る（外した枝が取り付いていた頂点は、通る道が1本に減れば切らない）。区間を持つ道の鍵（`road_ways`）と区間の端点（`road_nodes`。位置は区間の形の端の点から取るので、取込範囲の外の端点も持つ。頂点に集まる道の本数は頂点を端に持つ区間の端の数で、交差点の数・JARTIC の規制の交差点中央部・道路網の頂点の列が読む）も作る。区分の定義は作り直しを始めるときに読むので、車道に付く区分と、それを持つ分け方の条件の書き換えは次の作り直しで効く |
-| `derive_nodes.py` | ノードの種別（`node_kinds`）と、信号の交差点（信号の点をまとめた場所`signal_places`と、そこに入る点`signal_place_nodes`） |
+| `derive_nodes.py` | ノードの種別と位置（`node_kinds`）と、信号の交差点（信号の点をまとめた場所`signal_places`と、そこに入る点`signal_place_nodes`） |
 | `derive_counts.py` | 区間に付く数の値（事故・停止要因・交差点）と、区間の上の柵・車止め等の点の種類（`barrier`の値の全部。止まる回数に数えない値も持つ）（`edge_counts`）と、停止要因の場所の内側の頂点と種別の組（`stop_place_nodes`。区間の数と同じ内側から書く）と、区間の上の自転車を降りるか通れない点（`edge_dismount_points`。区間のどこにあるかと種類の組で、1つの点に当たる種類は全部を持つ。難所にどれを言うかは読む側が選ぶ。エレベーターは分かれ目でも当てる）。停止要因と柵等の種類の点は、道路網の道の構成ノードにその id がある道の区間に当て、柵等の点のうち道路網の分かれ目（`road_nodes`の道の本数が交差点の下限以上の頂点）の点は当てない（OSM は分かれ目に`barrier`を置かないと決めており、置かれた点を当てると枝の道の入口の門が本線に付く） |
 | `derive_elevation.py` | 標高のタイルを区間を等しい刻みに分けた点で引き、間引いた区間の標高の断面にする（`derive_elevation.py: edge_elevation`） |
 | `derive_landcover.py` | 土地被覆の画像を区間の周りの帯で数え、区間の土地被覆の割合にする（`derive_landcover.py: edge_landcover`） |
@@ -778,7 +778,8 @@ MVTエンコードはPostGIS側（`ST_AsMVT`、`road_graph_repository.py`・`poi
 フィーチャーへ値の表（区間・道の値）を結合するJOINは、**主キー検索に
 なる形**を保つこと——道・ノードの生データは`natural_key`（text）が主キーのため、`natural_key::bigint`
 で突き合わせると索引が使えず、全件に対する総当たりに落ちる（`ways_lookup_sql`・`nodes_lookup_sql`）。
-点のタイルは向きが逆で、ノードの生データを空間索引で絞ってから`node_kinds`を主キー（bigint）で引く。
+点のタイルはノードの生データを読まず、種別の表（`node_kinds`）が種別と一緒に持つ位置を空間索引で引く。ノードの生データの
+大半は種別の無い点で、生データを範囲で絞ってから種別を引くと、使わない点の行まで読む。
 
 **同時実行数制限**: 路面・点のタイルは`api/routers/_tile_http.py: region_tile_semaphore`
 （`settings.road_tile_max_concurrent`）を共有する（DB接続プール上限を超えないため専用

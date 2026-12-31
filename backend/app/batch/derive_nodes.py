@@ -42,8 +42,9 @@ def _source_nodes(extra_columns: str = "") -> str:
             f" FROM {NODES_SOURCE_SQL} n WHERE n.tags <> '{{}}'::jsonb")
 
 
-def tag_kind_sql(source: str) -> str:
-    """`source`（`id`・`tags`を返す関係）の各行へ、停止要因・補給休憩の種別を1つ付ける。どれにも当たらない行は返らない。"""
+def tag_kind_sql(source: str, carried: str = "") -> str:
+    """`source`（`id`・`tags`を返す関係）の各行へ、停止要因・補給休憩の種別を1つ付ける。どれにも当たらない行は返らない。
+    `carried`（`, s.<列>`の形）は、`source`の列を種別に添えて返す。"""
     return f"""
 WITH src AS ({source}),
 matched AS ({rule_match_sql("src", TAG_KIND_RULES)}
@@ -51,13 +52,13 @@ matched AS ({rule_match_sql("src", TAG_KIND_RULES)}
     SELECT v.id, v.result, NULL, {VENDING_PRIORITY}
     FROM (SELECT s.id, {vending_kind_sql("s.tags")} AS result FROM src s) v
     WHERE v.result IS NOT NULL)
-SELECT b.id, b.result AS kind FROM ({first_rule_sql("matched")}) b
+SELECT b.id, b.result AS kind{carried} FROM ({first_rule_sql("matched")}) b JOIN src s ON s.id = b.id
 """
 
 
 _INSERT_KINDS = f"""
-INSERT INTO node_kinds (osm_node_id, kind)
-SELECT k.id, k.kind FROM ({tag_kind_sql(_source_nodes())}) k
+INSERT INTO node_kinds (osm_node_id, kind, geom)
+SELECT k.id, k.kind, k.geom FROM ({tag_kind_sql(_source_nodes(", geom"), ", s.geom")}) k
 """
 
 #: 信号の点と、その場所の番号（`$1`はまとめる距離）。信号の判定（`TRAFFIC_SIGNAL_SQL`）に当たる点に、種別が信号の点を足す——

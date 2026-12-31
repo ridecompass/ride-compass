@@ -35,7 +35,7 @@ from app.domain.traffic import SIGNAL_KIND, STOP_CLUSTER_REACH_STEPS, STOP_POI_K
 from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID
 from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.derived_models import grouped_place_sql
-from app.infrastructure.source_models import COVERAGE_SQL, NODES_SOURCE_SQL, Source, accidents_within_sql
+from app.infrastructure.source_models import COVERAGE_SQL, Source, accidents_within_sql
 from app.infrastructure.tuning_overrides import TuningOverrideRow
 from app.infrastructure.vector_tile import TILE_BUFFER
 
@@ -141,7 +141,7 @@ def _clustered_mvt_sql(points: str, rows: tuple[str, ...], properties: tuple[str
 
 
 # 種別は`node_kinds.kind`（派生側の分類器が付けたもの）に信号の読み替えを済ませたもので、
-# 位置は`source_features`の点。コンビニだけは地点の表（`places`）の群「コンビニ」の行から足し、店の名前も添える。
+# 位置は`node_kinds.geom`。コンビニだけは地点の表（`places`）の群「コンビニ」の行から足し、店の名前も添える。
 _POI_KIND_EXPR = stop_kind_sql("nm", "sp.place_id")
 _POI_GROUP_EXPR = stop_poi_map_group_sql("nm", "sp.place_id")
 
@@ -164,21 +164,20 @@ _POI_POINTS_SQL = f"""
         FROM (
             SELECT {_POI_KIND_EXPR} AS kind,
                    {_POI_GROUP_EXPR} AS map_group,
-                   CASE WHEN {_POI_KIND_EXPR} = '{SIGNAL_KIND}' THEN pl.geom ELSE p.geom END AS geom,
+                   CASE WHEN {_POI_KIND_EXPR} = '{SIGNAL_KIND}' THEN pl.geom ELSE nm.geom END AS geom,
                    -- 停止要因はまとめてから出す（同じ交差点が複数の点に
                    -- ならないように）。補給POIは別々の実体なのでまとめない。
                    CASE WHEN {_POI_KIND_EXPR} = '{SIGNAL_KIND}' THEN 'p' || sp.place_id
                         WHEN nm.kind = ANY(:stop_kinds) THEN
-                       'c' || {stop_cluster_sql("p.geom", "(SELECT eps_m FROM cluster)", _POI_GROUP_EXPR)}
-                   ELSE 'n' || p.osm_node_id END AS cluster_key,
+                       'c' || {stop_cluster_sql("nm.geom", "(SELECT eps_m FROM cluster)", _POI_GROUP_EXPR)}
+                   ELSE 'n' || nm.osm_node_id END AS cluster_key,
                    NULL::text AS name,
-                   'node/' || p.osm_node_id AS source_key
-            FROM {NODES_SOURCE_SQL} p
-            JOIN node_kinds nm ON nm.osm_node_id = p.osm_node_id
-            LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = p.osm_node_id
+                   'node/' || nm.osm_node_id AS source_key
+            FROM node_kinds nm
+            LEFT JOIN signal_place_nodes sp ON sp.osm_node_id = nm.osm_node_id
             LEFT JOIN signal_places pl ON pl.place_id = sp.place_id
             WHERE ST_Intersects(
-                  p.geom,
+                  nm.geom,
                   ST_Expand(
                       ST_MakeEnvelope(:xmin, :ymin, :xmax, :ymax, 4326),
                       (SELECT {STOP_CLUSTER_REACH_STEPS} * eps_m * :degrees_per_m FROM cluster)))
