@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -144,18 +145,17 @@ def remove_tree(path: Path) -> None:
     shutil.rmtree(path, onexc=_on_rm_error)
 
 
-def sweep_worktrees(repo: Path, protected: list[Path], *, dry_run: bool) -> tuple[list[str], list[Path]]:
-    """反映済みの作業ツリーと指す先の無い登録を消す。消したものの説明と、残した作業ツリーの場所を返す。"""
+def sweep_worktrees(repo: Path, protected: list[Path], kept: list[Path], *, dry_run: bool) -> Iterator[str]:
+    """反映済みの作業ツリーと指す先の無い登録を消し、消したものの説明を1件ずつ出す。残した作業ツリーの場所は `kept` へ足す。"""
     run("fetch", "-q", *UPSTREAM.split("/"), cwd=repo)
-    removed = _prune_registrations(repo, dry_run=dry_run)
-    kept: list[Path] = []
+    yield from _prune_registrations(repo, dry_run=dry_run)
     pr_heads: dict[str, list[str]] | None = None
     for worktree in worktrees(repo):
         if not worktree.path.exists():
             continue
-        # 状態を読む前に取る（`git status` は index を書き直すので、読んだあとでは今使われたように見える）。
         idle_seconds = time.time() - _last_git_activity(worktree.path)
-        status = run("status", "--porcelain", cwd=worktree.path)
+        # index を書き直させない（書き直すと、片付け自身が作業ツリーを今使われたように見せる）。
+        status = run("--no-optional-locks", "status", "--porcelain", cwd=worktree.path)
         in_master = bool(worktree.head) and _is_ancestor(worktree.head, UPSTREAM, repo)
         in_merged_pr = False
         if not in_master and worktree.branch:
@@ -173,8 +173,7 @@ def sweep_worktrees(repo: Path, protected: list[Path], *, dry_run: bool) -> tupl
                 remove_tree(worktree.path)
             if worktree.branch:
                 run("branch", "-D", worktree.branch, cwd=repo)
-        removed.append(f"作業ツリー {worktree.path}（{reason}）")
-    return removed, kept
+        yield f"作業ツリー {worktree.path}（{reason}）"
 
 
 def _prune_registrations(repo: Path, *, dry_run: bool) -> list[str]:
@@ -195,9 +194,8 @@ def _prune_registrations(repo: Path, *, dry_run: bool) -> list[str]:
     return [f"指す先の無い登録 {admin.name}" for admin in stale]
 
 
-def sweep_scratch(root: Path, keep: list[Path], session_id: str | None, *, dry_run: bool) -> list[str]:
-    """古いスクラッチを消す。`keep` を中に持つスクラッチと、呼んだセッションのスクラッチは消さない。"""
-    removed = []
+def sweep_scratch(root: Path, keep: list[Path], session_id: str | None, *, dry_run: bool) -> Iterator[str]:
+    """古いスクラッチを消し、消したものの説明を1件ずつ出す。`keep` を中に持つスクラッチと、呼んだセッションのスクラッチは消さない。"""
     now = time.time()
     for scratch in sorted(root.glob("*/*/scratchpad")) if root.is_dir() else []:
         if session_id and scratch.parent.name == session_id:
@@ -212,13 +210,14 @@ def sweep_scratch(root: Path, keep: list[Path], session_id: str | None, *, dry_r
             continue
         if not dry_run:
             remove_tree(scratch)
-        removed.append(f"スクラッチ {scratch}（{int(idle // 86400)}日書き換えなし）")
-    return removed
+        yield f"スクラッチ {scratch}（{int(idle // 86400)}日書き換えなし）"
 
 
-def sweep(repo: Path, protected: list[Path], session_id: str | None, *, dry_run: bool) -> list[str]:
-    removed, kept = sweep_worktrees(repo, protected, dry_run=dry_run)
-    return removed + sweep_scratch(scratch_root(), [*kept, *protected], session_id, dry_run=dry_run)
+def sweep(repo: Path, protected: list[Path], session_id: str | None, *, dry_run: bool) -> Iterator[str]:
+    """消したもの（`dry_run` なら消すもの）を、決めたそばから1件ずつ出す（途中で止められても、そこまでの分が残る）。"""
+    kept: list[Path] = []
+    yield from sweep_worktrees(repo, protected, kept, dry_run=dry_run)
+    yield from sweep_scratch(scratch_root(), [*kept, *protected], session_id, dry_run=dry_run)
 
 
 def _locked_sweep(repo: Path, protected: list[Path], session_id: str | None) -> None:
@@ -271,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     protected = [REPO_ROOT, Path.cwd(), *map(Path, args.keep)]
     if args.dry_run:
         for line in sweep(REPO_ROOT, protected, args.session, dry_run=True):
-            print(line)
+            print(line, flush=True)
         return 0
     _locked_sweep(REPO_ROOT, protected, args.session)
     return 0

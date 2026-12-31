@@ -7,6 +7,7 @@ import json
 import textwrap
 from pathlib import Path
 
+import pytest
 from git_repo import git
 from script_module import load_script
 
@@ -140,3 +141,16 @@ def test_reads_descriptions_of_removed_definitions_from_the_version_before(tmp_p
     descriptions = rn.removed_descriptions(tmp_path, "HEAD^..HEAD", rn.removed_names(tmp_path, "HEAD^..HEAD"))
 
     assert descriptions == {"GoneLead": "「作る」の左に置く1行。", "gone_helper": "「保存」の隣に出す。"}
+
+
+def test_stops_with_the_reason_when_the_version_before_cannot_be_read(tmp_path, monkeypatch):
+    """消す前の版を読めなければ、どの版かと git の応答を出して落ちる（空の中身として続けると、説明が欠けたまま出る）。"""
+    _repository(tmp_path)
+    missing = "0" * 40
+    patch = (f"commit {missing}\n"
+             "diff --git a/app/kept.py b/app/kept.py\n--- a/app/kept.py\n+++ b/app/kept.py\n"
+             "@@ -5 +4,0 @@\n-def gone_name():\n")
+    monkeypatch.setattr(rn, "_range_output", lambda *_args: [patch])
+
+    with pytest.raises(RuntimeError, match=rf"{missing}\^:app/kept.py を読めない（.*missing）"):
+        rn.removed_descriptions(tmp_path, "HEAD^..HEAD", {"gone_name"})
