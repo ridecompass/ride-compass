@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
-import { Button, CloseButton } from "@/components/ui/Button/Button";
+import { Button } from "@/components/ui/Button/Button";
+import { AddMark, CloseMark } from "@/components/ui/icons/marks";
 import { Spinner } from "@/components/ui/Spinner/Spinner";
 import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 
@@ -15,30 +16,43 @@ interface MoreRoutesButtonProps {
 }
 
 /**
- * 候補の列の右端の「＋ 追加」。探している間は同じ場所が経過秒とキャンセルの ✕ になり、これ以上の候補が無ければ押せない形に戻る。
- * 高さは列の高さに合わせ、板を高くしない。
+ * 候補の列の右端の「＋ 追加」の箱。探している間は同じ箱が、上から回る印・経過秒・キャンセルの ✕ になり、これ以上の候補が無ければ押せない形に戻る。
+ * 箱の幅はどの状態でも同じで、高さは列のカードに合わせる（板を高くしない）。上の余白は、カードの上の縁にはみ出す名前の分。
  */
 export function MoreRoutesButton({ more, generating }: MoreRoutesButtonProps) {
   const t = useTranslations("route.generation");
   return (
-    <div className="flex flex-none items-stretch pt-2.5">
+    <div className="flex w-12 flex-none items-stretch pt-2.5">
       {more.state === "running" ? (
-        <div className="flex items-center gap-0.5 text-caption">
-          <span role="timer" aria-label={more.elapsedLabel} className="flex items-center gap-1 tabular-nums">
-            <Spinner size={14} />
+        <div className="text-caption flex w-full flex-col items-center justify-center gap-0.5 rounded-sm border border-border text-muted">
+          <span
+            role="timer"
+            aria-label={more.elapsedLabel}
+            className="flex flex-col items-center gap-0.5 leading-none tabular-nums"
+          >
+            <Spinner size={12} />
             {more.elapsedLabel}
           </span>
-          <CloseButton onClick={more.cancel} aria-label={t("cancel")} usage={t("moreCancelUsage")} />
+          <Button
+            variant="ghost"
+            size="bare"
+            onClick={more.cancel}
+            aria-label={t("cancel")}
+            usage={t("moreCancelUsage")}
+          >
+            <CloseMark />
+          </Button>
         </div>
       ) : (
         <Button
-          variant="text"
-          size="sm"
-          className="h-full"
+          variant="soft"
+          size="stacked"
+          className="w-full"
           disabled={more.state === "exhausted" || generating}
           onClick={more.search}
           usage={t("moreUsage")}
         >
+          <AddMark />
           {t("more")}
         </Button>
       )}

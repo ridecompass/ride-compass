@@ -35,6 +35,8 @@ export const buttonVariants = cva(
           "border-transparent bg-transparent text-muted hover:enabled:text-foreground hover:enabled:bg-surface-hover",
         /** 枠の無い移る口（条件変更・＋経由地）。アクセントの文字だけで押せると分かるようにする。 */
         text: "border-transparent bg-transparent font-semibold text-accent-text hover:enabled:bg-surface-hover",
+        /** 選ぶカードの並びの端に置く、並びへ足す口（候補の「追加」）。カードと同じ箱の形で、枠と淡いアクセントの地でカードと見分ける。 */
+        soft: "border-accent bg-accent-bg font-semibold text-accent-text hover:enabled:bg-accent-soft",
         danger: "border-danger bg-surface text-danger-text hover:enabled:bg-danger-muted",
         warning: "border-warning-strong bg-transparent text-warning-strong hover:enabled:bg-warning-soft",
         /** 値を1段ずつ動かす（−／＋、◀／▶）。隣の主役の入力より目立たせないよう枠線だけにする。 */
