@@ -26,6 +26,7 @@ import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Self
 
 from repo_git import merge_base, run
 from repo_population import (
@@ -167,7 +168,7 @@ class _BlobReader:
         self._process = subprocess.Popen(["git", "cat-file", "--batch"], cwd=root,
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
-    def __enter__(self) -> _BlobReader:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
