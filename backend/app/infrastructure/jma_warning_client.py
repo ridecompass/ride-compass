@@ -106,8 +106,10 @@ def _read_area_items(items: list | None, office_code: str) -> dict[str, tuple[Ar
     """地域ごとの種別（項目が無ければ空）。同じ地域のコードが2度現れたら最初の項目を使う。"""
     kinds_by_area: dict[str, tuple[AreaWarningKind, ...]] = {}
     for item in items or ():
-        kinds = tuple(read for kind in item["kinds"] if (read := _read_kind(kind, office_code)) is not None)
-        kinds_by_area.setdefault(item["areaCode"], kinds)
+        if item["areaCode"] not in kinds_by_area:
+            kinds_by_area[item["areaCode"]] = tuple(
+                read for kind in item["kinds"] if (read := _read_kind(kind, office_code)) is not None
+            )
     return kinds_by_area
 
 

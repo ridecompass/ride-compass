@@ -1,12 +1,12 @@
 """`infrastructure/jma_tile_interpolation.py`——配信元が持たないズームのタイルを、1段上のタイルから切り出す。
 
 入口は`parent_tile`・`quadrant_of`（子のタイルの親と象限）と、`crop_and_upscale`（ラスタ）・
-`crop_and_upscale_mvt`（ベクタ）。親のタイルは画像・ベクタタイルをテストの中で作る。
+`crop_and_upscale_mvt`（ベクタ）。親のタイルは画像・ベクタタイルをテストの中で作る。親と象限の関係は、宣言にある
+ラスタ（降水ナウキャスト）のパスで見る。
 
 ここで見ないもの:
 - どのズームを補間するか（`domain/jma_tile_specs.py: source_zoom_for_interpolation`）・パスの形の書き
-  （要素・座標・拡張子） → `test_jma_tile_specs.py`。
-  ここでは親と象限の関係だけを宣言にあるラスタ（降水ナウキャスト）のパスで見る
+  （要素・座標・拡張子） → `test_jma_tile_specs.py`
 - 親を取りに行く・取れないときに上流へ回す段取り・ベクタのパスをベクタとして切り出すこと → `test_jma_tile_routes.py`
 """
 
