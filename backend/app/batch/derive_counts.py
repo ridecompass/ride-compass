@@ -17,7 +17,6 @@ from app.batch.common import affected_rows
 from app.domain.attributes import VALUE_SEPARATOR
 from app.domain.hard_spots import dismount_points
 from app.domain.material_sql import normalized_tag_sql, sql_literals
-from app.domain.tuning import STOP_CLUSTER_DISTANCE_ID, require_tuning
 from app.infrastructure.osm_conditional import read_conditionals
 from app.infrastructure.source_models import (
     NODES_SOURCE_SQL,
@@ -223,7 +222,6 @@ async def _write_dismount_points(conn: asyncpg.Connection) -> int:
 
 
 async def derive(conn: asyncpg.Connection, *, cluster_distance_m: float) -> None:
-    require_tuning({STOP_CLUSTER_DISTANCE_ID: cluster_distance_m}, cluster_distance_m >= 0, "0以上")
     started = time.perf_counter()
 
     async with conn.transaction():
