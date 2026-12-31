@@ -47,7 +47,7 @@ export function costAxisCatalog(...axes: CostAxisEntry[]): CostAxisCatalogRespon
     axes,
     total_lens: {
       lens_id: "total",
-      label: "総合の負荷",
+      label: "すべて",
       short_label: null,
       description: "負荷の秒の和",
       icon_id: "",

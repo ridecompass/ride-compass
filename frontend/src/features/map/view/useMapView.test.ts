@@ -162,13 +162,13 @@ describe("useMapView", () => {
     const { result, rerender } = renderMapView({ hasDetail: true });
     await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
     act(() => result.current.lensControl.onLensChange("total"));
-    expect(result.current.lensControl.totalLabel).not.toBeNull();
+    expect(result.current.lensControl.totalLens).not.toBeNull();
 
     rerender({ costPreference });
 
     expect(result.current.lensControl).toMatchObject({
       lens: UNSELECTED_LENS_ID,
-      totalLabel: null,
+      totalLens: null,
       legend: [],
       axisOptions: [],
     });

@@ -24,6 +24,7 @@ const option = (id: string, overrides: Partial<LensOption> = {}): LensOption => 
   ...overrides,
 });
 const OPTIONS = [option("idle"), option("used")];
+const TOTAL = { id: "total", label: "すべて" };
 const LEGEND = [
   { key: "step-0", label: "低い", color: "#00ff00" },
   { key: "step-1", label: "高い", color: "#ff0000" },
@@ -39,7 +40,7 @@ function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
     <LensControl
       lens="used"
       axisOptions={OPTIONS}
-      totalLabel="総合"
+      totalLens={TOTAL}
       legend={LEGEND}
       sampleLegend={SAMPLE}
       hasDetail={false}
@@ -52,14 +53,25 @@ function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
   return handlers;
 }
 const LENS_NAME = translate("common.burdenPaint");
+const SHORT_NAME = translate("common.burdenPaintShort");
 const pill = () => screen.getByRole("button", { name: new RegExp(`^${LENS_NAME}`) });
 const open = () => userEvent.click(pill());
 const list = () => screen.getByRole("radiogroup", { name: LENS_NAME });
 
 describe("LensControl", () => {
-  it("ピルは選んでいるレンズの名前を出す", () => {
-    renderLens();
-    expect(pill()).toHaveAccessibleName(translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "usedの軸" }));
+  it.each([
+    ["1つの種類を選んでいれば、その名前", { lens: "used" }, "usedの軸", "usedの軸"],
+    ["総合を選んでいれば、短い名前", { lens: TOTAL.id }, SHORT_NAME, TOTAL.label],
+    ["ルートの後に選んでいなければ、短い名前", { lens: UNSELECTED_LENS_ID, hasDetail: true }, SHORT_NAME, TOTAL.label],
+    ["ルートの前に選んでいなければ、短い名前", { lens: UNSELECTED_LENS_ID }, SHORT_NAME, null],
+  ] as const)("ピルの文字は、%sにし、読み上げは塗っているものを言う", (_, props, text, painted) => {
+    renderLens(props);
+    expect(pill()).toHaveTextContent(text);
+    expect(pill()).toHaveAccessibleName(
+      painted === null
+        ? translate("map.lens.pill", { name: LENS_NAME })
+        : translate("map.lens.pillWithLabel", { name: LENS_NAME, label: painted }),
+    );
   });
 
   it.each([

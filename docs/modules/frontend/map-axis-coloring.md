@@ -24,7 +24,7 @@
 | `features/map/layers/webMercatorTile.ts` | Web MercatorのXYZタイルと緯度経度の行き来（点のタイル座標とその逆・点を含むタイル（世界の端はタイルの番号の範囲へ寄せる）・タイルが覆う範囲）。backendと同じ式で、一致は表の組`region`で照らす。実backendへ向けるe2e（`frontend/e2e-live/live.ts`）が道路タイルを引くタイルと、気象庁のタイルの在否の判定（`jmaTileIndex.ts`）・災害の範囲の印の格子（`hazardRanges.ts`）が同じ式を通る |
 | `lib/mapDisplay/mapColorLegend.ts` | 地図上の色分け凡例（`lib/mapDisplay/mapColorLegend.ts: MapColorLegendBand`型・`lib/mapDisplay/mapColorLegend.ts: buildRangeLegendBands`・`lib/mapDisplay/mapColorLegend.ts: rangeStepLabel`）の共通ロジックと、値が無い行（`lib/mapDisplay/mapColorLegend.ts: NO_DATA_LEGEND_BAND`）。凡例を作る関数（`features/map/view/lens.ts`）・道の属性の凡例（`features/map/scene/legends.ts`）が使う |
 | `features/map/view/lens.ts` | レンズの凡例（`features/map/view/lens.ts: lensLegend`。ルート後はルートの線のモードの凡例） |
-| `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、選んでいるレンズの名前と色の物差し（段の色を左から右へなめらかにつなぎ、高さが少→多へ増す楔の形。段の数に依らない固定の幅で、狭いときは名前より先に縮む）を示す（物差しに数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）。物差しの楔の形は「地図に表示する情報」の一覧の行の見本の平らな帯と分け、1本の物差しで道を塗る入口と層を重ねる入口を、説明の文字なしで見分けさせる。何も塗っていない間も総合のレンズの段を淡く出して形をいつも見せ、選んだレンズの段が無い間は描かない。ピルをタップすると縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの物差しの色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
+| `features/map/LensControl/LensControl.tsx` | レンズ（地図を何で塗るか）の唯一の入口。画面での名前は「負荷の色分け」（見出し・読み上げ名。「レンズ」はコードの中の名前で、画面には出さない）。地図の上のピルが、道のりのグラフの「負荷の色分け」の切り替えと同じ筆の絵（`lucideIcons.tsx: BurdenPaintIcon`）と、名前（1つの種類で塗るときはその軸の名前、総合で塗るときと何も塗らないときは画面の名前の短い形）と色の物差し（段の色を左から右へなめらかにつなぎ、高さが少→多へ増す楔の形。段の数に依らない固定の幅で、狭いときは名前より先に縮む）を示す（物差しに数を添えない。色は利用者の重みで決まるので、段の境目を道の事実の値で書くと色と食い違う）。物差しの楔の形は「地図に表示する情報」の一覧の行の見本の平らな帯と分け、1本の物差しで道を塗る入口と層を重ねる入口を、説明の文字なしで見分けさせる。何も塗っていない間も総合のレンズの段を淡く出して形をいつも見せ、選んだレンズの段が無い間は描かない。ピルをタップすると縦の一覧（各行にアイコン・(i) の説明）を開く。一覧は「地図に表示する情報」の一覧（`MapOverlayControls.tsx`）と同じ形と操作にそろえる——選んでも閉じず、選んでいる行をもう一度押すと外れ、一覧の頭に塗りの但し書きを出し、下に「選択を解除」を置く。凡例は持たない（段は事実で細かく刻むので、ピルの物差しの色で見せ、道の値は道を押した窓に出す）（選択肢・凡例・但し書きは`features/map/view/useLensControl.ts`が組み立て、`app/HomeMapPane.tsx`はそのまま渡す）。走行中も同じ大きさで出す |
 | `features/map/LensControl/LensRow.tsx` | 一覧の1行（`features/map/LensControl/LensRow.tsx: LensRow`）と選択肢の型（`features/map/LensControl/LensRow.tsx: LensOption`）。行の (i) の開閉は「地図に表示する情報」の一覧の行と同じ部品（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）を使い、チェックの代わりに1つだけ選ぶ印を出し、(i) で説明を行のすぐ下に開く |
 | `features/map/layers/mapLayers.ts` | レンズの層（`features/map/layers/mapLayers.ts: isLensLayer`。記述子の印で判定。地図上チップの一覧`overlayChips`が除くのに使う） |
 | `features/map/MapView/MapView.tsx`（レンズの線の箇所のみ） | 画面の状態を宣言の入力へ渡すだけの配線（下記「MapView.tsx側の配線」）。レンズごとの処理は持たない |
@@ -71,7 +71,7 @@
 選択肢に無く、凡例も出さない（`features/map/view/useLensControl.ts: totalCounted`）。軸を数えるかは利用者の値だけで決め、生成の側
 （`backend/app/domain/cost_preference.py: CostPreference.counts`）も同じ値から同じ答えを出すので、較正値を画面へ配らない。
 **レンズを選んでいない状態は`UNSELECTED_LENS_ID`で表す**: ルート前は道を塗らず（ピルは画面の名前の短い形（辞書`frontend/messages/ja.json`の`common.burdenPaintShort`）を出し、読み上げは画面の名前（辞書の`common.burdenPaint`））、ルート後はルートの
-線を総合のレンズで塗る（ピルは費用の軸の一覧の総合の名前）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「地図に表示する情報」で消せる。
+線を総合のレンズで塗る（ピルは同じ短い形のままで、読み上げに費用の軸の一覧の総合の名前を添える）。塗らない選択肢は持たない——レンズを選ばないことで表せ、ルートの線は「地図に表示する情報」で消せる。
 
 **周りの道の色が走る条件（出発時刻・巡航速度・走る向き）で変わることは、条件の部品の説明の文で述べ、条件のボタンに印を付けない。**
 条件の札は色分けから離れた板の中にあり、印だけでは何を指すかが読めず、選んでいる・入力を求めていると読まれる。
