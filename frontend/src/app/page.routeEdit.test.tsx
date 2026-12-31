@@ -241,6 +241,7 @@ describe("ルート編集", () => {
     expect(screen.getByRole("region", { name: translate("route.edit.heading") })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: translate("common.moreMenu") })).toBeNull();
     expect(screen.queryByRole("button", { name: translate("map.overlay.listName") })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) })).toBeNull();
     expect(screen.queryByRole("button", { name: translate("ride.mode.label") })).toBeNull();
     expect(surfaceShown()).toBe(false);
     clickMap(ELSEWHERE);

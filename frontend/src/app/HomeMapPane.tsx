@@ -270,7 +270,7 @@ export default function HomeMapPane({
         )}
         {navigating && <div ref={setRideNoticeHost} className="empty:hidden" />}
       </div>
-      {/* 上端の段の中央に「負荷の色分け」を置く。走行中も、ルートの線と道の色が何かを示すため同じ大きさで出し、ロックの間は押せない。
+      {/* 上端の段の中央に「負荷の色分け」を置く。走行中も、ルートの線と道の色が何かを示すため同じ大きさで出し、ロックの間は押せない。ルート編集の間は出さない。
           左右の余白は、左上の「地図に表示する情報」と右の縦の列をそれぞれ避ける幅。
           「地図に表示する情報」の横に収まらない間（`hooks/useCramped.ts: useCramped`）は、「地図に表示する情報」の下の段へ下げ、余白は変えずに箱を左へずらして左端を「地図に表示する情報」の左端にそろえる（余白のクラスを上書きしない）。 */}
       <div
@@ -283,7 +283,7 @@ export default function HomeMapPane({
           {...{ [FIT_NATURAL_ATTRIBUTE]: "" }}
           inert={riding.locked}
         >
-          <LensControl {...mapView.lensControl} />
+          {!editing && <LensControl {...mapView.lensControl} />}
         </div>
       </div>
       {/* 全体図は左下に置く。スマホでは地図の下の板の上へ上げる。走行中は、下の道のりのグラフ等の上へ積む。 */}

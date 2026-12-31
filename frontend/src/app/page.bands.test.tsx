@@ -388,21 +388,19 @@ describe("道指定の段", () => {
 
 describe("描く間と、ルート編集・候補・ロック", () => {
   const drawButton = () => screen.queryByRole("button", { name: translate("map.band.drawLabel") });
-  /** 地図の上に重ねる部品を出しているか（負荷の色分けの入口で見る）。 */
-  const overlaysShown = () =>
-    screen.queryByRole("button", { name: new RegExp(`^${translate("common.burdenPaint")}`) }) !== null;
+  const finishButton = () => screen.queryByRole("button", { name: translate("map.band.finish") });
 
-  it("「道指定」を開いたまま「編集」で始めると、描く間を終えて地図の上の部品を戻し、編集の間は「ルート設定」を触っても「道指定」を出さない", async () => {
+  it("「道指定」を開いたまま「編集」で始めると、描く間を終え、編集の間は「ルート設定」を触っても「道指定」を出さない", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await touchConditions(user);
     await user.click(drawButton()!);
-    expect(overlaysShown()).toBe(false);
+    expect(finishButton()).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: translate("route.edit.heading") }));
-    expect(overlaysShown()).toBe(true);
+    expect(finishButton()).toBeNull();
     expect(drawing.finish).toBeNull();
     await touchConditions(user);
     expect(drawButton()).toBeNull();
