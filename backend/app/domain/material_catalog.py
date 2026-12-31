@@ -410,7 +410,7 @@ MATERIAL_CATALOG: dict[str, CatalogMaterialSpec] = {
     CLOSING_POINT: PointMaterial(
         material_id=CLOSING_POINT,
         label="通れない門・柵",
-        description="道の途中に、鍵のかかった門か、自転車の通行止めと書かれた柵・門（OSMの点のタグbarrierと、lockedまたはaccess・bicycle等）"
+        description="道の途中に、鍵のかかった門か、道をふさぐ柵・壁か、自転車の通行止めと書かれた柵・門（OSMの点のタグbarrierと、lockedまたはaccess・bicycle等）"
                     "があるかどうか。自転車を許すと書かれた門・柵は数えません。",
         coverage=CoverageExcluded(
             reason="門・柵の点が無い区間は偽で、値が欠けることが無い",

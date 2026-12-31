@@ -181,5 +181,5 @@ export const OverviewMapIcon = fromLucide(MapShape);
 export const FootpathIcon = fromLucide(Footprints);
 /** 難所のエレベーター（階を上り下りする）。 */
 export const ElevatorIcon = fromLucide(ArrowUpDown);
-/** 難所の自転車止めの柵。 */
+/** 難所の自転車止めの柵と踏み越し段。 */
 export const BarrierIcon = fromLucide(Fence);
