@@ -22,6 +22,7 @@
 import re
 from collections.abc import Iterable
 
+from app.domain.material_value_labels import BRIDGE_VALUES, TUNNEL_VALUES, StructureValue
 from app.domain.traffic import (
     DIRECTION_BACKWARD,
     DIRECTION_FORWARD,
@@ -89,16 +90,15 @@ def tag_absent_is_false_sql(condition: str) -> str:
     return f"CASE WHEN w.osm_way_id IS NOT NULL THEN COALESCE({condition}, false) END"
 
 
-# 橋・トンネルとみなすのは、道が地面から浮いているか地中にある値だけ（値の意味は OSM wiki の
-# Key:bridge・Key:tunnel）。地図の歩行者用の道の橋・トンネルと、勾配で地表を拾わない区間
-# （`batch/derive_elevation.py` が両端だけを引く区間）が同じ道を指すよう、両方がここを読む。
-# 建物の下の通路（building_passage）・道の下の水路（culvert）・水面すれすれの低い橋
-# （low_water_crossing）は道が地表にあり、載っていない値も普通の道として扱う——知らない値を
-# 構造物に入れると、地図に誤った橋・トンネルが出る。
-BRIDGE_STRUCTURE_VALUES = ("yes", "viaduct", "cantilever", "covered", "suspension_bridge", "boardwalk")
-TUNNEL_STRUCTURE_VALUES = ("yes", "avalanche_protector")
-IS_BRIDGE_SQL = tag_absent_is_false_sql(f"{normalized_tag_sql('bridge')} IN ({sql_literals(BRIDGE_STRUCTURE_VALUES)})")
-IS_TUNNEL_SQL = tag_absent_is_false_sql(f"{TUNNEL_NORMALIZED_SQL} IN ({sql_literals(TUNNEL_STRUCTURE_VALUES)})")
+def _off_surface_values(values: dict[str, StructureValue]) -> str:
+    """道が地表を通らない値の、`IN (...)`へ並べるリテラルの列。"""
+    return sql_literals(value for value, spec in values.items() if spec.off_surface)
+
+
+# 地図の歩行者用の道の橋・トンネルと、勾配で地表を拾わない区間（`batch/derive_elevation.py` が両端だけを引く区間）が
+# 同じ道を指すよう、両方がここを読む。
+IS_BRIDGE_SQL = tag_absent_is_false_sql(f"{normalized_tag_sql('bridge')} IN ({_off_surface_values(BRIDGE_VALUES)})")
+IS_TUNNEL_SQL = tag_absent_is_false_sql(f"{TUNNEL_NORMALIZED_SQL} IN ({_off_surface_values(TUNNEL_VALUES)})")
 
 
 def poi_count_value_sql(kind: str) -> str:
