@@ -175,7 +175,7 @@ describe("候補の一覧", () => {
     },
   );
 
-  it("避けるにした道を通す候補だけに、避ける側の段で通した長さの合計を出し、好む段で通した道は数えない", () => {
+  it("避けるにした道を通す候補だけに（編集で作ったルートにも）、避ける側の段で通した長さの合計を出し、好む段で通した道は数えない", () => {
     const stretch = (level: "avoid" | "slight_avoid" | "prefer", distance_km: number, seconds: number) => ({
       row_key: `surface.${level}`,
       level,
@@ -186,10 +186,12 @@ describe("候補の一覧", () => {
       makeRouteSegment({ avoidance_stretches: [stretch("avoid", 0.8, 240), stretch("prefer", 2, -120)] }),
       makeRouteSegment({ avoidance_stretches: [stretch("slight_avoid", 0.4, 60)] }),
     ];
-    renderOutcome({ results: resultsOf({ generated: [{ ...FAST, segments }, SLOW] }) });
+    const edits = [{ route: route("edited-1", { segments }), originId: "slow" }];
+    renderOutcome({ results: resultsOf({ generated: [{ ...FAST, segments }, SLOW], edits }) });
     const avoided = translate("route.outcome.avoidedRoad", { km: "1.2km" });
     expect(within(cards()[0]).getByRole("img", { name: avoided })).toBeVisible();
     expect(within(cards()[1]).queryAllByRole("img")).toEqual([]);
+    expect(within(cards()[2]).getByRole("img", { name: avoided })).toBeVisible();
   });
 
   it("並べ方のボタンには今の並べ方を書き、開いた一覧で選んだ並べ方を結果へ渡す。周回の距離は目標に近い順と呼ぶ", async () => {

@@ -4,6 +4,7 @@ import { Fragment, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { ChoiceCard, ChoiceCards, ChoiceCardsDivider } from "@/components/ui/ChoiceCards/ChoiceCards";
 import {
+  AvoidedRoadMark,
   burdenColor,
   CandidateCardFigures,
   CandidateChangeFigures,
@@ -129,7 +130,11 @@ export function CandidateCards({
                           from={change.from}
                         />
                       ) : origin !== undefined ? (
-                        <CandidateChangeFigures figures={route} from={origin} />
+                        <CandidateChangeFigures
+                          figures={route}
+                          from={origin}
+                          mark={<AvoidedRoadMark route={route} />}
+                        />
                       ) : (
                         <CandidateCardFigures route={route} sort={comparing ? sort : null} />
                       )}
