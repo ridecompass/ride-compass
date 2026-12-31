@@ -33,10 +33,13 @@ from app.domain.cost_preference import CostPreference
 from app.domain.ledger_costs import ledger_parameters
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers
 from app.domain.region import BoundingBox, SearchDisc
-from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of
+from app.domain.road_network import MaterialFills, RoadSlice, edge_key, material_arrays_of, outline_points
 from app.domain.route import (
+    MAX_ROAD_LINE_POINTS,
     Coordinates,
+    DrawnLine,
     EvaluatedRoute,
+    RoadLine,
     RoadWaypoint,
     Waypoint,
 )
@@ -65,7 +68,7 @@ from app.services.road_graph_context import (
     resolve_end,
     snap_point,
 )
-from app.services.route_selection import SelectedRoutes, select_routes
+from app.services.route_selection import SelectedRoutes, connected_road, select_routes
 
 
 logger = logging.getLogger("ridecompass.graph")
@@ -339,6 +342,32 @@ class RoadGraphEngine:
     ) -> SelectedRoutes:
         """`stops`を順に通るルートを探して選ぶ（`route_selection.py: select_routes`）。`target_m`は目標距離（指定が無ければNone）、`untried`は続きを探す材料。"""
         return await run_step(select_routes, context, stops, target_m, max_routes, untried)
+
+    async def road_line(self, context: RoadGraphContext, points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> RoadLine | None:
+        """押した点`points`を順に道でつないだ線（`route_selection.py: connected_road`）。点を寄せられなければ`RoutingError`、つなげないか、交差点だけでも線の点の上限を超えればNone。"""
+        return await run_step(self._road_line, context, points, drawn)
+
+    def _road_line(self, context: RoadGraphContext, points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> RoadLine | None:
+        pressed = [_snapped_node(context, point) for point in points]
+        road = connected_road(context, pressed, drawn)
+        if road is None:
+            return None
+        path = road.path
+        lat, lon, _ = outline_points(context.road.network, context.road.rows[context.lazy_graph.edge_rows[path]])
+        # 区間の形は両端の交差点を持つので、継ぎ目の点が重なる。
+        kept = np.concatenate([[True], (lat[1:] != lat[:-1]) | (lon[1:] != lon[:-1])])
+        lat, lon = lat[kept], lon[kept]
+        if len(lat) > MAX_ROAD_LINE_POINTS:
+            # 線に沿うかは区間の両端の交差点で見るので、交差点だけの線でも同じ道を通る。
+            nodes = [int(context.lazy_graph.edge_from[path[0]]), *context.lazy_graph.edge_to[path].tolist()]
+            if len(nodes) > MAX_ROAD_LINE_POINTS:
+                return None
+            lat, lon = context.node_lat[nodes], context.node_lon[nodes]
+        return RoadLine(
+            points=[Coordinates(latitude=float(context.node_lat[node]), longitude=float(context.node_lon[node])) for node in pressed],
+            line=[Coordinates(latitude=float(a), longitude=float(b)) for a, b in zip(lat, lon, strict=True)],
+            length_km=path_km(context, path.tolist()),
+        )
 
     def path_of(self, context: RoadGraphContext, edge_ids: Sequence[str]) -> list[int]:
         """送られたルートの道のidの列を、区間の番号の列にする。今の道路網に無い区間があれば`RoutingError`。"""

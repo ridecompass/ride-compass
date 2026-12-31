@@ -1,12 +1,13 @@
 import { pinMarkName } from "@/components/PinMark/PinMark";
 import { translate } from "@/i18n/config";
-import type { Coordinates, PlaceCandidate, PointTarget } from "@/types/route";
+import { isDrawnRoad } from "@/features/route/usePointPlacement";
+import type { Coordinates, PlaceCandidate, PlacedWaypoint, PointTarget } from "@/types/route";
 
 /** 地図で置いた地点の名前（探して置いた名前の無い地点）と、その出どころ。 */
 const MAP_PLACED = translate("route.points.mapPlaced");
 
 interface PointNamesInputs {
-  waypoints: readonly Coordinates[];
+  waypoints: readonly PlacedWaypoint[];
   destination: Coordinates | null;
   /** 地点が、探して・名前のある点で置いたときの位置のままなら、その候補。 */
   foundAt: (at: Coordinates | null) => PlaceCandidate | null;
@@ -23,6 +24,7 @@ interface PointNamesInputs {
 /**
  * 地点の名前。探して置いた地点は候補の名前、地図で置いた地点は辺り（引けていなければ「地図で指定した地点」）、手で置いていない出発地は
  * 「現在地（辺り）」（取れていなければそう言う——「現在地」と出ている出発地は、本当に取れた位置である）、目的地が無ければ「未設定」。
+ * 必ず通る道は、道の長さで呼ぶ。
  * 辺りは`areas`を渡したときだけ使う。
  */
 export function pointNames(inputs: PointNamesInputs): { origin: string; waypoints: string[]; destination: string } {
@@ -36,7 +38,11 @@ export function pointNames(inputs: PointNamesInputs): { origin: string; waypoint
     origin:
       originFound?.name ??
       (originManual ? (originArea ?? MAP_PLACED) : originLocated ? current : translate("route.points.notLocated")),
-    waypoints: waypoints.map((point) => foundAt(point)?.name ?? placed(point)),
+    waypoints: waypoints.map((waypoint) =>
+      isDrawnRoad(waypoint)
+        ? translate("route.points.road", { km: waypoint.lengthKm.toFixed(1) })
+        : (foundAt(waypoint)?.name ?? placed(waypoint)),
+    ),
     destination:
       destination === null ? translate("route.points.unset") : (foundAt(destination)?.name ?? placed(destination)),
   };

@@ -8,6 +8,7 @@ import type { Coordinates, SpotPlacement, SpotState, RouteCandidate, SelectedRou
 import type { RoadSectionView } from "@/features/map/MapView/RoadInspectorPopup";
 import type { SpotAreaView } from "@/features/map/MapView/MapPopupContent";
 import { type BandEditing, useBandEditing } from "@/features/map/MapView/BandControls";
+import { BandMarkTags } from "@/features/map/MapView/BandMarkTag";
 import { applyScene } from "@/features/map/scene/applyToMap";
 import type { MapLook } from "@/features/map/view/mapLook";
 import { useMapCatalog } from "@/features/map/useMapCatalog";
@@ -183,6 +184,12 @@ export default function MapView({
   const bandsShown = routeMarksShown || edit !== null;
   // 帯を出さない間は、選んだ帯の札も閉じる。
   const bandEditor = useBandEditing(mapRef, bandsShown ? bandEditing : { ...bandEditing, bands: [] });
+  const allRoads = bandEditing.roads?.roads;
+  const shownRoads = useMemo(() => (bandsShown ? (allRoads ?? []) : []), [bandsShown, allRoads]);
+  const roadMarks = useMemo(
+    () => shownRoads.map(({ road, joins }) => ({ id: road.id, line: road.line, joined: joins !== null && joins > 0 })),
+    [shownRoads],
+  );
   // 小窓が見せている区間・道の規制（道は取った事実の規制）。
   const roadInspection = useRoadInspection(popup?.kind === "road" ? popup.properties : null);
   const shownRegulations =
@@ -215,6 +222,9 @@ export default function MapView({
     bands: bandsShown ? bandEditing.bands : [],
     selectedBand: bandEditor.selectedBand,
     bandRefused: bandEditing.refused,
+    roads: roadMarks,
+    selectedRoad: bandEditor.selectedRoad,
+    roadStart: bandEditor.roadStart,
     regulationCited,
   });
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
@@ -236,6 +246,7 @@ export default function MapView({
     onEditRoutePress,
     onRouteSelect,
     onBandPress: bandEditor.onPress,
+    onRoadPress: bandEditor.onRoadPress,
     ride,
     selectedRoute,
     selectedSectionPath,
@@ -397,6 +408,17 @@ export default function MapView({
       {marks.tags.map((tag) => (
         <RouteTag key={tag.key} mapRef={mapRef} tag={tag} />
       ))}
+      {!initialTilesLoading && (
+        <BandMarkTags
+          mapRef={mapRef}
+          bands={bandsShown ? bandEditing.bands : []}
+          roads={shownRoads}
+          selectedBand={bandEditor.selectedBand}
+          selectedRoad={bandEditor.selectedRoad}
+          onBandPress={bandEditor.chooseBand}
+          onRoadPress={bandEditor.chooseRoad}
+        />
+      )}
       {bandEditor.controls}
     </div>
   );

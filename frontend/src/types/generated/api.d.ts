@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routes/road-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["connect_road_api_routes_road_line_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weather/warnings": {
         parameters: {
             query?: never;
@@ -1150,6 +1166,13 @@ export interface components {
             debug_mode: boolean;
             msm: components["schemas"]["MsmFreshnessResponse"] | null;
         };
+        /** DrawnLine */
+        DrawnLine: {
+            /** Line */
+            line: components["schemas"]["Coordinates"][];
+            /** Half M */
+            half_m: number;
+        };
         /** ExternalCallStats */
         ExternalCallStats: {
             /** Calls */
@@ -1957,6 +1980,30 @@ export interface components {
             /** Feature Key */
             feature_key: string;
         };
+        /** RoadLine */
+        RoadLine: {
+            /** Points */
+            points: components["schemas"]["Coordinates"][];
+            /** Line */
+            line: components["schemas"]["Coordinates"][];
+            /** Length Km */
+            length_km: number;
+        };
+        /** RoadLineRequest */
+        RoadLineRequest: {
+            /** Points */
+            points: components["schemas"]["Coordinates"][];
+            /** Drawn */
+            drawn?: components["schemas"]["DrawnLine"][];
+            road_avoidance: components["schemas"]["RoadAvoidanceOverride"];
+            /** Assumed Speed Kmh */
+            assumed_speed_kmh: number;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
+        };
         /** RoadMapLayerView */
         RoadMapLayerView: {
             /** Id */
@@ -2757,6 +2804,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_road_api_routes_road_line_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadLineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadLine"];
+                };
             };
             /** @description Validation Error */
             422: {

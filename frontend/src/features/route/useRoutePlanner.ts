@@ -9,6 +9,7 @@ import {
 } from "@/features/route/useRouteGeneration";
 import { useRouteResults, type RouteResultsEvents } from "@/features/route/useRouteResults";
 import { useRouteEdit } from "@/features/route/useRouteEdit";
+import { useRoadWaypoints } from "@/features/route/useRoadWaypoints";
 
 /** 生成の入力のうち、ページから渡すもの（候補の有無と生成の結果の受け取り先は結果の側がつなぐ）。 */
 interface RoutePlannerInputs extends Pick<
@@ -22,7 +23,7 @@ interface RoutePlannerInputs extends Pick<
 }
 
 /**
- * ルートを作る機能の入口: 結果（`useRouteResults`）・生成（`useRouteGeneration`）・ルート編集（`useRouteEdit`）を
+ * ルートを作る機能の入口: 結果（`useRouteResults`）・生成（`useRouteGeneration`）・ルート編集（`useRouteEdit`）・必ず通る道（`useRoadWaypoints`）を
  * つなぐ。生成と編集が作った候補を結果へ入れ、全消去は結果と生成の両方を消す（編集は生成に結びつくので
  * 一緒に終わる）。
  */
@@ -56,6 +57,14 @@ export function useRoutePlanner({ onOutcome, told, ...generationInputs }: RouteP
     clearGeneration();
   }, [clearResults, clearGeneration]);
 
+  const roads = useRoadWaypoints({
+    conditions: generationInputs.conditions,
+    departure: generationInputs.departure,
+    assumedSpeedKmh: generationInputs.assumedSpeedKmh,
+    generatedInput: generation.generatedInput,
+    selectedCandidate: results.selectedCandidate,
+  });
+
   // 編集で作ったルートを選んでいる間、地図には元のルートだけを参考線として重ねる（ほかの候補まで並ぶと、変えた区間が
   // どれとの差か読めない）。編集している間は、編集中の1本だけにする。
   const { selectedEdit } = results;
@@ -78,6 +87,8 @@ export function useRoutePlanner({ onOutcome, told, ...generationInputs }: RouteP
     results: { ...results, selectedRouteSegment },
     generation,
     edit,
+    /** 経由地の必ず通る道を引く操作。 */
+    roads,
     clear,
     /** 地図に描くルート。 */
     mapRoutes,

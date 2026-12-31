@@ -44,6 +44,7 @@ import { useMapOverlayEdge } from "@/hooks/useMapOverlayEdge";
 import { cn } from "@/lib/cn";
 import type { Coordinates, PlaceCandidate, SpotPlacement, SpotState } from "@/types/route";
 import { usePlaceAreas } from "@/features/route/usePlaceAreas";
+import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import type { useRideGuidance } from "./useRideGuidance";
 
 interface HomeMapPaneProps {
@@ -142,13 +143,18 @@ export default function HomeMapPane({
       ...pointPin("origin", place.location, movedPoint(place.setManualLocation)),
       originColor: originMarkColor(place.locationSource !== "default"),
     },
-    ...conditions.waypoints.map((at, index) =>
-      pointPin(
-        "waypoint",
-        at,
-        movedPoint((point) => conditions.moveWaypoint(index, point)),
-        index,
-      ),
+    // 必ず通る道は、ピンでなく地図の道の線と始まりの札で出す。
+    ...conditions.waypoints.flatMap((at, index) =>
+      isDrawnRoad(at)
+        ? []
+        : [
+            pointPin(
+              "waypoint",
+              at,
+              movedPoint((point) => conditions.moveWaypoint(index, point)),
+              index,
+            ),
+          ],
     ),
     ...(conditions.destination === null
       ? []
@@ -215,6 +221,7 @@ export default function HomeMapPane({
                 drawing: conditions.drawing,
                 refused: false,
                 ...conditions.bandEdits,
+                roads: route.roads,
                 onStart: () => conditions.setDrawing(true),
                 onFinish: () => conditions.setDrawing(false),
               }

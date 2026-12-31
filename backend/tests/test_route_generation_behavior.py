@@ -26,7 +26,7 @@ from app.domain.geo import KM_PER_DEGREE_LATITUDE, haversine_distance_km, km_per
 from app.domain.graph import node_key, parse_edge_id
 from app.domain.road_network import RoadNetwork, edge_row_of
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
-from app.domain.route import Coordinates, RoadWaypoint
+from app.domain.route import Coordinates, DrawnLine, RoadLine, RoadWaypoint
 from app.domain.traffic_regulation import DIRECTED_REGULATION_KINDS, REGULATION_KINDS, RegulationKind, RegulationSlot
 from app.domain.wind import WeatherForecastSeries
 from tests.cost_axes_fixture import cost_axes, cost_axes_declared
@@ -434,3 +434,46 @@ async def test_a_road_too_short_to_leave_its_crossing_is_passed_as_a_point(engin
     for candidate in candidates:
         assert candidate.waypoint_distances_km
         assert candidate.road_joins == [0]
+
+
+def _cells_of(line: RoadLine) -> list[tuple[int, int]]:
+    """つないだ線`line`の点を、`LATTICE`の交差点の（行, 列）にしたもの。どの交差点でもない点があれば落ちる。"""
+    cells = {(row, col): lattice_at(row, col) for row in range(6) for col in range(6)}
+    return [next(cell for cell, at in cells.items() if haversine_distance_km(at, point) < 0.001) for point in line.line]
+
+
+async def test_a_road_joined_by_pressing_and_drawing_is_ridden_as_shown(engine_over):
+    """押した2点は一番短い道でつなぎ、違う道へ線を引いて直すとその道を通る。返した線を経由地の道に置くと、どの候補もその道を
+    つながずに走る——返す線と生成の道がずれると、画面で見せた道と違う道を走るルートが出る。"""
+    generator = await engine_over(LATTICE)
+    detour = [(2, 1), (3, 1), (3, 2), (3, 3), (2, 3)]
+
+    straight = await generator.road_line([lattice_at(2, 1), lattice_at(2, 3)], [], DEPARTURE)
+    drawn = await generator.road_line(
+        [lattice_at(2, 1), lattice_at(2, 3)], [DrawnLine(line=[lattice_at(*cell) for cell in detour], half_m=50.0)], DEPARTURE)
+
+    assert isinstance(straight, RoadLine) and isinstance(drawn, RoadLine)
+    assert _cells_of(straight) == [(2, 1), (2, 2), (2, 3)]
+    assert _cells_of(drawn) == detour
+    candidates = (await generator.generate(
+        lattice_at(0, 0), FixedPoints(waypoints=[RoadWaypoint(points=drawn.points, line=drawn.line)], destination=None), None,
+        max_routes=3, start_time=DEPARTURE)).candidates
+    assert candidates
+    for candidate in candidates:
+        assert _ridden_at(candidate, edges_along(lattice_ways(6), [lattice_node(*cell) for cell in detour])) > -1
+        assert candidate.road_joins == [0]
+
+
+async def test_pressed_points_are_joined_around_a_one_way_road(engine_over):
+    """押した2点の間の一番短い道に逆向きの一方通行があると、そこだけを近くの道で回ってつなぐ——逆走する線を返すと、利用者は
+    走れない道を必ず通る道に選ぶ。"""
+    ways = lattice_ways(6)
+    oneway = next(way for way, pair in ways.items() if pair == (lattice_node(2, 2), lattice_node(2, 3)))
+    generator = await engine_over(lattice_network(6, oneway_ways=[oneway]))
+
+    line = await generator.road_line([lattice_at(2, 4), lattice_at(2, 1)], [], DEPARTURE)
+
+    assert isinstance(line, RoadLine)
+    cells = _cells_of(line)
+    assert (cells[0], cells[-1]) == ((2, 4), (2, 1))
+    assert ((2, 3), (2, 2)) not in set(zip(cells, cells[1:]))

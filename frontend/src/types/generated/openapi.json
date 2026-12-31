@@ -275,6 +275,43 @@
         }
       }
     },
+    "/api/routes/road-line": {
+      "post": {
+        "operationId": "connect_road_api_routes_road_line_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadLineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadLine"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/weather/warnings": {
       "get": {
         "operationId": "get_weather_warnings_api_weather_warnings_get",
@@ -3679,6 +3716,32 @@
         ],
         "title": "DebugStatsResponse"
       },
+      "DrawnLine": {
+        "properties": {
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 2,
+            "title": "Line"
+          },
+          "half_m": {
+            "type": "number",
+            "maximum": 200.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Half M"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "line",
+          "half_m"
+        ],
+        "title": "DrawnLine"
+      },
       "ExternalCallStats": {
         "properties": {
           "calls": {
@@ -6231,6 +6294,81 @@
           "feature_key"
         ],
         "title": "RoadInspectorRequest"
+      },
+      "RoadLine": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "line": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Line"
+          },
+          "length_km": {
+            "type": "number",
+            "title": "Length Km"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "points",
+          "line",
+          "length_km"
+        ],
+        "title": "RoadLine"
+      },
+      "RoadLineRequest": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Points"
+          },
+          "drawn": {
+            "items": {
+              "$ref": "#/components/schemas/DrawnLine"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Drawn"
+          },
+          "road_avoidance": {
+            "$ref": "#/components/schemas/RoadAvoidanceOverride"
+          },
+          "assumed_speed_kmh": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Assumed Speed Kmh"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "points",
+          "road_avoidance",
+          "assumed_speed_kmh",
+          "start_time"
+        ],
+        "title": "RoadLineRequest"
       },
       "RoadMapLayerView": {
         "properties": {

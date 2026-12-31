@@ -27,6 +27,8 @@ NO_OTHER_ROAD_REASON = "別の道がありません"
 UNREACHABLE_POINTS_REASON = (
     f"指定した経由地・目的地を通る経路が見つかりませんでした。地点や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
 )
+#: 必ず通る道の、押した点どうしを道でつなげなかったとき。
+UNCONNECTED_ROAD_REASON = f"押した所を道でつなげませんでした。押す所や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"
 #: 経由地を置かずに、目的地までの経路を結べなかったとき。
 UNREACHABLE_DESTINATION_REASON = (
     f"指定した目的地までの経路が見つかりませんでした。地点や「{_ROAD_SETTINGS_TAB}」の設定を変えてお試しください。"

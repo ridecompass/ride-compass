@@ -75,6 +75,27 @@ class RoadWaypoint(StrictModel):
     line: list[Coordinates] = Field(min_length=2, max_length=MAX_ROAD_LINE_POINTS)
 
 
+#: 道を直すために引いた線の、線から離れていても沿うとみなす幅の上限（m）。
+MAX_DRAWN_HALF_M = 200.0
+
+
+class DrawnLine(StrictModel):
+    """必ず通る道を直すために引いた線。`line`（引いた向きの順）から`half_m`の中を、引いた向きに進む道を通らせる。"""
+
+    line: list[Coordinates] = Field(min_length=2, max_length=MAX_ROAD_LINE_POINTS)
+    half_m: float = Field(gt=0, le=MAX_DRAWN_HALF_M)
+
+
+class RoadLine(StrictModel):
+    """押した点を道でつないだ線。経由地の道（`RoadWaypoint`）の`points`と`line`にそのまま置ける。"""
+
+    # 押した点を寄せた交差点（押した順）。
+    points: list[Coordinates]
+    # つないだ道の形（走る向きの順）。
+    line: list[Coordinates] = Field(max_length=MAX_ROAD_LINE_POINTS)
+    length_km: float
+
+
 #: 経由地1つ。点か、必ず通る道。
 Waypoint = Coordinates | RoadWaypoint
 

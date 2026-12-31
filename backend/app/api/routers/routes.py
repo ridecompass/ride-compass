@@ -1,3 +1,4 @@
+import asyncio
 from functools import partial
 from datetime import datetime
 from typing import Annotated, Literal
@@ -33,10 +34,14 @@ from app.domain.route_request import (
 from app.domain.map_marks import MapMarks
 from app.domain.geo import Latitude, Longitude, haversine_distance_km
 from app.domain.errors import GENERATION_BUSY_MESSAGE, SequelExpiredError
-from app.domain.route import Coordinates, Waypoints
+from app.domain.cost_preference import CostPreference
+from app.domain.model_settings import current_model_settings
+from app.domain.route import MAX_ROAD_POINTS, Coordinates, DrawnLine, RoadLine, Waypoints
 from app.domain.route_editing import RouteEdit, edited_bands
 from app.infrastructure import job_registry
+from app.infrastructure.debug_log import record_rate_limit_rejection
 from app.services.generation_slots import GenerationSlots
+from app.services.route_generation_setup import connect_road_line
 from app.services.route_generation_job import (
     RoadAvoidanceOverride,
     RouteGenerateResponse,
@@ -46,6 +51,9 @@ from app.services.route_generation_job import (
 from app.domain.strict_model import StrictModel
 
 router = APIRouter()
+
+# 道をつなぐ口の同時実行の上限。埋まっていれば待たせず混み合いで断る（押し直せば済み、待たせると押した順と線がずれる）。
+_road_line_semaphore = asyncio.Semaphore(settings.road_line_max_concurrent)
 
 
 class RouteGenerateRequest(CostPreferenceRequest):
@@ -233,3 +241,48 @@ async def cancel_generate_job(job_id: str, slots: GenerationSlots = Depends(get_
     """生成をやめる。待ちに並んでいればその場で抜き、作っている途中なら計算の段の切れ目で止めて枠を返す。やめたかどうかは
     返さず、終わった・知らないジョブにも204を返す。"""
     slots.cancel(job_id)
+
+
+class RoadLineRequest(StrictModel):
+    """`POST /api/routes/road-line`の要求。"""
+
+    # 押した点（始まり・直した所・終わりを通る順に）。
+    points: list[Coordinates] = Field(min_length=2, max_length=MAX_ROAD_POINTS)
+    # 違う道を直すために引いた線。
+    drawn: list[DrawnLine] = Field(default_factory=list, max_length=MAX_ROAD_POINTS)
+    # 道の区分ごとの避け方。「通らない」道は通らない。
+    road_avoidance: RoadAvoidanceOverride
+    assumed_speed_kmh: AssumedSpeedKmh
+    # 走り始める時刻。その時刻に通れない道は通らない。naive値はJSTとして扱う。
+    start_time: datetime
+
+    @field_validator("start_time")
+    @classmethod
+    def _start_time_in_jst(cls, value: datetime) -> datetime:
+        return as_jst(value)
+
+
+@router.post("/api/routes/road-line", response_model=RoadLine)
+async def connect_road(
+    request: RoadLineRequest,
+    http_request: Request,
+    open_setup: RouteGenerationSetupOpener = Depends(get_route_generation_setup_opener),
+) -> RoadLine:
+    """押した点を順に道でつないだ線を、その場で返す（生成と違い、受け付けて問い合わせる形にしない）。つなげなければ、理由を`detail`で断る
+    （混み合いは429、ほかは422）。"""
+    enforce_rate_limit(http_request, "road-line", settings.road_line_rate_limit_per_minute)
+    requested = RequestedConditions(
+        cost_preference=CostPreference(),
+        road_avoidance=dict(request.road_avoidance.root),
+        assumed_speed_kmh=request.assumed_speed_kmh,
+        map_marks=(),
+        settings=current_model_settings(),
+    )
+    if _road_line_semaphore.locked():
+        record_rate_limit_rejection("road-line", client_id(http_request), f"concurrent={settings.road_line_max_concurrent}")
+        raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
+    async with _road_line_semaphore:
+        line = await connect_road_line(partial(open_setup, requested), request.points, request.drawn, request.start_time)
+    if isinstance(line, str):
+        raise HTTPException(status_code=429 if line == GENERATION_BUSY_MESSAGE else 422, detail=line)
+    return line
