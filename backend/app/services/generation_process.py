@@ -119,7 +119,8 @@ class _Done:
 
 @dataclass(frozen=True)
 class _Failed:
-    error: Exception
+    #: 例外の種類・`args`・属性。例外のまま運ぶと、`args`と違う引数で作る種類を受け取る側で組み直せない。
+    error: tuple[type[Exception], tuple[Any, ...], dict[str, Any]]
     #: 枝の中の呼び出しの段。
     trace: str
 
@@ -156,16 +157,29 @@ class GenerationProcesses:
     def _alive(self) -> ProcessTemplate | None:
         return self._template if self._template is not None and self._template.alive else None
 
+    async def _fork(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter, dict[str, object]]:
+        """枝とやり取りする口と、ひな形が持つ値。ひな形が終わっていれば作り直す。"""
+        for _ in range(2):
+            if self._alive() is None:
+                await self.refresh()
+            template, warmed = self._alive(), self._warmed
+            if template is None or warmed is None:
+                break
+            try:
+                reader, writer = await template.fork()
+            except OSError as exc:
+                # ひな形が、確かめた直後に終わった。
+                logger.warning("生成のひな形から枝分かれできません error=%s", error_type_label(exc))
+                if self._template is template:
+                    self.close()
+            else:
+                return reader, writer, {_ROAD_CLASSES: warmed[1].road_classes}
+        raise RuntimeError("生成のプロセスを起こせない")
+
     async def __call__[T](self, call: Callable[[], Awaitable[T]]) -> T:
-        if self._alive() is None:
-            await self.refresh()
-        template = self._alive()
-        if template is None or self._warmed is None:
-            raise RuntimeError("生成のプロセスを起こせない")
-        shared = {_ROAD_CLASSES: self._warmed[1].road_classes}
         cut, sequel = SEARCH_CUT.get(SearchCut()), SEARCH_SEQUEL.get(None)
         reserved = 0
-        reader, writer = await template.fork()
+        reader, writer, shared = await self._fork()
         try:
             task = _Task(call, generation_memory_bytes(), None if sequel is None else sequel.resume, correlation_id.get())
             writer.write(packed(task, shared))
@@ -193,7 +207,8 @@ class GenerationProcesses:
                             if sequel is not None:
                                 sequel.left = left
                             return value
-                        case _Failed(error, trace):
+                        case _Failed(carried, trace):
+                            error = _rebuilt(*carried)
                             logger.info("生成のプロセスの中で投げた例外 error=%s\n%s", error_type_label(error), trace.rstrip())
                             raise error
             logger.warning("生成のプロセスが、答えずに終わりました（メモリが尽きてカーネルが止めたか、異常終了）")
@@ -301,15 +316,22 @@ async def _answer(sock: socket.socket, task: _Task, send: Callable[[object], Non
     # 例外は何であれアプリの側へ渡し、そこで投げ直す（握りつぶさない）。
     except Exception as exc:  # noqa: BLE001
         trace = "".join(traceback.format_tb(exc.__traceback__))
-        return packed(_Failed(GenerationMemoryError() if isinstance(exc, MemoryError) else _portable(exc), trace))
+        return packed(_Failed(_portable(GenerationMemoryError() if isinstance(exc, MemoryError) else exc), trace))
 
 
-def _portable(exc: Exception) -> Exception:
-    """プロセスをまたいで運べる例外。運べない形なら、種類の名前だけを持つ例外に替える。"""
+def _portable(exc: Exception) -> tuple[type[Exception], tuple[Any, ...], dict[str, Any]]:
+    """例外を、プロセスをまたいで運べる形（`_Failed.error`）にする。運べない値を持っていれば、種類の名前だけを持つ例外に替える。"""
+    parts = type(exc), exc.args, vars(exc)
     try:
-        return pickle.loads(pickle.dumps(exc))
+        return pickle.loads(pickle.dumps(parts))
     except (TypeError, AttributeError, pickle.PickleError):
-        return RuntimeError(error_type_label(exc))
+        return RuntimeError, (error_type_label(exc),), {}
+
+
+def _rebuilt(kind: type[Exception], args: tuple[Any, ...], state: dict[str, Any]) -> Exception:
+    error = kind.__new__(kind, *args)
+    vars(error).update(state)
+    return error
 
 
 def _listen(sock: socket.socket, cut: SearchCut, replies: "queue.SimpleQueue[_Granted | _Refused]") -> None:

@@ -87,7 +87,11 @@ def receive(sock: socket.socket, shared: Mapping[str, object] = MappingProxyType
 def _received(sock: socket.socket, size: int) -> bytes | None:
     parts = bytearray()
     while len(parts) < size:
-        part = sock.recv(min(size - len(parts), 1 << 20))
+        try:
+            part = sock.recv(min(size - len(parts), 1 << 20))
+        except ConnectionError:
+            # 相手が、こちらの送った塊を読み残して閉じた。
+            return None
         if not part:
             return None
         parts += part
@@ -120,7 +124,11 @@ class ProcessTemplate:
         """枝を1つ起こし、それとやり取りする口を返す。"""
         ours, theirs = socket.socketpair()
         with theirs:
-            socket.send_fds(self._control, [b"\0"], [theirs.fileno()])
+            try:
+                socket.send_fds(self._control, [b"\0"], [theirs.fileno()])
+            except OSError:
+                ours.close()
+                raise
         return await asyncio.open_unix_connection(sock=ours)
 
     def retire(self) -> None:

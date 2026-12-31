@@ -9,6 +9,7 @@
 
 import asyncio
 import os
+import signal
 from datetime import datetime
 from functools import partial
 from pickle import PicklingError
@@ -25,7 +26,7 @@ from app.domain.time_zone import JST
 from app.infrastructure import container_memory
 from app.infrastructure.msm_client import MsmUnavailableError
 from app.infrastructure.process_template import packed, unpacked
-from app.services.generation_process import GenerationProcesses, run_here
+from app.services.generation_process import GenerationProcesses, run_here, _portable, _rebuilt
 from app.services.generation_slots import SEARCH_CUT, SEARCH_SEQUEL, SearchCut, SearchSequel
 from app.services.graph_service import BYTES_PER_EDGE, RESERVED_BYTES, SEARCH_MEMORY, SearchMemory
 from app.services.route_generation_job import generate_route_response
@@ -140,6 +141,22 @@ async def test_the_cut_the_count_and_the_sequel_cross_the_process(run):
 
     assert await searching == ("切り上げた", "前の材料")
     assert (counts, sequel.left) == ([2], "次の材料")
+
+
+@pytest.mark.parametrize("error", [SearchMemoryBusyError(7, 3), MsmUnavailableError("予報が無い"), KeyError("a")])
+def test_an_error_crosses_the_process_as_the_same_kind_with_the_same_values(error):
+    """利用者へ返す文は、例外の種類と持つ値で決まる。"""
+    crossed = _rebuilt(*_portable(error))
+
+    assert (type(crossed), str(crossed), vars(crossed)) == (type(error), str(error), vars(error))
+
+
+@forks
+async def test_a_generation_starts_again_after_the_template_died(run):
+    await run.refresh()
+    os.kill(run._template._process.pid, signal.SIGKILL)
+
+    assert await run(partial(generation_calls.allocate, 1)) == 2**20
 
 
 @forks
