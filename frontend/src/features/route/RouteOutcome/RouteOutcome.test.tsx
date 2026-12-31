@@ -157,20 +157,18 @@ describe("候補の一覧", () => {
   });
 
   it.each([
-    [true, [["4.0分/km"], ["4.7分/km"], ["4.2分/km"]]],
-    [false, [["計 40分"], ["計 70分"], ["計 50分"]]],
+    [true, [["4.0分/km"], ["4.7分/km"]]],
+    [false, [["計 40分"], ["計 70分"]]],
   ] as const)(
-    "おすすめ順の間は、編集で作ったルートも含めて、おすすめの順を決めた値を強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
+    "おすすめ順の間は、おすすめの順を決めた値を強め、1kmあたりで比べた順ならボタンに単位を添える（1kmあたり: %s）",
     (perKm, sorted) => {
-      // 応答の並びの値（費用 2400秒・10km、4200秒・15km、編集で作った 3000秒・12km の1kmあたりか合計）
+      // 応答の並びの値（費用 2400秒・10km と 4200秒・15km の1kmあたりか合計）
       const orderOf = (cost: number, km: number) => ({ per_km: perKm, seconds: perKm ? cost / km : cost });
       const generated = [
         route("a", { distance_km: 10, estimated_duration_seconds: 1800, order: orderOf(2400, 10) }),
         route("b", { distance_km: 15, estimated_duration_seconds: 2520, order: orderOf(4200, 15) }),
       ];
-      const edited = route("e", { distance_km: 12, order: orderOf(3000, 12) });
-      const edits = [{ route: edited, originId: "a" }];
-      renderOutcome({ results: resultsOf({ generated, edits }) });
+      renderOutcome({ results: resultsOf({ generated }) });
       expect(sortedValues()).toEqual(sorted);
       const button = screen.getByRole("button", { name: translate("route.outcome.sort.label") });
       expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(perKm);
@@ -208,20 +206,29 @@ describe("候補の一覧", () => {
     expect(results.setSort).toHaveBeenCalledWith("distance");
   });
 
-  it("編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前で見分け、今の並べ方の値を同じように強める", () => {
-    const edit = {
-      route: route("edited-1", { distance_km: 12, estimated_duration_seconds: 1620 }),
-      originId: "fast",
-    };
-    renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits: [edit], sort: "duration" }) });
-    expect(listTexts().map((text) => text.split(" ").slice(0, 2).join(" "))).toEqual([
-      `${nameOf(1)} 30分`,
-      `${nameOf(2)} 42分`,
-      "―",
-      `${nameOf(1)}-1 27分`,
-    ]);
-    expect(sortedValues()).toEqual([["30分"], ["42分"], ["27分"]]);
-  });
+  it.each(["recommended", "duration"] as const)(
+    "編集で作ったルートは、生成した候補との間に線を引いて後ろに置き、名前で見分け、並べ方（%s）に関わらず元のルートとの差だけを出す",
+    (sort) => {
+      // 元（1本目）から作った1本と、その1本から作った1本。差はそれぞれの直接の元と比べる。
+      const first = route("edited-1", {
+        distance_km: 12,
+        estimated_duration_seconds: 1620,
+        order: { per_km: false, seconds: 9 },
+      });
+      const second = route("edited-2", { distance_km: 11.5, estimated_duration_seconds: 1620 });
+      const edits = [
+        { route: first, originId: "fast" },
+        { route: second, originId: "edited-1" },
+      ];
+      renderOutcome({ results: resultsOf({ generated: [FAST, SLOW], edits, sort }) });
+      expect(listTexts().slice(2)).toEqual([
+        "―",
+        `${nameOf(1)}-1 −3分 +2.0km ${translate("route.figures.burden")}−5分`,
+        `${nameOf(1)}-2 ±0分 −0.5km ${translate("route.figures.burden")}±0分`,
+      ]);
+      expect(sortedValues().slice(2)).toEqual([[], []]);
+    },
+  );
 
   it.each([
     ["slow", 2],

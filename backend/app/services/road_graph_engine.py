@@ -67,7 +67,7 @@ from app.services.road_graph_context import (
     resolve_end,
     snap_point,
 )
-from app.services.route_selection import SelectedRoutes, connected_road, select_routes, units_of_length
+from app.services.route_selection import SelectedRoutes, connected_road, select_routes
 
 
 logger = logging.getLogger("ridecompass.graph")
@@ -324,10 +324,6 @@ class RoadGraphEngine:
     ) -> SelectedRoutes:
         """`stops`を順に通るルートを探して選ぶ（`route_selection.py: select_routes`）。`target_m`は目標距離（指定が無ければNone）、`untried`は続きを探す材料。"""
         return await run_step(select_routes, context, stops, target_m, max_routes, untried)
-
-    async def units_of_length(self, context: RoadGraphContext, stops: PlacedStops, paths: Sequence[Sequence[int]], target_m: float) -> list[float] | None:
-        """ルート`paths`の、目標距離`target_m`で道を選んだ時に並べる値（`route_selection.py: units_of_length`）。"""
-        return await run_step(units_of_length, context, stops, paths, target_m)
 
     async def road_line(self, context: RoadGraphContext, points: Sequence[Coordinates], drawn: Sequence[DrawnLine]) -> RoadLine | None:
         """押した点`points`を順に道でつないだ線（`route_selection.py: connected_road`）。点を寄せられなければ`RoutingError`、つなげないか、交差点だけでも線の点の上限を超えればNone。"""

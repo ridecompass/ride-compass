@@ -36,7 +36,7 @@
 | `lib/roadAvoidance.ts` | 画面に出す行の段を決める（`lib/roadAvoidance.ts: avoidanceLevelOf`。地図の道路の層の凡例と、地図の道へ塗る避け方も同じ決め方で読む。選んでいなければ既定の段）。要求には選んだ段をそのまま送り、行の増減はbackendが揃える |
 | `features/route/generationConditions.ts` | ルートの形の名前。距離の刻み（`DISTANCE_STEP_KM`。5km刻みで、下限も1刻み分）は画面だけの値で、`RouteForm`のルーラーのコマも読む。候補数の下限・上限は生成物`route-generate-config.json`から読む |
 | `lib/cardinalLabel.ts` | 角度を方位の呼び名へ（天気欄等が使う）と、気象の風向（吹いてくる向き）を矢印が指す吹いていく向きへ（`lib/cardinalLabel.ts: downwindDeg`。地図の風の矢印が使う）と、それを回った地図の上の向きへ（`lib/cardinalLabel.ts: downwindOnMapDeg`。走りの帯と天気欄の矢印が使う）。呼び名の並びはbackend（`domain/geo.py: COMPASS_LABELS`）が配り、丸めは画面が持つ。区分の境界を含む角度でbackendと同じ呼び名になることは、backendが出す表（生成物`geo-expectations.json`）をテストが通して確かめる |
-| `features/route/RouteOutcome/CandidateCardFigures.tsx` | 候補のカードの2行の値（1行目の所要時間と距離、2行目の並べ方に合わせた値: おすすめ順ならおすすめの順を決めた費用［距離の目標がある生成は1kmあたりの「N.N分/km」、無い生成は合計の「計 N分」。編集で作ったルートも同じ単位で出す］、ほかは「負荷 +○分」［内訳の和。`lib/routePenalty.ts: formatPenalty`］。今の並べ方の値を強める。避けるにした道を通す候補だけ、2行目の右に警告の印と、避ける側の段で通した道の長さの合計を出す［区間の`avoidance_stretches`のうち秒を足した行の和。表示の桁で0kmに丸まる長さは出さない。読み上げと吹き出しは「避けたい道 ○km」］）と、カードの上の縁の印（おすすめの1番・最速・負荷最小・距離。どの候補に付くかは候補の印の欄（`is_lightest`等）が決める）と、その凡例 |
+| `features/route/RouteOutcome/CandidateCardFigures.tsx` | 候補のカードの2行の値（1行目の所要時間と距離、2行目の並べ方に合わせた値: おすすめ順ならおすすめの順を決めた費用［距離の目標がある生成は1kmあたりの「N.N分/km」、無い生成は合計の「計 N分」］、ほかは「負荷 +○分」［内訳の和。`lib/routePenalty.ts: formatPenalty`］。今の並べ方の値を強める。避けるにした道を通す候補だけ、2行目の右に警告の印と、避ける側の段で通した道の長さの合計を出す［区間の`avoidance_stretches`のうち秒を足した行の和。表示の桁で0kmに丸まる長さは出さない。読み上げと吹き出しは「避けたい道 ○km」］）と、カードの上の縁の印（おすすめの1番・最速・負荷最小・距離。どの候補に付くかは候補の印の欄（`is_lightest`等）が決める）と、その凡例 |
 | `features/route/RouteOutcome/CandidateSortControl.tsx` | 候補の並べ方を選ぶ「並び: ○○ ▾」のボタンと小窓。距離の並べ方の語は、距離の目標があれば近い順、無ければ短い順。「おすすめ順」の行の下に、何で並べているかの文（生成物`route-generate-config.json`の`candidate_order_wording`。源泉は`backend/app/domain/route_search.py: CANDIDATE_ORDER_WORDING`で、並べた値を作る`order_of_length`・`order_of_total`の隣にある）を距離の目標があるかで選んで出す。1kmあたりで並べている間は、ボタンの名前にカードの値の単位を添える（「並び: おすすめ順（分/km）」） |
 | `features/route/RouteOutcome/CandidateFigureNotes.tsx` | 選んだ候補のデータが欠けた道のりの注意（下記「CandidateFigureNotes.tsx」）。置き場は`RouteOutcome.tsx`が決める |
 | `lib/routePenalty.ts` | 応答の代償の内訳を画面が読む形にする純関数（軸の名前と色・「+N分」の書き方）。候補・区間・編集の差・ルートの線の塗りが同じ関数を読む |
@@ -69,7 +69,7 @@
 | `features/route/useRouteEditLook.ts` | ルート編集の間の地図の見え方（薄める道・押せる候補・囲む所・札）を、編集の面へ渡す値から導く |
 | `features/route/RouteEditPanel/RouteEditPanel.tsx` | ルート編集の面。上の帯（候補へ戻る・逆回り・戻すの行と、道指定の流れの段の行）、たたんでも残す所（ルート全体の値・進めるボタン・候補のカード）、開いた中身（候補が並ぶ間はグラフ、ほかは変更した所と、その中の難所）の3つを、PC は「ルートの候補」の中に積み、スマホは上の帯と下の板へ分けて置く |
 | `features/route/RouteEditPanel/OverlayProfile.tsx`・`features/route/routeOverlay.ts` | 候補が並ぶ間の、今の道と候補を重ねたグラフと、その横軸（下記「ルート編集」） |
-| `features/route/RouteOutcome/CandidateCards.tsx` | 候補のカードの1段と、その上の並べ方・印の凡例。「ルートの候補」とルート編集の候補が同じものを使う。呼ぶ側が渡す物（`trailing`）をカードの段の右端に置く |
+| `features/route/RouteOutcome/CandidateCards.tsx` | 候補のカードの1段と、その上の並べ方・印の凡例。「ルートの候補」とルート編集の候補が同じものを使う。「ルートの候補」の一覧の編集で作ったルートのカードは、並べ方に関わらず、直接の元のルートとの差（`RouteOutcome/CandidateCardFigures.tsx: CandidateChangeFigures`）を出す。呼ぶ側が渡す物（`trailing`）をカードの段の右端に置く |
 | `features/route/RouteOutcome/MoreRoutesButton.tsx` | 候補のカードの段の右端の「＋ 追加」（下記「候補を足す」）。候補のカードと同じ高さの箱で、探している間は、同じ箱を回る印・経過の秒・✕ の縦の並びに替える（箱の幅は変えない） |
 | `features/route/useRouteResults.ts` | 「ルートの候補」の状態: 生成した候補・編集で作ったルート（元にしたルートのidと組で、作った順）・一覧の並びと名前（`routeTabLabel.ts: routeListEntries`。名前はカード・地図の札・編集で作ったルートの元との差が読む）・選んだ候補・地図で押した区間。生成の結果で入れ替えると先頭を選び、編集で作ったルート・押した区間を外す。編集で作ったルートは元を上書きせず別の1本として足して選ぶ（編集で作ったルートをさらに編集したものも、元はその編集）。そのidは作った順の番号で画面が振る（backendは編集したルートへ毎回同じidを返すため、同じ生成へ何本も足すと重なる）。タブを選び替えると押した区間を外す。編集で作った経路が既にある候補と同じ道だったときは、その候補を「同じ道だったので選んだ」と分かる形で選ぶ（`features/route/useRouteResults.ts: reusedRouteId`）——選択と1つの状態に持ち、どの操作で選び直しても外れる |
 | `features/route/RouteOutcome/RouteOutcome.tsx` | 「ルートの候補」の中身: 生成前・生成中・候補0件・失敗の案内、候補の一覧（横に並ぶカード`components/ui/ChoiceCards/ChoiceCards.tsx`。並べ方のボタンと印の凡例の行・上の縁の名前と印・候補全体の1kmあたりの負荷の段の色で塗る下の帯・区切りの線と、見比べる値［`RouteOutcome/CandidateCardFigures.tsx: CandidateCardFigures`］）と、選んだ候補の詳細（`RouteOutcomeDetail`: データが欠けた道のりの注意・道のりのグラフ・編集で作ったルートなら`EditDifference`。カードの下に続ける。道のりのグラフは既定で畳み、「標高と負荷」・獲得標高・候補の負荷の合計の1行のボタンだけを出す——候補を見比べる間は詳細を低く保ち、地図を広く残す。開くと候補を選び直しても開いたままにする。スマホの板では、グラフの開け閉めを板の段と1つにし、`EditDifference`も開いた段でだけ出す。区間を選んでいる間は、その行の右に「区間へ移動」を出し、畳んでいても地図をその区間へ寄せられる）、編集中は`RouteEditPanel.tsx: RouteEditPanel`（[ページ全体構成・状態管理](page-composition.md)「ルート結果の中身」）。費用の軸の一覧（`hooks/useCostAxisCatalog.ts: useCostAxisCatalog`）を読み、内訳の行の名前と色を引いて、子と編集面へ渡す。編集で作った経路が既にある候補と同じ道で、その候補を選んだときは、一覧の上にそのことを候補の名前で出す。選んだカードは、一覧の横だけを送って見える範囲へ出す |
@@ -236,7 +236,7 @@ backendの入れ替えでジョブが消えて見つからない等）、打ち�
 
 - **画面は、頼んで、返ったものを出すだけ**: 送るのは今のルート・元のルートと変更1つ（要求の`edit`）で、候補・並び・変えた所・今の道との
   対応・見比べる範囲の値・難所は、どれも返った候補に載る。道の選びと値の決め方は[ルート生成の戦略](../backend/route-strategy.md)「`edit`」。
-  生成の目標距離は、編集を始めたルートが1kmあたりで並んでいた（`order.per_km`）ときだけ送り、変えたルートを元と同じ単位で並べさせる。
+  編集の要求には生成の目標距離を送らない（編集は目標距離を使わない）。
 - **道指定**: 上の帯に始点・終点・道指定・候補の4段を進む順につなぎ、今する段だけを塗り、済んだ段に印を付ける——先に範囲を置くことを、文でなく帯で
   見せる（帯は閉じられないので、途中でも次が分かる）。まだ何も変えていない間は、端を置く番に、置く所の例として、その端の旗を縁を破線にして今のルートの上に置く（1回でも変えたあとは、続けて変えるか確定するかが決まっていないので誘わない。例なので
   つかめず、ルートのどこを押しても、押した所に置く）。今のルートを押すと選んでいる端の旗が立って次の段へ移り、両方置くと描く間に

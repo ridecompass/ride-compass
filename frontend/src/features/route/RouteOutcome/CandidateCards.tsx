@@ -22,6 +22,8 @@ interface CandidateCardEntry extends RouteListEntry<RouteCandidate> {
   /** 今のルートを変える候補か、今のルート。`section`は変わる区間だけの値で、帯の色を決める。`from`は差を書く元の今のルート
    * （今のルート自身のカードはnullで、`section`の値を書く）。 */
   readonly change?: { readonly section: RouteFigures; readonly from: RouteFigures | null };
+  /** 一覧の編集したルートの、直接の元のルート。あれば値の代わりに元との差を書く（並べ方に関わらない）。 */
+  readonly origin?: RouteFigures;
 }
 
 interface CandidateCardsProps {
@@ -94,7 +96,7 @@ export function CandidateCards({
       <div className="flex">
         <div className="min-w-0 flex-1">
           <ChoiceCards ref={listRef} aria-label={label}>
-            {entries.map(({ route, name, compared: comparable, change }, index) => {
+            {entries.map(({ route, name, compared: comparable, change, origin }, index) => {
               const selected = route.id === selectedId;
               return (
                 <Fragment key={route.id}>
@@ -121,13 +123,15 @@ export function CandidateCards({
                   >
                     {/* 1段目に所要時間と距離、2段目に並べ方に合わせた値を置く。 */}
                     <span className="grid grid-cols-[auto_auto] items-baseline justify-between gap-x-1.5 whitespace-nowrap">
-                      {change === undefined ? (
-                        <CandidateCardFigures route={route} sort={comparing ? sort : null} />
-                      ) : (
+                      {change !== undefined ? (
                         <CandidateChangeFigures
                           figures={change.from === null ? change.section : route}
                           from={change.from}
                         />
+                      ) : origin !== undefined ? (
+                        <CandidateChangeFigures figures={route} from={origin} />
+                      ) : (
+                        <CandidateCardFigures route={route} sort={comparing ? sort : null} />
                       )}
                     </span>
                   </ChoiceCard>
