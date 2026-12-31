@@ -43,6 +43,7 @@ export default function RideBottom({ status, offRoute, onResume, profile, overvi
       {overview !== null && <div className="self-start">{overview}</div>}
       {resumable && (
         <Button
+          key={status}
           variant="primary"
           size="md"
           className="pointer-events-auto gap-1.5 shadow-float"
