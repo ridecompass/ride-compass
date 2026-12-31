@@ -5,6 +5,7 @@
 ここで決め、受け取る側は組み直さない。区分の並びは`domain/road_classes.py: RoadClassification.ordered_classes`で、振り分けには使わない。
 """
 
+from itertools import groupby
 
 from app.domain.display_palette import (
     SEMANTIC_COLORS,
@@ -128,7 +129,8 @@ def road_class_catalog(definitions: RoadClassDefinitions, tuning: Tuning) -> Roa
         classes = classification.ordered_classes()
         assumed = definitions.assumed_classes.get(key, [])
         if layer.palette == "ordered":
-            colors, colors_on_dark = ordered_colors(len(classes)), ordered_colors(len(classes), on_dark=True)
+            sizes = [len(list(rows)) for _, rows in groupby(classes, key=lambda item: classification.group_label(item[1]))]
+            colors, colors_on_dark = ordered_colors(sizes), ordered_colors(sizes, on_dark=True)
         else:
             colors = nominal_colors(layer.hue_slot, len(classes), layer.tone)
             colors_on_dark = nominal_colors(layer.hue_slot, len(classes), layer.tone, on_dark=True)
