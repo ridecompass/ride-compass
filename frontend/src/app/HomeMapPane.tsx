@@ -163,7 +163,7 @@ export default function HomeMapPane({
       ? []
       : [pointPin("destination", conditions.destination, movedPoint(conditions.setDestination))]),
   ];
-  const { places, onMove } = edit.draw.waypoints;
+  const { places, onMove } = edit.draw.edit.waypoints;
   const editPins = (): MapPin[] => [
     ...edit.pins,
     ...edit.hints,
@@ -224,9 +224,13 @@ export default function HomeMapPane({
                 drawing: bandDrawing.drawing,
                 refused: false,
                 ...conditions.bandEdits,
-                roads: route.roads,
                 ...(bandDrawing.enterable && { onStart: () => conditions.setDrawing(true) }),
-                onFinish: () => conditions.setDrawing(false),
+                search: {
+                  roads: route.roads,
+                  onUndo: conditions.bandEdits.onUndo,
+                  onClear: conditions.bandEdits.onClear,
+                  onFinish: () => conditions.setDrawing(false),
+                },
               }
         }
         tapMode={tapMode}
@@ -324,12 +328,15 @@ export default function HomeMapPane({
         )}
         {!navigating && (
           <>
-            <LocateButton
-              locating={place.locating}
-              error={place.locateError}
-              onDismissError={place.dismissLocateError}
-              onLocate={() => place.locateMe((point) => camera.show({ kind: "point", point, evenIfVisible: true }))}
-            />
+            {/* ルート編集で端を置く番の間は、置けるものだけを出す。 */}
+            {!edit.draw.edit.placing && (
+              <LocateButton
+                locating={place.locating}
+                error={place.locateError}
+                onDismissError={place.dismissLocateError}
+                onLocate={() => place.locateMe((point) => camera.show({ kind: "point", point, evenIfVisible: true }))}
+              />
+            )}
             {!editing && (
               <StreetViewAimButton
                 aiming={streetViewAim !== null}

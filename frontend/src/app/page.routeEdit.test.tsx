@@ -253,7 +253,7 @@ describe("ルート編集", () => {
     expect(surfaceShown()).toBe(true);
   });
 
-  it("始点・終点の旗は、ペンを入れている間は下の地図に描けるようつかめず、ペンを切るとつかめる", async () => {
+  it("始点・終点の旗は、太さを選んでいる間は下の地図に描けるようつかめず、外すとつかめる", async () => {
     const { user } = renderHome();
     await generateAndServeEdits(user);
     await press(user, EDIT);
@@ -262,8 +262,35 @@ describe("ルート編集", () => {
     expect(flags()).toEqual([true]);
     pressRoute("C");
     expect(flags()).toEqual([false, false]);
-    await press(user, translate("map.band.pen"));
+    await user.click(screen.getByRole("radio", { name: translate("map.band.widthLevel.thin") }));
     expect(flags()).toEqual([true, true]);
+  });
+
+  it("段ごとに、今することの1行と、パレットに並ぶ置けるもの・引けるものが替わり、端を置く番の間は拡大・縮小と現在地を出さない", async () => {
+    const { user } = renderHome();
+    await generateAndServeEdits(user);
+    await press(user, EDIT);
+    const palette = () =>
+      within(screen.getByRole("radiogroup", { name: translate("map.band.palette") }))
+        .getAllByRole("radio")
+        .map((item) => item.textContent);
+    const others = () =>
+      [translate("map.navigation.zoomIn"), translate("map.locate.label")].filter(
+        (name) => screen.queryByRole("button", { name }) !== null,
+      );
+    expect(screen.getByText(translate("route.edit.originTask"))).toBeInTheDocument();
+    expect([palette(), others()]).toEqual([[translate("map.band.start")], []]);
+    pressRoute("B");
+    expect(screen.getByText(translate("route.edit.destinationTask"))).toBeInTheDocument();
+    expect([palette(), others()]).toEqual([[translate("map.band.end")], []]);
+    pressRoute("C");
+    expect(screen.getByText(translate("map.band.task.edit"))).toBeInTheDocument();
+    expect(palette()).toEqual([
+      translate("map.band.waypoint"),
+      translate("map.band.widthLevel.thin"),
+      translate("map.band.widthLevel.middle"),
+      translate("map.band.widthLevel.thick"),
+    ]);
   });
 
   it("描いた所の札は、道指定の段では押せ、始点・終点を選び直している段では押せない", async () => {
@@ -287,17 +314,17 @@ describe("ルート編集", () => {
     pressRoute("C");
     const waypoint = (number: number) =>
       screen.queryByRole("img", { name: translate("common.pin.waypoint", { label: String(number) }) });
-    const remove = () => screen.getByRole("button", { name: translate("map.band.remove") });
+    const remove = () => screen.queryByRole("button", { name: translate("map.band.remove") });
     clickMap(pointOf("P"));
     expect(waypoint(1)).toBeNull();
 
-    await press(user, translate("map.band.waypoint"));
+    await user.click(screen.getByRole("radio", { name: translate("map.band.waypoint") }));
     clickMap(pointOf("P"));
     clickMap(pointOf("Q"));
     expect(waypoint(2)).not.toBeNull();
-    expect(remove()).toBeDisabled();
+    expect(remove()).toBeNull();
     await user.click(waypoint(1)!);
-    await user.click(remove());
+    await user.click(remove()!);
     expect(waypoint(2)).toBeNull();
     expect(marksAt(pointOf("Q"))).toHaveLength(1);
 

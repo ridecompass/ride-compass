@@ -157,6 +157,7 @@ export function useRouteEdit({
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
+  const [taskHost, setTaskHost] = useState<HTMLElement | null>(null);
   const refusal =
     generatedInput === null
       ? t("refusal.noConditions")
@@ -360,6 +361,8 @@ export function useRouteEdit({
           spots,
           edits,
           onOpen: (open: boolean) => patch({ open }),
+          /** 描く間の、今することの行を描く所を渡す。 */
+          onTaskHost: setTaskHost,
           onFocus: focusOn,
           onPoint: point,
           chosen,
@@ -431,12 +434,17 @@ export function useRouteEdit({
       drawing: step === "draw",
       refused: session?.refused ?? false,
       ...bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) }))),
-      waypoints: {
-        places: waypoints,
-        onAdd: (at: Coordinates) => place(({ waypoints }) => ({ waypoints: [...waypoints, at] })),
-        onMove: (index: number, at: Coordinates) =>
-          place(({ waypoints }) => ({ waypoints: waypoints.map((was, i) => (i === index ? at : was)) }), true),
-        onRemove: (index: number) => place(({ waypoints }) => ({ waypoints: waypoints.filter((_, i) => i !== index) })),
+      edit: {
+        placing: step === "draw" ? null : step,
+        taskHost,
+        waypoints: {
+          places: waypoints,
+          onAdd: (at: Coordinates) => place(({ waypoints }) => ({ waypoints: [...waypoints, at] })),
+          onMove: (index: number, at: Coordinates) =>
+            place(({ waypoints }) => ({ waypoints: waypoints.map((was, i) => (i === index ? at : was)) }), true),
+          onRemove: (index: number) =>
+            place(({ waypoints }) => ({ waypoints: waypoints.filter((_, i) => i !== index) })),
+        },
       },
     },
     /** 地図のルートの線を押したとき。候補が並ぶ間はその候補を選び、始点・終点を選んでいる間は押した所に置く。 */
