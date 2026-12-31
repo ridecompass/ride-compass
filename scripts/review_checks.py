@@ -58,7 +58,7 @@ TASKS_REPO = FLOW_CONFIG["tasks"]
 #: 写すので、引用と箇条書きの頭も拾う。箇条書きの下へ字下げした行も拾う。頭の行のあとが空なら、続く箇条（`REPORTED_ITEM_RE`）を
 #: 1件ずつ頭と組にして拾う。
 REPORTED_RE = re.compile(r"^(> )?\s*(- )?(流れの摩擦|保守の候補):(?P<rest>.*)$")
-REPORTED_ITEM_RE = re.compile(r"^(?:> )?\s*- (?P<item>.+)$")
+REPORTED_ITEM_RE = re.compile(r"^(?P<quote>(?:> )?)(?P<indent>\s*)- (?P<item>.+)$")
 TRIGGER_IMPL_LINES = 20_000
 
 MARKDOWN_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s#]+)(?:#[^)]*)?\)")
@@ -416,18 +416,26 @@ def reported_lines(number: int, comments: list[dict], since: dt.datetime) -> lis
     for comment in comments:
         if _stamp(comment) < since:
             continue
-        head, items = None, 0
-        for line in comment["body"].split("\n"):
+        # 中身の無い頭の行と、その引用の印・続く箇条の字下げ（1件目を読むまでは None）。
+        head, quote, indent = None, "", None
+        for line in comment["body"].splitlines():
+            item = REPORTED_ITEM_RE.match(line)
             if m := REPORTED_RE.match(line):
                 found.append(f"#{number} {line}")
-                head, items = (None if m["rest"].strip() else line.rstrip()), 0
-            elif head is not None and (item := REPORTED_ITEM_RE.match(line)):
-                entry = f"#{number} {head} {item['item']}"
-                if items == 0:
-                    found[-1] = entry  # 中身の無い頭の行は、1件目の箇条と置き換える
+                head, quote, indent = (None if m["rest"].strip() else line.rstrip()), m[1] or "", None
+            elif head is None:
+                continue
+            elif item and item["quote"] == quote and indent in (None, item["indent"]):
+                entry = f"#{number} {head} {item['item'].rstrip()}"
+                if indent is None:
+                    found[-1] = entry  # 頭の行は、1件目の箇条と置き換える
                 else:
                     found.append(entry)
-                items += 1
+                indent = item["indent"]
+            elif item and item["quote"] == quote and len(item["indent"]) > len(indent):
+                continue  # 箇条の下の細目は、別の候補に数えない
+            elif indent is None and line.strip() in ("", ">"):
+                continue  # 頭の行と1件目の間の空行
             else:
                 head = None
     return found
