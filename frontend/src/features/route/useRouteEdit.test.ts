@@ -116,7 +116,7 @@ function startEdit(props: Partial<Props> = {}) {
   const onShowPath = vi.fn();
   const rendered = renderHook(
     (p: Props) => {
-      const edit = useRouteEdit({ ...p, onApplied, onShowPath });
+      const edit = useRouteEdit({ ...p, onApplied, onShowPath, onStart: () => {} });
       return { ...edit, look: useRouteEditLook(edit.panel) };
     },
     {

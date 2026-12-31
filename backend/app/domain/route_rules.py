@@ -14,12 +14,12 @@ SAME_ROUTE_SHARE = 0.5
 
 def safety_margin(tuning: Tuning) -> float:
     """根拠の立てようがない許容の幅を、全部これ1つにそろえた割合（0.15なら15%）。"""
-    return tuning.checked(DISTANCE_TOLERANCE_ID, lambda v: 0 < v < 1, "0より大きく1未満")
+    return tuning.checked(DISTANCE_TOLERANCE_ID)
 
 
 def finish_gap(tuning: Tuning) -> float:
     """それ以上軽くしなくてよい、一番軽いルートとの重さの差の割合。"""
-    return tuning.checked(FINISH_GAP_ID, lambda v: v >= 0, "0以上")
+    return tuning.checked(FINISH_GAP_ID)
 
 
 def longest_detour_share(margin: float) -> float:
@@ -64,8 +64,8 @@ class RouteRules:
 
     @classmethod
     def of(cls, tuning: Tuning) -> "RouteRules":
-        return cls(safety_margin(tuning), tuning.checked(SAME_PLACE_ID, lambda v: v > 0, "0より大きい"),
-                   tuning.checked(LEAST_GAIN_ID, lambda v: 0 <= v < 1, "0以上1未満"))
+        return cls(safety_margin(tuning), tuning.checked(SAME_PLACE_ID),
+                   tuning.checked(LEAST_GAIN_ID))
 
     def lighter(self, unit: float, shown: float) -> bool:
         """単位コスト`unit`は、前に出したルートの`shown`より、軽くなったとみなすほど軽いか。"""

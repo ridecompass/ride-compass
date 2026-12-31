@@ -10,15 +10,12 @@
 import asyncpg
 
 from app.batch import jartic_regulation_hits, osm_regulation_hits
-from app.domain.tuning import REGULATION_BEARING_TOLERANCE_ID, require_tuning
 from app.domain.traffic_regulation import REGULATION_SPECS
 
 
 async def derive(conn: asyncpg.Connection, *, edge_share: float, match_radius_m: float, bearing_tolerance_deg: float) -> None:
     """OSM と JARTIC の規制を作り直す。JARTIC の規制は、探す半径`match_radius_m`・長さの割合`edge_share`・向きの差
     `bearing_tolerance_deg`で区間へ当てる。"""
-    require_tuning({REGULATION_BEARING_TOLERANCE_ID: bearing_tolerance_deg}, 0 < bearing_tolerance_deg < 90,
-                   "0より大きく90より小さい（90以上では線を横切る区間にも当たり、向きが決まらない）")
     async with conn.transaction():
         await conn.execute("TRUNCATE edge_traffic_regulations, traffic_regulation_slots, traffic_regulations, traffic_regulation_kinds")
         # 種類の表は宣言の全部の種類を書く（規制と当たりの表がこの行を外部キーで指す）。

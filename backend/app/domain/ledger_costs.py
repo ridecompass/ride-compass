@@ -55,8 +55,8 @@ def ledger_parameters(preference: CostPreference, tuning: Tuning) -> LedgerParam
         strength=preference.strength,
         multipliers=preference.multipliers,
         counts=preference.counts,
-        effort_alpha=tuning.checked("cost.effort_alpha", lambda v: v >= 0, "0以上"),
-        burden_seconds_per_km=tuning.checked("cost.burden_seconds_per_km", lambda v: v >= 0, "0以上"),
+        effort_alpha=tuning.checked("cost.effort_alpha"),
+        burden_seconds_per_km=tuning.checked("cost.burden_seconds_per_km"),
         effort_weight_exponent=tuning.value("cost.effort_weight_exponent"),
     )
 

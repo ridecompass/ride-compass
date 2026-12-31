@@ -236,6 +236,18 @@ function pressMap(press: () => void) {
   }
 }
 
+/** 道指定の札（帯の番号`number`）にフォーカスが移るか。押せない札は実ブラウザでは inert で止め、テスト環境は inert のうちフォーカスだけを止めるので、押せるかをこれで見る。 */
+export function bandTagFocusable(number: number): boolean {
+  const tag = screen.getByRole("button", {
+    name: translate("map.band.magnet", { number: String(number) }),
+    hidden: true,
+  });
+  act(() => tag.focus());
+  const focused = tag === document.activeElement;
+  act(() => tag.blur());
+  return focused;
+}
+
 /** 地図をマウスの右ボタンで押す（指の長押しと同じく、長押しとして受ける）。 */
 export function rightClickMap(at: Coordinates, features: PointedFeature[] = []) {
   act(() => mapOnScreen().rightClick(at, features));
