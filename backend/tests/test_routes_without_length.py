@@ -11,7 +11,7 @@ from app.domain.time_zone import JST
 from app.domain.traffic_regulation import RegulationSlot
 from app.services.road_graph_engine import RoadGraphEngine
 from tests.route_world import (
-    DEPARTURE, STRAIGHT_THROUGH_THE_CENTER, NODE_OF, at, generator_for, lattice_ways, node_point, nodes_of, passes_in_order, road_network,
+    BASE_LAT, BASE_LON, DEPARTURE, LAT_STEP, LON_STEP, STRAIGHT_THROUGH_THE_CENTER, NODE_OF, at, generator_for, lattice_ways, node_point, nodes_of, passes_in_order, road_network,
     straight_through_the_center_prohibited, town_coordinates, town_node, ways_of,
 )
 
@@ -154,3 +154,29 @@ async def test_leaving_out_the_roads_beyond_the_length_does_not_change_the_route
 
     assert routes[0] and routes[0] == routes[1]
     assert len(edges) == 2 and edges[1] < edges[0]
+
+
+@pytest.mark.parametrize(("start", "end", "target_km"), [
+    (Coordinates(latitude=BASE_LAT + 5.125 * LAT_STEP, longitude=BASE_LON + 5.125 * LON_STEP), None, 2.5), (_wide_at(5, 5), _wide_at(7, 7), 2.9),
+], ids=["出発地に近い道が遠い", "その距離では着けない"])
+async def test_leaving_out_roads_never_makes_the_area_wider(road_network_root, monkeypatch, start, end, target_km):
+    """道なりに届かない道を外したせいで足りない時に範囲を広げると、読む区間が何倍にもなり、作れるはずの検索を断る。広げる長さも出るルートも、外さない時と同じ。"""
+    generator, prepare = await generator_for(road_network_root, _WIDE_TOWN), RoadGraphEngine.prepare
+
+    async def searched(leaving_out: bool) -> tuple[list[float], list[list[str]]]:
+        widths = list[float]()
+
+        async def recorded(self, origin, points, radius_km, *args, by_road=False, **kwargs):
+            if not by_road:
+                widths.append(radius_km)
+            return await prepare(self, origin, points, radius_km, *args, by_road=by_road and leaving_out, **kwargs)
+
+        monkeypatch.setattr(RoadGraphEngine, "prepare", recorded)
+        generated = await generator.generate(start, FixedPoints(waypoints=[], destination=end), target_km, 3, DEPARTURE)
+        return widths, [route.edge_ids for route in generated.candidates]
+
+    (widths, routes), (whole_widths, whole_routes) = await searched(True), await searched(False)
+
+    assert routes and routes == whole_routes
+    # 外さなければ1回目で足りる時は、外さずに読み直す1回だけ増える。
+    assert widths == whole_widths or (len(widths) == 1 and not whole_widths)

@@ -48,7 +48,7 @@ class RoadGraphContext:
     accessible: np.ndarray
     # 時刻に依らず通れる区間（区間の番号順の真偽）。
     passable: np.ndarray
-    # 範囲の外にあるNode（ノード番号順の真偽）。範囲に掛かる区間の端だけが切り出しに入り、その先の区間は入っていない。
+    # 範囲の外にあるNodeと、道なりに届かないので外した区間の端（`RoadSlice.cut`）（ノード番号順の真偽）。その先の区間は切り出しに入っていない。
     outside: np.ndarray
     # 切り出した範囲。
     area: BoundingBox | SearchReach

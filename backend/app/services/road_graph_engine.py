@@ -250,12 +250,14 @@ class RoadGraphEngine:
         covering_edge_ids: Sequence[str],
         ride_bands: Sequence[RideBandMark] = (),
         within_reach_of: Sequence[Coordinates] = (),
+        by_road: bool = False,
     ) -> RoadGraphContext | None:
         """`points`は置いた点（経由地・目的地）、`radius_km`はルートがその矩形の外へ届きうる長さ（置いた点だけを
         つなぐなら0）。出発地と置いた点を覆う矩形をその分だけ広げるので、途中の点がどの方位に選ばれても
         この1回の取得で足りる。`covering_edge_ids`は範囲に必ず入れる区間（送られた確定済みの経路）で、
         道路網から引いた両端の地点も矩形に含める。`ride_bands`は、要求の印の後ろに足す走りたい帯（ルート編集の変更の帯）。
         `within_reach_of`は、ルートの長さが決まっている時の、順に通る地点（出発地から終点まで）。渡せば、矩形のうちその長さで届かない所を読まない。
+        `by_road`なら、道なりに届かない区間も外す。
 
         起点は一番近い行き来できる道へ寄せ（`road_graph_context.py: snap_point`）、寄せられなければ`RoutingError`。範囲が足りなければ
         `SearchAreaTooSmallError`。
@@ -264,7 +266,7 @@ class RoadGraphEngine:
         self._graph_service.release_search_memory()
         # nowは出発時刻。区間ごとの通過時刻（風・昼夜）はここからの経過で決まる。
         bbox = await run_step(self._graph_service.bbox_covering, [origin, *points], covering_edge_ids, radius_km)
-        reach = SearchReach.of(within_reach_of, radius_km) if within_reach_of else None
+        reach = SearchReach.of(within_reach_of, radius_km, by_road=by_road) if within_reach_of else None
 
         search = await self._build_search_graph(bbox, reach, origin, now, ride_bands)
         if search is None:
@@ -279,7 +281,7 @@ class RoadGraphEngine:
             shapes=await run_step(RoadShapes.of, road.network, road.rows[edge_rows], origin),
             accessible=np.zeros(0, dtype=bool),
             passable=~composer.excluded_at(None)[edge_rows],
-            outside=~area.covers(road.node_lat, road.node_lon),
+            outside=road.cut | ~area.covers(road.node_lat, road.node_lon),
             area=area,
             lazy_graph=lazy_graph,
             composer=composer,

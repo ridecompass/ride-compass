@@ -16,7 +16,7 @@
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 import logging
 import threading
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from functools import cached_property
 
 import numpy as np
@@ -352,6 +352,15 @@ class RoadSlice:
     nodes: np.ndarray  # int64, 全体のノードの行
     edge_from: np.ndarray  # int64, 切り出しの中のノード番号
     edge_to: np.ndarray
+    #: ノードごとの、`only`が外した区間の端か。その先の道は切り出しに無い。
+    cut: np.ndarray
+
+    def only(self, kept: np.ndarray) -> "RoadSlice":
+        """区間ごとの真偽`kept`が真の区間だけにしたもの。"""
+        cut = self.cut.copy()
+        cut[self.edge_from[~kept]] = cut[self.edge_to[~kept]] = True
+        left = slice_rows(self.network, (self.classes, self.layers), self.rows[kept])
+        return replace(left, cut=cut[np.searchsorted(self.nodes, left.nodes)])
 
     @property
     def edge_count(self) -> int:
@@ -464,6 +473,7 @@ def slice_rows(
         network=network, classes=classes[0], layers=classes[1], rows=rows, nodes=nodes,
         edge_from=inverse[: len(rows)].astype(np.int64, copy=False),
         edge_to=inverse[len(rows):].astype(np.int64, copy=False),
+        cut=np.zeros(len(nodes), dtype=bool),
     )
 
 

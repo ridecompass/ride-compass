@@ -9,6 +9,7 @@
 候補の形は費用（所要時間に代償の秒を足したもの、`domain/ledger_costs.py`）で決まる。探索・経路計算・評価値の取得は`RoadGraphEngine`へ委譲する。
 """
 
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
@@ -79,9 +80,14 @@ class _Unprepared(Enum):
 
 
 
-async def _widening[T](radius_km: float, attempt: Callable[[float], Awaitable[T]]) -> tuple[T, float]:
+async def _widening[T](
+    radius_km: float, attempt: Callable[[float], Awaitable[T]], narrow: Callable[[float], Awaitable[T]] | None = None,
+) -> tuple[T, float]:
     """`attempt`を、置いた点を覆う矩形の外の長さ`radius_km`から、範囲が足りる（`domain/errors.py: SearchAreaTooSmallError`が出ない）まで
-    2倍ずつ広げて試し、結果と足りた長さを返す。"""
+    2倍ずつ広げて試し、結果と足りた長さを返す。`narrow`は、同じ長さでもっと狭く読む試し方で、渡せば先に1回だけ試す。"""
+    if narrow is not None:
+        with contextlib.suppress(SearchAreaTooSmallError):
+            return await narrow(radius_km), radius_km
     while True:
         try:
             return await attempt(radius_km), radius_km
@@ -223,6 +229,7 @@ class RouteGenerator:
         covering_edge_ids: tuple[str, ...] = (),
         ride_bands: tuple[RideBandMark, ...] = (),
         within_reach_of: Sequence[Coordinates] = (),
+        by_road: bool = False,
         log_label: str,
         log_detail: str,
     ) -> "RoadGraphContext | _Unprepared":
@@ -235,7 +242,7 @@ class RouteGenerator:
         try:
             context = await self._engine.prepare(
                 origin, points, radius_km, now=start_time, covering_edge_ids=covering_edge_ids, ride_bands=ride_bands,
-                within_reach_of=within_reach_of)
+                within_reach_of=within_reach_of, by_road=by_road)
         except SearchAreaTooLargeError as exc:
             reason, outcome = _Unprepared.SEARCH_AREA_TOO_LARGE, f"search area too large edges={exc.edges} limit={exc.limit}"
         except SearchMemoryBusyError as exc:
@@ -269,15 +276,16 @@ class RouteGenerator:
         # 長さが決まっていれば、届かない所は読まない。道を経由地にした時は、引いた線が点の間の直線から離れうるので、矩形を全部読む。
         bounded = target_km is not None and not any(isinstance(waypoint, RoadWaypoint) for waypoint in points.waypoints)
 
-        async def attempt(radius_km: float) -> "tuple[RoadGraphContext, int, _Selection, Coordinates | None, str] | _Unprepared":
+        async def attempt(radius_km: float, *, by_road: bool = False) -> "tuple[RoadGraphContext, int, _Selection, Coordinates | None, str] | _Unprepared":
             context = await self._prepare(
-                origin, points.placed, radius_km, start_time, within_reach_of=order.stops(origin) if bounded else (),
+                origin, points.placed, radius_km, start_time, within_reach_of=order.stops(origin) if bounded else (), by_road=by_road,
                 log_label="generate", log_detail=order.log_detail)
             if isinstance(context, _Unprepared):
                 return context
             return context, elapsed_ms(started), *await self._search(context, order)
 
-        found, radius_km = await _widening(self._first_radius_km(origin, order), attempt)
+        found, radius_km = await _widening(
+            self._first_radius_km(origin, order), attempt, partial(attempt, by_road=True) if bounded else None)
         if isinstance(found, _Unprepared):
             return GeneratedRoutes([], no_candidates_reason=found.value)
         context, prepare_ms, selection, corrected, timing = found

@@ -167,7 +167,7 @@ jobs:
             sudo docker run -d \
               --name ridecompass-backend \
               --restart unless-stopped \
-              --memory=6g --memory-swap=6g \
+              --memory=8g --memory-swap=8g \
               --network=host \
               --log-driver=journald \
               -v /home/ubuntu/ridecompass-cache-data:/app/data \
