@@ -214,7 +214,7 @@ dataclassのフィールド既定値に置く）と、実行時に変えた値�
 （`road_graph_candidates.py`）は、1回の生成の状態`RoadGraphContext`を渡して呼び出す。
 
 自前Road Graphを`GraphService`経由で取得し、有向区間を状態にして
-探索する。Edgeコストは対象bbox全体ぶんをレグごとに**1回だけnumpyで合成**し、探索へは
+探索する。Edgeコストは対象bbox全体ぶんを、値の変わらない時間（レグ）ごとに使うときにnumpyで合成し、探索へは
 合成済みのnumpy配列をそのまま渡す
 ——探索中にPythonのコールバックを作らない（本ファイル冒頭「road_graphエンジン」節参照。
 グラフ構造自体は必要になった時点でEdgeを実体化するlazy構築のままで、「lazy」が指すのは
@@ -521,9 +521,9 @@ DB は読まない）。
 | `POST /api/routes/generate/{job_id}/more` | 終わった生成の続きを探すジョブを起こし、202で`job_id`を返す（`api/routers/routes.py: search_more_routes`）。続きの材料（`infrastructure/job_registry.py: JobDone.sequel`）は頼むたびに打ち切りまでの時間を数え直す（`infrastructure/job_registry.py: renewed_sequel`）。同じ生成に重ねて頼むと、前に頼んだ続きを取り消す。続きが終えると材料は続きのジョブへ移り、渡し終えた生成へ頼むと、材料を持つ先（`infrastructure/job_registry.py: sequel_holder`）から続ける。持っていない・続けて探せないときは`domain/errors.py: SequelExpiredError`の410。材料を作ってから道路網・道の重さが変わっていたら、続きのジョブが`sequel_lost`を立てた失敗で終わる |
 | `DELETE /api/routes/generate/{job_id}` | 生成をやめる（`services/generation_slots.py: GenerationSlots.cancel`）。待ちに並んでいればその場で抜け、作っている途中なら計算の段の切れ目で止めて枠を返す。やめたジョブは`domain/errors.py: GENERATION_CANCELLED_MESSAGE`の失敗として残る。終わった・知らないジョブにも204 |
 
-- **バックグラウンドジョブはリクエストスコープのDBセッションを使えない**。
+- **バックグラウンドジョブは応答を返したあとも走るので、リクエストの依存を使えない**。
   ハンドラへは開き方（`api/dependencies.py: get_route_generation_setup_opener`）を注入し、ジョブは要求の条件を
-  束ねた開き方を`services/route_generation_setup.py: generate_route_candidates`へ渡す。そこが独立したセッションを開き、
+  束ねた開き方を`services/route_generation_setup.py: generate_route_candidates`へ渡す。そこが道路網を1度だけ読んでエンジンを組み、
   対象（長さの指定あり・なし・今のルートの変更）で分岐して候補を作る。ジョブの受付（`services/route_generation_job.py: admit_route_generation`）と
   応答の組み立て（`services/route_generation_job.py: generate_route_response`）は、ルーターでなくジョブの側が持つ。
 - **エンジンを組むのは`services/route_generation_setup.py: assemble_route_generation_setup`だけ**。ルート生成の
