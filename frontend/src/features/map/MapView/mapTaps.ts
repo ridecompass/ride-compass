@@ -208,10 +208,12 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
   /** 何度目の押しか。近い道の答えが、それを問うた押しのものかを見分ける。 */
   let roadAsk = 0;
 
-  // 押した所に近い道を backend に問い、近い順の先頭の道の小窓を開く。問う間に地図の押しの外で小窓か押す意味が替わったら
-  // （ピンを押して小窓を開いた・描き始めた・走り出した）、答えは捨てる。
+  // 押した所に近い道を backend に問い、近い順の先頭の道の小窓を開く。問う間に地図の押しの外で押して開いた小窓か押す意味が
+  // 替わったら（ピンを押して小窓を開いた・描き始めた・走り出した）、答えは捨てる。区間の小窓は区間の選びから出るので比べない
+  // （続きの検索の結果が届くと選びが外れ、利用者が何もしなくても替わる）。
   async function openRoadAt(e: PointedAt) {
     const ask = roadAsk;
+    const openedOf = (popup: MapPopup | null) => (popup?.kind === "segment" ? null : popup);
     const { popup: asked, tapMode: askedMode, tapsLocked: askedLocked } = latest.current;
     const lngLat: [number, number] = [e.lngLat.lng, e.lngLat.lat];
     // 道の層の値は、地図が今塗っている路面タイルのコマで backend が求める（地図の線の色と同じ値）。押すたびの補助の操作なので、
@@ -222,7 +224,7 @@ export function bindMapTaps(map: MapLibreMap, latest: { readonly current: MapTap
     const road = near?.[0] ?? null;
     const { look, roadLayers, popup, tapMode, tapsLocked } = latest.current;
     if (ask !== roadAsk || road === null) return;
-    if (popup !== asked || tapMode !== askedMode || tapsLocked !== askedLocked) return;
+    if (openedOf(popup) !== openedOf(asked) || tapMode !== askedMode || tapsLocked !== askedLocked) return;
     popups.openRoad({
       tracks: shownRoadTracksOf(road.layers, roadLayers, look.layerVisibility, look.roadAvoidance),
       lngLat,
