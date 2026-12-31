@@ -48,6 +48,7 @@ describe("distanceTicks", () => {
     { startKm: 0.9, endKm: 9.9 },
     { startKm: 20.4, endKm: 30.4 },
   ])("$startKm〜$endKm km をどの幅で並べても、刻みの札は隣の札と離れて並ぶ", ({ startKm, endKm }) => {
+    expect(labelBoxes(startKm, endKm, PHONE_PX, CAPTION_PX).length).toBeGreaterThan(2);
     const crowded = WIDTHS_PX.filter((widthPx) => {
       const boxes = labelBoxes(startKm, endKm, widthPx, CAPTION_PX);
       // 刻みの無い段は左端と右端の札だけで、その間は刻みの置き方では決まらない。

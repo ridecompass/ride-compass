@@ -9,7 +9,7 @@
 - 並びの鍵の中身（1kmあたりの費用・所要時間の無い候補を末尾へ回すこと） → `test_route_search.py`
 
 エンジンの代役は、各メソッドを`RoadGraphEngine`の同名メソッドの署名へ当ててから呼ぶ（`create_autospec`）。応答を返すだけで、呼ばれ方を記録しない。
-代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`EvaluatedRoute`・`PlacedStops`・`ResolvedEnd`）で作る。
+代役が返す経路は本物の型（`TracedLoop`・`SelectedRoutes`・`PlacedStops`・`ResolvedEnd`）で作る。
 探索の文脈（`context`）は段取りにとって中身を読まない値で、読むのは評価の段ごとの所要時間（`evaluate_steps_ms`）だけのため、その
 属性だけを持つ器で渡す。
 """

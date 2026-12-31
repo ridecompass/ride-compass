@@ -208,7 +208,9 @@ describe("backend が出す段の組み方の表", () => {
       roadClassCatalog({
         avoidance: {
           levels,
-          rows: Object.keys(rowLevels).map((key) => avoidanceRow(...(key.split(".") as [string, string]))),
+          rows: Object.keys(rowLevels).map((key) =>
+            avoidanceRow(key.slice(0, key.indexOf(".")), key.slice(key.indexOf(".") + 1)),
+          ),
         },
       }).avoidance,
       rowLevels,
