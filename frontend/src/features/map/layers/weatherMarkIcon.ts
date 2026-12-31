@@ -5,7 +5,7 @@
 import type { IconPart } from "@/components/PointIconSwatch/PointIconSwatch";
 import { WEATHER_MARK_CANVAS } from "@/components/WeatherMarkSwatch/WeatherMarkSwatch";
 import { drawIconPart } from "@/features/map/layers/pointIcon";
-import { drawCanvasIcon } from "@/features/map/layers/sdfIcon";
+import { drawCanvasIcon } from "@/features/map/layers/canvasIcon";
 import { WEATHER_MARK_FRAME } from "@/lib/mapDisplay/weatherMarks";
 import type { MapSceneImageOptions } from "@/features/map/scene/mapScene";
 

@@ -20,7 +20,7 @@ import { sceneLayerId } from "@/features/map/scene/sceneBuilders";
 import { LENS_NEUTRAL_COLOR, UNSELECTED_LENS_ID } from "@/lib/mapDisplay/routeStyleModes";
 import { costLensPaint } from "@/lib/mapDisplay/costLensPaint";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
-import { costRouteStyleModes } from "@/features/map/costLens";
+import { costLenses } from "@/features/map/costLens";
 import { costAxisCatalogFromResponse } from "@/hooks/useCostAxisCatalog";
 import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
 import { mapDisplay } from "@/types/generated/mapDisplay";
@@ -152,9 +152,7 @@ describe("状態を地図へ伝えた結果", () => {
         map,
         sceneState({
           look: { lens },
-          catalog: {
-            routeStyleModes: costRouteStyleModes(catalog, "light"),
-          },
+          catalog: { lenses: costLenses(catalog, "light") },
           routes: [
             {
               ...route,
@@ -174,19 +172,19 @@ describe("状態を地図へ伝えた結果", () => {
     });
 
     it.each([
-      { case: "費用の軸の一覧が届く前（モードが0件）", look: {}, routeStyleModes: [] },
+      { case: "費用の軸の一覧が届く前（レンズが0件）", look: {}, lenses: [] },
       {
         case: "負荷を数える軸が無い間（何も数えていないのに、評価して1色になったように読ませない）",
         look: { costsCounted: false },
-        routeStyleModes: costRouteStyleModes(costAxisCatalogFromResponse(costAxisCatalog()), "light"),
+        lenses: costLenses(costAxisCatalogFromResponse(costAxisCatalog()), "light"),
       },
-    ])("$case も、ルート線を値に依らず中立色の1色で引く", ({ look, routeStyleModes }) => {
+    ])("$case も、ルート線を値に依らず中立色の1色で引く", ({ look, lenses }) => {
       const { map, handle } = createRecordingMap();
       rebuild(
         map,
         sceneState({
           look,
-          catalog: { routeStyleModes },
+          catalog: { lenses },
           routes: [
             {
               ...route,

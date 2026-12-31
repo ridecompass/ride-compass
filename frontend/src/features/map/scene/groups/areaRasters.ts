@@ -8,7 +8,7 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import { primaryAttributes } from "@/types/generated/primaryAttributes";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry, SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 
 /** 面の濃さ。**動かす前に`docs/modules/frontend/map-colors.md`「面の濃さ」を読む**
  * ——下限・上限の両方に根拠がある。 */
@@ -118,7 +118,7 @@ function layersFor(state: AreaRasterState): readonly SceneLayerEntry[] {
   ];
 }
 
-export const areaRasterGroup = declareGroup<AreaRasterState>((state) => ({
+export const areaRasterGroup: SceneGroup<AreaRasterState> = (state) => ({
   sources: sourcesFor(state),
   layers: layersFor(state),
-}));
+});

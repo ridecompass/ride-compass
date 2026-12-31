@@ -19,7 +19,7 @@ import { ROAD_AVOIDANCE_ROLE, roadLineGroup, shownRoadTracksOf, type RoadLineSta
 const LAYER = roadMapLayer("surface", { has_no_data: true, classes: [roadClass("paved", { color: "#123456" })] });
 
 function build(state: Partial<RoadLineState>) {
-  return roadLineGroup.build({
+  return roadLineGroup({
     layers: [LAYER],
     tiles: { urls: ["https://example.test/{z}/{x}/{y}"], sourceLayer: "road", minZoom: 10, maxZoom: 14 },
     visible: { surface: true },

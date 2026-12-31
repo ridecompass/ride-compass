@@ -26,7 +26,7 @@ import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadTiles";
 import type { RoadMapLayerView } from "@/types/route";
 
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry, SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 
 const ROAD = mapDisplay.road;
 
@@ -169,7 +169,7 @@ function trackPaint(
   };
 }
 
-export const roadLineGroup = declareGroup<RoadLineState>((state) => {
+export const roadLineGroup: SceneGroup<RoadLineState> = (state) => {
   const tiles = state.tiles;
 
   const sources: readonly SceneSourceEntry[] = [roadTileSource(ROAD_LINE_TILE_LAYER, tiles)];
@@ -243,4 +243,4 @@ export const roadLineGroup = declareGroup<RoadLineState>((state) => {
   });
 
   return { sources, layers };
-});
+};

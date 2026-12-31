@@ -5,9 +5,9 @@ import type { FilterSpecification } from "maplibre-gl";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
-import { sceneSourceId } from "@/features/map/scene/sceneBuilders";
+import { geojsonSource, lineFeature, pointFeature, sceneSourceId } from "@/features/map/scene/sceneBuilders";
 
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
 
 const INSPECTED_SOURCE_ID = sceneSourceId("road-inspected");
 const POINT_PX = mapDisplay.road.inspectedPointPx;
@@ -28,27 +28,11 @@ export type InspectedState = {
   readonly shape: readonly (readonly [number, number])[] | null;
 };
 
-export const inspectedGroup = declareGroup<InspectedState>(({ shape }) => {
-  const source: SceneSourceEntry = {
-    id: INSPECTED_SOURCE_ID,
-    spec: { type: "geojson" },
-    data: {
-      type: "FeatureCollection",
-      features:
-        shape === null
-          ? []
-          : [
-              {
-                type: "Feature",
-                properties: {},
-                geometry:
-                  shape.length === 1
-                    ? { type: "Point", coordinates: shape[0] }
-                    : { type: "LineString", coordinates: shape },
-              },
-            ],
-    },
-  };
+export const inspectedGroup: SceneGroup<InspectedState> = ({ shape }) => {
+  const source = geojsonSource(
+    INSPECTED_SOURCE_ID,
+    shape === null ? [] : [shape.length === 1 ? pointFeature([...shape[0]]) : lineFeature(shape.map((at) => [...at]))],
+  );
   const visible = shape !== null;
   const point = { tier: "observedLine", source: INSPECTED_SOURCE_ID, type: "circle", visible } as const;
   const pointFilter: FilterSpecification = ["==", ["geometry-type"], "Point"];
@@ -100,4 +84,4 @@ export const inspectedGroup = declareGroup<InspectedState>(({ shape }) => {
     filter: pointFilter,
   }));
   return { sources: [source], layers: [line, pointHalo, pointMark, ...ring] };
-});
+};

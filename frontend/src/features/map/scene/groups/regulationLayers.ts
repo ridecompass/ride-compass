@@ -5,19 +5,16 @@
  *
  * 縞は、行に入る値を持ち、走れる向きを持たない線（走れる向きを持つ道は通れるので帯で描く）。帯は走れる向きを持つ線で、帯で描く行が
  * 1つでも出ている間に描く。置き場所は層の宣言で、道の上に背景の地図が道を描く太さで描くか、道の縁の外へずらして細く描く。
- * 押せる層は、細い線と小さな印を押しやすいよう、透明の太い線と大きな丸を当たりにして重ねる。描く値は backend がタイルに焼き、
- * ここは読んで描くだけにする。
+ * 描く値は backend がタイルに焼き、ここは読んで描くだけにする。
  */
 import type { FilterSpecification } from "maplibre-gl";
-
-import palette from "@/types/generated/palette.json";
 
 import type { MapTheme } from "@/lib/mapTheme";
 
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { regulationPatterns } from "@/features/map/layers/regulationPatterns";
 import { DENSE_POINT_MIN_ZOOM, type RoadTileLayer } from "@/features/map/regionApi";
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry, SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 import { sceneSourceId, valueInExpression } from "@/features/map/scene/sceneBuilders";
 import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadTiles";
 import {
@@ -46,18 +43,14 @@ export type RegulationState = {
   readonly cited: boolean;
 };
 
-/** 線で描く絵と、点で描く絵。 */
+/** 線で描く絵。 */
 const LINE_MARKS: readonly RegulationMark[] = ["stripe", "band"];
-const POINT_MARKS: readonly RegulationMark[] = ["stop", "turn"];
 /** 地の明るさごとの、層とその絵（宣言だけから決まるので一度だけ作る）。 */
 const LAYERS_ON: Readonly<Record<MapTheme, readonly Layered[]>> = {
   light: REGULATION_LAYERS.map((layer) => ({ layer, patterns: regulationPatterns(layer, "light") })),
   dark: REGULATION_LAYERS.map((layer) => ({ layer, patterns: regulationPatterns(layer, "dark") })),
 };
 type Layered = { readonly layer: RegulationLayer; readonly patterns: ReturnType<typeof regulationPatterns> };
-/** 当たりの線の太さと、当たりの丸の半径（px）。指で押せる大きさ。 */
-const HIT_LINE_WIDTH_PX = 16;
-const HIT_RADIUS_PX = 12;
 
 /** 縞の層が描く道: 行に入る値を持ち、走れる向きを持たない線。隠した行の値と、どの種類にも当たらない行（`rest`）を隠しているか
  * 宣言に無ければ、どの種類の値でもない道を落とす。 */
@@ -194,11 +187,11 @@ function citation(
   };
 }
 
-export const regulationGroup = declareGroup<RegulationState>((state) => {
+export const regulationGroup: SceneGroup<RegulationState> = (state) => {
   const parts = LAYERS_ON[state.theme].map((entry) => regulationParts(entry, state));
   return {
     sources: parts.flatMap((part) => part.sources),
     layers: parts.flatMap((part) => part.layers),
     images: parts.flatMap((part) => part.images),
   };
-});
+};

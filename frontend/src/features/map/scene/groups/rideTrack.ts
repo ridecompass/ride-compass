@@ -4,8 +4,8 @@ import type { Position } from "geojson";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import palette from "@/types/generated/palette.json";
 
-import { declareGroup } from "@/features/map/scene/mapSceneGroups";
-import { sceneSourceId } from "@/features/map/scene/sceneBuilders";
+import type { SceneGroup } from "@/features/map/scene/mapSceneGroups";
+import { geojsonSource, lineFeature, sceneSourceId } from "@/features/map/scene/sceneBuilders";
 
 const SOURCE = sceneSourceId("ride-track");
 const ROUND_CAP = { "line-cap": "round", "line-join": "round" } as const;
@@ -16,20 +16,12 @@ const COLORS = palette.semantic;
 /** 休むごとに分けた線。点は[経度, 緯度]。 */
 export type RideTrackLines = readonly (readonly Position[])[];
 
-export const rideTrackGroup = declareGroup<RideTrackLines>((lines) => ({
+export const rideTrackGroup: SceneGroup<RideTrackLines> = (lines) => ({
   sources: [
-    {
-      id: SOURCE,
-      spec: { type: "geojson" },
-      data: {
-        type: "FeatureCollection",
-        features: lines.map((line) => ({
-          type: "Feature",
-          geometry: { type: "LineString", coordinates: [...line] },
-          properties: {},
-        })),
-      },
-    },
+    geojsonSource(
+      SOURCE,
+      lines.map((line) => lineFeature(line)),
+    ),
   ],
   layers: [
     {
@@ -51,4 +43,4 @@ export const rideTrackGroup = declareGroup<RideTrackLines>((lines) => ({
       paint: { "line-color": COLORS.ride_track, "line-width": ROUTE.lineWidthsPx.composite },
     },
   ],
-}));
+});

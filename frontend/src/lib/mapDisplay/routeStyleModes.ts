@@ -1,10 +1,10 @@
 // ルートの線の色分けのモード（レンズ）。値はルートを作ったときに計算済みの区間（segments）が持ち、切り替えは
-// MapLibreの色の式を差し替えるだけ。モードは費用の軸の一覧（`features/map/costLens.ts: costRouteStyleModes`）から作る。
+// MapLibreの色の式を差し替えるだけ。モードは地図のレンズ（`lib/mapDisplay/mapLens.ts: MapLens`）から導く。
 
 import palette from "@/types/generated/palette.json";
-import type { LegendEntry } from "./legendFilter";
+import type { MapLens } from "./mapLens";
 import { NO_DATA_LEGEND_BAND } from "./mapColorLegend";
-import { bandStep, valueBands, type MapPaintDeclaration } from "./valueScale";
+import { bandStep, valueBands } from "./valueScale";
 
 /** レンズ（地図を何で塗るか）の識別子。`UNSELECTED_LENS_ID`（レンズを選んでいない。ルート後はルート線を総合のレンズで塗る）
  * 以外は費用のレンズのid（総合か費用の軸）。ルート前は全道路、ルート後はルート線を同じ識別子で塗る。 */
@@ -15,40 +15,31 @@ export const LENS_NEUTRAL_COLOR = palette.semantic.neutral;
 export const UNSELECTED_LENS_ID: LensId = "unselected";
 
 export interface RouteStyleMode {
-  id: LensId;
-  legend: LegendEntry[];
   /** MapLibreのline-colorに渡すスタイル式 */
   colorExpression: unknown[];
   /** 値が無い区間で真になる式（区間の線を破線にする）。値を読まずに1色で塗るモードは持たない。 */
   noDataExpression?: unknown[];
 }
 
-// 段の数は境界（レンズの`thresholds`）の数で決まり、ラベルは段の塗りの宣言（`valueScale.ts: valueBands`）が作る
-// （しきい値を変えても一致する）。区間の値にはnullが明示的に入り、to-numberはnullを0にするため、null（データなし）を先に分ける。
-// `valueExpression`は入れ子のプロパティも指せる（例: `["get", <レンズid>, ["get", ROUTE_LENS_SECONDS_PROPERTY]]`）。
-export function buildRangeSteppedMode(options: {
-  id: string;
-  valueExpression: unknown[];
-  paint: MapPaintDeclaration;
-}): RouteStyleMode {
-  const { id, valueExpression, paint } = options;
-  const bands = valueBands(paint);
+/** ルートの線を塗るレンズ。選んでいないときは先頭（総合）のレンズ。 */
+export function routeLens(lenses: readonly MapLens[], id: LensId): MapLens | undefined {
+  return id === UNSELECTED_LENS_ID ? lenses[0] : lenses.find((lens) => lens.lensId === id);
+}
+
+// 区間の、そのレンズの1kmあたりの代償の秒を、地図の道と同じ段（`valueScale.ts: valueBands`）で塗る。区間の値にはnullが
+// 明示的に入り、to-numberはnullを0にするため、null（データなし）を先に分ける。
+export function lensRouteStyleMode(lens: Pick<MapLens, "lensId" | "display">): RouteStyleMode {
+  const valueExpression: unknown[] = ["get", lens.lensId, ["get", ROUTE_LENS_SECONDS_PROPERTY]];
+  const bands = valueBands(lens.display);
   const value: unknown[] = ["to-number", valueExpression];
   const noData: unknown[] = ["==", valueExpression, null];
-
   const colorExpression: unknown[] = [
     "case",
     noData,
     NO_DATA_LEGEND_BAND.color,
     bandStep(bands, value, (band) => band.color),
   ];
-
-  const legendEntries: LegendEntry[] = [
-    ...bands.map(({ key, label: bandLabel, color }) => ({ key, label: bandLabel, color })),
-    NO_DATA_LEGEND_BAND,
-  ];
-
-  return { id, legend: legendEntries, colorExpression, noDataExpression: noData };
+  return { colorExpression, noDataExpression: noData };
 }
 
 /** ルートの区間の地物の、レンズid（総合と費用の軸）→1kmあたりの代償の秒を持つプロパティ（応答の区間の

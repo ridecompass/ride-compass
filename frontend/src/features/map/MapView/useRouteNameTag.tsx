@@ -27,7 +27,7 @@ export function useRouteNameTag(
   at: readonly [number, number] | null,
   name: string | null,
 ): ReactNode {
-  const element = useMapMarker(mapRef, name === null ? null : at, createTag);
+  const element = useMapMarker(mapRef, name === null ? null : at, createTag)?.getElement() ?? null;
   if (element === null || name === null) return null;
   return createPortal(<Badge variant="mapTag">{name}</Badge>, element);
 }

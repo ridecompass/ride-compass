@@ -7,7 +7,7 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import { semanticColorsOn, type MapTheme } from "@/lib/mapTheme";
 import type { LevelPaint } from "@/lib/roadAvoidance";
 
-import { declareGroup, type SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry } from "@/features/map/scene/mapSceneGroups";
 import { roadTileSource, roadTileSourceId, type RoadTiles } from "@/features/map/scene/groups/roadTiles";
 
 export const FOOTPATH = mapDisplay.footpath;
@@ -35,7 +35,7 @@ export type FootpathState = {
   readonly avoidance: LevelPaint | null;
 };
 
-export const footpathGroup = declareGroup<FootpathState>((state) => {
+export const footpathGroup: SceneGroup<FootpathState> = (state) => {
   const shown = state.visible[FOOTPATH.layerId] === true;
   const hiddenKeys = state.hiddenKeys[FOOTPATH.layerId] ?? [];
   const color = footpathColor(state.theme, state.avoidance);
@@ -55,4 +55,4 @@ export const footpathGroup = declareGroup<FootpathState>((state) => {
     visible: shown && !hiddenKeys.includes(kind),
   }));
   return { sources: [roadTileSource(FOOTPATH.roadLayer, state.tiles)], layers };
-});
+};

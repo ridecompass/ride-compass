@@ -9,7 +9,7 @@ import type { FilterSpecification } from "maplibre-gl";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import regionTileConfig from "@/types/generated/region-tile-config.json";
 
-import { declareGroup, type SceneLayerEntry, type SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
+import type { SceneGroup, SceneLayerEntry, SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
 import { sceneSourceId, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
 import { LENS_LAYER_MIN_ZOOM } from "@/features/map/layers/mapLayers";
 import { ROAD_TILE_MAX_ZOOM, ROAD_TILE_MIN_ZOOM } from "@/features/map/regionApi";
@@ -43,7 +43,7 @@ export type AxisLineState = {
   readonly conditions: WayConditions;
 };
 
-export const axisLineGroup = declareGroup<AxisLineState>((state) => {
+export const axisLineGroup: SceneGroup<AxisLineState> = (state) => {
   const { painted } = state;
   if (painted === null) return { sources: [], layers: [] };
   const value = wayValueExpression(painted.formula, state.conditions);
@@ -89,4 +89,4 @@ export const axisLineGroup = declareGroup<AxisLineState>((state) => {
   ];
 
   return { sources, layers };
-});
+};

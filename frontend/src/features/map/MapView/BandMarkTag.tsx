@@ -4,21 +4,13 @@ import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Lock, Magnet } from "lucide-react";
 import { useTranslations } from "next-intl";
-import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { Button } from "@/components/ui/Button/Button";
 import palette from "@/types/generated/palette.json";
 import type { Coordinates, RideBand } from "@/types/route";
 
-import { useMapMarker } from "./useMapMarker";
-
-function createTag() {
-  const element = document.createElement("div");
-  // 選んでいる札は、ほかの札より手前に出す。
-  element.className = "has-aria-pressed:z-1";
-  return new maplibregl.Marker({ element, pitchAlignment: "viewport" });
-}
+import { createPressableTag, useMapMarker } from "./useMapMarker";
 
 interface BandMarkTagProps {
   mapRef: RefObject<MapLibreMap | null>;
@@ -38,7 +30,7 @@ interface BandMarkTagProps {
 
 /** 道指定で地図に置いたもの1つの札。押すとそれを選ぶ。 */
 function BandMarkTag({ mapRef, at, color, icon, number, name, usage, pressed, pressable, onPress }: BandMarkTagProps) {
-  const element = useMapMarker(mapRef, [at.longitude, at.latitude], createTag);
+  const element = useMapMarker(mapRef, [at.longitude, at.latitude], createPressableTag)?.getElement() ?? null;
   if (element === null) return null;
   return createPortal(
     <Button

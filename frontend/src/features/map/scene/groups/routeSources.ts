@@ -1,9 +1,9 @@
 /** ルートの線のソース（候補・選択中・区間・ルート編集で押せる候補と囲む区間・選んだ区間）。どのレイヤーがどのソースを
  * どの順に描くかは`scene/groups/routes.ts: routeGroup`が決める。 */
-import type { Feature, LineString, Position } from "geojson";
+import type { Position } from "geojson";
 
 import type { SceneSourceEntry } from "@/features/map/scene/mapSceneGroups";
-import { sceneSourceId, type SceneSourceId } from "@/features/map/scene/sceneBuilders";
+import { geojsonSource, lineFeature, sceneSourceId } from "@/features/map/scene/sceneBuilders";
 
 /** [経度, 緯度] の並び。 */
 export type RoutePath = readonly Position[];
@@ -31,17 +31,12 @@ export const ROUTE_SOURCE = {
   selectedSection: sceneSourceId("route-selected-section"),
 } as const;
 
-function line(path: RoutePath, properties: Readonly<Record<string, unknown>> = {}): Feature<LineString> {
-  return {
-    type: "Feature",
-    geometry: { type: "LineString", coordinates: path.map(([lng, lat]) => [lng, lat]) },
-    properties: { ...properties },
-  };
-}
-
-function geojsonSource(id: SceneSourceId, features: readonly Feature<LineString>[]): SceneSourceEntry {
-  return { id, spec: { type: "geojson" }, data: { type: "FeatureCollection", features: [...features] } };
-}
+// ルートの座標は高さも持つが、地図の線には経度・緯度だけを載せる。
+const line = (path: RoutePath, properties?: Readonly<Record<string, unknown>>) =>
+  lineFeature(
+    path.map(([lng, lat]) => [lng, lat]),
+    properties,
+  );
 
 export function routeSourceEntries(parts: {
   /** 参考線として描く候補。 */

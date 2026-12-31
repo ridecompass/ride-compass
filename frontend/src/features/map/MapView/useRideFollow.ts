@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import * as maplibregl from "maplibre-gl";
-import type { Map as MapLibreMap, Marker } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { createLocationMark, facingConeOf } from "@/components/BaseMap/locationMark";
 import type { LiveValue } from "@/lib/liveValue";
@@ -10,6 +10,7 @@ import { visibleCenterOffset } from "@/lib/routeFit";
 import type { Coordinates } from "@/types/route";
 
 import { nextRideZoom } from "./rideZoom";
+import { useMapMarker } from "./useMapMarker";
 
 /** 走行モードで地図が受ける値（走行モードの間だけ渡る）。 */
 export interface RideFollow {
@@ -51,6 +52,10 @@ const GESTURE_HANDLERS = [
   "touchZoomRotate",
   "touchPitch",
 ] as const;
+
+function createLocationDot() {
+  return new maplibregl.Marker({ element: createLocationMark(), rotationAlignment: "map" });
+}
 
 /** MapLibreの出来事の元の入力が、2本以上の指のタッチか。 */
 function isTwoFingerTouch(input: unknown): boolean {
@@ -159,27 +164,15 @@ export function useRideFollow(
   }, [mapRef, riding]);
 
   // 現在地の点と、スマホが向いている方角の扇形。扇形は北を上にした絵で、印を地図に沿わせて回す（地図を回しても方角を指す）。
-  const dotRef = useRef<Marker | null>(null);
+  // 印を動かすと回す角度が0へ戻るので、動かすたびに回し直す。
   const position = ride !== null ? ride.position : here;
   const facing = ride?.facing ?? null;
+  const dot = useMapMarker(
+    mapRef,
+    position === null ? null : [position.longitude, position.latitude],
+    createLocationDot,
+  );
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (position === null) {
-      dotRef.current?.remove();
-      dotRef.current = null;
-      return;
-    }
-    if (dotRef.current === null) {
-      dotRef.current = new maplibregl.Marker({ element: createLocationMark(), rotationAlignment: "map" })
-        .setLngLat([position.longitude, position.latitude])
-        .addTo(map);
-    } else {
-      dotRef.current.setLngLat([position.longitude, position.latitude]);
-    }
-  }, [mapRef, position]);
-  useEffect(() => {
-    const dot = dotRef.current;
     if (!dot) return;
     const cone = facingConeOf(dot.getElement());
     const turn = () => {
@@ -189,14 +182,7 @@ export function useRideFollow(
     };
     turn();
     return facing?.subscribe(turn);
-  }, [position, facing]);
-  useEffect(
-    () => () => {
-      dotRef.current?.remove();
-      dotRef.current = null;
-    },
-    [],
-  );
+  }, [dot, position, facing]);
 
   // 追っている間、届いた位置へ中心を、進む向きが上なら向きも動かす（向きがまだ分からなければ今の向きのまま）。
   const headingUp = ride?.headingUp ?? false;

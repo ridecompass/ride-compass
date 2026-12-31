@@ -1,16 +1,13 @@
 /** 画面の設定（`GET /api/client-config`）と費用の軸の一覧（`GET /api/cost-axes`）のうち、地図だけが読むものを導く。 */
 import type { MapLens } from "@/lib/mapDisplay/mapLens";
-import type { RouteStyleMode } from "@/lib/mapDisplay/routeStyleModes";
 import { buildMapLayers, type MapLayerDescriptor } from "@/features/map/layers/mapLayers";
 import type { ClientConfigResponse, RoadMapLayerView } from "@/types/route";
 import type { MapTheme } from "@/lib/mapTheme";
 
 export interface MapCatalog {
-  /** 道を1kmあたりの代償の秒で塗るレンズ（総合と費用の軸ごと。`features/map/costLens.ts: costLenses`）。費用の軸の一覧が
-   * 届くまでは空。 */
+  /** 道とルートの線を1kmあたりの代償の秒で塗るレンズ（総合を先に、続けて費用の軸ごと。`features/map/costLens.ts: costLenses`）。
+   * 費用の軸の一覧が届くまでは空。 */
   lenses: readonly MapLens[];
-  /** ルート地図の色分けモード一覧（同じレンズのもの）。費用の軸の一覧が届くまでは空。 */
-  routeStyleModes: readonly RouteStyleMode[];
   /** 事故データの収録年（backendの取込の宣言そのもの）。地図の説明文が範囲を書くのに使う。
    * 取得完了まで・エラー時は空で、その間は説明文が年に触れない。 */
   accidentYears: readonly number[];
@@ -47,11 +44,7 @@ export function mapConfigFromResponse(response: ClientConfigResponse, theme: Map
   };
 }
 
-/** 画面の設定のうち地図が読むものと、レンズ・ルートの線のモードから、地図の一覧を組む。 */
-export function mapCatalogOf(
-  config: MapConfig,
-  lenses: readonly MapLens[],
-  routeStyleModes: readonly RouteStyleMode[],
-): MapCatalog {
-  return { ...config, lenses, routeStyleModes, layers: buildMapLayers({ ...config, lenses }) };
+/** 画面の設定のうち地図が読むものとレンズから、地図の一覧を組む。 */
+export function mapCatalogOf(config: MapConfig, lenses: readonly MapLens[]): MapCatalog {
+  return { ...config, lenses, layers: buildMapLayers({ ...config, lenses }) };
 }

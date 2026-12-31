@@ -15,7 +15,7 @@ const TILES = roadTilesFrom(regionTileConfig.road_layers, null)[FOOTPATH.roadLay
 const KINDS = FOOTPATH_KINDS.map(([kind]) => kind);
 
 function build(state: Partial<FootpathState> = {}) {
-  return footpathGroup.build({
+  return footpathGroup({
     tiles: TILES,
     visible: { [FOOTPATH.layerId]: true },
     hiddenKeys: {},

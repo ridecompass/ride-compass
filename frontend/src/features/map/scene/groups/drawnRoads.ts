@@ -8,9 +8,9 @@ import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { Coordinates } from "@/types/route";
 import type { SemanticColors } from "@/lib/mapTheme";
 
-import { declareGroup } from "@/features/map/scene/mapSceneGroups";
-import { sceneSourceId } from "@/features/map/scene/sceneBuilders";
-import { HIT_WIDTH_PX, ROUTE_ARROW_IMAGE } from "@/features/map/scene/groups/routes";
+import type { SceneGroup } from "@/features/map/scene/mapSceneGroups";
+import { geojsonSource, lineFeature, pointFeature, sceneSourceId } from "@/features/map/scene/sceneBuilders";
+import { HIT_WIDTH_PX, ROUTE_ARROW_IMAGE, ROUTE_ARROW_LAYOUT } from "@/features/map/scene/groups/routes";
 
 const SOURCE = {
   roads: sceneSourceId("drawn-roads"),
@@ -48,41 +48,22 @@ export type DrawnRoadState = {
   readonly semantic: SemanticColors;
 };
 
-export const drawnRoadGroup = declareGroup<DrawnRoadState>(({ roads, selected, start, semantic }) => ({
+export const drawnRoadGroup: SceneGroup<DrawnRoadState> = ({ roads, selected, start, semantic }) => ({
   sources: [
-    {
-      id: SOURCE.roads,
-      spec: { type: "geojson" },
-      data: {
-        type: "FeatureCollection",
-        features: roads.map((road) => ({
-          type: "Feature" as const,
-          geometry: { type: "LineString" as const, coordinates: road.line.map((p) => [p.longitude, p.latitude]) },
-          properties: {
+    geojsonSource(
+      SOURCE.roads,
+      roads.map((road) =>
+        lineFeature(
+          road.line.map((p) => [p.longitude, p.latitude]),
+          {
             [ROAD_ID]: road.id,
             [JOINED]: road.joined ? 1 : 0,
             [SELECTED]: road.id === selected ? 1 : 0,
           },
-        })),
-      },
-    },
-    {
-      id: SOURCE.start,
-      spec: { type: "geojson" },
-      data: {
-        type: "FeatureCollection",
-        features:
-          start === null
-            ? []
-            : [
-                {
-                  type: "Feature" as const,
-                  geometry: { type: "Point" as const, coordinates: [start.longitude, start.latitude] },
-                  properties: {},
-                },
-              ],
-      },
-    },
+        ),
+      ),
+    ),
+    geojsonSource(SOURCE.start, start === null ? [] : [pointFeature([start.longitude, start.latitude])]),
   ],
   // 縁取り・線・矢印の順に描く。選んだ道は縁取りを太くする。
   layers: [
@@ -132,13 +113,7 @@ export const drawnRoadGroup = declareGroup<DrawnRoadState>(({ roads, selected, s
       source: SOURCE.roads,
       type: "symbol",
       visible: roads.length > 0,
-      layout: {
-        "icon-image": ROUTE_ARROW_IMAGE.id,
-        "symbol-placement": "line",
-        "symbol-spacing": ROUTE.arrowSpacingPx,
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-      },
+      layout: ROUTE_ARROW_LAYOUT,
       paint: { "icon-color": semantic.route_arrow },
     },
     {
@@ -166,4 +141,4 @@ export const drawnRoadGroup = declareGroup<DrawnRoadState>(({ roads, selected, s
     },
   ],
   images: [ROUTE_ARROW_IMAGE],
-}));
+});

@@ -96,7 +96,7 @@ export function MapPinMark({
     });
     return marker;
   }, [name, movable, placed]);
-  const element = useMapMarker(mapRef, pin.at, create);
+  const element = useMapMarker(mapRef, pin.at, create)?.getElement() ?? null;
   // 押せるかは印を作り直さずに変わる（ルート編集で道指定を描き始める等）ので、役割は描くたびに合わせる。
   const usage = placed && movable ? press?.usage : undefined;
   useEffect(() => {
