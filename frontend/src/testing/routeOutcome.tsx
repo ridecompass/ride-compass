@@ -75,7 +75,6 @@ export function resultsOf(
     selectRoute: vi.fn(),
     showRoute: vi.fn(),
     focusRoute: vi.fn(),
-    selectReused: vi.fn(),
   };
 }
 

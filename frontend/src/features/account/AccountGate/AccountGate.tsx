@@ -118,7 +118,7 @@ function Welcome({
             disabled={account.isFetching}
             onClick={() => void account.refetch()}
           >
-            {t("account.welcome.retry")}
+            {t("common.retry")}
           </Button>
         </>
       ) : status === undefined ? (

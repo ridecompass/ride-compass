@@ -10,7 +10,7 @@ import WarningBadgeList, { type WarningBadgeItem } from "./WarningBadge";
 const display = (source: WarningBadgeItem["source"], level: WarningBadgeItem["level"]) =>
   vocabulary.warningBadge[source].find((entry) => entry.level === level)!;
 
-const retry = { name: translate("conditions.warning.retry") };
+const retry = { name: translate("common.retry") };
 
 const item = (id: string, source: WarningBadgeItem["source"], level: WarningBadgeItem["level"], title?: string) => ({
   id,
