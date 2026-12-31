@@ -19,8 +19,8 @@ from app.domain.search_graph import EDGE_VALUE_DTYPE, SEARCH_INDEX_DTYPE, kernel
 _COLUMNS = (
     (np.int64, ("indptr", "edge_from", "edge_to", "reverse_edge")),
     (SEARCH_INDEX_DTYPE, ("target_state",)),
-    (np.float64, ("length_m", "cost", "seconds", "burden", "turn_burden", "step_ends")),
-    (EDGE_VALUE_DTYPE, ("turn_cost", "turn_seconds")),
+    (np.float64, ("length_m", "cost", "seconds", "burden", "step_ends")),
+    (EDGE_VALUE_DTYPE, ("turn_cost", "turn_seconds", "turn_burden", "momentum_seconds")),
 )
 
 
@@ -90,10 +90,9 @@ def _shut(closed, index, seconds):
 class Ridden:
     """道の列を順に走った値。"""
 
-    #: 区間ごとの、走り終えるまでの重さ（通れない所からあとは無限大）・着く時刻（秒）・刻み・通れないか。
+    #: 区間ごとの、走り終えるまでの重さ（通れない所からあとは無限大）・走り終える時刻（秒）・通れないか。
     spent: np.ndarray
-    arrives: np.ndarray
-    step_of: np.ndarray
+    ends: np.ndarray
     closed: np.ndarray
     #: 全体の所要時間と負荷（秒）。
     seconds: float
@@ -114,10 +113,12 @@ class RoadCosts:
     cost: np.ndarray
     seconds: np.ndarray
     burden: np.ndarray
-    #: `(刻み, 遷移)`の重さと、遷移ごとの所要時間・負荷（秒）。
+    #: `(刻み, 遷移)`の重さ・負荷（秒）。前の区間の勢いで、遷移先の区間が変わる分を含む。
     turn_cost: np.ndarray
-    turn_seconds: np.ndarray
     turn_burden: np.ndarray
+    #: 遷移ごとの、曲がる所の所要時間と、`(刻み, 遷移)`の、前の区間の勢いで遷移先の区間の所要時間が変わる分（秒）。
+    turn_seconds: np.ndarray
+    momentum_seconds: np.ndarray
     #: その場で折り返す1回の重さ（秒）。
     uturn_cost: float
     #: 刻みが替わる時刻（出発からの秒。刻みの数−1個、昇順）。
@@ -134,7 +135,7 @@ class RoadCosts:
         """区間の列`path`を順に走る。"""
         until, closed = self.closed.known
         ridden = Ridden(*_ride(np.asarray(path, dtype=np.int64), self.indptr, self.target_state, self.cost, self.seconds, self.burden,
-                               self.turn_cost, self.turn_seconds, self.turn_burden, self.step_ends, *closed))
+                               self.turn_cost, self.turn_seconds, self.momentum_seconds, self.turn_burden, self.step_ends, *closed))
         if ridden.seconds <= until:
             return ridden
         self.closed.cover(ridden.seconds)
@@ -169,7 +170,7 @@ class RoadCosts:
         足す重さ、`left`は残りの重さの見積もり（着けない区間は無限大）。"""
         none = np.zeros(len(self.length_m), dtype=np.float32)
         return _onward(edge, goal, seconds, none if extra is None else extra, none if left is None else left, self.indptr, self.target_state,
-                       self.cost, self.seconds, self.turn_cost, self.turn_seconds, self.step_ends, *self.closed.known[1])
+                       self.cost, self.seconds, self.turn_cost, self.turn_seconds, self.momentum_seconds, self.step_ends, *self.closed.known[1])
 
     def opened(self, path: np.ndarray, places: Sequence[int]) -> np.ndarray | None:
         """`path`の、着く時刻に通れない所を、その直前から直後まで、置いた点の間で戻る回数の一番少ない、通れる道でつなぎ直したもの。つなげないか、`places`（順に通る交差点）が通れない
@@ -186,7 +187,7 @@ class RoadCosts:
             stops = self.placed(path, places)
             begin, end = max(stops[stops < first] + 1, default=0), min(stops[stops >= after] + 1, default=len(path))
             extra = self.returning(np.concatenate([self.nodes(path[begin:first]), self.edge_to[path[after:end]]]), goal, float(self.cost[:, path].min(axis=0).sum()))
-            detour = self.onward(int(before), goal, float(ridden.arrives[first - 1] + self.seconds[ridden.step_of[first - 1], before]), extra)
+            detour = self.onward(int(before), goal, float(ridden.ends[first - 1]), extra)
             if not len(detour):
                 return None
             path = np.concatenate([path[:first], detour, path[after + 1:]])
@@ -207,15 +208,17 @@ class RoadCosts:
     def by_seconds(self) -> "RoadCosts":
         """重さの代わりに所要時間で比べるもの。"""
         return self._weighed(np.where(np.isfinite(self.cost), self.seconds, np.inf),
-                             np.where(np.isfinite(self.turn_cost), self.turn_seconds, np.inf), self.step_ends, self.closed)
+                             np.where(np.isfinite(self.turn_cost), self.turn_seconds + self.momentum_seconds, np.inf), self.step_ends, self.closed)
 
     def unchanging(self) -> "RoadCosts":
         """道を探す時の、時刻で変わらない値（刻みは1つ）。出発する時の刻みのもので、その時に通れない所は、通れる一番早い刻みのもの。着く時刻に通れるかは
         見ないので、見つけた道は元の値で走り直す。"""
         edges, turns = (np.argmax(np.isfinite(some), axis=0)[None] for some in (self.cost, self.turn_cost))
         cost, seconds, burden = (np.take_along_axis(some, edges, axis=0) for some in (self.cost, self.seconds, self.burden))
-        return replace(self, cost=cost, seconds=seconds, burden=burden, turn_cost=np.take_along_axis(self.turn_cost, turns, axis=0),
-                       step_ends=self.step_ends[:0], closed=ClosedAhead.never())
+        turn_cost, turn_burden, momentum = (
+            np.take_along_axis(some, turns, axis=0) for some in (self.turn_cost, self.turn_burden, self.momentum_seconds))
+        return replace(self, cost=cost, seconds=seconds, burden=burden, turn_cost=turn_cost, turn_burden=turn_burden,
+                       momentum_seconds=momentum, step_ends=self.step_ends[:0], closed=ClosedAhead.never())
 
     def leaned(self, scale: np.ndarray) -> "RoadCosts":
         """区間の重さに`scale`を掛けたもの。"""
@@ -233,13 +236,14 @@ class RoadCosts:
 
     def _weighed(self, cost: np.ndarray, turn_cost: np.ndarray, step_ends: np.ndarray, closed: ClosedAhead) -> "RoadCosts":
         kinds = len(cost)
-        return replace(self, cost=cost, seconds=self.seconds[:kinds], burden=self.burden[:kinds], turn_cost=turn_cost, step_ends=step_ends, closed=closed)
+        return replace(self, cost=cost, seconds=self.seconds[:kinds], burden=self.burden[:kinds], turn_cost=turn_cost, turn_burden=self.turn_burden[:kinds],
+                       momentum_seconds=self.momentum_seconds[:kinds], step_ends=step_ends, closed=closed)
 
 
 @njit(cache=True, nogil=True)
-def _ride(path, indptr, target_state, cost, seconds, burden, turn_cost, turn_seconds, turn_burden, step_ends, closed_edges, closed_turns):
+def _ride(path, indptr, target_state, cost, seconds, burden, turn_cost, turn_seconds, momentum_seconds, turn_burden, step_ends, closed_edges, closed_turns):
     count = len(path)
-    spent, arrives, step_of, closed = np.empty(count), np.empty(count), np.empty(count, dtype=np.int64), np.zeros(count, dtype=np.bool_)
+    spent, ends, closed = np.empty(count), np.empty(count), np.zeros(count, dtype=np.bool_)
     total, elapsed, burdened = 0.0, 0.0, 0.0
     for index in range(count):
         edge, turn = path[index], -1
@@ -251,21 +255,24 @@ def _ride(path, indptr, target_state, cost, seconds, burden, turn_cost, turn_sec
             closed[index] = turn < 0
         if turn >= 0:
             elapsed += turn_seconds[turn]
-            burdened += turn_burden[turn]
         step = np.searchsorted(step_ends, elapsed, side="right")
         value = cost[step, edge] + (turn_cost[step, turn] if turn >= 0 else 0.0)
         if value == np.inf or _shut(closed_edges, edge, elapsed) or (turn >= 0 and _shut(closed_turns, turn, elapsed)):
             closed[index] = True
         total += np.inf if closed[index] else value
-        spent[index], arrives[index], step_of[index] = total, elapsed, step
         if seconds[step, edge] < np.inf:
             elapsed += seconds[step, edge]
             burdened += burden[step, edge]
-    return spent, arrives, step_of, closed, elapsed, burdened
+            if turn >= 0:
+                elapsed += momentum_seconds[step, turn]
+        if turn >= 0:
+            burdened += turn_burden[step, turn]
+        spent[index], ends[index] = total, elapsed
+    return spent, ends, closed, elapsed, burdened
 
 
 @njit(cache=True, nogil=True)
-def _onward(edge, goal, begin, extra, left, indptr, target_state, cost, seconds, turn_cost, turn_seconds, step_ends, closed_edges, closed_turns):
+def _onward(edge, goal, begin, extra, left, indptr, target_state, cost, seconds, turn_cost, turn_seconds, momentum_seconds, step_ends, closed_edges, closed_turns):
     count = cost.shape[1]
     lightest, elapsed, before = np.full(count, np.inf), np.full(count, np.inf), np.full(count, -1, dtype=np.int64)
     done = np.zeros(count, dtype=np.bool_)
@@ -287,13 +294,13 @@ def _onward(edge, goal, begin, extra, left, indptr, target_state, cost, seconds,
             value = lightest[state] + turn_cost[step, entry] + cost[step, target] + extra[target]
             if (value < lightest[target] and left[target] < np.inf and not done[target]
                     and not _shut(closed_edges, target, at) and not _shut(closed_turns, entry, at)):
-                lightest[target], elapsed[target], before[target] = value, at + seconds[step, target], state
+                lightest[target], elapsed[target], before[target] = value, at + seconds[step, target] + momentum_seconds[step, entry], state
                 heapq.heappush(waiting, (value + left[target], np.int64(target)))
     return np.zeros(0, dtype=np.int64)
 
 
 @njit(cache=True, nogil=True)
-def _walk(indptr, target_state, cost, seconds, turn_cost, turn_seconds, step_ends, roots, root_costs, root_seconds, closed_edges, closed_turns):
+def _walk(indptr, target_state, cost, seconds, turn_cost, turn_seconds, momentum_seconds, step_ends, roots, root_costs, root_seconds, closed_edges, closed_turns):
     lightest, elapsed = np.full(cost.shape[1], np.inf), np.full(cost.shape[1], np.inf)
     before = np.full(cost.shape[1], -1, dtype=np.int64)
     waiting = [(0.0, np.int64(0)) for _ in range(0)]
@@ -310,7 +317,7 @@ def _walk(indptr, target_state, cost, seconds, turn_cost, turn_seconds, step_end
             step = np.searchsorted(step_ends, at, side="right")
             value = reached + turn_cost[step, entry] + cost[step, target]
             if value < lightest[target] and not _shut(closed_edges, target, at) and not _shut(closed_turns, entry, at):
-                lightest[target], elapsed[target], before[target] = value, at + seconds[step, target], state
+                lightest[target], elapsed[target], before[target] = value, at + seconds[step, target] + momentum_seconds[step, entry], state
                 heapq.heappush(waiting, (value, np.int64(target)))
     return lightest, elapsed, before
 
@@ -323,7 +330,7 @@ def lightest_through(costs: RoadCosts, places: Sequence[int], exits: np.ndarray 
     values, seconds, walks = costs.cost[0, roots], costs.seconds[0, roots], []
     until, closed = costs.closed.known
     for place in places[1:]:
-        walk = _walk(costs.indptr, costs.target_state, costs.cost, costs.seconds, costs.turn_cost, costs.turn_seconds, costs.step_ends,
+        walk = _walk(costs.indptr, costs.target_state, costs.cost, costs.seconds, costs.turn_cost, costs.turn_seconds, costs.momentum_seconds, costs.step_ends,
                      roots, values, seconds, *closed)
         walks.append(walk)
         roots = costs.arriving(place)

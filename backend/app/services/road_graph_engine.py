@@ -374,7 +374,7 @@ class RoadGraphEngine:
             refuse_at_nodes(context, "経路が終点に着いていません", expected=end.node, actual=heads[-1])
 
         snapped = [snap_point(context, point) for point in waypoints]
-        leg_of_edge, hours = legs_along(context, path)
+        leg_of_edge, hours, _ = legs_along(context, path)
         blocked = sum(not np.isfinite(context.legs[leg].cost_lazy[edge]) for edge, leg in zip(path, leg_of_edge, strict=True))
         regulated = context.composer.regulated_along(context.lazy_graph.edge_rows[path], np.array(hours))
         if blocked or (regulated is not None and regulated.closed):

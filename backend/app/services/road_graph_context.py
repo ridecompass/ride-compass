@@ -202,26 +202,28 @@ def cover_hours(context: RoadGraphContext, hours: float) -> None:
     # 予報は1時間おきなので、1時間先まで見れば`hours`の入る間の終わりが分かる。無ければ、予報の最後の時刻が続く。
     for end in [*context.composer.step_ends(hours + 1.0), np.inf][len(context.legs):]:
         begin = context.leg_ends[-1] if context.leg_ends else 0.0
-        context.legs.append(context.composer.compose(begin, end if np.isfinite(end) else max(begin, hours)))
+        context.legs.append(context.composer.compose(begin, end if np.isfinite(end) else max(begin, hours), context.turn_structure))
         context.leg_ends.append(end)
         if end > hours:
             return
 
 
-def legs_along(context: RoadGraphContext, path: Sequence[int]) -> tuple[list[int], list[float]]:
-    """経路`path`の区間ごとの、走り始める時刻の値（`context.legs`の添字）と、その時刻（出発からの時間）。時刻は、この経路を実際に走った時間で
-    決まる。"""
+def legs_along(context: RoadGraphContext, path: Sequence[int]) -> tuple[list[int], list[float], float]:
+    """経路`path`の区間ごとの、走り始める時刻の値（`context.legs`の添字）と、その時刻（出発からの時間）と、走り終える時刻。時刻は、この経路を
+    実際に走った時間で決まる。"""
     turns = context.turn_structure
-    waits = [*turns.turn_seconds[turns.transitions_between(path[:-1], path[1:])].tolist(), 0.0]
+    entries = turns.transitions_between(path[:-1], path[1:])
+    waits = [*turns.turn_seconds[entries].tolist(), 0.0]
     elapsed, legs, hours = 0.0, [], []
-    for edge, wait in zip(path, waits, strict=True):
+    for edge, wait, entry in zip(path, waits, [-1, *entries.tolist()], strict=True):
         hours.append(elapsed / 3600)
         cover_hours(context, hours[-1])
         legs.append(bisect_right(context.leg_ends, hours[-1]))
-        seconds = float(context.legs[legs[-1]].travel_seconds_lazy[edge])
+        leg = context.legs[legs[-1]]
+        seconds = float(leg.travel_seconds_lazy[edge]) + (float(leg.momentum_seconds[entry]) if entry >= 0 else 0.0)
         # 通れない区間は、所要時間が無限大。
         elapsed += (seconds if np.isfinite(seconds) else 0.0) + wait
-    return legs, hours
+    return legs, hours, elapsed / 3600
 
 
 def path_km(context: RoadGraphContext, path: list[int]) -> float:

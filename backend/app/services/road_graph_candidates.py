@@ -92,15 +92,17 @@ class _RowRead:
 _T = TypeVar("_T")
 
 
-def _row_reads(context: RoadGraphContext, rows: list[int], leg_of_edge: list[int]) -> list[_RowRead]:
+def _row_reads(context: RoadGraphContext, rows: list[int], leg_of_edge: list[int], entries: list[int | None]) -> list[_RowRead]:
     """経路の区間を、読む値の組ごとにまとめる。同じレグの区間はまとめて1回で合成し直す。"""
+    kinds = context.turn_structure.turn_kind
+    before = [-1, *(-1 if entry is None or kinds[entry] == TurnKind.UTURN else row for row, entry in zip(rows, entries))]
     groups: dict[int, list[int]] = {}
     for index, leg_index in enumerate(leg_of_edge):
         groups.setdefault(leg_index, []).append(index)
     reads = []
     for leg_index, indices in groups.items():
-        group_rows = np.array([rows[i] for i in indices], dtype=np.int64)
-        reads.append(_RowRead(context.composer.values_at_rows(group_rows, context.legs[leg_index]), indices, group_rows))
+        group_rows, group_before = (np.array([some[i] for i in indices], dtype=np.int64) for some in (rows, before))
+        reads.append(_RowRead(context.composer.values_at_rows(group_rows, group_before, context.legs[leg_index]), indices, group_rows))
     return reads
 
 
@@ -141,12 +143,12 @@ def _ride(context: RoadGraphContext, traced: TracedLoop, edges_in_path: list[Lea
     entries = context.turn_structure.entries_along(path)
     turn_waits = transition_values_along(context.turn_structure.turn_seconds, entries)
     turn_kickoffs = transition_values_along(context.turn_structure.turn_kickoffs, entries)
-    passages = route_passages(context.legs, turn_waits, path, leg_of_edge)
+    passages = route_passages(context.legs, turn_waits, path, leg_of_edge, entries)
     rows = [slice_row_of(context, index) for index in path]
     distances_km = [round(edge.distance_m / 1000, DISTANCE_KM_DECIMALS) for edge in edges_in_path]
     return _Ridden(
         edges_in_path, path, leg_of_edge, traced.waypoint_offsets, rows, entries, turn_kickoffs, passages,
-        route_cost(passages, turn_waits, turn_kickoffs, context.composer), _row_reads(context, rows, leg_of_edge), distances_km,
+        route_cost(passages, turn_waits, turn_kickoffs, context.composer), _row_reads(context, rows, leg_of_edge, entries), distances_km,
         route_bin_slices(distances_km),
     )
 

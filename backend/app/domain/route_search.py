@@ -39,15 +39,20 @@ def route_cost(passages: Sequence[EdgePassage], turn_seconds: Sequence[float], t
 
 def route_passages(
     legs: Sequence[LegCostArrays], turn_waits: Sequence[float], path: Sequence[int], leg_of_edge: Sequence[int],
+    entries: Sequence[int | None],
 ) -> list[EdgePassage]:
-    """経路の区間ごとの、出発からの秒・走る秒・費用。`path`は区間の番号（探索の行）、`turn_waits`はその遷移ごとの曲がる待ち
-    （`transition_values_along`）。区間の値は、探索が読んだのと同じ配列（`LegCostArrays`）から読む。"""
+    """経路の区間ごとの、出発からの秒・走る秒・費用。`path`は区間の番号（探索の行）、`entries`はその遷移の位置
+    （`TurnExpandedStructure.entries_along`）、`turn_waits`は遷移ごとの曲がる待ち（`transition_values_along`）。区間の値は、探索が読んだのと
+    同じ配列（`LegCostArrays`）から読み、前の区間の勢いで変わる分も、その区間に数える。"""
     passages: list[EdgePassage] = []
     elapsed = 0.0
-    for index, leg_index, wait in zip(path, leg_of_edge, [*turn_waits, 0.0], strict=True):
+    for index, leg_index, wait, entry in zip(path, leg_of_edge, [*turn_waits, 0.0], [None, *entries], strict=True):
         leg = legs[leg_index]
-        seconds = float(leg.travel_seconds_lazy[index])
-        passages.append(EdgePassage(elapsed_seconds=elapsed, seconds=seconds, cost=float(leg.cost_lazy[index])))
+        seconds, cost = float(leg.travel_seconds_lazy[index]), float(leg.cost_lazy[index])
+        if entry is not None:
+            seconds += float(leg.momentum_seconds[entry])
+            cost += float(leg.momentum_cost[entry])
+        passages.append(EdgePassage(elapsed_seconds=elapsed, seconds=seconds, cost=cost))
         elapsed += seconds + wait
     return passages
 
