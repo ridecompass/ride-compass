@@ -86,6 +86,11 @@ describe("「＋ 追加」", () => {
       enabled: true,
     },
     { case: "続きの材料が消えていた（410）", answer: () => jobs.expire(), enabled: false },
+    {
+      case: "続きの材料がもう使えずに失敗した（道路網・道の重さが変わった）",
+      answer: () => jobs.fail("時間が経ったため続きを探せません。もう一度検索してください。", true),
+      enabled: false,
+    },
   ])(
     "続きで候補が足せなかったら窓で知らせ、まだ続けて探せるときだけ押せる形に残す: $case",
     async ({ answer, enabled }) => {

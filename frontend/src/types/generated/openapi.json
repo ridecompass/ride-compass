@@ -6714,13 +6714,18 @@
           "error": {
             "type": "string",
             "title": "Error"
+          },
+          "sequel_lost": {
+            "type": "boolean",
+            "title": "Sequel Lost"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "status",
-          "error"
+          "error",
+          "sequel_lost"
         ],
         "title": "RouteGenerateJobFailed"
       },

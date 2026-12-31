@@ -4,7 +4,7 @@ import type {
   RouteGenerateJobStatusResponse,
   RouteGenerateRequest,
 } from "@/types/route";
-import { backendApi, getOptions, requestApi } from "@/lib/apiClient";
+import { ApiHttpError, backendApi, getOptions, requestApi } from "@/lib/apiClient";
 import { errorMessage } from "@/lib/apiError";
 import { debugLog } from "@/lib/debugLog";
 import { translate } from "@/i18n/config";
@@ -20,6 +20,9 @@ interface GenerateRoutesResult {
   /** 続けて探すときに`searchMoreRoutes`へ渡すジョブ。続けて探せなければnull。 */
   sequel: string | null;
 }
+
+/** 続きの材料が消えた・もう使えない（同じ生成からは続けて探せず、生成し直すしかない）。 */
+export class SequelLostError extends Error {}
 
 /** ルート生成の進捗（待ちか実行中か）。 */
 export interface GenerationProgress {
@@ -110,7 +113,7 @@ export async function generateRoutes(
 }
 
 /** 終わった生成`sequel`（`GenerateRoutesResult.sequel`）の続きを探す。結果の`routes`は新しく見つかった分だけで、idは前の候補と
- * 重ならない。進み方とやめ方は`generateRoutes`と同じ。 */
+ * 重ならない。進み方とやめ方は`generateRoutes`と同じ。続きの材料が消えた・もう使えなければ`SequelLostError`を投げる。 */
 export async function searchMoreRoutes(
   sequel: string,
   onProgress?: (progress: GenerationProgress) => void,
@@ -119,7 +122,9 @@ export async function searchMoreRoutes(
   const { job_id: jobId } = await requestApi(
     (init) => backendApi.POST("/api/routes/generate/{job_id}/more", { params: { path: { job_id: sequel } }, ...init }),
     { category: "api:route", messages: POST_MESSAGES },
-  );
+  ).catch((error: unknown) => {
+    throw error instanceof ApiHttpError && error.status === 410 ? new SequelLostError(error.message) : error;
+  });
   return awaitGeneration(jobId, onProgress, signal);
 }
 
@@ -170,7 +175,7 @@ async function awaitGeneration(
       };
     }
     if (status.status === "failed") {
-      throw new Error(status.error);
+      throw status.sequel_lost ? new SequelLostError(status.error) : new Error(status.error);
     }
     // 見せられる本数を知らない版の backend は、この欄を返さない。
     known = status.showable_routes ?? null;

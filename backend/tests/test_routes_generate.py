@@ -508,8 +508,9 @@ async def test_a_route_to_a_destination_without_a_distance_cannot_be_continued(c
     assert (await client.post(f"/api/routes/generate/{response.json()['job_id']}/more")).status_code == 410
 
 
-async def test_a_search_cannot_be_continued_on_a_road_network_other_than_the_one_it_began_on(client, world):
-    """続きは、前に作った表の残りから探す。道路網が新しくなっていたら、前の表は使えない。"""
+async def test_a_search_cannot_be_continued_on_a_road_network_other_than_the_one_it_began_on(client, world, monotonic_clock):
+    """続きは、前に作った表の残りから探す。道路網が新しくなっていたら、前の表は使えず、その生成からはもう続けられない（画面は
+    「＋ 追加」を押せなくする）。"""
     await world.serve(_town())
     job_id = await _loops(client, _town())
     assert (await _wait(client, job_id))["result"]["has_more"]
@@ -517,7 +518,34 @@ async def test_a_search_cannot_be_continued_on_a_road_network_other_than_the_one
 
     more = (await client.post(f"/api/routes/generate/{job_id}/more")).json()["job_id"]
 
-    assert await _wait(client, more) == {"status": "failed", "error": SEQUEL_EXPIRED_MESSAGE}
+    assert await _wait(client, more) == {"status": "failed", "error": SEQUEL_EXPIRED_MESSAGE, "sequel_lost": True}
+    monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
+    assert (await client.post(f"/api/routes/generate/{job_id}/more")).status_code == 410
+
+
+async def test_continuing_the_same_search_twice_never_returns_the_same_route_ids_twice(client, world, monotonic_clock):
+    """同じ生成に続きを重ねて頼むと、前の続きは取り消す。同じ材料から続けた結果が2つ届くと、idが重なって画面の候補が入れ替わる。
+    続きが終えたあとに元の生成へ頼んでも、続きが引き取った材料から続ける（続きの結果を受け取らずにやめた画面も、続けて探せる）。"""
+    town = _town()
+    await world.serve(town)
+    job_id = await _loops(client, town)
+    routes = (await _wait(client, job_id))["result"]["routes"]
+
+    world.weather = GatedWeather()
+    continued = []
+    for _ in range(2):
+        monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
+        continued.append((await client.post(f"/api/routes/generate/{job_id}/more")).json()["job_id"])
+    world.weather.gate.set()
+    answers = [await _wait(client, more) for more in continued]
+    monotonic_clock.advance(rate_limiter.WINDOW_SECONDS)
+    answers.append(await _wait(client, (await client.post(f"/api/routes/generate/{job_id}/more")).json()["job_id"]))
+
+    assert answers[0] == {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE, "sequel_lost": False}
+    for answer in answers[1:]:
+        assert answer["result"]["routes"]
+        routes += answer["result"]["routes"]
+    assert len({route["id"] for route in routes}) == len(routes)
 
 
 async def test_an_unknown_job_cannot_be_continued(client):
@@ -571,7 +599,7 @@ async def test_a_job_that_cannot_get_a_slot_in_time_fails_as_busy(client, world,
 
     waiting = await _post(client)
 
-    assert await _wait(client, waiting.json()["job_id"]) == {"status": "failed", "error": GENERATION_BUSY_MESSAGE}
+    assert await _wait(client, waiting.json()["job_id"]) == {"status": "failed", "error": GENERATION_BUSY_MESSAGE, "sequel_lost": False}
     world.weather.gate.set()
     for response in running:
         assert (await _wait(client, response.json()["job_id"]))["status"] == "done"
@@ -587,7 +615,7 @@ async def test_a_cancelled_job_leaves_the_queue_at_once_and_a_running_one_gives_
     override_dependency(dependencies.get_generation_slots, lambda: slots)
     world.weather = GatedWeather()
     running, waiting = [(await _post_as(rider)).json()["job_id"] for rider in range(2)]
-    cancelled = {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE}
+    cancelled = {"status": "failed", "error": GENERATION_CANCELLED_MESSAGE, "sequel_lost": False}
 
     assert (await client.delete(f"/api/routes/generate/{waiting}")).status_code == 204
     assert await _wait(client, waiting) == cancelled
