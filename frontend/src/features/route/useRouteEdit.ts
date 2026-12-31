@@ -59,6 +59,9 @@ interface Placed {
 }
 const NOTHING_PLACED: Placed = { ends: [], waypoints: [], bands: [] };
 
+/** 頼んだ変更に当たる道が無いと、生成の口が答えたこと。 */
+class NoCandidates extends Error {}
+
 interface Session {
   readonly basis: GenerationInput;
   /** 編集を始めたルートのid。 */
@@ -79,6 +82,8 @@ interface Session {
   /** 待っている操作の知らせ。待っていなければnull。 */
   readonly busy: string | null;
   readonly error: string | null;
+  /** 描いた線を通る道が無いと断られたか（通信の失敗や混雑では立てない）。 */
+  readonly refused: boolean;
   readonly abort: AbortController;
 }
 
@@ -99,6 +104,7 @@ const CHOOSING_HOW = {
   chosenId: null,
   focus: [],
   error: null,
+  refused: false,
 } as const;
 
 /** 探している途中も候補選びもやめて、`placed`まで置いた所へ戻す（`abort`を替えると、前の頼みが止まる）。次の操作は、まだ置いていない端か、描くこと。 */
@@ -177,7 +183,7 @@ export function useRouteEdit({
       undefined,
       abort.signal,
     );
-    if (found.length === 0) throw new Error(noCandidatesReason ?? t("failed"));
+    if (found.length === 0) throw new NoCandidates(noCandidatesReason ?? t("failed"));
     return found.map(numbered);
   };
   /** 待つ操作を1つ走らせ、返した値を当てる。途中で編集を終えたら、結果を捨てる。`from`は始めるときの状態（省けば、置いた範囲と描いた線を消した今）。 */
@@ -187,8 +193,11 @@ export function useRouteEdit({
     from: Session | null = session && { ...session, ...CHOOSING_HOW },
   ) => {
     if (from === null || now === null || from.busy !== null) return;
-    patch({ ...from, busy, error: null });
-    const next = await work(from, now).catch((error: unknown) => ({ error: errorMessage(error, t("failed")) }));
+    patch({ ...from, busy, error: null, refused: false });
+    const next = await work(from, now).catch((error: unknown) => ({
+      error: errorMessage(error, t("failed")),
+      refused: error instanceof NoCandidates,
+    }));
     if (!from.abort.signal.aborted) patch({ ...next, busy: null });
   };
 
@@ -403,7 +412,7 @@ export function useRouteEdit({
     draw: {
       bands,
       drawing: step === "draw",
-      refused: session !== null && session.error !== null,
+      refused: session?.refused ?? false,
       ...bandListEdits((next) => place(({ bands }) => ({ bands: next(bands) }))),
       waypoints: {
         places: waypoints,

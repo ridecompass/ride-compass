@@ -23,3 +23,11 @@ export const textVariants = cva("", {
   },
   defaultVariants: { variant: "body" },
 });
+
+/**
+ * 色の付いた字の色。`color`（役割・段の色）に本文の色を混ぜ、同じ色合いのまま地の上で読める濃さにする（明るい画面では暗く、暗い画面では
+ * 明るくなる）。割合は、いちばん薄い段の色と、暗い地に沈む濃い役割の色でも、明るい地・暗い地で 4.5:1 以上になる量。
+ */
+export function inkOf(color: string): string {
+  return `color-mix(in srgb, ${color} 45%, var(--color-foreground))`;
+}
