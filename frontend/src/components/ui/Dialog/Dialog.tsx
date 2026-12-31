@@ -71,7 +71,7 @@ function useReturnFocus() {
         (ancestor) =>
           ancestor.isConnected &&
           Array.from(
-            ancestor.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"),
+            ancestor.querySelectorAll(":is(button, [href], input, select, textarea, [tabindex]):not([tabindex='-1'])"),
           ).some(focusOn),
       );
     },
