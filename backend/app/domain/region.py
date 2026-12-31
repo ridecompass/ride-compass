@@ -174,13 +174,15 @@ class SearchReach:
     stops: tuple[LatLon, ...]
     spare_km: float
     bbox: BoundingBox
+    #: 道なりに届かない区間も外すか（`domain/ridable_reach.py`）。
+    by_road: bool = False
 
     @classmethod
-    def of(cls, stops: Sequence[LatLon], beyond_km: float) -> "SearchReach":
+    def of(cls, stops: Sequence[LatLon], beyond_km: float, *, by_road: bool = False) -> "SearchReach":
         """一番離れた続く2点を結ぶ線から、横へ`beyond_km`まで届く範囲（`domain/route_rules.py: reach_beyond`の逆）。"""
         reach = cls(tuple(stops), 0.0, bbox_covering_points(stops, beyond_km))
         apart = max(reach._apart_km(a, b) for a, b in pairwise(stops))
-        return replace(reach, spare_km=math.hypot(2 * beyond_km, apart) - apart)
+        return replace(reach, spare_km=math.hypot(2 * beyond_km, apart) - apart, by_road=by_road)
 
     def covers(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
         """地点ごとの、範囲の中にあるか。"""
@@ -195,7 +197,7 @@ class SearchReach:
 
     @property
     def near_km(self) -> float:
-        """`stops`のどれからも、ここまでの道は、道なりに届くかを見ずに範囲に入れる長さ（`domain/ridable_reach.py`）。範囲を広げれば伸びる。"""
+        """`stops`のどれからも、ここまでの道は、道なりに届くかを見ずに範囲に入れる長さ（`domain/ridable_reach.py`）。"""
         return self.spare_km / 32
 
     @property
@@ -205,7 +207,8 @@ class SearchReach:
 
     def clear_km(self, stop: LatLon) -> float:
         """`stops`の地点`stop`から、この長さまでの道は範囲に入っていると言える長さ（縁より外の地点は負）。"""
-        return min(self.near_km, (self.spare_km - float(self._longer_km(np.float64(stop.latitude), np.float64(stop.longitude)))) / 2)
+        inside = (self.spare_km - float(self._longer_km(np.float64(stop.latitude), np.float64(stop.longitude)))) / 2
+        return min(self.near_km, inside) if self.by_road else inside
 
     def holds(self, stops: Sequence[LatLon], beyond_km: float) -> bool:
         """`stops`を道へ寄せた地点`stops`の`of`の範囲が、全部入るか。"""

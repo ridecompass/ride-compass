@@ -146,8 +146,8 @@ def _slice(network: RoadNetwork, bbox: BoundingBox, reach: SearchReach | None, r
     if reach is None:
         return slice_rows(network, classes, rows_in_bounds(network, bbox))
     road = slice_rows(network, classes, rows_in_reach(network, reach))
-    # 道路網が全部入る範囲では外さない。広げても足りないと言い続けないように、範囲の外が無い切り出しを必ず作れるようにする。
-    return road if network.within(reach) else road.only(ridable_within(road, reach))
+    # 道路網が全部入る範囲は、範囲の外が無いものとして扱われるので、外さない。
+    return road.only(ridable_within(road, reach)) if reach.by_road and not network.within(reach) else road
 
 
 class GraphService:
