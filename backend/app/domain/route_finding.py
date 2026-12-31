@@ -162,7 +162,7 @@ class RouteSearch:
         weights = [self.costs, self.costs.by_seconds(), self.costs.by_length()]
         lightest = pool.map(lambda some: lightest_through(some, self.stops, self.roads.exits, self.fixed), weights)
         # 一番短い道は着く時刻を見ずに探すので、通れない所をつなぎ直す。
-        made = [self.costs.opened(np.concatenate(legs), self.stops) for legs, _ in lightest if legs]
+        made = [self.costs.opened(np.concatenate(legs), self.spelled) for legs, _ in lightest if legs]
         made += starts.others(self.stops, self.count, pool)
         steps.passed("starts")
         measurer = self._measurer(None, None)
@@ -178,11 +178,11 @@ class RouteSearch:
         changes = RouteChanges(table, dots, place, self.rules, target_m=target_m, stops=self.spelled, held=_held(self.stops, self.fixed),
                                dead=self.roads.dead)
         gaps = starts.gaps(self.stops, target_m, ways, pool)
-        begun = [] if self.untried is not None else starts.begun(gaps, self.stops, target_m, ways, pool)
+        begun = [] if self.untried is not None else starts.begun(gaps, self.spelled, target_m, ways, pool)
         steps.passed("starts")
 
         def sifted(line: float) -> Sieve:
-            return Sieve(self.costs, table, dots, place, self.rules, gaps=gaps, stops=self.stops, target_m=target_m, line=line,
+            return Sieve(self.costs, table, dots, place, self.rules, gaps=gaps, stops=self.spelled, target_m=target_m, line=line,
                          dead=self.roads.dead, pool=pool)
 
         # 一番長いルートを1本量る間に読む行の数。区間ごとに、そこから・そこまでの行を、逆向きの区間の分と合わせて読む。

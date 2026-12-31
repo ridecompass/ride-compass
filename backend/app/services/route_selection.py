@@ -80,7 +80,8 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
                              workers=usable_processors(), stopped=stopped, showable=cut.showable, untried=untried)
         found = search.routes(target_m)
         out_of_time = target_m is not None and stopped() and not found.routes
-    joins = [road.joins for _, road in sorted(fixed.items())]
+    joined = {placed_roads[k].at: road.joins for k, road in fixed.items()}
+    joins = [joined.get(road.at, 0) for road in stops.roads]
     routes = [SelectedRoute(_traced(context, stops, picked.route, joins), picked.route.unit, picked.marks) for picked in found.routes]
     summary = f"made={found.made} picked={len(routes)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
     return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices, found.untried)
@@ -88,8 +89,9 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
 
 def _places(context: RoadGraphContext, stops: PlacedStops) -> tuple[list[int], dict[int, PlacedRoad]]:
     """道を選ぶ所の始まりから終点まで、順に通る交差点と、経由地の道が走る間（間の番号→道）。続けて同じ交差点へ寄った点は1つにする（同じ交差点
-    どうしを結ぶと、出て戻る道になる）。経由地の道の始まりと終わりは、同じ交差点でも1つにしない。"""
-    starts = {road.at: road for road in stops.roads}
+    どうしを結ぶと、出て戻る道になる）。経由地の道の始まりと終わりは、同じ交差点でも1つにしない。押した点がどれも同じ交差点へ寄った道は、その交差点を
+    通る点とする。"""
+    starts = {road.at: road for road in stops.roads if len(set(road.pressed)) > 1}
     passed, roads = [int(context.lazy_graph.edge_to[stops.ridden[-1]]) if stops.ridden else stops.nodes[0]], {}
     for index, node in enumerate(stops.nodes[1:], start=1):
         if index - 1 in starts:

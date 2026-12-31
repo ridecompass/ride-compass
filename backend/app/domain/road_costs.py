@@ -351,6 +351,9 @@ def lightest_through(costs: RoadCosts, places: Sequence[int], exits: np.ndarray 
             seconds = np.array([seconds[best] + float(costs.seconds[:, rest].min(axis=0).sum())])
             walks.append(int(roots[best]))
             roots = road[-1:]
+            if (latest := float(seconds[0])) > until:
+                costs.closed.cover(latest)
+                return lightest_through(costs, places, exits, fixed)
             continue
         walk = _walk(costs.indptr, costs.target_state, costs.cost, costs.seconds, costs.turn_cost, costs.turn_seconds, costs.step_ends,
                      roots, values, seconds, *closed)

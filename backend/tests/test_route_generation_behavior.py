@@ -420,3 +420,17 @@ async def test_only_the_part_off_the_line_is_joined_by_nearby_roads(engine_over)
         assert -1 < before < after
         assert (oneway, 0, False) not in edges_of(candidate)
         assert candidate.road_joins == [1]
+
+
+async def test_a_road_too_short_to_leave_its_crossing_is_passed_as_a_point(engine_over):
+    """押した点がどれも同じ交差点へ寄るほど短い道は、その交差点を通る経由地にする——道として扱うと走る区間が無く、ルートが1本も出ない。"""
+    generator = await engine_over(LATTICE)
+
+    candidates = (await generator.generate(
+        lattice_at(0, 0), FixedPoints(waypoints=[_road([(2, 2), (2, 2)], [0, 1])], destination=None), None,
+        max_routes=3, start_time=DEPARTURE)).candidates
+
+    assert candidates
+    for candidate in candidates:
+        assert candidate.waypoint_distances_km
+        assert candidate.road_joins == [0]

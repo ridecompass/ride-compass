@@ -93,7 +93,7 @@ class RouteStarts:
         return [] if legs is None else list(pool.map(lambda k: self._gap(stops, legs, k, target_m, ways), wanted))
 
     def begun(self, gaps: Sequence[Gap], stops: Sequence[int], target_m: float, ways: int, pool: ThreadPoolExecutor) -> list[np.ndarray]:
-        """間ごと・方角`ways`等分ごとに1か所ずつ折り返す、ルートの区間の列。"""
+        """間ごと・方角`ways`等分ごとに1か所ずつ折り返す、ルートの区間の列。`stops`は順に通る交差点（決まった道は、その道が通る交差点まで）。"""
         jobs = [(gap, edge) for gap in gaps for way in range(ways) if (edge := self._turn(gap, way, target_m)) is not None]
         if not jobs:
             return []
