@@ -36,6 +36,8 @@ export function MoreRoutesButton({ more, generating }: MoreRoutesButtonProps) {
           <Button
             variant="ghost"
             size="bare"
+            // 印は細い線なので、薄い色にせず文字の色で描く。
+            className="text-foreground"
             onClick={more.cancel}
             aria-label={t("cancel")}
             usage={t("moreCancelUsage")}
