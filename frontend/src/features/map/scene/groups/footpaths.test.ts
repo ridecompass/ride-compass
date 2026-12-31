@@ -61,7 +61,7 @@ describe("歩行者用の道の層", () => {
     expect(colors).toEqual(new Set([palette.semantic_on_dark[FOOTPATH.color]]));
   });
 
-  it("道路の色を避け方ごとにしている間は、この道の扱いの段の色で描き、凡例の行にその段の名前を添える", () => {
+  it("避け方の色で表示している間は、この道の扱いの段の色で描き、凡例の行にその段の名前を添える", () => {
     const avoidance = { name: "段の名前", color: "#123456" };
     const colors = new Set(
       build({ avoidance }).layers.flatMap((layer) => (layer.type === "line" ? [layer.paint["line-color"]] : [])),

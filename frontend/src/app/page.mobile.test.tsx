@@ -55,6 +55,7 @@ import {
   pointRowName,
   backToConditions,
   openDetails,
+  openOverlayList,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
 import { formatPenalty } from "@/lib/routePenalty";
@@ -377,7 +378,7 @@ describe("スマホの板", () => {
     await openDetails(user);
     expect(tab(MAP_OVERLAY_GROUP_LABELS.road)).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(painted()).toBe(true));
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(
       within(screen.getByRole("dialog", { name: translate("map.overlay.listName") })).getByRole("checkbox", {
         name: "路面",
@@ -395,7 +396,7 @@ describe("スマホの板", () => {
     useMobileLayout();
     const { user } = renderHome();
     pullGripDown();
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("checkbox", { name: "風" }));
     await user.keyboard("{Escape}");
     act(() => mapOnScreen().moveTo({ west: 139.68, south: 35.69, east: 139.72, north: 35.71 }, 12));

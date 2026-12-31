@@ -5,10 +5,7 @@ import { useState, type ComponentProps } from "react";
 import { vi } from "vitest";
 
 import { translate } from "@/i18n/config";
-import MapOverlayControls, {
-  type MapOverlayTab,
-  type RoadColoring,
-} from "@/features/map/MapOverlayControls/MapOverlayControls";
+import MapOverlayControls, { type MapOverlayTab } from "@/features/map/MapOverlayControls/MapOverlayControls";
 import type { OverlayLayerChip } from "@/features/map/MapOverlayControls/OverlayLayerRow";
 import {
   MAP_LAYER_CATEGORY_ORDER,
@@ -36,17 +33,11 @@ export function chip(id: string, overrides: Partial<OverlayLayerChip> = {}): Ove
 type Overrides = {
   anyLegendHidden?: boolean;
   range?: { routeOnly: boolean; selectable: boolean };
-  /** 道路の色の分け方と、切り替えが効く層。 */
-  roadColoring?: { value: RoadColoring; layerIds: string[] };
 };
 
 export function propsOf(
   layers: OverlayLayerChip[],
-  {
-    range = { routeOnly: false, selectable: true },
-    roadColoring = { value: "class", layerIds: [] },
-    ...overrides
-  }: Overrides = {},
+  { range = { routeOnly: false, selectable: true }, ...overrides }: Overrides = {},
 ) {
   return {
     layers,
@@ -63,14 +54,6 @@ export function propsOf(
     onOpenChange: vi.fn(),
     tab: "layers" as const,
     onTabChange: vi.fn(),
-    roadColoring: {
-      ...roadColoring,
-      onChange: vi.fn(),
-      onOpenRoadSettings: vi.fn(),
-      levels: [],
-      allLevels: true,
-      onLevelCheck: vi.fn(),
-    },
     ...overrides,
   };
 }

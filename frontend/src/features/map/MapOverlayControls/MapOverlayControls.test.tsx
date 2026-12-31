@@ -62,8 +62,9 @@ describe("一覧の行", () => {
 });
 
 describe("▾の凡例", () => {
+  /** `layer`の▾を開く。OFFの層は、群が開いて出るよう同じ群に出している行を1つ添える。 */
   async function openDetails(layer: OverlayLayerChip) {
-    const view = await setup([layer]);
+    const view = await setup(layer.on ? [layer] : [layer, chip("shown", { on: true })]);
     await view.user.click(
       screen.getByRole("button", { name: translate("map.legend.rowDetails", { label: layer.label }) }),
     );
@@ -148,6 +149,22 @@ describe("▾の凡例", () => {
 });
 
 describe("行の印", () => {
+  it("ONの行だけ、名前の後ろに凡例で隠していない段の色を見本として並べる（受け皿の行は並べない）", async () => {
+    const axis = legend("a", ["1", "2", "3"], ["2"]);
+    const withFallback = {
+      ...axis,
+      legend: [...axis.legend, { key: "x", label: "データなし", color: "#000", isFallback: true }],
+    };
+    await setup([chip("on", { on: true, legendDetails: [withFallback] }), chip("off", { legendDetails: [axis] })]);
+    /** 行の見本の色（見本は読み上げないので、塗りで読む）。 */
+    const swatchColors = (name: string) =>
+      [...screen.getByText(name).closest("label")!.querySelectorAll<HTMLElement>("[aria-hidden] > [style]")].map(
+        (swatch) => swatch.style.background,
+      );
+    expect(swatchColors("on")).toEqual(["#111", "#333"]);
+    expect(swatchColors("off")).toEqual([]);
+  });
+
   it("取得状態は、ONの間だけtitleへ添える（OFF・状態なしは添えない）", async () => {
     await setup([
       chip("on", { on: true, dataStatus: "empty", title: "説明" }),

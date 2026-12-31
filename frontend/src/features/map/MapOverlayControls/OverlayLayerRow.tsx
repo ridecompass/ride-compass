@@ -17,6 +17,7 @@ import { Dot } from "@/components/ui/Dot/Dot";
 import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
+import { LegendBand } from "@/features/map/LegendBand/LegendBand";
 import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { textVariants } from "@/components/ui/Text/Text";
 import { translate } from "@/i18n/config";
@@ -164,6 +165,15 @@ export default function OverlayLayerRow({
             <span className={cn("min-w-0 flex-1", outOfZoom && "opacity-50")}>
               <GuideText text={layer.label} />
             </span>
+            {/* 地図に描いている層だけ、地図で見えている段（凡例で隠していない行）を見本として並べ、凡例を開かずに線と行を結べるようにする。 */}
+            {layer.on &&
+              !outOfZoom &&
+              (layer.legendDetails ?? []).map((axis) => (
+                <LegendBand
+                  key={axis.label}
+                  entries={axis.legend.filter((entry) => !axis.hiddenKeys.includes(entry.key))}
+                />
+              ))}
             {showStatusDot && <Dot aria-hidden="true" tone={dataStatus} />}
             {filtered && <FilteredMark />}
           </label>

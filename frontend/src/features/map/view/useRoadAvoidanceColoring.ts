@@ -1,27 +1,21 @@
 "use client";
 
-/** 道路の色を避け方ごとにするか（一覧の切り替えと、避け方を選ぶ所の「避け方の色で表示」）と、している間に地図の道へ塗る避け方・層の表示・
- * 段ごとのチェック。 */
-import { useTranslations } from "next-intl";
+/** 避け方を選ぶ所の「避け方の色で表示」を押している間に、地図の道へ塗る避け方と層の表示。 */
 import { useMemo } from "react";
 
 import type { MapLayerVisibility } from "@/features/map/layers/mapLayers";
-import type { RoadColoring } from "@/features/map/MapOverlayControls/MapOverlayControls";
 import { FOOTPATH } from "@/features/map/scene/groups/footpaths";
 import { useClientConfig } from "@/hooks/useClientConfig";
-import { useStoredState } from "@/hooks/useStoredState";
 import type { MapTheme } from "@/lib/mapTheme";
 import {
   avoidanceChoiceOf,
   avoidanceLevelOf,
   classAvoidanceOf,
   levelPaintOf,
-  type AvoidanceLevel,
   type AvoidanceRow,
 } from "@/lib/roadAvoidance";
 import type { RoadAvoidanceOverride, RoadMapLayerView } from "@/types/route";
 
-import { hiddenAfterLevelCheck, hiddenLevelsOf, levelChecksOf } from "./avoidanceLevelChecks";
 import { hiddenKeysOf } from "./legendFilters";
 import type { HiddenLegendKeys } from "./mapLook";
 
@@ -35,10 +29,8 @@ interface RoadAvoidanceColoringInputs {
   /** 避け方を選ぶ所の「避け方の色で表示」を押しているか（呼ぶ側が持つ）と、それを変える手続き。 */
   roadsOnMap: boolean;
   onRoadsOnMapChange: (on: boolean) => void;
-  /** 凡例で隠した鍵。段のチェックはこれを読み書きし、地図へは遅らせた`debouncedHidden`で塗る道を絞る。 */
-  hidden: HiddenLegendKeys;
+  /** 凡例で隠した鍵（遅らせたもの）。塗る道を絞る。 */
   debouncedHidden: HiddenLegendKeys;
-  setHidden: (update: (current: HiddenLegendKeys) => HiddenLegendKeys) => void;
 }
 
 export function useRoadAvoidanceColoring({
@@ -48,13 +40,10 @@ export function useRoadAvoidanceColoring({
   mapTheme,
   roadsOnMap,
   onRoadsOnMapChange: setRoadsOnMap,
-  hidden,
   debouncedHidden,
-  setHidden,
 }: RoadAvoidanceColoringInputs) {
-  const t = useTranslations("map");
   const avoidance = useClientConfig().roadClasses.avoidance;
-  // 避け方の行を持つ道の層（道路の色の切り替えが効く層）。
+  // 避け方の行を持つ道の層。
   const layerIds = useMemo(
     () => roadLayers.map((layer) => layer.id).filter((id) => avoidance.rows.some((row) => row.section === id)),
     [roadLayers, avoidance.rows],
@@ -69,67 +58,37 @@ export function useRoadAvoidanceColoring({
     );
     return { ...shownLayers, ...Object.fromEntries(painted.map((id) => [id, true])) };
   }, [roadsOnMap, layerIds, shownLayers, avoidance, roadAvoidance]);
-  // 道路の色を避け方ごとにしているか。している間は、出している道の層の道（凡例で隠した行を除く）を道の区分ごとの避け方の色で塗る。
-  const [roadColoring, setRoadColoring] = useStoredState<RoadColoring>(
-    "ridecompass:road-coloring",
-    t("stored.roadColoring"),
-    "class",
-  );
-  const byAvoidance = roadColoring === "avoidance" || roadsOnMap;
+  // 押している間は、出している道の層の道（凡例で隠した行を除く）を道の区分ごとの避け方の色で塗る。
   const choice = useMemo(() => {
     // 道の線の層の行は、その層を出していて凡例で隠していない間に塗る。
     const roadLayerIds = new Set(roadLayers.map((layer) => layer.id));
     const shownInLayer = (row: AvoidanceRow) =>
-      byAvoidance &&
+      roadsOnMap &&
       roadLayerIds.has(row.heading) &&
       layerVisibility[row.heading] === true &&
       !hiddenKeysOf(debouncedHidden, row.heading).includes(row.class_key);
     // 道の線の層に無い行（いつも通れない道）は、区分を塗っている層が1つでもある間、どの区分の道でも塗る（意味は自転車の通行規制の
     // 縞が示すので、道の凡例には並べない）。
     const painting = avoidance.rows.some((row) => shownInLayer(row));
-    return avoidanceChoiceOf(
-      avoidance,
-      roadAvoidance,
-      mapTheme,
-      (row) => (roadLayerIds.has(row.heading) ? shownInLayer(row) : painting),
-      hiddenLevelsOf(debouncedHidden),
+    return avoidanceChoiceOf(avoidance, roadAvoidance, mapTheme, (row) =>
+      roadLayerIds.has(row.heading) ? shownInLayer(row) : painting,
     );
-  }, [avoidance, roadAvoidance, mapTheme, byAvoidance, layerVisibility, debouncedHidden, roadLayers]);
+  }, [avoidance, roadAvoidance, mapTheme, roadsOnMap, layerVisibility, debouncedHidden, roadLayers]);
   const footpath = useMemo(
-    () =>
-      byAvoidance && !hiddenLevelsOf(debouncedHidden).includes(FOOTPATH.avoidanceLevel)
-        ? (levelPaintOf(avoidance, FOOTPATH.avoidanceLevel, mapTheme) ?? null)
-        : null,
-    [byAvoidance, avoidance, mapTheme, debouncedHidden],
+    () => (roadsOnMap ? (levelPaintOf(avoidance, FOOTPATH.avoidanceLevel, mapTheme) ?? null) : null),
+    [roadsOnMap, avoidance, mapTheme],
   );
-  const levelChecks = levelChecksOf(avoidance, mapTheme, hidden);
 
   return {
     /** 地図に出す層（「避け方の色で表示」が出した層を足したもの）。 */
     layerVisibility,
-    byAvoidance,
     choice,
-    /** 段のチェックで塗らない段があるか（避け方ごとの間だけ）。 */
-    levelsFiltered: byAvoidance && levelChecks.all !== true,
-    /** 歩行者用の道に塗る段。避け方ごとでないか、段のチェックでその段を外していれば null。 */
+    /** 歩行者用の道に塗る段。塗っていなければ null。 */
     footpath,
-    /** 一覧の凡例に添える避け方。避け方ごとでなければ無い。 */
-    legend: byAvoidance
+    /** 一覧の凡例に添える避け方。塗っていなければ無い。 */
+    legend: roadsOnMap
       ? { classesOf: (layerId: string) => classAvoidanceOf(avoidance, roadAvoidance, mapTheme, layerId), footpath }
       : undefined,
-    control: {
-      value: byAvoidance ? ("avoidance" as const) : ("class" as const),
-      // 一覧で選んだ分け方は、「避け方の色で表示」より先に効かせる。
-      onChange: (coloring: RoadColoring) => {
-        setRoadColoring(coloring);
-        setRoadsOnMap(false);
-      },
-      layerIds,
-      levels: levelChecks.levels,
-      allLevels: levelChecks.all,
-      onLevelCheck: (level: AvoidanceLevel | null, on: boolean) =>
-        setHidden((prev) => hiddenAfterLevelCheck(avoidance, prev, level, on)),
-    },
     roadsOnMap: { pressed: roadsOnMap, onPressedChange: setRoadsOnMap },
     /** 「避け方の色で表示」を外す（一覧で層を出し入れしたとき。外さないと、地図にだけ出した層を一覧で隠せない）。 */
     releaseRoadsOnMap: () => setRoadsOnMap(false),

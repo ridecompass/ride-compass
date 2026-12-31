@@ -307,7 +307,7 @@ describe("ルートを作る", () => {
     ).toBeInTheDocument();
   });
 
-  it("詳細設定の道路の「避け方の色で表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧で道路の色を避け方ごとにすると、出している道の層を避け方の色で塗って凡例に避け方を添え、凡例のチェックと段ごとのチェックで塗る道を絞れ、「避け方を変える」で詳細設定を開く", async () => {
+  it("詳細設定の道路の「避け方の色で表示」を押している間だけ、保存した地図の設定を変えずに避け方の色で塗り、一覧の道の層の凡例に避け方を添え、凡例のチェックで塗る道を絞れる", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -332,8 +332,6 @@ describe("ルートを作る", () => {
     const { user } = renderHome();
     const drawn = (role: string) => mapOnScreen().visibleLayerIds().includes(sceneLayerId(ROAD_LINE_SOURCE_ID, role));
     const list = () => screen.getByRole("dialog", { name: translate("map.overlay.listName") });
-    const coloring = (key: "roadColoringByClass" | "roadColoringByAvoidance") =>
-      within(list()).getByRole("radio", { name: translate(`map.overlay.${key}`) });
 
     // 詳細設定の道路は避け方を選ぶだけで、出していても地図を塗らない。「避け方の色で表示」を押している間は一覧を開かずに避け方ごとに塗り、
     // 避け方の層を出していなければ、塗る行のある層を出す。もう一度押すか、詳細設定を閉じると元の色に戻り、保存した地図の設定は変わらない。
@@ -369,16 +367,13 @@ describe("ルートを作る", () => {
     await openDetails(user);
     expect(onMap()).toHaveAttribute("aria-pressed", "false");
     await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
-    expect(coloring("roadColoringByClass")).toBeChecked();
     expect(within(list()).getByRole("checkbox", { name: "路面" })).not.toBeChecked();
+    await user.keyboard("{Escape}");
 
-    // 一覧で避け方ごとにして層を出すと、避け方の色で塗る。
-    await user.click(coloring("roadColoringByAvoidance"));
-    await user.click(within(list()).getByRole("checkbox", { name: "路面" }));
+    // 押している間は、出した道の層の凡例の行に避け方を添え、凡例のチェックで塗る道を絞る（通るの舗装も灰で塗るので、両方を外すと何も塗らない）。
+    await user.click(onMap());
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
-    expect(drawn("surface")).toBe(false);
-
-    // 凡例の行に避け方を添え、凡例のチェックで塗る道を絞る（通るの舗装も灰で塗るので、両方を外すと何も塗らない）。
+    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
     await user.click(
       within(list()).getByRole("button", { name: translate("map.legend.rowDetails", { label: "路面" }) }),
     );
@@ -389,42 +384,6 @@ describe("ルートを作る", () => {
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
     await user.click(within(list()).getByRole("checkbox", { name: "砂利" }));
     await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
-
-    // 段ごとのチェックは、組んだ段がその段になる道を塗るかで、凡例の行のチェックは変えない。押した段の名前を短く出す。右端は全部の段。
-    const levels = () => within(list()).getByRole("group", { name: translate("map.overlay.levelChecks") });
-    const level = (key: "pass" | "avoid") => within(levels()).getByRole("checkbox", { name: avoidanceLevelName(key) });
-    const allLevels = () => within(levels()).getByRole("checkbox", { name: translate("map.overlay.allLevels") });
-    const row = (label: string) => within(list()).getByRole("checkbox", { name: label });
-    expect(level("pass")).toBeChecked();
-    expect(allLevels()).toBeChecked();
-    const clearFilters = () => within(list()).getByRole("button", { name: translate("map.overlay.clearFilters") });
-    await user.click(row("舗装"));
-    expect(clearFilters()).toBeDisabled();
-    await user.click(allLevels());
-    expect(level("avoid")).not.toBeChecked();
-    expect(clearFilters()).toBeEnabled();
-    expect(row("砂利")).toBeChecked();
-    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false));
-    await user.click(level("avoid"));
-    expect(within(levels()).getByText(avoidanceLevelName("avoid"))).toBeInTheDocument();
-    expect(allLevels()).toHaveAttribute("aria-checked", "mixed");
-    expect(row("舗装")).toBeChecked();
-    await waitFor(() => expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true));
-
-    // 種類ごとに戻すと、区分の色で描き、避け方を変える口を出さない。
-    await user.click(coloring("roadColoringByClass"));
-    await waitFor(() => expect(drawn("surface")).toBe(true));
-    expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(false);
-    expect(within(list()).queryByRole("button", { name: translate("map.overlay.openRoadTab") })).toBeNull();
-
-    // 「避け方を変える」で一覧を閉じ、閉じていた詳細設定を開く。
-    await user.click(coloring("roadColoringByAvoidance"));
-    await user.keyboard("{Escape}");
-    await backToConditions(user);
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
-    await user.click(within(list()).getByRole("button", { name: translate("map.overlay.openRoadTab") }));
-    expect(screen.queryByRole("dialog", { name: translate("map.overlay.listName") })).toBeNull();
-    expect(screen.getByRole("region", { name: translate("route.routeForm.details") })).toBeVisible();
     expect(drawn(ROAD_AVOIDANCE_ROLE)).toBe(true);
   });
 });

@@ -34,7 +34,7 @@ export type SceneLegendAxis = {
   readonly entries: readonly LegendEntry[];
 };
 
-/** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。`avoidance`を渡すと（道路の色を避け方ごと
+/** 道の線の層ごとの凡例。鍵は層の鍵（チップのidと、隠した行を覚えておく鍵を兼ねる）。`avoidance`を渡すと（避け方の色で表示
  * にしている間）、避け方の行のある区分だけを、見本を今の避け方の色にし行の右に避け方の名前を添えて並べる（地図もその区分だけを塗る）。 */
 export function roadLegendAxes(
   layers: readonly RoadMapLayerView[],
@@ -81,7 +81,7 @@ export function regulationLegendAxes(theme: MapTheme): SceneLegendAxis[] {
   });
 }
 
-/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。道路の色を避け方ごとにしている間
+/** 歩行者用の道の凡例。行は道の種類で、見本は地図と同じ色の線に、地図と同じ割合の破線を描く。避け方の色で表示している間
  * （`avoidance`はこの道の扱いの段）は、見本をその段の色にし、行の右に段の名前を出す。 */
 export function footpathLegendAxes(theme: MapTheme, avoidance: LevelPaint | null): SceneLegendAxis[] {
   const color = footpathColor(theme, avoidance);

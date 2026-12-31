@@ -26,6 +26,7 @@ import {
   renderHome,
   route,
   serveHome,
+  openOverlayList,
 } from "@/testing/homePage";
 import { onBackend } from "@/testing/backendServer";
 import { installGeolocation } from "@/testing/geolocation";
@@ -95,7 +96,7 @@ describe("ルートの近くの点", () => {
   }
 
   async function showLayers(user: Parameters<typeof generate>[0], names: readonly string[]) {
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     for (const name of names) await user.click(screen.getByRole("checkbox", { name }));
     await user.keyboard("{Escape}");
   }
@@ -131,7 +132,7 @@ describe("ルートの近くの点", () => {
     pressSecondSegment();
     expect(pointsOnMap()).toEqual(nearRoute);
 
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(screen.getByRole("tab", { name: translate("map.overlay.lookTab") }));
     await user.click(screen.getByRole("radio", { name: translate("map.look.wholeMap") }));
     await user.keyboard("{Escape}");
@@ -155,7 +156,7 @@ describe("ルートの近くの点", () => {
     act(() => mapOnScreen().moveTo(ROUTE_VIEW, 16));
     await showLayers(user, ["信号・一時停止", "補給・休憩"]);
     await waitFor(() => expect(pointsOnMap()).toHaveProperty(STOP));
-    await user.click(screen.getByRole("button", { name: translate("map.overlay.listName") }));
+    await openOverlayList(user);
     await user.click(
       screen.getByRole("button", { name: translate("map.legend.rowDetails", { label: "信号・一時停止" }) }),
     );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { Ref } from "react";
 
 import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
@@ -36,8 +35,6 @@ export interface OnMapToggle {
 }
 
 interface HardFilterPanelProps {
-  /** 見出しの要素（呼ぶ側が見出しへフォーカスを移して、まとまりを見せる）。 */
-  headingRef?: Ref<HTMLHeadingElement>;
   /** 行（選べない行を含む）・避け方と、行をまとめる見出し（画面の設定が配る。届くまでは行も避け方も無い）。 */
   avoidance: RoadAvoidanceView;
   /** 選んだ避け方（選んでいない行は無い）。 */
@@ -50,7 +47,6 @@ interface HardFilterPanelProps {
 }
 
 export default function HardFilterPanel({
-  headingRef,
   avoidance,
   roadAvoidance,
   onRoadAvoidanceChange,
@@ -74,7 +70,6 @@ export default function HardFilterPanel({
       {/* 避け方は地図の道の色で見る。ここは避け方を選ぶだけで、見出しの行に地図に表示する切り替えと「標準に戻す」を置く。 */}
       <DetailsGroupHeader
         title={MAP_OVERLAY_GROUP_LABELS.road}
-        headingRef={headingRef}
         actions={
           <>
             {onMap !== undefined && (
