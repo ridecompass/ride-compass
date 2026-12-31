@@ -66,15 +66,15 @@ from app.services.road_graph_context import (
 async def evaluate_routes(
     context: RoadGraphContext, traced: list[TracedLoop], start_time: datetime
 ) -> list[EvaluatedRoute]:
+    return await run_step(_build_candidates, context, traced, start_time)
+
+
+def _build_candidates(context: RoadGraphContext, traced: list[TracedLoop], start_time: datetime) -> list[EvaluatedRoute]:
     # 形と断面の点は、距離フィルタを通った候補の区間の分だけ道路網の配列から付ける。
     hydrate_started = start_timer()
     edges = {index: lean_edge(context, index) for index in dict.fromkeys(index for t in traced for index in t.data)}
-    edges_by_candidate: list[list[LeanEdge]] = [[edges[index] for index in t.data] for t in traced]
     add_elapsed_ms(context.evaluate_steps_ms, "hydrate", hydrate_started)
-    return await run_step(
-        lambda: [_build_candidate(context, t, edges_in_path, start_time)
-                 for t, edges_in_path in zip(traced, edges_by_candidate, strict=True)]
-    )
+    return [_build_candidate(context, t, [edges[index] for index in t.data], start_time) for t in traced]
 
 
 @dataclass(frozen=True, slots=True)

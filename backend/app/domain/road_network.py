@@ -476,7 +476,7 @@ def transposed_rows(matrix: np.ndarray, rows: np.ndarray) -> np.ndarray:
     return out
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _gather_transposed(matrix: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
     """`out[c, i] = matrix[rows[i], c]`を1回の走査で書く。行を区切りごとに読み、区切りの中で列ごとに書く——取り出してから
     転置すると区間×列の行列をもう1つ作り、行ごとに全部の列へ書くと書く先が列の数だけ飛ぶ。"""
