@@ -116,7 +116,7 @@ function WarningSummary({ items }: { items: WarningBadgeItem[] }) {
           <span className="inline-flex" style={{ color: top.color }}>
             <WarningTriangleIcon />
           </span>
-          {summaryLabel}
+          <span className="group-data-[cramped=true]/fit:sr-only">{summaryLabel}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent {...HEADER_DETAIL_PROPS}>
