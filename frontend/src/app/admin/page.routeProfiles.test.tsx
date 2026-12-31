@@ -59,7 +59,7 @@ describe("AdminPage ひな形", () => {
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "surface", label: "路面", short_label: null }],
-            rows: [avoidanceRow("surface.gravel", "surface")],
+            rows: [avoidanceRow("surface", "gravel")],
           },
         }),
       }),

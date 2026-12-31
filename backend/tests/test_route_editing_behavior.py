@@ -21,7 +21,7 @@ from app.domain.map_marks import RideBandMark
 from app.domain.no_route_reasons import NO_OTHER_ROAD_REASON
 from app.domain.road_network_build import HIT_BOTH_WAYS, NetworkRegulations
 from app.domain.route import Coordinates
-from app.domain.route_editing import RestoreChange, ReverseChange, RouteEdit, SectionChange, edited_bands, match_roads
+from app.domain.route_editing import RestoreChange, ReverseChange, RouteEdit, SectionChange, match_roads
 from app.domain.route_request import FixedPoints
 from app.domain.traffic_regulation import REGULATION_KINDS, RegulationKind, RegulationSlot
 from tests.route_world import (
@@ -70,8 +70,7 @@ def _section(start_km: float, stop_km: float, *lines: list[tuple[int, int]], way
 
 async def _lattice_edit(root, change, now=RING, *, points=NO_POINTS):
     """格子の`RING`から始めたルートの編集。"""
-    generator = await generator_for(
-        root, LATTICE, map_marks=edited_bands(RouteEdit(edge_ids=now, base_edge_ids=RING, change=change)))
+    generator = await generator_for(root, LATTICE)
     return await _edited(generator, lattice_at(0, 0), points, now, RING, change)
 
 
@@ -236,7 +235,7 @@ async def test_turning_back_follows_the_route_the_other_way_through_the_waypoint
     corners = [(4, 0), (4, 4), (0, 4)]
     points = FixedPoints(waypoints=[lattice_at(*cell) for cell in corners], destination=None)
 
-    (back,) = (await _lattice_edit(road_network_root, ReverseChange(kind="reverse", band=_band([(0, 0), *corners, (0, 0)])), points=points)).candidates
+    (back,) = (await _lattice_edit(road_network_root, ReverseChange(kind="reverse"), points=points)).candidates
 
     start = lattice_node(0, 0)
     assert passes_in_order(back.node_ids, start, [lattice_node(*cell) for cell in corners], start)

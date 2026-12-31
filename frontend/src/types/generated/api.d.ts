@@ -1694,7 +1694,6 @@ export interface components {
              * @enum {string}
              */
             kind: "reverse";
-            band: components["schemas"]["RideBandMark"];
         };
         /** RiddenRoute */
         RiddenRoute: {

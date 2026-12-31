@@ -111,7 +111,7 @@ describe("区間の小窓", () => {
     await waitFor(() => expect(mapOnScreen().fits()).toHaveLength(fitsBefore + 1));
   });
 
-  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで略名で並べ（区間の小窓で言わない区分は除く）、割合で出ない好む・避けるにした道を同じ層に足し、周りの様子は上の帯に出す", async () => {
+  it("道路のタブは、道の層ごとに区間の1割以上を占める区分を多い順に2つまで略名で並べ（区間の小窓で言わない区分は除く）、割合で出ない好む・避けるにした道を同じ層に足し、並べなかった道の数を添え、周りの様子は上の帯に出す", async () => {
     serveClientConfig(
       clientConfigResponse({
         road_classes: roadClassCatalog({
@@ -120,6 +120,7 @@ describe("区間の小窓", () => {
               classes: [
                 roadClass("residential", { label: "住宅街の道", short_label: "住宅街" }),
                 roadClass("primary", { label: "主要地方道", short_label: "主要" }),
+                roadClass("tertiary", { label: "一般県道" }),
                 roadClass("footway", { label: "歩道" }),
               ],
             }),
@@ -130,16 +131,17 @@ describe("区間の小窓", () => {
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "highway", label: "道路の種類", short_label: null }],
-            rows: [avoidanceRow("highway.primary", "highway", { label: "主要地方道", short_label: "主要" })],
+            rows: [avoidanceRow("highway", "primary", { label: "主要地方道", short_label: "主要" })],
           },
         }),
       }),
     );
     const segment = makeRouteSegment({
       road_classes: {
-        // 歩道は1割に満たないので出さない。
+        // 歩道は1割に満たないので出さない。一般県道は避ける道を先に残した層の上限で切れ、並べなかった道に数える。
         highway: [
-          { value: "residential", distance_km: 0.95 },
+          { value: "residential", distance_km: 0.6 },
+          { value: "tertiary", distance_km: 0.35 },
           { value: "footway", distance_km: 0.05 },
         ],
         // 舗装は区間の小窓で言わない区分なので出さない（建物の多い所も同じで、土地被覆の宣言が持つ）。
@@ -173,6 +175,9 @@ describe("区間の小窓", () => {
       `主要地方道（${avoidanceLevelName("slight_avoid")}）`,
       "砂利",
     ]);
+    expect(
+      within(screen.getByRole("tabpanel")).getByText(translate("route.segment.rowsRest", { count: 1 })),
+    ).toBeInTheDocument();
     expect(screen.getByRole("group", { name: translate("route.segment.header") })).toHaveTextContent(
       translate("route.segment.along", { label: "水面" }),
     );

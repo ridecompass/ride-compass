@@ -173,7 +173,7 @@ describe("ルートを作る", () => {
           avoidance: {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "surface", label: "路面", short_label: null }],
-            rows: [avoidanceRow("surface.gravel", "surface")],
+            rows: [avoidanceRow("surface", "gravel")],
           },
         }),
         route_profiles: [
@@ -322,8 +322,8 @@ describe("ルートを作る", () => {
             levels: AVOIDANCE_LEVELS,
             sections: [{ key: "surface", label: "路面", short_label: null }],
             rows: [
-              avoidanceRow("surface.gravel", "surface", { label: "砂利", default: "avoid" }),
-              avoidanceRow("surface.paved", "surface", { label: "舗装" }),
+              avoidanceRow("surface", "gravel", { label: "砂利", default: "avoid" }),
+              avoidanceRow("surface", "paved", { label: "舗装" }),
             ],
           },
         }),
