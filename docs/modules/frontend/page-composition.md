@@ -127,6 +127,11 @@ HTTPステータスが`message`に入るのは、応答に`detail`が無い（JS
   目的地のままのときだけピンを動かす（`useRouteGeneration.ts`）。
 - **始めた1回が続いているかで決まる判断は、その1回に中止の印（`AbortController`）を持たせ、待った後に見る**: 終わらせる所は印を
   中止にするだけで、待つ側が何を捨てるかを知らなくてよい。例: ルート編集の1回（`features/route/useRouteEdit.ts`）。
+- **鍵が1つの値でないなら、始めた時点の値を取っておき、届いたときの値（`useRef`で持つ最新）と比べる**: 例: 長押しで道を問う
+  間に小窓・押す意味が替わった（`features/map/MapView/mapTaps.ts`）、道をつなぐ間に直している道が変わった
+  （`features/route/useRoadWaypoints.ts`）。
+- **待つ間に別の操作が届いた結果の意味を替えるなら、その操作の側で待ちをやめる**: 走り出す・編集を始める・全消去は作っている
+  生成をやめ（`features/route/useRoutePlanner.ts`）、走行中と編集中に届いた「＋ 追加」の結果は足すだけにする。
 - **照合しなくてよいのは、その流れだけが書く状態**（自分の結果・自分の失敗）で、始める操作が待つ間押せないとき
   （`ReportCard.tsx`）。
 - **`useMutation`は使わない**。`mutate`ごとの後書き（`onSuccess`等）を捨てるのは、同じ観測者で次の`mutate`を呼んだときと

@@ -112,10 +112,19 @@ export function useRouteResults(told: RouteResultsEvents) {
 
   const clearNews = useCallback(() => setNews(NO_NEWS), []);
 
+  // 続きの結果が届いたときの選び（届くのは待った後なので、そのときの値を読む）。
+  const selectionNow = useRef(selection);
+  useEffect(() => {
+    selectionNow.current = selection;
+  });
+
   /** 続きの結果を候補に入れる: 軽くなった候補はその場で差し替え（名前は並びの番号で決まるので変わらない）、新しい候補は後ろに足す。
-   * 新しい候補があれば、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。 */
+   * 新しい候補があれば、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。`holding`（走行中か編集中）なら、
+   * 新しい候補を足すだけにし、選んでいるルートも差し替えず、選びと地図を動かさない（案内しているルート・編集しているルートの元を替えない）。 */
   const mergeMore = useCallback(
-    ({ routes: added, renewed, best }: MoreRoutes) => {
+    ({ routes: added, renewed: found, best }: MoreRoutes, holding: boolean) => {
+      const kept = holding ? selectionNow.current.routeId : null;
+      const renewed = found.filter((route) => route.id !== kept);
       const replaced = new Map(renewed.map((route) => [route.id, route]));
       setGenerated((current) =>
         [...current.map((route) => replaced.get(route.id) ?? route), ...added].map((route) => ({
@@ -129,6 +138,7 @@ export function useRouteResults(told: RouteResultsEvents) {
           ...added.map((route) => [route.id, "added"] as const),
         ]),
       );
+      if (holding) return;
       if (added.length > 0) {
         setSelection({ ...NO_SELECTION, routeId: added[0].id });
         showOnMap(added[0], true);

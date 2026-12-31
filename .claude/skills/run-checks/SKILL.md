@@ -29,8 +29,8 @@ description: "検査とテストを手元・作業ブランチのCI・masterのC
 - 回すときは、どの場面でも次のとおりにする。
   - **範囲の例**: backend `pytest backend/tests/<テストのファイル> -q`、frontend `./node_modules/.bin/vitest run <該当ファイル>`、
     根の `scripts/` の道具は `scripts` で `pytest tests/<テストのファイル> -q`。
-    **frontendのコマンドに`npx`を付けない**（`npx`は毎回パッケージ解決をやり直す）。**例外は`tsc --noEmit`**で、プロジェクト全体で1回通す（Next.jsの生成型が無い
-    作業ツリーでは、`tsc`の前に`next typegen`を回す）。所要時間と生成型の前提は[setup.md](../../../docs/architecture/setup.md)「テスト」。
+    **frontendのコマンドに`npx`を付けない**（`npx`は毎回パッケージ解決をやり直す）。**例外は型検査**で、CIと同じ`npm run typecheck`
+    （`frontend/package.json`。生成型を書き出してから`tsc`を打つ）をプロジェクト全体で1回通す。`tsc`だけを打たない（生成型が古いと辞書の誤りを見落とす）。所要時間は[setup.md](../../../docs/architecture/setup.md)「テスト」。
   - **静的検査とテストの両方が落ちていれば、静的検査を先に全部直してからテストを回す**。**1件直すたびに回し直さない**——
     出た指摘は全部直してから、次の1回を回す。
   - backendに`ruff format`をかけない（CIは`ruff check`だけを回し、コードは`ruff format`の形に揃っていないので、変えていない行まで書き換わる）。
@@ -204,7 +204,7 @@ PYTHONUTF8=1 backend/.venv/Scripts/python.exe -m pytest backend/tests/<テスト
 何をE2Eで見るか・書き方は[testing-e2e.md](../../rules/testing-e2e.md)パターン4が持つ。
 
 - **手元は`npm run test:e2e`**（`npm run build:e2e`→`playwright test`）。`build:e2e`は型の検査を
-  外した本番ビルドで（`next.config.ts`の`typescript.ignoreBuildErrors`）、型はCIの`frontend`ジョブの`tsc --noEmit`が見る
+  外した本番ビルドで（`next.config.ts`の`typescript.ignoreBuildErrors`）、型はCIの`frontend`ジョブの`npm run typecheck`が見る
   （本番のimageの`npm run build`は型を検査する）。
 - **CIの`e2e`はビルドしない。** `frontend-image`が本番と同じ引数で作った像の中のアプリを受け取り、`E2E_APP_DIR`に
   広げて`playwright test`で起こす（`playwright.config.ts: webServer`）。像は本番のbackendの宛先を焼き込むので、モックの宛先は
