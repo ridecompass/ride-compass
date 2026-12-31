@@ -11,6 +11,7 @@ import asyncio
 import os
 from datetime import datetime
 from functools import partial
+from pickle import PicklingError
 from types import MappingProxyType
 
 import pytest
@@ -22,6 +23,7 @@ from app.domain.model_settings import current_model_settings
 from app.domain.route_request import DistanceTarget, FixedPoints, RequestedConditions
 from app.domain.time_zone import JST
 from app.infrastructure import container_memory
+from app.infrastructure.msm_client import MsmUnavailableError
 from app.infrastructure.process_template import packed, unpacked
 from app.services.generation_process import GenerationProcesses, run_here
 from app.services.generation_slots import SEARCH_CUT, SEARCH_SEQUEL, SearchCut, SearchSequel
@@ -138,6 +140,15 @@ async def test_the_cut_the_count_and_the_sequel_cross_the_process(run):
 
     assert await searching == ("切り上げた", "前の材料")
     assert (counts, sequel.left) == ([2], "次の材料")
+
+
+@forks
+async def test_a_failure_comes_back_as_itself_and_not_as_running_out_of_memory(run):
+    """利用者へ返す文は例外の種類で決まる。ほかの失敗をメモリ不足と返すと、距離を縮めても直らない。"""
+    with pytest.raises(MsmUnavailableError, match="予報が無い"):
+        await run(partial(generation_calls.refuse, "予報が無い"))
+    with pytest.raises((AttributeError, RuntimeError, PicklingError)):
+        await run(generation_calls.answer_with_what_cannot_be_sent)
 
 
 @forks

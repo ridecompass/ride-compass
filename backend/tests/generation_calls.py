@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from app.infrastructure import road_network_store
+from app.infrastructure.msm_client import MsmUnavailableError
 from app.services.generation_slots import SEARCH_CUT, SEARCH_SEQUEL
 from app.services.graph_service import SEARCH_MEMORY, GraphService
 from app.services.route_generation_setup import assemble_route_generation_setup
@@ -36,6 +37,14 @@ async def die(edges: int) -> None:
     """区間`edges`本の分のメモリを取り置いたまま、カーネルに止められる。"""
     await SEARCH_MEMORY.get().reserve(edges)
     os.kill(os.getpid(), signal.SIGKILL)
+
+
+async def refuse(message: str) -> None:
+    raise MsmUnavailableError(message)
+
+
+async def answer_with_what_cannot_be_sent() -> object:
+    return lambda: None
 
 
 async def reserve(edges: int) -> int:

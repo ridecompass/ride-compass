@@ -10,6 +10,7 @@
 import asyncio
 import copyreg
 import io
+import logging
 import os
 import pickle
 import signal
@@ -18,9 +19,12 @@ import struct
 import subprocess
 import sys
 import threading
+import traceback
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any
+
+logger = logging.getLogger("ridecompass.process_template")
 
 _LENGTH = struct.Struct("!Q")
 
@@ -145,6 +149,9 @@ def serve_forks(control: socket.socket, branch: Callable[[socket.socket], None])
                     control.close()
                     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
                     branch(sock)
+                except BaseException as exc:  # noqa: BLE001 枝はここで終わり、投げ直しても受け手がいない。原因はこの行にしか残らない。
+                    logger.error("枝が答えずに終わります error=%s\n%s", type(exc).__name__,
+                                 "".join(traceback.format_tb(exc.__traceback__)).rstrip())
                 finally:
                     # ひな形の続き（次の頼みを待つ・後片付け）へ戻らない。
                     os._exit(0)

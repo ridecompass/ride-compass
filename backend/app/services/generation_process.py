@@ -136,11 +136,11 @@ class GenerationProcesses:
         self._lock = asyncio.Lock()
 
     async def refresh(self) -> None:
-        """ひな形が無い・終わっている・道路網か道の区分が入れ替わっていれば、作り直す。作る間も、前のひな形から枝分かれできる。"""
+        """ひな形が無い・終わっている・道路網か設定が入れ替わっていれば、作り直す。作る間も、前のひな形から枝分かれできる。"""
         async with self._lock:
             network, settings = await asyncio.to_thread(road_network_store.current), current_model_settings()
             if self._warmed is not None and self._alive() is not None and (
-                    self._warmed[0] is network and self._warmed[1].road_classes is settings.road_classes):
+                    self._warmed[0] is network and self._warmed[1].road_classes is settings.road_classes and self._warmed[1] == settings):
                 return
             fresh = await asyncio.to_thread(
                 ProcessTemplate, f"{__name__}:{serve_generations.__name__}", _Setup(settings, self._debug, self._modules))
@@ -284,10 +284,11 @@ def _generate(sock: socket.socket, settings: ModelSettings) -> None:
 
     answer = asyncio.run(_answer(sock, task, send))
     logger.info("生成のプロセスを終えます %s", memory_note())
-    send(answer)
+    sock.sendall(answer)
 
 
-async def _answer(sock: socket.socket, task: _Task, send: Callable[[object], None]) -> _Done | _Failed:
+async def _answer(sock: socket.socket, task: _Task, send: Callable[[object], None]) -> bytes:
+    """呼び出しの結果か例外の塊。"""
     cut = SearchCut(lambda count: send(_Showable(count)), lambda listening: send(_Listening(listening)))
     sequel = SearchSequel(task.resume, task.resume)
     replies: queue.SimpleQueue[_Granted | _Refused] = queue.SimpleQueue()
@@ -296,11 +297,11 @@ async def _answer(sock: socket.socket, task: _Task, send: Callable[[object], Non
     SEARCH_MEMORY.set(_AskedMemory(send, replies))
     threading.Thread(target=_listen, args=(sock, cut, replies), daemon=True).start()
     try:
-        return _Done(await task.call(), sequel.left)
+        return packed(_Done(await task.call(), sequel.left))
     # 例外は何であれアプリの側へ渡し、そこで投げ直す（握りつぶさない）。
     except Exception as exc:  # noqa: BLE001
         trace = "".join(traceback.format_tb(exc.__traceback__))
-        return _Failed(GenerationMemoryError() if isinstance(exc, MemoryError) else _portable(exc), trace)
+        return packed(_Failed(GenerationMemoryError() if isinstance(exc, MemoryError) else _portable(exc), trace))
 
 
 def _portable(exc: Exception) -> Exception:
