@@ -255,7 +255,7 @@ class RoadGraphEngine:
         つなぐなら0）。出発地と置いた点を覆う矩形をその分だけ広げるので、途中の点がどの方位に選ばれても
         この1回の取得で足りる。`covering_edge_ids`は範囲に必ず入れる区間（送られた確定済みの経路）で、
         道路網から引いた両端の地点も矩形に含める。`ride_bands`は、要求の印の後ろに足す走りたい帯（ルート編集の変更の帯）。
-        `within_reach_of`は、ルートの長さが決まっている時の、順に通る地点（出発地から終点まで）。渡せば、矩形のうちその長さで届かない所を読まない。
+        `within_reach_of`は、ルートの長さが決まっている時の、順に通る地点（出発地から終点まで）。渡せば、矩形のうちその長さで道なりに届かない所を読まない。
 
         起点は一番近い行き来できる道へ寄せ（`road_graph_context.py: snap_point`）、寄せられなければ`RoutingError`。範囲が足りなければ
         `SearchAreaTooSmallError`。
@@ -279,7 +279,7 @@ class RoadGraphEngine:
             shapes=await run_step(RoadShapes.of, road.network, road.rows[edge_rows], origin),
             accessible=np.zeros(0, dtype=bool),
             passable=~composer.excluded_at(None)[edge_rows],
-            outside=~area.covers(road.node_lat, road.node_lon),
+            outside=road.cut | ~area.covers(road.node_lat, road.node_lon),
             area=area,
             lazy_graph=lazy_graph,
             composer=composer,

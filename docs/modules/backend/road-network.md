@@ -26,7 +26,9 @@
 
 1. **切り出し**: ルートの届く範囲（`domain/region.py: SearchReach`）があればそこに、無ければbboxに、区間の形の外接矩形が掛かる区間を取り出す
    （`domain/road_network.py: rows_in_reach`・`domain/road_network.py: rows_in_bounds`で行を選び、`domain/road_network.py: slice_rows`が
-   取り出す。範囲の外へはみ出す区間も端点ごと含む）。道路網は
+   取り出す。範囲の外へはみ出す区間も端点ごと含む）。ルートの届く範囲のうち、道なりに行くと長さに収まらない区間は、探索の土台を組む前に
+   外す（`domain/ridable_reach.py: ridable_within`。川の向こうや、遠回りしないと着けない所。区間の数がメモリを決めるため）。外した区間の
+   端は、範囲の外の端と同じに数える（`domain/road_network.py: RoadSlice.cut`）。道路網は
    `road_network_store.current()`が返すプロセス内で1つの配列で、生成のたびに増えない。道路網は取込範囲の中にしか無いので、取込範囲の外は区間が0本の切り出しになり、
    エンジンは土台を作らない（戦略層が「道路データが未整備」の理由付きの候補0件にする）。
 2. **読み込む量の上限**: 探索用グラフ・コスト配列・ターン構造・候補の評価は区間の数に比例してメモリを使う。1件ごとの上限は、生成を

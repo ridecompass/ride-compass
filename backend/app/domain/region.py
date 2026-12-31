@@ -193,9 +193,19 @@ class SearchReach:
         # 矩形のどこも真ん中から対角線の半分までで、そこまで動くと、2点からの距離の和は対角線の長さまで縮む。
         return self._longer_km(middle_lat, middle_lon) - across <= self.spare_km
 
-    def clear_km(self, point: LatLon) -> float:
-        """地点から、この長さまでは範囲の中だと言える長さ（外の地点は負）。"""
-        return (self.spare_km - float(self._longer_km(np.float64(point.latitude), np.float64(point.longitude)))) / 2
+    @property
+    def near_km(self) -> float:
+        """`stops`のどれからも、ここまでの道は、道なりに届くかを見ずに範囲に入れる長さ（`domain/ridable_reach.py`）。範囲を広げれば伸びる。"""
+        return self.spare_km / 32
+
+    @property
+    def longest_km(self) -> list[float]:
+        """続く2点の間ごとの、そこに使える一番長い長さ（ほかの間はまっすぐ進む時）。"""
+        return [self._apart_km(a, b) + self.spare_km for a, b in pairwise(self.stops)]
+
+    def clear_km(self, stop: LatLon) -> float:
+        """`stops`の地点`stop`から、この長さまでの道は範囲に入っていると言える長さ（縁より外の地点は負）。"""
+        return min(self.near_km, (self.spare_km - float(self._longer_km(np.float64(stop.latitude), np.float64(stop.longitude)))) / 2)
 
     def holds(self, stops: Sequence[LatLon], beyond_km: float) -> bool:
         """`stops`を道へ寄せた地点`stops`の`of`の範囲が、全部入るか。"""

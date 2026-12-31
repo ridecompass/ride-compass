@@ -16,6 +16,7 @@ from app.domain.attributes import CategoricalColumn
 from app.domain.cost_axes import Burden
 from app.domain.leg_costs import burden_fills
 from app.domain.road_classes import RoadClassDefinitions
+from app.domain.ridable_reach import ridable_within
 from app.domain.road_network import (
     RoadNetwork,
     RoadSlice,
@@ -141,8 +142,12 @@ def warm_road_network() -> None:
 
 
 def _slice(network: RoadNetwork, bbox: BoundingBox, reach: SearchReach | None, road_classes: RoadClassDefinitions) -> RoadSlice:
-    rows = rows_in_bounds(network, bbox) if reach is None else rows_in_reach(network, reach)
-    return slice_rows(network, network_classes(network, road_classes), rows)
+    classes = network_classes(network, road_classes)
+    if reach is None:
+        return slice_rows(network, classes, rows_in_bounds(network, bbox))
+    road = slice_rows(network, classes, rows_in_reach(network, reach))
+    # 道路網が全部入る範囲では外さない。広げても足りないと言い続けないように、範囲の外が無い切り出しを必ず作れるようにする。
+    return road if network.within(reach) else road.only(ridable_within(road, reach))
 
 
 class GraphService:
