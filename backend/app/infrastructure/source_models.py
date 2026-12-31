@@ -58,6 +58,10 @@ class Source(StrEnum):
     LULC = "lulc"
 
 
+#: 本票CSVの死者数の列名。ゼロ埋めの数字列で入っている。
+_ACCIDENT_DEATHS_KEY = "死者数"
+
+
 class SourceRunStatus(StrEnum):
     """取込のrunの状態。取込は開くときに`running`を書き、失敗すれば`failed`、書き終えれば
     `succeeded`で閉じる（`batch/ingest.py`）。プロセスごと止まったrunは閉じる者がいないので
@@ -140,6 +144,9 @@ class SourceFeatureRow(Base):
         Index("idx_source_features_geom", "geom", postgresql_using="gist"),
         CheckConstraint(f"source <> '{Source.OSM_WAY}' OR attrs->>'{WAY_KIND_TAG}' IS NOT NULL",
                         name="source_features_way_has_kind"),
+        # 事故は死者数を必ず数字で持つ。欠けた行を「死亡事故でない」と読む読み手を作らない。
+        CheckConstraint(f"source <> '{Source.ACCIDENT}' OR (attrs->>'{_ACCIDENT_DEATHS_KEY}' ~ '^[0-9]+$') IS TRUE",
+                        name="source_features_accident_has_deaths"),
         {"postgresql_partition_by": "LIST (source)"},
     )
 
@@ -314,12 +321,12 @@ def _party_type_sql(column: str) -> str:
 def _accidents_sql(rows: str) -> str:
     """事故の生データの行（`FROM`の後ろ。`geom`と`attrs`を持つ）を、判定の式が読む列へ読み替える副問い合わせ。
 
-    本票CSVの列名（日本語。取込は列を捨てずに`attrs`へ入れる）はここだけが名指し、式へは読み替えた列で渡す。
-    死者数と発生年はゼロ埋めの数字列で入っている。
+    本票CSVの列名（日本語。取込は列を捨てずに`attrs`へ入れる）はここ（と死者数の列名の定数）だけが名指し、式へは読み替えた列で渡す。
+    発生年はゼロ埋めの数字列で入っている。
     """
     return (
         "(SELECT geom, natural_key,"
-        " (attrs->>'死者数')::int AS deaths,"
+        f" (attrs->>'{_ACCIDENT_DEATHS_KEY}')::int AS deaths,"
         f" {_party_type_sql('当事者種別（当事者A）')} AS party_type_a,"
         f" {_party_type_sql('当事者種別（当事者B）')} AS party_type_b,"
         " (attrs->>'発生日時　　年')::int AS occurred_year"

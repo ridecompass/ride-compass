@@ -21,6 +21,7 @@ from collections import Counter
 
 import json
 
+import asyncpg
 import httpx
 import mapbox_vector_tile
 import pytest
@@ -273,6 +274,15 @@ async def test_an_accident_point_carries_bicycle_and_fatal(road_graph_repository
 
     assert feature["properties"] == {
         **expected, POINT_COUNT_PROPERTY: 1, POINT_SOURCE_KEY_PROPERTY: "accident/1"}
+
+
+async def test_an_accident_without_its_death_count_is_refused_at_ingest(road_graph_repository):
+    """死者数の欠けた事故は取込が断る。入ると、地図はその事故を死亡事故でないとして出してしまう。"""
+    attrs = accident_record(1, LON, LAT).attrs
+    del attrs["死者数"]
+
+    with pytest.raises(asyncpg.CheckViolationError):
+        await ingest_records("accident", [point_record(1, LON, LAT, attrs)])
 
 
 # --- 立ち寄り先 ----------------------------------------------------------------

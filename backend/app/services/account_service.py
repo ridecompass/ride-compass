@@ -64,9 +64,8 @@ class AccountService:
 
     async def consent(self, account_id: UUID) -> None:
         """今の規約の版に同意する。同意していれば何もしない。"""
-        if not await self.has_current_consent(account_id):
-            await insert_consent(self._session, account_id, TERMS_VERSION)
-            await self._session.commit()
+        await insert_consent(self._session, account_id, TERMS_VERSION)
+        await self._session.commit()
 
     async def withdraw_consent(self, account_id: UUID) -> None:
         """同意をやめる。それまでの走りは残す。"""

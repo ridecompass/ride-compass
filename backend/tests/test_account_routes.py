@@ -19,7 +19,7 @@ from sqlalchemy import func, select, update
 
 from app.api.account_auth import SESSION_COOKIE
 from app.domain.account import SESSION_LIFETIME, TERMS_VERSION
-from app.infrastructure.account_models import AccountRow
+from app.infrastructure.account_models import AccountConsentRow, AccountRow
 from app.infrastructure.ride_track_models import RideTrackRow
 from app.main import app
 from tests.google_login import (
@@ -150,8 +150,9 @@ async def test_a_session_lasts_for_its_lifetime(clients, clock):
         assert (await _status(browser))["signed_in"] is False
 
 
-async def test_consent_is_given_to_the_current_terms_and_withdrawing_it_keeps_the_rides(clients):
-    """同意は画面が見せた版が今の版のときだけ受け、やめると以後の走りを受けない。それまでの走りは本人の一覧に残る。"""
+async def test_consent_is_given_to_the_current_terms_and_withdrawing_it_keeps_the_rides(clients, road_graph_session):
+    """同意は画面が見せた版が今の版のときだけ受け、2回送っても1つになる。やめると以後の走りを受けない。
+    それまでの走りは本人の一覧に残る。"""
     async with clients() as client:
         assert (await client.put("/api/me/consent", json={"terms_version": TERMS_VERSION})).status_code == 401
         await sign_in(client, "google-sub-a")
@@ -159,8 +160,12 @@ async def test_consent_is_given_to_the_current_terms_and_withdrawing_it_keeps_th
         assert stale.status_code == 409
         assert (await _status(client))["consented"] is False
 
-        assert (await client.put("/api/me/consent", json={"terms_version": TERMS_VERSION})).status_code == 204
+        # 足す所は前の同意を読まないので、続けて2回送ると、同時の2つの要求が読んだあとに足しに来るのと同じになる。
+        for _ in range(2):
+            assert (await client.put("/api/me/consent", json={"terms_version": TERMS_VERSION})).status_code == 204
         assert (await _status(client))["consented"] is True
+        active = select(func.count()).select_from(AccountConsentRow).where(AccountConsentRow.withdrawn_at.is_(None))
+        assert (await road_graph_session.execute(active)).scalar_one() == 1
         ride_id = await _post_ride(client, [[1000, 35000000, 139000000, None, None, None, None, None]], [])
 
         assert (await client.delete("/api/me/consent")).status_code == 204

@@ -30,7 +30,7 @@ _BICYCLE_PARTY_TYPES: frozenset[PartyType] = frozenset({PartyType.BICYCLE, Party
 # 別名`a`は事故の生データの行（`infrastructure/source_models.py: ACCIDENTS_SOURCE_SQL`か、範囲で絞った
 # `infrastructure/source_models.py: accidents_within_sql`。列は同じ）を指す。
 
-FATAL_SQL = "coalesce(a.deaths, 0) > 0"
+FATAL_SQL = "a.deaths > 0"
 
 _BICYCLE_PARTY_LIST = sql_literals(sorted(_BICYCLE_PARTY_TYPES))
 #: 当事者のどちらかが自転車なら自転車関連事故とみなす式。
