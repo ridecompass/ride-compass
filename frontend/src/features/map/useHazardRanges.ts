@@ -1,5 +1,6 @@
 // 段で塗る災害の範囲の印の地物。地図が描いているコマのタイルの画素の段（`layers/jmaTileMasks.ts`）を、見えている範囲の格子点で読む
-// （`layers/hazardRanges.ts`）。地図を動かす・タイルが届くたびに求め直す。
+// （`layers/hazardRanges.ts`）。地図を動かす・タイルが届くたびに求め直す。印が1つも無いときは、範囲が変わっても
+// いつも同じ空の一覧（同じ参照）を返す。
 
 import { useMemo, useSyncExternalStore } from "react";
 
@@ -40,6 +41,6 @@ export function useHazardRanges(
         }),
       );
     });
-    return { type: "FeatureCollection", features };
+    return features.length === 0 ? EMPTY : { type: "FeatureCollection", features };
   }, [disaster, viewport, masksVersion]);
 }

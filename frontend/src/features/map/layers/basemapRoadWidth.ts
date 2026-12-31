@@ -76,12 +76,10 @@ function widthLayerOf(layers: readonly LayerSpecification[], basemapClass: strin
  * 背景の地図が道を描く太さ（縁取りを含む）を、路面タイルの道の種別で引く1つの式にする。道の種類ごとの層を分けずに1つの層で
  * 描くため（層の数が描く重さに効く）。背景の地図の太さの式はどれも同じ底の指数の補間なので、全部の区切りのズームで種類ごとの値を
  * 求めて並べた式は、元の式と同じ太さになる（同じ底の指数の補間は、区切りを足しても曲線が変わらない）。
- * `shape`は太さ（px）から式の値を作る（既定は太さそのもの。太さに幅を足す・半分にして脇へずらす量にする等）。
+ * 層を探して区切りのズームごとの太さを求めるのはここで1回だけで、返す関数は`shape`を当てて式を組むだけにする。読めない
+ * 背景の地図は、返す前に投げる。
  */
-export function basemapRoadWidthExpression(
-  layers: readonly LayerSpecification[],
-  shape: RoadWidthShape = (widthPx) => widthPx,
-): ExpressionSpecification {
+export function basemapRoadWidthOf(layers: readonly LayerSpecification[]): BasemapRoadWidth {
   const classes = [...new Set([...Object.values(BASEMAP_CLASS_OF_HIGHWAY), FALLBACK_CLASS])];
   const curves = new Map(
     classes.map((basemapClass) => {
@@ -95,21 +93,27 @@ export function basemapRoadWidthExpression(
   const zooms = [...new Set([...curves.values()].flatMap((curve) => curve.stops.map(([zoom]) => zoom)))].sort(
     (a, b) => a - b,
   );
+  const widthsAt = zooms.map((zoom) => {
+    const widthOf = (basemapClass: string) => valueAt(curves.get(basemapClass)!, zoom);
+    return {
+      zoom,
+      arms: Object.entries(BASEMAP_CLASS_OF_HIGHWAY).map(
+        ([highway, basemapClass]) => [highway, widthOf(basemapClass)] as const,
+      ),
+      fallback: widthOf(FALLBACK_CLASS),
+    };
+  });
   const highwayOf = ["get", mapDisplay.regulation.highwayProperty];
-  const widthAt = (zoom: number) => {
-    const valueOf = (basemapClass: string) => shape(valueAt(curves.get(basemapClass)!, zoom));
-    const arms = Object.entries(BASEMAP_CLASS_OF_HIGHWAY).flatMap(([highway, basemapClass]) => [
-      highway,
-      valueOf(basemapClass),
-    ]);
-    return ["match", highwayOf, ...arms, valueOf(FALLBACK_CLASS)];
-  };
-  return [
-    "interpolate",
-    ["exponential", base],
-    ["zoom"],
-    ...zooms.flatMap((zoom) => [zoom, widthAt(zoom)]),
-  ] as unknown as ExpressionSpecification;
+  return (shape = (widthPx) => widthPx) =>
+    [
+      "interpolate",
+      ["exponential", base],
+      ["zoom"],
+      ...widthsAt.flatMap(({ zoom, arms, fallback }) => [
+        zoom,
+        ["match", highwayOf, ...arms.flatMap(([highway, widthPx]) => [highway, shape(widthPx)]), shape(fallback)],
+      ]),
+    ] as unknown as ExpressionSpecification;
 }
 
 /** 背景の地図が道を描く太さ（px）から、式の値（数か、`["literal", [...]]`の数の並び）を作る。ズームの補間の区切りごとに当てる。 */

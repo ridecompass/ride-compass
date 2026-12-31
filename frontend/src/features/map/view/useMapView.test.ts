@@ -56,6 +56,20 @@ describe("useMapView", () => {
     expect(result.current.look.surroundingsShown).toBe(true);
   });
 
+  it("災害の印が1つも無い間は、見えている範囲が変わっても地図へ渡す値を作り直さない（地図の中身を組み直さない）", async () => {
+    serve();
+    const { result } = renderMapView();
+    await waitFor(() => expect(result.current.lensControl.axisOptions).toHaveLength(LENS_COUNT));
+    act(() => result.current.look.onViewportChange(VIEWPORT));
+    await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
+    const look = result.current.look;
+
+    act(() => result.current.look.onViewportChange({ ...VIEWPORT, west: VIEWPORT.west + 0.0005 }));
+    await new Promise((resolve) => setTimeout(resolve, MAP_FETCH_DEBOUNCE_MS + 100));
+
+    expect(result.current.look).toBe(look);
+  });
+
   it("塗っているレンズだけタイルを読み、タイルを取れなかったことをレンズに出す", async () => {
     serve();
     const { result } = renderMapView();
