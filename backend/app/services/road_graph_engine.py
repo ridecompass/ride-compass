@@ -12,7 +12,6 @@ docs/modules/backend/routing-engine.mdが持つ。ここには、このファイ
 
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from datetime import datetime
 
 import numpy as np
@@ -74,22 +73,6 @@ from app.services.route_selection import SelectedRoutes, connected_road, select_
 logger = logging.getLogger("ridecompass.graph")
 
 
-@dataclass
-class _SearchGraph:
-    """`prepare`が組む「bboxに対する探索用グラフ＋材料一式」。
-    0次ハードフィルタ等の探索コスト算出の組み立ては`_build_search_graph`1箇所にある。
-    """
-
-    road: RoadSlice
-    lazy_graph: LazyRoadGraph
-    # `road_graph_context.py: RoadGraphContext`と同じ意味。
-    composer: LegCostComposer
-    node_lat: np.ndarray
-    node_lon: np.ndarray
-    # `road_graph_context.py: RoadGraphContext`と同じ意味。
-    outside: np.ndarray
-
-
 def _snapped_node(context: RoadGraphContext, point: Coordinates) -> int:
     snapped = snap_point(context, point)
     if snapped is None:
@@ -138,8 +121,8 @@ class RoadGraphEngine:
 
     async def _build_search_graph(
         self, bbox: BoundingBox, disc: SearchDisc | None, origin: Coordinates, now: datetime,
-    ) -> _SearchGraph | None:
-        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築する。円`disc`があれば、区間はその円で切り出す。
+    ) -> tuple[RoadSlice, LazyRoadGraph, LegCostComposer] | None:
+        """bboxに対する探索用グラフ（lazy_graph）＋bbox全体ぶんのコスト配列を構築し、切り出した区間と一緒に返す。円`disc`があれば、区間はその円で切り出す。
         風の時別予報が無いときの風（出発時点の値）は`origin`（起点）の地点で決める。時別予報は`bbox`を覆う格子点ごとに引く。
 
         `GraphService.get_search_slice`が切り出した区間の材料から探索の材料の表（`SearchMaterials`）を組み、費目の帳簿の式
@@ -208,24 +191,18 @@ class RoadGraphEngine:
             self._assumed_speed_kmh,
         )
 
-        return _SearchGraph(
-            road=road,
-            lazy_graph=lazy_graph,
-            composer=composer,
-            node_lat=road.node_lat,
-            node_lon=road.node_lon,
-            outside=~(disc or bbox).covers(road.node_lat, road.node_lon),
-        )
+        return road, lazy_graph, composer
 
-    async def _build_search_structures(self, search: _SearchGraph) -> tuple[SearchGraphStatics, TurnExpandedStructure]:
+    async def _build_search_structures(
+        self, road: RoadSlice, lazy_graph: LazyRoadGraph, composer: LegCostComposer,
+    ) -> tuple[SearchGraphStatics, TurnExpandedStructure]:
         """CSR・ターン構造を組む。"""
         started = start_timer()
-        road = search.road
         road_key = edge_key(road.network.edge_way_id[road.rows], road.network.edge_segment[road.rows])
-        statics = await run_step(build_search_graph_statics, search.lazy_graph, search.composer.distance_m, road_key)
+        statics = await run_step(build_search_graph_statics, lazy_graph, composer.distance_m, road_key)
         index_ms = elapsed_ms(started)
         turn_started = start_timer()
-        turn_structure = await run_step(self._build_turn_structure, search, statics)
+        turn_structure = await run_step(self._build_turn_structure, road, lazy_graph, composer.on_foot, statics)
         logger.info(
             "prepare structures edges=%d states=%d transitions=%d index_ms=%d turn_ms=%d",
             road.edge_count, turn_structure.state_count, len(turn_structure.target_state),
@@ -246,9 +223,10 @@ class RoadGraphEngine:
                 float(context.node_lat[context.origin_node]), float(context.node_lon[context.origin_node]),
             )
 
-    def _build_turn_structure(self, search: _SearchGraph, statics: SearchGraphStatics) -> TurnExpandedStructure:
+    def _build_turn_structure(
+        self, road: RoadSlice, lazy_graph: LazyRoadGraph, on_foot: np.ndarray, statics: SearchGraphStatics,
+    ) -> TurnExpandedStructure:
         """状態＝有向区間の遷移構造。区間と頂点の階級・端のそばの向き・信号の交差点は道路網の配列の欄を読む。"""
-        road, lazy_graph = search.road, search.lazy_graph
         network = road.network
         rows = road.rows[lazy_graph.edge_rows]
         return build_turn_expanded_structure(
@@ -258,7 +236,7 @@ class RoadGraphEngine:
             np.asarray(network.node_signal_place[road.nodes], dtype=np.int32),
             np.asarray(network.node_max_rank[road.nodes], dtype=np.int64),
             np.asarray(network.node_branch_count[road.nodes], dtype=np.int16),
-            search.composer.on_foot[lazy_graph.edge_rows],
+            on_foot[lazy_graph.edge_rows],
         )
 
     async def prepare(
@@ -288,25 +266,27 @@ class RoadGraphEngine:
         search = await self._build_search_graph(bbox, disc, origin, now)
         if search is None:
             return None
-        statics, turn_structure = await self._build_search_structures(search)
-        edge_rows = search.lazy_graph.edge_rows
+        road, lazy_graph, composer = search
+        statics, turn_structure = await self._build_search_structures(road, lazy_graph, composer)
+        edge_rows = lazy_graph.edge_rows
+        area = disc or bbox
         context = RoadGraphContext(
-            road=search.road,
+            road=road,
             origin_node=-1,
-            shapes=await run_step(RoadShapes.of, search.road.network, search.road.rows[edge_rows], origin),
+            shapes=await run_step(RoadShapes.of, road.network, road.rows[edge_rows], origin),
             accessible=np.zeros(0, dtype=bool),
-            passable=~search.composer.excluded_at(None)[edge_rows],
-            outside=search.outside,
-            area=disc or bbox,
-            lazy_graph=search.lazy_graph,
-            composer=search.composer,
+            passable=~composer.excluded_at(None)[edge_rows],
+            outside=~area.covers(road.node_lat, road.node_lon),
+            area=area,
+            lazy_graph=lazy_graph,
+            composer=composer,
             legs=[],
             origin=origin,
-            node_lat=search.node_lat,
-            node_lon=search.node_lon,
+            node_lat=road.node_lat,
+            node_lon=road.node_lon,
             statics=statics,
             turn_structure=turn_structure,
-            transition_cost=search.composer.transition_costs(turn_structure.turn_seconds, turn_structure.turn_kickoffs),
+            transition_cost=composer.transition_costs(turn_structure.turn_seconds, turn_structure.turn_kickoffs),
             tuning=self._settings.tuning,
         )
         await run_step(self._place_origin, context)

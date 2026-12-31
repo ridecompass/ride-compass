@@ -302,7 +302,7 @@ JMA気象データの短命キャッシュが使う共有接続。値を生の�
 
 タイルを中継するクライアントとMSMの同期は、上流から1件取る所を`fetch_upstream`へ寄せる。上流の404（このパスで得るものが無い事実）は
 `UPSTREAM_NOT_FOUND`で返して`log_external_call`の失敗に数えず、条件付きの要求への304は応答のまま返し、ほかの失敗は`httpx`の例外のまま投げる。404を受けた応答の本文と
-`Cache-Control`は、配信元ごとの宣言（`api/routers/_tile_http.py: UpstreamReplies`）から引く。
+`Cache-Control`は、口が配信元ごとの宣言（`api/cache_policy.py`）から選んで`api/routers/_tile_http.py: found`へ渡す。
 
 上流から取れなかった例外（`httpx.HTTPError`・JSONでない本文・`UnexpectedShapeError`）は、途中の層で値に替えず、口の1か所
 （`api/failure_replies.py`）が502と失敗の種類の文（「外部の配信元から取得できませんでした[…]」）にする。

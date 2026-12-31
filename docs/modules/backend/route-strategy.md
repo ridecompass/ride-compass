@@ -18,7 +18,7 @@
 `RouteGenerator`は`RoadGraphEngine`を直接受け取り、そのメソッドを呼ぶだけで、探索の内部には立ち入らない。候補の中身（`TracedLoop.data`）も
 エンジン固有の形として読まない。
 
-**探索して候補を作る生成は、形によらず1本の流れ（`RouteGenerator._generate`）を通る**:
+**探索して候補を作る生成は、形によらず1本の流れ（`route_generator.py: RouteGenerator.generate`）を通る**:
 
 ```
 engine.prepare          探索の土台。作れなければ候補0件
