@@ -156,14 +156,6 @@ class MsmGridPoints:
     points: np.ndarray
 
     @property
-    def lat_slice(self) -> slice:
-        return self.block.lat_slice
-
-    @property
-    def lon_slice(self) -> slice:
-        return self.block.lon_slice
-
-    @property
     def rows(self) -> np.ndarray:
         """格子の中の行の番号（南から）。"""
         return self.block.row0 + self.points // self.block.cols
@@ -178,7 +170,7 @@ class MsmGridPoints:
         return self.block.grid.latitude_of(self.rows), self.block.grid.longitude_of(self.cols)
 
     def values(self, block: np.ndarray) -> np.ndarray:
-        """部分ブロック（形状[緯度, 経度, 時刻]、`lat_slice`/`lon_slice`で切り出したもの）から、選んだ格子点ごとの
+        """部分ブロック（形状[緯度, 経度, 時刻]、`MsmBlock.lat_slice`/`MsmBlock.lon_slice`で切り出したもの）から、選んだ格子点ごとの
         時系列を格子点の値のまま取り出す。戻り値の形状は[点の数, 時刻数]。"""
         return block.reshape(self.block.size, block.shape[2])[self.points]
 

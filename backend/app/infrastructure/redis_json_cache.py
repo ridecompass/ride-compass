@@ -1,11 +1,11 @@
-"""Redisへ持つcache-asideの共通骨格（JSON・生のバイト列・Hash）。
+"""Redisへ持つcache-asideの共通骨格（JSON・生のバイト列）。
 
 呼び出し元が持つのはキー設計・TTL・値の意味づけだけで、`log_external_call`での計測はここが引き受ける。
 """
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, cast
+from typing import Any
 
 import redis.asyncio as redis
 
@@ -70,29 +70,13 @@ async def set_bytes(key: str, value: bytes, *, ttl_seconds: int, category: str, 
     await _set(lambda client: client.set(key, value, ex=ttl_seconds), category, log_fields)
 
 
-async def get_hash(
-    key: str, *, decode: Callable[[dict[bytes, bytes]], Any | None], category: str, **log_fields: Any
-) -> Any | None:
-    """キーのHashの全項目（項目名・値ともバイト列）を`decode`へ渡し、その結果を返す。
-    未保存・`decode`がNoneを返したエントリはNone。"""
-
-    async def read(client: redis.Redis) -> dict[bytes, bytes] | None:
-        # redis-pyは同期・非同期のクライアントで型を共有し、戻り値を`Awaitable[X] | X`と宣言している。
-        fields = await cast(Awaitable[dict[bytes, bytes]], client.hgetall(key))
-        return fields or None
-
-    return await _get(read, decode, category, log_fields)
-
-
-async def set_hashes(hashes: Mapping[str, Mapping[str, str]], *, ttl_seconds: int, category: str) -> None:
-    """キーごとのHashを、TTLとともに1往復（pipeline）で書く。"""
+async def set_many_bytes(values: Mapping[str, bytes], *, ttl_seconds: int, category: str) -> None:
+    """キーごとのバイト列を、TTLとともに1往復（pipeline）で書く。"""
 
     async def write(client: redis.Redis) -> None:
         pipe = client.pipeline(transaction=False)
-        for key, mapping in hashes.items():
-            # `dict(mapping)`だと`dict[str, str]`になり、`hset`が宣言する項目名の広い型（`FieldT`）へ渡せない。
-            pipe.hset(key, mapping={field: value for field, value in mapping.items()})
-            pipe.expire(key, ttl_seconds)
+        for key, value in values.items():
+            pipe.set(key, value, ex=ttl_seconds)
         await pipe.execute()
 
     await _set(write, category, {})

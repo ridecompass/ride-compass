@@ -8,8 +8,6 @@
 防災情報XMLの技術資料 https://xml.kishou.go.jp/tec_material.html はコード表を版の日付入りのファイル名で置く）。
 """
 
-from dataclasses import dataclass
-
 import httpx
 from cachetools import TTLCache
 
@@ -89,71 +87,38 @@ def _parse_area_master(payload: dict) -> AreaMaster:
     })
 
 
-@dataclass(frozen=True)
-class _RawKind:
-    """電文の1種別の、読み替える前の字句。"""
-
-    code: str | None
-    status: str | None
-    additions: tuple[str, ...]
-
-
-def _parse_kind(kind: dict) -> _RawKind:
-    """電文の1種別。警報が何も無い地域の種別は`{"status": "発表警報・注意報はなし"}`でコードを持たない。"""
-    return _RawKind(code=kind.get("code"), status=kind.get("status"), additions=tuple(kind.get("additions", ())))
-
-
-_RawArea = dict[str, tuple[_RawKind, ...]]
+def _read_kind(kind: dict, office_code: str) -> AreaWarningKind | None:
+    """電文の1種別を、コードを種別の名称へ、状態を発表中かへ読み替える。警報が何も無い地域の種別は
+    `{"status": "発表警報・注意報はなし"}`でコードを持たず、それと表に無いコードは載せない（None）。"""
+    code = kind.get("code")
+    active = kind.get("status") in _ACTIVE_STATUSES
+    if code is not None and active and code not in WARNING_KINDS:
+        # 発表中なのに表に無いコードは、写した表が配信元のコード表より古くなった印。出さずに飛ばすと、出ている警報が消えて見える。
+        raise UnexpectedShapeError(
+            f"active warning code missing from WARNING_KINDS: {code} office={office_code}（jma_warning_client.py）"
+        )
+    if code not in WARNING_KINDS:
+        return None
+    return AreaWarningKind(code=code, name=WARNING_KINDS[code], active=active, additions=tuple(kind.get("additions", ())))
 
 
-def _parse_area_items(items: list | None) -> _RawArea:
+def _read_area_items(items: list | None, office_code: str) -> dict[str, tuple[AreaWarningKind, ...]]:
     """地域ごとの種別（項目が無ければ空）。同じ地域のコードが2度現れたら最初の項目を使う。"""
-    kinds_by_area: _RawArea = {}
+    kinds_by_area: dict[str, tuple[AreaWarningKind, ...]] = {}
     for item in items or ():
-        kinds_by_area.setdefault(item["areaCode"], tuple(_parse_kind(kind) for kind in item["kinds"]))
+        kinds = tuple(read for kind in item["kinds"] if (read := _read_kind(kind, office_code)) is not None)
+        kinds_by_area.setdefault(item["areaCode"], kinds)
     return kinds_by_area
 
 
-def _parse_bulletin(document: dict) -> tuple[_RawArea, _RawArea]:
-    """電文1件の区域・二次細分区域ごとの種別。"""
-    warning = document["warning"]
-    return _parse_area_items(warning.get("class20Items")), _parse_area_items(warning.get("class10Items"))
-
-
-def _read_kinds(kinds_by_area: _RawArea) -> dict[str, tuple[AreaWarningKind, ...]]:
-    """コードを種別の名称へ、状態を発表中かへ読み替える。コードの無い「なし」と表に無いコードは載せない。"""
-    return {
-        area_code: tuple(
-            AreaWarningKind(
-                code=kind.code,
-                name=WARNING_KINDS[kind.code],
-                active=kind.status in _ACTIVE_STATUSES,
-                additions=kind.additions,
-            )
-            for kind in kinds
-            if kind.code in WARNING_KINDS
-        )
-        for area_code, kinds in kinds_by_area.items()
-    }
-
-
 def _parse_bulletins(payload: list, office_code: str) -> list[WarningBulletin]:
-    parsed = [_parse_bulletin(document) for document in payload]
-    # 発表中なのに表に無いコードは、写した表が配信元のコード表より古くなった印。出さずに飛ばすと、出ている警報が消えて見える。
-    unknown = sorted({
-        kind.code
-        for class20_kinds, class10_kinds in parsed
-        for kinds in (*class20_kinds.values(), *class10_kinds.values())
-        for kind in kinds
-        if kind.code is not None and kind.status in _ACTIVE_STATUSES and kind.code not in WARNING_KINDS
-    })
-    if unknown:
-        raise UnexpectedShapeError(
-            f"active warning codes missing from WARNING_KINDS: {unknown} office={office_code}（jma_warning_client.py）"
-        )
+    """電文ごとの、区域・二次細分区域ごとの種別。"""
     return [
-        WarningBulletin(class20_kinds=_read_kinds(class20_kinds), class10_kinds=_read_kinds(class10_kinds))
-        for class20_kinds, class10_kinds in parsed
+        WarningBulletin(
+            class20_kinds=_read_area_items(document["warning"].get("class20Items"), office_code),
+            class10_kinds=_read_area_items(document["warning"].get("class10Items"), office_code),
+        )
+        for document in payload
     ]
 
 

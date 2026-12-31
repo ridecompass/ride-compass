@@ -2,16 +2,18 @@
 
 `AmedasObservation`の値で読み書きする。
 
-観測値は観測所ごとのHashに置き、全観測所を1往復で書く（`redis_json_cache`を通す）。
+観測値は観測所ごとの鍵にJSONで置き、全観測所を1往復で書く（`redis_json_cache`を通す）。鍵は型の形の署名を持つので、
+型を変えたデプロイの直後に、前の形の値を読まない。
 """
 
-from datetime import datetime
+import json
 
-from app.domain.jma_amedas import AmedasObservation, WindDirection
+from app.domain.jma_amedas import AmedasObservation
+from app.infrastructure.cache_identity import shape_digest
 from app.infrastructure.jma_amedas_client import AMEDAS_REFRESH_INTERVAL_MINUTES
-from app.infrastructure.redis_json_cache import get_hash, set_hashes
+from app.infrastructure.redis_json_cache import get_bytes, set_many_bytes
 
-_KEY_PREFIX = "jma:amedas"
+_KEY_PREFIX = f"jma:amedas:{shape_digest(json.dumps(AmedasObservation.model_json_schema(), sort_keys=True))}"
 #: 次のバッチが書き直すまで切らさない長さ。
 _OBSERVATION_TTL_SECONDS = (AMEDAS_REFRESH_INTERVAL_MINUTES + 5) * 60
 _OBSERVATION_CATEGORY = "cache:jma-amedas-redis"
@@ -26,11 +28,10 @@ class AmedasUnavailableError(Exception):
 
 
 async def read_observation(station_id: str) -> AmedasObservation:
-    """保存済みの観測値。日の出・日没（`twilight`）と天気コード（`weather_code`）は持たずNoneで返す（クエリ地点で決まるため）。
-    観測値が無いときは投げる。"""
-    observation = await get_hash(
+    """保存済みの観測値（バッチが書いたまま。地点で決まる欄はバッチが決めずNone）。観測値が無いときは投げる。"""
+    observation = await get_bytes(
         _observation_key(station_id),
-        decode=lambda raw: _observation_from_fields({name.decode(): value.decode() for name, value in raw.items()}),
+        decode=AmedasObservation.model_validate_json,
         category=_OBSERVATION_CATEGORY,
         station_id=station_id,
     )
@@ -41,53 +42,11 @@ async def read_observation(station_id: str) -> AmedasObservation:
 
 async def write_observations(observations: dict[str, AmedasObservation]) -> None:
     """観測所ごと（観測所id → 観測値）に書き戻す。"""
-    await set_hashes(
+    await set_many_bytes(
         {
-            _observation_key(station_id): _fields_from_observation(observation)
+            _observation_key(station_id): observation.model_dump_json().encode()
             for station_id, observation in observations.items()
         },
         ttl_seconds=_OBSERVATION_TTL_SECONDS,
         category=_OBSERVATION_CATEGORY,
     )
-
-
-def _fields_from_observation(observation: AmedasObservation) -> dict[str, str]:
-    return {
-        "station_name": observation.station_name,
-        "observed_at": observation.observed_at.isoformat(),
-        "temperature_c": _field_value(observation.temperature_c),
-        "apparent_temperature_c": _field_value(observation.apparent_temperature_c),
-        "wind_speed_ms": _field_value(observation.wind_speed_ms),
-        "wind_direction_deg": _field_value(None if observation.wind_direction is None else observation.wind_direction.deg),
-        "wind_direction_label": "" if observation.wind_direction is None else observation.wind_direction.label,
-        "precipitation_10min_mm": _field_value(observation.precipitation_10min_mm),
-    }
-
-
-def _observation_from_fields(fields: dict[str, str]) -> AmedasObservation:
-    return AmedasObservation(
-        station_name=fields["station_name"],
-        observed_at=datetime.fromisoformat(fields["observed_at"]),
-        temperature_c=_optional_float(fields.get("temperature_c")),
-        apparent_temperature_c=_optional_float(fields.get("apparent_temperature_c")),
-        wind_speed_ms=_optional_float(fields.get("wind_speed_ms")),
-        wind_direction=_wind_direction_from_fields(fields),
-        precipitation_10min_mm=_optional_float(fields.get("precipitation_10min_mm")),
-        twilight=None,
-        weather_code=None,
-        valid_area=None,
-    )
-
-
-def _field_value(value: float | None) -> str:
-    return "" if value is None else str(value)
-
-
-def _optional_float(value: str | None) -> float | None:
-    return None if not value else float(value)
-
-
-def _wind_direction_from_fields(fields: dict[str, str]) -> WindDirection | None:
-    """角度とラベルは同じ観測から一緒に書かれるため、角度があればラベルもある。"""
-    deg = _optional_float(fields.get("wind_direction_deg"))
-    return None if deg is None else WindDirection(deg=deg, label=fields["wind_direction_label"])

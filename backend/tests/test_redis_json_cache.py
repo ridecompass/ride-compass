@@ -1,6 +1,6 @@
-"""`infrastructure/redis_json_cache.py`——Redisへ持つcache-asideの骨格（JSON・生のバイト列・Hash）。
+"""`infrastructure/redis_json_cache.py`——Redisへ持つcache-asideの骨格（JSON・生のバイト列）。
 
-入口は`get_json`・`set_json`・`get_bytes`・`set_bytes`・`get_hash`・`set_hashes`。Redisはfakeredis、時計はfreezegunで与え、
+入口は`get_json`・`set_json`・`get_bytes`・`set_bytes`・`set_many_bytes`。Redisはfakeredis、時計はfreezegunで与え、
 キャッシュの当たり外れは`/api/debug/stats`の集計（`debug_log.py: get_stats`）で見る。
 
 ここで見ないもの:
@@ -39,20 +39,15 @@ async def test_a_stored_json_value_comes_back_and_counts_as_a_hit(category, fake
     assert stats(category).errors == 0
 
 
-async def test_hashes_written_together_come_back_one_by_one_with_their_ttl(category, fake_redis):
-    """観測所ごとのHashを1往復でまとめて書き、1つずつ読む。TTLが付かないと、バッチが止まっても古い観測値が残り続ける。
+async def test_values_written_together_come_back_one_by_one_with_their_ttl(category, fake_redis):
+    """観測所ごとの値を1往復でまとめて書き、1つずつ読む。TTLが付かないと、バッチが止まっても古い観測値が残り続ける。
     書いていないキーは、解釈関数へ届かずにNoneになる。"""
-    await redis_json_cache.set_hashes(
-        {"sample:a": {"temp": "20.5", "wind": ""}, "sample:b": {"temp": "3"}}, ttl_seconds=TTL, category=category
-    )
+    await redis_json_cache.set_many_bytes({"sample:a": b"20.5", "sample:b": b"3"}, ttl_seconds=TTL, category=category)
 
-    def never(fields: dict) -> dict:
+    def never(raw: bytes) -> bytes:
         raise AssertionError("未保存のキーで解釈関数が呼ばれた")
 
-    assert await redis_json_cache.get_hash("sample:a", decode=dict, category=category) == {
-        b"temp": b"20.5",
-        b"wind": b"",
-    }
-    assert await redis_json_cache.get_hash("sample:c", decode=never, category=category) is None
+    assert await redis_json_cache.get_bytes("sample:a", decode=bytes, category=category) == b"20.5"
+    assert await redis_json_cache.get_bytes("sample:c", decode=never, category=category) is None
     assert [await fake_redis.ttl(key) for key in ("sample:a", "sample:b")] == [TTL, TTL]
     assert (stats(category).cache_hits, stats(category).cache_misses) == (1, 1)

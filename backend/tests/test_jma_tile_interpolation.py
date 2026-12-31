@@ -1,12 +1,12 @@
 """`infrastructure/jma_tile_interpolation.py`——配信元が持たないズームのタイルを、1段上のタイルから切り出す。
 
-入口は`parse_tile_path`（子のタイルの座標と、親のパス・象限）と、`crop_and_upscale`（ラスタ）・
+入口は`parent_tile`・`quadrant_of`（子のタイルの親と象限）と、`crop_and_upscale`（ラスタ）・
 `crop_and_upscale_mvt`（ベクタ）。親のタイルは画像・ベクタタイルをテストの中で作る。
 
 ここで見ないもの:
 - どのズームを補間するか（`domain/jma_tile_specs.py: source_zoom_for_interpolation`）・パスの形の書き
   （要素・座標・拡張子） → `test_jma_tile_specs.py`。
-  `parse_tile_path`はその読み取りを座標へ移すだけなので、ここでは親と象限の関係だけを宣言にあるラスタ（降水ナウキャスト）のパスで見る
+  ここでは親と象限の関係だけを宣言にあるラスタ（降水ナウキャスト）のパスで見る
 - 親を取りに行く・取れないときに上流へ回す段取り・ベクタのパスをベクタとして切り出すこと → `test_jma_tile_routes.py`
 """
 
@@ -20,7 +20,9 @@ from hypothesis import strategies as st
 from PIL import Image
 from shapely.geometry import LineString, Point, Polygon, shape
 
-from app.infrastructure.jma_tile_interpolation import crop_and_upscale, crop_and_upscale_mvt, parse_tile_path
+from app.domain.jma_tile_specs import jma_tile_path
+from app.infrastructure.jma_tile_interpolation import crop_and_upscale, crop_and_upscale_mvt, parent_tile, quadrant_of
+from app.infrastructure.jma_tile_paths import read_jma_tile_path
 from tests.tile_images import encode
 
 FRAME = "bosai/jmatile/data/nowc/20260101000000/none/20260101000500/surf"
@@ -38,14 +40,16 @@ def test_the_parent_is_the_tile_one_zoom_up_whose_quadrant_covers_the_child(z, d
     """親のタイルを象限で4つに割ると、そのうち1つがちょうど子のタイルに当たる。"""
     x = data.draw(st.integers(0, 2**z - 1))
     y = data.draw(st.integers(0, 2**z - 1))
-    coords = parse_tile_path(raster(z, x, y))
+    tile = read_jma_tile_path(raster(z, x, y))
+    assert tile is not None
 
-    parent = parse_tile_path(coords.parent_path())
-    quadrant_x, quadrant_y = coords.quadrant
+    parent = read_jma_tile_path(jma_tile_path(parent_tile(tile)))
+    quadrant_x, quadrant_y = quadrant_of(tile)
 
+    assert parent is not None
     assert parent.z == z - 1
     assert (2 * parent.x + quadrant_x, 2 * parent.y + quadrant_y) == (x, y)
-    assert coords.parent_path().startswith(f"{FRAME}/hrpns/")
+    assert jma_tile_path(parent_tile(tile)).startswith(f"{FRAME}/hrpns/")
 
 
 def pixels(content: bytes) -> np.ndarray:
