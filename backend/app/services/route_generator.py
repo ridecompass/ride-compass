@@ -39,7 +39,7 @@ from app.domain.no_route_reasons import (
 )
 from app.domain.map_marks import RideBandMark
 from app.domain.route_editing import KeepChange, RouteEdit, edited_bands, edited_points
-from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft
+from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft, run_step
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.route_rules import RouteRules, reach_beyond
 from app.domain.route_search import order_of_length, order_of_total, quickest_route
@@ -405,7 +405,7 @@ class RouteGenerator:
         started = start_timer()
         kept = isinstance(edit.change, KeepChange)
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
-        bands = edited_bands(edit, partial(self._engine.route_line, edit.edge_ids))
+        bands = await run_step(edited_bands, edit, partial(self._engine.route_line, edit.edge_ids))
 
         async def attempt(radius_km: float) -> "tuple[list[tuple[EvaluatedRoute, RouteEditResult | None]] | str, Coordinates | None, RouteKind] | _Unprepared":
             context = await self._prepare(
