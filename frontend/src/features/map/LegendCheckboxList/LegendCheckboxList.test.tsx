@@ -58,12 +58,19 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
     screen.getByRole("button", { name: translate("map.legend.descriptionToggle", { label: "舗装", open: "false" }) });
   it.each([
     {
-      name: "拡大の印にあればチェックへ移る",
+      name: "拡大の印にあれば、替わったチェックへ移る",
+      zoomBefore: true,
       before: () => zoomMarkOf("砂利"),
       after: () => screen.getByRole("checkbox", { name: "砂利" }),
     },
-    { name: "ほかにあれば動かない", before: descriptionToggle, after: descriptionToggle },
-  ])("描ける拡大率になって印がチェックに替わると、焦点は$name", ({ before, after }) => {
+    {
+      name: "チェックにあれば、替わった拡大の印へ移る",
+      zoomBefore: false,
+      before: () => screen.getByRole("checkbox", { name: "砂利" }),
+      after: () => zoomMarkOf("砂利"),
+    },
+    { name: "ほかにあれば動かない", zoomBefore: true, before: descriptionToggle, after: descriptionToggle },
+  ])("拡大率が変わって印とチェックが入れ替わると、焦点は$name", ({ zoomBefore, before, after }) => {
     const props = {
       legend: LEGEND,
       hiddenKeys: [],
@@ -71,10 +78,11 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
       onSetHidden: vi.fn(),
       renderSwatch: () => null,
     };
-    const { rerender } = render(<LegendCheckboxList {...props} onZoomToShow={vi.fn()} />);
+    const zoom = (on: boolean) => <LegendCheckboxList {...props} onZoomToShow={on ? vi.fn() : undefined} />;
+    const { rerender } = render(zoom(zoomBefore));
     const focused = before();
     act(() => focused.focus());
-    rerender(<LegendCheckboxList {...props} />);
+    rerender(zoom(!zoomBefore));
     expect(after()).toHaveFocus();
   });
 });

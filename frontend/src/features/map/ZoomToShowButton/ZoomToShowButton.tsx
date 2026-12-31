@@ -55,42 +55,33 @@ function ZoomToShowButton({
 }
 
 /**
- * `onZoomToShow`を渡す間（今の拡大率では地図に描かない間）は拡大の印を、無ければチェックを置く。印に焦点があるまま描ける
- * 拡大率になってチェックに替わったら、焦点をそのチェックへ移す（印と一緒に焦点が消えて body に落ちると、キーボードと読み上げの
- * 利用者は画面の頭から辿り直すことになる）。
+ * `onZoomToShow`を渡す間（今の拡大率では地図に描かない間）は拡大の印を、無ければチェックを置く。拡大率が変わって入れ替わるとき、
+ * 消える側が焦点を持っていれば、替わった側へ焦点を移す（消える側と一緒に焦点が body に落ちると、キーボードと読み上げの利用者は
+ * 画面の頭から辿り直すことになる）。
  */
 export function ZoomOrCheckbox({
   target,
   onZoomToShow,
   ...checkbox
-}: CheckboxProps & { target: string; onZoomToShow?: () => void }) {
+}: Omit<CheckboxProps, "ref"> & { target: string; onZoomToShow?: () => void }) {
   const carryFocus = useRef(false);
-  if (onZoomToShow) {
-    return (
-      <ZoomToShowButton
-        target={target}
-        onPress={onZoomToShow}
-        // ref の片付けで、印が焦点を持っていたかを覚える（印が DOM から外れたあとは、焦点が body に落ちていて分からない）。
-        // react-dom は消す要素の ref を片付けてから DOM から外す。公式の文書はこの順を約束しないので、React を上げて
-        // 焦点が移らなくなったら、`LegendCheckboxList.test.tsx` の焦点のテストが落ちる。
-        ref={(button) => {
-          if (!button) return;
-          return () => {
-            carryFocus.current = button === document.activeElement;
-          };
-        }}
-      />
-    );
-  }
-  return (
-    <Checkbox
-      {...checkbox}
-      // `autoFocus`で渡すと描く間に ref を読むことになるので、付いた時点の ref で移す。
-      ref={(box) => {
-        if (!box || !carryFocus.current) return;
-        carryFocus.current = false;
-        box.focus();
-      }}
-    />
+  // 付いた時点で、消えた側から焦点を預かっていれば受け取る（`autoFocus`で渡すと描く間に ref を読むことになる）。片付けで、
+  // 焦点を持っていたかを覚える（DOM から外れたあとは、焦点が body に落ちていて分からない）。react-dom は消す要素の ref を
+  // 片付けてから DOM から外す。公式の文書はこの順を約束しないので、React を上げて焦点が移らなくなったら、
+  // `LegendCheckboxList.test.tsx` の焦点のテストが落ちる。
+  const passFocus = (element: HTMLButtonElement | null) => {
+    if (!element) return;
+    if (carryFocus.current) {
+      carryFocus.current = false;
+      element.focus();
+    }
+    return () => {
+      carryFocus.current = element === document.activeElement;
+    };
+  };
+  return onZoomToShow ? (
+    <ZoomToShowButton target={target} onPress={onZoomToShow} ref={passFocus} />
+  ) : (
+    <Checkbox {...checkbox} ref={passFocus} />
   );
 }
