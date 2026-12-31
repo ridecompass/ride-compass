@@ -327,12 +327,8 @@ def _accidents_sql(rows: str) -> str:
     )
 
 
-#: 事故の生データ（1件=1点）。判定の式（`domain/accident.py`）が読む別名`a`の中身。
-ACCIDENTS_SOURCE_SQL = _accidents_sql(f"{_TABLE} WHERE source = '{Source.ACCIDENT}'")
-
-
 def accidents_within_sql(envelope: str) -> str:
-    """範囲（`envelope`はgeometryの式）に交わる事故の生データ。列は`ACCIDENTS_SOURCE_SQL`と同じ。
+    """範囲（`envelope`はgeometryの式）に交わる事故の生データ（1件=1点）。判定の式（`domain/accident.py`）が読む別名`a`の中身。
 
     `attrs`は圧縮して置かれることがあり、外へ畳まれると読み替える列ごとに解凍し直す。そこで内側で1行1回だけ展開してから
     読み替える: `OFFSET 0`だけでは圧縮のまま外へ渡り、`'{}'::jsonb ||`だけでは畳まれて列ごとに展開する。

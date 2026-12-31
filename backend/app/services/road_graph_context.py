@@ -35,7 +35,7 @@ logger = logging.getLogger("ridecompass.graph")
 
 @dataclass
 class RoadGraphContext:
-    """`road_graph_engine.py: RoadGraphEngine.prepare`で構築し、1回の生成の前段・道の選び・評価（`road_graph_candidates.py: evaluate_routes`）で共有するリクエスト単位の状態。"""
+    """`road_graph_engine.py: RoadGraphEngine.prepare`で構築し、1回の生成の点の寄せ・道の選び・評価（`road_graph_candidates.py: evaluate_routes`）で共有するリクエスト単位の状態。"""
 
     # 探索範囲の切り出し。ノードの番号・区間の元の行はこれが決める。
     road: RoadSlice
@@ -63,7 +63,7 @@ class RoadGraphContext:
     # ノード番号順の緯度・経度。
     node_lat: np.ndarray
     node_lon: np.ndarray
-    # 一対全最短経路木用のCSR構造＋Edge実距離配列（domain/search_graph.py: SearchGraphStatics参照）。
+    # 探索用グラフのCSR構造・区間の実距離・逆向きの区間（`domain/search_graph.py: SearchGraphStatics`）。
     statics: SearchGraphStatics
     # 状態＝有向Edge・辺＝ターンの遷移構造（`statics.csr`から導く。起点にもコストにも
     # 依存しないためリクエスト内で共有する）。

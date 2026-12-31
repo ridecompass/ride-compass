@@ -38,14 +38,14 @@ const keepAvoidanceFirst = (rows: readonly SegmentRoadRow[], max: number): Segme
 
 /** 「道路」のタブの行を、道の層（画面の設定の並び）ごとに割合の多い順に。好む・避けるにした道で割合では出ないものは、
  * 同じ層の行の後ろに足す（地図の両脇の線の理由を、道路のタブで名指す）。1つの層は、足した道を含めて上限の行まで、道の行の全体は
- * 小窓の上限の行までで、どちらも好む・避けるにした道の行を先に残す。 */
+ * 小窓の上限の行までで、どちらも好む・避けるにした道の行を先に残す。どちらかの上限で切れば、残りの数を添える行の分だけ全体の行を減らす。 */
 export function segmentRoadRows(
   segment: Pick<SectionFacts, "road_classes"> & Partial<Pick<RouteSegmentDetail, "avoidance_stretches">>,
   layers: readonly BandLayer[],
   avoidanceRows: RoadAvoidanceView["rows"],
   /** 道の線の層のid（画面の設定の`road_classes.map_layers`）。ほかの帯の層は見ない。 */
   roadLayerIds: readonly string[],
-): SegmentRoadRow[] {
+): { rows: SegmentRoadRow[]; rest: number } {
   const stretches = segment.avoidance_stretches ?? [];
   const levelOf = new Map(stretches.map((stretch) => [stretch.row_key, stretch.level]));
   const roads = layers
@@ -87,5 +87,7 @@ export function segmentRoadRows(
       MAX_PER_LAYER,
     ),
   );
-  return keepAvoidanceFirst(perLayer, POPUP_ROWS_MAX);
+  const cut = perLayer.length < grouped.length || perLayer.length > POPUP_ROWS_MAX;
+  const rows = keepAvoidanceFirst(perLayer, cut ? POPUP_ROWS_MAX - 1 : POPUP_ROWS_MAX);
+  return { rows, rest: grouped.length - rows.length };
 }

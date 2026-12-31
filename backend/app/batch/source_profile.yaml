@@ -77,7 +77,7 @@ sources:
   - name: abr
     adapter: abr
 
-  # e-Stat の小地域の境界（令和2年国勢調査の町丁・字等）。施設と置いた位置の辺りを、点を含む境界の名前で決める。
+  # e-Stat の小地域の境界（国勢調査の町丁・字等。配布元が置く最も新しい年）。施設と置いた位置の辺りを、点を含む境界の名前で決める。
   - name: estat_small_area
     adapter: estat_small_area
 

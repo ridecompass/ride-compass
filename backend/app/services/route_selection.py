@@ -223,8 +223,6 @@ def _closed(context: RoadGraphContext, begins: float, until: float, edges: int, 
     """`begins`時間後に走り始める時の、`until`時間後までに着く時刻で通れない区間と曲がり。`at`は、曲がる所の並びに足したつながりの位置。"""
     turns, closings = context.turn_structure, context.composer.closings(until)
     count = len(turns.target_state) + len(at)
-    if closings is None:
-        return Closed.never(), Closed.never()
     states = context.composer.lazy_rows(closings.turns)
     found = np.asarray(turns.transitions_between(states[:, 0], states[:, 1]), dtype=np.int64)
     known = found >= 0

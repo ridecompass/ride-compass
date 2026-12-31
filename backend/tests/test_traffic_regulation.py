@@ -91,7 +91,7 @@ def test_each_kind_decides_its_material_from_the_active_slots():
     arrays = (np.array([0, 1, 2, 3]), np.array([1, 1, 1, 0]), np.array([0, 1, 2]), kind, np.array([2, 0, 1]))
 
     def values(slot_active):
-        codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active), slotless_active=True)
+        codes = regulation_codes(np.arange(4), *arrays, np.array(slot_active))
         return {kind.value: [REGULATION_VOCABS[kind][code] for code in kind_codes.tolist()] for kind, kind_codes in codes.items()}
 
     def only(kinds):

@@ -166,7 +166,7 @@
 - **ルートの内訳**: 経路の区間の代償は、探索がその区間に使った時刻の風で、経路上の行だけを解き直して求める
   （`domain/leg_costs.py: LegCostComposer.values_at_rows`が`domain/ledger_costs.py: LedgerCosts.row_seconds`を呼び、走行の模型は
   `SegmentSpeedModel.ride`に行を渡すとその行の点の間だけを解く）。1つ前の区間の終わりの速さも同じ計算で
-  求めて渡す（`values_at_rows`の`before`）ので、探索の値（区間の値と、遷移の、勢いで変わる分の和）と同じになり、所要時間と内訳の和が探索の費用に合う。避け方の秒は、避け方の倍率と1の差 × 区間の所要時間
+  求めて渡す（`values_at_rows`の`before`）ので、探索の値（区間の値と、遷移の、勢いで変わる分の和）と同じになり、走りたい帯に沿う区間が無ければ、所要時間と内訳の和が探索の費用に合う（帯の倍率は探索の所要時間にだけ掛かり、内訳には入らないので、帯に沿う区間ではその割り引きの分だけ費用が和より小さい）。避け方の秒は、避け方の倍率と1の差 × 区間の所要時間
   （`domain/leg_costs.py: avoidance_seconds`。探索の費用も同じ式を読む）で、
   負の分（好む側の段）と正の分（避ける側の段）を分けて持つ（`domain/route.py: PenaltyBreakdown`の`preferred_seconds`・`avoided_seconds`）。
   曲がる所の漕ぎ出しの代償（`domain/ledger_costs.py: LedgerCosts.turn_penalty_by_axis`。その費目を持つ軸の秒）は、遷移の先の
@@ -264,8 +264,7 @@
   [静的道路属性・タイル配信](static-road-attributes.md)）が持つクラス別の割合で、
   **どのクラスが割合列を持つかは`domain/landcover.py: PerLandcoverClass`の欄が単一の正本**で、クラスごとの表（表示の
   `domain/landcover.py: LANDCOVER_CLASSES`・画素値・粗度長）はこの型で書くので、クラスを足すと書き漏らした表を型の検査が落とす。
-  列指向テーブル・集計SQL・読み出しは、そこから導いた`domain/landcover.py: PERCENT_FIELDS`（割合列の名前の順）を読む。
-  配布元のラスタの画素値と割合列の対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が持つ。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
+  配布元のラスタの画素値と割合列の対応は`infrastructure/source_models.py: LULC_CLASS_PIXELS`が持ち、列指向テーブル・集計SQLはこれを読む。材料もクラスの宣言から1クラス1材料で生成する（材料idは割合列の名前、
   表示名はクラスの表示名から作る）ため、クラスを足せば材料も揃って増える。列の名前の規則
   （`lc_<鍵>`）は`landcover.py: landcover_key`だけが持つ。
   **材料の値式は`em.lc_*`だけを読み、区間の値が無いときに道1本の値へ落とさない**——区間の値は全区間ぶん
