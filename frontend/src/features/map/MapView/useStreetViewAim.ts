@@ -47,6 +47,8 @@ function createAimMark(): { element: HTMLDivElement; point: HTMLDivElement; hand
     "position:absolute; inset:0; border-radius:50%; border:2px solid var(--color-accent); " +
     "background:conic-gradient(from -30deg, color-mix(in srgb, var(--color-accent) 35%, transparent) 0 60deg, transparent 60deg);";
   const point = createGrip("50%", "background:var(--color-accent); border:3px solid #fff;");
+  // 点はつまんで動かすだけで、押しても何も起きずキーでも動かせないので、押せる役割でなく絵として名前を読ませる。
+  point.setAttribute("role", "img");
   point.setAttribute("aria-label", translate("map.streetView.point"));
   point.dataset.usage = translate("map.streetView.pointUsage");
   const handle = createGrip("0", "background:#fff; border:3px solid var(--color-accent);");
