@@ -6,7 +6,7 @@
  * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと、
  * ペンを切ったまま描くモードに入り、向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  * 「必ず通る」で地図の2か所を押すと、間を道でつなぐ口へ送り、返った道を経由地に置いて生成へ道として送り、候補がその道の通れない所を
- * つないだら一覧の道の行に出すこと。
+ * つないだら一覧の道の行に出すこと。その候補では、理由を出して「編集」を押せないこと。
  *
  * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
  * 描いた線がどの道を安くするか → backend の `tests/test_map_marks.py`・`tests/test_route_generation_behavior.py`。
@@ -234,7 +234,7 @@ describe("走りたい所を描く", () => {
     expect(middle / thin).toBeCloseTo(2);
   });
 
-  it("必ず通るを入れて地図の2か所を押すと、間を道でつないで経由地の道に置いて生成に道として送り、候補が通れない所をつないだら一覧の道の行に出す", async () => {
+  it("必ず通るを入れて地図の2か所を押すと、間を道でつないで経由地の道に置いて生成に道として送り、候補が通れない所をつないだら一覧の道の行に出す。その候補は理由を出して編集を押せない", async () => {
     const { user } = renderHome();
     /** 押した2か所と、それをつないだ道の形。 */
     const [start, end] = PATH;
@@ -243,6 +243,7 @@ describe("走りたい所を描く", () => {
       Response.json({ points: [start, end], line, length_km: 1.2 }),
     );
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    drawLine(PATH);
     const must = screen.getByRole("button", { name: translate("map.band.must") });
     await user.click(must);
     expect(must).toHaveAttribute("aria-pressed", "true");
@@ -252,6 +253,22 @@ describe("走りたい所を描く", () => {
     clickMap(end);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
     expect(connected.map(({ body }) => (body as { points: Coordinates[] }).points)).toEqual([[start, end]]);
+    // 引いた道を戻しても「必ず通る」が選ばれて見え、戻す先が帯へ移らない。
+    await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
+    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(0);
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
+    expect(must).toHaveAttribute("aria-pressed", "true");
+    clickMap(start);
+    clickMap(end);
+    await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+
+    // 入り直すと「なるべく通る」が選ばれて見え、「戻す」はその種類（帯）にだけ効く。
+    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
+    expect(screen.getByRole("button", { name: translate("map.band.prefer") })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
+    expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
+    expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
 
     const reverse = screen.getByRole("button", {
@@ -265,6 +282,8 @@ describe("走りたい所を描く", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     expect((jobs.submitted.at(-1)!.body as RouteGenerateRequest).waypoints).toEqual([{ points: [start, end], line }]);
     expect(row).toHaveAttribute("data-state", "joined");
+    expect(screen.getByRole("button", { name: translate("route.edit.heading") })).toBeDisabled();
+    expect(screen.getByText(translate("route.edit.refusal.roadWaypoint"))).toBeInTheDocument();
   });
 
   it("道をつなぐ答えを待つ間に別の道具を選ぶと、届いた道は置くが、選んだ道具はそのまま残す", async () => {

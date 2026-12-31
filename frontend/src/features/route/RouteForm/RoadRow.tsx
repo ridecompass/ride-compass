@@ -6,7 +6,7 @@ import { ArrowLeftRight, Lock } from "lucide-react";
 
 import { Badge } from "@/components/ui/Badge/Badge";
 import { Button } from "@/components/ui/Button/Button";
-import { textVariants } from "@/components/ui/Text/Text";
+import { inkOf, textVariants } from "@/components/ui/Text/Text";
 import { cn } from "@/lib/cn";
 import palette from "@/types/generated/palette.json";
 
@@ -51,7 +51,11 @@ export default function RoadRow({
       <span className="flex min-h-[calc(var(--spacing-row)-2*var(--spacing-row-border))] min-w-0 flex-[1_1_10rem] items-center gap-2">
         {mark}
         <span className={cn(textVariants({ variant: "body" }), "min-w-0 wrap-anywhere")}>{name}</span>
-        <Badge variant="muted" className="gap-0.5 [&_svg]:size-3" style={{ color: palette.semantic.pin_waypoint }}>
+        <Badge
+          variant="muted"
+          className="gap-0.5 [&_svg]:size-3"
+          style={{ color: inkOf(palette.semantic.pin_waypoint) }}
+        >
           <Lock aria-hidden="true" />
           {t("roadMust")}
         </Badge>
