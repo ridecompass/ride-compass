@@ -27,6 +27,8 @@ GATE = {"barrier": "gate"}
     ({"barrier": "fence"}, ["closed"]),
     ({"barrier": "wall"}, ["closed"]),
     ({"barrier": "fence", "bicycle": "yes"}, []),
+    ({"barrier": "fence", "access": "yes"}, []),
+    ({"barrier": "fence;stile"}, ["stile"]),
     ({"barrier": "stile"}, ["stile"]),
     ({"barrier": "stile", "bicycle": "no"}, ["closed", "stile"]),
     ({"barrier": "bollard;cycle_barrier", "bicycle": "no"}, ["closed", "cycle_barrier"]),

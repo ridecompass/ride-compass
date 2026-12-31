@@ -253,7 +253,7 @@ _EVERY_ROAD = {"highway": ["residential"]}
 @pytest.mark.parametrize(
     ("ways_m", "marks", "roles", "expected"),
     [([200, 30, 200], {"tunnel_ways": [2], "dismounts_of": {2: [(0.2, "stile"), (0.5, "cycle_barrier"), (0.5, "elevator")]}},
-      {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("elevator", "エレベーター", False, 215, 215)]),
+      {"walking_classes": {"tunnel": ["yes"]}}, [("walk", "区分yes", False, 200, 230), ("stile", "踏み越し段", False, 206, 206), ("elevator", "エレベーター", False, 215, 215)]),
      ([200, 30, 200], {"tunnel_ways": [2], "steps_ways": [2]}, {"walking_classes": {"tunnel": ["yes"]}},
       [("carry", "区分yes", False, 200, 230)]),
      ([200, 40, 200], {"tunnel_ways": [2]}, {"slippery_classes": {"tunnel": ["yes"]}}, []),
