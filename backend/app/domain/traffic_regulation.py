@@ -314,24 +314,21 @@ def invariant_slots(slot_values: np.ndarray) -> np.ndarray:
     return _judge_slots(slot_values, lambda slot: slot.time_invariant)
 
 
-def regulation_reach(regulation_slot_count: np.ndarray, slot_active: np.ndarray, *, slotless_active: bool) -> np.ndarray:
-    """規制ごとに、組のどれかが効いているか（`slot_active`。組の行ごと）。組を持たない規制（いつでも効く）は、`slotless_active`なら
-    効いていると数える。ルートと所要時間は自転車に効く規制だけを読むので、組の`applies_to_bicycles`を見ない。"""
+def regulation_reach(regulation_slot_count: np.ndarray, slot_active: np.ndarray) -> np.ndarray:
+    """規制ごとに、組のどれかが効いているか（`slot_active`。組の行ごと）。組を持たない規制はいつでも効く。ルートと所要時間は自転車に効く規制だけを読むので、組の`applies_to_bicycles`を見ない。"""
     slot_count = np.asarray(regulation_slot_count, dtype=np.int64)
     regulation_active = np.zeros(len(slot_count), dtype=bool)
     np.logical_or.at(regulation_active, np.repeat(np.arange(len(slot_count)), slot_count), np.asarray(slot_active, dtype=bool))
-    if slotless_active:
-        regulation_active |= slot_count == 0
-    return regulation_active
+    return regulation_active | (slot_count == 0)
 
 
 def regulation_codes(
     rows: np.ndarray, edge_regulation_start: np.ndarray, edge_regulation_count: np.ndarray, edge_regulations: np.ndarray,
-    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, slot_active: np.ndarray, slotless_active: bool,
+    regulation_kind: np.ndarray, regulation_slot_count: np.ndarray, slot_active: np.ndarray,
 ) -> dict[RegulationKind, np.ndarray]:
     """区間の行`rows`ごとの、区間に当たる規制の種類ごとの材料の番号（`REGULATION_VOCABS`）。組の効き方の読み方は
     `regulation_reach`。並びは道路網の配列の規制の欄（`domain/road_network.py: RoadNetwork`の`edge_regulation_*`・`regulation_*`）。"""
-    regulation_active = regulation_reach(regulation_slot_count, slot_active, slotless_active=slotless_active)
+    regulation_active = regulation_reach(regulation_slot_count, slot_active)
     rows = np.asarray(rows, dtype=np.int64)
     count = np.asarray(edge_regulation_count, dtype=np.int64)[rows]
     first = np.asarray(edge_regulation_start, dtype=np.int64)[rows]

@@ -213,10 +213,10 @@ export function useBandEditing(
     setRoadStart(null);
     if (failure !== null) roads?.dismissFailure();
   };
-  // つなぐ口の応答は描く間を出た後にも届くので、そのときは選ばない。
-  const drawingRef = useRef(drawing);
+  // つなぐ口の応答は待った後に届くので、届いたときの描く間と選びを読む。
+  const latest = useRef({ drawing, active });
   useEffect(() => {
-    drawingRef.current = drawing;
+    latest.current = { drawing, active };
   });
   const roadList = roads?.roads ?? [];
   const count = { band: bands.length, waypoint: waypoints?.places.length ?? 0, road: roadList.length };
@@ -250,11 +250,12 @@ export function useBandEditing(
     if (failure !== null) roads?.dismissFailure();
     action();
   };
-  /** 道をつなぐ口へ送り、置いた道を選ぶ。 */
+  /** 道をつなぐ口へ送り、置いた道を選ぶ。待つ間に描く間を出た・別の道具や物を選んだなら、選ばない（その操作を上書きしない）。 */
   const connect = (job: Promise<number | null>) => {
     setAsked(true);
+    const asked = active;
     void job.then((id) => {
-      if (id !== null && drawingRef.current) choose({ mark: "road", index: id });
+      if (id !== null && latest.current.drawing && latest.current.active === asked) choose({ mark: "road", index: id });
     });
   };
   const penWidth = usePenWidth();

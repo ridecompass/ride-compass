@@ -47,7 +47,7 @@ function rejection(promise: Promise<unknown>): Promise<Error> {
   );
 }
 
-// 落ちることは型検査（`tsc --noEmit`）が`@ts-expect-error`の行で見る（型が緩むと、使われない印として落ちる）。
+// 落ちることは型検査（`npm run typecheck`）が`@ts-expect-error`の行で見る（型が緩むと、使われない印として落ちる）。
 describe("呼び出し口の型はbackendの契約から決まる", () => {
   it("宣言に無いパス・必須の問い合わせの項目の欠け・管理APIの口の接頭辞の付け過ぎは型検査で落ちる", () => {
     const neverCalled = () => {

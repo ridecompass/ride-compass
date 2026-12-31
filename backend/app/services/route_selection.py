@@ -3,6 +3,7 @@
 探索の土台（`RoadGraphContext`）から道の値を組み、見つけたルートを評価へ渡す形にする。どのルートを作り・選ぶかはここでは決めない。
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -15,7 +16,7 @@ from app.domain.map_marks import along_line
 from app.domain.road_costs import Closed, ClosedAhead, RoadCosts, lightest_through
 from app.domain.road_network import edge_key
 from app.domain.route import Coordinates, DrawnLine
-from app.domain.route_finding import RoadMap, RouteSearch, Untried
+from app.domain.route_finding import RoadMap, RouteSearch, Untried, measure_of_length
 from app.domain.route_measure import MeasuredRoute
 from app.domain.route_rules import RouteRules, finish_gap
 from app.domain.search_graph import EDGE_VALUE_DTYPE
@@ -55,28 +56,14 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     """`stops`を順に通るルートを探して選ぶ。`target_m`は目標距離（指定が無ければNone）。`untried`は前の検索が残した材料で、あればその続きを探す
     （同じ条件・同じ出発時刻の要求で使う）。"""
     started, rules = start_timer(), RouteRules.of(context.tuning)
-    begins = 0.0 if not stops.ridden else legs_along(context, stops.ridden)[2]
     places, placed_roads = _places(context, stops)
-    first = _road_costs(context, begins, begins)
-    built = {k: fixed_road(first, road.pressed, _on_line(context, first, road.line, ON_LINE_M)) for k, road in placed_roads.items()}
-    fixed = {k: road for k, road in built.items() if road is not None}
-    if len(fixed) < len(built):
+    prepared = _costs(context, stops, places, placed_roads, target_m, rules)
+    if prepared is None:
         return SelectedRoutes([], target_m is not None, "fixed_road=unreachable")
+    costs, fixed = prepared
     paths = {k: road.path for k, road in fixed.items()}
-    costs = _road_costs(context, begins, _hours_ahead(context, first, begins, places, paths, target_m, rules))
-    if context.composer.avoided_scale is not None:
-        # 今の道を避けて選び直す時は、避ける分を掛けた重さで量って選ぶ。本当の重さで選ぶと、今の道がいつも一番軽くなる。
-        costs = costs.leaned(context.composer.avoided_scale)
-    if stops.ridden:
-        costs = costs.after(stops.ridden[-1])
     costs_ms, started = elapsed_ms(started), start_timer()
-    road, rows = context.road, context.road.rows[context.lazy_graph.edge_rows]
-    graph = context.lazy_graph
-    road_of_edge = edge_key(road.network.edge_way_id[rows], road.network.edge_segment[rows])
-    roads = RoadMap(
-        context.shapes, lambda: shortcuts_within(road.network, rows),
-        None if road.network.within(context.area) else np.flatnonzero(context.outside[graph.edge_to]),
-        beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, spelled_out(costs, places, paths)))
+    roads = _road_map(context, costs, places, paths)
     shape_ms = elapsed_ms(started)
 
     cut = SEARCH_CUT.get(SearchCut())
@@ -91,6 +78,51 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     renewed = {index: SelectedRoute(_traced(context, stops, route, joins), route.unit, frozenset()) for index, route in found.renewed.items()}
     summary = f"made={found.made} picked={len(routes)} renewed={len(renewed)} costs_ms={costs_ms} shape_ms={shape_ms} {steps_note(found.steps_ms)}"
     return SelectedRoutes(routes, found.of_length, summary, out_of_time, found.notices, found.untried, renewed, found.best)
+
+
+def units_of_length(context: RoadGraphContext, stops: PlacedStops, paths: Sequence[Sequence[int]], target_m: float) -> list[float] | None:
+    """出発地から`stops`を順に通るルート`paths`（区間の番号の列）の、目標距離`target_m`で道を選んだ時（`select_routes`）に並べる値
+    （有効距離1mあたりの費用の秒）。経由地の道をつなげない・通れない所がある・有効距離が残らないルートがあれば、None。"""
+    rules = RouteRules.of(context.tuning)
+    places, placed_roads = _places(context, stops)
+    prepared = _costs(context, stops, places, placed_roads, target_m, rules)
+    if prepared is None:
+        return None
+    costs, fixed = prepared
+    fixed_paths = {k: road.path for k, road in fixed.items()}
+    measured = measure_of_length(costs, _road_map(context, costs, places, fixed_paths), rules, spelled_out(costs, places, fixed_paths), target_m,
+                                 paths, usable_processors())
+    # 有効距離が残らないルートの単位は無限大で、並べる値にならない。
+    units = [route.unit for route in measured if route is not None and math.isfinite(route.unit)]
+    return units if len(units) == len(measured) else None
+
+
+def _costs(context: RoadGraphContext, stops: PlacedStops, places: list[int], placed_roads: dict[int, PlacedRoad], target_m: float | None,
+           rules: RouteRules) -> tuple[RoadCosts, dict[int, FixedRoad]] | None:
+    """道を選ぶ時の道の値と、経由地の道が走る間（間の番号→道）。経由地の道をつなげなければNone。"""
+    begins = 0.0 if not stops.ridden else legs_along(context, stops.ridden)[2]
+    first = _road_costs(context, begins, begins)
+    built = {k: fixed_road(first, road.pressed, _on_line(context, first, road.line, ON_LINE_M)) for k, road in placed_roads.items()}
+    fixed = {k: road for k, road in built.items() if road is not None}
+    if len(fixed) < len(built):
+        return None
+    costs = _road_costs(context, begins, _hours_ahead(context, first, begins, places, {k: road.path for k, road in fixed.items()}, target_m, rules))
+    if context.composer.avoided_scale is not None:
+        # 今の道を避けて選び直す時は、避ける分を掛けた重さで量って選ぶ。本当の重さで選ぶと、今の道がいつも一番軽くなる。
+        costs = costs.leaned(context.composer.avoided_scale)
+    if stops.ridden:
+        costs = costs.after(stops.ridden[-1])
+    return costs, fixed
+
+
+def _road_map(context: RoadGraphContext, costs: RoadCosts, places: list[int], fixed: dict[int, np.ndarray]) -> RoadMap:
+    road, rows = context.road, context.road.rows[context.lazy_graph.edge_rows]
+    graph = context.lazy_graph
+    road_of_edge = edge_key(road.network.edge_way_id[rows], road.network.edge_segment[rows])
+    return RoadMap(
+        context.shapes, lambda: shortcuts_within(road.network, rows),
+        None if road.network.within(context.area) else np.flatnonzero(context.outside[graph.edge_to]),
+        beyond_one_road(graph.edge_from, graph.edge_to, road_of_edge, context.passable, context.outside, spelled_out(costs, places, fixed)))
 
 
 def _places(context: RoadGraphContext, stops: PlacedStops) -> tuple[list[int], dict[int, PlacedRoad]]:
@@ -191,8 +223,6 @@ def _closed(context: RoadGraphContext, begins: float, until: float, edges: int, 
     """`begins`時間後に走り始める時の、`until`時間後までに着く時刻で通れない区間と曲がり。`at`は、曲がる所の並びに足したつながりの位置。"""
     turns, closings = context.turn_structure, context.composer.closings(until)
     count = len(turns.target_state) + len(at)
-    if closings is None:
-        return Closed.never(), Closed.never()
     states = context.composer.lazy_rows(closings.turns)
     found = np.asarray(turns.transitions_between(states[:, 0], states[:, 1]), dtype=np.int64)
     known = found >= 0

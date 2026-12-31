@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // 本番のデータで開くときは、同じ Wi-Fi の端末から開く開発機の LAN の住所も開発サーバーへ入れる。
   ...(PROD_DATA_BACKEND ? { allowedDevOrigins: lanHosts(networkInterfaces()) } : {}),
-  // e2eのビルド（npm run build:e2e）だけ型を検査しない。型はCIのfrontendジョブのtsc --noEmitが見る
+  // e2eのビルド（npm run build:e2e）だけ型を検査しない。型はCIのfrontendジョブのnpm run typecheckが見る
   // （.claude/skills/run-checks/SKILL.md「E2E・画面の撮影の走らせ方」）。
   typescript: { ignoreBuildErrors: process.env.npm_lifecycle_event === "build:e2e" },
   experimental: {

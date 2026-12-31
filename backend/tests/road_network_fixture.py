@@ -164,8 +164,8 @@ class MemoryColumns:
         self._arrays[name] = np.zeros(shape, dtype=dtype)
         return self._arrays[name]
 
-    def growing(self, name: str, dtype: Any, trailing: tuple[int, ...] = ()) -> "_GrowingArray":
-        return _GrowingArray(self._arrays, name, np.dtype(dtype), trailing)
+    def growing(self, name: str, dtype: Any) -> "_GrowingArray":
+        return _GrowingArray(self._arrays, name, np.dtype(dtype))
 
     def __getitem__(self, name: str) -> np.ndarray:
         return self._arrays[name]
@@ -175,12 +175,12 @@ class MemoryColumns:
 
 
 class _GrowingArray:
-    def __init__(self, arrays: dict[str, np.ndarray], name: str, dtype: np.dtype, trailing: tuple[int, ...]):
-        self._arrays, self._name, self._dtype, self._trailing = arrays, name, dtype, trailing
-        self._parts = [np.zeros((0, *trailing), dtype=dtype)]
+    def __init__(self, arrays: dict[str, np.ndarray], name: str, dtype: np.dtype):
+        self._arrays, self._name, self._dtype = arrays, name, dtype
+        self._parts = [np.zeros(0, dtype=dtype)]
 
     def append(self, values: np.ndarray) -> None:
-        self._parts.append(np.asarray(values, dtype=self._dtype).reshape(len(values), *self._trailing))
+        self._parts.append(np.asarray(values, dtype=self._dtype).reshape(len(values)))
 
     def close(self) -> None:
         self._arrays[self._name] = np.concatenate(self._parts)
