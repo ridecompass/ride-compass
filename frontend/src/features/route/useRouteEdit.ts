@@ -144,6 +144,7 @@ export function useRouteEdit({
   generatedInput,
   onApplied,
   onShowPath,
+  onStart,
 }: {
   routes: RouteCandidate[];
   generatedInput: GenerationInput | null;
@@ -151,6 +152,8 @@ export function useRouteEdit({
   onApplied: (route: RouteCandidate, origin: RouteCandidate | null) => void;
   /** 線を地図の見えている所に入れるよう頼む。ルート全体が変わる候補を出したときと、板で所を選んだときに呼ぶ。 */
   onShowPath: (path: readonly GeoJSON.Position[]) => void;
+  /** 編集を始めた。 */
+  onStart: () => void;
 }) {
   const t = useTranslations("route.edit");
   const [stored, setSession] = useState<Session | null>(null);
@@ -410,6 +413,7 @@ export function useRouteEdit({
     start: (routeId: string) => {
       const route = routes.find(({ id }) => id === routeId);
       if (generatedInput === null || refusal !== null || route === undefined) return;
+      onStart();
       setSession({
         ...CHOOSING_HOW,
         basis: generatedInput,

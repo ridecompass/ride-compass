@@ -207,9 +207,9 @@ def stop_event(group: EventGroup, name: EventName, tuning: Tuning) -> StopEvent:
     管理画面から変えられる）。減速だけの出来事は巡航速度の`stop.slowed_speed_ratio`倍から戻すので、漕ぎ出しは止まってからの
     （1 − その倍率²）倍。"""
     kind = STOP_EVENT_KIND_OF[(group, name)]
-    share = tuning.checked(event_share_parameter_id(group, name), lambda v: 0 <= v <= 1, "0以上1以下")
-    slowed = tuning.checked("stop.slowed_speed_ratio", lambda v: -1 <= v <= 1, "-1以上1以下")
-    wait_seconds = tuning.checked(event_seconds_parameter_id(group, name), lambda v: v >= 0, "0以上")
+    share = tuning.checked(event_share_parameter_id(group, name))
+    slowed = tuning.checked("stop.slowed_speed_ratio")
+    wait_seconds = tuning.checked(event_seconds_parameter_id(group, name))
     return StopEvent(share=share, wait_seconds=wait_seconds,
                      kickoffs=share * ((1.0 - slowed * slowed) if kind.slowing else 1.0))
 
