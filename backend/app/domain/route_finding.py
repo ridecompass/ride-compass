@@ -13,7 +13,7 @@ import numpy as np
 from app.domain.errors import SequelExpiredError
 from app.domain.fixed_roads import spelled_out
 from app.domain.no_route_reasons import TOO_FAR_FOR_LENGTH_NOTICE, no_route_of_length_reason
-from app.domain.road_costs import RoadCosts, lightest_through
+from app.domain.road_costs import Exits, RoadCosts, lightest_through
 from app.domain.road_shapes import RoadShapes
 from app.domain.route_changes import Change, RouteChanges, Surroundings, changed
 from app.domain.route_dots import RoadDots
@@ -33,8 +33,8 @@ class RoadMap:
     shapes: RoadShapes
     #: 近道の表の形（`shortcut_costs.py: shortcuts_within`）を作る。表を作る間だけ要る大きな列なので、持たずに渡す。
     shortcuts: Callable[[], dict[str, np.ndarray]]
-    #: 終わりが切り出した範囲の外にある区間。範囲の外に道が無ければNone。
-    exits: np.ndarray | None
+    #: 切り出した範囲の外へ出る区間。範囲の外に道が無ければNone。
+    exits: Exits | None
     #: 区間ごとの、袋小路の奥か（`dead_ends.py: beyond_one_road`）。
     dead: np.ndarray
 

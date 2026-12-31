@@ -1,5 +1,6 @@
 """距離の指定が無い生成（目的地へ・経由地を通って戻る）が、#2213の決まりどおりのルートと知らせを出すこと。生成の入口から見る。"""
 from datetime import datetime
+from itertools import pairwise
 
 import pytest
 
@@ -8,6 +9,7 @@ from app.domain.route import Coordinates
 from app.domain.route_request import FixedPoints
 from app.domain.time_zone import JST
 from app.domain.traffic_regulation import RegulationSlot
+from app.services.road_graph_engine import RoadGraphEngine
 from tests.route_world import (
     DEPARTURE, STRAIGHT_THROUGH_THE_CENTER, NODE_OF, at, generator_for, lattice_ways, node_point, nodes_of, passes_in_order, road_network,
     straight_through_the_center_prohibited, town_coordinates, town_node, ways_of,
@@ -65,3 +67,44 @@ async def test_a_blocked_road_does_not_hide_the_open_one_between_the_same_two_pl
         node_point(network, 1), FixedPoints(waypoints=[], destination=node_point(network, 3)), None, 3, DEPARTURE)).candidates
 
     assert nodes_of(route) == [1, 2, 3] and ways_of(route) == [11, 12]
+
+
+def _areas_searched(monkeypatch) -> list[float]:
+    """生成のたびに切り出した範囲の、置いた点の外へ広げた長さ（km）を順に入れる一覧。"""
+    areas, prepare = list[float](), RoadGraphEngine.prepare
+
+    async def recorded(self, origin, points, radius_km, *args, **kwargs):
+        areas.append(radius_km)
+        return await prepare(self, origin, points, radius_km, *args, **kwargs)
+
+    monkeypatch.setattr(RoadGraphEngine, "prepare", recorded)
+    return areas
+
+
+async def test_the_area_is_not_widened_when_no_road_outside_it_leads_there_sooner(road_network_root, monkeypatch):
+    """範囲の縁のほうが目的地より近くても、縁を回って軽く着けないなら、読む道路を増やさない。"""
+    wide = road_network(lattice_ways(49), town_coordinates(12))
+    generator, areas = await generator_for(road_network_root, wide), _areas_searched(monkeypatch)
+
+    generated = await generator.generate(
+        node_point(wide, town_node(6, 2)), FixedPoints(waypoints=[], destination=node_point(wide, town_node(6, 10))), None, 3, DEPARTURE)
+
+    assert generated.candidates and len(areas) == 1
+
+
+async def test_a_lighter_road_far_outside_the_first_area_is_found(road_network_root, monkeypatch):
+    """まっすぐ着く道は、範囲の中を何度も折り返して長い。範囲の外を回る道のほうが軽ければ、広げてそちらを出す。"""
+    turns = 12
+    places = {1: (35.60, 139.60), 2: (35.60, 139.63), 3: (35.65, 139.60), 4: (35.65, 139.63)}
+    for turn in range(turns):
+        places[10 + turn] = (35.60 + (0.005 if turn % 2 else -0.005), 139.60 + 0.03 * (turn + 1) / (turns + 1))
+    winding = [1, *range(10, 10 + turns), 2]
+    ways = {100 + index: pair for index, pair in enumerate(pairwise(winding))}
+    # 同じ所を往復する分だけ、折り返す道を重くする。
+    network = road_network({**ways, 1: (1, 3), 2: (3, 4), 3: (4, 2)}, places, stop_density_of={way: 20.0 for way in ways})
+    generator, areas = await generator_for(road_network_root, network), _areas_searched(monkeypatch)
+
+    generated = await generator.generate(node_point(network, 1), FixedPoints(waypoints=[], destination=node_point(network, 2)), None, 3, DEPARTURE)
+
+    assert len(areas) > 1
+    assert [1, 3, 4, 2] in [nodes_of(route) for route in generated.candidates]
