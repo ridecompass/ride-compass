@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeftRight, Check, Pencil, Spline } from "lucide-react";
+import { ArrowLeftRight, Pencil, Spline } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import BottomSheet, { SheetOpenContent } from "@/components/BottomSheet/BottomSheet";
+import { StageAction, StageBar, StageTask } from "@/components/StageBar/StageBar";
 import { HardSpotMark } from "@/components/HardSpotMark/HardSpotMark";
 import { Badge } from "@/components/ui/Badge/Badge";
-import { BackButton, Button, buttonVariants } from "@/components/ui/Button/Button";
+import { BackButton, Button } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
 import { ConfirmDialog } from "@/components/ui/Dialog/Dialog";
 import {
@@ -46,118 +47,61 @@ const STAGE_ICONS = {
   origin: <StartFlagIcon />,
   destination: <GoalFlagIcon />,
   draw: <Pencil />,
-  options: <Spline />,
 };
 
-/** 道指定の流れの段1つの、丸の中の記号と名前。 */
-function Stage({
-  stage,
-  current,
-  done = false,
-}: {
-  stage: keyof typeof STAGE_ICONS;
-  current: boolean;
-  done?: boolean;
-}) {
-  const t = useTranslations("route.edit");
-  return (
-    <>
-      <span
-        className={cn(
-          "text-hint grid size-6 place-items-center rounded-full border-2 border-current",
-          done && "bg-accent-soft",
-          current && "border-accent bg-accent text-white ring-3 ring-accent-soft",
-        )}
-      >
-        {done ? <Check /> : STAGE_ICONS[stage]}
-      </span>
-      <span className={cn(current && "font-bold")}>{t(stage)}</span>
-    </>
-  );
-}
-
-/** 道指定の流れ。始点・終点・道指定・候補を進む順に線でつなぎ、済んだ段に印を付け、今する段だけを塗る。候補の段は、進んだ所を
- * 見せるだけで押せない。 */
-function Stages({ step, steps, onStep }: RouteEditPanelProps) {
-  const t = useTranslations("route.edit");
-  const line = "flex flex-auto items-center after:h-0.75 after:flex-1 after:rounded-xs after:bg-border";
-  return (
-    <ol aria-label={t("stages")} className="m-0 flex list-none p-0">
-      {steps.map(({ key, disabled, done }) => (
-        <li key={key} className={cn(line, done && "after:bg-accent")}>
-          <Button
-            variant={disabled ? "ghost" : "text"}
-            size="xs"
-            disabled={disabled}
-            aria-current={key === step ? "step" : undefined}
-            onClick={() => onStep(key)}
-            usage={t(`${key}Usage`)}
-          >
-            <Stage stage={key} current={key === step} done={done} />
-          </Button>
-        </li>
-      ))}
-      <li
-        className={cn(buttonVariants({ variant: "ghost", size: "xs" }), "cursor-default", {
-          "text-accent-text": step === null,
-          "opacity-50": step !== null,
-        })}
-        aria-current={step === null ? "step" : undefined}
-      >
-        <Stage stage="options" current={step === null} />
-      </li>
-    </ol>
-  );
-}
-
-/** 「候補へ戻る」と、逆回り・戻す操作の行と、道指定の流れの行の帯。 */
+/** 「候補へ戻る」と逆回り・戻す操作と、道指定の流れの段の帯。候補の段は、進んだ所を見せるだけで押せない。 */
 function Bar(props: RouteEditPanelProps) {
   const t = useTranslations("route.edit");
+  const tBand = useTranslations("map.band");
   const [discarding, setDiscarding] = useState(false);
+  const { step, onTaskHost } = props;
   const waiting = props.busy !== null;
   const actions = [
     { key: "reverse", icon: <ArrowLeftRight />, disabled: waiting || !props.canReverse, onClick: props.onReverse },
     { key: "undo", icon: <UndoIcon />, disabled: !props.canUndo, onClick: props.onUndo },
     { key: "reset", icon: <UndoAllIcon />, disabled: waiting || props.changeCount === 0, onClick: props.onReset },
   ] as const;
+  const steps = props.steps.map(({ key, disabled, done }) => ({
+    key,
+    name: t(key),
+    icon: STAGE_ICONS[key],
+    done,
+    press: { usage: t(`${key}Usage`), disabled, onClick: () => props.onStep(key) },
+  }));
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-wrap items-center justify-between">
-        <BackButton usage={t("backUsage")} onClick={() => (props.changed ? setDiscarding(true) : props.onCancel())}>
-          {t("back")}
-        </BackButton>
-        <ConfirmDialog
-          open={discarding}
-          title={t("discardTitle")}
-          confirmLabel={t("discardConfirm")}
-          onConfirm={props.onCancel}
-          onCancel={() => setDiscarding(false)}
-        >
-          {t("discardWarning")}
-        </ConfirmDialog>
-        <div className="ml-auto flex">
-          {actions.map(({ key, icon, ...button }) => (
-            // 押せない間は青い文字の見た目をやめ、押せる操作だけを目立たせる。
-            <Button
-              key={key}
-              variant={button.disabled ? "ghost" : "text"}
-              size="sm"
-              usage={t(`${key}Usage`)}
-              {...button}
-            >
-              {icon}
-              {t(key === "reverse" && props.reversed ? "forward" : key)}
-              {key === "undo" && props.changeCount > 0 && (
-                <Badge variant="count" aria-hidden="true">
-                  {props.changeCount}
-                </Badge>
-              )}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <Stages {...props} />
-    </div>
+    <StageBar
+      exit={
+        <>
+          <BackButton usage={t("backUsage")} onClick={() => (props.changed ? setDiscarding(true) : props.onCancel())}>
+            {t("back")}
+          </BackButton>
+          <ConfirmDialog
+            open={discarding}
+            title={t("discardTitle")}
+            confirmLabel={t("discardConfirm")}
+            onConfirm={props.onCancel}
+            onCancel={() => setDiscarding(false)}
+          >
+            {t("discardWarning")}
+          </ConfirmDialog>
+        </>
+      }
+      actions={actions.map(({ key, icon, ...button }) => (
+        <StageAction key={key} usage={t(`${key}Usage`)} {...button}>
+          {icon}
+          {t(key === "reverse" && props.reversed ? "forward" : key)}
+          {key === "undo" && props.changeCount > 0 && (
+            <Badge variant="count" aria-hidden="true">
+              {props.changeCount}
+            </Badge>
+          )}
+        </StageAction>
+      ))}
+      label={tBand("stages")}
+      stages={[...steps, { key: "options", name: t("options"), icon: <Spline />, done: false }]}
+      current={step ?? "options"}
+      task={step === "draw" ? <div ref={onTaskHost} /> : step !== null && <StageTask>{t(`${step}Task`)}</StageTask>}
+    />
   );
 }
 

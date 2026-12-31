@@ -1,10 +1,11 @@
 /**
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
- * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、「なるべく通る」が入っていてすぐなぞれ、なぞった線を、
- * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描き終えた線か、ペンを切って押した線を直せて、何も無い所を押すと選びを外して描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
+ * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間の帯を出し、「なるべく通る」の「線」の段ですぐなぞれ、なぞった線を、
+ * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。選んでいる種類をもう一度押しても切れず、段ごとに、パレットの中身と今することの1行が替わること。
+ * 走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くと「修正」の段へ進むこと。描き終えた線か、「修正」の段で押した線を直せて、何も無い所を押すと選びを外して描く前に開いた小窓を閉じ、全削除は確かめの窓で削除を
  * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと、
- * ペンを切ったまま描くモードに入り、向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
+ * その線を選んだ「修正」の段で描くモードに入り、向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  * 「必ず通る」で地図の2か所を押すと、間を道でつなぐ口へ送り、返った道を経由地に置いて生成へ道として送り、候補がその道の通れない所を
  * つないだら一覧の道の行に出すこと。その候補では、理由を出して「編集」を押せないこと。
  *
@@ -16,7 +17,7 @@
  * 差し替えたもの: backend の応答（網の層）、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。
  */
 import { translate } from "@/i18n/config";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
@@ -83,6 +84,30 @@ function drawLine(path: Coordinates[]) {
   act(() => drawing.finish!("line"));
 }
 
+/** 道指定の種類のボタン。 */
+const kind = (name: "must" | "prefer") => screen.getByRole("radio", { name: translate(`map.band.${name}`) });
+/** 今する段の名前。 */
+const stage = () =>
+  within(screen.getByRole("list", { name: translate("map.band.stages") }))
+    .getAllByRole("listitem")
+    .find((item) => item.matches("[aria-current]") || item.querySelector("[aria-current]") !== null)!.textContent;
+/** パレットに並ぶものの名前（パレットを出していなければ空）。 */
+const palette = () => {
+  const group = screen.queryByRole("radiogroup", { name: translate("map.band.palette") });
+  return group === null
+    ? []
+    : within(group)
+        .getAllByRole("radio")
+        .map((item) => item.textContent);
+};
+const WIDTHS = [
+  translate("map.band.widthLevel.thin"),
+  translate("map.band.widthLevel.middle"),
+  translate("map.band.widthLevel.thick"),
+];
+const pressAdd = (user: ReturnType<typeof renderHome>["user"]) =>
+  user.click(screen.getByRole("button", { name: translate("map.band.add") }));
+
 let jobs: ReturnType<typeof serveHome>;
 
 beforeEach(() => {
@@ -106,12 +131,9 @@ describe("走りたい所を描く", () => {
     const { user } = renderHome();
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
 
-    // 描く間は地図の上の部品を隠し、描き始めからペンが入っていてすぐなぞれる。1本描くとペンが切れる。
+    // 描く間は地図の上の部品を隠し、描き始めからすぐなぞれる。1本描くと、なぞれない「修正」の段へ進む。
     expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
-    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
-    expect(pen).toHaveAttribute("aria-pressed", "true");
     drawLine(PATH);
-    expect(pen).toHaveAttribute("aria-pressed", "false");
     expect(drawing.finish).toBeNull();
     const finish = () => user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
     await finish();
@@ -146,7 +168,7 @@ describe("走りたい所を描く", () => {
     expect(sentBands()).toBeUndefined();
   });
 
-  it("描き終えた線か、ペンを切って押した線を直すボタンが押せて、何も無い所を押すかペンを入れると押せなくなり（何も無い所なら前に開いた小窓も）、すべて削除は確かめの窓で削除を押したときだけ線を消す", async () => {
+  it("描き終えた線か、「修正」の段で押した線を直すボタンが押せて、何も無い所を押すと押せなくなって前に開いた小窓も閉じ、「追加」を押すと直すボタンが無くなり、全削除は確かめの窓で削除を押したときだけ線を消す", async () => {
     const { user } = renderHome();
     /** 地図の線を選んでいて、直せるか。 */
     const removable = () => {
@@ -157,9 +179,8 @@ describe("走りたい所を描く", () => {
     clickMap(PATH[1]);
     expect(spotActions()).not.toBeNull();
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
     drawLine(PATH);
-    await user.click(pen);
+    await pressAdd(user);
     drawLine(PATH);
     expect(removable()).toBe(true);
     clickMap(PATH[1]);
@@ -167,9 +188,8 @@ describe("走りたい所を描く", () => {
     expect(spotActions()).toBeNull();
     clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
     expect(removable()).toBe(true);
-    await user.click(pen);
+    await pressAdd(user);
     expect(removable()).toBe(false);
-    await user.click(pen);
 
     const clear = screen.getByRole("button", { name: translate("map.band.clear") });
     await user.click(clear);
@@ -180,7 +200,7 @@ describe("走りたい所を描く", () => {
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
   });
 
-  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す。入れたままのペンは描き終えると切れる", async () => {
+  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す。描かずに終えても、地図はなぞれなくなる", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
@@ -199,20 +219,20 @@ describe("走りたい所を描く", () => {
     expect(drawing.finish).toBeNull();
   });
 
-  it("描ける数まで描いたあとに描き直しに入って線を消しても、押すまでペンは入らない", async () => {
+  it("描ける数まで描いたあとに入り直して線を消しても、「追加」を押すまでなぞれない", async () => {
     const { user } = renderHome();
     const press = (name: string) => user.click(screen.getByRole("button", { name }));
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
     drawLine(PATH);
     for (let count = 1; count < routeGenerateConfig.max_map_marks; count++) {
-      await press(translate("map.band.prefer"));
+      await press(translate("map.band.add"));
       drawLine(PATH);
     }
     await press(translate("map.band.finish"));
     await press(translate("map.band.drawLabel"));
     await press(translate("map.band.undo"));
     expect(drawing.finish).toBeNull();
-    await press(translate("map.band.prefer"));
+    await press(translate("map.band.add"));
     expect(drawing.finish).not.toBeNull();
   });
 
@@ -220,10 +240,8 @@ describe("走りたい所を描く", () => {
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo(NEAR, 15));
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
     drawLine(PATH);
-    await user.click(pen);
-    await user.click(screen.getByRole("button", { name: translate("map.band.widthShort") }));
+    await pressAdd(user);
     await user.click(screen.getByRole("radio", { name: translate("map.band.widthLevel.middle") }));
     drawLine(PATH);
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
@@ -245,9 +263,7 @@ describe("走りたい所を描く", () => {
     );
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
     drawLine(PATH);
-    const must = screen.getByRole("button", { name: translate("map.band.must") });
-    await user.click(must);
-    expect(must).toHaveAttribute("aria-pressed", "true");
+    await user.click(kind("must"));
 
     clickMap(start);
     expect(connected).toHaveLength(0);
@@ -258,7 +274,7 @@ describe("走りたい所を描く", () => {
     await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
     expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(0);
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(1);
-    expect(must).toHaveAttribute("aria-pressed", "true");
+    expect(kind("must")).toBeChecked();
     clickMap(start);
     clickMap(end);
     await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
@@ -266,7 +282,7 @@ describe("走りたい所を描く", () => {
 
     // 入り直すと「なるべく通る」が選ばれて見え、「戻す」はその種類（帯）にだけ効く。
     await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
-    expect(screen.getByRole("button", { name: translate("map.band.prefer") })).toHaveAttribute("aria-pressed", "true");
+    expect(kind("prefer")).toBeChecked();
     await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
     expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1);
@@ -287,22 +303,20 @@ describe("走りたい所を描く", () => {
     expect(screen.getByText(translate("route.edit.refusal.roadWaypoint"))).toBeInTheDocument();
   });
 
-  it("道をつなぐ答えを待つ間に別の道具を選ぶと、届いた道は置くが、選んだ道具はそのまま残す", async () => {
+  it("道をつなぐ答えを待つ間に種類を替えると、届いた道は置くが、選んだ種類はそのまま残す", async () => {
     const { user } = renderHome();
     const [start, end] = PATH;
     const held = heldReplies();
     onBackend("POST", "/api/routes/road-line", held.reply);
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    await user.click(screen.getByRole("button", { name: translate("map.band.must") }));
+    await user.click(kind("must"));
     clickMap(start);
     clickMap(end);
-    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
-    await user.click(pen);
-    expect(pen).toHaveAttribute("aria-pressed", "true");
+    await user.click(kind("prefer"));
 
     await held.answer(0, Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }));
     await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
-    expect(pen).toHaveAttribute("aria-pressed", "true");
+    expect(kind("prefer")).toBeChecked();
   });
 
   it("道をつなぐ答えを待つ間に「クリア」すると、後から届いた道を置かない", async () => {
@@ -315,7 +329,7 @@ describe("走りたい所を描く", () => {
     onBackend("POST", "/api/routes/road-line", held.reply);
     await touchConditions(user);
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    await user.click(screen.getByRole("button", { name: translate("map.band.must") }));
+    await user.click(kind("must"));
     clickMap(start);
     clickMap(end);
     await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
@@ -327,21 +341,66 @@ describe("走りたい所を描く", () => {
   });
 });
 
+describe("道指定の段", () => {
+  const LINE = translate("map.band.line");
+  const START = translate("map.band.start");
+  const END = translate("map.band.end");
+  const FIX = translate("map.band.fix");
+  const task = (key: "line" | "band" | "start" | "end" | "road" | "connecting") =>
+    expect(screen.getByText(translate(`map.band.task.${key}`))).toBeInTheDocument();
+
+  it("種類ごとの段を進むと、今することの1行と、パレットに並ぶ置けるもの・引けるものが替わり、選んでいる種類をもう一度押しても変わらない", async () => {
+    const { user } = renderHome();
+    const [start, end] = PATH;
+    const held = heldReplies();
+    onBackend("POST", "/api/routes/road-line", held.reply);
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+
+    await user.click(kind("prefer"));
+    expect([stage(), palette()]).toEqual([LINE, WIDTHS]);
+    task("line");
+    drawLine(PATH);
+    expect([stage(), palette()]).toEqual([FIX, []]);
+    task("band");
+
+    await user.click(kind("must"));
+    await user.click(kind("must"));
+    expect([stage(), palette()]).toEqual([START, [START]]);
+    task("start");
+    clickMap(start);
+    expect([stage(), palette()]).toEqual([END, [END]]);
+    task("end");
+    // 押した始点は「1つ戻す」で取り消せる。
+    await user.click(screen.getByRole("button", { name: translate("map.band.undo") }));
+    expect(stage()).toBe(START);
+    clickMap(start);
+    clickMap(end);
+    expect([stage(), palette()]).toEqual([FIX, []]);
+    task("connecting");
+    await held.answer(0, Response.json({ points: [start, end], line: [start, end], length_km: 1.2 }));
+    await waitFor(() => expect(palette()).toEqual(WIDTHS));
+    task("road");
+    expect(screen.getByRole("radio", { name: WIDTHS[0] })).toBeChecked();
+    await pressAdd(user);
+    expect(stage()).toBe(START);
+  });
+});
+
 describe("描く間と、ルート編集・候補・ロック", () => {
   const drawButton = () => screen.queryByRole("button", { name: translate("map.band.drawLabel") });
-  const locateShown = () => screen.queryByRole("button", { name: translate("map.locate.label") }) !== null;
+  const finishButton = () => screen.queryByRole("button", { name: translate("map.band.finish") });
 
-  it("「道指定」を開いたまま「編集」で始めると、描く間を終えて地図の上の部品を戻し、編集の間は「ルート設定」を触っても「道指定」を出さない", async () => {
+  it("「道指定」を開いたまま「編集」で始めると、描く間を終え、編集の間は「ルート設定」を触っても「道指定」を出さない", async () => {
     const { user } = renderHome();
     jobs.respond([FIRST], LOOP_CONDITIONS);
     await generate(user);
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     await touchConditions(user);
     await user.click(drawButton()!);
-    expect(locateShown()).toBe(false);
+    expect(finishButton()).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: translate("route.edit.heading") }));
-    expect(locateShown()).toBe(true);
+    expect(finishButton()).toBeNull();
     expect(drawing.finish).toBeNull();
     await touchConditions(user);
     expect(drawButton()).toBeNull();
