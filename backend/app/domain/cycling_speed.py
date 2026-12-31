@@ -303,7 +303,8 @@ def _carry_piece(speed: float, target: float, length: float, power: float, const
     return run, run / 6.0 * (1.0 / speed + 4.0 / middle + 1.0 / end), end
 
 
-@njit(cache=True, nogil=True)
+# 遷移の数だけ呼ばれるので、呼び出す側へ展開させる。
+@njit(cache=True, nogil=True, inline="always")
 def _cross_span(speed: float, settled: float, length: float, power: float, flat_power: float, constant_force: float,
                 headwind: float, cross_squared: float, drag: float, mass_kg: float) -> tuple[float, float, float]:
     """速さ`speed`で入った点の間`length`を走る。`(走った秒, 踏み増して走った秒, 終わりの速さ)`（float64）。
@@ -384,35 +385,43 @@ def _extra_powers(grade: float, power: float, static_extra: float, crr: float, a
 
 
 @njit(cache=True, nogil=True)
-def _span_work(span_row: np.ndarray, pushed_seconds: np.ndarray, span_grade: np.ndarray,
-               powers: np.ndarray, static_extra: np.ndarray, crr: np.ndarray, air_extra_n: np.ndarray,
-               rider: np.ndarray, rows: int, weight_exponent: float, walking: np.ndarray) -> np.ndarray:
-    """平地の出力を越えて踏んだ体力（J）を、区間の行ごとに重力・空気・転がりの分へ足す（`(3, 行数)`、float64）。
+def _span_extras(span_row: np.ndarray, span_grade: np.ndarray, powers: np.ndarray, static_extra: np.ndarray, crr: np.ndarray,
+                 air_extra_n: np.ndarray, rider: np.ndarray, weight_exponent: float, walking: np.ndarray) -> np.ndarray:
+    """点の間ごとの、踏み増して走る1秒の、重力・空気・転がりの分の体力（J。`(点の間の数, 3)`、float64。`_extra_powers`）。
 
-    点の間ごとの体力は、平地の出力を越えて踏む出力（`_extra_powers`）× 踏み増して走った秒（`_carried_spans`）。
     押して歩く点の間（`walking`が真）は重力の分だけを数える。"""
-    work = np.zeros((3, rows))
+    extras = np.empty((len(span_row), 3))
     for i in range(len(span_row)):
         row = span_row[i]
-        gravity, air, rolling = _extra_powers(
+        extras[i, 0], extras[i, 1], extras[i, 2] = _extra_powers(
             np.float64(span_grade[i]), np.float64(powers[i]), np.float64(static_extra[i]), np.float64(crr[row]),
             np.float64(air_extra_n[row]), rider, weight_exponent)
-        work[0, row] += gravity * pushed_seconds[i]
-        if not walking[i]:
-            work[1, row] += air * pushed_seconds[i]
-            work[2, row] += rolling * pushed_seconds[i]
+        if walking[i]:
+            extras[i, 1] = extras[i, 2] = 0.0
+    return extras
+
+
+@njit(cache=True, nogil=True)
+def _span_work(span_row: np.ndarray, pushed_seconds: np.ndarray, extras: np.ndarray, rows: int) -> np.ndarray:
+    """平地の出力を越えて踏んだ体力（J）を、区間の行ごとに重力・空気・転がりの分へ足す（`(3, 行数)`、float64）。
+
+    点の間ごとの体力は、踏み増して走る1秒の体力（`_span_extras`）× 踏み増して走った秒（`_carried_spans`）。"""
+    work = np.zeros((3, rows))
+    for i in range(len(span_row)):
+        for part in range(3):
+            work[part, span_row[i]] += extras[i, part] * pushed_seconds[i]
     return work
 
 
 @njit(cache=True, nogil=True)
 def _joined_changes(indptr: np.ndarray, target_state: np.ndarray, joined: np.ndarray, row_of_state: np.ndarray,
-                    leaving_ms: np.ndarray, start: np.ndarray, enterable: np.ndarray, span_length: np.ndarray,
-                    span_grade: np.ndarray, constant_force: np.ndarray, static_extra: np.ndarray, crr: np.ndarray,
-                    speeds: np.ndarray, powers: np.ndarray, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, drag: np.ndarray,
-                    air_extra_n: np.ndarray, rider: np.ndarray, weight_exponent: float, seconds: np.ndarray,
+                    leaving_ms: np.ndarray, start: np.ndarray, joins: np.ndarray, span_length: np.ndarray,
+                    constant_force: np.ndarray, speeds: np.ndarray, powers: np.ndarray, headwind_ms: np.ndarray,
+                    crosswind_ms: np.ndarray, drag: np.ndarray, rider: np.ndarray, extras: np.ndarray, seconds: np.ndarray,
                     pushed: np.ndarray, leaving: np.ndarray) -> np.ndarray:
     """遷移ごとの、遷移先の区間へ遷移元の終わりの速さ`leaving_ms`で入ったときの、釣り合いの速さで入ったとき（点の間ごとの`seconds`・
-    `pushed`・`leaving`）との差: `(走った秒, 重力・空気・転がりの体力)`（`(4, 遷移の数)`、float32）。
+    `pushed`・`leaving`）との差: `(走った秒, 重力・空気・転がりの体力)`（`(4, 遷移の数)`、float32）。体力は、踏み増して走る1秒の体力
+    `extras`（`_span_extras`）× 踏み増して走った秒の差。
 
     終わりの速さが同じになった点の間から先は、同じ走りになるので解かない。"""
     changes = np.zeros((4, len(target_state)), dtype=np.float32)
@@ -424,7 +433,7 @@ def _joined_changes(indptr: np.ndarray, target_state: np.ndarray, joined: np.nda
             continue
         for turn in range(indptr[state], indptr[state + 1]):
             row = row_of_state[target_state[turn]]
-            if not joined[turn] or not enterable[row]:
+            if not joined[turn] or not joins[row]:
                 continue
             speed: float = entering
             moved, gravity, air, rolling = 0.0, 0.0, 0.0, 0.0
@@ -434,12 +443,10 @@ def _joined_changes(indptr: np.ndarray, target_state: np.ndarray, joined: np.nda
                     np.float64(constant_force[i]), np.float64(headwind_ms[row]), np.float64(crosswind_ms[row]) ** 2,
                     np.float64(drag[row]), mass)
                 moved += spent - seconds[i]
-                if pushing != pushed[i]:
-                    parts = _extra_powers(np.float64(span_grade[i]), np.float64(powers[i]), np.float64(static_extra[i]),
-                                          np.float64(crr[row]), np.float64(air_extra_n[row]), rider, weight_exponent)
-                    gravity += parts[0] * (pushing - pushed[i])
-                    air += parts[1] * (pushing - pushed[i])
-                    rolling += parts[2] * (pushing - pushed[i])
+                more = pushing - pushed[i]
+                gravity += extras[i, 0] * more
+                air += extras[i, 1] * more
+                rolling += extras[i, 2] * more
                 if np.float32(speed) == leaving[i]:
                     break
             changes[0, turn], changes[1, turn], changes[2, turn], changes[3, turn] = moved, gravity, air, rolling
@@ -537,9 +544,10 @@ class SegmentSpeedModel:
         #: 区間の行ごとの、数える止まる出来事の漕ぎ出しの回数（押して歩く区間は0）。
         self.kickoffs = np.where(self.on_foot, 0.0, np.asarray(kickoffs, dtype=np.float64))
         foot_speed = foot_speed_rows[span_row]
-        # 標高の無い所のある区間は、前後の区間とも勢いをつながない（標高の無い長さは、道の上の位置を持たない坂で別に走る）。
+        # 標高の無い所のある区間は、前後の区間とも勢いをつながない（標高の無い長さは、道の上の位置を持たない坂で別に走る）。降りて進む区間も
+        # つながない（決まった速さで進み、乗り直しは、降りて乗る出来事の漕ぎ出しが数える）。
         self._spans = _Spans(start, span_row, span_length, span_grade, carries & (foot_speed == 0), constant_force, static_extra,
-                             crr, self.kickoffs, pressure_kpa, (self.unknown_m == 0) & (np.asarray(spans.count) > 0), foot_speed)
+                             crr, self.kickoffs, pressure_kpa, (self.unknown_m == 0) & (np.asarray(spans.count) > 0) & ~self.on_foot, foot_speed)
 
     def travel_seconds(self, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray) -> np.ndarray:
         """区間ごとの走行時間（秒、float64）。`headwind_ms`は進行方向への向かい風成分（正が向かい風）、`crosswind_ms`は横成分、
@@ -555,7 +563,8 @@ class SegmentSpeedModel:
         `rows`（区間の行。重なってよい）を渡すとその行の点の間だけを解き、風の成分と気温も返す配列も`rows`の並びになる——経路の
         数百行を読むのに道路網の全部を解かない。`entering_ms`は区間へ入る速さ（`leaving_ms`。NaNなら釣り合いの速さで、省けば全部がそう）。"""
         spans = self._spans if rows is None else self._spans_of(np.asarray(rows, dtype=np.int64))
-        return self._ridden(spans, self._solve(spans, headwind_ms, crosswind_ms, temperature_c, entering_ms), weight_exponent)
+        solved = self._solve(spans, headwind_ms, crosswind_ms, temperature_c, entering_ms)
+        return self._ridden(spans, solved, self._extras(spans, solved, weight_exponent), weight_exponent)
 
     def leaving_ms(self, headwind_ms: np.ndarray, crosswind_ms: np.ndarray, temperature_c: np.ndarray, rows: np.ndarray) -> np.ndarray:
         """区間の行`rows`へ釣り合いの速さで入って、走り終えたときの速さ（m/s）。次の区間へ勢いをつながない区間はNaN。"""
@@ -568,19 +577,22 @@ class SegmentSpeedModel:
         ときの差（足すと、`ride`へその速さを`entering_ms`で渡したものになる）。"""
         spans = self._spans
         solved = self._solve(spans, headwind_ms, crosswind_ms, temperature_c)
+        extras = self._extras(spans, solved, weight_exponent)
         changes = _joined_changes(
             kernel_array(joins.indptr, np.int64), kernel_array(joins.target_state, SEARCH_INDEX_DTYPE),
             kernel_array(joins.joined, np.bool_), kernel_array(joins.row_of_state, np.int64), solved.leaving_ms(spans), spans.start,
-            spans.enterable, spans.length, spans.grade, spans.constant_force, spans.static_extra, spans.crr, solved.speeds,
-            solved.powers, solved.headwind, solved.cross, solved.drag, solved.air_extra_n, self._rider, float(weight_exponent),
-            solved.seconds, solved.pushed, solved.leaving)
-        return (self._ridden(spans, solved, weight_exponent),
+            spans.joins, spans.length, spans.constant_force, solved.speeds, solved.powers, solved.headwind, solved.cross, solved.drag,
+            self._rider, extras, solved.seconds, solved.pushed, solved.leaving)
+        return (self._ridden(spans, solved, extras, weight_exponent),
                 SegmentRide(seconds=changes[0], gravity_extra_j=changes[1], air_extra_j=changes[2], rolling_extra_j=changes[3],
                             inertia_extra_j=np.broadcast_to(np.float32(0.0), changes.shape[1:])))
 
-    def _ridden(self, spans: "_Spans", solved: "_Solved", weight_exponent: float) -> SegmentRide:
-        work = _span_work(spans.row, solved.pushed, spans.grade, solved.powers, spans.static_extra,
-                          spans.crr, solved.air_extra_n, self._rider, spans.rows, float(weight_exponent), spans.walking)
+    def _extras(self, spans: "_Spans", solved: "_Solved", weight_exponent: float) -> np.ndarray:
+        return _span_extras(spans.row, spans.grade, solved.powers, spans.static_extra, spans.crr, solved.air_extra_n, self._rider,
+                            float(weight_exponent), spans.walking)
+
+    def _ridden(self, spans: "_Spans", solved: "_Solved", extras: np.ndarray, weight_exponent: float) -> SegmentRide:
+        work = _span_work(spans.row, solved.pushed, extras, spans.rows)
         return SegmentRide(seconds=solved.row_seconds(spans),
                            gravity_extra_j=work[0], air_extra_j=work[1], rolling_extra_j=work[2],
                            inertia_extra_j=spans.kickoffs * self.kickoff_effort_j(weight_exponent))
@@ -623,7 +635,7 @@ class SegmentSpeedModel:
         speeds[walking] = spans.foot_speed[walking]
         seconds, pushed, leaving = _carried_spans(
             spans.start, spans.length, spans.carries, spans.constant_force, speeds, powers, headwind, cross, drag, self._rider,
-            np.where(spans.enterable, entering, np.float32(np.nan)))
+            np.where(spans.joins, entering, np.float32(np.nan)))
         pushed[walking] = spans.length[walking] / ridden
         return _Solved(seconds, pushed, leaving, speeds, powers, air_extra_n, headwind, cross, drag)
 
@@ -680,10 +692,3 @@ class _Spans:
     def walking(self) -> np.ndarray:
         """点の間ごとの押して歩くか（風・気温を変えて解くたびに読むので、1回だけ求める）。"""
         return self.foot_speed > 0
-
-    @cached_property
-    def enterable(self) -> np.ndarray:
-        """区間の行ごとの、前の区間の速さで入るか。押して歩く区間は、決まった速さで進むので入らない。"""
-        enterable = self.joins.copy()
-        enterable[self.row[self.walking]] = False
-        return enterable

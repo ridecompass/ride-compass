@@ -334,10 +334,11 @@ def test_a_road_cut_into_two_segments_is_ridden_like_the_uncut_road(road, headwi
     [
         ([[0.0, 0.0], [0.0, 6.0]], {"joined": False}),
         ([[0.0, 0.0], [0.0, 6.0]], {"walking": [False, True]}),
+        ([[0.0, 0.0], [0.0, 6.0]], {"walking": [True, False]}),
         ([[0.0, None, 0.0], [0.0, 6.0]], {}),
         ([[0.0, 0.0], [0.0, None, 6.0]], {}),
     ],
-    ids=["その場で折り返す", "押して歩く道へ入る", "標高の無い所のある道から", "標高の無い所のある道へ"],
+    ids=["その場で折り返す", "押して歩く道へ入る", "押して歩く道から出る", "標高の無い所のある道から", "標高の無い所のある道へ"],
 )
 def test_the_momentum_stops_where_the_ride_does_not_go_on(elevations, options):
     """向きが逆になる折り返しと、決まった速さで歩く道と、勾配の分からない所のある道の前後では、勢いを引き継がない。"""
