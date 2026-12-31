@@ -360,8 +360,8 @@ def test_a_turn_takes_its_share_of_the_wait_and_of_the_kickoff():
 
 @pytest.mark.parametrize(("pair", "expected"), [
     (("SC", "CN"), (43.0, 1.0)),  # 走る道から直進で入る
-    # 右折で入る: 曲がりの減速と信号の待ちに足し、漕ぎ出しは乗り直す1回
-    (("EC", "CN"), (3.0 + wait("signal", "small", "priority", "right") + 43.0, 1.0)),
+    # 右折で入る: 信号の待ちに足し、曲がりの減速は降り乗りが持つので足さない。漕ぎ出しは乗り直す1回
+    (("EC", "CN"), (wait("signal", "small", "priority", "right") + 43.0, 1.0)),
     # 押して歩く道どうし: 降りたままなので降り乗りを足さず、歩いて曲がるので減速も足さない。信号の待ちは歩いても要る
     (("WC", "CN"), (wait("signal", "small", "priority", "left"), 0.0)),
     # 押して歩く道から出る: 乗り直しは入る所で数え済みで、曲がる所はまだ歩いている
