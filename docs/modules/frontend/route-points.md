@@ -33,6 +33,7 @@
 | `features/route/placeSearchApi.ts` | 地点の検索の口（`GET /api/place-search`）と置いた位置の辺りの口（`GET /api/place-area`）を叩く薄いラッパー（[地点の検索（backend）](../backend/place-search.md)） |
 | `lib/placeCandidate.ts` | 位置と名前だけで決まる地点（地図で置いた地点・地図の上の名前のある点・現在地）を、探して選んだ施設と同じ形の候補にする（`lib/placeCandidate.ts: pointCandidate`）。地図の側と条件の地点の一覧の両方が使う |
 | `features/route/pointNames.ts` | 地点の呼び名・名前（探して置いた候補の名前・辺り・「地図で指定した地点」・「現在地」・「未設定」）と、候補を選ぶとその地点に何が起きるかの文。探して・名前のある点から置いた地点の名前は、その地点が候補の位置にある間だけ出す（下記「地点の指定」） |
+| `features/route/RouteForm/RoadRow.tsx` | 地点の一覧の、必ず通る道の行: 印・道の名前・「必ず」の札・候補がつないだ数の札と、逆向き・✕・並べ替え。検索で置き直せないので行は押せない |
 | `features/route/usePointPlacement.ts` | 地点（出発地以外。保存しない）: 経由地と目的地（周回の間は置いた目的地を覚えておくだけで、返す`features/route/usePointPlacement.ts: destination`はnull）・通る順の並び（`features/route/usePointPlacement.ts: pointSequence`。地点の一覧の行と並べ替えの番号が読む）と入れ替え（並びの席を動かし、置いた位置の役割にする。先頭が変わると新しい先頭を出発地として呼び出し側へ渡す。選んでいる地点は同じ地点に付けたまま。`features/route/usePointPlacement.ts: reorderPoints`）・地点を役に置いて選ぶこと（住所の検索・保存した地点・地図の小窓のどれから置くときも同じ口。`features/route/usePointPlacement.ts: placePoint`）・置いた経由地と目的地をまとめて消し、選んでいる地点を既定へ戻すこと（`features/route/usePointPlacement.ts: clearPoints`） |
 
 ## 地点の指定（出発地・経由地・目的地）
@@ -79,6 +80,9 @@
 - 出発地の行にも「出発地を現在地に戻す」が出るため、**動かせること自体が画面に現れる**（地図のマーカーを
   ドラッグしても動かせるが、それだけだと画面に手掛かりが無い）。「現在地に戻す」は現在地を取り直して出発地もそこへ置く
   （`hooks/useLocation.ts: useLocation`の`resetOriginToCurrent`。地図の「現在地に移動」は出発地を変えない）。
+- **必ず通る道も経由地の1つ**: 地図の道指定で引いた道（[ルート設定・結果パネル](route-settings-and-results.md)「走りたい所を描く」）は、経由地の
+  席に置き、一覧に番号つきの道の行（`RouteForm/RoadRow.tsx`）で並べる。並べ替え・逆向き・✕はできるが、出発地や目的地の席へは動かさない
+  （道は点でなく、出発・到着の地点にならない）。選んでいる候補がその道の通れない所を近くの道でつないだら、行につないだ数を出す。
 - **経由地は生成が受け付ける数まで**（生成物`route-generate-config.json`の`max_waypoints`。backendの
   `domain/route.py: MAX_WAYPOINTS`。達したかの判断は`usePointPlacement.ts: waypointsFull`）。達したら地図の小窓の「経由」を押せなくして
   使い方の文で伝え、「経由地を追加」を上限まで置いてあるという文に替える（置いた経由地を選んで消すことはできる）。超える点を置かせると、生成を押して初めて断られる。

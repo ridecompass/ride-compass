@@ -3,16 +3,18 @@
 探索の土台（`RoadGraphContext`）から道の値を組み、見つけたルートを評価へ渡す形にする。どのルートを作り・選ぶかはここでは決めない。
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from app.domain.loop_routing import TracedLoop, waypoint_offsets_along
 from app.domain.dead_ends import beyond_one_road
-from app.domain.fixed_roads import ON_LINE_M, fixed_road, spelled_out
+from app.domain.fixed_roads import ON_LINE_M, FixedRoad, fixed_road, spelled_out
 from app.domain.map_marks import along_line
 from app.domain.road_costs import Closed, ClosedAhead, RoadCosts, lightest_through
 from app.domain.road_network import edge_key
+from app.domain.route import Coordinates, DrawnLine
 from app.domain.route_finding import RoadMap, RouteSearch, Untried
 from app.domain.route_measure import MeasuredRoute
 from app.domain.route_rules import RouteRules, finish_gap
@@ -53,7 +55,7 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     begins = 0.0 if not stops.ridden else _hours_to_ride(context, stops.ridden)
     places, placed_roads = _places(context, stops)
     first = _road_costs(context, begins, begins)
-    built = {k: fixed_road(first, road.pressed, _on_line(context, first, road)) for k, road in placed_roads.items()}
+    built = {k: fixed_road(first, road.pressed, _on_line(context, first, road.line, ON_LINE_M)) for k, road in placed_roads.items()}
     fixed = {k: road for k, road in built.items() if road is not None}
     if len(fixed) < len(built):
         return SelectedRoutes([], target_m is not None, "fixed_road=unreachable")
@@ -104,12 +106,22 @@ def _places(context: RoadGraphContext, stops: PlacedStops) -> tuple[list[int], d
     return [*passed, stops.end_node], roads
 
 
-def _on_line(context: RoadGraphContext, costs: RoadCosts, road: PlacedRoad) -> np.ndarray:
-    """区間ごとの、経由地の道の線に沿って引いた向きへ進む区間か。"""
+def _on_line(context: RoadGraphContext, costs: RoadCosts, line: Sequence[Coordinates], half_m: float) -> np.ndarray:
+    """区間ごとの、線`line`から`half_m`の中を、引いた向きへ進む区間か。"""
     lat, lon = context.node_lat, context.node_lon
     ends = (lat[costs.edge_from], lon[costs.edge_from], lat[costs.edge_to], lon[costs.edge_to])
-    begin, finish = along_line(road.line, ON_LINE_M, ends, costs.length_m)
+    begin, finish = along_line(line, half_m, ends, costs.length_m)
     return finish > begin
+
+
+def connected_road(context: RoadGraphContext, pressed: Sequence[int], drawn: Sequence[DrawnLine]) -> FixedRoad | None:
+    """押した点を寄せた交差点`pressed`を順に、走り始める時刻に通れる道でつなぐ。直すために引いた線`drawn`があれば、その線に沿う道を通る。
+    つなげなければNone。"""
+    costs = _road_costs(context, 0.0, 0.0)
+    on_line = np.zeros(len(costs.length_m), dtype=bool)
+    for line in drawn:
+        on_line |= _on_line(context, costs, line.line, line.half_m)
+    return fixed_road(costs, pressed, on_line)
 
 
 def _traced(context: RoadGraphContext, stops: PlacedStops, route: MeasuredRoute, road_joins: list[int]) -> TracedLoop:

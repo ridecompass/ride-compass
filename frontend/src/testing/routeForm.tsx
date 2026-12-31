@@ -69,6 +69,7 @@ const BASE = {
   originFound: null,
   closedItinerary: null,
   generation: IDLE_GENERATION,
+  roads: { roads: [], connecting: false, failure: null, reverse: () => Promise.resolve(null) },
 } satisfies Options;
 
 /** 置いた経由地（地点は並べるだけ）。 */
@@ -149,6 +150,7 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
       closedItinerary,
       generation,
       savedPlaces,
+      roads,
       here,
       selectedPoint,
       selectPoint,
@@ -179,6 +181,7 @@ export function renderForm({ isMobile = false, ...options }: Options = {}, mapCe
             lookup={lookup}
             onPlace={onPlace}
             savedPlaces={savedPlaces ?? storedPlaces}
+            roads={roads}
           />
         )}
       </Selecting>

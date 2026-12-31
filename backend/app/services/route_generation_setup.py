@@ -1,6 +1,6 @@
 """探索エンジンの組み立てと、省略された評価条件の既定の解決。組んだエンジンで要求の対象の候補を作る段取り。"""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -11,7 +11,7 @@ from app.domain.cost_preference import CostPreference
 from app.domain.road_avoidance import AvoidanceLevel, resolve_road_avoidance
 from app.domain.model_settings import ModelSettings
 from app.domain.road_network import RoadNetwork
-from app.domain.route import Coordinates, RouteCandidate
+from app.domain.route import Coordinates, DrawnLine, RoadLine, RouteCandidate
 from app.domain.route_request import (
     DistanceTarget,
     EditTarget,
@@ -75,6 +75,18 @@ def assemble_route_generation_setup(
         settings=settings,
     )
     return RouteGenerationSetup(generator=RouteGenerator(engine), conditions=applied, settings=settings)
+
+
+async def connect_road_line(
+    open_setup: Callable[[RoadNetwork], AbstractAsyncContextManager[RouteGenerationSetup]],
+    points: Sequence[Coordinates],
+    drawn: Sequence[DrawnLine],
+    start_time: datetime,
+) -> RoadLine | str:
+    """`open_setup`で組んだエンジンで、押した点を道でつなぐ（`route_generator.py: RouteGenerator.road_line`）。つなげなければ利用者向けの理由。"""
+    network = await run_step(road_network_store.current)
+    async with open_setup(network) as setup:
+        return await setup.generator.road_line(points, drawn, start_time)
 
 
 @dataclass(frozen=True)

@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.domain.map_marks import MAX_MAP_MARKS, MAX_RIDE_BAND_POINTS, MAX_RIDE_BAND_WIDTH_M, MIN_RIDE_BAND_WIDTH_M
-from app.domain.route import MAX_WAYPOINTS
+from app.domain.route import MAX_DRAWN_HALF_M, MAX_ROAD_LINE_POINTS, MAX_ROAD_POINTS, MAX_WAYPOINTS
 from app.domain.route_request import (
     ASSUMED_SPEED_KMH,
     DEFAULT_MAX_ROUTES,
@@ -651,6 +651,10 @@ def main() -> None:
             "default_assumed_speed_kmh": ASSUMED_SPEED_KMH,
             # 画面は経由地をこの数まで置け、超える点は置かない。
             "max_waypoints": MAX_WAYPOINTS,
+            # 必ず通る道1本の、押した点（直すために引いた線の数も）と線の点の数、引いた線から沿うとみなす幅の上限。
+            "max_road_points": MAX_ROAD_POINTS,
+            "max_road_line_points": MAX_ROAD_LINE_POINTS,
+            "max_drawn_half_m": MAX_DRAWN_HALF_M,
             # 要求が運べる走りたい帯の数と、帯1本の線の点の数・幅の範囲（画面の操作だけが見る）。
             "max_map_marks": MAX_MAP_MARKS,
             "max_ride_band_points": MAX_RIDE_BAND_POINTS,

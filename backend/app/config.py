@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     # 同時に動く生成は、この件数の枠とは別に、探索範囲の大きさに比例するメモリを分け合う（`services/graph_service.py: SearchMemory`）。
     generate_rate_limit_per_minute: int = 10
     generate_max_concurrent: int = 2
+    # 必ず通る道を押した点でつなぐ口。押すたび・直すたびに1件で、生成の準備と短い道1本の探索の分だけ使う。
+    road_line_rate_limit_per_minute: int = 60
     # 同時実行の枠を待てる生成の数と、待てる時間（秒）。根拠は docs/modules/backend/routing-engine.md「同時実行の枠と待ち行列」。
     generate_max_queued: int = 8
     generate_queue_wait_seconds: float = 240.0

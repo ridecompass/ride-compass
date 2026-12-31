@@ -31,6 +31,7 @@ from app.domain.no_route_reasons import (
     UNREACHABLE_POINTS_REASON,
     OUT_OF_TIME_REASON,
     no_route_of_length_reason,
+    UNCONNECTED_ROAD_REASON,
     UNEDITABLE_REASON,
     UNRIDABLE_AGAIN_REASON,
 )
@@ -50,7 +51,9 @@ from app.domain.route import (
     WAYPOINT_LOOP_NAME,
     CandidateOrder,
     Coordinates,
+    DrawnLine,
     EvaluatedRoute,
+    RoadLine,
     RouteCandidate,
     RouteKind,
     passed_points,
@@ -235,6 +238,30 @@ class RouteGenerator:
         """置いた点（`points`）の経由地を順に通り、目的地（無ければ起点）へ向かう経路を探して候補にする。`target_km`があれば、
         全長がその距離に合う経路だけを候補にする（どうしても着けない距離なら、指定が無いものとして探す）。"""
         return await self._generate(origin, start_time, _Order(points, max_routes, target_km))
+
+    async def road_line(self, points: Sequence[Coordinates], drawn: Sequence[DrawnLine], start_time: datetime) -> RoadLine | str:
+        """押した点`points`を順に、`start_time`に通れる道でつないだ線（`road_graph_engine.py: RoadGraphEngine.road_line`）。つなげなければ、
+        ログを残して利用者向けの理由を返す。"""
+        started = start_timer()
+        detail = f"points={len(points)} drawn={len(drawn)}"
+        apart = max(haversine_distance_km(a, b) for a, b in pairwise(points))
+        # 押した点の間の道が回り込む分として、点どうしの2倍の長さまでの道が届く所を取る。道へ寄せて動く分も足す。
+        covered = [*points[1:], *(point for line in drawn for point in line.line)]
+        radius_km = reach_beyond(2 * apart, apart) + self._rules.same_place_m / 1000
+        context = await self._prepare(points[0], covered, radius_km, start_time, log_label="road-line", log_detail=detail)
+        if isinstance(context, str):
+            return UNCONNECTED_ROAD_REASON if context in (ORIGIN_OFF_ROAD_REASON, NO_ROAD_DATA_REASON) else context
+        prepare_ms, started_line = elapsed_ms(started), start_timer()
+        try:
+            line = await self._engine.road_line(context, points, drawn)
+        except RoutingError:
+            line = None
+        steps = f"prepare_ms={prepare_ms} line_ms={elapsed_ms(started_line)}"
+        if line is None:
+            logger.warning("road-line origin=%s %s -> unconnected %s", _origin_label(points[0]), detail, steps)
+            return UNCONNECTED_ROAD_REASON
+        logger.info("road-line origin=%s %s -> length_km=%.1f %s", _origin_label(points[0]), detail, line.length_km, steps)
+        return line
 
     async def _select(self, context: "RoadGraphContext", fixed: "PlacedStops", order: _Order) -> _Selection:
         """前段の先の道を選び、並べる。"""

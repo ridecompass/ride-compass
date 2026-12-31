@@ -18,7 +18,8 @@ import {
   type LensId,
   type RouteStyleMode,
 } from "@/lib/mapDisplay/routeStyleModes";
-import type { RideBand, RoadMapLayerView, RouteCandidate } from "@/types/route";
+import type { Coordinates, RideBand, RoadMapLayerView, RouteCandidate } from "@/types/route";
+import type { RoadMark } from "./groups/bands";
 import { valueBands } from "@/lib/mapDisplay/valueScale";
 import type { BasemapRoadWidth } from "@/features/map/layers/basemapRoadWidth";
 import { routeStretches, segmentPath, splitSegmentAt } from "@/lib/routeDistance";
@@ -108,6 +109,10 @@ type SceneWiringProps = {
   readonly selectedBand: number | null;
   /** 描いた帯を通る道が無かったか。 */
   readonly bandRefused: boolean;
+  /** 必ず通る道（通る順）と、地図で選んだ道の番号、引きかけの道の始まり。 */
+  readonly roads: readonly RoadMark[];
+  readonly selectedRoad: number | null;
+  readonly roadStart: Coordinates | null;
   /** 小窓が警察の台帳の規制を出しているか。 */
   readonly regulationCited: boolean;
 };
@@ -259,6 +264,9 @@ export function sceneInputsFrom(props: SceneWiringProps): SceneInputs {
       bands: props.bands,
       selected: props.selectedBand,
       refused: props.bandRefused,
+      roads: props.roads,
+      selectedRoad: props.selectedRoad,
+      roadStart: props.roadStart,
       semantic: semanticColorsOn(props.look.mapTheme),
     },
   };

@@ -1,14 +1,17 @@
 /**
  * `app/page.tsx`——トップページのうち、走りたい所を地図に描くこと。
  *
- * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、ペンが入っていてすぐなぞれ、なぞった線を、
+ * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間のボタンを出し、「なるべく通る」が入っていてすぐなぞれ、なぞった線を、
  * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くとペンが切れること。描き終えた線か、ペンを切って押した線を直せて、何も無い所を押すと選びを外して描く前に開いた小窓を閉じ、すべて削除は確かめの窓で削除を
  * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと、
  * ペンを切ったまま描くモードに入り、向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
+ * 「必ず通る」で地図の2か所を押すと、間を道でつなぐ口へ送り、返った道を経由地に置いて生成へ道として送り、候補がその道の通れない所を
+ * つないだら一覧の道の行に出すこと。
  *
  * ここで見ないもの: 線をなぞる操作そのもの（地図をなぞる部品 Terra Draw に任せる）——描き終えた合図だけを代役で起こす。
  * 描いた線がどの道を安くするか → backend の `tests/test_map_marks.py`・`tests/test_route_generation_behavior.py`。
  * 帯のほかの要求の形 → `features/route/useRouteGeneration.test.ts`。
+ * 道のつなぎ方（押した点と直しの線をどう道でつなぐか）→ backend の `tests/test_route_generation_behavior.py`。
  *
  * 差し替えたもの: backend の応答（網の層）、地図の描画（`maplibre-gl`）、地図をなぞる部品（`terra-draw`）。
  */
@@ -27,9 +30,11 @@ import {
   clickMap,
   generate,
   renderHome,
+  route,
   serveHome,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
+import { onBackend } from "@/testing/backendServer";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { Coordinates, RouteGenerateRequest } from "@/types/route";
 
@@ -100,7 +105,7 @@ describe("走りたい所を描く", () => {
 
     // 描く間は地図の上の部品を隠し、描き始めからペンが入っていてすぐなぞれる。1本描くとペンが切れる。
     expect(screen.queryByRole("button", { name: translate("map.locate.label") })).toBeNull();
-    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
     expect(pen).toHaveAttribute("aria-pressed", "true");
     drawLine(PATH);
     expect(pen).toHaveAttribute("aria-pressed", "false");
@@ -149,7 +154,7 @@ describe("走りたい所を描く", () => {
     clickMap(PATH[1]);
     expect(spotActions()).not.toBeNull();
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
     drawLine(PATH);
     await user.click(pen);
     drawLine(PATH);
@@ -197,14 +202,14 @@ describe("走りたい所を描く", () => {
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
     drawLine(PATH);
     for (let count = 1; count < routeGenerateConfig.max_map_marks; count++) {
-      await press(translate("map.band.pen"));
+      await press(translate("map.band.prefer"));
       drawLine(PATH);
     }
     await press(translate("map.band.finish"));
     await press(translate("map.band.drawLabel"));
     await press(translate("map.band.undo"));
     expect(drawing.finish).toBeNull();
-    await press(translate("map.band.pen"));
+    await press(translate("map.band.prefer"));
     expect(drawing.finish).not.toBeNull();
   });
 
@@ -212,7 +217,7 @@ describe("走りたい所を描く", () => {
     const { user } = renderHome();
     act(() => mapOnScreen().moveTo(NEAR, 15));
     await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    const pen = screen.getByRole("button", { name: translate("map.band.pen") });
+    const pen = screen.getByRole("button", { name: translate("map.band.prefer") });
     drawLine(PATH);
     await user.click(pen);
     await user.click(screen.getByRole("button", { name: translate("map.band.widthShort") }));
@@ -225,5 +230,38 @@ describe("走りたい所を描く", () => {
     await waitFor(() => expect(candidateCards()).toHaveLength(1));
     const [thin, middle] = sentBands()!.map((band) => band.width_m);
     expect(middle / thin).toBeCloseTo(2);
+  });
+
+  it("必ず通るを入れて地図の2か所を押すと、間を道でつないで経由地の道に置いて生成に道として送り、候補が通れない所をつないだら一覧の道の行に出す", async () => {
+    const { user } = renderHome();
+    /** 押した2か所と、それをつないだ道の形。 */
+    const [start, end] = PATH;
+    const line = [start, { latitude: start.latitude, longitude: end.longitude }, end];
+    const connected = onBackend("POST", "/api/routes/road-line", () =>
+      Response.json({ points: [start, end], line, length_km: 1.2 }),
+    );
+    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
+    const must = screen.getByRole("button", { name: translate("map.band.must") });
+    await user.click(must);
+    expect(must).toHaveAttribute("aria-pressed", "true");
+
+    clickMap(start);
+    expect(connected).toHaveLength(0);
+    clickMap(end);
+    await waitFor(() => expect(mapOnScreen().sourceFeatures("drawn-roads")).toHaveLength(1));
+    expect(connected.map(({ body }) => (body as { points: Coordinates[] }).points)).toEqual([[start, end]]);
+    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
+
+    const reverse = screen.getByRole("button", {
+      name: translate("route.pointList.reverseRoad", { title: translate("common.pin.waypoint", { label: "1" }) }),
+    });
+    const row = reverse.closest("li")!;
+    expect(row).not.toHaveAttribute("data-state", "joined");
+
+    jobs.respond([route("joined", { road_joins: [2] })], LOOP_CONDITIONS);
+    await generate(user);
+    await waitFor(() => expect(candidateCards()).toHaveLength(1));
+    expect((jobs.submitted.at(-1)!.body as RouteGenerateRequest).waypoints).toEqual([{ points: [start, end], line }]);
+    expect(row).toHaveAttribute("data-state", "joined");
   });
 });
