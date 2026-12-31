@@ -67,7 +67,7 @@ class WbgtService:
         return WbgtStatus(reading=reading, valid_area=valid_area)
 
     async def _reading(self, point: Coordinates, now: datetime) -> WbgtReading | None:
-        """出発地点の`now`（JST）時点の暑さ指数警戒レベル。段なしならNone。"""
+        """出発地点の`now`（JST）時点の暑さ指数警戒レベル。段なしならNone。提供期間の中で今の時刻の値が無ければ投げる。"""
         forecast = await self._current_forecast(point, now)
         if forecast is None or forecast.wbgt is None:
             # 提供期間の外は値が無いのが常で、失敗と出すと提供していない時期に「取得できませんでした」が出る。

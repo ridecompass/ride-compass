@@ -267,6 +267,7 @@ def grade_weights(start: np.ndarray, points: np.ndarray, elevation_m: np.ndarray
     """区間ごとに1行で渡した点の間の、順方向に読んだ勾配の階級ごとの道のり。区間を束に分けて足し合わせた和を
     `distribution_of`へ渡すと、全区間を一度に渡したときと同じ分布になる。"""
     count = len(points)
+    # 標高の分からない道のり（`unknown_m`）を0で渡すので、埋める勾配と割合の配列は読まれず、空でよい。
     _, lengths, grades, _ = flatten_spans(np.asarray(start, dtype=np.int64), np.asarray(points, dtype=np.int64), np.ones(count, dtype=np.bool_),
                                           np.asarray(elevation_m, dtype=np.float32), np.asarray(position, dtype=np.float32),
                                           np.asarray(distance_m, dtype=np.float64), np.zeros(count), np.empty(0), np.empty(0), max_grade)
