@@ -21,9 +21,7 @@ const ROAD_LAYERS = Array.from({ length: CROWDED_LAYERS }, (_, index) =>
   roadMapLayer(`layer${index}`, { classes: ["a", "b", "c", "d"].map((key) => roadClass(key)) }),
 );
 const LAYERS = profileLayers(ROAD_LAYERS, { levels: [], rows: [] });
-const AVOIDANCE_ROWS = ROAD_LAYERS.flatMap((layer) =>
-  layer.classes.map(({ key }) => avoidanceRow(`${layer.id}.${key}`, layer.id)),
-);
+const AVOIDANCE_ROWS = ROAD_LAYERS.flatMap((layer) => layer.classes.map(({ key }) => avoidanceRow(layer.id, key)));
 
 /** 層ごとの区分の長さ（km）。 */
 type Lengths = Record<string, Record<string, number>>;

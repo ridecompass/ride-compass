@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     generate_search_seconds: float = 60.0
     # タイル処理の律速はDB側の同時クエリ負荷とSQLAlchemyの接続プール
     # （既定pool_size=5+max_overflow=10=最大15接続）。地域タイル（路面・点）は1つの同時実行上限を
-    # 共有し、それがこのプール上限に収まるようにする（ルート生成は別エンジン・別プールで取り合わない）。
+    # 共有し、それがこのプール上限に収まるようにする（ルート生成はDBを読まないので取り合わない）。
     road_tile_rate_limit_per_minute: int = 120
     road_tile_max_concurrent: int = 6
     # 道の窓は道を押すたびの単発リクエストで、パン/ズームのたびに多数のz/x/y
@@ -106,10 +106,9 @@ class Settings(BaseSettings):
     # --network=hostで起動するためこの既定値のまま到達できる。
     redis_url: str = "redis://localhost:6379/0"
 
-    # 焼き済みタイル・外部タイルの置き場の容量上限（MB）。この置き場は鍵に世代を持たない
-    # ため、形の署名が変わった旧世代は書かれなくなるだけで残り続ける。上限を超えると
-    # diskcacheが書いた時刻の古いものから退避する。本番の実測は数十MB規模で、上限は
-    # 伸び続けたときの頭打ちとして置いている。
+    # 焼き済みタイル・外部タイルの置き場の容量上限（MB）。地理院の標高タイルは鍵に世代を持たず、
+    # 書かれなくなった分も残り続ける。上限を超えるとdiskcacheが書いた時刻の古いものから退避する。
+    # 本番の実測は数十MB規模で、上限は伸び続けたときの頭打ちとして置いている。
     tile_cache_size_limit_mb: int = 512
 
     @property

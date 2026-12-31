@@ -205,7 +205,7 @@ NO_EVENT = StopEvent(share=0.0, wait_seconds=0.0, kickoffs=0.0)
 def stop_event(group: EventGroup, name: EventName, tuning: Tuning) -> StopEvent:
     """止まる出来事（種類は`domain/stop_events.py: STOP_EVENT_KINDS`）を、較正値`tuning`から組む（走ってみて決める値のため、
     管理画面から変えられる）。減速だけの出来事は巡航速度の`stop.slowed_speed_ratio`倍から戻すので、漕ぎ出しは止まってからの
-    （1 − 割合²）倍。"""
+    （1 − その倍率²）倍。"""
     kind = STOP_EVENT_KIND_OF[(group, name)]
     share = tuning.checked(event_share_parameter_id(group, name))
     slowed = tuning.checked("stop.slowed_speed_ratio")

@@ -293,10 +293,6 @@ async def test_the_places_a_rider_must_know_about_are_the_hard_spots_of_the_rout
         [m for row in expected for m in row[3:]], abs=3)
 
 
-#: 南東の角から東へ1km延びる行き止まりの道と、その先のノード。
-DEAD_END_WAY, DEAD_END_NODE = 400, 95
-
-
 def _km_on(candidate, network: RoadNetwork, ways) -> float:
     """候補が道`ways`（どれも1区間の道）を走った距離（km）。"""
     total_m = 0.0

@@ -89,7 +89,7 @@ def wait_event_name(passage: Passage) -> WaitEventName:
     return WaitEventName("wait_" + "_".join(passage))
 
 
-_SLOWING = "曲がるために速さを落として失う時間（止まらずに減速する所）。信号の有無によらず、曲がった所で数える。降りて進む道の中と、そこから出る所の曲がりには数えない。"
+_SLOWING = "曲がるために速さを落として失う時間（止まらずに減速する所）。信号の有無によらず、曲がった所で数える。降りて進む道へ入る所・その道の中・そこから出る所の曲がりには数えない。"
 
 
 def _wait_kind(passage: Passage) -> StopEventKind:

@@ -61,7 +61,7 @@ function VersionCard({
 }
 
 // フロント・バックそれぞれの適用バージョン（commit・起動日時）とバックエンドの外部API
-// 呼び出しサマリを、ログ本文とは別の独立パネルとして表示する（設定内のボタンから開閉）。
+// 呼び出しサマリを、ログ本文とは別の独立パネルとして表示する（管理画面の開発者のタブのボタンから開閉）。
 // プロセス内カウンタ（バックエンド）・モジュール評価時刻（フロント）のスナップショットのため、
 // ポーリングはせず開いたときと「更新」ボタン押下時にだけ取得する。
 export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelProps) {
@@ -89,9 +89,6 @@ export default function SystemStatusPanel({ open, onClose }: SystemStatusPanelPr
       open={open}
       onClose={onClose}
       title={t("title")}
-      // デバッグログパネル（`components/DebugConsole/DebugConsole.tsx: DebugConsole`）と同時に開いても
-      // 両方のヘッダーが見えるよう、それより下に置く（同じ位置だと後から開いた方が完全に覆い隠す）。
-      // ドラッグで動かせるので、重なった場合はどちらかを移動すればよい。
       topRem={8.5}
       widthRem={24}
       maxHeightPx={480}
