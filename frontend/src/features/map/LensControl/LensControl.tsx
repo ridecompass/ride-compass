@@ -74,7 +74,9 @@ export default function LensControl({
   const totalPill = unselected && hasDetail ? totalLabel : null;
   const pillLabel = unselected ? (totalPill ?? tCommon("burdenPaintShort")) : (selected?.label ?? lens);
   const namesLensOnly = unselected && totalPill === null;
+  // 何も塗っていない（選んでおらず、ルートの線も塗っていない）間だけ、見本の段を淡く出す。選んだレンズの段が無い間は描かない。
   const painting = legend.some((entry) => !entry.isFallback);
+  const scale = painting ? legend : unselected ? sampleLegend : [];
   // 物差しには数を添えない。色は今の重みで決まり、段の境目を道の事実の値で書くと重みを変えたときに色と食い違う。道ごとの値は、
   // 道を押した小窓が出す。
 
@@ -99,7 +101,7 @@ export default function LensControl({
             <span className="flex-shrink-0 font-bold">{pillLabel}</span>
             {dataStatus && <Dot aria-hidden="true" tone={dataStatus} />}
             {/* 楔の形で、道を1本の物差しで塗る入口と読ませる。何も塗っていない間も見本の段を淡く出し、形をいつも見せる。 */}
-            <LensScale entries={painting ? legend : sampleLegend} muted={!painting} />
+            <LensScale entries={scale} muted={!painting} />
             <DisclosureMark className="flex-none text-muted" />
           </Button>
         </PopoverTrigger>
@@ -162,21 +164,18 @@ function LensScale({ entries, muted }: { entries: readonly LegendEntry[]; muted:
   const bands = entries.filter((entry) => !entry.isFallback);
   if (bands.length === 0) return null;
   return (
-    <svg
-      aria-hidden="true"
-      width="44"
-      height="12"
-      viewBox="0 0 44 12"
-      className={muted ? "flex-none opacity-55" : "flex-none"}
-    >
-      <defs>
-        <linearGradient id={gradientId}>
-          {bands.map((band, i) => (
-            <stop key={band.key} offset={`${(i / Math.max(1, bands.length - 1)) * 100}%`} stopColor={band.color} />
-          ))}
-        </linearGradient>
-      </defs>
-      <polygon points="0,11 0,7 44,1 44,11" fill={`url(#${gradientId})`} />
-    </svg>
+    // 狭いときは隣の名前より先に縮める。ボタンが中の svg の大きさと縮みを決めるので、包みの span で大きさを持たせる。
+    <span aria-hidden="true" className={`flex h-3 w-11 min-w-0 shrink-8 ${muted ? "opacity-55" : ""}`}>
+      <svg viewBox="0 0 44 12" preserveAspectRatio="none" style={{ width: "100%", height: "100%" }}>
+        <defs>
+          <linearGradient id={gradientId}>
+            {bands.map((band, i) => (
+              <stop key={band.key} offset={`${(i / Math.max(1, bands.length - 1)) * 100}%`} stopColor={band.color} />
+            ))}
+          </linearGradient>
+        </defs>
+        <polygon points="0,11 0,7 44,1 44,11" fill={`url(#${gradientId})`} />
+      </svg>
+    </span>
   );
 }

@@ -28,6 +28,10 @@ const LEGEND = [
   { key: "step-0", label: "低い", color: "#00ff00" },
   { key: "step-1", label: "高い", color: "#ff0000" },
 ];
+const SAMPLE = [
+  { key: "step-0", label: "少ない", color: "#0000ff" },
+  { key: "step-1", label: "多い", color: "#ffff00" },
+];
 
 function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
   const handlers = { onLensChange: vi.fn() };
@@ -37,7 +41,7 @@ function renderLens(props: Partial<Parameters<typeof LensControl>[0]> = {}) {
       axisOptions={OPTIONS}
       totalLabel="総合"
       legend={LEGEND}
-      sampleLegend={LEGEND}
+      sampleLegend={SAMPLE}
       hasDetail={false}
       caveat={null}
       catalogNotice={null}
@@ -56,6 +60,17 @@ describe("LensControl", () => {
   it("ピルは選んでいるレンズの名前を出す", () => {
     renderLens();
     expect(pill()).toHaveAccessibleName(translate("map.lens.pillWithLabel", { name: LENS_NAME, label: "usedの軸" }));
+  });
+
+  it.each([
+    ["塗っている間は今の凡例の色", { lens: "used" }, ["#00ff00", "#ff0000"], false],
+    ["何も塗っていない間は見本の色を淡く", { lens: UNSELECTED_LENS_ID, legend: [] }, ["#0000ff", "#ffff00"], true],
+    ["選んだレンズの段が無い間は描かない", { lens: "used", legend: [] }, [], false],
+  ] as const)("ピルの物差しは、%s出す", (_, props, colors, muted) => {
+    renderLens(props);
+    const scale = pill().querySelector("span:has(> svg linearGradient)");
+    expect([...(scale?.querySelectorAll("stop") ?? [])].map((stop) => stop.getAttribute("stop-color"))).toEqual(colors);
+    if (scale) expect(scale.classList.contains("opacity-55")).toBe(muted);
   });
 
   it("取得状態は、ピルのtitleと、開いた先の文で伝える", async () => {
