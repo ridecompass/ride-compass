@@ -416,7 +416,6 @@ async def test_a_preference_naming_an_unknown_or_an_ambiguous_axis_is_refused_be
     {"waypoints": [DRAWN_ROAD], "edit": _keep(SOUTH_ROAD)},
     {"destination": BEYOND_REACH},
     {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "section", "start_km": 0, "stop_km": 1, "waypoints": [BEYOND_REACH], "bands": []}}},
-    {"edit": {**_keep(SOUTH_ROAD), "change": {"kind": "reverse", "band": {**RIDE_BAND, "path": [_point(CENTER), BEYOND_REACH]}}}},
     {"map_marks": [RIDE_BAND] * (MAX_MAP_MARKS + 1)},
     {"map_marks": [{**RIDE_BAND, "path": [_point(CENTER)] * (MAX_RIDE_BAND_POINTS + 1)}]},
 ])

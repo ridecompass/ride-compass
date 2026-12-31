@@ -20,15 +20,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.domain.map_marks import MAX_RIDE_BAND_POINTS
 from app.domain.route_request import ASSUMED_SPEED_KMH, DEFAULT_MAX_ROUTES
 from app.domain.time_zone import JST
 
 #: 起点（緯度, 経度）。取込範囲の中の決まった地点で、毎回同じ所を作る。
 START_POINT = (35.7597, 139.7387)
 DISTANCE_KM = 15.0
-#: 逆回りで、元のルートに沿って引く走りたい所の幅（m）。
-BAND_WIDTH_M = 300
 #: 最初の生成を頼んでから、編集の結果が出るまで待つ上限（秒）。超えたら失敗にする。
 GENERATION_LIMIT_SECONDS = 120
 POLL_INTERVAL_SECONDS = 1.0
@@ -50,14 +47,11 @@ def generation_request(now: datetime) -> dict:
     }
 
 
-def edit_request(now: datetime, edge_ids: list[str], line: list[list[float]]) -> dict:
-    """ルート（区間の列`edge_ids`・線`line`の[経度, 緯度]）を逆回りにする要求。"""
-    step = -(-len(line) // MAX_RIDE_BAND_POINTS)
-    path = [{"latitude": latitude, "longitude": longitude} for longitude, latitude, *_ in line[::-step]]
-    band = {"kind": "ride_band", "path": path, "width_m": BAND_WIDTH_M}
+def edit_request(now: datetime, edge_ids: list[str]) -> dict:
+    """ルート（区間の列`edge_ids`）を逆回りにする要求。"""
     return {
         **generation_request(now),
-        "edit": {"edge_ids": edge_ids, "base_edge_ids": edge_ids, "change": {"kind": "reverse", "band": band}},
+        "edit": {"edge_ids": edge_ids, "base_edge_ids": edge_ids, "change": {"kind": "reverse"}},
     }
 
 
@@ -103,7 +97,7 @@ def main() -> int:
         result = generate(backend, generation_request(now), deadline)
         found = problems(result, "候補")
         for route in result["routes"][:1]:
-            request = edit_request(now, route["edge_ids"], route["geometry"]["coordinates"])
+            request = edit_request(now, route["edge_ids"])
             found += problems(generate(backend, request, deadline), "逆回りのルート")
     except RuntimeError as error:
         found = [str(error)]

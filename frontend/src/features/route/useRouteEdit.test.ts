@@ -393,12 +393,12 @@ it.each([true, false])(
 );
 
 describe("逆回り", () => {
-  it("今のルートを終わりから始まりへたどる線で頼み、ルート全体が変わる候補を1つ並べて全体を見せる。もう一度押すと、頼み直さずに変える前の形へ戻す", async () => {
+  it("逆回りを頼み、ルート全体が変わる候補を1つ並べて全体を見せる。もう一度押すと、頼み直さずに変える前の形へ戻す", async () => {
     const edit = startEdit();
     const before = edit.shape();
     await edit.reverse();
     const { change } = requests()[0].edit!;
-    expect(change).toMatchObject({ kind: "reverse", band: { path: LOOP.geometry.coordinates.map(pointOf).reverse() } });
+    expect(change).toEqual({ kind: "reverse" });
     const [, option, ...rest] = edit.panel().options!;
     const { current } = option.shape;
     expect(rest).toEqual([]);
