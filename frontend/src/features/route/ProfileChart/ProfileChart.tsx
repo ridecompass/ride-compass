@@ -58,6 +58,11 @@ export function ProfileBand({ from, to, min = 0, ...props }: ProfileBandProps) {
   return <rect x={from} y={0} width={Math.max(to - from, min)} height={PROFILE_VIEW_HEIGHT} {...props} />;
 }
 
+/** 図の縦いっぱいに引く、横座標`x`の線。太さは図の伸び縮みに依らない。 */
+export function ProfileLine({ x, ...props }: ComponentProps<"line"> & { x: number }) {
+  return <line x1={x} x2={x} y1={0} y2={PROFILE_VIEW_HEIGHT} vectorEffect="non-scaling-stroke" {...props} />;
+}
+
 /** 道のりに沿った図の枠。横が距離で、選んだ区間の帯・走行中の現在地・動かした地点の線を中身の上に引く。1本の指（マウス）で横に
  * なぞるか押して離すと、その距離の地点を選ぶ（選ばない操作は`features/route/ProfileChart/useProfileGesture.ts: useProfileGesture`が
  * 決める）。 */
@@ -197,55 +202,27 @@ export default function ProfileChart({
           </>
         )}
         {waypoints.map(({ km }, index) => (
-          <line
+          <ProfileLine
             key={index}
+            x={xOf(km)}
             data-waypoint={index + 1}
-            x1={xOf(km)}
-            x2={xOf(km)}
-            y1={0}
-            y2={PROFILE_VIEW_HEIGHT}
             className="stroke-current text-muted-strong"
             strokeWidth={1}
             strokeDasharray="3 2"
-            vectorEffect="non-scaling-stroke"
             opacity={travelledKm !== null && km <= travelledKm ? mapDisplay.route.opacities.travelled : undefined}
           />
         ))}
-        {endsEarly && (
-          <line
-            x1={xOf(routeKm)}
-            x2={xOf(routeKm)}
-            y1={0}
-            y2={PROFILE_VIEW_HEIGHT}
-            className="stroke-current text-foreground"
-            strokeWidth={1.5}
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
+        {endsEarly && <ProfileLine x={xOf(routeKm)} className="stroke-current text-foreground" strokeWidth={1.5} />}
         {/* 現在地の線は文字の色で引き、青は地図の現在地と同じ丸い印だけに使う。 */}
         {travelledKm !== null && (
-          <line
+          <ProfileLine
+            x={xOf(travelledKm)}
             data-progress="position"
-            x1={xOf(travelledKm)}
-            x2={xOf(travelledKm)}
-            y1={0}
-            y2={PROFILE_VIEW_HEIGHT}
             className="stroke-current text-foreground"
             strokeWidth={2}
-            vectorEffect="non-scaling-stroke"
           />
         )}
-        {cursorKm !== null && (
-          <line
-            x1={xOf(cursorKm)}
-            x2={xOf(cursorKm)}
-            y1={0}
-            y2={PROFILE_VIEW_HEIGHT}
-            stroke={palette.semantic.inspected}
-            strokeWidth={2}
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
+        {cursorKm !== null && <ProfileLine x={xOf(cursorKm)} stroke={palette.semantic.inspected} strokeWidth={2} />}
       </svg>
       <ProfileMarks
         chartRef={chartRef}

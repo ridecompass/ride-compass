@@ -128,41 +128,28 @@ function ShapeMenu({ conditions, variant }: { conditions: ShapeConditions; varia
         </Button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="end" className="p-2">
-        <ShapeToggle
-          conditions={{
-            loop: conditions.loop,
-            switchShape: (loop) => {
-              conditions.switchShape(loop);
-              setOpen(false);
-            },
-          }}
+        <ToggleGroup
+          variant="compact"
           className="flex-col items-stretch"
-        />
+          value={conditions.loop ? "loop" : "destination"}
+          onValueChange={(value) => {
+            if (value === "") return;
+            conditions.switchShape(value === "loop");
+            setOpen(false);
+          }}
+          aria-label={t("route.routeForm.shape")}
+          usage={t("route.routeForm.shapeUsage")}
+        >
+          <ToggleGroupItem value="loop">
+            <LoopRouteIcon />
+            {ROUTE_SHAPE_NAMES.loop}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="destination">
+            <GoalFlagIcon />
+            {ROUTE_SHAPE_NAMES.destination}
+          </ToggleGroupItem>
+        </ToggleGroup>
       </PopoverContent>
     </Popover>
-  );
-}
-
-/** 周回と目的地の切り替え。 */
-function ShapeToggle({ conditions, className }: { conditions: ShapeConditions; className: string }) {
-  const t = useTranslations();
-  return (
-    <ToggleGroup
-      variant="compact"
-      className={className}
-      value={conditions.loop ? "loop" : "destination"}
-      onValueChange={(value) => value !== "" && conditions.switchShape(value === "loop")}
-      aria-label={t("route.routeForm.shape")}
-      usage={t("route.routeForm.shapeUsage")}
-    >
-      <ToggleGroupItem value="loop">
-        <LoopRouteIcon />
-        {ROUTE_SHAPE_NAMES.loop}
-      </ToggleGroupItem>
-      <ToggleGroupItem value="destination">
-        <GoalFlagIcon />
-        {ROUTE_SHAPE_NAMES.destination}
-      </ToggleGroupItem>
-    </ToggleGroup>
   );
 }

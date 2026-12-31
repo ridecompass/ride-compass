@@ -36,7 +36,7 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   // 現在地の印は上に描かれるよう、ほかの印より大きい重なり順を持つ（パターン4 観点3: 計算後の値）。
   const routePanels = page.getByRole("button", { name: translate("ride.routePanels"), exact: true });
   await routePanels.click();
-  await expect(page.getByRole("img", { name: translate("common.pin.origin"), exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: translate("common.pin.origin"), exact: true })).toBeVisible();
   const zOrder = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>(".maplibregl-marker")].map((marker) => ({
       ride: marker.querySelector("[data-facing-cone]") !== null,

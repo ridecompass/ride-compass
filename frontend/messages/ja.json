@@ -687,7 +687,6 @@
         "rideLog": "走行モードで走った記録は送られ、あなたの走行ログに残ります。走行ログでは、自分の走行ログを見返したり削除したりできます。"
       },
       "signInConsents": "Google でログインすると、<wbr></wbr><legal></legal>に<wbr></wbr>同意したことに<wbr></wbr>なります。",
-      "retry": "再試行",
       "retryUsage": "ログインの状態をもう一度読みます。"
     },
     "consent": {
@@ -709,7 +708,6 @@
       "withdraw": "記録をやめられませんでした",
       "signOut": "ログアウトできませんでした",
       "rides": "走行ログを読めませんでした",
-      "ride": "走行ログを読めませんでした",
       "deleteRide": "走行ログを削除できませんでした"
     }
   },
@@ -755,7 +753,6 @@
       "notFetchedLabel": "{mark}: {labels}を取得できていません。押すと詳細を表示",
       "notFetchedMark": "未取得",
       "notFetchedUsage": "取得できていない情報と、その影響で画面に出ないものを開きます。そこから取得し直せます。",
-      "retry": "再試行",
       "retryUsage": "この情報を取得し直します。",
       "count": "{label}{count}件",
       "summaryLabel": "気象警報・注意報あり: {summary}。押すと詳細を表示",
@@ -1025,13 +1022,16 @@
       "failed": "この道の値を取得できませんでした。",
       "retryUsage": "取得できなかったこの道の値を、もう一度取得します。",
       "featureKey": "道の番号: {key}",
-      "unknown": "不明",
       "present": "あり",
       "osmTags": "OSM のタグ",
       "osmTagsUsage": "この道の OSM の way id とタグを、OSM の表記のまま開きます。道の情報が違うとき、OSM の側で同じ道を探せます。"
     },
     "routeTag": {
       "nameUsage": "この道を選びます。"
+    },
+    "pin": {
+      "openUsage": "押すと、この地点のポップアップを開きます。つかんで動かすと、地点が変わります。",
+      "chooseUsage": "押すと、この経由地を選び、削除できるようにします。つかんで動かすと、地点が変わります。"
     },
     "streetView": {
       "button": "街並み（ストリートビューの地点と向きを指定）",

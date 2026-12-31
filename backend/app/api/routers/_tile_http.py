@@ -5,7 +5,6 @@
 """
 
 import asyncio
-from dataclasses import dataclass
 from typing import TypeVar
 
 from fastapi import HTTPException, Request, Response
@@ -13,12 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic_core import PydanticCustomError
 
 from app.api.rate_limit import enforce_rate_limit
-from app.api.cache_policy import (
-    GSI_TILE_NOT_FOUND,
-    JMA_NOT_YET_DELIVERED,
-    JMA_TILE_NOT_FOUND,
-    CachePolicy,
-)
+from app.api.cache_policy import CachePolicy
 from app.config import settings
 from app.domain.region import check_tile_index
 from app.infrastructure.http_client import UpstreamNotFound
@@ -70,26 +64,13 @@ def tile_response(content: bytes, media_type: str = MVT_CONTENT_TYPE) -> Respons
     return Response(content=content, media_type=media_type)
 
 
-@dataclass(frozen=True)
-class UpstreamReplies:
-    """上流から中継する配信元の、上流に無い（404）ときの応答（取得の失敗は`api/failure_replies.py`が502にする）。"""
-
-    #: この404をブラウザに持たせる時間。
-    not_found_policy: CachePolicy
-
-    def found(self, result: T | UpstreamNotFound) -> T:
-        """取れた中身。上流に無いは404として送出する（配信元が持たない正常系で、上流障害の502と分ける）。"""
-        if isinstance(result, UpstreamNotFound):
-            raise HTTPException(
-                status_code=404,
-                detail="指定されたタイルは存在しません",
-                headers={"Cache-Control": self.not_found_policy.header()},
-            )
-        return result
-
-
-GSI_TILE_REPLIES = UpstreamReplies(GSI_TILE_NOT_FOUND)
-#: 気象庁の、404が確定した事実のパス（`infrastructure/jma_tile_paths.py: is_final_absence`）。
-JMA_TILE_REPLIES = UpstreamReplies(JMA_TILE_NOT_FOUND)
-#: 気象庁の、配信前にも404を返すパス。
-JMA_NOT_YET_DELIVERED_REPLIES = UpstreamReplies(JMA_NOT_YET_DELIVERED)
+def found(result: T | UpstreamNotFound, not_found_policy: CachePolicy) -> T:
+    """上流から取れた中身。上流に無いは404として送出し、`not_found_policy`の間ブラウザに持たせる（配信元が持たない正常系で、
+    上流障害の502（`api/failure_replies.py`）と分ける）。"""
+    if isinstance(result, UpstreamNotFound):
+        raise HTTPException(
+            status_code=404,
+            detail="指定されたタイルは存在しません",
+            headers={"Cache-Control": not_found_policy.header()},
+        )
+    return result

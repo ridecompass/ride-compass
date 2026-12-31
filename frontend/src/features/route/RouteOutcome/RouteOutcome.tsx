@@ -152,6 +152,7 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
           headerClassName="flex items-center gap-2"
           triggerClassName="text-body group flex min-w-0 flex-1 items-center gap-2 font-bold"
           usage={tp("toggleUsage")}
+          heading={3}
           summary={
             <>
               <DisclosureChevron />

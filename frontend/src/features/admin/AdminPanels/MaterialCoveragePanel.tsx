@@ -153,6 +153,7 @@ function CoverageReport({ report }: { report: MaterialCoverageResponse }) {
           className={textVariants({ variant: "hint" })}
           triggerClassName="group flex items-center gap-1"
           usage={null}
+          heading={null}
           summary={
             <>
               <DisclosureChevron />

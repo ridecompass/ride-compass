@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.errors import WriteRejectedError
 from app.domain.cost_axes import current_cost_axes
 from app.domain.road_classes import current_road_classes
 from app.domain.route_profiles import RouteProfiles, missing_references, replace_route_profiles
@@ -18,10 +19,6 @@ from app.infrastructure.road_class_repository import read_road_classes
 from app.infrastructure.route_profile_repository import read_route_profiles, replace_route_profiles_row
 
 logger = logging.getLogger("ridecompass.route_profiles")
-
-
-class RouteProfilesRejectedError(ValueError):
-    """書く全体を断った。文は運用者が読む断りの文。"""
 
 
 async def refresh_route_profiles(session: AsyncSession) -> None:
@@ -72,7 +69,7 @@ class RouteProfileAdminService:
                     else missing_references(profiles, cost_axes, await read_road_classes(session)))
         if problems:
             await session.rollback()
-            raise RouteProfilesRejectedError(f"プリセットが通りません（{'／'.join(problems)}）")
+            raise WriteRejectedError(f"プリセットが通りません（{'／'.join(problems)}）")
         await replace_route_profiles_row(session, profiles)
         await session.commit()
         replace_route_profiles(profiles)

@@ -93,9 +93,8 @@ async def generate_route_response(
     destination: Coordinates | None,
 ) -> RouteGenerateResponse:
     """候補を作り、実際に適用した条件のエコーを添える（経由地・目的地は要求のまま返す）。続けて探せるかは、生成のジョブが決める。"""
-    generated = await generate_route_candidates(
+    generated, applied = await generate_route_candidates(
         partial(open_setup, requested), origin=origin, target=target, start_time=start_time, max_routes=max_routes)
-    applied = generated.conditions
     return RouteGenerateResponse(
         routes=generated.candidates,
         renewed=generated.renewed,
@@ -109,7 +108,7 @@ async def generate_route_response(
             distance_km=target.distance_km if isinstance(target, DistanceTarget) else None,
             cost_preference=applied.cost_preference,
             road_avoidance=RoadAvoidanceOverride(dict(applied.road_avoidance)),
-            max_routes=generated.max_routes,
+            max_routes=max_routes,
             start_time=start_time,
             assumed_speed_kmh=applied.assumed_speed_kmh,
             waypoints=waypoints,

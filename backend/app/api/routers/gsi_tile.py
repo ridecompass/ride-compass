@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.dependencies import get_gsi_tile_client
 from app.api.rate_limit import enforce_rate_limit
-from app.api.routers._tile_http import GSI_TILE_REPLIES, validate_tile_coords
+from app.api.cache_policy import GSI_TILE_NOT_FOUND
+from app.api.routers._tile_http import found, validate_tile_coords
 from app.config import settings
 from app.infrastructure.gsi_tile_client import GsiTileClient
 from app.domain.gsi_tiles import TerrainTileZoom
@@ -31,5 +32,5 @@ async def gsi_terrain_tile(
     """
     enforce_rate_limit(request, "gsi-terrain-tile", settings.gsi_tile_rate_limit_per_minute)
     validate_tile_coords(z, x, y)
-    content = GSI_TILE_REPLIES.found(await get_terrain_rgb_tile(gsi_tile_client, z, x, y))
+    content = found(await get_terrain_rgb_tile(gsi_tile_client, z, x, y), GSI_TILE_NOT_FOUND)
     return Response(content=content, media_type=PNG_CONTENT_TYPE)

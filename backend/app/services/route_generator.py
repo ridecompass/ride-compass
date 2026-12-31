@@ -42,7 +42,7 @@ from app.domain.route_editing import KeepChange, RouteEdit, edited_bands, edited
 from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft, run_step
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.route_rules import RouteRules, reach_beyond
-from app.domain.route_search import order_of_length, order_of_total, quickest_route
+from app.domain.route_search import order_of_length, order_of_total
 
 if TYPE_CHECKING:
     from app.services.road_graph_engine import RoadGraphEngine
@@ -149,17 +149,7 @@ class _Selection:
 
 
 @dataclass(frozen=True)
-class _Searched:
-    """範囲1つで道を選んだ結果と、段ごとの所要時間（ミリ秒）。"""
-
-    selection: _Selection
-    corrected_destination: Coordinates | None
-    fixed_ms: int
-    select_ms: int
-
-
-@dataclass(frozen=True)
-class _Generated:
+class GeneratedRoutes:
     """1回の生成の結果。"""
 
     candidates: list[RouteCandidate]
@@ -236,37 +226,21 @@ class RouteGenerator:
         落ちたかはログのラベルが持つ**ので、ここでは骨格だけを共有する。
         """
         started = start_timer()
-        origin_label = _origin_label(origin)
         try:
             context = await self._engine.prepare(
                 origin, points, radius_km, now=start_time, covering_edge_ids=covering_edge_ids, ride_bands=ride_bands)
         except SearchAreaTooLargeError as exc:
-            logger.warning(
-                "%s origin=%s %s -> search area too large edges=%d limit=%d prepare_ms=%d",
-                log_label, origin_label, log_detail, exc.edges, exc.limit,
-                elapsed_ms(started),
-            )
-            return _Unprepared.SEARCH_AREA_TOO_LARGE
+            reason, outcome = _Unprepared.SEARCH_AREA_TOO_LARGE, f"search area too large edges={exc.edges} limit={exc.limit}"
         except SearchMemoryBusyError as exc:
-            logger.warning(
-                "%s origin=%s %s -> search memory busy edges=%d available=%d prepare_ms=%d",
-                log_label, origin_label, log_detail, exc.edges, exc.available,
-                elapsed_ms(started),
-            )
-            return _Unprepared.BUSY
+            reason, outcome = _Unprepared.BUSY, f"search memory busy edges={exc.edges} available={exc.available}"
         except RoutingError as exc:
-            logger.warning(
-                "%s origin=%s %s -> origin not snapped: %s prepare_ms=%d",
-                log_label, origin_label, log_detail, exc, elapsed_ms(started),
-            )
-            return _Unprepared.ORIGIN_OFF_ROAD
-        if context is None:
-            logger.warning(
-                "%s origin=%s %s -> no context (road data unavailable) prepare_ms=%d",
-                log_label, origin_label, log_detail, elapsed_ms(started),
-            )
-            return _Unprepared.NO_ROAD_DATA
-        return context
+            reason, outcome = _Unprepared.ORIGIN_OFF_ROAD, f"origin not snapped: {exc}"
+        else:
+            if context is not None:
+                return context
+            reason, outcome = _Unprepared.NO_ROAD_DATA, "no context (road data unavailable)"
+        logger.warning("%s origin=%s %s -> %s prepare_ms=%d", log_label, _origin_label(origin), log_detail, outcome, elapsed_ms(started))
+        return reason
 
     async def generate(
         self,
@@ -275,10 +249,42 @@ class RouteGenerator:
         target_km: float | None,
         max_routes: int,
         start_time: datetime,
-    ) -> _Generated:
+    ) -> GeneratedRoutes:
         """置いた点（`points`）の経由地を順に通り、目的地（無ければ起点）へ向かう経路を探して候補にする。`target_km`があれば、
-        全長がその距離に合う経路だけを候補にする（どうしても着けない距離なら、指定が無いものとして探す）。"""
-        return await self._generate(origin, start_time, _Order(points, max_routes, target_km))
+        全長がその距離に合う経路だけを候補にする（どうしても着けない距離なら、指定が無いものとして探す）。
+
+        探索の生成が通る骨組み: 土台 → 点の寄せと道の選び → 評価と集約 → 並べてラベル。範囲が足りなければ、広げて土台から作り直す。
+        1回の生成を、段ごとの所要時間と中間結果の減り方を持つ1行で残す。候補が0件ならWARNINGにする。
+        """
+        started = start_timer()
+        order = _Order(points, max_routes, target_km)
+        origin_label = _origin_label(origin)
+
+        async def attempt(radius_km: float) -> "tuple[RoadGraphContext, int, _Selection, Coordinates | None, str] | _Unprepared":
+            context = await self._prepare(
+                origin, points.placed, radius_km, start_time, log_label="generate", log_detail=order.log_detail)
+            if isinstance(context, _Unprepared):
+                return context
+            return context, elapsed_ms(started), *await self._search(context, order)
+
+        found, radius_km = await _widening(self._first_radius_km(origin, order), attempt)
+        if isinstance(found, _Unprepared):
+            return GeneratedRoutes([], no_candidates_reason=found.value)
+        context, prepare_ms, selection, corrected, timing = found
+        steps = f"radius_km={radius_km:.1f} prepare_ms={prepare_ms} {timing}"
+        if not selection.traced:
+            logger.warning("generate origin=%s %s -> no candidates %s %s", origin_label, order.log_detail, selection.summary, steps)
+            return GeneratedRoutes([], selection.no_candidates_reason, corrected)
+
+        evaluate_started = start_timer()
+        candidates = selection.arrange(await self._engine.evaluate_loops(context, selection.traced, start_time))
+        logger.info(
+            "generate origin=%s %s -> candidates=%d %s %s evaluate_ms=%d (%s) total_ms=%d",
+            origin_label, order.log_detail, len(candidates), selection.summary, steps, elapsed_ms(evaluate_started),
+            steps_note(context.evaluate_steps_ms), elapsed_ms(started),
+        )
+        return GeneratedRoutes(candidates[selection.renewed:], corrected_destination=corrected, notices=selection.notices,
+                               renewed=candidates[:selection.renewed], best=selection.best)
 
     async def road_line(
         self, points: Sequence[Coordinates], drawn: Sequence[DrawnLine], start_time: datetime,
@@ -347,60 +353,26 @@ class RouteGenerator:
         return _Selection([route.traced for route in shown], arrange, selected.summary, notices=selected.notices, renewed=len(selected.renewed),
                           best={mark: _route_id(kind, rank) for mark, rank in selected.best.items()})
 
-    async def _search(self, context: "RoadGraphContext", order: _Order) -> _Searched:
-        """置いた点を道へ寄せる → 道の選び。"""
+    async def _search(self, context: "RoadGraphContext", order: _Order) -> tuple[_Selection, Coordinates | None, str]:
+        """置いた点を道へ寄せる → 道の選び。選んだ結果と、目的地を寄せ直した座標と、段ごとの所要時間のログの欄を返す。"""
         end = await self._engine.resolve_end(context, order.points.destination)
         corrected = None if end is None else end.corrected_destination
         started = start_timer()
         try:
             fixed = await self._engine.place_stops(context, order.points.waypoints, end)
         except RoutingError as exc:
-            return _Searched(_Selection.empty(UNREACHABLE_POINTS_REASON, f"fixed points failed: {exc}"), corrected, elapsed_ms(started), 0)
+            return _Selection.empty(UNREACHABLE_POINTS_REASON, f"fixed points failed: {exc}"), corrected, f"fixed_ms={elapsed_ms(started)} select_ms=0"
         if order.target_km is not None:
             # 寄せたNodeから数えても、ルートが届きうる所が全部入っているか。
             passed = [*fixed.nodes, fixed.end_node]
             require_reach(context, passed, order.reach_km([node_coordinates(context, node) for node in passed], self._rules))
         fixed_ms, started = elapsed_ms(started), start_timer()
-        return _Searched(await self._select(context, fixed, order), corrected, fixed_ms, elapsed_ms(started))
-
-    async def _generate(self, origin: Coordinates, start_time: datetime, order: _Order) -> _Generated:
-        """探索の生成が通る骨組み: 土台 → 点の寄せと道の選び → 評価と集約 → 並べてラベル。範囲が足りなければ、広げて土台から作り直す。
-
-        1回の生成を、段ごとの所要時間と中間結果の減り方を持つ1行で残す。候補が0件ならWARNINGにする。
-        """
-        started = start_timer()
-        origin_label = _origin_label(origin)
-
-        async def attempt(radius_km: float) -> "tuple[RoadGraphContext, int, _Searched] | _Unprepared":
-            context = await self._prepare(
-                origin, order.points.placed, radius_km, start_time, log_label="generate", log_detail=order.log_detail)
-            if isinstance(context, _Unprepared):
-                return context
-            return context, elapsed_ms(started), await self._search(context, order)
-
-        found, radius_km = await _widening(self._first_radius_km(origin, order), attempt)
-        if isinstance(found, _Unprepared):
-            return _Generated([], no_candidates_reason=found.value)
-        context, prepare_ms, searched = found
-        selection, corrected = searched.selection, searched.corrected_destination
-        steps = f"radius_km={radius_km:.1f} prepare_ms={prepare_ms} fixed_ms={searched.fixed_ms} select_ms={searched.select_ms}"
-        if not selection.traced:
-            logger.warning("generate origin=%s %s -> no candidates %s %s", origin_label, order.log_detail, selection.summary, steps)
-            return _Generated([], selection.no_candidates_reason, corrected)
-
-        evaluate_started = start_timer()
-        candidates = selection.arrange(await self._engine.evaluate_loops(context, selection.traced, start_time))
-        logger.info(
-            "generate origin=%s %s -> candidates=%d %s %s evaluate_ms=%d (%s) total_ms=%d",
-            origin_label, order.log_detail, len(candidates), selection.summary, steps, elapsed_ms(evaluate_started),
-            steps_note(context.evaluate_steps_ms), elapsed_ms(started),
-        )
-        return _Generated(candidates[selection.renewed:], corrected_destination=corrected, notices=selection.notices,
-                          renewed=candidates[:selection.renewed], best=selection.best)
+        selection = await self._select(context, fixed, order)
+        return selection, corrected, f"fixed_ms={fixed_ms} select_ms={elapsed_ms(started)}"
 
     async def edit(
         self, origin: Coordinates, points: FixedPoints, edit: RouteEdit, max_routes: int, start_time: datetime, target_km: float | None,
-    ) -> _Generated:
+    ) -> GeneratedRoutes:
         """今のルートを1か所変えた（道を変えないときは評価し直した）ルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。
         `target_km`は元のルートを探した目標距離で、あれば候補を、その目標距離で探した生成と同じ物差し（有効距離1kmあたり）で並べた値にする。"""
         started = start_timer()
@@ -438,12 +410,12 @@ class RouteGenerator:
 
         tried, _ = await _widening(self._first_radius_km(origin, _Order(points, max_routes, target_km)), attempt)
         if isinstance(tried, _Unprepared):
-            return _Generated([], no_candidates_reason=tried.value)
+            return GeneratedRoutes([], no_candidates_reason=tried.value)
         found, corrected, kind, units = tried
         logger.info("edit origin=%s %s -> %s total_ms=%d", _origin_label(origin), detail,
                     found if isinstance(found, str) else f"candidates={len(found)}", elapsed_ms(started))
         if isinstance(found, str):
-            return _Generated([], found, corrected)
+            return GeneratedRoutes([], found, corrected)
         # 変更の帯は条件に描いた帯ではないので、帯ごとの値には数えない。
         placed_bands = len(found[0][0].ride_band_km) - len(bands)
         routes = [route for route, _ in found]
@@ -451,13 +423,15 @@ class RouteGenerator:
         # 軽さは丸める前の値で比べる（並べた値は見せるために丸めてあり、近い2本が同じ値になる）。
         lightness = [route.cost_seconds for route in routes] if units is None else units
         best = {
-            "is_lightest": routes[min(range(len(routes)), key=lightness.__getitem__)], "is_fastest": quickest_route(routes),
+            # 最速は、比べる相手が無い1本には付けない。
+            "is_lightest": routes[min(range(len(routes)), key=lightness.__getitem__)],
+            "is_fastest": min(routes, key=lambda route: route.estimated_duration_seconds) if len(routes) > 1 else None,
             "is_least_burden": min(routes, key=lambda route: route.penalty.burden_seconds), "is_shortest": min(routes, key=lambda route: route.distance_km),
         }
         labelled = _label(routes, orders,
                           [{mark for mark, chosen in best.items() if chosen is route} for route in routes], kind,
                           RIDDEN_ROUTE_NAME if kept else EDITED_ROUTE_NAME)
-        return _Generated([
+        return GeneratedRoutes([
             candidate.model_copy(update={"edit": result, "ride_band_km": candidate.ride_band_km[:placed_bands]})
             for candidate, (_, result) in zip(labelled, found, strict=True)
         ], corrected_destination=corrected)

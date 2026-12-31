@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
 
-import ProfileChart, { ProfileBand, useSvgId } from "@/features/route/ProfileChart/ProfileChart";
+import ProfileChart, { ProfileBand, ProfileLine, useSvgId } from "@/features/route/ProfileChart/ProfileChart";
 import ProfileOverview from "@/features/route/ProfileChart/ProfileOverview";
 import {
   areaUnder,
@@ -28,7 +28,7 @@ import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegmen
 import BurdenChipRow from "./BurdenChipRow";
 import { burdenChips, climbSlopes, lensLevel, levelShade } from "./burdenProfile";
 import { distanceTicks } from "./distanceTicks";
-import { ELEVATION_LAYER, layerLine, layerValueAtKm } from "./profileLayers";
+import { elevationLine, layerValueAtKm } from "./profileLayers";
 
 const BAND_HEIGHT = "0.6rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
@@ -87,7 +87,7 @@ export default function RouteProfile({
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
   const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, longest?.km ?? 0, selected);
-  const elevation = useMemo(() => layerLine(scale.columns, ELEVATION_LAYER), [scale]);
+  const elevation = useMemo(() => elevationLine(scale.columns), [scale]);
   const { chips, initiallyShown } = useMemo(() => burdenChips(penalty.axis_seconds), [penalty]);
   // 出す軸は候補ごとに選び直す（別の候補を選ぶと、その候補の1分以上の軸へ戻す）。
   const [choice, setChoice] = useState<{ penalty: PenaltyBreakdown; ids: readonly string[] } | null>(null);
@@ -112,13 +112,12 @@ export default function RouteProfile({
 
   const range = elevation.range;
   const yOf = heightScale(range, LINE_TOP, LINE_BOTTOM);
-  const unit = ELEVATION_LAYER.draw.unit;
   const valueTicks =
     range === null
       ? []
       : [
-          { y: yOf(range.max), label: `${Math.round(range.max)}${unit}` },
-          { y: yOf(range.min), label: `${Math.round(range.min)}${unit}` },
+          { y: yOf(range.max), label: `${Math.round(range.max)}m` },
+          { y: yOf(range.min), label: `${Math.round(range.min)}m` },
         ];
   const spotY = (ratio: number) => {
     const { startKm, endKm } = scale.view;
@@ -224,16 +223,7 @@ export default function RouteProfile({
           }))}
         >
           {axis.ticks.map(({ km }) => (
-            <line
-              key={km}
-              x1={scale.xOf(km)}
-              x2={scale.xOf(km)}
-              y1={0}
-              y2={PROFILE_VIEW_HEIGHT}
-              className="stroke-current text-border"
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
+            <ProfileLine key={km} x={scale.xOf(km)} className="stroke-current text-border" strokeWidth={1} />
           ))}
           {elevationShape(scale.xOf, "chart")}
         </ProfileChart>

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.api.admin_auth import require_admin_basic_auth
 from app.api.dependencies import get_cost_axis_admin_service
 from app.domain.cost_axes import CostAxisDefinitions
-from app.services.cost_axis_service import CostAxesRejectedError, CostAxisAdminService
+from app.services.cost_axis_service import CostAxisAdminService
 
 router = APIRouter(
     prefix="/api/admin/cost-axes", tags=["cost-axis-admin"], dependencies=[Depends(require_admin_basic_auth)]
@@ -30,7 +30,4 @@ async def replace_cost_axes(
     definitions: CostAxisDefinitions,
     service: CostAxisAdminService = Depends(get_cost_axis_admin_service),
 ) -> CostAxisDefinitions:
-    try:
-        return await service.replace(definitions)
-    except CostAxesRejectedError as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return await service.replace(definitions)

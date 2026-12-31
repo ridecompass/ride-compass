@@ -85,6 +85,18 @@ describe("地図に置く地点", () => {
     expect(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, MAP_PLACED) })).toBeInTheDocument();
   });
 
+  it("ピンはボタンの役割を持ち、キーボードでフォーカスしてEnterを押すと、その位置の地点の小窓を開く", async () => {
+    const { user } = renderHome();
+    await placeOnMap(user, DESTINATION, "destination");
+    expect(screen.queryByRole("group", { name: translate("map.popup.spotActions") })).toBeNull();
+
+    act(() => screen.getByRole("button", { name: DESTINATION_NAME }).focus());
+    await user.keyboard("{Enter}");
+    await user.click(spotButton("origin"));
+
+    expect(marksAt(DESTINATION)).toHaveLength(2);
+  });
+
   it("名前のある点を押すと小窓を開き、そのボタンでどの画面からでもルート設定へ移って、その点へその名前で置く。小窓を開いている間に何も無い所を押すと閉じるだけ", async () => {
     const shop: Coordinates = { latitude: 35.71, longitude: 139.71 };
     const pointed = [
@@ -124,7 +136,7 @@ describe("地図に置く地点", () => {
     const [waypointMark, destinationMark] = marksAt(shop).map(({ element }) => element);
     expect(waypointMark).toHaveAccessibleName(WAYPOINT_1_NAME);
     expect(destinationMark).toHaveAccessibleName(DESTINATION_NAME);
-    expect(screen.getByRole("img", { name: ORIGIN_NAME })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ORIGIN_NAME })).toBeInTheDocument();
   });
 
   it.each([

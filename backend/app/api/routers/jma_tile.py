@@ -3,10 +3,10 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app.api.cache_policy import IMMUTABLE_TILE, JMA_TARGET_TIMES
+from app.api.cache_policy import IMMUTABLE_TILE, JMA_NOT_YET_DELIVERED, JMA_TARGET_TIMES, JMA_TILE_NOT_FOUND
 from app.api.dependencies import get_jma_tile_client
 from app.api.rate_limit import enforce_rate_limit
-from app.api.routers._tile_http import JMA_NOT_YET_DELIVERED_REPLIES, JMA_TILE_REPLIES
+from app.api.routers._tile_http import found
 from app.config import settings
 from app.infrastructure.jma_tile_client import JmaTileClient, is_target_times_path
 from app.infrastructure.jma_tile_index import JmaTileIndex, get_index
@@ -66,7 +66,6 @@ async def jma_tile_proxy(
         partial(enforce_rate_limit, request, "jma-tile", settings.jma_tile_rate_limit_per_minute),
     )
     # 空と分かったタイルを覚えるのは404が確定したパスだけなので、覚えた空もこの選び方で確定の側に入る。
-    replies = JMA_TILE_REPLIES if is_final_absence(path) else JMA_NOT_YET_DELIVERED_REPLIES
-    content, content_type = replies.found(tile)
+    content, content_type = found(tile, JMA_TILE_NOT_FOUND if is_final_absence(path) else JMA_NOT_YET_DELIVERED)
     policy = JMA_TARGET_TIMES if is_target_times_path(path) else IMMUTABLE_TILE
     return Response(content=content, media_type=content_type, headers={"Cache-Control": policy.header()})

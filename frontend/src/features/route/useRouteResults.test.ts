@@ -188,7 +188,7 @@ describe("選ぶ", () => {
     generated(rendered);
     pressSegment(rendered);
 
-    act(() => rendered.result.current.selectReused(SECOND));
+    act(() => rendered.result.current.showRoute(SECOND, true));
 
     const { result } = rendered;
     expect(result.current.selectedCandidate).toEqual(SECOND);
