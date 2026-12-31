@@ -1,7 +1,7 @@
 """`domain/cycling_speed.py`——平地・無風の巡航速度から出力を逆算し、区間の断面の点の間ごとに勾配・風・路面から速さを解いて
 区間の所要時間と、平地を越えて踏んだ体力の内訳にする走行モデル。空気抵抗の密度は区間の標高と気温から出す。
 
-入口は`RiderProfile`・`wheel_power_w`・`top_speed_kmh`・`SegmentSpeedModel`（`travel_seconds`・`ride`）・
+入口は`RiderProfile`・`wheel_power_w`・`top_speed_kmh`・`SegmentSpeedModel`（`travel_seconds`・`ride`・`leaving_ms`・`ride_joined`）・
 `crr_for_surface`。押して歩く・担いで運ぶ区間は、区分の判定（`domain/road_classes.py: class_rows`）を通して渡す。
 期待値は走行方程式（公開の物理）と、モデルが約束する性質（平地・無風なら巡航速度に戻る・向かい風で遅くなる・上下限で止まる）から書く。
 
@@ -18,7 +18,7 @@ from hypothesis import strategies as st
 
 from app.domain import cycling_speed
 from app.domain.attributes import CategoricalColumn
-from app.domain.cycling_speed import STANDARD_TEMPERATURE_C, RiderProfile, SegmentSpeedModel
+from app.domain.cycling_speed import STANDARD_TEMPERATURE_C, Joins, RiderProfile, SegmentSpeedModel
 from app.domain.elevation_profile import GradeDistribution, profile_spans
 from app.domain.road_classes import class_rows
 from app.domain.route_request import MAX_ASSUMED_SPEED_KMH, MIN_ASSUMED_SPEED_KMH
@@ -290,6 +290,61 @@ def test_the_momentum_follows_the_equation_of_motion(first_grade, second_grade):
     assert float(ride.seconds[0]) == pytest.approx(300.0 / entering + seconds, rel=0.005)
     assert float(ride.gravity_extra_j[0]) == pytest.approx(
         (first_power - flat_power_w) * 300.0 / entering + (power - flat_power_w) * pushing, rel=0.02)
+
+
+#: 走りの内訳の欄。
+_RIDE_PARTS = ("seconds", "gravity_extra_j", "air_extra_j", "rolling_extra_j")
+
+
+def _following(elevations: list[list[float | None]], headwind: float = 0.0, *, joined: bool = True,
+               walking: list[bool] | None = None) -> tuple[SegmentSpeedModel, dict[str, list[float]], dict[str, float]]:
+    """200mの区間`elevations`を並べた道の`(模型, 区間ごとの走り, 最後の区間が1つ前の区間の勢いで変わる分)`。"""
+    n = len(elevations)
+    model = SegmentSpeedModel(RIDER, profile_spans(road_profiles(*elevations), np.full(n, 200.0)), np.full(n, 200.0),
+                              np.full(n, RIDER.crr), np.zeros(n), TUNED, None if walking is None else np.array(walking))
+    joins = Joins(np.minimum(np.arange(n + 1), n - 1), np.arange(1, n), np.full(n - 1, joined), np.arange(n))
+    rides, changes = model.ride_joined(np.full(n, headwind), np.zeros(n), _standard(n), 1.0, joins)
+    return (model, {name: getattr(rides, name).tolist() for name in _RIDE_PARTS},
+            {name: float(getattr(changes, name)[-1]) for name in _RIDE_PARTS})
+
+
+@pytest.mark.parametrize("headwind", [0.0, 5.0], ids=["無風", "向かい風"])
+@pytest.mark.parametrize(
+    "road",
+    [[0.0, 0.0, 6.0], [6.0, 0.0, 6.0], [-8.0, 6.0, 6.0], [0.0, 0.0, -8.0]],
+    ids=["平地から短い坂へ", "下りから登りへ", "登りから平地へ", "平地から下りへ"],
+)
+def test_a_road_cut_into_two_segments_is_ridden_like_the_uncut_road(road, headwind):
+    """1つ前の区間の終わりの速さで次の区間へ入るので、道のデータが1本の道を2つの区間に切っていても、切らない1本の道と同じ秒と体力に
+    なる——橋や堤防へ上がる短い坂の手前に区間の切れ目があるだけで、坂の全部を踏んだことにしない。"""
+    model, rides, change = _following([road[:2], road[1:]], headwind)
+    uncut = SegmentSpeedModel(RIDER, profile_spans(road_profiles(road), np.array([400.0])), np.array([400.0]),
+                              np.array([RIDER.crr]), np.zeros(1), TUNED).ride(np.array([headwind]), np.zeros(1), _standard(1), 1.0)
+    entering = model.leaving_ms(np.array([headwind]), np.zeros(1), _standard(1), np.array([0]))
+    second = model.ride(np.array([headwind]), np.zeros(1), _standard(1), 1.0, np.array([1]), entering)
+
+    assert abs(change["seconds"]) > 0.1
+    for name in _RIDE_PARTS:
+        assert sum(rides[name]) + change[name] == pytest.approx(float(getattr(uncut, name)[0]), rel=2e-3, abs=1e-3), name
+        assert float(getattr(second, name)[0]) == pytest.approx(rides[name][1] + change[name], rel=1e-5, abs=1e-3), name
+
+
+@pytest.mark.parametrize(
+    ("elevations", "options"),
+    [
+        ([[0.0, 0.0], [0.0, 6.0]], {"joined": False}),
+        ([[0.0, 0.0], [0.0, 6.0]], {"walking": [False, True]}),
+        ([[0.0, 0.0], [0.0, 6.0]], {"walking": [True, False]}),
+        ([[0.0, None, 0.0], [0.0, 6.0]], {}),
+        ([[0.0, 0.0], [0.0, None, 6.0]], {}),
+    ],
+    ids=["その場で折り返す", "押して歩く道へ入る", "押して歩く道から出る", "標高の無い所のある道から", "標高の無い所のある道へ"],
+)
+def test_the_momentum_stops_where_the_ride_does_not_go_on(elevations, options):
+    """向きが逆になる折り返しと、決まった速さで歩く道と、勾配の分からない所のある道の前後では、勢いを引き継がない。"""
+    _, _, change = _following(elevations, **options)
+
+    assert set(change.values()) == {0.0}
 
 
 def test_a_road_without_elevation_runs_the_slopes_of_the_whole_network():

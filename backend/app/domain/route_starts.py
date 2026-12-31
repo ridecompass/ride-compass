@@ -117,8 +117,8 @@ class RouteStarts:
     def _gap(self, stops: Sequence[int], legs: list[np.ndarray], k: int, target_m: float | None, ways: int) -> Gap:
         """`k`番目の間。目標距離が無ければ、その場で折り返す道は入れない。"""
         costs, longest = self._costs, np.inf if target_m is None else target_m * (1 + self._margin)
-        rest = np.concatenate([np.zeros(0, dtype=np.int64), *(leg for index, leg in enumerate(legs) if index != k)])
-        rest_m, rest_cost = float(costs.length_m[rest].sum()), float(costs.cost[0, rest].sum())
+        rest = [leg for index, leg in enumerate(legs) if index != k and len(leg)]
+        rest_m, rest_cost = sum((float(costs.length_m[leg].sum()) for leg in rest), 0.0), sum((float(costs.ride(leg).spent[-1]) for leg in rest), 0.0)
         there, arriving = self._leaving(stops, k, longest), self._arriving(stops, k)
         back = self._table.reach(arriving, np.zeros(len(arriving)), np.zeros(len(arriving)), longest, to_root=True)
         # 表には、その場で折り返すつながりが無い。

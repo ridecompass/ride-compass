@@ -11,6 +11,7 @@
 """
 
 import dataclasses
+from collections.abc import Sequence
 from datetime import datetime
 
 import numpy as np
@@ -29,6 +30,7 @@ from app.domain.road_network import MaterialFills
 from app.domain.map_marks import RideBandRows, ride_band_cost_multiplier
 from app.domain.road_avoidance import AvoidanceLevel, level_multipliers, road_avoidance_masks
 from app.domain.road_classes import EMPTY_ROAD_CLASSES, class_material_id
+from app.domain.turn_structure import TurnExpandedStructure, TurnKind
 from app.domain.wind_height import WindHeights
 from tests.weather_forecast import weather_forecast
 from tests.cost_axes_fixture import GRAVEL_BURDEN, cost_axes
@@ -101,9 +103,23 @@ def _composer(matrix: SearchMaterials, *, levels: list[AvoidanceLevel] | None = 
     )
 
 
+def _turns(composer: LegCostComposer, pairs: Sequence[tuple[int, int]] = ()) -> TurnExpandedStructure:
+    """探索の行の組`pairs`（遷移元の昇順）だけを、まっすぐに進む遷移に持つ構造。"""
+    n, count = len(composer.distance_m), len(pairs)
+    return TurnExpandedStructure(
+        state_count=n, indptr=np.searchsorted([source for source, _ in pairs], np.arange(n + 1)), target_state=np.array([target for _, target in pairs], dtype=int),
+        turn_seconds=np.zeros(count), turn_kickoffs=np.zeros(count), turn_kind=np.full(count, TurnKind.STRAIGHT),
+        edge_from=np.zeros(n), edge_to=np.zeros(n), start_bearing_deg=np.zeros(n), end_bearing_deg=np.zeros(n))
+
+
 def _leg(composer: LegCostComposer) -> LegCostArrays:
     """どの区間も、出発の時刻に走るレグ。"""
-    return composer.compose(0.0, 0.0)
+    return composer.compose(0.0, 0.0, _turns(composer))
+
+
+def _alone(rows: int) -> np.ndarray:
+    """どの行にも、勢いを引き継ぐ前の区間が無い（`values_at_rows`の`before`）。"""
+    return np.full(rows, -1)
 
 
 def _snapshot(matrix, **kwargs):
@@ -114,7 +130,8 @@ def _shown(matrix, **kwargs) -> tuple[LegCostArrays, LegValues]:
     """`_snapshot`のレグと、その全区間の表示の値（区間の表示と同じく、レグと同じ時刻で合成し直したもの）。"""
     composer = _composer(matrix, **kwargs)
     leg = _leg(composer)
-    return leg, composer.values_at_rows(np.arange(len(matrix.distance_m)), leg)
+    n = len(matrix.distance_m)
+    return leg, composer.values_at_rows(np.arange(n), _alone(n), leg)
 
 
 # --- 所要時間 -------------------------------------------------------------
@@ -224,7 +241,7 @@ def test_each_segment_is_timed_with_the_wind_at_its_own_passage():
     assert ends == pytest.approx([0.5, 1.5, 2.5], abs=1 / 30)
     for hour, (begin, end) in enumerate(zip([0.0, *ends], ends, strict=False)):
         still = _leg(_composer(_matrix(1), series=weather_forecast(START, [float(hour)] * 2)))
-        assert composer.compose(begin, end).travel_seconds_lazy.tolist() == still.travel_seconds_lazy.tolist()
+        assert composer.compose(begin, end, _turns(composer)).travel_seconds_lazy.tolist() == still.travel_seconds_lazy.tolist()
 
 
 def test_values_recomposed_for_the_rows_on_the_route_match_the_composition_used_by_the_search():
@@ -232,15 +249,32 @@ def test_values_recomposed_for_the_rows_on_the_route_match_the_composition_used_
     和になる（探索コストと表示の一致）。"""
     matrix = _matrix(3, bearing=[NORTH, SOUTH, 90.0], gradient=[0.0, 3.0, -2.0])
     composer = _composer(matrix, parameters=STRENGTH, series=weather_forecast(START, [0.0, 6.0]))
-    leg = composer.compose(0.6, 1.4)
+    leg = composer.compose(0.6, 1.4, _turns(composer))
 
-    values = composer.values_at_rows(np.array([2, 0]), leg)
-    whole = composer.values_at_rows(np.arange(3), leg)
+    values = composer.values_at_rows(np.array([2, 0]), _alone(2), leg)
+    whole = composer.values_at_rows(np.arange(3), _alone(3), leg)
 
     penalty = sum(values.penalty_by_axis.values(), np.zeros(2))
     assert leg.cost_lazy[[2, 0]] == pytest.approx(leg.travel_seconds_lazy[[2, 0]] + penalty, rel=1e-6)
     assert {a: v.tolist() for a, v in values.penalty_by_axis.items()} == {
         a: v[[2, 0]].tolist() for a, v in whole.penalty_by_axis.items()}
+
+
+def test_the_momentum_from_the_road_before_changes_the_search_cost_and_the_shown_values_alike():
+    """前の区間の勢いで変わる分も、探索の費用と区間の表示で同じ: 平地から坂へ入る区間の費用は、表示の所要時間に避け方の倍率を掛けたものと
+    代償の秒の和で、勢いを引き継がないときより軽い。探索の行順が区間の順と違っても、遷移の区間を取り違えない。"""
+    matrix = _matrix(3, distance=100.0, bearing=[NORTH, NORTH, SOUTH], gradient=[4.0, 0.0, 0.0])
+    composer = _composer(matrix, lazy=[1, 2, 0], levels=["avoid", "pass", "pass"], parameters=STRENGTH,
+                         series=weather_forecast(START, [3.0, 3.0]))
+    leg = composer.compose(0.0, 0.0, _turns(composer, [(0, 2), (1, 2)]))  # 平地の2本（向かい風・追い風）から坂へ
+
+    for turn, before in enumerate((1, 2)):
+        shown = composer.values_at_rows(np.array([0]), np.array([before]), leg)
+        cost = float(leg.cost_lazy[2] + leg.momentum_cost[turn])
+        seconds = float(leg.travel_seconds_lazy[2] + leg.momentum_seconds[turn])
+        assert cost < leg.cost_lazy[2] and seconds < leg.travel_seconds_lazy[2]
+        assert float(shown.avoided_seconds[0]) == pytest.approx((AVOID - 1.0) * seconds, rel=1e-5)
+        assert cost == pytest.approx(AVOID * seconds + float(sum(shown.penalty_by_axis.values())[0]), rel=1e-5)
 
 
 # --- 所要時間の欠け ---------------------------------------------------

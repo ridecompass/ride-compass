@@ -52,7 +52,7 @@ def select_routes(context: RoadGraphContext, stops: PlacedStops, target_m: float
     """`stops`を順に通るルートを探して選ぶ。`target_m`は目標距離（指定が無ければNone）。`untried`は前の検索が残した材料で、あればその続きを探す
     （同じ条件・同じ出発時刻の要求で使う）。"""
     started, rules = start_timer(), RouteRules.of(context.tuning)
-    begins = 0.0 if not stops.ridden else _hours_to_ride(context, stops.ridden)
+    begins = 0.0 if not stops.ridden else legs_along(context, stops.ridden)[2]
     places, placed_roads = _places(context, stops)
     first = _road_costs(context, begins, begins)
     built = {k: fixed_road(first, road.pressed, _on_line(context, first, road.line, ON_LINE_M)) for k, road in placed_roads.items()}
@@ -135,12 +135,6 @@ def _traced(context: RoadGraphContext, stops: PlacedStops, route: MeasuredRoute,
                       road_joins=road_joins)
 
 
-def _hours_to_ride(context: RoadGraphContext, path: tuple[int, ...]) -> float:
-    (legs, _), turns = legs_along(context, path), context.turn_structure
-    seconds = sum(float(context.legs[leg].travel_seconds_lazy[edge]) for edge, leg in zip(path, legs, strict=True))
-    return (seconds + float(turns.turn_seconds[turns.transitions_between(path[:-1], path[1:])].sum())) / 3600
-
-
 def _hours_ahead(context: RoadGraphContext, first: RoadCosts, begins: float, places: list[int], fixed: dict[int, np.ndarray],
                  target_m: float | None, rules: RouteRules) -> float:
     """道の値を用意する、出発からの時間。目標距離があれば一番長いルートを平均の速さで、点を置いていれば（目標距離では着けない時に選ぶ）か目標距離が
@@ -168,21 +162,23 @@ def _road_costs(context: RoadGraphContext, begins: float, hours: float) -> RoadC
     # 足すつながりは、それぞれの区間の並びの最後へ入れる。
     at = np.asarray(turns.indptr, dtype=np.int64)[added + 1]
     by_turn = np.asarray(context.transition_cost, dtype=np.float64)
-    turn_cost = np.empty((len(legs), len(by_turn) + len(added)), dtype=EDGE_VALUE_DTYPE)
+    turn_seconds = np.asarray(turns.turn_seconds, dtype=np.float64)
+    scales = np.stack([composer.cost_scale_of(leg) for leg in legs])
+    turn_cost, turn_burden, momentum_seconds = np.empty((3, len(legs), len(by_turn) + len(added)), dtype=EDGE_VALUE_DTYPE)
     for index, leg in enumerate(legs):
-        blocked = by_turn.copy()
+        blocked = by_turn + leg.momentum_cost
+        turn_burden[index] = np.insert(blocked - turn_seconds - scales[index][turns.target_state] * leg.momentum_seconds, at, uturn)
         blocked[leg_turns(context, leg)] = np.inf
         turn_cost[index] = np.insert(blocked, at, uturn)
-    turn_seconds = np.asarray(turns.turn_seconds, dtype=np.float64)
+        momentum_seconds[index] = np.insert(leg.momentum_seconds, at, 0.0)
     cost, seconds = (np.stack([getattr(leg, name) for leg in legs]).astype(np.float64) for name in ("cost_lazy", "travel_seconds_lazy"))
-    scales = np.stack([composer.cost_scale_of(leg) for leg in legs])
     finite = np.where(np.isfinite(seconds), seconds, 0.0)
     return RoadCosts(
         indptr=np.asarray(turns.indptr, dtype=np.int64) + np.searchsorted(added, np.arange(turns.state_count + 1)),
         target_state=np.insert(turns.target_state, at, reverse[added]),
         edge_from=turns.edge_from, edge_to=turns.edge_to, length_m=context.statics.edge_length_m, reverse_edge=reverse,
         cost=cost, seconds=seconds, burden=np.where(np.isfinite(cost), np.where(np.isfinite(cost), cost, 0.0) - scales * finite, 0.0),
-        turn_cost=turn_cost, turn_seconds=np.insert(turn_seconds, at, 0.0), turn_burden=np.insert(by_turn - turn_seconds, at, uturn),
+        turn_cost=turn_cost, turn_seconds=np.insert(turn_seconds, at, 0.0), turn_burden=turn_burden, momentum_seconds=momentum_seconds,
         uturn_cost=uturn, step_ends=(np.array(context.leg_ends[first:-1]) - begins) * 3600,
         closed=ClosedAhead(lambda seconds: _closed(context, begins, begins + seconds / 3600, turns.state_count, at), (hours - begins) * 3600))
 
