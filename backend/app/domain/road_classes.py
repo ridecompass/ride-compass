@@ -234,7 +234,7 @@ replace_road_classes = _loaded.replace
 def published_map_layers(definitions: RoadClassDefinitions) -> list[tuple[str, RoadMapLayer]]:
     """公開した分け方の地図の線の層を、画面が出す並び（群は`domain/map_display.py: MAP_LAYER_CATEGORIES`の順、その中は層の
     `sort_order`の順）で。凡例と道路タブの見出しが同じ並びに従う。群は宣言にあるもの（`undeclared_references`）。"""
-    groups = [category.key for category in MAP_LAYER_CATEGORIES]
+    groups: list[str] = [category.key for category in MAP_LAYER_CATEGORIES]
 
     def position(item: tuple[str, RoadMapLayer]) -> tuple[int, int]:
         return (groups.index(item[1].group_key), item[1].sort_order)
