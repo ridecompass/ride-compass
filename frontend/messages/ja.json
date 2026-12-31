@@ -231,6 +231,7 @@
       "reused": "編集したルートは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルートの候補",
       "burden": "負荷 <amount></amount>",
+      "avoidedRoad": "避けたい道 {km}",
       "sort": {
         "label": "並べ替え",
         "current": "並び: {order}",

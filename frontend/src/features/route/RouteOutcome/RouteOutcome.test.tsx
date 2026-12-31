@@ -17,6 +17,7 @@ import type { EditedRoute } from "@/features/route/useRouteResults";
 import { candidateName } from "@/features/route/routeTabLabel";
 import { translate } from "@/i18n/config";
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
+import { makeRouteSegment } from "@/testing/routeFixtures";
 import { FAST, SLOW, generationOf, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
 beforeEach(() => {
@@ -177,6 +178,23 @@ describe("候補の一覧", () => {
       expect(button.textContent?.includes(translate("route.outcome.sort.figure.unit"))).toBe(perKm);
     },
   );
+
+  it("避けるにした道を通す候補だけに、避ける側の段で通した長さの合計を出し、好む段で通した道は数えない", () => {
+    const stretch = (level: "avoid" | "slight_avoid" | "prefer", distance_km: number, seconds: number) => ({
+      row_key: `surface.${level}`,
+      level,
+      distance_km,
+      seconds,
+    });
+    const segments = [
+      makeRouteSegment({ avoidance_stretches: [stretch("avoid", 0.8, 240), stretch("prefer", 2, -120)] }),
+      makeRouteSegment({ avoidance_stretches: [stretch("slight_avoid", 0.4, 60)] }),
+    ];
+    renderOutcome({ results: resultsOf({ generated: [{ ...FAST, segments }, SLOW] }) });
+    const avoided = translate("route.outcome.avoidedRoad", { km: "1.2km" });
+    expect(within(cards()[0]).getByRole("img", { name: avoided })).toBeVisible();
+    expect(within(cards()[1]).queryAllByRole("img")).toEqual([]);
+  });
 
   it("並べ方のボタンには今の並べ方を書き、開いた一覧で選んだ並べ方を結果へ渡す。周回の距離は目標に近い順と呼ぶ", async () => {
     const results = resultsOf({ generated: [FAST, SLOW], distanceGoalKm: 20 });

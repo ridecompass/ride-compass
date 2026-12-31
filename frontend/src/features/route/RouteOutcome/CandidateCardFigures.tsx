@@ -7,6 +7,7 @@ import {
   FastestRouteIcon,
   LeastBurdenRouteIcon,
   LightestRouteIcon,
+  WarningTriangleIcon,
 } from "@/components/ui/icons/lucideIcons";
 import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
@@ -125,6 +126,13 @@ export function CandidateCardFigures({
     if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
     return formatMetric({ digits: 1, unit: t("outcome.sort.figure.unit") }, seconds / 60);
   };
+  // 避ける側の段で通した道は、倍率が秒を足した行（好む段の行は0以下）。
+  const avoidedKm = route.segments
+    .flatMap((segment) => segment.avoidance_stretches)
+    .filter((stretch) => stretch.seconds > 0)
+    .reduce((sum, stretch) => sum + stretch.distance_km, 0);
+  const avoided = formatMetric(DISTANCE_SHOWN, avoidedKm);
+  const avoidedName = t("outcome.avoidedRoad", { km: avoided });
   return (
     <>
       <CardValue text={formatDurationShort(duration)} sorted={sort === "duration"} />{" "}
@@ -138,6 +146,22 @@ export function CandidateCardFigures({
           t.rich("outcome.burden", {
             amount: () => <CardValue text={formatPenalty(route.penalty.burden_seconds)} sorted={sort === "burden"} />,
           })
+        )}
+        {/* 避けるにした道を通す候補だけに出す（値だけを見て選ぶと、走り出してから避けたい道に入って気づく）。
+            表示の桁で0kmに丸まる長さ（交差点で渡るだけ等）は、通すと言わない。 */}
+        {avoided !== formatMetric(DISTANCE_SHOWN, 0) && (
+          <>
+            {" "}
+            <span
+              role="img"
+              aria-label={avoidedName}
+              title={avoidedName}
+              className="ml-1 inline-flex items-center gap-0.5 text-warning-strong"
+            >
+              <WarningTriangleIcon size={10} aria-hidden />
+              {avoided}
+            </span>
+          </>
         )}
       </span>
     </>
