@@ -8,7 +8,7 @@
 """
 import numpy as np
 from numba import njit
-from app.domain.search_graph import SEARCH_INDEX_DTYPE, build_lazy_road_graph, kept_rows, range_members, reverse_edge_indices, reversed_rows, row_starts
+from app.domain.search_graph import SEARCH_INDEX_DTYPE, build_lazy_road_graph, kept_rows, range_members, reverse_edge_indices, reversed_rows, row_starts, sorted_position
 
 #: 切り口を探すとき、並べた点の両端のこの割合ずつを、必ず別の側に置く。
 _FIXED_SHARE = 0.25
@@ -374,14 +374,7 @@ def shortcut_positions(start: np.ndarray, to: np.ndarray, low: np.ndarray, high:
     """（低いほう・高いほう）の組ごとの、近道の一覧での位置。一覧にある組だけを渡す。"""
     found = np.empty(len(low), dtype=np.int64)
     for k in range(len(low)):
-        a, b = start[low[k]], start[low[k] + 1]
-        while a < b:
-            middle = (a + b) // 2
-            if to[middle] < high[k]:
-                a = middle + 1
-            else:
-                b = middle
-        found[k] = a
+        found[k] = sorted_position(to, start[low[k]], start[low[k] + 1], high[k])
     return found
 
 

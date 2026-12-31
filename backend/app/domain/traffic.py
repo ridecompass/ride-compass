@@ -419,12 +419,11 @@ def has_supply_poi_tag(tags: Mapping[str, str]) -> bool:
     return any((value := tags.get(key)) is not None and (key, value.strip(" ").lower()) in SUPPLY_POI_TAGS
                for key in _SUPPLY_POI_TAG_KEYS)
 
-#: 信号の判定。**`TAG_KIND_RULES`と違い、値を正規化せずそのまま比べる**——
-#: 現行の判定がそうであり、ここで揃えると付く信号の数が変わる。
+#: 信号の判定。値は`normalized_text_sql`で揃えてから比べるので、種別が信号の点は必ず当たる。
 TRAFFIC_SIGNAL_SQL = (
-    "(tags->>'highway' = 'traffic_signals'"
-    " OR (tags->>'highway' = 'crossing'"
-    "     AND position('signals' in coalesce(tags->>'crossing', '')) > 0))"
+    f"({normalized_text_sql("tags->>'highway'")} = 'traffic_signals'"
+    f" OR ({normalized_text_sql("tags->>'highway'")} = 'crossing'"
+    f"     AND position('signals' in {normalized_text_sql("coalesce(tags->>'crossing', '')")}) > 0))"
 )
 
 #: 道の形の向き（始点→終点）にだけ通れる道・逆にだけ通れる道の通行方向。

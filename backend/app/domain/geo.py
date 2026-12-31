@@ -63,19 +63,24 @@ class LatLonPoint(NamedTuple):
 KM_PER_DEGREE_LATITUDE = 111.0
 
 
-def km_per_degree_longitude(latitude: float) -> float:
+def km_per_degree_longitude[T: (float, np.ndarray)](latitude: T) -> T:
     """緯度`latitude`での経度1度あたりの概算距離（km、`KM_PER_DEGREE_LATITUDE`と同じ目安用途）。
 
     極では`cos`が0へ落ちるため下限を置く——この値で割る側（矩形のマージン・索引のセル幅）が
     ゼロ除算にならないように。
     """
-    return KM_PER_DEGREE_LATITUDE * max(math.cos(math.radians(latitude)), 1e-6)
+    return KM_PER_DEGREE_LATITUDE * np.maximum(np.cos(np.radians(latitude)), 1e-6)
+
+
+def plane_offsets_m[T: (float, np.ndarray)](north_deg: T, east_deg: T, latitude: T) -> tuple[T, T]:
+    """緯度`latitude`の所での、緯度の差`north_deg`・経度の差`east_deg`（度）を、地面の東・北の長さ（m）にしたもの。
+    `KM_PER_DEGREE_LATITUDE`と同じ目安用途で、`latitude`は点ごとの配列でもよい。"""
+    return east_deg * km_per_degree_longitude(latitude) * 1000, north_deg * KM_PER_DEGREE_LATITUDE * 1000
 
 
 def plane_m(latitudes: np.ndarray, longitudes: np.ndarray, origin: LatLon) -> tuple[np.ndarray, np.ndarray]:
     """`origin`を原点にした平面での東・北の位置（m）。`origin`のまわり数十kmの目安用途。比べる点どうしは同じ`origin`で測る。"""
-    return ((longitudes - origin.longitude) * km_per_degree_longitude(origin.latitude) * 1000,
-            (latitudes - origin.latitude) * KM_PER_DEGREE_LATITUDE * 1000)
+    return plane_offsets_m(latitudes - origin.latitude, longitudes - origin.longitude, np.asarray(origin.latitude))
 
 
 #: `degrees_covering_m`の箱が距離の判定を覆う緯度の上限（度）。これより極に近い所では箱が距離より狭くなり、
@@ -89,7 +94,7 @@ def degrees_covering_m(radius_m: float) -> float:
 
     経度1度は緯度1度より短いので、上限の緯度での経度1度で割れば経度・緯度のどちらの向きも覆う。
     """
-    return radius_m / (km_per_degree_longitude(COVERED_LATITUDE_LIMIT) * 1000.0)
+    return float(radius_m / (km_per_degree_longitude(COVERED_LATITUDE_LIMIT) * 1000.0))
 
 
 #: 地面の m で測る平面（日本の中ほどを中心にした正距方位図法）。中心から1,500km（北海道・沖縄）でも、近くの2点の間の

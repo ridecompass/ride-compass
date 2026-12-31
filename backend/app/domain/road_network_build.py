@@ -393,9 +393,9 @@ def _way_batches_of(ends: np.ndarray) -> np.ndarray:
 
 
 def _way_batches(way: np.ndarray) -> np.ndarray:
-    """束の境目の行（先頭の0と終わりの行数を含む）。境目は道の最初の行に揃え、1本の道を2つの束に分けない。"""
-    candidates = np.searchsorted(way, np.asarray(way[np.arange(0, len(way), _BATCH_ROWS)]), "left")
-    return np.unique(np.r_[candidates, len(way)]).astype(np.int64) if len(way) else np.zeros(1, dtype=np.int64)
+    """道ごとにまとまった行の道`way`の、束の境目の行（先頭の0と終わりの行数を含む）。1本の道を2つの束に分けない。"""
+    ends = np.r_[np.flatnonzero(run_starts(np.asarray(way)))[1:], len(way)] if len(way) else np.zeros(0, dtype=np.int64)
+    return np.r_[0, ends][_way_batches_of(ends)]
 
 
 def _point_ends(start: np.ndarray, batches: np.ndarray, total: int) -> np.ndarray:

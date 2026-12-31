@@ -33,10 +33,9 @@ from app.domain.elevation_profile import ProfileSpans
 from app.domain.graph import LeanEdge, edge_id_of, node_key
 from app.domain.geo import (
     COORDINATE_UNITS_PER_DEGREE,
-    KM_PER_DEGREE_LATITUDE,
     LatLon,
     LatLonPoint,
-    km_per_degree_longitude,
+    plane_m,
     to_degrees,
 )
 from app.domain.material_catalog import GRADIENT_PERCENT
@@ -442,9 +441,8 @@ def rows_in_disc(network: RoadNetwork, disc: SearchDisc) -> np.ndarray:
     center = disc.center
     nearest_lat = np.clip(center.latitude, to_degrees(network.edge_min_lat_e7[rows]), to_degrees(network.edge_max_lat_e7[rows]))
     nearest_lon = np.clip(center.longitude, to_degrees(network.edge_min_lon_e7[rows]), to_degrees(network.edge_max_lon_e7[rows]))
-    north_km = (nearest_lat - center.latitude) * KM_PER_DEGREE_LATITUDE
-    east_km = (nearest_lon - center.longitude) * km_per_degree_longitude(center.latitude)
-    return rows[north_km**2 + east_km**2 <= disc.radius_km**2]
+    east_m, north_m = plane_m(nearest_lat, nearest_lon, center)
+    return rows[east_m**2 + north_m**2 <= (disc.radius_km * 1000) ** 2]
 
 
 def _units_bound(rounding: Callable[[float], float], degrees: float) -> np.int32:

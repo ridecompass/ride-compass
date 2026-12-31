@@ -24,6 +24,7 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.sparse.linalg import spsolve
 
 from app.batch.road_graph import RoadGraph
+from app.domain.geo import plane_offsets_m
 from app.domain.gsi_tiles import PRODUCT_PRIORITY, ROAD_CENTERLINE_STATES
 from app.domain.search_graph import range_members
 from app.infrastructure.dem_elevation import elevations_at
@@ -56,7 +57,7 @@ class Lines:
     def of(cls, roads: NDArray[np.int64], length_m: NDArray[np.float64], line: NDArray[np.int64], lon_lat: NDArray[np.float64]) -> "Lines":
         """`length_m`は`roads`ごとの長さ、`line`は形の点`lon_lat`が`roads`の何番目の区間のものか。"""
         lon, lat = lon_lat.T
-        step = np.hypot(np.diff(lon, prepend=lon[:1]) * np.cos(np.radians(lat)), np.diff(lat, prepend=lat[:1]))
+        step = np.hypot(*plane_offsets_m(np.diff(lat, prepend=lat[:1]), np.diff(lon, prepend=lon[:1]), lat))
         starts = np.flatnonzero(np.diff(line, prepend=-1))
         along = np.cumsum(step)
         along -= along[starts][line]
@@ -143,7 +144,7 @@ def _same_structure(graph: RoadGraph, lines: Lines, end: NDArray[np.int64], from
                     structure: int) -> NDArray[np.bool_]:
     lon, lat = lines.at(graph, end, from_end_m)
     (lon0, lat0), (lon1, lat1) = (lines.at(graph, end, from_end_m + d) for d in (-1.0, 1.0))
-    return road_states(lon, lat, np.stack([(lon1 - lon0) * np.cos(np.radians(lat)), lat1 - lat0], axis=-1)) == structure
+    return road_states(lon, lat, np.stack(plane_offsets_m(lat1 - lat0, lon1 - lon0, lat), axis=-1)) == structure
 
 
 def _away_m(graph: RoadGraph, structure: NDArray[np.bool_], goes_on: NDArray[np.float64], limit_m: float) -> NDArray[np.float64]:

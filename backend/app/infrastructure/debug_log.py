@@ -141,6 +141,11 @@ def error_type_label(exc: BaseException) -> str:
     return type(exc).__name__
 
 
+def masked_point(latitude: float, longitude: float) -> str:
+    """常時のログに書く地点。緯度経度を`_round_floats`と同じ桁へ丸めた`(緯度,経度)`。"""
+    return f"({latitude:.{_ALWAYS_ON_FLOAT_PRECISION}f},{longitude:.{_ALWAYS_ON_FLOAT_PRECISION}f})"
+
+
 def _round_floats(value: object) -> object:
     """WARNINGログ用にfloat(座標等)を丸める。tuple/list/dictは再帰的に処理する。"""
     if isinstance(value, float):

@@ -41,6 +41,7 @@ from app.services.generation_slots import SEARCH_SEQUEL, SearchLeft
 from app.domain.route_request import NOTHING_TO_GENERATE, FixedPoints
 from app.domain.route_rules import RouteRules, reach_beyond
 from app.domain.route_search import order_of_length, order_of_total, quickest_route
+from app.infrastructure.debug_log import masked_point
 
 if TYPE_CHECKING:
     from app.services.road_graph_engine import RoadGraphEngine
@@ -119,8 +120,8 @@ def _route_id(kind: RouteKind, rank: int) -> str:
 
 
 def _origin_label(origin: Coordinates) -> str:
-    """常時のサマリログに書く出発地。小数2桁（≈1km）へ丸める（logging.md 基本原則4）。"""
-    return f"({origin.latitude:.2f},{origin.longitude:.2f})"
+    """常時のサマリログに書く出発地（logging.md 基本原則4）。"""
+    return masked_point(origin.latitude, origin.longitude)
 
 
 @dataclass(frozen=True)

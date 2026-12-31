@@ -22,7 +22,7 @@ from app.batch.fetch_cli import fetch_sources
 from app.batch.source_profile import load_source_profile
 from app.domain.region import tile_bounds_lonlat
 from app.infrastructure import dem_tile_store, road_centerline
-from app.domain.gsi_tiles import GSI_TILE_SIZE_PX
+from app.domain.gsi_tiles import DEM_PRODUCT_MAX_ZOOM, GSI_TILE_SIZE_PX
 from tests.source_ingest import ingest_records, way_record
 
 #: 道を置くz15のタイルT（東京）。x・yとも偶数なので、z14の親タイルの左上の4分の1に当たる。
@@ -76,7 +76,7 @@ async def test_only_the_tiles_a_road_passes_are_fetched_and_stored_per_product(
     await asyncio.to_thread(fetch_sources, profile, ["dem"])
 
     road_tiles = {15: {(X, Y), (X + 1, Y)}, 14: {(X // 2, Y // 2)}}
-    expected = {(product, zoom, x, y) for product, zoom in profile.source("dem").grid.products.items()
+    expected = {(product, zoom, x, y) for product, zoom in DEM_PRODUCT_MAX_ZOOM.items()
                 for x, y in road_tiles[zoom]}
     assert sorted(requested) == sorted(expected)
     served = {tile for tile in expected if tile[0] in SERVED}

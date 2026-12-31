@@ -31,18 +31,23 @@ class TimelineKind(StrEnum):
 class _TimelineKindNames(NamedTuple):
     #: 時系列の`significancyParts`の`type`（気象庁の表の種別の名前）。
     jma_type: str
-    #: 注意報級以上のコマを画面へ出すときの名前。
-    advisory_label: str
+    #: 現象の名前。
+    phenomenon: str
+
+    @property
+    def advisory_label(self) -> str:
+        """注意報級以上のコマを画面へ出すときの名前。"""
+        return f"{self.phenomenon}（注意報級）"
 
 
 TIMELINE_KINDS: dict[TimelineKind, _TimelineKindNames] = {
-    TimelineKind.THUNDER: _TimelineKindNames("雷危険度", "雷（注意報級）"),
-    TimelineKind.SNOW: _TimelineKindNames("雪危険度", "大雪（注意報級）"),
-    TimelineKind.SNOW_ACCRETION: _TimelineKindNames("着雪危険度", "着雪（注意報級）"),
-    TimelineKind.ICING: _TimelineKindNames("着氷危険度", "着氷（注意報級）"),
-    TimelineKind.AVALANCHE: _TimelineKindNames("なだれ危険度", "なだれ（注意報級）"),
-    TimelineKind.LOW_TEMPERATURE: _TimelineKindNames("低温危険度", "低温（注意報級）"),
-    TimelineKind.FROST: _TimelineKindNames("霜危険度", "霜（注意報級）"),
+    TimelineKind.THUNDER: _TimelineKindNames("雷危険度", "雷"),
+    TimelineKind.SNOW: _TimelineKindNames("雪危険度", "大雪"),
+    TimelineKind.SNOW_ACCRETION: _TimelineKindNames("着雪危険度", "着雪"),
+    TimelineKind.ICING: _TimelineKindNames("着氷危険度", "着氷"),
+    TimelineKind.AVALANCHE: _TimelineKindNames("なだれ危険度", "なだれ"),
+    TimelineKind.LOW_TEMPERATURE: _TimelineKindNames("低温危険度", "低温"),
+    TimelineKind.FROST: _TimelineKindNames("霜危険度", "霜"),
 }
 
 #: 区域の中を陸と海で分けた段のうち、陸の側の所の名前。

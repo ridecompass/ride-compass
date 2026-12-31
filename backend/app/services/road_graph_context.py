@@ -29,6 +29,7 @@ from app.domain.road_shapes import RoadShapes
 from app.domain.search_graph import LazyRoadGraph, SearchGraphStatics
 from app.domain.tuning import Tuning
 from app.domain.turn_structure import TurnExpandedStructure
+from app.infrastructure.debug_log import masked_point
 
 logger = logging.getLogger("ridecompass.graph")
 
@@ -135,8 +136,8 @@ def node_key_of(road: RoadSlice, node: int) -> str:
 
 
 def node_label(context: RoadGraphContext, node: int) -> str:
-    """常時のログに書くノードの地点。小数2桁の緯度経度で、OSMのidは書かない（logging.md 基本原則4）。"""
-    return f"({float(context.node_lat[node]):.2f},{float(context.node_lon[node]):.2f})"
+    """常時のログに書くノードの地点。OSMのidは書かない（logging.md 基本原則4）。"""
+    return masked_point(float(context.node_lat[node]), float(context.node_lon[node]))
 
 
 def refuse_at_nodes(context: RoadGraphContext, message: str, **nodes: int) -> NoReturn:

@@ -4,7 +4,7 @@
 「警報」と暑さ指数の「警戒」は別の意味の言葉で、同じ語にすると誤解を招く。
 
 色は白文字で読める濃さにし、テーマで変えない（警戒度は常に強調して出す）。気象庁と河川の氾濫は公式の警報として
-同じ配色を持ち、特別警報級は「最も警戒すべき段階」の色を使う。暑さ指数は気象庁の
+同じ配色を持ち、特別警報級は警報の赤系と見分けられる紫にする。暑さ指数は気象庁の
 警報と無関係の別の基準のため、一目で系統が違うと分かる別の配色にする。
 """
 
@@ -14,7 +14,6 @@ from app.domain.flood_forecast import FLOOD_LEVEL_LABELS
 from app.domain.jma_warning import JMA_LEVEL_LABELS
 from app.domain.warning_levels import WarningBadgeLevel
 from app.domain.wbgt import WBGT_LEVEL_LABELS
-from app.domain.weather_display import THUNDER_ACTIVITY_LEVELS
 
 WarningBadgeSource = Literal["jma", "wbgt", "flood"]
 
@@ -29,7 +28,7 @@ _OFFICIAL_COLORS: dict[WarningBadgeLevel, str] = {
     "advisory": "#f59e0b",
     "warning": "#dc2626",
     "severe_warning": "#be123c",
-    "emergency_warning": THUNDER_ACTIVITY_LEVELS[-1].color,
+    "emergency_warning": "#9333ea",
 }
 _WBGT_COLORS: dict[WarningBadgeLevel, str] = {
     "advisory": "#4d7c0f",

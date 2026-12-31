@@ -21,7 +21,6 @@ import asyncpg
 from app.batch.common import affected_rows
 from app.domain.geo import degrees_covering_m
 from app.domain.traffic import (
-    SIGNAL_KIND,
     TAG_KIND_RULES,
     TRAFFIC_SIGNAL_SQL,
     VENDING_PRIORITY,
@@ -60,13 +59,12 @@ INSERT INTO node_kinds (osm_node_id, kind)
 SELECT k.id, k.kind FROM ({tag_kind_sql(_source_nodes())}) k
 """
 
-#: 信号の点と、その場所の番号（`$1`はまとめる距離）。信号の判定（`TRAFFIC_SIGNAL_SQL`）に当たる点に、種別が信号の点を足す——
-#: 種別の規則は値を揃えてから比べるので、判定に当たらない書き方の信号もある。足すと、種別が信号の点は必ずどこかの場所に入る。
+#: 信号の点と、その場所の番号（`$1`はまとめる距離）。種別が信号の点も判定に当たるので、必ずどこかの場所に入る。
 _SIGNAL_NODES = f"""
 CREATE TEMP TABLE _signal_nodes ON COMMIT DROP AS
 SELECT s.id AS osm_node_id, s.geom, {stop_cluster_sql("s.geom", "$1", "true")} AS place_id
-FROM ({_source_nodes(", geom")}) s LEFT JOIN node_kinds k ON k.osm_node_id = s.id
-WHERE {TRAFFIC_SIGNAL_SQL} OR k.kind = '{SIGNAL_KIND}'
+FROM ({_source_nodes(", geom")}) s
+WHERE {TRAFFIC_SIGNAL_SQL}
 """
 
 _INSERT_PLACES = """

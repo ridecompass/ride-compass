@@ -22,7 +22,7 @@ import shapely
 from app.domain.attributes import CategoricalColumn, MaterialColumn
 from app.domain.drawn_roads import HIGHWAY_PROPERTY, ONE_WAY_AGAINST, ONE_WAY_ALONG, ONE_WAY_PROPERTY, drawn_rows
 from app.domain.feature_materials import FeatureMaterials
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, km_per_degree_longitude, to_degrees
+from app.domain.geo import LatLonPoint, plane_m, to_degrees
 from app.domain.material_catalog import DIRECTED_REGULATION_MATERIALS, HIGHWAY, ONEWAY
 from app.domain.hard_filters import HARD_FILTER_PROPERTY, directed_filter_column, hard_filter_column
 from app.domain.road_classes import (
@@ -203,8 +203,8 @@ def nearest_features(network: RoadNetwork, features: MapFeatures, lon: float, la
         return np.zeros(0, dtype=np.int64)
     points, owner = _feature_points(network, features)
     # 押した所を原点にした地面の m の線。
-    lines = shapely.linestrings((to_degrees(network.shape_lon_e7[points]) - lon) * km_per_degree_longitude(lat) * 1000.0,
-                                (to_degrees(network.shape_lat_e7[points]) - lat) * KM_PER_DEGREE_LATITUDE * 1000.0, indices=owner)
+    lines = shapely.linestrings(*plane_m(to_degrees(network.shape_lat_e7[points]), to_degrees(network.shape_lon_e7[points]), LatLonPoint(lat, lon)),
+                                indices=owner)
     nearest = np.asarray(shapely.distance(lines, shapely.Point(0.0, 0.0)))
     within = np.flatnonzero(nearest <= radius_m).tolist()
     return np.asarray(sorted(within, key=lambda feature: (nearest[feature], features.keys[feature]))[:limit], dtype=np.int64)

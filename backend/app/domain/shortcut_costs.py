@@ -15,23 +15,12 @@ from numba import njit
 
 from app.domain.road_costs import RoadCosts
 from app.domain.road_network import RoadNetwork
-from app.domain.search_graph import SEARCH_INDEX_DTYPE
+from app.domain.search_graph import SEARCH_INDEX_DTYPE, reversed_rows, sorted_position
 
 #: 段の番号の型。段の数は道路網の大きさの平方根ほどにしか増えない。
 _LEVEL_DTYPE = np.uint16
 #: 1回の上り下りでまとめて見る根の数。根ごとの重さと長さの組が、計算機が1度に読む64バイトに収まる数で、答えには効かない。
 ROOTS_AT_ONCE = 64 // (2 * np.dtype(np.float32).itemsize)
-
-
-@njit(cache=True, nogil=True)
-def _find(to, low, high, value):
-    while low < high:
-        middle = (low + high) >> 1
-        if to[middle] < value:
-            low = middle + 1
-        else:
-            high = middle
-    return low
 
 
 @njit(cache=True, nogil=True)
@@ -46,7 +35,7 @@ def _fill(order_of, indptr, target_state, reverse_edge, turn_cost, cost, length_
             if a < 0 or b < 0 or a == b or target == reverse_edge[state]:
                 continue
             start, to, table, metres, low, high = (up_start, up_to, up, up_m, a, b) if a < b else (down_start, down_from, down, down_m, b, a)
-            k = _find(to, start[low], start[low + 1], high)
+            k = sorted_position(to, start[low], start[low + 1], high)
             if k < start[low + 1] and to[k] == high:
                 value = np.float32(turn_cost[entry] + cost[target])
                 if value < table[k]:
@@ -63,7 +52,7 @@ def _levels(to, depth):
 
 @njit(cache=True, nogil=True, fastmath={"nnan", "nsz"})
 def _customize(orders, depth, up_start, up_level, down_start, down_level, below_up, below_down, up, down, up_m, down_m):
-    """順位`orders`（昇順）の近道の費用を、間に挟む低い順位から決める。`below_*`は、順位ごとの、それを上に持つ近道の位置（`_reversed`）。
+    """順位`orders`（昇順）の近道の費用を、間に挟む低い順位から決める。`below_*`は、順位ごとの、それを上に持つ近道の位置（`search_graph.py: reversed_rows`）。
     `up`・`down`は近道ごとの費用、`up_m`・`down_m`はその道の長さ。"""
     begin_up, low_up, at_up = below_up
     begin_down, low_down, at_down = below_down
@@ -101,23 +90,6 @@ def _customize(orders, depth, up_start, up_level, down_start, down_level, below_
             up_at[up_level[k]] = -1
         for k in range(down_start[order], down_start[order + 1]):
             down_at[down_level[k]] = -1
-
-
-@njit(cache=True, nogil=True)
-def _reversed(start, to):
-    """番号ごとの行き先の一覧の逆引き: 行き先ごとの、元の番号（昇順）と一覧の位置。"""
-    count = len(start) - 1
-    begin = np.zeros(count + 1, dtype=np.int64)
-    for value in to:
-        begin[value + 1] += 1
-    for order in range(count):
-        begin[order + 1] += begin[order]
-    free, low, at = begin.copy(), np.empty(len(to), dtype=np.int32), np.empty(len(to), dtype=np.int32)
-    for order in range(count):
-        for k in range(start[order], start[order + 1]):
-            low[free[to[k]]], at[free[to[k]]] = order, k
-            free[to[k]] += 1
-    return begin, low, at
 
 
 @njit(cache=True, nogil=True)
@@ -561,7 +533,7 @@ class ShortcutCosts:
         up, down, up_m, down_m = (np.empty(len(to), dtype=np.float32) for _, to in (*ends, *ends))
         filled = pool.submit(_fill, self.order_of, costs.indptr, costs.target_state, costs.reverse_edge, costs.turn_cost[0], costs.cost[0],
                              costs.length_m, *ends[0], *ends[1], up, down, up_m, down_m)
-        below_up, below_down, arriving = pool.map(_reversed, *zip(*ends, (costs.indptr, costs.target_state), strict=True))
+        below_up, below_down, arriving = pool.map(reversed_rows, *zip(*ends, (costs.indptr, costs.target_state), strict=True))
         filled.result()
         subtrees, rest = _tasks(self.parent, len(self.parent) // workers)
 

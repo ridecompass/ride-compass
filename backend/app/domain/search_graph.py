@@ -49,6 +49,18 @@ def row_starts(rows: np.ndarray, count: int) -> np.ndarray:
 
 
 @njit(cache=True, nogil=True)
+def sorted_position(values: np.ndarray, low: int, high: int, value: int) -> int:
+    """昇順の`values[low:high]`で、`value`より小さくない最初の位置（無ければ`high`）。"""
+    while low < high:
+        middle = (low + high) >> 1
+        if values[middle] < value:
+            low = middle + 1
+        else:
+            high = middle
+    return low
+
+
+@njit(cache=True, nogil=True)
 def reversed_rows(start: np.ndarray, to: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """行ごとに行き先を並べた表を、行き先から引く表へ直した`(行き先ごとの範囲, 元の行, 元の並びでの位置)`。元の行は昇順。"""
     begin = np.zeros(len(start), dtype=np.int64)

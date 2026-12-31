@@ -9,7 +9,7 @@ from numpy.typing import NDArray
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from app.domain.geo import KM_PER_DEGREE_LATITUDE, Latitude, LatLon, Longitude, km_per_degree_longitude
+from app.domain.geo import KM_PER_DEGREE_LATITUDE, Latitude, LatLon, Longitude, km_per_degree_longitude, plane_m, plane_offsets_m
 from app.domain.strict_model import StrictModel
 
 _Coordinate = TypeVar("_Coordinate", float, NDArray[np.float64])
@@ -133,10 +133,9 @@ class BoundingBox(StrictModel):
 
     def clear_km(self, point: LatLon) -> float:
         """地点から、この長さまでは矩形の中だと言える長さ（外の地点は負）。"""
-        return min(
-            (point.latitude - self.min_latitude) * KM_PER_DEGREE_LATITUDE, (self.max_latitude - point.latitude) * KM_PER_DEGREE_LATITUDE,
-            (point.longitude - self.min_longitude) * km_per_degree_longitude(point.latitude),
-            (self.max_longitude - point.longitude) * km_per_degree_longitude(point.latitude))
+        above_min = plane_offsets_m(point.latitude - self.min_latitude, point.longitude - self.min_longitude, point.latitude)
+        below_max = plane_offsets_m(self.max_latitude - point.latitude, self.max_longitude - point.longitude, point.latitude)
+        return float(min(*above_min, *below_max)) / 1000
 
     def contains(self, point: LatLon) -> bool:
         """地点が範囲に入るか（縁の上も入る）。"""
@@ -149,7 +148,7 @@ def bbox_covering_points(points: Sequence[LatLon], margin_km: float) -> Bounding
     地点の平均緯度で度へ換算する。"""
     center_lat = sum(p.latitude for p in points) / len(points)
     lat_margin_deg = margin_km / KM_PER_DEGREE_LATITUDE
-    lon_margin_deg = margin_km / km_per_degree_longitude(center_lat)
+    lon_margin_deg = margin_km / float(km_per_degree_longitude(center_lat))
     return BoundingBox(
         min_latitude=min(p.latitude for p in points) - lat_margin_deg,
         max_latitude=max(p.latitude for p in points) + lat_margin_deg,
@@ -176,12 +175,11 @@ class SearchDisc:
 
     def clear_km(self, point: LatLon) -> float:
         """地点から、この長さまでは円の中だと言える長さ（外の地点は負）。"""
-        return self.radius_km - float(self._away_km(np.float64(point.latitude), np.float64(point.longitude)))
+        return self.radius_km - float(self._away_km(np.array([point.latitude]), np.array([point.longitude]))[0])
 
-    def _away_km(self, latitudes: _Coordinate, longitudes: _Coordinate) -> _Coordinate:
+    def _away_km(self, latitudes: np.ndarray, longitudes: np.ndarray) -> np.ndarray:
         """中心からの距離。"""
-        return np.hypot((latitudes - self.center.latitude) * KM_PER_DEGREE_LATITUDE,
-                        (longitudes - self.center.longitude) * km_per_degree_longitude(self.center.latitude))
+        return np.hypot(*plane_m(latitudes, longitudes, self.center)) / 1000
 
 
 def _tile_lonlat(x: float, y: float, z: int) -> tuple[float, float]:

@@ -92,6 +92,8 @@ async def _is_signal(engine, tags: dict[str, str]) -> bool:
         ({"highway": "traffic_signals"}, True),
         # 横断歩道の位置に描かれた信号。`crossing`の値に`signals`を含むものを信号とする。
         ({"highway": "crossing", "crossing": "traffic_signals"}, True),
+        # 値は種別の規則と同じく、前後の空白と大文字小文字を揃えて読む。
+        ({"highway": " Crossing ", "crossing": "Traffic_Signals"}, True),
         ({"highway": "crossing", "crossing": "uncontrolled"}, False),
         # `crossing`の値だけでは、道路の横断歩道とは限らない。
         ({"railway": "crossing", "crossing": "traffic_signals"}, False),
