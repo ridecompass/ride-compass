@@ -436,11 +436,18 @@ class NodeKindRow(Base):
     """種別（信号・横断歩道・車止め・コンビニ等）の付いたノード。グラフの頂点でない点も持つ。"""
 
     __tablename__ = "node_kinds"
-    __table_args__ = (_vocabulary_check("node_kinds", "kind", NODE_KINDS), {"info": DERIVED})
+    __table_args__ = (
+        _vocabulary_check("node_kinds", "kind", NODE_KINDS),
+        # 点のタイルは、種別の付いた点だけを範囲で引く（ノードの生データの大半は種別を持たない）。
+        Index("idx_node_kinds_geom", "geom", postgresql_using="gist"),
+        {"info": DERIVED},
+    )
 
     osm_node_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     #: 分類器が付けた種別。
     kind: Mapped[str] = mapped_column(String, nullable=False)
+    #: ノードの生データの位置。
+    geom: Mapped[object] = mapped_column(Geometry("POINT", srid=4326, spatial_index=False), nullable=False)
 
 
 class SignalPlaceRow(Base):
