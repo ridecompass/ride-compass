@@ -10,7 +10,6 @@ import {
 } from "@/features/map/layers/mapLayers";
 import { useRowDetails } from "@/features/map/LegendCheckboxList/LegendRow";
 import { Callout } from "@/components/ui/Callout/Callout";
-import { Checkbox } from "@/components/ui/Checkbox/Checkbox";
 import type { MapIconComponent } from "@/components/ui/icons/icons";
 import { cn } from "@/lib/cn";
 import { Dot } from "@/components/ui/Dot/Dot";
@@ -18,7 +17,7 @@ import { ControlRow } from "@/components/ui/ControlRow/ControlRow";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { useShownDataStatus } from "@/features/map/useShownDataStatus";
 import { LegendBand } from "@/features/map/LegendBand/LegendBand";
-import { ZoomToShowButton } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
+import { ZoomOrCheckbox } from "@/features/map/ZoomToShowButton/ZoomToShowButton";
 import { textVariants } from "@/components/ui/Text/Text";
 import { translate } from "@/i18n/config";
 import LegendDetails, { type LegendFilterSummaryAxis } from "./LegendDetails";
@@ -147,15 +146,13 @@ export default function OverlayLayerRow({
       <ControlRow
         name={
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5" title={title}>
-            {outOfZoom ? (
-              <ZoomToShowButton target={layer.label} onPress={() => handlers.onZoomToLayer(layer.id)} />
-            ) : (
-              <Checkbox
-                checked={layer.on}
-                onCheckedChange={() => onToggle(layer.id, !layer.on)}
-                aria-label={layer.label}
-              />
-            )}
+            <ZoomOrCheckbox
+              target={layer.label}
+              onZoomToShow={outOfZoom ? () => handlers.onZoomToLayer(layer.id) : undefined}
+              checked={layer.on}
+              onCheckedChange={() => onToggle(layer.id, !layer.on)}
+              aria-label={layer.label}
+            />
             <span
               aria-hidden="true"
               className={cn("inline-flex w-5 flex-shrink-0 justify-center", outOfZoom && "opacity-50")}

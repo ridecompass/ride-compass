@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { roadClass } from "@/testing/clientConfig";
+import { ZOOM_TO_SHOW } from "@/testing/zoomToShow";
 
 import LegendCheckboxList from "./LegendCheckboxList";
 import { translate } from "@/i18n/config";
@@ -47,5 +48,33 @@ describe("LegendCheckboxList（凡例のチェック一覧）", () => {
       screen.getByRole("button", { name: translate("map.legend.descriptionToggle", { label: "舗装", open: "true" }) }),
     );
     expect(screen.queryByText("アスファルトの道")).toBeNull();
+  });
+
+  const zoomMarkOf = (target: string) =>
+    screen
+      .getAllByRole("button", { name: ZOOM_TO_SHOW })
+      .find((button) => button.getAttribute("aria-description") === target)!;
+  const descriptionToggle = () =>
+    screen.getByRole("button", { name: translate("map.legend.descriptionToggle", { label: "舗装", open: "false" }) });
+  it.each([
+    {
+      name: "拡大の印にあればチェックへ移る",
+      before: () => zoomMarkOf("砂利"),
+      after: () => screen.getByRole("checkbox", { name: "砂利" }),
+    },
+    { name: "ほかにあれば動かない", before: descriptionToggle, after: descriptionToggle },
+  ])("描ける拡大率になって印がチェックに替わると、焦点は$name", ({ before, after }) => {
+    const props = {
+      legend: LEGEND,
+      hiddenKeys: [],
+      onToggle: vi.fn(),
+      onSetHidden: vi.fn(),
+      renderSwatch: () => null,
+    };
+    const { rerender } = render(<LegendCheckboxList {...props} onZoomToShow={vi.fn()} />);
+    const focused = before();
+    act(() => focused.focus());
+    rerender(<LegendCheckboxList {...props} />);
+    expect(after()).toHaveFocus();
   });
 });
