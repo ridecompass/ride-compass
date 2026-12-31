@@ -158,7 +158,7 @@ export function useBandEditing(
   const t = useTranslations("map.band");
   // 入れている足す操作（`index`がnull）か、選んでいるもの。足す間に直せるものを残さないよう、どちらか1つだけを持つ。
   const [active, setActive] = useState<{ mark: Mark; index: number | null } | null>(null);
-  const road = useRoadEditing(roads, drawing, (id) => setActive({ mark: "road", index: id }));
+  const road = useRoadEditing(roads, drawing, active, (id) => setActive({ mark: "road", index: id }));
   const connecting = road.connecting;
   const choose = (next: { mark: Mark; index: number | null } | null) => {
     setActive(next);

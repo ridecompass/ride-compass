@@ -70,6 +70,8 @@ describe("走行ログのルートを地図で開く", () => {
       edit: { edge_ids: ROADS, base_edge_ids: ROADS, change: { kind: "keep" } },
     });
     expect(body.destination ?? null).toEqual(destination);
+    // 1本だけで比べる相手が無いので、目標距離で並べさせない。
+    expect(body).not.toHaveProperty("distance_km");
     expect(screen.getByRole("button", { name: translate("route.generate.name") })).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

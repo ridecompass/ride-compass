@@ -72,7 +72,8 @@ def test_removes_reflected_idle_worktrees_and_keeps_work_in_progress(repo, monke
     ws.remove_tree(gone)
     monkeypatch.setattr(ws, "merged_pr_heads", lambda _repo: {"orch/tasks-3": [merged_head]})
 
-    removed, kept = ws.sweep_worktrees(repo, [protected / "sub"], dry_run=False)
+    kept = []
+    removed = list(ws.sweep_worktrees(repo, [protected / "sub"], kept, dry_run=False))
 
     assert sorted(line.split("（")[0] for line in removed) == sorted([
         f"作業ツリー {in_master}", f"作業ツリー {merged}", "指す先の無い登録 gone"])
@@ -82,6 +83,23 @@ def test_removes_reflected_idle_worktrees_and_keeps_work_in_progress(repo, monke
     assert not in_master.exists() and not merged.exists()
     assert git(repo, "branch", "--list", "orch/tasks-3") == ""
     assert git(repo, "branch", "--list", "orch/tasks-2") != ""
+
+
+def test_dry_run_prints_each_candidate_before_judging_the_next(repo, monkeypatch, capsys):
+    """消す候補は決めたそばから出すので、片付けが途中で止められても、そこまでの候補は出ている。"""
+    in_master = _add(repo, "in-master")
+
+    def interrupted(*_args, **_kwargs):
+        raise KeyboardInterrupt
+        yield
+
+    monkeypatch.setattr(ws, "sweep_scratch", interrupted)
+    monkeypatch.setattr(ws, "REPO_ROOT", repo)
+
+    with pytest.raises(KeyboardInterrupt):
+        ws.main(["--dry-run"])
+
+    assert capsys.readouterr().out == f"作業ツリー {in_master}（master に入っている）\n"
 
 
 def test_removes_only_old_scratch_that_no_session_still_uses(tmp_path):
@@ -103,7 +121,7 @@ def test_removes_only_old_scratch_that_no_session_still_uses(tmp_path):
     own = scratch("own", old=True)
     holding = scratch("holding", old=True)
 
-    removed = ws.sweep_scratch(root, keep=[holding / "wt"], session_id="own", dry_run=False)
+    removed = list(ws.sweep_scratch(root, keep=[holding / "wt"], session_id="own", dry_run=False))
 
     assert [line.split("（")[0] for line in removed] == [f"スクラッチ {old}"]
     assert not old.exists() and new.exists() and own.exists() and holding.exists()

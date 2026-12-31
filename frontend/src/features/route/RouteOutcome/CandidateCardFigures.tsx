@@ -114,25 +114,15 @@ function CardValue({ text, sorted }: { text: string; sorted: boolean }) {
 
 /**
  * カードの見比べる値。2列の格子の項目として、1行目に所要時間と距離（どの並べ方でも出す）、2行目に、おすすめ順の間はおすすめの順を
- * 決めた値（1kmあたりか合計。`perKm`は生成した候補を1kmあたりで並べたか）、ほかは負荷を置く。今の並べ方の値を強める。
+ * 決めた値（`order`。1kmあたりか合計）、ほかは負荷を置く。今の並べ方の値を強める。
  * `sort`が null（比べる相手が無い）なら、負荷を強めずに置く。
  */
-export function CandidateCardFigures({
-  route,
-  sort,
-  perKm,
-}: {
-  route: RouteCandidate;
-  sort: CandidateSort | null;
-  perKm: boolean;
-}) {
+export function CandidateCardFigures({ route, sort }: { route: RouteCandidate; sort: CandidateSort | null }) {
   const t = useTranslations("route");
   const duration = route.estimated_duration_seconds;
   const orderFigure = () => {
-    const { per_km, seconds: ordered } = route.order;
-    // 編集で作ったルートの`order`は合計なので、生成した候補が1kmあたりなら単位をそろえる。
-    const seconds = perKm && !per_km ? route.cost_seconds / route.distance_km : ordered;
-    if (!perKm) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
+    const { per_km, seconds } = route.order;
+    if (!per_km) return t("outcome.sort.figure.total", { value: formatDurationShort(seconds) });
     return formatMetric({ digits: 1, unit: t("outcome.sort.figure.unit") }, seconds / 60);
   };
   // 避ける側の段で通した道は、倍率が秒を足した行（好む段の行は0以下）。

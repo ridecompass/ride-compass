@@ -54,19 +54,25 @@ function alongRoad(road: readonly Coordinates[], path: readonly Coordinates[]): 
 
 /**
  * 描く間に、地図で必ず通る道を引く・直す操作。始まりと終わりを押すと間を道でつなぎ、選んだ道に細いペンで線を引くと、その線を
- * 通るようにつなぎ直す。つないだ道は`select`へ道の番号で知らせる。
+ * 通るようにつなぎ直す。つないだ道は`select`へ道の番号で知らせる。`selection`は地図での今の選び（入れている道具か選んでいるもの）で、
+ * 待つ間にそれが変わったら、つないだ道を選ばない。
  */
-export function useRoadEditing(roads: RoadEditing | undefined, drawing: boolean, select: (id: number) => void) {
+export function useRoadEditing(
+  roads: RoadEditing | undefined,
+  drawing: boolean,
+  selection: unknown,
+  select: (id: number) => void,
+) {
   // 引きかけの道の始まり。
   const [start, setStart] = useState<Coordinates | null>(null);
   const connecting = roads?.connecting ?? false;
   // 地図から道をつなぎに行ったか。描く間の外（一覧）でつなげなかった知らせは、地図に出さない。
   const [asked, setAsked] = useState(false);
   const failure = drawing && asked ? (roads?.failure ?? null) : null;
-  // つなぐ口の応答は描く間を出た後にも届くので、そのときは選ばない。
-  const drawingRef = useRef(drawing);
+  // つなぐ口の応答は待った後に届くので、届いたときの描く間と選びを読む。
+  const latest = useRef({ drawing, selection });
   useEffect(() => {
-    drawingRef.current = drawing;
+    latest.current = { drawing, selection };
   });
   const [wasDrawing, setWasDrawing] = useState(false);
   if (wasDrawing !== drawing) {
@@ -83,11 +89,12 @@ export function useRoadEditing(roads: RoadEditing | undefined, drawing: boolean,
     setStart(null);
     dismiss();
   };
-  /** 道をつなぐ口へ送り、置いた道を選ぶ。 */
+  /** 道をつなぐ口へ送り、置いた道を選ぶ。待つ間に描く間を出た・別の道具や物を選んだなら、選ばない（その操作を上書きしない）。 */
   const connect = (job: Promise<number | null>) => {
     setAsked(true);
+    const before = selection;
     void job.then((id) => {
-      if (id === null || !drawingRef.current) return;
+      if (id === null || !latest.current.drawing || latest.current.selection !== before) return;
       reset();
       select(id);
     });
