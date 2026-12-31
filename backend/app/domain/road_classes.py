@@ -89,7 +89,7 @@ class _RoadMapLayerFields(StrictModel):
 
 
 class OrderedRoadMapLayer(_RoadMapLayerFields):
-    """区分を順に濃淡で塗る層。"""
+    """区分を、小見出しごとの色相の濃淡で順に塗る層。"""
 
     palette: Literal["ordered"]
     hue_slot: None

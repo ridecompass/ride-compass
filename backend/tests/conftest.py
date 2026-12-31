@@ -3,6 +3,7 @@ import functools
 import hashlib
 import importlib
 import logging
+import math
 import os
 import pkgutil
 import re
@@ -204,6 +205,10 @@ class MonotonicClock:
     def advance(self, seconds: float) -> None:
         self._now += seconds
 
+    def start_after(self, seconds: float) -> None:
+        """`seconds`より長く進め、端数の無い秒から始める。端数が残ると、窓の長さちょうどの前後を進めて確かめるテストが、小数の丸めで落ちる。"""
+        self._now = math.ceil(self._now) + seconds
+
 
 @pytest.fixture(autouse=True, scope="session")
 def _monotonic_clock_for_the_session():
@@ -228,7 +233,7 @@ def monotonic_clock(_monotonic_clock_for_the_session) -> MonotonicClock:
     記録そのものには触らない。
     """
     clock = _monotonic_clock_for_the_session
-    clock.advance(rate_limiter.WINDOW_SECONDS)
+    clock.start_after(rate_limiter.WINDOW_SECONDS)
     return clock
 
 

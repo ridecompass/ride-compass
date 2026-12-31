@@ -8,6 +8,7 @@
 """
 
 import math
+from collections.abc import Sequence
 from typing import Literal, NamedTuple
 
 from app.domain.registry import NOMINAL_HUE_SLOTS, ColorAxisSpec, PrimaryAttributeSpec
@@ -16,16 +17,26 @@ from app.domain.registry import NOMINAL_HUE_SLOTS, ColorAxisSpec, PrimaryAttribu
 #: ——これより明るい分類色は「薄い＝対象外」の表現と見分けられない。
 _MAX_LIGHTNESS = 58.0
 
-#: 順序のある分類（幹線→細街路）。明度で順序を示し、色相も並びに沿って動かす（明度だけの濃淡は、上限の明度の下では
-#: 隣どうしが近く、どれも暗い灰に見える）。色相は評価の配色（緑〜赤）を避けて赤紫→水色に限る——観測された事実の
-#: 分類を良し悪しの色で読ませない。暗い端は黒と見分けられる所で止める。
-_ORDERED_HUE_RANGE_DEG = (350.0, 205.0)
-_ORDERED_LIGHTNESS_RANGE = (26.0, 56.0)
-#: 暗い地図の上の範囲。暗い地（`BASEMAP_DARK_LIGHTNESS_RANGE`の上端へ反転した地色）に対してコントラスト比3:1を割らない所から
-#: 始め、行を足しても隣どうしを上の範囲より離す。
-_ORDERED_LIGHTNESS_RANGE_ON_DARK = (46.0, 82.0)
-#: 目標の彩度。暗い側の色相によってはsRGBに収まらないので、収まるところまで下げる（`_fit_chroma`）。
-_ORDERED_CHROMA = 45.0
+
+class _Ramp(NamedTuple):
+    """1つの色相の濃淡。範囲は並びの先頭→末尾で、彩度は目標（sRGBに収まらなければ収まるところまで下げる）。"""
+
+    hue_deg: float
+    chroma: tuple[float, float]
+    lightness: tuple[float, float]
+    chroma_on_dark: tuple[float, float]
+    lightness_on_dark: tuple[float, float]
+
+
+#: 順序のある分類（幹線→細街路）の濃淡。小見出しごとに色相を分け、小見出しの並びの順に使う（紫・青・緑・茶）。評価の配色（緑〜赤）の
+#: 赤・黄と離す。明るい側の端は`_MAX_LIGHTNESS`を超えるが、線の不透明度で地に重ねても値が無い道の線より
+#: 薄くしない——細い道ほど薄いことが大小を示し、道の線は色相と太さでも読める。
+_ORDERED_RAMPS = (
+    _Ramp(315.0, (90.0, 24.0), (18.0, 74.0), (95.0, 12.0), (46.0, 90.0)),
+    _Ramp(260.0, (44.0, 44.0), (40.0, 74.0), (44.0, 44.0), (50.0, 86.0)),
+    _Ramp(168.0, (40.0, 26.0), (34.0, 74.0), (40.0, 30.0), (48.0, 88.0)),
+    _Ramp(62.0, (66.0, 68.0), (47.0, 65.0), (66.0, 60.0), (56.0, 76.0)),
+)
 
 #: 順序を持たない列挙。明度と彩度は軸の中で1つに固定し（軸の`tone`の段）、**軸の行へ色相環を等分して配る**——連番の
 #: 色相を当てると、同じ軸の行どうしが最も見分けにくい隣の色相になる。起点は軸が
@@ -78,14 +89,18 @@ def _fit_chroma(lightness: float, chroma: float, hue_deg: float) -> str:
     raise ValueError(f"彩度0でも色域外: L*={lightness} h={hue_deg % 360:.0f}")
 
 
-def ordered_colors(count: int, on_dark: bool = False) -> list[str]:
-    """順序のある分類の色。並びの位置が意味を持つので、行数ぶんを一度に作る。`on_dark`は暗い地図の上に塗る色。"""
-    (l_low, l_high) = _ORDERED_LIGHTNESS_RANGE_ON_DARK if on_dark else _ORDERED_LIGHTNESS_RANGE
-    (h_start, h_end) = _ORDERED_HUE_RANGE_DEG
-    positions = [0.5] if count == 1 else [i / (count - 1) for i in range(count)]
-    return [
-        _fit_chroma(l_low + (l_high - l_low) * p, _ORDERED_CHROMA, h_start + (h_end - h_start) * p) for p in positions
-    ]
+def ordered_colors(group_sizes: Sequence[int], on_dark: bool = False) -> list[str]:
+    """順序のある分類の色。小見出しごとの行数`group_sizes`の順に、小見出しごとの濃淡（`_ORDERED_RAMPS`。足りなければ先頭へ戻る）を
+    行数ぶん並べる。`on_dark`は暗い地図の上に塗る色。"""
+    colors = []
+    for index, count in enumerate(group_sizes):
+        ramp = _ORDERED_RAMPS[index % len(_ORDERED_RAMPS)]
+        (l_start, l_end), (c_start, c_end) = (
+            (ramp.lightness_on_dark, ramp.chroma_on_dark) if on_dark else (ramp.lightness, ramp.chroma)
+        )
+        for p in [0.5] if count == 1 else [i / (count - 1) for i in range(count)]:
+            colors.append(_fit_chroma(l_start + (l_end - l_start) * p, c_start + (c_end - c_start) * p, ramp.hue_deg))
+    return colors
 
 
 def nominal_colors(hue_slot: int, count: int, tone: str | None, on_dark: bool = False) -> list[str]:

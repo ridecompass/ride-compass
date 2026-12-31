@@ -34,7 +34,7 @@ from app.domain.display_palette import (
     resolved_display_axes,
 )
 from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.map_display import AREA_OPACITY, HAZARD_OPACITY, LANDCOVER_OPACITY, ROAD_UNKNOWN_OPACITY
+from app.domain.map_display import AREA_OPACITY, HAZARD_OPACITY, LANDCOVER_OPACITY, ROAD_KNOWN_OPACITY, ROAD_UNKNOWN_OPACITY
 from app.domain.primary_attributes import PRIMARY_ATTRIBUTES
 from app.domain.registry import (
     ColorAxisSpec,
@@ -107,9 +107,9 @@ def delta_e(a: str, b: str) -> float:
     return math.dist(lab(a), lab(b))
 
 
-def over_ground(color: str, opacity: float) -> str:
+def over_ground(color: str, opacity: float, ground: str = GROUND) -> str:
     return "#" + "".join(
-        f"{round((opacity * c + (1 - opacity) * g) * 255):02x}" for c, g in zip(rgb(color), rgb(GROUND), strict=True)
+        f"{round((opacity * c + (1 - opacity) * g) * 255):02x}" for c, g in zip(rgb(color), rgb(ground), strict=True)
     )
 
 
@@ -163,17 +163,25 @@ def test_every_nominal_color_stands_out_from_the_ground(tone, ground, on_dark):
 
 @pytest.mark.parametrize(("ground", "on_dark"), GROUNDS)
 def test_every_ordered_color_stands_out_from_the_ground(ground, on_dark):
-    colors = [color for count in range(1, 13) for color in ordered_colors(count, on_dark=on_dark)]
+    """細い道ほど薄くしても、道の線の濃さで地に重ねた色が見える。明るい地図では、分類の無い道の灰の線より薄くしない。"""
+    floor = NO_DATA_LINE_CONTRAST if on_dark else contrast(over_ground(SEMANTIC_COLORS["no_data"], ROAD_UNKNOWN_OPACITY), ground)
+    colors = [color for count in range(1, 10) for color in ordered_colors([count] * 4, on_dark=on_dark)]
 
-    assert min(contrast(color, ground) for color in colors) >= CLASS_COLOR_CONTRAST
+    assert min(contrast(over_ground(color, ROAD_KNOWN_OPACITY, ground), ground) for color in colors) >= floor
 
 
-def test_ordered_colors_on_the_dark_ground_keep_neighbours_apart():
-    """暗い地図の上の順序の色も、隣の行どうしが見分けられる（明るい地図の色は本番の宣言の節が確かめる）。"""
-    for count in range(2, 13):
-        colors = ordered_colors(count, on_dark=True)
-        for a, b in zip(colors, colors[1:]):
-            assert delta_e(a, b) >= ORDERED_DELTA_E, (count, a, b)
+@pytest.mark.parametrize("on_dark", [False, True])
+def test_ordered_colors_keep_neighbours_and_groups_apart(on_dark):
+    """道の種類は、小見出しの中では隣の行どうしが、小見出しが違えばどの行どうしも見分けられる。行数は、本番の道の種類の小見出しごとの行数。"""
+    colors = iter(ordered_colors([9, 1, 5, 2], on_dark=on_dark))
+    groups = [list(itertools.islice(colors, size)) for size in (9, 1, 5, 2)]
+
+    for group in groups:
+        for a, b in zip(group, group[1:]):
+            assert delta_e(a, b) >= ORDERED_DELTA_E, (a, b)
+    for one, other in itertools.combinations(groups, 2):
+        for a, b in itertools.product(one, other):
+            assert delta_e(a, b) >= NOMINAL_DELTA_E, (a, b)
 
 
 EVALUATION_COLORS = [SEMANTIC_COLORS[k] for k in ("evaluation_good", "evaluation_mid", "evaluation_bad", "evaluation_extreme")]
