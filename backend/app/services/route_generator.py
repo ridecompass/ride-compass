@@ -10,9 +10,10 @@
 """
 
 import logging
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
@@ -31,7 +32,7 @@ from app.domain.no_route_reasons import (
     UNREACHABLE_POINTS_REASON,
     OUT_OF_TIME_REASON,
     no_route_of_length_reason,
-    UNCONNECTED_ROAD_REASON,
+    RoadLineRefusal,
     UNEDITABLE_REASON,
     UNRIDABLE_AGAIN_REASON,
 )
@@ -55,11 +56,35 @@ from app.domain.route import (
     EvaluatedRoute,
     RoadLine,
     RouteCandidate,
+    RouteEditResult,
     RouteKind,
     passed_points,
+    road_line_reach,
 )
 
 logger = logging.getLogger("ridecompass.generate")
+
+
+class _Unprepared(Enum):
+    """探索の土台を作れなかった理由。値は、ルート生成とルート編集が利用者へ見せる文。"""
+
+    SEARCH_AREA_TOO_LARGE = SEARCH_AREA_TOO_LARGE_REASON
+    BUSY = GENERATION_BUSY_MESSAGE
+    ORIGIN_OFF_ROAD = ORIGIN_OFF_ROAD_REASON
+    NO_ROAD_DATA = NO_ROAD_DATA_REASON
+
+
+
+
+async def _widening[T](radius_km: float, attempt: Callable[[float], Awaitable[T]]) -> tuple[T, float]:
+    """`attempt`を、置いた点を覆う矩形の外の長さ`radius_km`から、範囲が足りる（`domain/errors.py: SearchAreaTooSmallError`が出ない）まで
+    2倍ずつ広げて試し、結果と足りた長さを返す。"""
+    while True:
+        try:
+            return await attempt(radius_km), radius_km
+        except SearchAreaTooSmallError:
+            # 何倍に広げても、見つかる道は同じ（範囲が足りるまで広げる）。例外の扱いを抜けると前の範囲への参照が切れ、次を作る前に手放せる。
+            radius_km *= 2
 
 
 #: 候補の印の欄。
@@ -201,8 +226,8 @@ class RouteGenerator:
         covering_edge_ids: tuple[str, ...] = (),
         log_label: str,
         log_detail: str,
-    ) -> "RoadGraphContext | str":
-        """探索の土台を作る。作れなければ、ログを残して利用者向けの理由を返す。
+    ) -> "RoadGraphContext | _Unprepared":
+        """探索の土台を作る。作れなければ、ログを残して理由を返す。
 
         生成の入口ごとに写経すると、文言を直したときに片方だけ古くなる。**どの入口で
         落ちたかはログのラベルが持つ**ので、ここでは骨格だけを共有する。
@@ -218,26 +243,26 @@ class RouteGenerator:
                 log_label, origin_label, log_detail, exc.edges, exc.limit,
                 elapsed_ms(started),
             )
-            return SEARCH_AREA_TOO_LARGE_REASON
+            return _Unprepared.SEARCH_AREA_TOO_LARGE
         except SearchMemoryBusyError as exc:
             logger.warning(
                 "%s origin=%s %s -> search memory busy edges=%d available=%d prepare_ms=%d",
                 log_label, origin_label, log_detail, exc.edges, exc.available,
                 elapsed_ms(started),
             )
-            return GENERATION_BUSY_MESSAGE
+            return _Unprepared.BUSY
         except RoutingError as exc:
             logger.warning(
                 "%s origin=%s %s -> origin not snapped: %s prepare_ms=%d",
                 log_label, origin_label, log_detail, exc, elapsed_ms(started),
             )
-            return ORIGIN_OFF_ROAD_REASON
+            return _Unprepared.ORIGIN_OFF_ROAD
         if context is None:
             logger.warning(
                 "%s origin=%s %s -> no context (road data unavailable) prepare_ms=%d",
                 log_label, origin_label, log_detail, elapsed_ms(started),
             )
-            return NO_ROAD_DATA_REASON
+            return _Unprepared.NO_ROAD_DATA
         return context
 
     async def generate(
@@ -252,27 +277,37 @@ class RouteGenerator:
         全長がその距離に合う経路だけを候補にする（どうしても着けない距離なら、指定が無いものとして探す）。"""
         return await self._generate(origin, start_time, _Order(points, max_routes, target_km))
 
-    async def road_line(self, points: Sequence[Coordinates], drawn: Sequence[DrawnLine], start_time: datetime) -> RoadLine | str:
+    async def road_line(
+        self, points: Sequence[Coordinates], drawn: Sequence[DrawnLine], start_time: datetime,
+    ) -> RoadLine | RoadLineRefusal:
         """押した点`points`を順に、`start_time`に通れる道でつないだ線（`road_graph_engine.py: RoadGraphEngine.road_line`）。つなげなければ、
-        ログを残して利用者向けの理由を返す。"""
+        ログを残して理由を返す。"""
         started = start_timer()
         detail = f"points={len(points)} drawn={len(drawn)}"
         apart = max(haversine_distance_km(a, b) for a, b in pairwise(points))
         # 押した点の間の道が回り込む分として、点どうしの2倍の長さまでの道が届く所を取る。道へ寄せて動く分も足す。
-        covered = [*points[1:], *(point for line in drawn for point in line.line)]
-        radius_km = reach_beyond(2 * apart, apart) + self._rules.same_place_m / 1000
-        context = await self._prepare(points[0], covered, radius_km, start_time, log_label="road-line", log_detail=detail)
-        if isinstance(context, str):
-            return UNCONNECTED_ROAD_REASON if context in (ORIGIN_OFF_ROAD_REASON, NO_ROAD_DATA_REASON) else context
-        prepare_ms, started_line = elapsed_ms(started), start_timer()
-        try:
-            line = await self._engine.road_line(context, points, drawn)
-        except RoutingError:
-            line = None
-        steps = f"prepare_ms={prepare_ms} line_ms={elapsed_ms(started_line)}"
+        covered = road_line_reach(points, drawn)
+
+        async def attempt(radius_km: float) -> tuple[RoadLine | None, str] | _Unprepared:
+            context = await self._prepare(points[0], covered, radius_km, start_time, log_label="road-line", log_detail=detail)
+            if isinstance(context, _Unprepared):
+                return context
+            prepare_ms, started_line = elapsed_ms(started), start_timer()
+            try:
+                line = await self._engine.road_line(context, points, drawn)
+            except RoutingError:
+                line = None
+            return line, f"prepare_ms={prepare_ms} line_ms={elapsed_ms(started_line)}"
+
+        found, radius_km = await _widening(reach_beyond(2 * apart, apart) + self._rules.same_place_m / 1000, attempt)
+        if isinstance(found, _Unprepared):
+            # 混み合いのほかは、押す所を変えれば済むので、道でつなげないのと同じに伝える（生成の文は距離・経由地を直させる）。
+            return RoadLineRefusal.BUSY if found is _Unprepared.BUSY else RoadLineRefusal.UNCONNECTED
+        line, steps = found
+        steps = f"radius_km={radius_km:.1f} {steps}"
         if line is None:
             logger.warning("road-line origin=%s %s -> unconnected %s", _origin_label(points[0]), detail, steps)
-            return UNCONNECTED_ROAD_REASON
+            return RoadLineRefusal.UNCONNECTED
         logger.info("road-line origin=%s %s -> length_km=%.1f %s", _origin_label(points[0]), detail, line.length_km, steps)
         return line
 
@@ -331,21 +366,19 @@ class RouteGenerator:
         1回の生成を、段ごとの所要時間と中間結果の減り方を持つ1行で残す。候補が0件ならWARNINGにする。
         """
         started = start_timer()
-        origin_label, points = _origin_label(origin), order.points
-        radius_km = self._first_radius_km(origin, order)
-        while True:
-            try:
-                context = await self._prepare(
-                    origin, points.placed, radius_km, start_time, log_label="generate", log_detail=order.log_detail)
-                if isinstance(context, str):
-                    return _Generated([], no_candidates_reason=context)
-                prepare_ms = elapsed_ms(started)
-                searched = await self._search(context, order)
-                break
-            except SearchAreaTooSmallError:
-                # 何倍に広げても、見つかる道は同じ（範囲が足りるまで広げる）。前の範囲は、次を作る前に手放す。
-                radius_km *= 2
-                context = None
+        origin_label = _origin_label(origin)
+
+        async def attempt(radius_km: float) -> "tuple[RoadGraphContext, int, _Searched] | _Unprepared":
+            context = await self._prepare(
+                origin, order.points.placed, radius_km, start_time, log_label="generate", log_detail=order.log_detail)
+            if isinstance(context, _Unprepared):
+                return context
+            return context, elapsed_ms(started), await self._search(context, order)
+
+        found, radius_km = await _widening(self._first_radius_km(origin, order), attempt)
+        if isinstance(found, _Unprepared):
+            return _Generated([], no_candidates_reason=found.value)
+        context, prepare_ms, searched = found
         selection, corrected = searched.selection, searched.corrected_destination
         steps = f"radius_km={radius_km:.1f} prepare_ms={prepare_ms} fixed_ms={searched.fixed_ms} select_ms={searched.select_ms}"
         if not selection.traced:
@@ -368,31 +401,31 @@ class RouteGenerator:
         """今のルートを1か所変えた（道を変えないときは評価し直した）ルートを候補にする（`services/route_editing.py`）。土台・終点・評価・ラベルは、探索する生成と同じ所を通る。"""
         started = start_timer()
         kept = isinstance(edit.change, KeepChange)
-        kind: RouteKind = "edited"
         detail = f"change={edit.change.kind} edges={len(edit.edge_ids)}"
-        radius_km = self._first_radius_km(origin, _Order(points, max_routes, None))
-        while True:
-            corrected = None
+
+        async def attempt(radius_km: float) -> "tuple[list[tuple[EvaluatedRoute, RouteEditResult | None]] | str, Coordinates | None, RouteKind] | _Unprepared":
+            context = await self._prepare(
+                origin, [*points.placed, *edited_points(edit)], radius_km, start_time,
+                covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
+            if isinstance(context, _Unprepared):
+                return context
+            corrected: Coordinates | None = None
+            kind: RouteKind = "edited"
             try:
-                context = await self._prepare(
-                    origin, [*points.placed, *edited_points(edit)], radius_km, start_time,
-                    covering_edge_ids=(*edit.edge_ids, *edit.base_edge_ids), log_label="edit", log_detail=detail)
-                if isinstance(context, str):
-                    return _Generated([], no_candidates_reason=context)
                 end = await self._engine.resolve_end(context, points.destination)
                 corrected = None if end is None else end.corrected_destination
                 if kept and end is not None:
                     kind = "loop" if end.node == context.origin_node else "destination"
-                found = await edited_routes(self._engine, context, edit, passed_points(points.waypoints), end, max_routes, start_time)
-                break
+                return await edited_routes(self._engine, context, edit, passed_points(points.waypoints), end, max_routes, start_time), corrected, kind
             except RoutingError as exc:
                 # 例外の本文は内部の言葉（区間の件数・ノードの地点）なので、ログにだけ残す。
                 logger.warning("edit origin=%s %s -> 経路の形が受け取れない: %s", _origin_label(origin), detail, exc)
-                found = UNRIDABLE_AGAIN_REASON if kept else UNEDITABLE_REASON
-                break
-            except SearchAreaTooSmallError:
-                radius_km *= 2
-                context = None
+                return (UNRIDABLE_AGAIN_REASON if kept else UNEDITABLE_REASON), corrected, kind
+
+        tried, _ = await _widening(self._first_radius_km(origin, _Order(points, max_routes, None)), attempt)
+        if isinstance(tried, _Unprepared):
+            return _Generated([], no_candidates_reason=tried.value)
+        found, corrected, kind = tried
         logger.info("edit origin=%s %s -> %s total_ms=%d", _origin_label(origin), detail,
                     found if isinstance(found, str) else f"candidates={len(found)}", elapsed_ms(started))
         if isinstance(found, str):

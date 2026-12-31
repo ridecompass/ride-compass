@@ -199,9 +199,9 @@ export async function readFacts(gh, config, number, runs) {
   const closedAt = Date.parse(i.closedAt) || 0;
   const said = (n) => (isAnswer(n.body) ? answerText(n.body) : norm(n.body).trim());
   const unread = nodes.some((n) => by(n, config.user) && said(n) && at(n) > lastRead && (i.state === "OPEN" || at(n) > closedAt));
-  // 今の問いへの答えと、それを Claude が読んだか（書いた文のある答えは、読んだあとに当てる）。
+  // 今の問いへの最新の答えと、それを Claude が読んだか（書いた文のある答えは、読んだあとに当てる）。
   const asked = nodes.findLastIndex((n) => isQuestion(n.body));
-  const answer = asked < 0 ? null : nodes.slice(asked + 1).find((n) => isAnswer(n.body));
+  const answer = asked < 0 ? null : nodes.slice(asked + 1).findLast((n) => isAnswer(n.body));
   // Claude が書いた答え（.claude/skills/ask/scripts/answer.mjs）は、ユーザーの言葉を読んでから書くので、読んだに数える。
   const answerRead = Boolean(answer) && (by(answer, config.claude) || reads.some((x) => x > at(answer)));
   // 今の問いは、ラベルの形に合い、ラベルの出す者が書いたものだけを読む。
