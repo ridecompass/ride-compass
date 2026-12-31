@@ -161,13 +161,6 @@ export default function MapView({
     revealed,
   } = useMapPopups(openedPopup, onPopupChange, selectedRouteSegment, onRouteSegmentSelect);
   const mapCatalog = useMapCatalog(look.mapTheme);
-  // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
-  const inspectedShape =
-    popup?.kind === "road"
-      ? popup.shape
-      : popup?.kind === "spot" || popup?.kind === "point"
-        ? [popup.lngLat]
-        : (streetViewAim?.road ?? null);
   // 選んでいる区間（選んでいる候補の区間のときだけ）と、その形。
   const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
   const selectedSegments = selectedRoute?.segments;
@@ -210,31 +203,62 @@ export default function MapView({
       regulationRows(shownRegulations).some(({ row }) => !row.followed),
     [popupTab, shownRegulations],
   );
-  // 帯を出さない間の空の並びと小窓の点は描くたびに新しくなるので、覚え置かずに描くたびに組む（当てる側が前回との差だけを当てる）。
-  const scene = buildMapScene(
-    sceneInputsFrom({
-      look,
-      basemapRoadWidth,
-      catalog: mapCatalog,
-      routes,
-      selectedRouteId,
-      edit,
-      ringed: marks.ringed,
-      inspectedShape,
-      travelledKm: travelledKm === null ? null : shadedTravelledKm(travelledKm),
-      selectedSection,
-      routePath: side?.path ?? null,
-      bands: bandsShown ? bandEditing.bands : [],
-      selectedBand: bandEditor.selectedBand,
-      bandRefused: bandEditing.refused,
-      roads: roadMarks,
-      selectedRoad: bandEditor.selectedRoad,
-      roadStart: bandEditor.roadStart,
-      regulationCited,
-    }),
-  );
+  const shadedKm = travelledKm === null ? null : shadedTravelledKm(travelledKm);
+  const routePath = side?.path ?? null;
+  const scene = useMemo(() => {
+    // 詳細を見ている道か、地点・点の小窓が指す所か、Street View の矢印を寄せた道。強調も scene の一部として当てる。
+    const inspectedShape =
+      popup?.kind === "road"
+        ? popup.shape
+        : popup?.kind === "spot" || popup?.kind === "point"
+          ? [popup.lngLat]
+          : (streetViewAim?.road ?? null);
+    return buildMapScene(
+      sceneInputsFrom({
+        look,
+        basemapRoadWidth,
+        catalog: mapCatalog,
+        routes,
+        selectedRouteId,
+        edit,
+        ringed: marks.ringed,
+        inspectedShape,
+        travelledKm: shadedKm,
+        selectedSection,
+        routePath,
+        bands: bandsShown ? bandEditing.bands : [],
+        selectedBand: bandEditor.selectedBand,
+        bandRefused: bandEditing.refused,
+        roads: roadMarks,
+        selectedRoad: bandEditor.selectedRoad,
+        roadStart: bandEditor.roadStart,
+        regulationCited,
+      }),
+    );
+  }, [
+    look,
+    basemapRoadWidth,
+    mapCatalog,
+    routes,
+    selectedRouteId,
+    edit,
+    marks.ringed,
+    popup,
+    streetViewAim?.road,
+    shadedKm,
+    selectedSection,
+    routePath,
+    bandsShown,
+    bandEditing.bands,
+    bandEditor.selectedBand,
+    bandEditing.refused,
+    roadMarks,
+    bandEditor.selectedRoad,
+    bandEditor.roadStart,
+    regulationCited,
+  ]);
   // 押せるのは scene が当たり判定を宣言したレイヤーだけ。
-  const interactiveLayerIds = interactiveSceneLayerIds(scene);
+  const interactiveLayerIds = useMemo(() => interactiveSceneLayerIds(scene), [scene]);
   // 走行中のロックの間と描く間は、ピンと小窓を止める。地図を押すのは、描く間もペンを切っていれば帯を選べる（押す意味の`band`）。
   const tapsLocked = (ride?.locked ?? false) || bandEditing.drawing;
   // 帯と道の札は、ロックしていない間で、描く間か、押して描く間に入れる間だけ押せる。

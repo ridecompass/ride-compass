@@ -1,4 +1,4 @@
-// 凡例の1行。道路の線の分類とルートの色分けのモード（routeStyleModes.ts）が同じ凡例UIを共有するため、両方が読むこの層に置く。
+// 凡例の1行。地図に何を描くかによらず、凡例はどれも同じ形の行で出す。
 
 import { mapDisplay } from "@/types/generated/mapDisplay";
 import type { primaryAttributes } from "@/types/generated/primaryAttributes";

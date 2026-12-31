@@ -7,7 +7,7 @@ import {
   SIGN_FONT_WEIGHT,
   type IconPart,
 } from "@/components/PointIconSwatch/PointIconSwatch";
-import { drawCanvasIcon, ICON_PIXEL_RATIO } from "@/features/map/layers/sdfIcon";
+import { drawCanvasIcon, ICON_PIXEL_RATIO } from "@/features/map/layers/canvasIcon";
 import type { PointGlyph } from "@/lib/mapDisplay/legendFilter";
 import { mapDisplay } from "@/types/generated/mapDisplay";
 

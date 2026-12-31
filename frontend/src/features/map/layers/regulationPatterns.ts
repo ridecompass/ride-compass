@@ -1,5 +1,5 @@
 import type { MapSceneImage } from "@/features/map/scene/mapScene";
-import { drawCanvasIcon, ICON_PIXEL_RATIO } from "@/features/map/layers/sdfIcon";
+import { drawCanvasIcon, ICON_PIXEL_RATIO } from "@/features/map/layers/canvasIcon";
 import {
   REGULATION,
   type RegulationLayer,
