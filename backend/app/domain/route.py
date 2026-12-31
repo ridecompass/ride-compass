@@ -284,7 +284,7 @@ class RouteSegmentDetail(SectionFacts):
     """ルートの1区間（Edge、応答では`SEGMENT_BIN_DISTANCE_KM`ごとのビン）の詳細。道の事実に、ルートで決まるもの（到着予定・代償・
     好む・避ける道・規制の見込み）を足したもの。地図のルートの線の塗りと区間の小窓が読む。"""
 
-    estimated_arrival_time: str | None = None
+    estimated_arrival_time: str
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
     # 区間の、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。区間の遷移の漕ぎ出しも入る）。ルートの線は地図のレンズと同じ段でこれを塗る。
@@ -394,8 +394,6 @@ class HardSpot(StrictModel):
     # 門・柵等の1か所だけなら、同じ値。
     start_km: float
     end_km: float
-    # いつもNone。開いたままの前の版の画面は、この欄が無いと描けずに落ちる。
-    axis_id: None = None
 
 
 class EvaluatedRoute(StrictModel):

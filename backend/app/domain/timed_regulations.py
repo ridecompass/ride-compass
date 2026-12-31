@@ -232,7 +232,7 @@ def prohibited_turns(network: RoadNetwork, regulation: np.ndarray, between: tupl
     regulations, inverse = np.unique(np.asarray(regulation, dtype=np.int64), return_inverse=True)
     slot_count, values = _regulation_slots(network, regulations)
     active = invariant_slots(values) if between is None else active_slots(values, *between)
-    return regulation_reach(slot_count, active, slotless_active=True)[inverse]
+    return regulation_reach(slot_count, active)[inverse]
 
 
 def _regulation_slots(network: RoadNetwork, regulations: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -258,17 +258,11 @@ def regulation_variant(network: RoadNetwork, rows: np.ndarray, at: datetime, *, 
     return hashlib.sha256(np.packbits(active).tobytes()).hexdigest()[:16]
 
 
-def _codes(network: RoadNetwork, rows: np.ndarray, active: np.ndarray, *, slotless_active: bool,
-           ) -> dict[RegulationKind, np.ndarray]:
-    return regulation_codes(
-        rows, network.edge_regulation_start, network.edge_regulation_count,
-        network.regulation_index, network.regulation_kind, network.regulation_slot_count, active,
-        slotless_active=slotless_active)
-
-
 def regulation_codes_at(network: RoadNetwork, rows: np.ndarray, at: datetime) -> dict[RegulationKind, np.ndarray]:
     """道路網の行`rows`の、時刻`at`の規制の種類ごとの材料の番号（`domain/traffic_regulation.py: REGULATION_VOCABS`）。"""
-    return _codes(network, rows, active_slots(network.regulation_slot_values, at, at), slotless_active=True)
+    return regulation_codes(
+        rows, network.edge_regulation_start, network.edge_regulation_count, network.regulation_index, network.regulation_kind,
+        network.regulation_slot_count, active_slots(network.regulation_slot_values, at, at))
 
 
 def regulation_frames(network: RoadNetwork, start: datetime, end: datetime) -> list[TimeFrame]:

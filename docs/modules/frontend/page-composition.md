@@ -407,7 +407,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
 時刻依存）が、「向き」は1つの値（走る向き）を風・勾配の両方が使う:
 
 ```
-走る向き（走行中の実際に走る向きを[0, 360)の段に丸めた値。走っていなければ無い。`features/map/view/useMapView.ts: wayConditions`）。出発時刻は`features/conditions/useDepartureTime.ts: at`、巡航速度は`useRideConditions.ts: speedKmh`（いずれも地図右上の条件アイコン列`features/conditions/RideConditionBar/RideConditionBar.tsx`で操作し、生成リクエストの`start_time`/`assumed_speed_kmh`と地図の式の条件`speed_kmh`へ同じ値が乗る）
+走る向き（走行中の実際に走る向きを[0, 360)の段に丸めた値。走っていなければ無い。`features/map/view/useMapView.ts: wayConditions`）。出発時刻は`features/conditions/useDepartureTime.ts: at`、巡航速度は`useRideConditions.ts: speedKmh`（いずれも地図右上の条件アイコン列`features/conditions/RideConditionBar/RideConditionBar.tsx`で操作し、生成リクエストの`start_time`/`assumed_speed_kmh`とレンズのタイルの要求の`speed_kmh`へ同じ値が乗る）
   │
   ├─→ 風:   [時刻]出発時刻（useDepartureTime由来）
   │           └─→ レンズの線: 塗っているレンズの式が風の材料を読む間だけ（下記の共通経路）
@@ -419,7 +419,7 @@ backendも日本時間で扱う。`domain/time_zone.py`）。暦と時刻の取�
     塗っているレンズ = lens（ルート確定後は、表示する範囲が地図全体の間だけ。それ以外は無し）
     useLensTileUrl(塗っているレンズ, 出発時刻と巡航速度, つまみと倍率)
       （useLensControlの中。走る条件は、レンズの materialConditions にある名前だけがそのレンズのタイルの要求に載る）
-    走る条件 {bearing_deg: 走行方位, speed_kmh: 巡航速度} → レンズの線の式へ埋め込む（要求に載せない条件は、変えてもタイルを取り直さない）
+    走る条件 {bearing_deg: 走行方位} → レンズの線の式へ埋め込む（要求に載せない条件は、変えてもタイルを取り直さない）
     レンズの層を出すか = 周りを出す間で、レンズid === lens（地図側のsceneが導く）
 ```
 

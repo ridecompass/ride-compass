@@ -250,10 +250,9 @@ export const pointGroup = declareGroup<PointState>((state) => {
   const tiles = state.tiles;
   const shows = (layer: PointLayer) => state.visible[layer.attr_id] === true;
 
-  const sources: readonly SceneSourceEntry[] = POINT_TILE_LAYERS.map((name) => ({
+  const sources = POINT_TILE_LAYERS.map((name): SceneSourceEntry => ({
     id: POINT_TILE_SOURCES[name].sourceId,
     spec: { type: "vector", minzoom: tiles.minZoom, maxzoom: tiles.maxZoom },
-    sourceLayer: POINT_TILE_SOURCES[name].sourceLayer,
     tiles: tiles.urls[name],
   }));
 

@@ -240,11 +240,11 @@ class LegCostComposer:
         settings: ModelSettings,
         parameters: LedgerParameters,
         ride_bands: RideBandRows,
-        regulations: TimedRegulations | None = None,
+        regulations: TimedRegulations,
     ) -> None:
         """`material_fills`は取込の範囲全体の材料の分布、`burden_fills`は道のストレスの軸id→取込の範囲全体の重さの平均
         （`burden_fills`。どちらも欠けた材料を埋める）。費用は費目の帳簿の式（`domain/ledger_costs.py`）で、`settings`の費用の軸と
-        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と、その所要時間に掛ける倍率。`regulations`は時刻で変わる交通規制の判定（Noneなら、規制は時刻で変わらない組だけが効く）。"""
+        `parameters`の強さで組む。`ride_bands`は走りたい帯に沿う区間と、その所要時間に掛ける倍率。`regulations`は時刻で変わる交通規制の判定。"""
         self._search_materials = search_materials
         self._material_fills = material_fills
         self._burden_fills = burden_fills
@@ -323,7 +323,7 @@ class LegCostComposer:
         started = start_timer()
         steps_ms: dict[str, int] = {}
         middle = (begin + end) / 2
-        judgement = None if self._regulations is None else self._regulations.judge(self.start, (begin, end))
+        judgement = self._regulations.judge(self.start, (begin, end))
         avoidance = judgement.masks if judgement is not None else self._avoidance
         forecast_index = np.full(len(self.distance_m), self._weather_series.time_index(self.start, middle))
         inputs = self._travel_inputs
@@ -344,17 +344,17 @@ class LegCostComposer:
         # 写して持つ（走りの内訳の4つの費目と同じ配列の1行なので、そのまま持つと残りの費目も離せない）。
         return LegCostArrays(cost, travel, momentum_cost.astype(EDGE_VALUE_DTYPE), momentum_seconds.copy(), forecast_index, judgement)
 
-    def closings(self, until: float) -> Closings | None:
+    def closings(self, until: float) -> Closings:
         """着く時刻しだいで、交通規制で通れない所と時間（出発から`until`時間後まで）。行は切り出した区間の順。"""
-        return None if self._regulations is None else self._regulations.closings(self.start, until, self._margin)
+        return self._regulations.closings(self.start, until, self._margin)
 
-    def regulated_along(self, rows: np.ndarray, hours: np.ndarray) -> RegulationsAlong | None:
+    def regulated_along(self, rows: np.ndarray, hours: np.ndarray) -> RegulationsAlong:
         """切り出した区間の行`rows`を順に、出発から`hours`時間後に着くルートの、交通規制の判定。"""
-        return None if self._regulations is None else self._regulations.along(self.start, rows, hours, self._margin)
+        return self._regulations.along(self.start, rows, hours, self._margin)
 
     def excluded_at(self, hours: float | None) -> np.ndarray:
         """出発から`hours`時間後（無ければ、いつ通っても）に通れず、探索から除く区間（切り出した区間の順）。"""
-        judgement = None if self._regulations is None else self._regulations.judge(self.start, None if hours is None else (hours, hours))
+        judgement = self._regulations.judge(self.start, None if hours is None else (hours, hours))
         return (judgement.masks if judgement is not None else self._avoidance).excluded
 
     def values_at_rows(self, rows: np.ndarray, before: np.ndarray, leg: LegCostArrays) -> LegValues:

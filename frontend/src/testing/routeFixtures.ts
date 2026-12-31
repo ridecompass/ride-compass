@@ -137,7 +137,7 @@ export function makeRouteSegment(overrides: Partial<RouteSegmentDetail> = {}): R
     end_latitude: 0,
     end_longitude: 0,
     distance_km: 0,
-    estimated_arrival_time: null,
+    estimated_arrival_time: "2026-10-13T09:00:00+09:00",
     penalty: {
       axis_seconds: {},
       preferred_seconds: 0,
