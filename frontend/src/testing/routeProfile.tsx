@@ -69,7 +69,6 @@ export function profileElement(props: Partial<Props> = {}) {
       segments={[CLIMB, UNKNOWN]}
       catalog={PROFILE_COST_CATALOG}
       penalty={PROFILE_PENALTY}
-      elevationGainM={20}
       selected={null}
       waypointKms={[]}
       arrivalClock={null}

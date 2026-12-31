@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { SheetOpenContent, useSheet } from "@/components/BottomSheet/BottomSheet";
-import Disclosure, { DisclosureChevron } from "@/components/Disclosure/Disclosure";
 import { GuideText } from "@/components/ui/GuideText/GuideText";
 import { textVariants } from "@/components/ui/Text/Text";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -13,14 +12,12 @@ import { routeClock } from "@/lib/routeClock";
 import { routeStretches } from "@/lib/routeDistance";
 import { windPreviousRunNotice } from "@/lib/previousRun";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
-import { formatPenalty } from "@/lib/routePenalty";
-import { SectionOnMapButton } from "@/features/route/SectionOnMapButton/SectionOnMapButton";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MoreRoutesButton } from "@/features/route/RouteOutcome/MoreRoutesButton";
 import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteEditPanel from "@/features/route/RouteEditPanel/RouteEditPanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
-import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
+import RouteProfileDisclosure from "@/features/route/RouteProfile/RouteProfileDisclosure";
 import WarningText from "@/features/route/WarningText/WarningText";
 import type { useRouteGeneration } from "@/features/route/useRouteGeneration";
 import type { RouteResults } from "@/features/route/useRouteResults";
@@ -121,7 +118,6 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
  * 区間を出し、地図で押した区間をグラフで選ぶ）。スマホの板では、グラフの開け閉めを板の段と1つにし、元との違いも開いた段で出す。
  */
 function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
-  const tp = useTranslations("route.profile");
   const costCatalog = useCostAxisCatalog();
   // 標高グラフは既定で畳み、開いたら候補を選び直しても開いたままにする（候補ごとに組み直す中身の外に持つ）。
   const [panelProfileOpen, setPanelProfileOpen] = useState(false);
@@ -146,52 +142,26 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
       <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
-        <Disclosure
+        <RouteProfileDisclosure
           open={profileOpen}
           onOpenChange={setProfileOpen}
-          keepBody
-          headerClassName="flex items-center gap-2"
-          triggerClassName="text-body group flex min-w-0 flex-1 items-center gap-2 font-bold"
-          usage={tp("toggleUsage")}
           heading={3}
-          summary={
-            <>
-              <DisclosureChevron />
-              {/* 「区間へ移動」が並んで幅が足りない間は、値を題の下の行へ折り返す。 */}
-              <span className="flex min-w-0 flex-wrap gap-x-2 whitespace-nowrap">
-                {tp("chart")}
-                {selectedRoute.elevation_gain_m !== null && (
-                  <span className="font-normal text-muted-strong tabular-nums">
-                    {tp("ascent", { value: String(Math.round(selectedRoute.elevation_gain_m)) })}
-                  </span>
-                )}
-                <span className="font-normal text-muted-strong tabular-nums">
-                  {tp("burdenTotal", { value: formatPenalty(selectedRoute.penalty.burden_seconds) })}
-                </span>
-              </span>
-            </>
-          }
-          // 畳んでいても地図で選んだ区間へ寄せられるよう、開け閉めの行に置く。
-          trailing={selectedRouteSegment !== null && <SectionOnMapButton onMap={results.segmentOnMap} />}
-        >
-          <RouteProfile
-            segments={selectedRoute.segments}
-            catalog={costCatalog}
-            penalty={selectedRoute.penalty}
-            elevationGainM={selectedRoute.elevation_gain_m}
-            longest={{
-              km: longestKm,
-              // 1回の生成の候補は全部が周回か全部が目的地までで、編集したルートも元の形のまま終わる。
-              endRole: routes.some((route) => route.kind === "destination") ? "destination" : "origin",
-            }}
-            waypointKms={selectedRoute.waypoint_distances_km}
-            arrivalClock={routeClock(selectedRoute)}
-            selected={selectedRouteSegment}
-            onSelect={results.selectSegment}
-            heading={false}
-            spots={{ spots: selectedRoute.hard_spots, focus: results.focusedSpots, onFocus: results.focusSpot }}
-          />
-        </Disclosure>
+          segmentOnMap={results.segmentOnMap}
+          segments={selectedRoute.segments}
+          catalog={costCatalog}
+          penalty={selectedRoute.penalty}
+          elevationGainM={selectedRoute.elevation_gain_m}
+          longest={{
+            km: longestKm,
+            // 1回の生成の候補は全部が周回か全部が目的地までで、編集したルートも元の形のまま終わる。
+            endRole: routes.some((route) => route.kind === "destination") ? "destination" : "origin",
+          }}
+          waypointKms={selectedRoute.waypoint_distances_km}
+          arrivalClock={routeClock(selectedRoute)}
+          selected={selectedRouteSegment}
+          onSelect={results.selectSegment}
+          spots={{ spots: selectedRoute.hard_spots, focus: results.focusedSpots, onFocus: results.focusSpot }}
+        />
       )}
       {origin && (
         <SheetOpenContent>
