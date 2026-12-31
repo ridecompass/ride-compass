@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.failure_replies import install_failure_replies
 from app.api.cache_policy import TILE_PATH_PREFIXES, CachePolicyMiddleware
-from app.api.dependencies import get_amedas_service, get_jma_tile_prewarm
+from app.api.dependencies import get_amedas_service, get_generation_processes, get_jma_tile_prewarm
 from app.api.routers import api_router
 from app.config import settings
 from app.infrastructure.database import get_session_factory
@@ -21,19 +21,13 @@ from app.infrastructure.http_client import get_http_client
 from app.infrastructure import region_tile_cache, road_network_store
 from app.infrastructure.msm_client import refresh as refresh_msm
 from app.infrastructure.process_resources import close_process_resources
-from app.infrastructure.request_log import format_log_lines, request_log_middleware
+from app.infrastructure.request_log import configure_logging, request_log_middleware
 from app.infrastructure.response_compression import ContentTypeGZipMiddleware
 from app.infrastructure.jma_amedas_client import AMEDAS_REFRESH_INTERVAL_MINUTES
 from app.services.definitions_loading import refresh_definitions
 from app.services.graph_service import warm_road_network
 
-logging.basicConfig(level=logging.DEBUG if settings.debug_mode else logging.INFO)
-for _handler in logging.getLogger().handlers:
-    format_log_lines(_handler)
-
-# httpxは1リクエストごとに"HTTP Request: ..."をINFOで出す。外部呼び出しの記録は
-# log_external_call(debug_log.py)が担うため、タイルプロキシ等でログを埋めるだけのこれは抑える。
-logging.getLogger("httpx").setLevel(logging.WARNING)
+configure_logging(settings.debug_mode)
 
 logging.getLogger("ridecompass.startup").info(
     "starting commit=%s debug_mode=%s",
@@ -81,6 +75,12 @@ async def _sync_msm_job() -> None:
 async def _warm_road_network_job() -> None:
     """派生を作り直した直後の最初の要求（ルート生成・地図のレンズ）が、取込範囲全体を数える時間を待たない。"""
     await asyncio.to_thread(warm_road_network)
+
+
+async def _refresh_generation_processes_job() -> None:
+    """道路網を読み込み済みのひな形を用意し、入れ替えたコンテナ・作り直した道路網の最初の生成が、読み込みを待たないようにする。"""
+    if (processes := get_generation_processes()) is not None:
+        await processes.refresh()
 
 
 async def _prune_stale_disk_generations_job() -> None:
@@ -144,6 +144,13 @@ async def lifespan(app: FastAPI):
         next_run_time=datetime.now(),
         id="warm_road_network",
     )
+    scheduler.add_job(
+        _refresh_generation_processes_job,
+        trigger="interval",
+        minutes=1,
+        next_run_time=datetime.now(),
+        id="refresh_generation_processes",
+    )
     # 世代を上げたコードがデプロイされた直後がこのタイミングに当たる。
     scheduler.add_job(
         _prune_stale_disk_generations_job,
@@ -159,6 +166,8 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown(wait=False)
     # デプロイで入れ替わる直前の区切りの分も、前後の比べに残す。
     log_window_summary()
+    if (processes := get_generation_processes()) is not None:
+        processes.close()
     await close_process_resources()
     # lifespanは1プロセスで何度も通りうる（テスト等）。凍らせたものを戻し、通るたびに循環のゴミが溜まらないようにする。
     gc.unfreeze()

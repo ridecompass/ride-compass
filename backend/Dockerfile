@@ -23,6 +23,9 @@ RUN python -c "from app.domain.route_kernels import compile_route_kernels; compi
 # scripts: デプロイが起動前に実行する運用スクリプト（気象庁の区域の境界の取得等）を同梱する。
 COPY scripts ./scripts
 
+# ルート生成を1件ずつ別のプロセスで動かす（app/config.py: Settings.generate_in_own_process）。
+ENV GENERATE_IN_OWN_PROCESS=true
+
 EXPOSE 8000
 
 

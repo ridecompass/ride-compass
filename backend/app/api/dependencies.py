@@ -18,6 +18,7 @@ from fastapi import Depends
 from google.auth.transport.requests import Request as GoogleRequestsTransport
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.services.generation_process import GenerationProcesses, GenerationRunner, run_here
 from app.services.generation_slots import GenerationSlots
 from app.config import settings
 from app.domain.road_network import RoadNetwork
@@ -43,7 +44,7 @@ from app.infrastructure.wbgt_client import new_forecast_cache, new_point_master_
 from app.services.account_service import AccountService
 from app.services.db_status_service import DbStatusService
 from app.services.flood_service import FloodService
-from app.services.graph_service import GraphService, SearchMemory
+from app.services.graph_service import SEARCH_MEMORY, GraphService, SearchMemory
 from app.services.jma_amedas_service import JmaAmedasService
 from app.services.jma_tile_prewarm_service import prewarm_ingested_area
 from app.services.landcover_tile_service import get_landcover_tile
@@ -136,7 +137,7 @@ async def _open_route_generation_setup(
 ) -> AsyncIterator[RouteGenerationSetup]:
     """ルート生成ジョブが使う`RouteGenerationSetup`を、生成の入口が1度だけ読んだ道路網`network`の上に組み立てる非同期コンテキスト
     マネージャ。抜けるときに生成のメモリを返す。"""
-    graph_service = GraphService(_search_memory, network)
+    graph_service = GraphService(SEARCH_MEMORY.get(_search_memory), network)
     try:
         yield assemble_route_generation_setup(graph_service, get_weather_service(), requested)
     finally:
@@ -149,6 +150,20 @@ RouteGenerationSetupOpener = Callable[[RequestedConditions, RoadNetwork], Abstra
 def get_route_generation_setup_opener() -> RouteGenerationSetupOpener:
     """ルート生成ジョブがエンジンを組むときの開き方。ジョブは応答の送出後も走り続けるので、組み立てと後始末をジョブの側で行う。"""
     return _open_route_generation_setup
+
+
+#: 生成を1件ずつ動かす別のプロセス。生成のプロセスは、このモジュールの`_open_route_generation_setup`を名指しで受け取る。
+_generation_processes = (
+    GenerationProcesses(_search_memory, debug=settings.debug_mode, modules=(__name__,)) if settings.generate_in_own_process else None)
+
+
+def get_generation_processes() -> GenerationProcesses | None:
+    """生成を動かす別のプロセス。アプリのプロセスの中で動かす設定ならNone。"""
+    return _generation_processes
+
+
+def get_generation_runner() -> GenerationRunner:
+    return run_here if _generation_processes is None else _generation_processes
 
 
 #: ルート生成の同時実行の枠と待ち行列。生成はリクエストをまたいで走るため、プロセスの側で持つ。

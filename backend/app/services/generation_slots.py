@@ -59,11 +59,15 @@ class GenerationSlots:
 class SearchCut:
     """走っている生成に、探すのを切り上げて、見つけたルートで終えるよう伝える合図。"""
 
-    def __init__(self, on_showable: Callable[[int], None] = lambda count: None) -> None:
-        """`on_showable`は、切り上げれば見せられるルートの本数が変わるたびに、探しているスレッドから呼ばれる。"""
+    def __init__(self, on_showable: Callable[[int], None] = lambda count: None,
+                 on_listening: Callable[[bool], None] = lambda listening: None) -> None:
+        """`on_showable`は、切り上げれば見せられるルートの本数が変わるたびに、`on_listening`は、切り上げられる間の始めと終わりに、
+        探しているスレッドから呼ばれる。"""
         self._asked = False
+        self._relay: Callable[[], None] = lambda: None
         self._listening = False
         self._on_showable = on_showable
+        self._on_listening = on_listening
         self._count = 0
 
     @property
@@ -80,16 +84,34 @@ class SearchCut:
     def ask(self) -> bool:
         """切り上げるよう伝える。いま探していて、切り上げられるならTrue。"""
         self._asked = True
+        self._relay()
         return self._listening
+
+    def listen(self, listening: bool) -> None:
+        """切り上げられる間か。"""
+        self._listening = listening
+        self._on_listening(listening)
+
+    @contextlib.contextmanager
+    def relayed(self, relay: Callable[[], None]) -> Iterator[None]:
+        """別のプロセスで探す間だけ使う。切り上げるよう伝えられたら（もう伝えられていれば今）、`relay`を呼ぶ。"""
+        self._relay = relay
+        if self._asked:
+            relay()
+        try:
+            yield
+        finally:
+            self._relay = lambda: None
+            self.listen(False)
 
     @contextlib.contextmanager
     def listened(self) -> Iterator[Callable[[], bool]]:
         """探す間だけ使う。切り上げるよう伝えられたかを返す関数を渡す。"""
-        self._listening = True
+        self.listen(True)
         try:
             yield lambda: self._asked
         finally:
-            self._listening = False
+            self.listen(False)
 
 
 #: いまの生成の合図。`run_step`で移した先のスレッドからも読める。

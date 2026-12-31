@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # 同時に動く生成は、この件数の枠とは別に、探索範囲の大きさに比例するメモリを分け合う（`services/graph_service.py: SearchMemory`）。
     generate_rate_limit_per_minute: int = 10
     generate_max_concurrent: int = 2
+    # 生成を1件ずつ別のプロセスで動かすか（`services/generation_process.py`）。枝分かれの要るLinuxだけで動くので、本番の像
+    # （`backend/Dockerfile`）が入れる。入れなければアプリのプロセスの中で動き、1件ごとのメモリの上限は付かない。
+    generate_in_own_process: bool = False
     # 必ず通る道を押した点でつなぐ口。押すたび・直すたびに1件で、生成の準備と短い道1本の探索の分だけ使う。
     road_line_rate_limit_per_minute: int = 60
     # 道路網の切り出しと探索のメモリを生成と分け合うので、生成の枠とは別に同時に動く数を絞る。

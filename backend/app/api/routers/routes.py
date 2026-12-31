@@ -9,6 +9,7 @@ from pydantic import Field, PrivateAttr, field_validator, model_validator
 from app.domain.time_zone import as_jst
 from app.api.dependencies import (
     RouteGenerationSetupOpener,
+    get_generation_runner,
     get_generation_slots,
     get_route_generation_setup_opener,
 )
@@ -45,6 +46,7 @@ from app.domain.route_editing import RouteEdit, edited_points
 from app.infrastructure import job_registry
 from app.infrastructure.debug_log import record_rate_limit_rejection
 from app.services.generation_slots import GenerationSlots
+from app.services.generation_process import GenerationRunner
 from app.services.route_generation_setup import connect_road_line
 from app.services.route_generation_job import (
     RoadAvoidanceOverride,
@@ -161,11 +163,12 @@ async def generate_routes(
     request: RouteGenerateRequest,
     http_request: Request,
     open_setup: RouteGenerationSetupOpener = Depends(get_route_generation_setup_opener),
+    run_generation: GenerationRunner = Depends(get_generation_runner),
     slots: GenerationSlots = Depends(get_generation_slots),
 ) -> RouteGenerateJobCreatedResponse:
     enforce_rate_limit(http_request, "generate", settings.generate_rate_limit_per_minute)
 
-    generate = partial(
+    generate = partial(run_generation, partial(
         generate_route_response,
         open_setup,
         RequestedConditions(
@@ -181,7 +184,7 @@ async def generate_routes(
         max_routes=request.max_routes,
         waypoints=request.waypoints,
         destination=request.destination,
-    )
+    ))
     job_id = admit_route_generation(slots, client_id(http_request), failure_reply, generate)
     if job_id is None:
         raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
@@ -276,6 +279,7 @@ async def connect_road(
     request: RoadLineRequest,
     http_request: Request,
     open_setup: RouteGenerationSetupOpener = Depends(get_route_generation_setup_opener),
+    run_generation: GenerationRunner = Depends(get_generation_runner),
 ) -> RoadLine:
     """押した点を順に道でつないだ線を、その場で返す（生成と違い、受け付けて問い合わせる形にしない）。つなげなければ、理由を`detail`で断る
     （混み合いは429、ほかは422）。"""
@@ -291,7 +295,8 @@ async def connect_road(
         record_rate_limit_rejection("road-line", client_id(http_request), f"concurrent={settings.road_line_max_concurrent}")
         raise HTTPException(status_code=429, detail=GENERATION_BUSY_MESSAGE)
     async with _road_line_semaphore:
-        line = await connect_road_line(partial(open_setup, requested), request.points, request.drawn, request.start_time)
+        line = await run_generation(
+            partial(connect_road_line, partial(open_setup, requested), request.points, request.drawn, request.start_time))
     if isinstance(line, RoadLineRefusal):
         raise HTTPException(status_code=429 if line is RoadLineRefusal.BUSY else 422, detail=line.value)
     return line

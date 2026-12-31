@@ -39,6 +39,16 @@ def format_log_lines(handler: logging.Handler) -> None:
     handler.setFormatter(JstLogFormatter(LOG_FORMAT))
 
 
+def configure_logging(debug: bool) -> None:
+    """プロセスのログの書式とレベル。アプリのプロセスと、生成のプロセスのひな形が起動で1回呼ぶ。"""
+    logging.basicConfig(level=logging.DEBUG if debug else logging.INFO)
+    for handler in logging.getLogger().handlers:
+        format_log_lines(handler)
+    # httpxは1リクエストごとに"HTTP Request: ..."をINFOで出す。外部呼び出しの記録は
+    # log_external_call(debug_log.py)が担うため、タイルプロキシ等でログを埋めるだけのこれは抑える。
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
 def access_level(path: str, status_code: int, tile_path_prefixes: tuple[str, ...]) -> int:
     """アクセスログの1行のレベル。`tile_path_prefixes`は地図タイルの経路（GETだけで、通常操作でも毎分数百件になる）。"""
     if status_code >= 500:

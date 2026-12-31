@@ -27,3 +27,18 @@ def memory_note() -> str:
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # Linuxはキロバイトで返す
     limit = memory_limit_bytes()
     return f"最大のメモリ={peak}MB" + (f"/上限{limit // 2**20}MB" if limit is not None else "")
+
+
+def limit_own_memory(more_bytes: int) -> None:
+    """このプロセスがこれから足せるメモリを`more_bytes`までにする。超える割り当ては`MemoryError`になる。数えるのは自分だけのメモリ
+    （`RLIMIT_DATA`）で、ファイルを読むだけに写したもの（道路網の配列）は入らない。Linuxでだけ呼ぶ。"""
+    import resource
+
+    status = Path("/proc/self/status").read_text()
+    held = next(int(line.split()[1]) * 1024 for line in status.splitlines() if line.startswith("VmData:"))
+    resource.setrlimit(resource.RLIMIT_DATA, (held + more_bytes, resource.getrlimit(resource.RLIMIT_DATA)[1]))
+
+
+def end_first_when_short() -> None:
+    """コンテナのメモリが尽きたとき、カーネルに、ほかのプロセスより先にこのプロセスを終わらせる。Linuxでだけ呼ぶ。"""
+    Path("/proc/self/oom_score_adj").write_text("1000")
