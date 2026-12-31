@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { createContext, useContext, useMemo, type ComponentProps } from "react";
+import { createContext, useContext, useMemo, useRef, type ComponentProps } from "react";
 
 import { Button, CloseButton } from "@/components/ui/Button/Button";
 import { cardVariants } from "@/components/ui/Card/Card";
@@ -45,13 +45,48 @@ interface DialogContentProps {
 
 const DIALOG_LAYER = { panel: "z-(--z-floating-panel)", confirm: "z-(--z-confirm-dialog)" };
 
+/** `element`へ焦点を移し、移ったかを返す（消えた・押せない・隠れた要素は焦点を受けない）。 */
+function focusOn(element: Element): boolean {
+  if (!(element instanceof HTMLElement)) return false;
+  element.focus();
+  return document.activeElement === element;
+}
+
+/** 窓を開いた所へ、閉じたら焦点を戻す（Radix は Trigger の部品から開いた窓にしか戻さない）。消えていればその近くへ。 */
+function useReturnFocus() {
+  const opener = useRef<{ element: Element; ancestors: Element[] } | null>(null);
+  return {
+    onOpenAutoFocus: () => {
+      const element = document.activeElement;
+      const ancestors: Element[] = [];
+      for (let up = element?.parentElement; up && up !== document.body; up = up.parentElement) ancestors.push(up);
+      opener.current = element && element !== document.body ? { element, ancestors } : null;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      const from = opener.current;
+      opener.current = null;
+      if (!from || focusOn(from.element)) return;
+      from.ancestors.some(
+        (ancestor) =>
+          ancestor.isConnected &&
+          Array.from(
+            ancestor.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"),
+          ).some(focusOn),
+      );
+    },
+  };
+}
+
 export function DialogContent({ title, children, layer = "panel" }: DialogContentProps) {
   const t = useTranslations("common");
   useBackClosesDialog();
+  const returnFocus = useReturnFocus();
   return (
     <RadixDialog.Portal>
       <RadixDialog.Overlay className={cn("fixed inset-0 bg-black/40", DIALOG_LAYER[layer])} />
       <RadixDialog.Content
+        {...returnFocus}
         className={cn(
           "fixed left-1/2 top-1/2 w-[min(90vw,28rem)] -translate-x-1/2 -translate-y-1/2",
           DIALOG_LAYER[layer],
