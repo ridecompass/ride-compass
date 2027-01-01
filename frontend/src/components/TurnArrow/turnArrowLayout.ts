@@ -125,13 +125,14 @@ function backFromTip(line: readonly PlanePoint[], length: number): { point: Plan
 function routeAt(shape: TurnShape, unitsPerM: number): { line: PlanePoint[]; head: PlanePoint[] } {
   const toView = ({ x, y }: PlanePoint): PlanePoint => ({ x: x * unitsPerM, y: -y * unitsPerM });
   const { before, after } = joined(shiftLeft(shape.before.map(toView)), shiftLeft(shape.after.map(toView)));
-  const tip = after.at(-1);
-  if (tip === undefined || after.length < 2) return { line: [...before, ...after], head: [] };
+  const end = after.at(-1);
+  if (end === undefined || after.length < 2) return { line: [...before, ...after], head: [] };
   // 道の線が細かく曲がっても矢じりがつぶれないよう、長さは決めた値にし、向きは付け根から先の端へ取る。付け根は先の線の上に
-  // 取り、先の線が矢じりより短ければ、矢じりを先の線の長さに縮めて角をまたがせない。
+  // 取り、先の線が矢じりより短ければ、付け根を先の線の始まりに置いて先の端より先へ伸ばし、角をまたがせない。
   const { point: base, rest } = backFromTip(after, HEAD_LENGTH);
-  if (same(base, tip)) return { line: [...before, ...after], head: [] };
-  const forward = unit(base, tip);
+  if (same(base, end)) return { line: [...before, ...after], head: [] };
+  const forward = unit(base, end);
+  const tip = { x: base.x + forward.x * HEAD_LENGTH, y: base.y + forward.y * HEAD_LENGTH };
   // 線は矢じりの付け根で止め、丸い端が矢じりの先から覗かないようにする。
   const line = [...before, ...rest, base];
   const head = [

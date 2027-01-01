@@ -96,25 +96,16 @@ describe("turnArrowLayout", () => {
       -1,
     ],
     ["先の道が矢じりより短い右折", [{ x: 2, y: 0 }], 1],
-  ] as const)("%s: 矢じりは角をまたがず、先の道の進む向きを指す", (_, after, sign) => {
+  ] as const)("%s: 矢じりは決まった長さで角をまたがず、先の道の進む向きを指す", (_, after, sign) => {
     const layout = turnArrowLayout(shapeOf([...after]));
     const [tip, left, right] = layout.head;
     const base = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
+    expect(Math.hypot(tip.x - base.x, tip.y - base.y)).toBeCloseTo(HEAD_LENGTH);
     // 最後の一片の傾きに引かれない。
     expect(Math.abs(tip.y - base.y)).toBeLessThan(1);
     expect(Math.sign(tip.x - base.x)).toBe(sign);
     expect(layout.line.at(-1)!.x).toBeCloseTo(base.x);
     expect(layout.line.at(-1)!.y).toBeCloseTo(base.y);
-  });
-
-  it("先の道の最後の一片が短くても、矢じりは決まった長さ", () => {
-    const [tip, left, right] = turnArrowLayout(
-      shapeOf([
-        { x: -29.9, y: 0 },
-        { x: -30, y: 0.05 },
-      ]),
-    ).head;
-    expect(Math.hypot(tip.x - (left.x + right.x) / 2, tip.y - (left.y + right.y) / 2)).toBeCloseTo(HEAD_LENGTH, 1);
   });
 
   it("鋭い左折では、入る線と出る線が交わる所でつながり、交差点より先へ行き過ぎない", () => {
