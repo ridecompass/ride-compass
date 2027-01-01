@@ -66,6 +66,8 @@ LULC_ZOOM, LULC_X, LULC_Y, LULC_SIZE = 14, 14549, 6451, 256
 WAYS = ((100, [1, 2, 3]), (200, [3, 4]), (400, [4, 1]))
 #: 車道に付く区分に当たる歩道。輪の頂点4から生え、区間を作る段が道の区分を読んで外す。
 SIDEWALK = (300, [4, 2])
+#: 構内の道。施設の敷地の段は、公道の区間を書かない。
+SERVICE_WAY = 400
 #: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
 DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
@@ -85,7 +87,7 @@ def _point(node_id: int) -> tuple[float, float]:
 
 async def _ingest_ways(conn: asyncpg.Connection) -> None:
     await ingest_records("osm_way", [
-        zigzag_way_record(way_id, nodes, {"highway": "residential",
+        zigzag_way_record(way_id, nodes, {"highway": "service" if way_id == SERVICE_WAY else "residential",
                                           **({"oneway": "yes", "carriageway": "dual"} if way_id == DIVIDED_WAY else {})},
                           origin=(BASE_LON, BASE_LAT), step=STEP)
         for way_id, nodes in WAYS] + [
