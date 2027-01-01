@@ -42,12 +42,12 @@ def _area(west: float, south: float, east: float, north: float) -> bytes:
     return shapely.to_wkb(box(*_point(west, south), *_point(east, north)))
 
 
-#: 敷地 → (タグ, 面)。南の工場は道100を全部と、道200の3割・道600と700の6割を囲み、その中に道100の6割を囲む学校と、道700の6割を
-#: 囲む無料の公園がある。北の有料の公園は道400と500を全部と、道300の3割を囲み、その中に道400の7割を囲む学校がある。
+#: 敷地 → (タグ, 面)。南の工場は道100を全部と、道200の3割・道600と700の6割を囲み、その中に道100の6割を囲む競馬場（運動施設とも書かれている）と、道700の6割を
+#: 囲む運動公園がある。北の有料の公園は道400と500を全部と、道300の3割を囲み、その中に道400の7割を囲む学校がある。
 _PREMISES = {
     "way/1": ({"landuse": "industrial"}, _area(-0.5, -0.5, 1.3, 0.6)),
-    "way/2": ({"amenity": "school"}, _area(-0.2, -0.2, 0.6, 0.2)),
-    "way/3": ({"leisure": "park"}, _area(0.7, -0.2, 1.3, 0.6)),
+    "way/2": ({"leisure": "sports_centre", "amenity": "gambling"}, _area(-0.2, -0.2, 0.6, 0.2)),
+    "way/3": ({"leisure": "sports_centre"}, _area(0.7, -0.2, 1.3, 0.6)),
     "way/4": ({"leisure": "park", "fee": "yes"}, _area(-0.5, 0.7, 2.5, 1.5)),
     "relation/5": ({"amenity": "school"}, _area(1.3, 0.7, 2.5, 1.5)),
 }
@@ -70,7 +70,7 @@ async def _derive() -> None:
 async def test_an_edge_mostly_inside_premises_is_closed_by_the_paid_or_smallest_one_unless_it_is_a_through_road(
         road_graph_engine, road_network_root):
     """線の半分より長く敷地の内側にある区間が、敷地の中の材料を持つ。公道と、自転車で通れると書かれた道は持たない。いくつもの敷地に
-    入る区間は、有料の敷地、無ければ一番小さい敷地で決まり、それが無料の公園なら持たない。"""
+    入る区間は、有料の敷地、無ければ一番小さい敷地で決まり、それが通り抜けられる敷地なら持たない。"""
     await _derive()
     await road_network_store.ensure_current(async_sessionmaker(road_graph_engine))
     network = road_network_store.current()

@@ -17,9 +17,10 @@ from app.domain.premises import takes_area
     ({"leisure": "park"}, False, True),
     # 料金だけが書かれた面も採る。
     ({"fee": "yes", "name": "植物園"}, False, True),
-    # 施設の敷地ではない囲みは、料金が書かれていても、施設の鍵があっても採らない。
+    # 施設の敷地ではない囲みは、料金が書かれていても採らない。施設の種類も書かれていれば採る。
     ({"amenity": "parking", "fee": "yes"}, False, False),
-    ({"man_made": "island", "landuse": "industrial"}, False, False),
+    ({"landuse": "grass"}, False, False),
+    ({"landuse": "grass", "leisure": "golf_course"}, False, True),
     ({"amenity": "school", "building": "yes"}, False, False),
     ({"natural": "wood"}, False, False),
     # 関係は面を描くものだけ。

@@ -28,12 +28,14 @@ _SITE_KEYS = (
 )
 #: 料金が書かれていなければ、誰でも通り抜けられる種類（公園・緑地・運動公園・自然保護区の仲間）。
 _OPEN_KINDS: dict[str, tuple[str, ...]] = {
-    "leisure": ("park", "garden", "nature_reserve", "recreation_ground", "common", "dog_park", "sports_centre"),
+    "leisure": ("park", "garden", "nature_reserve", "recreation_ground", "common", "dog_park"),
     "landuse": ("recreation_ground", "village_green", "conservation"),
     "tourism": ("picnic_site", "viewpoint"),
 }
+#: ほかの施設の種類が書かれていなければ、誰でも通り抜けられる種類（鍵, 値）。運動公園にも、競馬場・サーキットにも付く。
+_OPEN_ALONE = ("leisure", "sports_centre")
 #: 施設の敷地ではない囲み（土地の使われ方・地形・構造物・道の付属・敷地の中の1つの設備）。料金（駐車の料金等）が書かれていても、
-#: 敷地の入場料ではない。
+#: 敷地の入場料ではない。ほかの鍵が施設を表していれば、その面は敷地である（芝地とも書かれたゴルフ場等）。
 _NOT_SITES: dict[str, frozenset[str]] = {
     "amenity": frozenset({"parking", "parking_space", "bicycle_parking", "motorcycle_parking", "toilets", "bench", "shelter",
                           "fountain", "bicycle_rental", "charging_station", "taxi"}),
@@ -62,9 +64,11 @@ def takes_area(tags: Mapping[str, str], is_relation: bool) -> bool:
     """タグ`tags`の面（関係なら`is_relation`）が施設の敷地で、取込が敷地のソースへ採るか（通り抜けられる敷地も採る）。建物は敷地でない。"""
     if is_relation and tags.get("type") != _MULTIPOLYGON:
         return False
-    if tags.get("building", "no") != "no" or any(tags.get(key) in values for key, values in _NOT_SITES.items()):
+    if tags.get("building", "no") != "no":
         return False
-    return tags.get("fee") == "yes" or any(key in tags for key in _SITE_KEYS)
+    kinds = {key: tags[key] for key in _SITE_KEYS if key in tags}
+    return (any(value not in _NOT_SITES.get(key, ()) for key, value in kinds.items())
+            or (not kinds and tags.get("fee") == "yes"))
 
 
 def paid_sql(tags: str) -> str:
@@ -74,8 +78,11 @@ def paid_sql(tags: str) -> str:
 
 def open_kind_sql(tags: str) -> str:
     """敷地（`tags`は jsonb の式）が、料金を取らなければ通り抜けられる種類かの SQL。"""
-    return "(" + " OR ".join(f"coalesce({tags}->>'{key}' IN ({sql_literals(values)}), false)"
-                             for key, values in _OPEN_KINDS.items()) + ")"
+    kinds = [f"coalesce({tags}->>'{key}' IN ({sql_literals(values)}), false)" for key, values in _OPEN_KINDS.items()]
+    key, value = _OPEN_ALONE
+    others = sql_literals(other for other in _SITE_KEYS if other != key)
+    kinds.append(f"(coalesce({tags}->>'{key}' = '{value}', false) AND NOT {tags} ?| ARRAY[{others}])")
+    return f"({' OR '.join(kinds)})"
 
 
 def through_road_sql(highway: str, tags: str) -> str:
