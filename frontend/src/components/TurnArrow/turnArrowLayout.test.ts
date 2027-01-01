@@ -86,25 +86,52 @@ describe("turnArrowLayout", () => {
     expect(right[1].y).toBeCloseTo(layout.crossing.y);
   });
 
-  it("先の道の最後の一片が短くても、矢じりは決まった長さで道の進む向きを指す", () => {
-    const layout = turnArrowLayout(
+  it.each([
+    [
+      "最後の一片が短い左折",
+      [
+        { x: -29.9, y: 0 },
+        { x: -30, y: 0.05 },
+      ],
+      -1,
+    ],
+    ["先の道が矢じりより短い右折", [{ x: 2, y: 0 }], 1],
+  ] as const)("%s: 矢じりは角をまたがず、先の道の進む向きを指す", (_, after, sign) => {
+    const layout = turnArrowLayout(shapeOf([...after]));
+    const [tip, left, right] = layout.head;
+    const base = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
+    // 最後の一片の傾きに引かれない。
+    expect(Math.abs(tip.y - base.y)).toBeLessThan(1);
+    expect(Math.sign(tip.x - base.x)).toBe(sign);
+    expect(layout.line.at(-1)!.x).toBeCloseTo(base.x);
+    expect(layout.line.at(-1)!.y).toBeCloseTo(base.y);
+  });
+
+  it("先の道の最後の一片が短くても、矢じりは決まった長さ", () => {
+    const [tip, left, right] = turnArrowLayout(
       shapeOf([
         { x: -29.9, y: 0 },
         { x: -30, y: 0.05 },
       ]),
-    );
-    const [tip, left, right] = layout.head;
-    const base = { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 };
-    expect(Math.hypot(tip.x - base.x, tip.y - base.y)).toBeCloseTo(HEAD_LENGTH, 1);
-    // 左折の先は左へ伸びる（最後の一片の傾きに引かれない）。
-    expect(Math.abs(tip.y - base.y)).toBeLessThan(1);
-    expect(tip.x).toBeLessThan(base.x);
-    expect(layout.line.at(-1)).toEqual(base);
+    ).head;
+    expect(Math.hypot(tip.x - (left.x + right.x) / 2, tip.y - (left.y + right.y) / 2)).toBeCloseTo(HEAD_LENGTH, 1);
   });
 
   it("鋭い左折では、入る線と出る線が交わる所でつながり、交差点より先へ行き過ぎない", () => {
     const layout = turnArrowLayout(shapeOf([{ x: -21, y: -21 }]));
     expect(layout.line).toHaveLength(3);
     expect(Math.min(...layout.line.map(({ y }) => y))).toBeGreaterThan(layout.crossing.y);
+  });
+
+  it("先の道が巻いて手前の道と交わる所では、線を切らない", () => {
+    const layout = turnArrowLayout(
+      shapeOf([
+        { x: 10, y: 0 },
+        { x: 10, y: -10 },
+        { x: -10, y: -10 },
+      ]),
+    );
+    // 右へ出た部分が残る。
+    expect(Math.max(...layout.line.map(({ x }) => x))).toBeGreaterThan(layout.crossing.x + 5);
   });
 });

@@ -14,7 +14,7 @@ const BASE_UNITS_PER_M = (VIEW / 2 - ROUTE_STROKE / 2 - EDGE_MARGIN) / TURN_SHAP
 export const MAX_ZOOM = 3;
 /** ルートの線を進む向きの左へずらす幅（単位）。同じ道を引き返すUターンが、行きと帰りの間の空いた2本の線に見えるよう、線の太さの半分より広くする。 */
 const LEFT_SHIFT = 4;
-/** 矢じりの長さと幅の半分（単位）。付け根は、先の端から長さの分だけ離れた道の線の上に取る。 */
+/** 矢じりの長さと幅の半分（単位）。付け根は、先の端から長さの分だけ離れた先の道の線の上に取る。 */
 export const HEAD_LENGTH = 10;
 const HEAD_HALF_WIDTH = 8;
 /** 縮尺を探す二分探索の回数。 */
@@ -70,18 +70,34 @@ function crossingOf(a0: PlanePoint, a1: PlanePoint, b0: PlanePoint, b1: PlanePoi
   return { x: a0.x + a.x * t, y: a0.y + a.y * t };
 }
 
+function distance(a: PlanePoint, b: PlanePoint): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
 /**
- * 左へずらした手前の線`before`と先の線`after`をつなぐ。鋭く左へ曲がる所では2本が交差点を行き過ぎて交わるので、交差点の側から
- * 探して最初に交わる所で両方を切る。
+ * 左へずらした手前の線`before`と先の線`after`をつなぐ。鋭く左へ曲がる所では2本が交差点を行き過ぎて交わるので、切り落とす長さの
+ * 和が一番短い交わる所で両方を切る。どちらかを絵の半分より長く切り落とす所は、道が自分と交わる所なので切らない。
  */
-function joined(before: PlanePoint[], after: PlanePoint[]): PlanePoint[] {
-  for (let i = before.length - 2; i >= 0; i--) {
-    for (let j = 0; j < after.length - 1; j++) {
+function joined(before: PlanePoint[], after: PlanePoint[]): { before: PlanePoint[]; after: PlanePoint[] } {
+  const limit = VIEW / 2;
+  let best: { cut: number; before: PlanePoint[]; after: PlanePoint[] } | null = null;
+  let beforeCut = 0;
+  for (let i = before.length - 2; i >= 0 && beforeCut <= limit; i--) {
+    let afterCut = 0;
+    for (let j = 0; j < after.length - 1 && afterCut <= limit; j++) {
       const point = crossingOf(before[i], before[i + 1], after[j], after[j + 1]);
-      if (point !== null) return [...before.slice(0, i + 1), point, ...after.slice(j + 1)];
+      if (point !== null) {
+        const cuts = [beforeCut + distance(point, before[i + 1]), afterCut + distance(after[j], point)];
+        const cut = cuts[0] + cuts[1];
+        if (Math.max(...cuts) <= limit && (best === null || cut < best.cut)) {
+          best = { cut, before: before.slice(0, i + 1), after: [point, ...after.slice(j + 1)] };
+        }
+      }
+      afterCut += distance(after[j], after[j + 1]);
     }
+    beforeCut += distance(before[i], before[i + 1]);
   }
-  return [...before, ...after];
+  return best ?? { before, after };
 }
 
 /**
@@ -108,16 +124,16 @@ function backFromTip(line: readonly PlanePoint[], length: number): { point: Plan
 /** 1mを`unitsPerM`単位にし、交差点を原点に置いたルートの線と矢じり。 */
 function routeAt(shape: TurnShape, unitsPerM: number): { line: PlanePoint[]; head: PlanePoint[] } {
   const toView = ({ x, y }: PlanePoint): PlanePoint => ({ x: x * unitsPerM, y: -y * unitsPerM });
-  const after = shiftLeft(shape.after.map(toView));
-  const route = joined(shiftLeft(shape.before.map(toView)), after);
-  const tip = route.at(-1);
-  if (tip === undefined || after.length < 2) return { line: route, head: [] };
-  // 道の線が細かく曲がっても矢じりがつぶれないよう、長さは決めた値にし、向きは付け根から先の端へ取る。
-  const { point: base, rest } = backFromTip(route, HEAD_LENGTH);
-  if (same(base, tip)) return { line: route, head: [] };
+  const { before, after } = joined(shiftLeft(shape.before.map(toView)), shiftLeft(shape.after.map(toView)));
+  const tip = after.at(-1);
+  if (tip === undefined || after.length < 2) return { line: [...before, ...after], head: [] };
+  // 道の線が細かく曲がっても矢じりがつぶれないよう、長さは決めた値にし、向きは付け根から先の端へ取る。付け根は先の線の上に
+  // 取り、先の線が矢じりより短ければ、矢じりを先の線の長さに縮めて角をまたがせない。
+  const { point: base, rest } = backFromTip(after, HEAD_LENGTH);
+  if (same(base, tip)) return { line: [...before, ...after], head: [] };
   const forward = unit(base, tip);
   // 線は矢じりの付け根で止め、丸い端が矢じりの先から覗かないようにする。
-  const line = [...rest, base];
+  const line = [...before, ...rest, base];
   const head = [
     tip,
     { x: base.x + forward.y * HEAD_HALF_WIDTH, y: base.y - forward.x * HEAD_HALF_WIDTH },
