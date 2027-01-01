@@ -1,11 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import DebugConsole from "@/components/DebugConsole/DebugConsole";
 import HeaderMenu from "@/components/HeaderMenu/HeaderMenu";
-import { Button } from "@/components/ui/Button/Button";
-import { RouteIcon } from "@/components/ui/icons/icons";
 import WarningBadgeList from "@/features/conditions/WarningBadge/WarningBadge";
 import WeatherPanel from "@/features/conditions/WeatherPanel/WeatherPanel";
 import { observedWind } from "@/features/conditions/observedWind";
@@ -35,9 +32,6 @@ interface HomeHeaderProps {
   onRedrawMap: () => void;
   onStartUsageGuide: () => void;
   onShowIntro: () => void;
-  /** 走行中にパネルを出しているか。 */
-  panelsShown: boolean;
-  onToggleRidePanel: () => void;
 }
 
 /** 常設のヘッダー（走行中は走りの帯）と、その下に開く開発者向けのログ。 */
@@ -52,10 +46,7 @@ export default function HomeHeader({
   onRedrawMap,
   onStartUsageGuide,
   onShowIntro,
-  panelsShown,
-  onToggleRidePanel,
 }: HomeHeaderProps) {
-  const t = useTranslations();
   const debugEnabled = useDebugEnabled();
   const rowRef = useCramped<HTMLElement>();
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
@@ -110,20 +101,7 @@ export default function HomeHeader({
         )}
         <div className="ml-auto flex flex-shrink-0 items-center gap-2">
           <WarningBadgeList items={warningBadgeItems} failures={headerFetchFailures} />
-          {ride !== null ? (
-            <Button
-              size="sm"
-              onClick={onToggleRidePanel}
-              aria-expanded={panelsShown}
-              usage={t("ride.routePanelsUsage", {
-                settings: t("route.settingsTabs.label"),
-                outcome: t("route.outcome.list"),
-              })}
-            >
-              <RouteIcon />
-              {t("ride.routePanels")}
-            </Button>
-          ) : (
+          {ride === null && (
             <div className="right-0 flex items-center sticky z-1 bg-surface">
               <HeaderMenu
                 debugEnabled={debugEnabled}

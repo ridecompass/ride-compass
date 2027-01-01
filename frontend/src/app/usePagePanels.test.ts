@@ -1,7 +1,7 @@
 /**
  * `app/usePagePanels.ts`——ページの画面の状態のうち、走り出す・止めるときに初めへ戻すもの。
  *
- * 見ること: 走り出すと Street View の矢印をしまい、走り出す・止めるたびに走行中の画面（帯の「ルート」で出したパネル・音声案内・ほぼ黒の画面）を初めに戻すこと。
+ * 見ること: 走り出すと Street View の矢印をしまい、走り出す・止めるたびに走行中の画面（音声案内・ほぼ黒の画面）を初めに戻すこと。
  *
  * 地図の選びが属す区分が別になると、どの操作（選び直す・走り出す・止める・候補が出た・非同期の結果）でも前の区分の選びを外すこと。
  *
@@ -34,9 +34,6 @@ describe("usePagePanels", () => {
       act(() => {
         panels().placeAim(aim);
         panels().updateRide({
-          panel: "routeSettings",
-          levels: { routeSettings: "closed", routeOutcome: "open" },
-          open: true,
           voice: true,
           dark: true,
           menu: true,
@@ -65,14 +62,11 @@ describe("usePagePanels", () => {
     act(() => atStart.notifyRouteOutcome("fresh"));
     expect([panels().activePanel, onSwitch.mock.calls.length]).toEqual(["routeOutcome", 3]);
 
-    // 走行中に帯の「ルート」で出したパネル（「ルートの候補」）から、止めて「ルート設定」へ戻る。
-    // 走り出すと、地図の選びは走行中のパネルの区分に属し、パネルを閉じたまま選んだ区間はパネルを出しても外さない。
+    // 走り出すと、地図の選びは案内しているルートの「ルートの候補」に属し、止めると走る前の「ルート設定」へ戻る。
     act(() => panels().choosePanel("routeSettings"));
     act(() => panels().rideBegan());
     hook.rerender(true);
     expect(onSwitch.mock.calls.length).toBe(5);
-    act(() => panels().toggleRidePanel());
-    expect([panels().activePanel, onSwitch.mock.calls.length]).toEqual(["routeOutcome", 5]);
     act(() => panels().rideEnded());
     hook.rerender(false);
     expect([panels().activePanel, onSwitch.mock.calls.length]).toEqual(["routeSettings", 6]);

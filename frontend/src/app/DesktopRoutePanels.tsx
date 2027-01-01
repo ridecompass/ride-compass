@@ -15,13 +15,12 @@ import { DetailsBackButton, outcomeParts, type RoutePanelsProps } from "./RouteP
  * 地図の上に2枚目の板として開く（列の条件を見たまま決める）。
  */
 export function DesktopRoutePanels(props: RoutePanelsProps) {
-  const { panels, isMobile, navigating, details, onDetailsClose, conditionsBody, detailsBody } = props;
+  const { panels, isMobile, details, onDetailsClose, conditionsBody, detailsBody } = props;
   const t = useTranslations();
   if (isMobile || !panels.panelsShown) return null;
   const outcome = outcomeParts(props);
-  // 走行中に出したパネルは、帯の「ルート」で閉じる（畳むボタンを並べない）。開いている間は「ルート設定」の見出しの行の右端に
-  // 置き、区分の操作に数えない（押しても「ルートの候補」で選んだ区間を外さない）。
-  const sidebarToggle = navigating ? undefined : (
+  // 開いている間は「ルート設定」の見出しの行の右端に置き、区分の操作に数えない（押しても「ルートの候補」で選んだ区間を外さない）。
+  const sidebarToggle = (
     <Button
       variant={panels.sidebarCollapsed ? undefined : "ghost"}
       size={panels.sidebarCollapsed ? "md" : "close"}

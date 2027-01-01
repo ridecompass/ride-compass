@@ -78,15 +78,6 @@ export const CarTunnelIcon = svgIcon(
   lucideFrame,
 );
 
-/** ルート: 起点・終点のドットと曲がりくねった経路 */
-export const RouteIcon = svgIcon(
-  <>
-    <path d="M3.5 16c2.8-1 2.8-5.2 6-6s3.2-5.2 6-6" strokeDasharray="0.2 3" />
-    <circle cx="3.5" cy="16" r="1.6" fill="currentColor" stroke="none" />
-    <circle cx="15.5" cy="4" r="1.6" fill="currentColor" stroke="none" />
-  </>,
-);
-
 /** ルートを外れている: ルートの道なり（点線）が途中で切れ、先に×。 */
 export const OffRouteIcon = svgIcon(
   <>

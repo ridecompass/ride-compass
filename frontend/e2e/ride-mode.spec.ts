@@ -32,22 +32,6 @@ test("走行モードの間、地図は届いた位置を同じ所に描き続�
   const dot = page.getByRole("img", { name: translate("common.here") });
   await expect(dot).toBeVisible();
 
-  // 走り出す位置は出発地と同じ（共通の段取りの位置を置き直してから開いた）。走行中にルート設定を開いて出発地の印が後から出ても、
-  // 現在地の印は上に描かれるよう、ほかの印より大きい重なり順を持つ（パターン4 観点3: 計算後の値）。
-  const routePanels = page.getByRole("button", { name: translate("ride.routePanels"), exact: true });
-  await routePanels.click();
-  await expect(page.getByRole("button", { name: translate("common.pin.origin"), exact: true })).toBeVisible();
-  const zOrder = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(".maplibregl-marker")].map((marker) => ({
-      ride: marker.querySelector("[data-facing-cone]") !== null,
-      z: Number(getComputedStyle(marker).zIndex) || 0,
-    })),
-  );
-  const rideZ = zOrder.filter(({ ride }) => ride).map(({ z }) => z);
-  expect(rideZ).toHaveLength(1);
-  expect(zOrder.filter(({ ride, z }) => !ride && z >= rideZ[0])).toEqual([]);
-  await routePanels.click();
-
   // スマホのコンパスが東（磁北から90度）を向くと、現在地の印の扇形は、その地点の偏角だけ戻した真北の基準の方角を指す（地図が北を上に
   // している間）。出来事はブラウザの違いによらず読める形で届ける。
   expect(await coneDirection(page)).toBeNull();

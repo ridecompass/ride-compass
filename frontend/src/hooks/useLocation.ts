@@ -48,7 +48,7 @@ interface UseLocationResult {
  * だけ出発地にする。マウント時の自動取得と取り直しは並走しうるので、最後に出した要求の結果だけを反映する。
  * `ridingAt`は走行モードが受けた現在地（走行モードの間だけ。ほかはnull）で、走っている間はこれを現在地にする。
  * `autoLocate`が偽の間は、マウント時の自動取得をしない（真になったときに1回取りに行く）。
- * `onOriginLocated`は、取った位置（走行中は走行モードが受けた位置）へ出発地を置いたときに呼ぶ（手で置いたときは呼ばない）。 */
+ * `onOriginLocated`は、取った位置へ出発地を置いたときに呼ぶ（手で置いたときは呼ばない）。 */
 export function useLocation(
   ridingAt: Coordinates | null,
   autoLocate: boolean,
@@ -133,14 +133,7 @@ export function useLocation(
   );
   const dismissLocateError = useCallback(() => setLocateError(null), []);
   const locateMe = useCallback((onLocated?: (point: Coordinates) => void) => locate(false, onLocated), [locate]);
-  const resetOriginToCurrent = useCallback(() => {
-    if (ridingAt === null) {
-      locate(true);
-      return;
-    }
-    originRequestId.current = null;
-    placeOrigin({ point: ridingAt, source: "geolocation" });
-  }, [locate, ridingAt, placeOrigin]);
+  const resetOriginToCurrent = useCallback(() => locate(true), [locate]);
 
   const setManualLocation = useCallback(
     (point: Coordinates) => {

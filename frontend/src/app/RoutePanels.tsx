@@ -14,7 +14,6 @@ import type { DetailsShown, usePagePanels } from "./usePagePanels";
 export interface RoutePanelsProps {
   panels: ReturnType<typeof usePagePanels>;
   isMobile: boolean;
-  navigating: boolean;
   route: ReturnType<typeof useRoutePlanner>;
   /** 生成の条件（スマホの板の見出しの形の選び手と、「クリア」で消す地点と走りたい所）。 */
   conditions: ComponentProps<typeof GenerateSplitButton>["conditions"] & Pick<GenerationConditionsState, "clearPoints">;
@@ -28,8 +27,8 @@ export interface RoutePanelsProps {
   detailsBody: ReactNode;
   /** スマホの詳細設定のタブの列（板のつまみの行に置く）。 */
   detailsTabs: ReactNode;
-  /** 「走行開始」を押した。無ければボタンを出さない（もう走っている間）。 */
-  onRide?: (routeId: string) => void;
+  /** 「走行開始」を押した。 */
+  onRide: (routeId: string) => void;
 }
 
 /** 詳細設定から条件へ戻る口。 */
@@ -55,7 +54,7 @@ export function outcomeParts({ route, conditions, onRide }: RoutePanelsProps) {
     actions: target && (
       <>
         <EditRouteButton route={target} edit={edit} onClearSegment={() => results.selectSegment(null)} />
-        {onRide && <RideRouteButton route={target} onRide={onRide} />}
+        <RideRouteButton route={target} onRide={onRide} />
         <RouteOutcomeHeaderActions
           route={target}
           onClear={() => {

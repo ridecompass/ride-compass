@@ -1,7 +1,7 @@
 /**
  * 位置の取得と保持（`hooks/useLocation.ts: useLocation`）——出発地と現在地を分けて持つ。マウント時に自動で現在地を取り、
  * 出発地がまだ分からなければそれを出発地にする。「現在地に移動」は現在地だけを取り直し、「出発地を現在地に戻す」は出発地も
- * 置き直す。走行モードの間は、走行モードが受けた位置を現在地にし、出発地を戻すときもその位置を使う。出発地は手でも決められる。
+ * 置き直す。走行モードの間は、走行モードが受けた位置を現在地にする。出発地は手でも決められる。
  * 並走する要求は最後に出したものだけを反映する。位置が分からないことの印の項目は、最初の取得が決着するまで出さない。
  * 取れなかった文と印の説明は、断られたときだけ位置情報の許可を案内する。
  *
@@ -145,7 +145,7 @@ describe("出発地を現在地に戻す", () => {
     expect(result.current.originAtHere).toBe(true);
   });
 
-  it("走行モードの間は取り直さず、走行モードが受けた位置を現在地にして出発地もそこへ置く", () => {
+  it("走行モードの間は、走行モードが受けた位置を現在地にし、出発地は動かさない", () => {
     const { result, rerender } = renderHook(({ ridingAt }) => useLocation(ridingAt, true), {
       initialProps: { ridingAt: null as Coordinates | null },
     });
@@ -153,12 +153,7 @@ describe("出発地を現在地に戻す", () => {
     rerender({ ridingAt: THERE });
     expect(result.current.here).toEqual(THERE);
     expect(result.current.originAtHere).toBe(false);
-
-    act(() => result.current.resetOriginToCurrent());
-    expect(requests).toHaveLength(1);
-    expect(result.current.location).toEqual(THERE);
-    expect(result.current.locationSource).toBe("geolocation");
-    expect(result.current.originAtHere).toBe(true);
+    expect(result.current.location).toEqual(HERE);
   });
 });
 

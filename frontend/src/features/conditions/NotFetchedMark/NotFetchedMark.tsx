@@ -36,7 +36,8 @@ export function NotFetchedMark({
       <PopoverTrigger asChild>
         <Button variant="ghost" className="text-danger-text" aria-label={label(mark)} usage={usage}>
           <NotFetchedIcon />
-          {mark}
+          {/* 走りの帯に収まらない間は、絵だけにする（名前は読み上げが持つ）。 */}
+          <span className="group-data-[cramped=true]/fit:sr-only">{mark}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent {...HEADER_DETAIL_PROPS}>{children}</PopoverContent>

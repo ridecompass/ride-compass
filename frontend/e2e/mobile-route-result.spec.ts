@@ -163,9 +163,9 @@ test.describe("タッチ端末", () => {
   });
 });
 
-// 観点1（重ならない）: 走行中の上の帯は、警報・注意報が何件も出てルートを外れているときも、走りの数字・警報の印・「ルート」のボタンが
-// 重ならずに画面の幅に収まる。文字の幅は実寸でしか決まらない。
-test("モバイル: 走行中の上の帯は、注意報が何件も出てルートを外れていても、数字と印とボタンが重ならない", async ({
+// 観点1（重ならない）: 走行中の上の帯は、警報・注意報が何件も出て、取れない情報もあり、ルートを外れているときも、走りの数字・警報の印・
+// 「未取得」の印が重ならずに画面の幅に収まる。文字の幅は実寸でしか決まらない。
+test("モバイル: 走行中の上の帯は、注意報が何件も出て取れない情報もあり、ルートを外れていても、数字と印が重ならない", async ({
   page,
   context,
 }) => {
@@ -177,6 +177,7 @@ test("モバイル: 走行中の上の帯は、注意報が何件も出てルー
   await openMobileApp(page, {
     routes: async (page) => {
       await page.route("**/api/weather/warnings*", (route) => route.fulfill({ json: warnings }));
+      await page.route("**/api/weather/wbgt*", (route) => route.fulfill({ status: 500, json: {} }));
       await context.setGeolocation(START);
     },
   });
@@ -188,6 +189,9 @@ test("モバイル: 走行中の上の帯は、注意報が何件も出てルー
     name: new RegExp(`^${translate("conditions.warning.summaryLabel", { summary: "" }).split(":")[0]}`),
   });
   await expect(warning).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${translate("conditions.warning.notFetchedMark")}`) }),
+  ).toBeVisible();
 
   const boxes = await page.locator("header").evaluate((header) =>
     [...header.children]

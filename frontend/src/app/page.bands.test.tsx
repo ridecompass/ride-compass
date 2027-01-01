@@ -3,7 +3,7 @@
  *
  * 見ること: 地図の「道指定」で描くモードに入ると、地図の上の部品を隠して描く間の帯を出し、「なるべく通る」の「線」の段ですぐなぞれ、なぞった線を、
  * 完了のあとも地図に残して、生成の要求に描いた向きの線のまま載せること。選んでいる種類をもう一度押しても切れず、段ごとに、パレットの中身と今することの1行が替わること。
- * 走行中に描き始めても、走りの下の帯ごと隠すこと。1本描くと「修正」の段へ進むこと。描き終えた線か、「修正」の段で押した線を直せて、何も無い所を押すと選びを外して描く前に開いた小窓を閉じ、全削除は確かめの窓で削除を
+ * 1本描くと「修正」の段へ進むこと。描き終えた線か、「修正」の段で押した線を直せて、何も無い所を押すと選びを外して描く前に開いた小窓を閉じ、全削除は確かめの窓で削除を
  * 押したときだけ線を消すこと。条件を出している間に地図の線を押すと、
  * その線を選んだ「修正」の段で描くモードに入り、向きを逆にすると次の要求の線が逆向きになり、消すと載せないこと。ペンの太さを1段太くすると、同じ倍率で描いた線の幅が太さの比で広がること。
  * 「必ず通る」で地図の2か所を押すと、間を道でつなぐ口へ送り、返った道を経由地に置いて生成へ道として送り、候補がその道の通れない所を
@@ -24,7 +24,6 @@ import { BAND_NUMBER_PROPERTY } from "@/features/map/scene/groups/bands";
 import { sceneLayerId, sceneSourceId } from "@/features/map/scene/sceneBuilders";
 import {
   FIRST,
-  bandTagFocusable,
   pointRowName,
   HERE,
   LOOP_CONDITIONS,
@@ -199,25 +198,6 @@ describe("走りたい所を描く", () => {
     await user.click(clear);
     await user.click(screen.getByRole("button", { name: translate("map.band.clearConfirm") }));
     expect(mapOnScreen().sourceFeatures("ride-bands")).toHaveLength(0);
-  });
-
-  it("走行中に帯の「ルート」で出したパネルから描き始めても、走りの下の帯ごと地図の上の部品を隠し、描き終えると戻す。描かずに終えても、地図はなぞれなくなる", async () => {
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    const rideProfile = () => screen.queryByRole("region", { name: translate("ride.bottom.profile") });
-    expect(rideProfile()).not.toBeNull();
-
-    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
-    await touchConditions(user);
-    await user.click(screen.getByRole("button", { name: translate("map.band.drawLabel") }));
-    expect(rideProfile()).toBeNull();
-    expect(drawing.finish).not.toBeNull();
-    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
-    expect(rideProfile()).not.toBeNull();
-    expect(drawing.finish).toBeNull();
   });
 
   it("描ける数まで描いたあとに入り直して線を消しても、「追加」を押すまでなぞれない", async () => {
@@ -451,22 +431,5 @@ describe("描く間と、ルート編集・候補・ロック", () => {
     expect(removable()).toBe(false);
     clickMap(PATH[0], [{ layer: BAND_LAYER, properties: { [BAND_NUMBER_PROPERTY]: 1 } }]);
     expect(removable()).toBe(true);
-  });
-
-  it("走行中にロックすると、描いた線の札を押せない", async () => {
-    const { user } = renderHome();
-    await user.click(await screen.findByRole("button", { name: translate("map.band.drawLabel") }));
-    drawLine(PATH);
-    await user.click(screen.getByRole("button", { name: translate("map.band.finish") }));
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
-    await touchConditions(user);
-
-    expect(bandTagFocusable(1)).toBe(true);
-    await user.click(screen.getByRole("button", { name: translate("ride.lock.label") }));
-    expect(bandTagFocusable(1)).toBe(false);
   });
 });

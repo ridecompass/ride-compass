@@ -201,23 +201,13 @@ async function draw(user: User) {
 }
 
 describe("ルート編集", () => {
-  it("走行中に編集を始めても、走行を終えられる", async () => {
-    const { user } = renderHome();
-    await generateAndServeEdits(user);
-    await press(user, translate("ride.mode.label"));
-    await press(user, translate("ride.routePanels"));
-    await press(user, EDIT);
-    await press(user, translate("ride.mode.label"));
-    await press(user, translate("ride.mode.end"));
-    expect(screen.queryByRole("group", { name: translate("ride.bar.label") })).toBeNull();
-  });
-
-  it("読み込み直して走行に戻ったルートは、理由を出して編集を押せない", async () => {
+  it("読み込み直して走行に戻ったルートは、走行を終えると、理由を出して編集を押せない", async () => {
     saveRideRoute(RIDDEN);
     saveRideProgress({ route: RIDDEN, km: null, resting: false }, Date.now());
     const { user } = renderHome();
     await screen.findByRole("group", { name: translate("ride.bar.label") });
-    await press(user, translate("ride.routePanels"));
+    await press(user, translate("ride.mode.label"));
+    await press(user, translate("ride.mode.end"));
     expect(screen.getByRole("button", { name: EDIT })).toBeDisabled();
     expect(screen.getByText(translate("route.edit.refusal.noConditions"))).toBeInTheDocument();
   });

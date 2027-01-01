@@ -674,9 +674,7 @@
       "callFirst": "次は{distance}先、{label}です",
       "call": "{distance}先、{label}です",
       "withOnFoot": "{call}。押して歩く道です"
-    },
-    "routePanels": "ルート",
-    "routePanelsUsage": "走行モードのまま「{settings}」と「{outcome}」を開きます。\n・候補を選び直したり作り直したりすると、走行モードはその候補に切り替わります。\n・もう一度押すと閉じます。"
+    }
   },
   "account": {
     "signInUnavailable": "この環境ではログインできません。",

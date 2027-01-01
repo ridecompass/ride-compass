@@ -364,8 +364,7 @@ export default function HomeMapPane({
             )}
           </>
         )}
-        {/* 走行中は、編集していても走行を休む・終えられるようにする。 */}
-        {(navigating || !editing) && (
+        {!editing && (
           <RideModeButton
             status={riding.status}
             error={riding.error}
