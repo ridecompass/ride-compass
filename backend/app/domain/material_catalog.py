@@ -366,7 +366,7 @@ ELEVATION_GAIN_PER_KM = "elevation_gain_m_per_km"
 HIGHWAY = "highway"
 ONEWAY = "oneway"
 CLOSING_POINT = "closing_point"
-PAID_PREMISES = "paid_premises"
+PREMISES = "premises"
 
 
 #: 区間の標高の断面から求める材料の欠損（道路網の配列の値が無い区間。断面の点が足りない・急すぎて読み違いとした区間を含む）。
@@ -408,11 +408,11 @@ MATERIAL_CATALOG: dict[str, CatalogMaterialSpec] = {
             missing_semantics="definite",
         ),
     ),
-    PAID_PREMISES: DbBooleanMaterial(
-        material_id=PAID_PREMISES,
-        label="入場料の要る園の中",
-        description="遊園地・動物園・水族館・プールや、入場料（OSMのfee=yes）の要る公園・庭園の敷地の中を通る道かどうか。"
-                    "線の多くが敷地の内側にある道を数え、自転車で通れると書かれた道（bicycle=yes等）は数えません。",
+    PREMISES: DbBooleanMaterial(
+        material_id=PREMISES,
+        label="施設の敷地の中",
+        description="通り抜けられない施設の敷地（入場料［OSMのfee=yes］の要る所と、無料の公園・緑地を除く施設）の中の通路・歩道等かどうか。"
+                    "線の多くが敷地の内側にある道を数え、公道（国道から住宅街の道まで）と、自転車道と、自転車で通れると書かれた道（bicycle=yes等）は数えません。",
         tile_property=None,
         value_sql="em.premises_key IS NOT NULL",
         coverage=CoverageExcluded(

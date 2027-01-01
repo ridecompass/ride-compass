@@ -18,7 +18,7 @@ from app.services.route_generation_setup import assemble_route_generation_setup
 from app.domain.geo import haversine_distance_km, to_degrees
 from app.domain.graph import edge_id_of, node_key, parse_edge_id
 from app.domain.landcover import LANDCOVER_CLASSES
-from app.domain.material_catalog import PAID_PREMISES
+from app.domain.material_catalog import PREMISES
 from app.domain.map_marks import RideBandMark
 from app.domain.traffic import stop_count_material_ids
 from app.domain.cost_preference import CostPreference
@@ -149,7 +149,7 @@ def road_network(
     `stop_density_of`（道→1kmあたりの回数）の道だけ、どの種類の停止要因もその密度で持つ。
     `stop_kinds_of`（ノード→中にある停止要因の場所の種別の組）のノードだけ、停止要因の場所の中にある。
     道路の種類（`HIGHWAY`）はどの道も生活道路（residential）で、`motorway_ways`だけ高速道路、`steps_ways`だけ階段。トンネル（`TUNNEL`）は`tunnel_ways`だけ。
-    自転車を降りる点は`dismounts_of`（道→(始点からの割合, 種類)の並び）の道だけ持つ。入場料の要る園の中の道は`premises_ways`だけ。
+    自転車を降りる点は`dismounts_of`（道→(始点からの割合, 種類)の並び）の道だけ持つ。施設の敷地の中の外す道は`premises_ways`だけ。
     ほかのタグの事実は無く、区分（`tests/road_class_fixture.py`で入れる）はこの2つの事実から決まる。
     土地被覆の割合はどの道にも無く、`landcover_of`（道→割合の材料のid→%）の道だけ持つ。`regulations`は区間に当たった交通規制
     （省くとどの区間にも当たらない）。"""
@@ -175,7 +175,7 @@ def road_network(
         coordinates, {(way, 0): pair for way, pair in ways.items()},
         oneway=[(way, 0) for way in oneway_ways], elevation_of={(way, 0): pair for way, pair in elevation.items()},
         numeric={
-            BAD_MATERIAL: bad, PAID_PREMISES: lambda rows: np.isin(rows.way, list(premises_ways)).astype(float),
+            BAD_MATERIAL: bad, PREMISES: lambda rows: np.isin(rows.way, list(premises_ways)).astype(float),
             **{material: stop_count for material in stop_count_material_ids()},
             **{c.percent_field: landcover(c.percent_field) for c in LANDCOVER_CLASSES},
         },

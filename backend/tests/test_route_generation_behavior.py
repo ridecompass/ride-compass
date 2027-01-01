@@ -165,8 +165,8 @@ async def test_a_route_never_rides_a_road_with_a_gate_a_bicycle_cannot_pass(engi
 
 
 @pytest.mark.parametrize("destination", [None, (1, 5)], ids=["周回", "目的地"])
-async def test_a_route_never_rides_a_road_inside_paid_premises(engine_over, destination):
-    """入場料の要る園の中の道（北へ1つ目の横の列）は、ほかの道より易しくても、周回にも目的地への道にも使わない。"""
+async def test_a_route_never_rides_a_road_inside_premises(engine_over, destination):
+    """施設の敷地の中の道（北へ1つ目の横の列）は、ほかの道より易しくても、周回にも目的地への道にも使わない。"""
     size = 6
     ways = lattice_ways(size)
     inside = [way for way, ends in ways.items() if set(ends) <= {lattice_node(1, col) for col in range(size)}]

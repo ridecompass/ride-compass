@@ -255,14 +255,12 @@ def stream_areas(pbf_path: str | Path, takes: Callable[[dict[str, str], bool], b
     for way in osmium.FileProcessor(path, osmium.osm.WAY):
         if not isinstance(way, osmium.osm.Way):
             continue
-        refs = array("q", (node.ref for node in way.nodes))
-        if way.id in member_ways:
-            way_nodes[way.id] = refs
-        if len(refs) >= 4 and refs[0] == refs[-1]:
-            tags = _tags(way)
-            if takes(tags, False):
-                way_nodes[way.id] = refs
-                ways.append({"kind": "w", "id": way.id, "tags": tags})
+        taken = len(way.nodes) >= 4 and way.is_closed() and takes(tags := _tags(way), False)
+        if taken:
+            ways.append({"kind": "w", "id": way.id, "tags": tags})
+        # 点の並びは、持つ道の分だけ Python へ写す。
+        if taken or way.id in member_ways:
+            way_nodes[way.id] = array("q", (node.ref for node in way.nodes))
     positions = NodePositions(np.unique(np.concatenate(
         [np.frombuffer(refs, dtype=np.int64) for refs in way_nodes.values()]) if way_nodes else np.zeros(0, dtype=np.int64)))
     batch = _PositionBatch(positions)

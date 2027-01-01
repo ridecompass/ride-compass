@@ -27,9 +27,9 @@
     "road_fact": null
   },
   {
-    "material_id": "paid_premises",
-    "label": "入場料の要る園の中 - paid_premises",
-    "name": "入場料の要る園の中",
+    "material_id": "premises",
+    "label": "施設の敷地の中 - premises",
+    "name": "施設の敷地の中",
     "value_labels": null,
     "tile_property": null,
     "not_applicable_values": [],

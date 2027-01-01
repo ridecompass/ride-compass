@@ -299,7 +299,7 @@ def _relations_sql(source: Source) -> str:
 OSM_RESTRICTIONS_SOURCE_SQL = _relations_sql(Source.OSM_RESTRICTION)
 #: 自転車ルートの関係の生データの全行。
 OSM_BICYCLE_ROUTES_SOURCE_SQL = _relations_sql(Source.OSM_BICYCLE_ROUTE)
-#: 入場料の要る園の敷地の生データの全行（敷地の鍵・面・タグ）。
+#: 施設の敷地の生データの全行（敷地の鍵・面・タグ）。
 OSM_PREMISES_SOURCE_SQL = f"(SELECT natural_key AS premises_key, geom, attrs AS tags FROM {_TABLE} WHERE source = '{Source.OSM_PREMISES}')"
 
 

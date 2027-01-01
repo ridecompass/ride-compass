@@ -478,7 +478,7 @@ def _premises_area(lines: list[tuple[str, list[tuple[float, float]]]]) -> shapel
 @register_adapter("osm_pbf_premises", rows=OsmRelationRows, inputs=referenced_pbf_inputs)
 async def read_osm_premises(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
                             origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
-    """入場料の要る園の敷地（どれを採るかは`domain/premises.py: takes_area`）を、閉じた道と面の関係から面に組んで返す。キーは
+    """施設の敷地（どれを採るかは`domain/premises.py: takes_area`）を、閉じた道と面の関係から面に組んで返す。キーは
     `way/<id>`・`relation/<id>`（道と関係はidの空間が別）。面の点が1つでも範囲に入れば採り、面が組めないものは数えて知らせる。"""
     from app.batch.pbf_source import stream_areas
 

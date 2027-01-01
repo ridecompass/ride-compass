@@ -267,8 +267,8 @@ class EdgeDismountPointRow(_EdgeKey, Base):
 
 
 class EdgePremisesRow(_EdgeKey, Base):
-    """入場料の要る園の敷地（`domain/premises.py`）の中にある区間と、その敷地。中にある区間だけが行を持ち、いくつもの敷地に
-    入る区間は、内側の長さの一番長い敷地を持つ。"""
+    """施設の敷地（`domain/premises.py`）の中にあって外す区間と、その敷地。外す区間だけが行を持ち、いくつもの敷地に
+    入る区間は、有料の敷地、無ければ一番小さい敷地を持つ。"""
 
     __tablename__ = "edge_premises"
     __table_args__ = (_edge_key("edge_premises"), {"info": DERIVED})

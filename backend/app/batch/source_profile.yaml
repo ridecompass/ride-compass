@@ -48,7 +48,7 @@ sources:
     rows:
       referenced_by: osm_way
 
-  # 入場料の要る園（遊園地・動物園等）の敷地の面。閉じた道と面の関係から組む。どれを採るかは`domain/premises.py: takes_area`が決める。
+  # 施設（有料の園・工場・学校等）の敷地の面。閉じた道と面の関係から組む。どれを採るかは`domain/premises.py: takes_area`が決める。
   - name: osm_premises
     adapter: osm_pbf_premises
     rows:
