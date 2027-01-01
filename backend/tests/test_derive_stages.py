@@ -3,7 +3,7 @@
 することと、段の宣言（`STAGES`）が段の読むもの・書くものを漏らしていないことと、段の書いた表が統計を持つこと。
 
 流した段は、作り直しで入れ替わった表で見る。どの生データにも行があり、どの段も値を書く小さな世界（道2本・信号・自転車止めの柵・事故・標高と
-土地被覆のタイル・住所・小地域の境界・地点・寺社の建物・道を囲む交通規制・自転車ルート）から始める。
+土地被覆のタイル・住所・小地域の境界・地点・寺社の建物・道を囲む交通規制・自転車ルート・道を囲む遊園地の敷地）から始める。
 
 ここで見ないもの: 入れ替えまで読み手に前の表を見せること・取込の記録・較正値の読み方 → `test_derive_cli.py`。
 段の値の出し方 → 段ごとのテスト（`test_derive_*.py`）。
@@ -66,6 +66,8 @@ LULC_ZOOM, LULC_X, LULC_Y, LULC_SIZE = 14, 14549, 6451, 256
 WAYS = ((100, [1, 2, 3]), (200, [3, 4]), (400, [4, 1]))
 #: 車道に付く区分に当たる歩道。輪の頂点4から生え、区間を作る段が道の区分を読んで外す。
 SIDEWALK = (300, [4, 2])
+#: 構内の道。施設の敷地の段は、公道の区間を書かない。
+SERVICE_WAY = 400
 #: 上下線の片側の道。交通規制の段が、写した区間の反対側を引くのに道の生データを読む。
 DIVIDED_WAY = 200
 SHINJUKU = ("東京都", "新宿区", "")
@@ -85,7 +87,7 @@ def _point(node_id: int) -> tuple[float, float]:
 
 async def _ingest_ways(conn: asyncpg.Connection) -> None:
     await ingest_records("osm_way", [
-        zigzag_way_record(way_id, nodes, {"highway": "residential",
+        zigzag_way_record(way_id, nodes, {"highway": "service" if way_id == SERVICE_WAY else "residential",
                                           **({"oneway": "yes", "carriageway": "dual"} if way_id == DIVIDED_WAY else {})},
                           origin=(BASE_LON, BASE_LAT), step=STEP)
         for way_id, nodes in WAYS] + [
@@ -170,6 +172,9 @@ async def world(road_graph_engine, road_network_root, dem_tile_root):
             await ingest_records("osm_bicycle_route", [SourceRecord(
                 natural_key="1", geom_wkb=shapely.to_wkb(Point(_point(1))), attrs={"type": "route", "route": "bicycle"},
                 payload=relation_payload([("w", "", 100)]))], conn=conn)
+            await ingest_records("osm_premises", [SourceRecord(
+                natural_key="way/1", geom_wkb=shapely.to_wkb(box(west - 0.01, south - 0.01, west + 0.01, south + 0.01)),
+                attrs={"tourism": "theme_park"})], conn=conn)
             assert await derive_cli.run(postgis_database_url()) == 0
             yield conn
         finally:
@@ -211,7 +216,7 @@ async def test_the_world_fills_every_derived_table_and_each_has_statistics(world
     (["elevation"], ["elevation"]),
     (["nodes"], ["nodes", "counts"]),
     (["topology"], ["topology", "nodes", "counts", "elevation", "landcover", "directions", "bicycle_routes",
-                     "traffic_regulations"]),
+                     "premises", "traffic_regulations"]),
     (["places", "elevation"], ["elevation", "places"]),
     ([derive_cli.NETWORK], []),
 ], ids=["選ばない", "後ろの段の無い段", "数の段が読む段", "区間を切る段", "2つの段", "道路網の配列だけ"])

@@ -27,6 +27,15 @@
     "road_fact": null
   },
   {
+    "material_id": "premises",
+    "label": "施設の敷地の中 - premises",
+    "name": "施設の敷地の中",
+    "value_labels": null,
+    "tile_property": null,
+    "not_applicable_values": [],
+    "road_fact": null
+  },
+  {
     "material_id": "built_percent",
     "label": "建物被覆率 - built_percent",
     "name": "建物被覆率",

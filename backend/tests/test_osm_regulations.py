@@ -72,6 +72,9 @@ CLOSURE, ONE_WAY = RegulationKind.TRAFFIC_CLOSURE, RegulationKind.ONE_WAY
     ({"vehicle:forward": "no", "bicycle:conditional": "yes @ (07:00-09:00)", "oneway:conditional": "yes @ (17:00-19:00)"},
      "both", None, [], 1),
     ({"access": "private"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    # 客だけ・許可が要る道は、通り抜けに使わない。
+    ({"access": "customers"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
+    ({"access": "yes", "bicycle": "permit"}, "both", None, [OsmRegulation(CLOSURE, None, ())], 0),
     # 配達の車だけの道は、自転車には通行止め。
     ({"access:conditional": "delivery @ (00:00-06:00)"}, "both", None,
      [OsmRegulation(CLOSURE, None, (RegulationSlot(True, hours_from=0, hours_to=360),))], 0),

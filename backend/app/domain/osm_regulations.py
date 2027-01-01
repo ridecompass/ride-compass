@@ -12,8 +12,9 @@
   向きの無い決まりを上書きする」）。向きつきの決まりは`oneway:bicycle`では外れず（`oneway:bicycle`が外すのは`oneway`だけ）、向きつきの
   開く値は一方通行を外さない（https://wiki.openstreetmap.org/wiki/Key:oneway の「一方通行の例外は、通行の決まりでなく一方通行の
   タグで書く」）。
-- 通行止め: `access`・`vehicle`・`bicycle`の閉じる値（`_CLOSED_VALUES`。`bicycle=no`を含む。私道も、ルートで案内する場面が無いので
-  通行止めに含める）と、その`:conditional`。`bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も
+- 通行止め: `access`・`vehicle`・`bicycle`の閉じる値（`_CLOSED_VALUES`。`bicycle=no`を含む。私道と、客だけ（`customers`）・許可が
+  要る（`permit`）道も、通り抜けに使わず、ルートで案内する場面が無いので通行止めに含める）と、その`:conditional`。
+  `bicycle`は自転車について一番狭い対象で、許す値（`yes`・`destination`等）も閉じる値も
   広い対象のタグを上書きする。
 - 向きごとの合わせ方: 向きごとに、通行止めのタグ（向きつきの決まりで上書きしたもの）と一方通行のタグがその向きを閉じる時間を
   合わせる。両方の向きが閉じる時間を通行止めにし、片方の向きだけが閉じる時間を、その向きを閉じる一方通行にする。両方の向きが
@@ -39,10 +40,11 @@ from app.domain.traffic import (
     travel_allowed)
 from app.domain.traffic_regulation import RegulationKind, RegulationSlot, except_fields
 
-#: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。
-_CLOSED_VALUES = frozenset({"no", "private", "agricultural", "forestry", "delivery"})
+#: 通行止めとして読む値。農林業・配達の車だけに許す値は、自転車には通行止めと同じ。客だけ・許可の要る道は通り抜けに使わない
+#: （https://wiki.openstreetmap.org/wiki/Tag:access%3Dcustomers ）。
+_CLOSED_VALUES = frozenset({"no", "private", "agricultural", "forestry", "delivery", "customers", "permit"})
 #: 自転車に通行を許す値（時間の無い`bicycle`も、時間帯つきの値も同じに読む）。
-_OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"permit", "destination"}
+_OPEN_VALUES = BICYCLE_ALLOWED_VALUES | {"destination"}
 #: 通行止めを読むタグ。後ろのタグほど自転車について先に効く（OSM はより狭い対象のタグが広い対象のタグを上書きする）。
 _CLOSURE_KEYS = ("access", "vehicle")
 _BICYCLE_KEY = "bicycle"

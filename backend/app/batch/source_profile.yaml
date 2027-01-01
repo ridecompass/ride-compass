@@ -48,6 +48,12 @@ sources:
     rows:
       referenced_by: osm_way
 
+  # 施設（有料の園・工場・学校等）の敷地の面。閉じた道と面の関係から組む。どれを採るかは`domain/premises.py: takes_area`が決める。
+  - name: osm_premises
+    adapter: osm_pbf_premises
+    rows:
+      referenced_by: osm_way
+
   # --- 年次の統計 -----------------------------------------------------------
   # 絞りは target.bbox で行う。行政区画で絞ると採番の異なるコード表（警察庁独自 vs JIS）の
   # 変換が要るが、母集団の指定としてはbboxで足りる。

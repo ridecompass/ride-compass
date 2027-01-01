@@ -1,4 +1,4 @@
-"""OSMのPBFのアダプタ（way・node・関係）。
+"""OSMのPBFのアダプタ（way・node・関係・敷地の面）。
 
 **タグは絞らない**。行（どのwayを取るか）だけをプロファイルが絞る。タグは容量のごく一部
 しか占めないうえ、捨てると後から解釈を変えられなくなる——分類（POIの種別・自転車が
@@ -15,6 +15,8 @@ wayの`payload`は参照ノードidをint64で並べた配列。属性として�
 関係は、どれを採るかを domain の宣言（`domain/osm_regulations.py: takes_restriction`・`domain/bicycle_routes.py: takes_relation`）
 が決め、プロファイルは読むファイルだけを持つ。`payload`はメンバーの並び（種類・役割・id）で、派生がそこから関係に入った道を読む。
 曲がりの禁止の関係は経由の点の位置に置き、ルートの関係はメンバーの道の点に置く。
+
+敷地の面は、閉じた道と面の関係のどちらでも描かれるので、両方から面を組んで1つのソースにする。
 
 pyosmiumはコールバックで動く同期の仕組みなので、別スレッドで走らせて結果を非同期側へ
 渡す。1件ずつスレッドをまたぐと遅く、全件を溜めるとPBF1本ぶんがメモリに載るため、
@@ -34,12 +36,15 @@ from typing import TYPE_CHECKING, Any
 
 import shapely
 from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import polygonize
 
 from app.batch.common import fetch_file
 from app.batch.ingest import AdapterInputs, Fetcher, SourceRecord, register_adapter
 from app.batch.source_profile import SourceProfile, SourceSpec
 from app.domain.bicycle_routes import is_route, takes_relation
 from app.domain.osm_regulations import VIA_ROLE, takes_restriction
+from app.domain.premises import takes_area
 from app.domain.traffic import has_supply_poi_tag, is_route_network_way
 from app.infrastructure import data_paths
 from app.infrastructure.source_models import SourceFeatureRow
@@ -95,7 +100,7 @@ class OsmNodeRows:
 
 @dataclass(frozen=True)
 class OsmRelationRows:
-    """関係のソース（`osm_pbf_restriction`・`osm_pbf_route`）の`rows`。"""
+    """道のソースのPBFを読むソース（関係・敷地の面）の`rows`。"""
 
     #: 関係を読むPBFを持つwayのソース。そのソースのPBFを読む。
     referenced_by: str
@@ -451,3 +456,57 @@ async def read_osm_routes(spec: SourceSpec, profile: SourceProfile, inputs: Adap
     async for record in _read_relations(profile, inputs, origin, "ルートの関係", lambda tags, _members: takes_relation(tags),
                                         _route_parts, is_route):
         yield record
+
+
+#: 関係の面の、穴を描くメンバーの役割。ほかの役割（役割の無いものも）は外周に数える（OSMの面の関係の決まり）。
+_INNER_ROLE = "inner"
+
+
+def _premises_area(lines: list[tuple[str, list[tuple[float, float]]]]) -> shapely.MultiPolygon | None:
+    """面を描く線（役割, 点の位置（緯度, 経度）の並び）から組んだ面。外周の線を輪につないで面にし、内周の線の面を引く。面が
+    組めなければNone。線のつなぎ方は描かれた順に頼らず、端の点が重なるものをつなぐ（関係のメンバーの順は決まっていない）。"""
+    def polygons(inner: bool) -> BaseGeometry:
+        parts = [LineString([(lon, lat) for lat, lon in points]) for role, points in lines
+                 if (role == _INNER_ROLE) == inner and len(points) >= 2]
+        return shapely.union_all(list(polygonize(shapely.get_parts(shapely.union_all(parts)))))
+
+    area = shapely.difference(polygons(False), polygons(True))
+    pieces = [part for part in shapely.get_parts(area) if isinstance(part, Polygon) and not part.is_empty]
+    return shapely.MultiPolygon(pieces) if pieces else None
+
+
+@register_adapter("osm_pbf_premises", rows=OsmRelationRows, inputs=referenced_pbf_inputs)
+async def read_osm_premises(spec: SourceSpec, profile: SourceProfile, inputs: AdapterInputs,
+                            origin: dict[str, Any]) -> AsyncIterator[SourceRecord]:
+    """施設の敷地（どれを採るかは`domain/premises.py: takes_area`）を、閉じた道と面の関係から面に組んで返す。キーは
+    `way/<id>`・`relation/<id>`（道と関係はidの空間が別）。面の点が1つでも範囲に入れば採り、面が組めないものは数えて知らせる。"""
+    from app.batch.pbf_source import stream_areas
+
+    (path,) = inputs.files
+    _record_replication_timestamp(path, origin)
+    target = profile.target
+    logger.info("OSM の敷地: %s", path.name)
+
+    broken = 0
+
+    def work(handoff: _Handoff) -> None:
+        def sink(raw: dict, lines: list[tuple[str, list[tuple[float, float]]]]) -> None:
+            nonlocal broken
+            if target.first_inside(point for _, points in lines for point in points) is None:
+                return
+            area = _premises_area(lines)
+            if area is None:
+                broken += 1
+                return
+            handoff.put(SourceRecord(
+                natural_key=f"{'way' if raw['kind'] == 'w' else 'relation'}/{raw['id']}",
+                geom_wkb=shapely.to_wkb(area),
+                attrs=raw["tags"],
+            ))
+
+        stream_areas(path, takes_area, sink)
+
+    async for record in _Handoff().stream(work):
+        yield record
+    if broken:
+        logger.warning("面が組めなくて取り込まなかった敷地: %d件", broken)
