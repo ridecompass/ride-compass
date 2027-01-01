@@ -89,16 +89,19 @@ export function useRoutePlanner({ onOutcome, onEditStart, told, riding, ...gener
   }, [cancelGeneration, stopRoad, clearResults, clearGeneration]);
 
   // 編集で作ったルートを選んでいる間、地図には元のルートだけを参考線として重ねる（ほかの候補まで並ぶと、変えた区間が
-  // どれとの差か読めない）。編集している間は、編集中の1本だけにする。
-  const { selectedEdit } = results;
+  // どれとの差か読めない）。編集している間は、編集中の1本だけにする。走行中は案内している1本だけにする（ほかの候補は走り出す前の
+  // 出発地から作ったもので、線に指が触れると案内がそれへ替わる）。
+  const { selectedEdit, selectedCandidate } = results;
   const mapRoutes = useMemo(
     () =>
       edit.editingRoute !== null && edit.shownRoute !== null
         ? [{ ...edit.shownRoute, id: edit.editingRoute.id }]
-        : selectedEdit?.origin
-          ? [selectedEdit.origin, selectedEdit.route]
-          : results.routes,
-    [edit.editingRoute, edit.shownRoute, selectedEdit, results.routes],
+        : riding
+          ? results.routes.filter((route) => route === selectedCandidate)
+          : selectedEdit?.origin
+            ? [selectedEdit.origin, selectedEdit.route]
+            : results.routes,
+    [edit.editingRoute, edit.shownRoute, riding, selectedCandidate, selectedEdit, results.routes],
   );
 
   // 選んでいる区間は、いま見せているルートのものだけを渡す（編集で道が替わったら、外れた道の区間を指したまま残さない）。

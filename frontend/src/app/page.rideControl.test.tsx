@@ -2,16 +2,15 @@
  * `app/page.tsx`——トップページの走行モードのうち、走っている間の操作。
  *
  * 見ること: スマホで走行中は地図の下の板を下げること・休んでいる間は位置を受けずにルートと進み具合を残し、「再開」で続けること・地図を指で動かした間だけ
- * 「現在地へ戻る」を出すこと、走行中に帯の「ルート」で開いたパネルは「ルートの候補」が効き、そのパネルで選び直す・作り直すと走行モードが新しい候補を追い（地図をその候補へ収め直さない）、
- * パネルを出していない間は地図で何も変えも開きもしないこと、「走行開始」でその候補で走り始めて板を下げ、
- * 止めると走る前の板へ戻ること（帯の「ルート」で板を出したあとも、走り始めたときの顔と段へ戻る）。パネルの中で区間を選んでも追い続けて地図を動かさず、「区間へ移動」で追うのを休んでその区間へ寄せ、選びを外すと追い直すこと。
+ * 「現在地へ戻る」を出すこと、「走行開始」でその候補で走り始めて板を下げ、地図の線をその1本だけにし、止めると走る前の板とほかの候補の線へ戻ること。
+ * 走行中に区間を押すと小窓を出しても追い続け、小窓から寄せると追うのを休み、選びを外すと追い直すこと。
  *
  * ここで見ないもの: 走っている間に見えるもの（帯・プロファイル・進み具合）は`app/page.ride.test.tsx`、次に曲がる所の案内は
  * `app/page.rideGuidance.test.tsx`、走りの記録は`app/page.rideTrack.test.tsx`、ロックは`app/page.rideLock.test.tsx`が見る。
  *
  * 差し替えたもの: backend の応答（網の層）、位置情報の取得、地図の描画（`maplibre-gl`）。子の部品は本物を描く。
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stopRideTrack } from "@/lib/rideTrack";
@@ -30,18 +29,12 @@ import {
   clickSegment,
   generate,
   linesOn,
-  pointRowName,
   renderHome,
-  route,
   serveHome,
   useMobileLayout,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { makeRouteSegment } from "@/testing/routeFixtures";
 import { translate } from "@/i18n/config";
-
-/** 地点の呼び名。 */
-const ORIGIN_NAME = translate("common.pin.origin");
 
 vi.mock("maplibre-gl", () => import("@/testing/maplibre"));
 
@@ -121,120 +114,7 @@ describe("走行モードの操作", () => {
     expect(rideButton()).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("走行モードのまま帯の「ルート」で左のパネルを出し、候補を選び直す・作り直すと、走行モードはその候補を追い続け、地図をその候補へ収め直さない", async () => {
-    const geolocation = installGeolocation(HERE);
-    const { user } = renderHome();
-    // 東へ2km進む区間1つのルート。現在地（東経139.705度）はその4分の1の所。
-    const longer = route("longer", {
-      segments: [
-        makeRouteSegment({
-          start_latitude: 35.7,
-          start_longitude: 139.7,
-          end_latitude: 35.7,
-          end_longitude: 139.72,
-          distance_km: 2,
-        }),
-      ],
-      distance_km: 2,
-      // 選び直したときに収める範囲を持つよう、線の形も持たせる。
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [139.7, 35.7],
-          [139.72, 35.7],
-        ],
-      },
-    });
-    jobs.respond([RIDDEN, longer], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    const rideBar = screen.getByRole("group", { name: translate("ride.bar.label") });
-    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}0.5km`);
-    expect(screen.queryByRole("button", { name: translate("route.outcome.list") })).toBeNull();
-
-    const routePanel = screen.getByRole("button", { name: translate("ride.routePanels") });
-    await user.click(routePanel);
-    expect(routePanel).toHaveAttribute("aria-expanded", "true");
-    // 追っている間は追う側が地図を動かすので、選び直しても作り直しても収め直さない。
-    const fitted = mapOnScreen().fits().length;
-    await user.click(candidateCards()[1]);
-    geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    expect(rideBar).toHaveTextContent(`${translate("ride.bar.remaining")}1.5km`);
-
-    jobs.respond([RIDDEN], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(1));
-    geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toHaveTextContent(
-      `${translate("ride.bar.remaining")}0.5km`,
-    );
-    expect(mapOnScreen().fits()).toHaveLength(fitted);
-
-    await user.click(routePanel);
-    expect(screen.queryByRole("button", { name: translate("route.outcome.list") })).toBeNull();
-  });
-
-  it("スマホでは、走行中に帯の「ルート」で候補の板を出し、「条件変更」で条件へ移れ、もう一度押すと地図だけに戻る", async () => {
-    useMobileLayout();
-    const { user } = renderHome();
-    jobs.respond([FIRST], LOOP_CONDITIONS);
-    await generate(user);
-    await screen.findByRole("region", { name: translate("route.outcome.list") });
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-    expect(screen.queryByRole("region", { name: ROUTE_SHEET })).toBeNull();
-    const routePanel = screen.getByRole("button", { name: translate("ride.routePanels") });
-
-    await user.click(routePanel);
-    await user.click(
-      within(screen.getByRole("region", { name: translate("route.outcome.list") })).getByRole("button", {
-        name: new RegExp(`^${translate("route.panels.changeConditions")}`),
-      }),
-    );
-    expect(screen.getByRole("region", { name: translate("route.settingsTabs.label") })).toBeInTheDocument();
-
-    await user.click(routePanel);
-    expect(screen.queryByRole("region", { name: ROUTE_SHEET })).toBeNull();
-    expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
-  });
-
-  it("走行中も、押した物は走っていない間と同じに扱い（線を押すとそのルートを選び、区間を押すと小窓を出す）、PC で帯の「ルート」でパネルを出すと、前に「ルート設定」を触っていても「ルートの候補」が効く", async () => {
-    const { user } = renderHome();
-    jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
-    await generate(user);
-    await waitFor(() => expect(candidateCards()).toHaveLength(2));
-    const [secondLine] = mapOnScreen()
-      .sourceFeatures("route-candidates")
-      .filter((line) => line.properties?.routeId === SECOND.id);
-    const clickSecondLine = () =>
-      clickMap(ELSEWHERE, [
-        {
-          layer: "route-candidates-candidateHit",
-          properties: secondLine.properties ?? {},
-          geometry: secondLine.geometry,
-        },
-      ]);
-    const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
-    await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
-
-    clickSegment(drawnSegment, HERE);
-    expect(screen.getByRole("group", { name: translate("route.segment.header") })).toBeInTheDocument();
-    clickSecondLine();
-    expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
-
-    const routePanel = screen.getByRole("button", { name: translate("ride.routePanels") });
-    await user.click(routePanel);
-    await user.click(screen.getByRole("button", { name: pointRowName(ORIGIN_NAME, translate("common.here")) }));
-    await user.keyboard("{Escape}");
-    await user.click(routePanel);
-    await user.click(routePanel);
-    expect(screen.getByRole("heading", { name: translate("route.outcome.list") })).toHaveAccessibleDescription(
-      translate("common.operatingOnMap"),
-    );
-  });
-
-  it("走行中に帯の「ルート」で開いたパネルの中で区間を選んでも追い続け、「区間へ移動」を押すと追うのを休んでその区間へ寄せ、選びを外すと追い直す", async () => {
+  it("走行中に区間を押すと、小窓を出しても追い続け、小窓からその区間へ寄せると追うのを休み、選びを外すと追い直す", async () => {
     const geolocation = installGeolocation(HERE);
     const { user } = renderHome();
     jobs.respond([RIDDEN], LOOP_CONDITIONS);
@@ -243,29 +123,25 @@ describe("走行モードの操作", () => {
     const rideButton = () => screen.getByRole("button", { name: translate("ride.mode.label") });
     await user.click(rideButton());
     geolocation.deliver({ ...RIDDEN_MIDDLE, accuracy: 20 });
-    expect(rideButton()).toHaveAttribute("data-ride", "following");
-    await user.click(screen.getByRole("button", { name: translate("ride.routePanels") }));
 
     const [drawnSegment] = mapOnScreen().sourceFeatures("route-segments");
     act(() => mapOnScreen().moveTo(FAR_VIEW, 14));
     const fitsBefore = mapOnScreen().fits().length;
     clickSegment(drawnSegment, HERE);
+    const popup = screen.getByRole("group", { name: translate("route.segment.header") });
     expect(rideButton()).toHaveAttribute("data-ride", "following");
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
 
-    await user.click(screen.getAllByRole("button", { name: translate("route.segment.showOnMap") })[0]);
+    await user.click(screen.getByRole("button", { name: translate("map.popup.focus") }));
+    expect(popup).toBeInTheDocument();
     expect(rideButton()).toHaveAttribute("data-ride", "paused");
-    expect(mapOnScreen().fits().at(-1)?.bounds).toEqual([
-      [139.7, 35.7],
-      [139.71, 35.7],
-    ]);
 
     // 何も無い所を押して選びを外すと、追い直す。
     clickMap(ELSEWHERE);
     expect(rideButton()).toHaveAttribute("data-ride", "following");
   });
 
-  it("「走行開始」を押すと、その候補を選んで走行モードを始め、スマホは板を下げる。止めると走る前の板へ戻る", async () => {
+  it("「走行開始」を押すと、その候補を選んで走行モードを始め、スマホは板を下げ、地図の線をその1本だけにする。止めると走る前の板とほかの候補の線へ戻る", async () => {
     useMobileLayout();
     const { user } = renderHome();
     jobs.respond([FIRST, SECOND], LOOP_CONDITIONS);
@@ -277,9 +153,11 @@ describe("走行モードの操作", () => {
     expect(screen.getByRole("group", { name: translate("ride.bar.label") })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: ROUTE_SHEET })).toBeNull();
     expect(linesOn("route-selected")).toEqual([SECOND.geometry.coordinates]);
+    expect(mapOnScreen().sourceFeatures("route-candidates")).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: translate("ride.mode.label") }));
     await user.click(screen.getByRole("button", { name: translate("ride.mode.end") }));
     expect(screen.getByRole("region", { name: translate("route.outcome.list") })).toBeInTheDocument();
+    expect(mapOnScreen().sourceFeatures("route-candidates")).toHaveLength(2);
   });
 });

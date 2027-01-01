@@ -20,7 +20,7 @@ import { DetailsBackButton, outcomeParts, type RoutePanelsProps } from "./RouteP
  * 「条件変更」「候補へ戻る」で移る。候補の顔の見出しの左は、流れを前へ戻る「条件変更」。
  * 候補を作ったあとに条件を変えた間は、「条件変更」に「ルート生成」と同じ角の印を付ける（作り直す口を候補の顔に重ねない）。
  * 詳細設定も同じ板の顔で、見出しの行は持たず、「条件へ戻る」（閉じて地図を広く見ている間も、開かずに終えられる）とタブをつまみの行に置く。
- * 走行中は、帯の「ルート」で出している間だけ出す。
+ * 走行中は出さない。
  */
 export function MobileRoutePanels(props: RoutePanelsProps) {
   const { panels, isMobile, route, details, onDetailsClose, conditionsBody, detailsBody, detailsTabs } = props;

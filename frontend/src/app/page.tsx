@@ -65,7 +65,7 @@ function HomeMap({ open }: { open: boolean }) {
       if (last !== null) place.rememberHere(last);
     },
   });
-  // 走行モードの間は、地図と予定ルートのプロファイルに集中する配置にする（地図の上の操作を出さず、パネルは帯の「ルート」で開く）。
+  // 走行モードの間は、地図と予定ルートのプロファイルに集中する配置にする（地図の上の操作とパネルを出さない）。
   const navigating = riding.status !== "off";
   const ridePosition = riding.map?.position ?? null;
   const place = useLocation(ridePosition, open, (point) => showOnMap({ kind: "point", point }));
@@ -91,7 +91,6 @@ function HomeMap({ open }: { open: boolean }) {
     conditions,
     savedPlaces,
     showOnMap,
-    showConditions,
     openConditions,
   });
 
@@ -145,11 +144,6 @@ function HomeMap({ open }: { open: boolean }) {
   function openConditions() {
     panels.showRouteSettings("closed");
   }
-  // スマホで走行中に隠している板は出さない（探す・置くとき、パネルの出し入れは利用者に任せる）。
-  function showConditions() {
-    if (isMobile && !panels.panelsShown) return;
-    openConditions();
-  }
   const guidance = useRideGuidance({
     riding,
     results,
@@ -200,7 +194,6 @@ function HomeMap({ open }: { open: boolean }) {
   const routePanelsProps = {
     panels,
     isMobile,
-    navigating,
     route,
     conditions,
     details: panels.details,
@@ -247,15 +240,12 @@ function HomeMap({ open }: { open: boolean }) {
     ) : (
       <RouteDetailsForm conditions={conditions} roadsOnMap={mapView.roadsOnMap} />
     ),
-    // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。もう走っている間は
-    // 出さない（選び直すと走行モードはそのまま新しい候補を追う）。
-    onRide: navigating
-      ? undefined
-      : (routeId: string) => {
-          const chosen = results.routes.find((candidate) => candidate.id === routeId);
-          if (chosen) results.showRoute(chosen);
-          riding.press();
-        },
+    // 「走行開始」は、その候補を選んで走行モードを始める（走り始めると板は隠れる）。
+    onRide: (routeId: string) => {
+      const chosen = results.routes.find((candidate) => candidate.id === routeId);
+      if (chosen) results.showRoute(chosen);
+      riding.press();
+    },
   };
 
   const plan = results.selectedCandidate;
@@ -291,8 +281,6 @@ function HomeMap({ open }: { open: boolean }) {
             onRedrawMap={mapView.redrawMap}
             onStartUsageGuide={() => setUsageGuideActive(true)}
             onShowIntro={firstVisitIntro.reopen}
-            panelsShown={panels.panelsShown}
-            onToggleRidePanel={panels.toggleRidePanel}
           />
         </div>
 
@@ -323,7 +311,7 @@ function HomeMap({ open }: { open: boolean }) {
                 saved: savedPlaceAt(savedPlaces.places, at) !== null,
                 waypointsFull: waypointsFull(conditions.waypoints),
               })}
-              onPointMove={showConditions}
+              onPointMove={openConditions}
             />
           </div>
         </div>

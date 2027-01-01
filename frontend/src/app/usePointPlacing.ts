@@ -15,19 +15,17 @@ import type { Coordinates, PinRole, PlaceCandidate, PointTarget, SpotPlacement }
 
 /**
  * 地点を置く手続き（地点の一覧の行・地図の小窓のボタン）と、出発地を聞く手続き。
- * 地点を置いたら`showConditions`、出発地を聞くときは`openConditions`で「ルート設定」の条件を出す。
+ * どちらも`openConditions`で「ルート設定」の条件を出す。
  */
 export function usePointPlacing({
   conditions,
   savedPlaces,
   showOnMap,
-  showConditions,
   openConditions,
 }: {
   conditions: GenerationConditionsState;
   savedPlaces: SavedPlacesState;
   showOnMap: (request: CameraRequest) => void;
-  showConditions: () => void;
   openConditions: () => void;
 }) {
   // 地点を置いたら、どの画面からでも「ルート設定」の条件へ移り、置いた地点を選んでその行を見せ、地図をそこへ寄せる（ピンを地図で
@@ -37,7 +35,7 @@ export function usePointPlacing({
     conditions.placePoint(role, at, spot, waypointIndex);
     // 出発地は、置いた知らせ（`onOriginPlace`）が見せる。
     if (role !== "origin") showOnMap({ kind: "point", point: at });
-    showConditions();
+    openConditions();
   }
   // 探した・保存した地点を、地点の一覧の行`target`に置く。
   function placeAt(target: PointTarget, candidate: PlaceCandidate) {
