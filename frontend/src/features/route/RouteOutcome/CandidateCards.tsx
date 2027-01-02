@@ -8,7 +8,7 @@ import {
   CandidateCardFigures,
   CandidateChangeFigures,
   CandidateNewsTag,
-  CandidateTags,
+  FastestTag,
 } from "@/features/route/RouteOutcome/CandidateCardFigures";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteListEntry } from "@/features/route/routeTabLabel";
@@ -37,7 +37,7 @@ interface CandidateCardsProps {
 }
 
 /**
- * 候補のカードの1段。「ルートの候補」と「ルート編集」の候補の両方が使う。カードは所要時間と距離と言葉の札だけを持ち、ほかの値は
+ * 候補のカードの1段。「ルートの候補」と「ルート編集」の候補の両方が使う。カードは所要時間と距離と「最速」の札だけを持ち、ほかの値は
  * 選んだ候補の中身が出す。
  */
 export function CandidateCards({ label, usage, entries, news, selectedId, onPress, trailing }: CandidateCardsProps) {
@@ -56,7 +56,7 @@ export function CandidateCards({ label, usage, entries, news, selectedId, onPres
     if (cardBox.left < listBox.left) list.scrollLeft -= listBox.left - cardBox.left;
     else if (cardBox.right > visibleRight) list.scrollLeft += cardBox.right - visibleRight;
   }, [selectedId]);
-  // 比べる相手がいる間だけ、言葉の札を出す。
+  // 比べる相手がいる間だけ、「最速」の札を出す。
   const comparing = entries.filter(({ compared }) => compared).length > 1;
   return (
     <div className="flex">
@@ -85,7 +85,7 @@ export function CandidateCards({ label, usage, entries, news, selectedId, onPres
                   marks={
                     <>
                       <CandidateNewsTag news={news?.get(route.id)} />
-                      {comparing && compared && <CandidateTags route={route} />}
+                      {comparing && compared && route.is_fastest && <FastestTag />}
                     </>
                   }
                 >
