@@ -7,7 +7,6 @@ import { buildGenerateRequest, mapMark, type GenerationInput } from "@/features/
 import { generateRoutes } from "@/features/route/routeApi";
 import type { RouteFigures } from "@/features/route/routeEditDiff";
 import type { RouteRange } from "@/features/route/routeOverlay";
-import type { CandidateSort } from "@/features/route/routeTabLabel";
 import { isDrawnRoad } from "@/features/route/usePointPlacement";
 import { ringPath } from "@/features/route/useRouteMarks";
 import { errorMessage } from "@/lib/apiError";
@@ -73,7 +72,6 @@ interface Session {
   readonly options: readonly EditOption[] | null;
   /** 選んでいる候補のルートのid。 */
   readonly chosenId: string | null;
-  readonly sort: CandidateSort;
   /** 囲んでいる所の番号。難所の並びの続きに、変更した所を数える。 */
   readonly focus: readonly number[];
   /** スマホの板を開いているか。 */
@@ -222,7 +220,7 @@ export function useRouteEdit({
       const whole = first.reversed !== now.reversed;
       return { name, shape, range, section: { ...figures, penalty: { burden_seconds } }, spans, whole };
     });
-    return { options, chosenId: options[1].shape.current.id, sort: "recommended", focus: [] };
+    return { options, chosenId: options[1].shape.current.id, focus: [] };
   };
 
   /** 始点から終点までを、経由地を通り、描いた線の近くを走る道に替える候補を探す。どちらも無ければ、今と違う道を探す。 */
@@ -364,7 +362,6 @@ export function useRouteEdit({
           onPoint: point,
           chosen,
           onChoose: choose,
-          onSort: (sort: CandidateSort) => patch({ sort }),
           /** 編集中のルートを、選んでいる候補に変える。 */
           onTake: () => {
             if (chosen !== null) patch(changedTo(session, chosen.shape));
@@ -419,7 +416,6 @@ export function useRouteEdit({
         basis: generatedInput,
         routeId,
         shapes: [{ base: route, current: route, reversed: false }],
-        sort: "recommended",
         open: false,
         busy: null,
         abort: new AbortController(),

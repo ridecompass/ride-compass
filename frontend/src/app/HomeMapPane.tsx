@@ -407,12 +407,9 @@ export default function HomeMapPane({
                 open={profileOpen}
                 onOpenChange={setProfileOpen}
                 heading={null}
-                segments={profile.segments}
+                route={profile}
                 catalog={costCatalog}
-                penalty={profile.penalty}
-                elevationGainM={profile.elevation_gain_m}
                 progressKm={progress.km}
-                waypointKms={profile.waypoint_distances_km}
                 arrivalClock={rideArrivalClock}
                 selected={results.selectedRouteSegment}
                 onSelect={results.selectSegment}

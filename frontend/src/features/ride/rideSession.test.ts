@@ -24,7 +24,7 @@ describe("rideSession: 走行中のルートの一時保存", () => {
     const route = JSON.parse(JSON.stringify(SESSION.route)) as Record<string, unknown> & {
       penalty: Record<string, unknown>;
     };
-    delete route.ride_band_km;
+    delete route.ride_bands;
     delete route.penalty.burden_seconds;
     window.localStorage.setItem("ridecompass:riding-session", JSON.stringify(route));
     saveRideProgress(SESSION, SAVED_AT);

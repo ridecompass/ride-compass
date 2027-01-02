@@ -10,12 +10,11 @@ from typing import Literal
 
 import numpy as np
 
-from app.domain.attributes import CategoricalColumn, value_members
+from app.domain.attributes import value_members
 from app.domain.footpaths import STEPS_HIGHWAY
-from app.domain.material_catalog import HIGHWAY
 from app.domain.osm_regulations import Conditionals, always_closed
 from app.domain.road_classes import RoadClassDefinitions
-from app.domain.road_network import RoadNetwork, edge_key
+from app.domain.road_network import RoadNetwork, edge_key, highways_of
 from app.domain.route import Dismount, DismountPoint, EdgeSegment, HardSpot, HardSpotKind
 from app.domain.traffic import BARRIER_TAG, BARRIER_VALUES
 
@@ -81,9 +80,8 @@ def _hazard_of(edge: EdgeSegment, stairs: bool, definitions: RoadClassDefinition
 def hard_spots_of(edges: Sequence[EdgeSegment], network: RoadNetwork, rows: np.ndarray, along_km: Sequence[float],
                   definitions: RoadClassDefinitions) -> list[HardSpot]:
     """ルートの道`edges`（道路網の区間の行は`rows`、境の道のりは`along_km`）の難所を、通る順に。"""
-    column = network.categorical_ids.index(HIGHWAY)
-    highway = CategoricalColumn(network.categorical_codes[rows, column], network.categorical_vocab[column])
-    hazards = [_hazard_of(edge, highway.value_at(index) == STEPS_HIGHWAY, definitions) for index, edge in enumerate(edges)]
+    hazards = [_hazard_of(edge, highway == STEPS_HIGHWAY, definitions)
+               for edge, highway in zip(edges, highways_of(network, rows), strict=True)]
     # （難所の種類, 点の種類。道ならNone）→ 通る順の（始まりのkm, 終わりのkm, 名前ごとの長さ）。
     found: defaultdict[tuple[HardSpotKind, DismountPoint | None], list[tuple[float, float, dict[_Label, float]]]] = defaultdict(list)
     for kind, run in groupby(range(len(edges)), key=lambda index: hazards[index][0]):

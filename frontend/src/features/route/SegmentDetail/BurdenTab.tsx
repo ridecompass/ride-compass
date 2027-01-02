@@ -7,9 +7,9 @@ import { textVariants } from "@/components/ui/Text/Text";
 import { lensLevel } from "@/features/route/RouteProfile/burdenProfile";
 import { useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { cn } from "@/lib/cn";
-import { costLensColorOf, LENS_SECONDS_UNIT } from "@/lib/mapDisplay/costLensPaint";
+import { costLensColorOf } from "@/lib/mapDisplay/costLensPaint";
 import type { MapTheme } from "@/lib/mapTheme";
-import { pendingCatalogLabel } from "@/lib/routePenalty";
+import { formatBurdenPerKm, pendingCatalogLabel } from "@/lib/routePenalty";
 import { vocabulary } from "@/types/generated/vocabulary";
 import type { RouteSegmentDetail } from "@/types/route";
 
@@ -36,7 +36,7 @@ export function BurdenTab({ segment, mapTheme }: { segment: RouteSegmentDetail; 
             <span className="truncate">{axis.label}</span>
             <span className="ml-auto inline-flex items-center gap-1 pl-3 font-bold whitespace-nowrap">
               <Dot tone="none" style={{ backgroundColor: costLensColorOf(axis, mapTheme)(value) }} />
-              {`${Math.round(value)}${LENS_SECONDS_UNIT}`}
+              {formatBurdenPerKm(value)}
             </span>
           </div>
           {axis.axisId === vocabulary.stoppingAxisId && segment.stops.length > 0 && (

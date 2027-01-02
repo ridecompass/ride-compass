@@ -47,6 +47,7 @@ def test_only_the_length_moved_forward_along_the_band_counts(start, end, along_m
     rows = _rows([BAND], (start, end, length_m))
 
     assert rows.km_on([0]) == [pytest.approx(along_m / 1000, abs=1e-6)]
+    assert rows.band_length_m.tolist() == [pytest.approx(1000, abs=1e-3)]
     assert rows.cost_scale.tolist() == [pytest.approx(1 - 0.4 * along_m / length_m, abs=1e-5)]
 
 

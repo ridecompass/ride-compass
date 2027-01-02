@@ -75,7 +75,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
             )}
           >
             {name}
-          </span>
+          </span>{" "}
           {marks}
         </span>{" "}
         {children}

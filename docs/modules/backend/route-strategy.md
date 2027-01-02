@@ -197,7 +197,7 @@ RoadCosts.into`・`domain/road_costs.py: RoadCosts.out_of`）。戻る回数と�
 ## 応答の候補の並び順
 
 軽い順（`domain/route_picking.py: Picking`）。並べた値は候補の
-`order`に載せる。並べ方を利用者に言う文（`domain/route_search.py: CANDIDATE_ORDER_WORDING`）も、目標距離があるかで分けて持つ。
+`order`に載せる。
 
 ## 応答の候補のid・種類・印
 

@@ -58,7 +58,7 @@ import {
   openOverlayList,
 } from "@/testing/homePage";
 import { mapOnScreen } from "@/testing/maplibre";
-import { formatPenalty } from "@/lib/routePenalty";
+import { formatBurden } from "@/lib/routePenalty";
 
 /** 地点の呼び名。 */
 const ORIGIN_NAME = translate("common.pin.origin");
@@ -304,7 +304,7 @@ describe("スマホの板", () => {
     const chart = () => within(outcomeBoard()).queryByRole("slider", { name: PROFILE_CHART });
     expect(boardLevel(outcomeBoard())).toBe("closed");
     expect(graph()).toHaveTextContent(
-      translate("route.profile.burdenTotal", { value: formatPenalty(FIRST.penalty.burden_seconds) }),
+      `${translate("route.profile.figure.burden")} ${formatBurden(FIRST.penalty.burden_seconds)}`,
     );
     expect(chart()).toBeNull();
 

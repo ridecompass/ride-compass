@@ -46,7 +46,7 @@ export interface RouteGenerationInputs {
   /** 候補が並んでいるか（「条件が変わった」は比べる候補があるときだけ出す）。 */
   hasRoutes: boolean;
   /** 生成の結果（backendの並び＝先頭が最も良い候補）と、生成に使った距離の目標。候補0件は、前の候補が無いときだけ呼ぶ。 */
-  onGenerated: (routes: RouteCandidate[], requestedKm: number | null) => void;
+  onGenerated: (routes: RouteCandidate[]) => void;
   /** 「＋ 追加」を押して、続きを探し始めた。 */
   onMoreStart: () => void;
   /** 「＋ 追加」で、新しい候補が見つかったか、並んだ候補が軽くなった。 */
@@ -170,7 +170,7 @@ export function useRouteGeneration({
           conditions.setDestination((current) => (current === generationInput.destination ? corrected : current));
         }
         // 並びはbackendのおすすめの順のまま（先頭が最も良い候補）。
-        onGenerated(candidates, keptEdgeIds ? null : used.distance_km);
+        onGenerated(candidates);
         offerMore(sequel);
         // 補正があったら補正後の地点で入力を組み直す（ピンも動かしたので、直後に「条件が変わった」にならない）。
         const generatedInput = corrected ? buildCurrentGenerationInput(corrected) : generationInput;

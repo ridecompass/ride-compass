@@ -14,7 +14,7 @@ import { windPreviousRunNotice } from "@/lib/previousRun";
 import { LENS_QUANTITY_LABEL } from "@/lib/mapDisplay/costLensPaint";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MoreRoutesButton } from "@/features/route/RouteOutcome/MoreRoutesButton";
-import { MissingTravelDataNotice, RideBandNote } from "@/features/route/RouteOutcome/CandidateFigureNotes";
+import { MissingTravelDataNotice } from "@/features/route/RouteOutcome/CandidateFigureNotes";
 import RouteEditPanel from "@/features/route/RouteEditPanel/RouteEditPanel";
 import EditDifference from "@/features/route/EditDifference/EditDifference";
 import RouteProfileDisclosure from "@/features/route/RouteProfile/RouteProfileDisclosure";
@@ -39,7 +39,7 @@ interface RouteOutcomeProps {
  */
 export default function RouteOutcome({ results, generation, edit }: RouteOutcomeProps) {
   const t = useTranslations("route");
-  const { routes, selectedRouteId, reusedRouteId, sort } = results;
+  const { routes, selectedRouteId, reusedRouteId } = results;
   // 作っている間の進み方。候補が無い間も、並んだ候補を作り直している間も、編集の間も出す（押した手応えを結果の側でも見せる）。
   const progress = generation.running && (
     <p className={cn(textVariants({ variant: "hint" }), "m-0")}>{generation.progressLabel}</p>
@@ -70,7 +70,7 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
   }
 
   // 候補のカードの1段で、カードを押すと候補を選ぶ。カードの下に選んだ候補の詳細を置く。「走行開始」は見出しの行が持つ。
-  const tabUsage = t("outcome.tabUsage", { quantity: LENS_QUANTITY_LABEL, marks: t("outcome.marks") });
+  const tabUsage = t("outcome.tabUsage", { quantity: LENS_QUANTITY_LABEL });
   const windNotice = windPreviousRunNotice(
     routes.find((route) => route.wind_previous_run_from !== null)?.wind_previous_run_from,
   );
@@ -94,7 +94,6 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
           label={t("outcome.list")}
           usage={tabUsage}
           entries={entries.map((entry) => ({ ...entry, origin: origins.get(entry.route.id) }))}
-          compared={results.generated}
           news={results.news}
           selectedId={selectedRoute?.id ?? null}
           // 選び直し（まだ選んでいない先頭のカードも選ぶ）、選んでいたカードでも押したらそのルートの全体へ収める。
@@ -102,9 +101,6 @@ export default function RouteOutcome({ results, generation, edit }: RouteOutcome
             if (route.id !== selectedRouteId) results.selectRoute(route.id);
             results.focusRoute(route);
           }}
-          sort={sort}
-          onSort={results.setSort}
-          distanceGoalKm={results.distanceGoalKm}
           trailing={generation.more && <MoreRoutesButton more={generation.more} generating={generation.running} />}
         />
         <RouteOutcomeDetail results={results} />
@@ -139,7 +135,6 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
       className="flex flex-col gap-2"
     >
       <MissingTravelDataNotice share={selectedRoute.missing_travel_data_share} />
-      <RideBandNote kms={selectedRoute.ride_band_km} />
       {/* 道のりのグラフ。区間を選んでいる間も残す（動かして地点を選ぶ操作の置き場のため）。 */}
       {selectedRoute.segments.length > 0 && (
         <RouteProfileDisclosure
@@ -147,16 +142,13 @@ function RouteOutcomeDetail({ results }: Pick<RouteOutcomeProps, "results">) {
           onOpenChange={setProfileOpen}
           heading={3}
           segmentOnMap={results.segmentOnMap}
-          segments={selectedRoute.segments}
+          route={selectedRoute}
           catalog={costCatalog}
-          penalty={selectedRoute.penalty}
-          elevationGainM={selectedRoute.elevation_gain_m}
           longest={{
             km: longestKm,
             // 1回の生成の候補は全部が周回か全部が目的地までで、編集したルートも元の形のまま終わる。
             endRole: routes.some((route) => route.kind === "destination") ? "destination" : "origin",
           }}
-          waypointKms={selectedRoute.waypoint_distances_km}
           arrivalClock={routeClock(selectedRoute)}
           selected={selectedRouteSegment}
           onSelect={results.selectSegment}

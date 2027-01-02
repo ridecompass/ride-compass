@@ -57,13 +57,6 @@ def route_passages(
     return passages
 
 
-#: 並べ方を利用者に言う文（長さの指定がある生成と、無い生成）。
-CANDIDATE_ORDER_WORDING = {
-    "per_km": "所要時間に、負荷と、好む・避ける道、走りたい所の分を足し引きした値を、1kmあたりにして少ない順です。余計に走った距離は数えません。",
-    "total": "所要時間に、負荷と、好む・避ける道、走りたい所の分を足し引きした値の少ない順です。",
-}
-
-
 def order_of_length(unit: float) -> CandidateOrder:
     """目標距離がある生成の、並べた値。`unit`は有効距離1mあたりの費用の秒。"""
     return CandidateOrder(per_km=True, seconds=float(round_lens_values(unit * 1000.0)))

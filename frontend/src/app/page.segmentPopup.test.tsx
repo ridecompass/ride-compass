@@ -94,11 +94,7 @@ describe("区間の小窓", () => {
     const stops = ["信号", "右左折"].map((label, i) =>
       translate("route.segment.stopCount", { label, count: [3, 1][i] }),
     );
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "振動120秒/km",
-      `停止の多さ58秒/km${stops.join("")}`,
-      ...stops,
-    ]);
+    expect(rows.map((row) => row.textContent)).toEqual(["振動2.0/km", `停止の多さ1.0/km${stops.join("")}`, ...stops]);
 
     expect(mapOnScreen().fits()).toHaveLength(fitsBefore);
     // 寄せる操作は上の帯の虫眼鏡だけで、名前は読み上げが持つ。区間が見えている所にあっても、押すとその区間を真ん中へ寄せる。

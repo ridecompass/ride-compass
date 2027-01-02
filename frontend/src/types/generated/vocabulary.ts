@@ -141,5 +141,6 @@ export const vocabulary = {
     }
   ],
   "climbAxisId": "ascent",
-  "stoppingAxisId": "stopping"
+  "stoppingAxisId": "stopping",
+  "signalCountLabel": "信号"
 } as const;

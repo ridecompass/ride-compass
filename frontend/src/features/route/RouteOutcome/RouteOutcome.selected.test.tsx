@@ -2,7 +2,7 @@
  * `features/route/RouteOutcome/RouteOutcome.tsx`——「ルートの候補」の中身のうち、選んだ候補の中身。
  *
  * 見るもの: 編集で作ったルートの、元のルートとの差と名前（生成した候補・元が一覧に無い編集には出さない）、道のりのグラフ（既定で畳むこと）、経由地の着く見込みの時刻、
- * データが欠けた道のりの注意、走りたい所を通った長さ。
+ * データが欠けた道のりの注意、グラフを開け閉めする行の5つの値。
  *
  * ここで見ないもの: 候補が無い間の案内・候補の上の知らせ・候補の一覧 → `RouteOutcome.test.tsx`。道のりのグラフの横軸・押した区間・
  * 動かして選ぶこと → `app/page.sectionOnMap.test.tsx`・`app/page.popups.test.tsx`。編集中は編集面だけを出すこと → `app/page.routeEdit.test.tsx`。選んだ区間の中身
@@ -21,7 +21,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { serveClientConfig, serveCostAxisCatalog } from "@/testing/backendServer";
-import { makeRouteSegment } from "@/testing/routeFixtures";
+import { candidatePenaltyFields, makeRouteSegment } from "@/testing/routeFixtures";
+import { vocabulary } from "@/types/generated/vocabulary";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import { FAST, SLOW, renderOutcome, resultsOf, route } from "@/testing/routeOutcome";
 
@@ -158,13 +159,26 @@ describe("選んだ候補の中身", () => {
     },
   );
 
-  it("走りたい所を描いて作った候補は、描いた所ごとに通った長さを並べ、通らなかった所はそう書く（描いていなければ出さない）", () => {
-    const candidate = route("fast", { ride_band_km: [2.04, 0] });
+  it("グラフを畳んでいても、開け閉めの行に走行と待ち（足すとカードの所要時間）・信号・獲得標高・負荷を出す", () => {
+    const candidate = route("fast", {
+      estimated_duration_seconds: 1800,
+      elevation_gain_m: 89.4,
+      segments: [
+        makeRouteSegment({
+          distance_km: 10,
+          wait_seconds: 300,
+          stops: [{ label: vocabulary.signalCountLabel, count: 12 }],
+        }),
+      ],
+      ...candidatePenaltyFields({ ascent: 660 }, 10),
+    });
     renderOutcome({ results: resultsOf({ generated: [candidate, SLOW], selectedRouteId: "fast" }) });
-    const passed = translate("route.outcome.rideBand", { number: "1", passed: "true", km: "2.0" });
-    const skipped = translate("route.outcome.rideBand", { number: "2", passed: "false", km: "0.0" });
-    expect(
-      screen.getByText(translate("route.outcome.rideBands", { list: `${passed}・${skipped}` }), { exact: false }),
-    ).toBeVisible();
+    const figures = { riding: "25 分", waiting: "5 分", signals: "12 か所", ascent: "89 m", burden: "11" } as const;
+    const name = Object.entries(figures).map(
+      ([key, value]) => `${translate(`route.profile.figure.${key as keyof typeof figures}`)} ${value}`,
+    );
+    expect(screen.getByRole("button", { name: GRAPH_NAME, expanded: false })).toHaveAccessibleName(
+      [translate("route.profile.chart"), ...name].join(" "),
+    );
   });
 });

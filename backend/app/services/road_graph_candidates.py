@@ -18,7 +18,7 @@ from app.domain.leg_costs import LegValues
 from app.domain.geo import compass_label
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
-from app.domain.road_network import elevation_attribute
+from app.domain.road_network import elevation_attribute, highways_of
 from app.domain.road_regulation_notes import regulation_notes_along
 from app.domain.route_road_classes import SegmentClassReader
 from app.domain.route import (
@@ -28,6 +28,8 @@ from app.domain.route import (
     EdgeFacts,
     EdgeSegment,
     EvaluatedRoute,
+    RideBandRidden,
+    RoadKindLength,
     RouteTurn,
     DISTANCE_KM_DECIMALS,
     ROAD_BEARING_DEG_DECIMALS,
@@ -36,6 +38,7 @@ from app.domain.route import (
     facts_of_edges,
     along_route_km,
     elevation_gain,
+    marked_stretches_km,
 )
 from app.domain.route_line import concat_edge_geometries
 from app.domain.route_search import (
@@ -54,6 +57,8 @@ from app.domain.turn_structure import (
     turns_along,
 )
 from app.domain.hard_spots import hard_spots_of
+from app.domain.map_marks import RideBandRows
+from app.domain.road_kinds import road_kind_lengths_m
 from app.domain.loop_routing import TracedLoop
 from app.services.road_graph_context import (
     RoadGraphContext,
@@ -129,6 +134,8 @@ class _Ridden:
     entries: list[int | None]
     # 遷移ごとの曲がる所の漕ぎ出しの回数（`entries`と同じ並び）。費用と、区間の軸の秒が読む。
     turn_kickoffs: list[float]
+    # 遷移ごとの曲がる所の待ちの秒（`entries`と同じ並び）。
+    turn_waits: list[float]
     passages: list[EdgePassage]
     # 経路の費用（`domain/route_search.py: route_cost`）。
     cost_seconds: float
@@ -147,7 +154,8 @@ def _ride(context: RoadGraphContext, traced: TracedLoop, edges_in_path: list[Lea
     rows = [slice_row_of(context, index) for index in path]
     distances_km = [round(edge.distance_m / 1000, DISTANCE_KM_DECIMALS) for edge in edges_in_path]
     return _Ridden(
-        edges_in_path, path, leg_of_edge, traced.waypoint_offsets, rows, entries, turn_kickoffs, passages,
+        edges_in_path, path, leg_of_edge, traced.waypoint_offsets, rows, entries, turn_kickoffs, turn_waits,
+        passages,
         route_cost(passages, turn_waits, turn_kickoffs, context.composer), _row_reads(context, rows, leg_of_edge, entries), distances_km,
         route_bin_slices(distances_km),
     )
@@ -219,10 +227,25 @@ def _build_candidate(
         wind_previous_run_from=context.composer.previous_run_from(duration_seconds / 3600),
         missing_travel_data_share=context.composer.missing_travel_data_share(np.asarray(ridden.rows, dtype=np.int64)),
         elevation_gain_m=elevation_gain_m,
-        ride_band_km=[round(km, DISTANCE_KM_DECIMALS)
-                      for km in context.composer.ride_bands.km_on(ridden.rows)],
+        ride_bands=_ride_bands_ridden(context.composer.ride_bands, ridden.rows, along_km),
+        avoided_stretches_km=marked_stretches_km((segment.avoided_seconds > 0 for segment in segments), along_km),
+        road_kinds=[
+            RoadKindLength(kind=kind, distance_km=round(length_m / 1000, DISTANCE_KM_DECIMALS))
+            for kind, length_m in road_kind_lengths_m(
+                highways_of(context.road.network, context.road.rows[ridden.rows]), (edge.distance_m for edge in edges_in_path)).items()
+        ],
         road_joins=traced.road_joins,
     )
+
+
+def _ride_bands_ridden(bands: RideBandRows, rows: list[int], along_km: list[float]) -> list[RideBandRidden]:
+    """走りたい帯ごとの、経路が沿って走る所。`along_km`は区間の境の道のり。"""
+    return [
+        RideBandRidden(length_km=round(length_m / 1000, DISTANCE_KM_DECIMALS), ridden_km=round(km, DISTANCE_KM_DECIMALS),
+                       stretches_km=marked_stretches_km(ahead.tolist(), along_km))
+        for length_m, km, ahead in zip(bands.band_length_m.tolist(), bands.km_on(rows), bands.ends[:, rows] > bands.begins[:, rows], strict=True)
+    ]
+
 
 #: 区間の代償の秒の内訳: 軸ごとの秒・好む道で下げた秒・避ける道で上乗せした秒・避け方の倍率を決めた行。
 _SegmentPenalty = tuple[dict[str, float], float, float, tuple[str, AvoidanceLevel] | None]
@@ -242,6 +265,7 @@ def _build_segment_details(
     代償の秒は値の組（`_Ridden.reads`）から読む。到達予想時刻は経路を探索と同じ規則でたどった時刻（`passages`）。
     """
     penalties = _segment_penalties(ridden)
+    stop_waits = _per_segment(ridden.reads, len(ridden.edges), lambda read: read.values.wait_seconds.tolist())
     # 遷移の漕ぎ出しの代償の秒は、遷移の先の区間（案内する曲がる所なら、その距離と地点を持つ区間）に置く。最初の区間の前に遷移は無い。
     kickoffs = [{}, *map(context.composer.turn_penalty_by_axis, ridden.turn_kickoffs)]
     road_classes = SegmentClassReader.of(context.road)
@@ -267,6 +291,8 @@ def _build_segment_details(
         segments.append(EdgeSegment(
             **{field.name: getattr(fact, field.name) for field in dataclasses.fields(EdgeFacts)},
             estimated_arrival_time=(start_time + timedelta(seconds=ridden.passages[index].elapsed_seconds)).isoformat(),
+            # 曲がる所の待ちは、次の区間の到達予想より前に入るので、曲がる前の区間に置く。
+            wait_seconds=stop_waits[index] + (ridden.turn_waits[index] if index < len(ridden.turn_waits) else 0.0),
             axis_seconds=axis_seconds,
             preferred_seconds=preferred_seconds,
             avoided_seconds=avoided_seconds,

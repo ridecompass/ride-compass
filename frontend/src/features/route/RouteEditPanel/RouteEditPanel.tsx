@@ -27,14 +27,13 @@ import { OverlayProfile } from "@/features/route/RouteEditPanel/OverlayProfile";
 import { CandidateCards } from "@/features/route/RouteOutcome/CandidateCards";
 import { MetricDelta } from "@/features/route/MetricDelta/MetricDelta";
 import { metricDifferences } from "@/features/route/routeEditDiff";
-import { sortedCandidates } from "@/features/route/routeTabLabel";
 import { spotsWithin, type EditOption, type RouteEditPanelProps } from "@/features/route/useRouteEdit";
 import type { RouteResults } from "@/features/route/useRouteResults";
 import { MapDrawingContext } from "@/hooks/useMapOverlayEdge";
 import { cn } from "@/lib/cn";
 import { formatDurationShort } from "@/lib/duration";
 import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
-import { formatPenalty } from "@/lib/routePenalty";
+import { formatBurden } from "@/lib/routePenalty";
 
 type PanelProps = RouteEditPanelProps & {
   /** グラフと地図で選んでいる区間。 */
@@ -126,16 +125,16 @@ function Figures({ shown: route, from, options, changed }: PanelProps) {
       </p>
       <p className={cn(HINT, "m-0 flex gap-x-2")}>
         <span>{formatMetric(DISTANCE_SHOWN, route.distance_km)}</span>
-        <span>{t("burden", { value: formatPenalty(route.penalty.burden_seconds) })}</span>
+        <span>{t("burden", { value: formatBurden(route.penalty.burden_seconds) })}</span>
       </p>
     </div>
   );
 }
 
 /** 候補のカード。「現在」は変わる区間だけの値、候補はルート全体どうしの差を書く（変更したあとに上へ出す差と同じ数字になる）。 */
-function OptionCards({ options, sort, ...props }: PanelProps & { options: readonly EditOption[] }) {
+function OptionCards({ options, ...props }: PanelProps & { options: readonly EditOption[] }) {
   const t = useTranslations("route.edit");
-  const [now, ...found] = options.map(({ name, section, shape }, i) => ({
+  const entries = options.map(({ name, section, shape }, i) => ({
     route: shape.current,
     name,
     compared: i > 0,
@@ -145,13 +144,9 @@ function OptionCards({ options, sort, ...props }: PanelProps & { options: readon
     <CandidateCards
       label={t("optionList")}
       usage={t("optionUsage")}
-      entries={[now, ...sortedCandidates(found, sort, null)]}
-      compared={found.map(({ route }) => route)}
+      entries={entries}
       selectedId={props.shown.id}
       onPress={(route) => props.onChoose(route.id)}
-      sort={sort}
-      onSort={props.onSort}
-      distanceGoalKm={null}
     />
   );
 }

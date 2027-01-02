@@ -46,7 +46,7 @@ describe("生成の結果", () => {
 
     await submit(rendered);
 
-    expect(rendered.onGenerated).toHaveBeenCalledWith([route("slow", 3600), route("fast", 1800)], 25);
+    expect(rendered.onGenerated).toHaveBeenCalledWith([route("slow", 3600), route("fast", 1800)]);
     expect(rendered.onOutcome).toHaveBeenCalledWith("fresh");
     expect(rendered.result.current.generation.outcome).toBeNull();
     expect(rendered.result.current.generation.destinationCorrected).toBe(false);
@@ -58,7 +58,7 @@ describe("生成の結果", () => {
 
     await submit(rendered);
 
-    expect(rendered.onGenerated).toHaveBeenCalledWith([], expect.anything());
+    expect(rendered.onGenerated).toHaveBeenCalledWith([]);
     expect(rendered.onOutcome).toHaveBeenCalledWith("empty");
     expect(rendered.result.current.generation.outcome).toEqual({
       kind: "empty",

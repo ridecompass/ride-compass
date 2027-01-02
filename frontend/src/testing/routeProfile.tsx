@@ -5,8 +5,8 @@ import type { ComponentProps } from "react";
 import RouteProfile from "@/features/route/RouteProfile/RouteProfile";
 import { costAxisCatalogFromResponse } from "@/hooks/useCostAxisCatalog";
 import { costAxisCatalog, costAxisEntry } from "@/testing/costAxes";
-import { makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
-import type { PenaltyBreakdown } from "@/types/route";
+import { makeRouteCandidate, makeRouteSegment, penaltyFields } from "@/testing/routeFixtures";
+import type { PenaltyBreakdown, RouteCandidate } from "@/types/route";
 
 /** 費用の軸（登坂・振動・向かい風）。段の境目は1kmあたり10秒と30秒。 */
 export const PROFILE_COST_CATALOG = costAxisCatalogFromResponse(
@@ -62,15 +62,16 @@ const UNKNOWN = makeRouteSegment({
 
 type Props = ComponentProps<typeof RouteProfile>;
 
-/** `CLIMB`・`UNKNOWN`を描いた図（`props`で上書きする）。 */
-export function profileElement(props: Partial<Props> = {}) {
+/** `CLIMB`・`UNKNOWN`を通るルートの図（ルートの欄は`route`で、ほかは`props`で上書きする）。 */
+export function profileElement({
+  route,
+  ...props
+}: Partial<Omit<Props, "route">> & { route?: Partial<RouteCandidate> } = {}) {
   return (
     <RouteProfile
-      segments={[CLIMB, UNKNOWN]}
+      route={makeRouteCandidate({ segments: [CLIMB, UNKNOWN], penalty: PROFILE_PENALTY, ...route })}
       catalog={PROFILE_COST_CATALOG}
-      penalty={PROFILE_PENALTY}
       selected={null}
-      waypointKms={[]}
       arrivalClock={null}
       {...props}
     />
