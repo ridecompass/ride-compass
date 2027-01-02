@@ -99,7 +99,8 @@ class RideBandRows:
 
 def _line_of(path: Sequence[Coordinates]) -> shapely.LineString:
     """線`path`を、線の始まりの緯度で経度を縮めた平面の m で。"""
-    return shapely.linestrings(*plane_m(np.array([p.latitude for p in path]), np.array([p.longitude for p in path]), path[0]))
+    x, y = plane_m(np.array([p.latitude for p in path]), np.array([p.longitude for p in path]), path[0])
+    return shapely.LineString(np.column_stack((x, y)))
 
 
 def _covered_m(begins: np.ndarray, ends: np.ndarray) -> float:
