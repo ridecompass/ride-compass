@@ -94,20 +94,20 @@ describe("候補の上の知らせ", () => {
 });
 
 describe("候補の一覧", () => {
-  it("カードには名前と所要時間と距離と、backendが付けた「おすすめ」「最速」の札だけを出し、最速の1本も前へ動かさない", () => {
+  it("カードには名前と所要時間と距離と、backendが最速とした1本の札だけを出し、その1本も前へ動かさない", () => {
     const generated = [
       { ...SLOW, is_lightest: true, is_closest: true },
       { ...FAST, is_fastest: true, is_least_burden: true },
     ];
     renderOutcome({ results: resultsOf({ generated }) });
     expect(listTexts()).toEqual([
-      `${nameOf(1)} ${translate("route.outcome.tag.recommended")} 42分 20.0km`,
-      `${nameOf(2)} ${translate("route.outcome.tag.fastest")} 30分 10.0km`,
+      `${nameOf(1)} 42分 20.0km`,
+      `${nameOf(2)} ${translate("route.outcome.fastest")} 30分 10.0km`,
     ]);
   });
 
   it("生成した候補が1本だけなら、比べる相手が無いので札を出さない", () => {
-    renderOutcome({ results: resultsOf({ generated: [{ ...FAST, is_lightest: true, is_fastest: true }] }) });
+    renderOutcome({ results: resultsOf({ generated: [{ ...FAST, is_fastest: true }] }) });
     expect(listTexts()).toEqual([`${nameOf(1)} 30分 10.0km`]);
   });
 
