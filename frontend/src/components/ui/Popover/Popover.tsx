@@ -68,13 +68,13 @@ export const PopoverTrigger = forwardRef<
 export const PopoverAnchor = RadixPopover.Anchor;
 /** 浮きパネルから指す先への三角。面と同じ地の色で塗る。 */
 export function PopoverArrow({ className, ...props }: React.ComponentProps<typeof RadixPopover.Arrow>) {
-  return <RadixPopover.Arrow className={cn("fill-surface", className)} {...props} />;
+  return <RadixPopover.Arrow className={cn("fill-window", className)} {...props} />;
 }
 
 /** 画面の端へ寄せて開くとき、端との間に空ける幅（px。どの浮きパネルも同じ）。 */
 const POPOVER_COLLISION_PADDING_PX = 8;
 
-const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3 py-2 leading-snug text-foreground"], {
+const contentVariants = cva("text-body px-3 py-2 leading-snug text-foreground", {
   variants: {
     /** 重なり順（globals.cssの--z-*）。`top`は開いた時点で必ず見えるべきもの（地図の下の板・ダイアログより上）、
      * `header`はヘッダーから開くもの（開発者向けの浮きパネルより下）。 */
@@ -85,7 +85,7 @@ const contentVariants = cva([cardVariants({ variant: "float" }), "text-body px-3
       guide: "z-(--z-usage-guide)",
     },
     tone: {
-      panel: "",
+      panel: cardVariants({ variant: "window" }),
       /** 読むための文（(i)の説明・使い方の説明・ツールチップ・警報の内訳等）。部品の浮きパネルと見分ける知らせの面にする。 */
       notice: cardVariants({ variant: "notice" }),
     },

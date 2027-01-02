@@ -195,11 +195,10 @@ Tailwindのユーティリティで書く。CSS Modulesは使わない（CSSの�
     `Callout/Callout.tsx`（`info`・`warning`・`danger`）を使う。一覧の行のすぐ下に開く(i)の説明は、行の名前の補足なので知らせの面にせず、
     「小」の文で描く（`features/map/LegendCheckboxList/LegendRow.tsx: useRowDescription`）。走行中の上の帯は、左でなく下に線を引く。
   - 走行中の次に曲がる所（`features/ride/TurnCard/TurnCard.tsx`）は、青の塗りに白い字で部品と見分けられるので知らせの面にしない。
-  - 選ぶ・操作する部品を並べた小窓（メニュー・一覧・条件の帯の小窓）は、部品の面のまま描く。
-  - 上に重ねる窓（確認の窓・結果を知らせる窓・浮いた板・ログインの窓）は、窓の面（`bg-window`。部品の面より一段沈め、暗い画面では一段明るい）と
-    強い影（`shadow-window`）で描き、`cardVariants`の`window`を使う。窓は操作する場所なので、知らせの青は塗らない。画面いっぱいの窓（`Dialog/Dialog.tsx: ScreenDialogContent`）は
+  - 上に重ねる窓（確認の窓・結果を知らせる窓・浮いた板・ログインの窓・押すと開く小窓・地図の小窓）は、窓の面（`bg-window`。部品の面より一段沈め、暗い画面では一段明るい）と
+    強い影（`shadow-window`）で描き、`cardVariants`の`window`を使う。窓は操作する場所なので、知らせの青は塗らない（小窓の中で開く(i)の説明が知らせの青なので、塗ると見分けられない）。画面いっぱいの窓（`Dialog/Dialog.tsx: ScreenDialogContent`）は
     重なる部品が無いので部品の面のまま描く。
-    窓の中の区切りの線は窓の枠の色（`border-window-border`）、窓の中に並べるかたまり（状態の行等）は部品の面（`bg-surface`）で描く（窓の面と近い色の線・面は暗い画面・明るい画面の片方で消える）。
+    窓の中の区切りの線は`border-border`と書けば窓の枠の色になり（`cardVariants`の`window`が線の色を替える）、窓の中に並べるかたまり（状態の行等）は部品の面（`bg-surface`）で描く（窓の面と近い色の線・面は暗い画面・明るい画面の片方で消える）。
 
 | 決まり | 根拠 |
 |---|---|

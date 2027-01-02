@@ -38,7 +38,7 @@ function precipitation(value: number | null): string {
 /** 表の行の見出し。アイコンだけを見せ、項目と単位は読み上げに回す。 */
 function RowHead({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <th scope="row" className="sticky left-0 pr-1 bg-surface font-normal text-muted">
+    <th scope="row" className="sticky left-0 pr-1 bg-window font-normal text-muted">
       {children}
       <span className="sr-only">{name}</span>
     </th>
@@ -95,7 +95,7 @@ export default function GridPointToday({ today, error, mapBearingDeg }: GridPoin
         <table className="border-separate border-spacing-x-1.5 border-spacing-y-0.5 text-center tabular-nums">
           <thead>
             <tr className="text-caption text-muted">
-              <th scope="col" className="sticky left-0 bg-surface">
+              <th scope="col" className="sticky left-0 bg-window">
                 <span className="sr-only">{t("time")}</span>
               </th>
               {hours.map((hour, index) => (

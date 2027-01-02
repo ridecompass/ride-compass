@@ -155,7 +155,7 @@
   --color-notice: #eff6ff;
   --color-notice-border: #bfdbfe;
   --color-notice-edge: #2563eb;
-  /* 窓の層（確認の窓・結果を知らせる窓・浮いた板）の面と枠。部品の面（--color-surface）から一段ずらし（暗い画面では一段明るく）、
+  /* 窓の層（確認の窓・結果を知らせる窓・浮いた板・押すと開く小窓・地図の小窓）の面と枠。部品の面（--color-surface）から一段ずらし（暗い画面では一段明るく）、
    * 知らせの色は使わない（窓は操作する場所で、読むだけの知らせと見分ける）。 */
   --color-window: #f1f3f5;
   --color-window-border: #9ca3af;
@@ -391,9 +391,9 @@ html[data-consented] [data-account-gate="loading"] {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   color: var(--foreground);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-window-border);
   border-radius: var(--radius-xs);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-window);
   padding: var(--space-1) var(--space-2);
 }
 
@@ -403,7 +403,9 @@ html[data-consented] [data-account-gate="loading"] {
 .maplibregl-popup {
   z-index: var(--z-map-popup);
   /* 本文の器と三角（下の.maplibregl-popup-tip）が塗る面の色。 */
-  --map-popup-surface: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  --map-popup-surface: color-mix(in srgb, var(--color-window) 88%, transparent);
+  /* 中の区切りの線は、窓の枠の色にする（components/ui/Card/Card.tsx: cardVariants の`window`と同じ）。 */
+  --color-border: var(--color-window-border);
 }
 
 /* 地図ポップアップの×に、脇の操作の段（28px四方）の押す所を持たせる（セレクタの詳細度の理由は上と同じ）。MapLibreは×を
@@ -460,7 +462,7 @@ html[data-consented] [data-account-gate="loading"] {
    付け根の側は出ない。 */
 .maplibregl-popup > .maplibregl-popup-tip {
   border-width: 16px;
-  filter: drop-shadow(0 0 0.5px var(--color-border-strong)) drop-shadow(0 0 0.5px var(--color-border-strong));
+  filter: drop-shadow(0 0 0.5px var(--color-window-border)) drop-shadow(0 0 0.5px var(--color-window-border));
 }
 
 /* つまんでずらした・見えている所へ押し込めた小窓は、押した所を指さないので矢印を出さない。左上に置く（`anchor: "top-left"`）ので
