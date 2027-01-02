@@ -19,6 +19,7 @@ from typing import NamedTuple
 class TimelineKind(StrEnum):
     """画面へ出す種別。種別を足すときは、ここと`TIMELINE_KINDS`へ1つずつ足す。"""
 
+    WIND = "wind"
     THUNDER = "thunder"
     SNOW = "snow"
     SNOW_ACCRETION = "snow_accretion"
@@ -36,6 +37,7 @@ class _TimelineKindNames(NamedTuple):
 
 
 TIMELINE_KINDS: dict[TimelineKind, _TimelineKindNames] = {
+    TimelineKind.WIND: _TimelineKindNames("風危険度", "強風（注意報級）"),
     TimelineKind.THUNDER: _TimelineKindNames("雷危険度", "雷（注意報級）"),
     TimelineKind.SNOW: _TimelineKindNames("雪危険度", "大雪（注意報級）"),
     TimelineKind.SNOW_ACCRETION: _TimelineKindNames("着雪危険度", "着雪（注意報級）"),
