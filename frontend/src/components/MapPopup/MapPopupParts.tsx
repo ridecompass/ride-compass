@@ -60,7 +60,7 @@ export function PopupHeader({ label, children }: { label: string; children: Reac
       role="group"
       aria-label={label}
       {...{ [POPUP_HANDLE_ATTRIBUTE]: "" }}
-      className="text-body sticky -top-px z-1 flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 bg-surface pr-7 tabular-nums select-none"
+      className="text-body sticky -top-px z-1 flex min-h-7 min-w-0 cursor-grab touch-none items-center gap-1.5 bg-window pr-7 tabular-nums select-none"
     >
       {children}
       {action !== null && <span className="ml-auto flex flex-none">{action}</span>}

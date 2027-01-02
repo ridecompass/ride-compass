@@ -2,6 +2,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { NOTICE_FACE } from "@/components/ui/Callout/Callout";
 import { cn } from "@/lib/cn";
 
+const WINDOW_LINES = "[--color-border:var(--color-window-border)]";
+
 // ひとまとまりの面。並べ方（flex・gap）は呼び出し側が足す。
 export const cardVariants = cva("rounded-md", {
   variants: {
@@ -14,10 +16,11 @@ export const cardVariants = cva("rounded-md", {
       float: "border border-border-strong bg-surface shadow-float",
       /** 地図の上の知らせ。部品（`float`）と面の色・左の帯で見分ける。 */
       notice: `border border-notice-border shadow-float ${NOTICE_FACE}`,
-      /** 上に重ねる窓（確認の窓・結果の窓・浮いた板）。部品（`float`）より一段違う面と強い影で前に出す。 */
-      window: "border border-window-border bg-window shadow-window",
-      /** 地図の上に開く内訳。地図を覆いすぎないよう、面を半透明にしてぼかす。 */
-      glass: "border border-border-strong bg-surface/78 shadow-float backdrop-blur-sm",
+      /** 上に重ねる窓（確認の窓・結果の窓・浮いた板・押すと開く小窓）。部品（`float`）より一段違う面と強い影で前に出す。中の区切りの線は、
+       * 部品の面の線の色だと窓の面に埋もれるので、窓の枠の色に替える。 */
+      window: `border border-window-border bg-window shadow-window ${WINDOW_LINES}`,
+      /** 地図の上に開く内訳。窓の面を、地図を覆いすぎないよう半透明にしてぼかす。 */
+      glass: `border border-window-border bg-window/78 shadow-window backdrop-blur-sm ${WINDOW_LINES}`,
     },
   },
   defaultVariants: { variant: "muted" },

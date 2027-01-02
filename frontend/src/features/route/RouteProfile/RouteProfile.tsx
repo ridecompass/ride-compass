@@ -294,9 +294,9 @@ export default function RouteProfile({
           </div>
           <ProfileChart {...chartProps(true)} height={BAND_HEIGHT}>
             {marked.flatMap(({ key, color, stretches }) =>
-              stretches.map(([from, to]) => (
+              stretches.map(([from, to], index) => (
                 <ProfileBand
-                  key={`${key}-${from}`}
+                  key={`${key}-${index}`}
                   from={scale.xOf(from)}
                   to={Math.max(scale.xOf(from) + MIN_STRETCH_WIDTH, scale.xOf(to))}
                   fill={color}
