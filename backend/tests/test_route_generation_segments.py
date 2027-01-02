@@ -110,6 +110,33 @@ async def test_the_kickoff_after_a_turn_goes_into_the_segment_of_the_turn_so_the
                 seconds, abs=rounding), axis_id
 
 
+async def test_the_waits_at_stops_and_turns_are_the_difference_from_the_same_ride_without_them(engine_over):
+    """区間の待ちは、所要時間のうち止まって待つ分。信号等の無い同じ道との所要時間の差は、止まって待つ分と、止まって速さを落とし
+    直す分なので、待ちは差を超えない。曲がらず止まる所も無いルートの待ちは0。"""
+    async def straight(**attributes):
+        candidates = (await (await engine_over(grid_network(**attributes))).generate(
+            at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(SOUTH_EAST)), None, max_routes=3, start_time=DEPARTURE)).candidates
+        candidate = next(candidate for candidate in candidates if not candidate.turns)
+        return candidate.estimated_duration_seconds, sum(segment.wait_seconds for segment in candidate.segments)
+
+    free, free_wait = await straight()
+    stopped, stopped_wait = await straight(stop_density_of=dict.fromkeys(WAYS, 3.0))
+
+    assert free_wait == 0
+    assert 0 < stopped_wait <= stopped - free + 0.5
+
+
+async def test_a_turn_waits_in_the_segment_before_it(engine_over):
+    """曲がる所の待ちは、曲がったあとの区間の到着予定より前に過ぎるので、曲がる前の区間が持つ。"""
+    candidates = (await (await engine_over(grid_network())).generate(
+        at(SOUTH_WEST), FixedPoints(waypoints=[], destination=at(CENTER)), None, max_routes=3, start_time=DEPARTURE)).candidates
+
+    waits = [[segment.wait_seconds for segment in candidate.segments] for candidate in candidates if len(candidate.turns) == 1]
+    assert waits
+    for first, *rest in waits:
+        assert first > 0 and not any(rest)
+
+
 @pytest.mark.parametrize("starts_inside", [False, True], ids=["start_outside", "start_inside_every_kind"])
 async def test_a_segment_counts_the_stops_it_rides_through_and_a_stop_between_two_segments_belongs_to_the_first(
         engine_over, starts_inside):
@@ -428,6 +455,9 @@ async def test_the_duration_and_the_penalty_of_each_axis_and_of_the_preferred_an
         assert penalty is not None
         assert set(penalty.axis_seconds) == {*EFFORT_AXES, BAD_AXIS}
         assert candidate.estimated_duration_seconds + penalty.total_seconds == pytest.approx(candidate.cost_seconds, abs=0.5)
+        # 避ける道1だけが、避けた範囲に入る。
+        first_km = haversine_distance_km(node_point(corridor, 1), node_point(corridor, 2))
+        assert candidate.avoided_stretches_km == [(0.0, pytest.approx(first_km, abs=0.01))]
         for part in ("preferred_seconds", "avoided_seconds"):
             segments_sum = sum(getattr(segment.penalty, part) for segment in candidate.segments)
             assert segments_sum == pytest.approx(getattr(penalty, part), abs=0.5)

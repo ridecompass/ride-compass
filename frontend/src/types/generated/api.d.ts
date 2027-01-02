@@ -1714,6 +1714,18 @@ export interface components {
             /** Width M */
             width_m: number;
         };
+        /** RideBandRidden */
+        RideBandRidden: {
+            /** Length Km */
+            length_km: number;
+            /** Ridden Km */
+            ridden_km: number;
+            /** Stretches Km */
+            stretches_km: [
+                number,
+                number
+            ][];
+        };
         /** RideDetail */
         RideDetail: {
             /**
@@ -1977,6 +1989,16 @@ export interface components {
             /** Feature Key */
             feature_key: string;
         };
+        /** RoadKindLength */
+        RoadKindLength: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "main" | "local" | "path";
+            /** Distance Km */
+            distance_km: number;
+        };
         /** RoadLine */
         RoadLine: {
             /** Points */
@@ -2111,8 +2133,15 @@ export interface components {
             turns: components["schemas"]["RouteTurn"][];
             /** Waypoint Distances Km */
             waypoint_distances_km: number[];
-            /** Ride Band Km */
-            ride_band_km: number[];
+            /** Ride Bands */
+            ride_bands: components["schemas"]["RideBandRidden"][];
+            /** Avoided Stretches Km */
+            avoided_stretches_km: [
+                number,
+                number
+            ][];
+            /** Road Kinds */
+            road_kinds: components["schemas"]["RoadKindLength"][];
             /** Road Joins */
             road_joins: number[];
             /** Id */
@@ -2311,6 +2340,8 @@ export interface components {
             regulations: components["schemas"]["RegulationNote"][];
             /** Estimated Arrival Time */
             estimated_arrival_time: string;
+            /** Wait Seconds */
+            wait_seconds: number;
             penalty: components["schemas"]["PenaltyBreakdown"];
             /** Lens Seconds Per Km */
             lens_seconds_per_km: {

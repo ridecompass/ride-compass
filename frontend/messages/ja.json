@@ -17,6 +17,7 @@
     "backToApp": "{appName} へ戻る",
     "minuteUnit": "分",
     "underOneMinute": "1分未満",
+    "underOneBurden": "1未満",
     "unknown": "不明",
     "error": {
       "title": "予期しないエラーが発生しました",
@@ -204,18 +205,32 @@
       "within": "{length}の間"
     },
     "profile": {
-      "toggleUsage": "標高と、ルートの負荷の内訳を距離に沿って並べたグラフを表示します。もう一度押すと閉じます。",
+      "toggleUsage": "このルートの合計です。走行と待ちを足すと所要時間になります。負荷は走りにくさの目安で、時間には含みません。押すと、標高や負荷を距離に沿って並べたグラフを開け閉めします。",
       "chart": "標高と負荷",
       "chartUsage": "横は道のりです。上から標高と、出している負荷の濃淡の帯を並べます。2本指で広げるか、Ctrlキーを押しながらホイールを回すと拡大します。",
-      "ascent": "獲得標高 {value}m",
-      "burdenTotal": "負荷 {value}",
       "chip": "{label} {value}",
       "chipUsage": "このルートでのこの負荷の合計です。押すと、グラフにこの負荷を表示するかを切り替えます。",
       "other": "ほか {count, number} ▾",
-      "otherUsage": "行に入らない負荷と、1分に満たない負荷の札を開きます。",
+      "otherUsage": "行に入らない負荷と、1に満たない負荷の札を開きます。",
       "slope": "{label} {value}・{km}km・登り {gain}m",
       "showWhole": "全体を表示",
-      "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。"
+      "showWholeUsage": "拡大したグラフを、ルート全体が収まる表示に戻します。左のルート全体の図で枠をなぞると、拡大したまま表示する範囲を動かします。",
+      "remaining": "残り",
+      "figure": {
+        "riding": "走行",
+        "waiting": "待ち",
+        "signals": "信号",
+        "signalUnit": "か所",
+        "ascent": "獲得標高",
+        "burden": "負荷"
+      },
+      "roadKind": {
+        "main": "国道・県道",
+        "local": "市道など",
+        "path": "自転車道・歩道"
+      },
+      "avoidedRoad": "避けたい道 {km}km",
+      "preferredRoad": "なるべく通る道 {ridden}/{whole}km"
     },
     "profileChart": {
       "slider": "{label}（動かすと、その地点のポップアップを表示）",
@@ -234,58 +249,22 @@
       "destinationCorrected": "指定した地点は自転車で行けない場所だったため、近くの自転車で行ける地点へ移しました。",
       "reused": "編集したルートは既存の候補「{name}」と同じ道のため、その候補を選びました",
       "list": "ルートの候補",
-      "burden": "負荷 <amount></amount>",
-      "avoidedRoad": "避けたい道 {km}",
-      "sort": {
-        "label": "並べ替え",
-        "current": "並び: {order}",
-        "currentWithUnit": "並び: {order}（{unit}）",
-        "usage": "生成した候補のカードの並べ方を選びます。候補の名前（A・B…）はおすすめの順のまま変わりません。",
-        "recommended": "おすすめ順",
-        "figure": {
-          "unit": "分/km",
-          "total": "計 {value}"
-        },
-        "duration": "速い順",
-        "burden": "負荷の少ない順",
-        "distance": {
-          "nearest": "距離（近い順）",
-          "shortest": "距離（短い順）"
-        }
-      },
       "news": {
         "added": "新",
         "renewed": "更新"
       },
-      "mark": {
-        "legend": {
-          "lightest": "一番軽い",
-          "fastest": "最速",
-          "burden": "負荷",
-          "nearest": "近い",
-          "shortest": "最短"
-        },
-        "meaning": {
-          "lightest": "見つけた中で一番軽い候補",
-          "fastest": "最速の候補",
-          "burden": "負荷が最も少ない候補",
-          "nearest": "距離の目標に最も近い候補",
-          "shortest": "距離が最も短い候補"
-        }
-      },
-      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n・下の線の色: {quantity}の重さ（数える負荷を標準の強さで計算）\n{marks}",
-      "marks": "・星の印: 見つけた中で一番軽い候補\n・稲妻・羽根・定規の印: 最速・負荷が最も少ない・距離で選んだ候補",
+      "tabUsage": "この候補を地図と内訳に出し、地図に全体を収めます。\n・時間: 信号待ち・坂・風を見込んだ、着くまでの時間（休憩と負荷は含まない）\n・下の線の色: {quantity}の重さ（数える負荷を標準の強さで計算）",
       "missingTravelData": "{percent}%の{heading}",
       "missingTravelDataInfo": "データが欠けた道のりの説明",
-      "rideBands": "走りたい所を通った長さ: {list}",
-      "rideBand": "{number, select, other {{number}}} {passed, select, true {{km}km} other {通らない}}",
-      "rideBandsInfo": "走りたい所の説明",
-      "rideBandsGuide": "走りたい所は、通る目安です。近くの道を描いた向きに走るときだけ短く見積もるので、回り道になる所や、条件で避けた道は通らないことがあります。",
       "clear": "クリア",
       "clearUsage": "作った候補と、地図に置いた経由地・目的地・走りたい所を消して、最初からやり直します。出発地と距離などの条件は残ります。",
       "clearTitle": "候補と経由地・目的地・走りたい所をクリアしますか?",
       "clearConfirm": "クリア",
-      "clearWarning": "作った候補と、地図に置いた経由地・目的地・走りたい所を消します。消したものは元に戻せません。出発地と距離などの条件は残ります。"
+      "clearWarning": "作った候補と、地図に置いた経由地・目的地・走りたい所を消します。消したものは元に戻せません。出発地と距離などの条件は残ります。",
+      "tag": {
+        "recommended": "おすすめ",
+        "fastest": "最速"
+      }
     },
     "candidate": {
       "ride": "走行開始",

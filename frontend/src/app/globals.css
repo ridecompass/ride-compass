@@ -79,10 +79,12 @@
   --color-accent: var(--color-accent);
   --color-accent-bg: var(--color-accent-bg);
   --color-accent-soft: var(--color-accent-soft);
-  --color-mark-lightest: var(--color-mark-lightest);
-  --color-mark-fastest: var(--color-mark-fastest);
-  --color-mark-burden: var(--color-mark-burden);
-  --color-mark-distance: var(--color-mark-distance);
+  --color-recommended: var(--color-recommended);
+  --color-road-main: var(--color-road-main);
+  --color-road-local: var(--color-road-local);
+  --color-road-path: var(--color-road-path);
+  --color-road-avoided: var(--color-road-avoided);
+  --color-road-preferred: var(--color-road-preferred);
   --color-surface-hover: var(--color-surface-hover);
   --color-muted: var(--color-muted);
   --color-muted-strong: var(--color-muted-strong);
@@ -120,11 +122,14 @@
   --color-accent-bg: #eff6ff;
   /* 選択中の行の面（不透明な--color-accent-bgと違い、下の面へ重ねて使う）。 */
   --color-accent-soft: rgba(37, 99, 235, 0.12);
-  /* 候補のカードの上の縁の印（一番軽いルートは塗った丸の地、ほかは白地の丸の図標）。印どうしを色でも見分ける。 */
-  --color-mark-lightest: #16a34a;
-  --color-mark-fastest: #d97706;
-  --color-mark-burden: #0d9488;
-  --color-mark-distance: #7c3aed;
+  /* 候補の一覧で勧める1つの札の地（白い文字を載せる）。 */
+  --color-recommended: #15803d;
+  /* ルートの道の内訳の横棒（国道・県道／市道など／自転車道・歩道）と、グラフの下の帯の避けたい道・なるべく通る道。 */
+  --color-road-main: #4f46e5;
+  --color-road-local: #0284c7;
+  --color-road-path: #16a34a;
+  --color-road-avoided: #d97706;
+  --color-road-preferred: #0d9488;
   /* ホバー中の面。地の色に依存せず「少し沈む」を表す。 */
   --color-surface-hover: rgba(0, 0, 0, 0.05);
   --color-muted: #666666;
@@ -222,10 +227,11 @@
     --color-warning-strong: #fbbf24;
     --color-warning-soft: rgba(251, 191, 36, 0.18);
     --color-accent-soft: rgba(96, 165, 250, 0.18);
-    --color-mark-lightest: #16a34a;
-    --color-mark-fastest: #fbbf24;
-    --color-mark-burden: #2dd4bf;
-    --color-mark-distance: #a78bfa;
+    --color-road-main: #818cf8;
+    --color-road-local: #38bdf8;
+    --color-road-path: #4ade80;
+    --color-road-avoided: #fbbf24;
+    --color-road-preferred: #2dd4bf;
     --color-danger-muted: #4a1d1d;
     /* 暗い面の上では「沈む」ではなく「浮く」方向でホバーを表す。 */
     --color-surface-hover: rgba(255, 255, 255, 0.07);

@@ -425,7 +425,7 @@ class RouteGenerator:
         if isinstance(found, str):
             return GeneratedRoutes([], found, corrected)
         # 変更の帯は条件に描いた帯ではないので、帯ごとの値には数えない。
-        placed_bands = len(found[0][0].ride_band_km) - len(bands)
+        placed_bands = len(found[0][0].ride_bands) - len(bands)
         routes = [route for route, _ in found]
         best = {
             # 最速は、比べる相手が無い1本には付けない。
@@ -437,6 +437,6 @@ class RouteGenerator:
                           [{mark for mark, chosen in best.items() if chosen is route} for route in routes], kind,
                           RIDDEN_ROUTE_NAME if kept else EDITED_ROUTE_NAME)
         return GeneratedRoutes([
-            candidate.model_copy(update={"edit": result, "ride_band_km": candidate.ride_band_km[:placed_bands]})
+            candidate.model_copy(update={"edit": result, "ride_bands": candidate.ride_bands[:placed_bands]})
             for candidate, (_, result) in zip(labelled, found, strict=True)
         ], corrected_destination=corrected)

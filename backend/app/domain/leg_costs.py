@@ -77,6 +77,8 @@ class LegValues:
     penalty_by_axis: dict[str, np.ndarray]
     preferred_seconds: np.ndarray
     avoided_seconds: np.ndarray
+    # 区間ごとの、停止要因で待つ秒（所要時間の内。曲がる所の待ちは遷移が持つので入れない）。
+    wait_seconds: np.ndarray
     # 区間ごとの、避け方の倍率を決めた行の代表の鍵と組んだ段（`RoadAvoidanceMasks.deciding_at`。どの行にも当たらなければNone）。
     deciding_rows: list[tuple[str, AvoidanceLevel] | None]
 
@@ -374,7 +376,7 @@ class LegCostComposer:
         scaled = avoidance_seconds(cost_scale, seconds)
         return LegValues(penalty_by_axis=penalty_by_axis,
                          preferred_seconds=np.minimum(scaled, 0.0), avoided_seconds=np.maximum(scaled, 0.0),
-                         deciding_rows=avoidance.deciding_at(rows))
+                         wait_seconds=inputs.wait_seconds[rows], deciding_rows=avoidance.deciding_at(rows))
 
     @property
     def distance_m(self) -> np.ndarray:

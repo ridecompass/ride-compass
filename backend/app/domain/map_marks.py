@@ -69,6 +69,8 @@ class RideBandRows:
     #: 区間の長さ（m）。
     length_m: np.ndarray
     multiplier: float
+    #: 帯の線の長さ（m。帯の並び）。
+    band_length_m: np.ndarray
 
     @classmethod
     def of(cls, bands: Sequence[RideBandMark], ends: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray], length_m: np.ndarray,
@@ -78,10 +80,10 @@ class RideBandRows:
         ridden = np.zeros((2, len(bands), len(length_m)))
         for index, band in enumerate(bands):
             ridden[0, index], ridden[1, index] = along_line(band.path, band.width_m / 2.0, ends, length_m)
-        return cls(ridden[0], ridden[1], length_m, multiplier)
+        return cls(ridden[0], ridden[1], length_m, multiplier, np.array([_line_of(band.path).length for band in bands]))
 
     def take(self, rows: np.ndarray) -> "RideBandRows":
-        return RideBandRows(self.begins[:, rows], self.ends[:, rows], self.length_m[rows], self.multiplier)
+        return RideBandRows(self.begins[:, rows], self.ends[:, rows], self.length_m[rows], self.multiplier, self.band_length_m)
 
     @cached_property
     def cost_scale(self) -> np.ndarray:
@@ -93,6 +95,12 @@ class RideBandRows:
     def km_on(self, path: Sequence[int]) -> list[float]:
         """`path`が帯ごとに沿って進む長さ（km。同じ所を2回走った分は1回。丸めない）。"""
         return [_covered_m(begins[path], ends[path]) / 1000 for begins, ends in zip(self.begins, self.ends, strict=True)]
+
+
+def _line_of(path: Sequence[Coordinates]) -> shapely.LineString:
+    """線`path`を、線の始まりの緯度で経度を縮めた平面の m で。"""
+    x, y = plane_m(np.array([p.latitude for p in path]), np.array([p.longitude for p in path]), path[0])
+    return shapely.LineString(np.column_stack((x, y)))
 
 
 def _covered_m(begins: np.ndarray, ends: np.ndarray) -> float:
@@ -110,13 +118,13 @@ def along_line(
     進まない区間は、どちらも0。`ends`は区間ごとの始点の緯度・経度と終点の緯度・経度（度）。距離は線の始まりの緯度で経度を縮めた平面の m で測る。"""
     from_lat, from_lon, to_lat, to_lon = ends
     origin = path[0]
-    line_x, line_y = plane_m(np.array([p.latitude for p in path]), np.array([p.longitude for p in path]), origin)
-    line = shapely.linestrings(line_x, line_y)
+    line = _line_of(path)
+    min_x, min_y, max_x, max_y = line.bounds
     fx, fy = plane_m(from_lat, from_lon, origin)
     tx, ty = plane_m(to_lat, to_lon, origin)
     begins, finishes = np.zeros(len(length_m)), np.zeros(len(length_m))
-    rows = np.flatnonzero((np.minimum(fx, tx) >= line_x.min() - half) & (np.maximum(fx, tx) <= line_x.max() + half)
-                          & (np.minimum(fy, ty) >= line_y.min() - half) & (np.maximum(fy, ty) <= line_y.max() + half))
+    rows = np.flatnonzero((np.minimum(fx, tx) >= min_x - half) & (np.maximum(fx, tx) <= max_x + half)
+                          & (np.minimum(fy, ty) >= min_y - half) & (np.maximum(fy, ty) <= max_y + half))
     starts, stops = (np.atleast_1d(np.asarray(shapely.points(x[rows], y[rows]))) for x, y in ((fx, fy), (tx, ty)))
     inside = shapely.dwithin(starts, line, half) & shapely.dwithin(stops, line, half)
     rows, starts, stops = rows[inside], starts[inside], stops[inside]

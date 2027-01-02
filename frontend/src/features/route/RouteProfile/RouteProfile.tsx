@@ -19,35 +19,40 @@ import { useProfileZoom } from "@/features/route/ProfileChart/useProfileZoom";
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
-import { formatKm } from "@/lib/numberFormat";
-import { costAxisColor, costAxisLabel, formatPenalty } from "@/lib/routePenalty";
+import { DISTANCE_SHOWN, formatKm, roundToDigits } from "@/lib/numberFormat";
+import { costAxisColor, costAxisLabel, formatBurden } from "@/lib/routePenalty";
 import { vocabulary } from "@/types/generated/vocabulary";
-import type { PenaltyBreakdown, PinRole, RouteSegmentDetail, SelectedRouteSegment } from "@/types/route";
+import type { PenaltyBreakdown, PinRole, RouteCandidate, SelectedRouteSegment } from "@/types/route";
 
 import BurdenChipRow from "./BurdenChipRow";
 import { burdenChips, climbSlopes, lensLevel, levelShade } from "./burdenProfile";
 import { distanceTicks } from "./distanceTicks";
 import { elevationLine, layerValueAtKm } from "./profileLayers";
+import { RoadKindBar, Swatch } from "./RoadKindBar";
 
 const BAND_HEIGHT = "0.6rem";
 /** 標高の線の上下に空ける余白（描画の縦座標）。最高・最低の点が枠に貼り付かないようにする。 */
 const LINE_TOP = 12;
 const LINE_BOTTOM = PROFILE_VIEW_HEIGHT - 8;
 const CLIMB_AXIS_ID = vocabulary.climbAxisId;
+/** 短い範囲の帯も見えるように取る最小の幅（描画の横座標）。 */
+const MIN_STRETCH_WIDTH = 4;
+
+const lengthKm = (stretches: readonly (readonly [number, number])[]) =>
+  stretches.reduce((km, [from, to]) => km + to - from, 0);
 
 interface RouteProfileProps {
-  segments: readonly RouteSegmentDetail[];
+  route: Pick<
+    RouteCandidate,
+    "segments" | "penalty" | "waypoint_distances_km" | "road_kinds" | "ride_bands" | "avoided_stretches_km"
+  >;
   /** 費用の軸の名前・色・レンズの段。 */
   catalog: CostAxisCatalog;
-  /** ルート全体の代償の内訳（RouteCandidate.penalty）。札に出す。 */
-  penalty: PenaltyBreakdown;
   selected: SelectedRouteSegment | null;
   /** なぞる・押して離すと、その地点の区間を選ぶ。無ければ見るだけの図にする。 */
   onSelect?: (selection: SelectedRouteSegment | null) => void;
   /** 走行中の現在地のルートの上の距離。 */
   progressKm?: number | null;
-  /** 置いた経由地を通る所のルートの上の距離（置いた順）。 */
-  waypointKms: readonly number[];
   /** ルートの上の距離を通る見込みの時刻（ms）を返す関数。あれば経由地の印に着く時刻を添える。 */
   arrivalClock: ((km: number) => number) | null;
   /** 走行中の地図の下の図。文字と標高の図を大きくする。 */
@@ -59,23 +64,22 @@ interface RouteProfileProps {
   spots?: SpotChoice;
 }
 
-/** 標高と負荷のグラフ。上から、負荷の札の行、標高の図（登坂を出しているときは坂を登坂の軸の色で塗る）、登坂以外の出している軸ごとの
- * 濃淡の帯、距離の目盛りを同じ横軸で並べる。選んだ地点の中身は地図の区間の小窓が出す。横軸を広げている間は、目盛りの下に全体の帯を
+/** 標高と負荷のグラフ。上から、道の内訳、負荷の札の行、標高の図（登坂を出しているときは坂を登坂の軸の色で塗る）、登坂以外の出している軸ごとの
+ * 濃淡の帯、避けたい道となるべく通る道の帯、距離の目盛りを同じ横軸で並べる。選んだ地点の中身は地図の区間の小窓が出す。横軸を広げている間は、目盛りの下に全体の帯を
  * 出す（広げ方は`features/route/ProfileChart/useProfileZoom.ts: useProfileZoom`）。 */
 export default function RouteProfile({
-  segments,
+  route,
   catalog,
-  penalty,
   selected,
   onSelect,
   progressKm = null,
-  waypointKms,
   arrivalClock,
   riding = false,
   longest = null,
   spots,
 }: RouteProfileProps) {
   const tp = useTranslations("route.profile");
+  const { segments, penalty } = route;
   const { scale, zoomed, setView, bindContainer, pinchHandlers } = useProfileZoom(segments, longest?.km ?? 0, selected);
   const elevation = useMemo(() => elevationLine(scale.columns), [scale]);
   const { chips, initiallyShown } = useMemo(() => burdenChips(penalty.axis_seconds), [penalty]);
@@ -180,10 +184,40 @@ export default function RouteProfile({
     progressKm,
     riding,
   });
+  // 表示の桁で0kmになる長さの避けたい道は、無いものとして扱う。
+  const avoidedKm = roundToDigits(lengthKm(route.avoided_stretches_km), DISTANCE_SHOWN.digits);
+  const marked = [
+    ...(route.ride_bands.length > 0
+      ? [
+          {
+            key: "preferred",
+            color: "var(--color-road-preferred)",
+            swatch: "bg-road-preferred",
+            label: tp("preferredRoad", {
+              ridden: formatKm(route.ride_bands.reduce((km, band) => km + band.ridden_km, 0)),
+              whole: formatKm(route.ride_bands.reduce((km, band) => km + band.length_km, 0)),
+            }),
+            stretches: route.ride_bands.flatMap((band) => band.stretches_km),
+          },
+        ]
+      : []),
+    ...(avoidedKm > 0
+      ? [
+          {
+            key: "avoided",
+            color: "var(--color-road-avoided)",
+            swatch: "bg-road-avoided",
+            label: tp("avoidedRoad", { km: formatKm(avoidedKm) }),
+            stretches: route.avoided_stretches_km,
+          },
+        ]
+      : []),
+  ];
   const wholeXOf = (km: number) => (km / scale.widthKm) * PROFILE_VIEW_WIDTH;
 
   return (
     <div ref={bindContainer} className="flex flex-col gap-1" {...pinchHandlers}>
+      <RoadKindBar kinds={route.road_kinds} />
       <BurdenChipRow chips={chips} shown={shown} onToggle={toggle} catalog={catalog} />
       <div className="relative">
         <ProfileChart
@@ -192,7 +226,7 @@ export default function RouteProfile({
           endRole={longest?.endRole ?? null}
           progressMarkY={progressValue === null ? null : yOf(progressValue)}
           valueTicks={valueTicks}
-          waypoints={waypointKms.map((km) => ({
+          waypoints={route.waypoint_distances_km.map((km) => ({
             km,
             arrivalAt: arrivalClock === null ? null : new Date(arrivalClock(km)),
           }))}
@@ -213,7 +247,7 @@ export default function RouteProfile({
           >
             {tp("slope", {
               label: costAxisLabel(catalog, CLIMB_AXIS_ID),
-              value: formatPenalty(focusSlope.seconds),
+              value: formatBurden(focusSlope.seconds),
               km: formatKm(focusSlope.endKm - focusSlope.startKm),
               gain: focusSlope.gainM === null ? "-" : String(Math.round(focusSlope.gainM)),
             })}
@@ -248,6 +282,30 @@ export default function RouteProfile({
           </div>
         );
       })}
+      {marked.length > 0 && (
+        <div className="flex flex-col gap-0.5" data-marked-roads>
+          <div className={cn("flex flex-wrap gap-x-4 px-0.5 whitespace-nowrap text-muted-strong", textClass)}>
+            {marked.toReversed().map(({ key, swatch, label }) => (
+              <span key={key}>
+                <Swatch className={swatch} />
+                {label}
+              </span>
+            ))}
+          </div>
+          <ProfileChart {...chartProps(true)} height={BAND_HEIGHT}>
+            {marked.flatMap(({ key, color, stretches }) =>
+              stretches.map(([from, to]) => (
+                <ProfileBand
+                  key={`${key}-${from}`}
+                  from={scale.xOf(from)}
+                  to={Math.max(scale.xOf(from) + MIN_STRETCH_WIDTH, scale.xOf(to))}
+                  fill={color}
+                />
+              )),
+            )}
+          </ProfileChart>
+        </div>
+      )}
       <div
         ref={axisRef}
         aria-hidden="true"

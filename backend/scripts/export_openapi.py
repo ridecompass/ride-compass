@@ -151,6 +151,7 @@ from app.domain.gsi_tiles import (
     RELIEF_TILE_URL,
     TERRAIN_MAX_ZOOM,
 )
+from app.domain.stop_events import STOP_EVENT_KIND_OF
 from app.domain.terrain_rgb import TERRAIN_RGB_BASE_M, TERRAIN_RGB_UNIT_M
 from app.domain.landcover import (
     LANDCOVER_CLASSES,
@@ -171,7 +172,6 @@ from app.domain.region import (
     ROAD_TILE_MIN_ZOOM,
 )
 from app.domain.leg_costs import MISSING_TRAVEL_DATA_HEADING, MISSING_TRAVEL_DATA_WORDING
-from app.domain.route_search import CANDIDATE_ORDER_WORDING
 from app.domain.road_avoidance import AVOIDANCE_MULTIPLIER_WORDING
 from app.domain.cost_axes import EFFORT_AXES, LENS_QUANTITY_LABEL, LENS_UNIT, ROUTE_BURDEN_BANDS
 from app.config import Settings
@@ -547,6 +547,8 @@ def main() -> None:
             "climbAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "gravity"),
             # 区間の小窓が止まる所の数を添える負荷の軸（漕ぎ出しの費目を持つ体力の軸）。
             "stoppingAxisId": next(axis_id for axis_id, item in EFFORT_AXES.items() if item == "inertia"),
+            # 区間の止まる所の数（`stops`）のうち、信号の名前。ルートの信号の数を合わせるのに引く。
+            "signalCountLabel": STOP_EVENT_KIND_OF["stop", "signal"].count_label,
         },
     )
     # 気象の値を色へ写す段（domain/weather_display.py）。危険度・雷・竜巻は配信元が
@@ -682,7 +684,6 @@ def main() -> None:
             "missing_travel_data_heading": MISSING_TRAVEL_DATA_HEADING,
             "missing_travel_data_wording": MISSING_TRAVEL_DATA_WORDING,
             # 生成した候補を返す並び（おすすめ順）の比べ方を言う文（周回と、目的地へ行く経路）。
-            "candidate_order_wording": CANDIDATE_ORDER_WORDING,
             # 地図のレンズ（総合と費用の軸ごと）の量の名前と単位。レンズを述べる画面の文が差し込む。
             "lens_quantity_label": LENS_QUANTITY_LABEL,
             "lens_unit": LENS_UNIT,

@@ -14,6 +14,7 @@ from app.domain.geo import Latitude, Longitude, length_weighted_mean
 from app.domain.gradient import GRADIENT_VALUE_DECIMALS
 from app.domain.graph import LeanEdge
 from app.domain.road_avoidance import AvoidanceLevel
+from app.domain.road_kinds import RoadKind
 from app.domain.strict_model import StrictModel
 from app.domain.traffic_regulation import RegulationPlace
 
@@ -285,6 +286,8 @@ class RouteSegmentDetail(SectionFacts):
     好む・避ける道・規制の見込み）を足したもの。地図のルートの線の塗りと区間の小窓が読む。"""
 
     estimated_arrival_time: str
+    # 所要時間のうち、区間で止まって待つ秒（停止要因と、区間の道を出るときの曲がる所の待ち）。残りが走る時間。
+    wait_seconds: float
     # 区間の代償の秒の内訳。
     penalty: PenaltyBreakdown
     # 区間の、地図のレンズと同じ物差しの量（`lens_seconds_per_km`。区間の遷移の漕ぎ出しも入る）。ルートの線は地図のレンズと同じ段でこれを塗る。
@@ -332,6 +335,8 @@ class EdgeSegment(EdgeFacts):
     `aggregate_segments_into_bins`がビンの`RouteSegmentDetail`にして出す。"""
 
     estimated_arrival_time: str
+    # 止まって待つ秒（`RouteSegmentDetail.wait_seconds`。丸めない）。
+    wait_seconds: float
     # 代償の秒の内訳（`PenaltyBreakdown`の同じ名前の値）。
     axis_seconds: dict[str, float]
     preferred_seconds: float
@@ -396,6 +401,28 @@ class HardSpot(StrictModel):
     end_km: float
 
 
+#: ルートの続く範囲（始まりと終わり。ルートの始まりからのkm）。線の点ごとの道のりと同じ物差し。
+StretchKm = tuple[float, float]
+
+
+class RideBandRidden(StrictModel):
+    """走りたい帯1本の、ルートが沿って走る所。"""
+
+    # 帯の線の長さ。
+    length_km: float
+    # 帯の線に沿って描いた向きへ進んだ長さ（同じ所を2回走った分は1回）。
+    ridden_km: float
+    # ルートの側の、帯に沿って走る範囲（通る順）。
+    stretches_km: list[StretchKm]
+
+
+class RoadKindLength(StrictModel):
+    """道の大まかな種類1つと、ルートが通る長さ（`domain/road_kinds.py`）。"""
+
+    kind: RoadKind
+    distance_km: float
+
+
 class EvaluatedRoute(StrictModel):
     """エンジンが評価した1本の経路。並べ終えたあと、id・種類・最速の印を付けて`RouteCandidate`になる。"""
 
@@ -442,8 +469,12 @@ class EvaluatedRoute(StrictModel):
     # 置いた経由地を通る所の始点からの道のり（km）を、置いた順に。線の点ごとの道のり（`point_distances_m`）と同じ物差し。
     # 経路が置いた経由地を1つでも通らなければ空のまま（何番目が何番目の経由地かを崩さないため、一部だけ抜かない）。
     waypoint_distances_km: list[float]
-    # 要求の地図に描いた走りたい帯ごとの、帯の線に沿って描いた向きへ進んだ長さ（km、帯の並び。同じ所を2回走った分は1回。帯が無ければ空）。
-    ride_band_km: list[float]
+    # 要求の地図に描いた走りたい帯ごとの、沿って走る所（帯の並び。帯が無ければ空）。
+    ride_bands: list[RideBandRidden]
+    # 避け方の倍率が秒を上乗せした道の続く範囲（通る順）。
+    avoided_stretches_km: list[StretchKm]
+    # 道の大まかな種類ごとの長さ（通らない種類は無い）。和はルートの長さと丸めの分だけずれうる。
+    road_kinds: list[RoadKindLength]
     # 経由地の道ごとの、画面に見せた線から外れた所（一方通行の逆走・通行禁止・途切れ）を近くの道でつないだ数（経由地の道の並び。道が無ければ空）。
     road_joins: list[int]
 
@@ -522,6 +553,17 @@ def along_route_km(point_distances_m: list[float], offsets: list[int]) -> list[f
     （`domain/route_line.py: concat_edge_geometries`）をEdgeの境界の点で読むので、線の点と同じ物差しになる（区間の始まり・曲がる所・経由地の
     道のりがこれを読む）。線に点が無ければ0。"""
     return [point_distances_m[offset] / 1000 if point_distances_m else 0.0 for offset in offsets]
+
+
+def marked_stretches_km(marked: Iterable[bool], along_km: Sequence[float]) -> list[StretchKm]:
+    """並んだEdgeのうち印`marked`のあるものの、続く範囲。`along_km`は`along_route_km`の境の道のり。"""
+    stretches: list[StretchKm] = []
+    for index, on in enumerate(marked):
+        if not on:
+            continue
+        start, end = along_km[index], along_km[index + 1]
+        stretches.append((stretches.pop()[0] if stretches and stretches[-1][1] == start else start, end))
+    return stretches
 
 
 # エンジンが返すsegmentsはEdge単位（交差点間）でAPIペイロード・フロント描画コストが
@@ -720,6 +762,7 @@ FACT_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeFacts]], object]] = {
 BIN_FIELD_MERGERS: dict[str, Callable[[Sequence[EdgeSegment]], object]] = {
     **FACT_FIELD_MERGERS,
     "estimated_arrival_time": lambda segments: segments[0].estimated_arrival_time,
+    "wait_seconds": lambda segments: round(sum(segment.wait_seconds for segment in segments), COST_SECONDS_DECIMALS),
     "avoidance_stretches": _merge_avoidance_stretches,
     "regulation_margin": lambda segments: any(segment.regulation_margin for segment in segments),
     "stops": _merge_stops,

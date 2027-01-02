@@ -49,7 +49,7 @@ describe("RouteProfile", () => {
     expect(chip("vibration")).toHaveAttribute("aria-pressed", "false");
     expect(band(container, "vibration")).toBeNull();
 
-    rerender(profileElement({ penalty: { ...PROFILE_PENALTY } }));
+    rerender(profileElement({ route: { penalty: { ...PROFILE_PENALTY } } }));
     expect(chip("vibration")).toHaveAttribute("aria-pressed", "true");
     expect(band(container, "headwind")).toBeNull();
   });
@@ -67,14 +67,14 @@ describe("RouteProfile", () => {
       latitude: 35,
       longitude: 139.005 + index * 0.01,
     });
-    const { container, rerender } = render(profileElement({ segments, selected: at(0) }));
+    const { container, rerender } = render(profileElement({ route: { segments }, selected: at(0) }));
     const slopes = () => [...container.querySelectorAll("[data-climb-slopes] rect")];
     // 4kmの横軸のうち0〜2km。
     expect(slopes().map((rect) => [rect.getAttribute("x"), rect.getAttribute("width")])).toEqual([["0", "500"]]);
     expect(slopes()[0]).toHaveAttribute("fill", costAxisColor(PROFILE_COST_CATALOG, "ascent"));
     expect(container.querySelector("[data-climb-slope]")).not.toBeNull();
 
-    rerender(profileElement({ segments, selected: at(3) }));
+    rerender(profileElement({ route: { segments }, selected: at(3) }));
     expect(container.querySelector("[data-climb-slope]")).toBeNull();
 
     await userEvent.click(chip("ascent")!);
@@ -88,7 +88,7 @@ describe("RouteProfile", () => {
       eastSegment(1, { vibration: 15 }),
       eastSegment(2, { vibration: 5 }),
     ];
-    const { container } = render(profileElement({ segments }));
+    const { container } = render(profileElement({ route: { segments } }));
     const rects = [...band(container, "vibration")!.querySelectorAll("rect")];
     expect(rects.map((rect) => [rect.getAttribute("x"), rect.getAttribute("opacity")])).toEqual([
       ["0", String(levelShade(2, 3))],
@@ -97,6 +97,29 @@ describe("RouteProfile", () => {
     expect(new Set(rects.map((rect) => rect.getAttribute("fill")))).toEqual(
       new Set([costAxisColor(PROFILE_COST_CATALOG, "vibration")]),
     );
+  });
+
+  it("避けたい道となるべく通る道は、長さを書き、1本の帯に通る範囲を塗る。表示の桁で0kmの避けたい道と、どちらも無いルートには出さない", () => {
+    const marked = (container: HTMLElement) => container.querySelector("[data-marked-roads]");
+    const band = { length_km: 1.5, ridden_km: 1, stretches_km: [[1, 2] as [number, number]] };
+    const { container, rerender } = render(
+      profileElement({
+        route: { avoided_stretches_km: [[0, 0.5]], ride_bands: [band, { ...band, stretches_km: [] }] },
+      }),
+    );
+    expect(marked(container)).toHaveTextContent(translate("route.profile.avoidedRoad", { km: "0.5" }));
+    expect(marked(container)).toHaveTextContent(
+      translate("route.profile.preferredRoad", { ridden: "2.0", whole: "3.0" }),
+    );
+    // 2kmの横軸のうち、なるべく通る道は後ろの半分、避けたい道は前の4分の1。
+    const rects = [...marked(container)!.querySelectorAll("rect")];
+    expect(rects.map((rect) => [rect.getAttribute("x"), rect.getAttribute("width")])).toEqual([
+      ["500", "500"],
+      ["0", "250"],
+    ]);
+
+    rerender(profileElement({ route: { avoided_stretches_km: [[0, 0.04]] } }));
+    expect(marked(container)).toBeNull();
   });
 
   it("標高の図は線と最高・最低の目盛りを出す", () => {
@@ -158,7 +181,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
 
   it("図の上の2本指で広げると、指の下の距離を保って範囲を広げ、範囲の外の経由地を出さず、地点は選ばない。「全体を表示」を1回押すと全体へ戻す", async () => {
     const onSelect = vi.fn();
-    const { container } = render(profileElement({ segments: TEN, waypointKms: [1, 5], onSelect }));
+    const { container } = render(profileElement({ route: { segments: TEN, waypoint_distances_km: [1, 5] }, onSelect }));
     expect(axisEnds(container)).toEqual(["0", "10.0km"]);
     expect(overview(container)).toBeNull();
 
@@ -182,7 +205,9 @@ describe("RouteProfile の横軸を広げる操作", () => {
   ])(
     "走行中に広げても、走り終えた所と残りの切り抜きで見ている範囲の全体を描く（$name）",
     ({ progressKm, travelled, ahead }) => {
-      const { container } = render(profileElement({ segments: TEN, progressKm, riding: true, onSelect: vi.fn() }));
+      const { container } = render(
+        profileElement({ route: { segments: TEN }, progressKm, riding: true, onSelect: vi.fn() }),
+      );
       pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
       expect(axisEnds(container)).toEqual(["4.0", "6.0km"]);
 
@@ -204,7 +229,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
 
   it("広げた図を押して離すと、広げた範囲の中の距離の地点を選ぶ", () => {
     const onSelect = vi.fn();
-    render(profileElement({ segments: TEN, onSelect }));
+    render(profileElement({ route: { segments: TEN }, onSelect }));
     const slider = screen.getByRole("slider");
     pinch(slider, [80, 120], [0, 200]);
 
@@ -215,13 +240,13 @@ describe("RouteProfile の横軸を広げる操作", () => {
   });
 
   it("地図で選んだ地点が広げた範囲の外なら、範囲の長さを変えずにその地点を真ん中へ送る", () => {
-    const { container, rerender } = render(profileElement({ segments: TEN, onSelect: vi.fn() }));
+    const { container, rerender } = render(profileElement({ route: { segments: TEN }, onSelect: vi.fn() }));
     pinch(screen.getByRole("slider"), [80, 120], [0, 200]);
 
     // 9区間目の真ん中（8.5km）。
     rerender(
       profileElement({
-        segments: TEN,
+        route: { segments: TEN },
         onSelect: vi.fn(),
         selected: { segment: TEN[8], latitude: 35, longitude: 139.085 },
       }),
@@ -230,7 +255,7 @@ describe("RouteProfile の横軸を広げる操作", () => {
   });
 
   it("Ctrl を押しながらホイールを回すとその位置を中心に広げ、全体の帯をなぞると範囲の長さを変えずに送る", () => {
-    const { container } = render(profileElement({ segments: TEN }));
+    const { container } = render(profileElement({ route: { segments: TEN } }));
     // 縮める向きのホイールで範囲の長さを約1/5（`Math.exp(-805 × 0.002)`）にする。
     // happy-dom の`WheelEvent`は`ctrlKey`・`clientX`の初期値を受けないので、作った出来事に値を据える。
     const wheel = new WheelEvent("wheel", { deltaY: -805, bubbles: true, cancelable: true });

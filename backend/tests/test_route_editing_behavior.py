@@ -172,7 +172,7 @@ async def test_only_the_chosen_section_is_replaced_and_the_change_can_be_taken_b
         assert made.edge_ids != RING and made.edge_ids[-12:] == RING[-12:]
         assert made.edit.after.distance_km - made.edit.before.distance_km == pytest.approx(made.distance_km - restored.distance_km, abs=0.05)
         assert len(made.edit.changes) == 1
-        assert made.ride_band_km == []  # 変更の線は、条件に描いた「走りたい所」に数えない。
+        assert made.ride_bands == []  # 変更の線は、条件に描いた「走りたい所」に数えない。
 
 
 @pytest.mark.parametrize(("placed", "added", "order"), [

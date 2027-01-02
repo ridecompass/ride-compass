@@ -37,7 +37,7 @@ from app.domain.geo import (
     LatLonPoint,
     to_degrees,
 )
-from app.domain.material_catalog import GRADIENT_PERCENT
+from app.domain.material_catalog import GRADIENT_PERCENT, HIGHWAY
 from app.domain.msm import MsmGrid
 from app.domain.place_cells import covering_cell_ranges
 from app.domain.region import BoundingBox, SearchReach, bbox_covering_points
@@ -582,6 +582,13 @@ def elevation_attribute(network: RoadNetwork, row: int, edge_id: str) -> Elevati
         steepest_gain_percent=_optional_float(network.steepest_gain_percent[row]),
         steepest_loss_percent=_optional_float(network.steepest_loss_percent[row]),
     )
+
+
+def highways_of(network: RoadNetwork, rows: np.ndarray) -> list[str | None]:
+    """全体の行`rows`の区間の、道の種別（OSMの`highway`の値。無ければNone）。"""
+    column = network.categorical_ids.index(HIGHWAY)
+    vocab = network.categorical_vocab[column]
+    return [vocab[code] for code in network.categorical_codes[rows, column].tolist()]
 
 
 def _optional_float(value: float) -> float | None:

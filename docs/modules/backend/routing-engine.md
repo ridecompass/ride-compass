@@ -457,7 +457,7 @@ DB は読まない）。
   区間の中の長さと足し引きした秒を、区間で最初に通る順に並べる。`stops`は区間にある止まる所〔停止要因の種類と右左折〕の数を多い順に並べる。停止要因の数は
   費用と同じ材料から取り〔`domain/leg_costs.py: LegCostComposer.stop_counts_along`〕、前後の区間が半分ずつ持つ境目の所は先に通る区間の1か所にし、出発点が内側にある場所〔頂点の欄`RoadNetwork.node_stop_kinds`〕は数えず
   〔`domain/traffic.py: places_passed`〕、
-  数の無い道は費用と違って平均で埋めない）・`EvaluatedRoute`（エンジンが評価した経路。費用・代償の内訳と、走りたい帯ごとに帯に沿って通った長さ`ride_band_km`を持つ）・`RouteCandidate`（`EvaluatedRoute`に
+  数の無い道は費用と違って平均で埋めない）・`EvaluatedRoute`（エンジンが評価した経路。費用・代償の内訳と、走りたい帯ごとに帯に沿って通った長さと範囲`ride_bands`・避ける段の道を通る範囲`avoided_stretches_km`・道の種類ごとの長さ`road_kinds`を持つ）・`RouteCandidate`（`EvaluatedRoute`に
   応答のid・種類・印を足したもの）・`PenaltyBreakdown`（代償の秒の内訳とその和。地図のレンズと同じ1kmあたりの量は区間と候補が内訳と距離から導く。区間とビンと候補が同じ形で持つ）。
 - `aggregate_segments_into_bins`（Edge単位の区間`EdgeSegment`を500mのビンの`RouteSegmentDetail`へ畳む）・`_merge_segment_bin`・`merge_penalty_breakdowns`（代償の秒は足す）。
   **`RouteSegmentDetail`のフィールドは、ビンへの畳み方（`BIN_FIELD_MERGERS`）を必ず宣言する**。`_merge_segment_bin`は

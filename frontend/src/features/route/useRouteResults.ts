@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { RouteCandidate, SelectedRouteSegment } from "@/types/route";
 import type { MoreRoutes } from "@/features/route/routeApi";
-import { distanceGoalOf, routeListEntries, type CandidateSort } from "@/features/route/routeTabLabel";
+import { routeListEntries } from "@/features/route/routeTabLabel";
 
 /** 直前の「＋ 追加」で、候補に起きたこと: 新しく足された・軽いルートに替わった。 */
 export type CandidateNews = "added" | "renewed";
@@ -84,23 +84,16 @@ export function useRouteResults(told: RouteResultsEvents) {
   );
   // 押した区間が地図の見えている所の外にあるか（地図が知らせる）。区間を選んでも地図は動かさず、寄せるのは「区間へ移動」を押したときだけ。
   const [segmentOutsideMap, setSegmentOutsideMap] = useState(false);
-  // 生成した候補の並べ方。生成し直すとおすすめの順へ戻す。
-  const [sort, setSort] = useState<CandidateSort>("recommended");
-  // 距離で並べるときの基準（周回で頼んだ距離。無ければ短い順）。
-  const [distanceGoalKm, setDistanceGoalKm] = useState<number | null>(null);
   const segmentOnMap = useMemo(
     () => ({ outside: segmentOutsideMap, onShow: () => latestTold.current.onShowSegment() }),
     [segmentOutsideMap],
   );
 
-  /** 生成の結果で一覧を入れ替える。最初に選ぶのは受け取った並びの先頭（探索の考え方でいちばん良い候補。最速の印の1本とは限らない）。
-   * `requestedKm`は生成に使った距離の目標。 */
+  /** 生成の結果で一覧を入れ替える。最初に選ぶのは受け取った並びの先頭（探索の考え方でいちばん良い候補。最速の1本とは限らない）。 */
   const replaceWithGenerated = useCallback(
-    (generated: RouteCandidate[], requestedKm: number | null = null) => {
+    (generated: RouteCandidate[]) => {
       setGenerated(generated);
       setNews(NO_NEWS);
-      setSort("recommended");
-      setDistanceGoalKm(distanceGoalOf(generated, requestedKm));
       setEdits([]);
       setSelection({ ...NO_SELECTION, routeId: generated[0]?.id ?? null });
       if (generated[0]) showOnMap(generated[0], true);
@@ -119,7 +112,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   });
 
   /** 続きの結果を候補に入れる: 軽くなった候補はその場で差し替え（名前は並びの番号で決まるので変わらない）、新しい候補は後ろに足す。
-   * 新しい候補があれば、その先頭を選んで地図に収める。並べ方と編集で作ったルートはそのまま。`holding`（走行中か編集中）なら、
+   * 新しい候補があれば、その先頭を選んで地図に収める。編集で作ったルートはそのまま。`holding`（走行中か編集中）なら、
    * 新しい候補を足すだけにし、選んでいるルートも差し替えず、選びと地図を動かさない（案内しているルート・編集しているルートの元を替えない）。 */
   const mergeMore = useCallback(
     ({ routes: added, renewed: found, best }: MoreRoutes, holding: boolean) => {
@@ -184,10 +177,7 @@ export function useRouteResults(told: RouteResultsEvents) {
   const clear = useCallback(() => replaceWithGenerated([]), [replaceWithGenerated]);
 
   const routes = useMemo(() => [...generated, ...edits.map((edit) => edit.route)], [generated, edits]);
-  const entries = useMemo(
-    () => routeListEntries(generated, edits, sort, distanceGoalKm),
-    [generated, edits, sort, distanceGoalKm],
-  );
+  const entries = useMemo(() => routeListEntries(generated, edits), [generated, edits]);
   const nameOf = useCallback(
     (routeId: string) => entries.find((entry) => entry.route.id === routeId)?.name ?? "",
     [entries],
@@ -205,11 +195,6 @@ export function useRouteResults(told: RouteResultsEvents) {
     edits,
     /** 一覧の並び・群・名前（`routeListEntries`）。 */
     entries,
-    /** 生成した候補の並べ方と、変える手続き。 */
-    sort,
-    setSort,
-    /** 距離で並べるときの基準（周回で頼んだ距離。null なら短い順）。 */
-    distanceGoalKm,
     /** そのルートを指す名前。カード・地図の札・編集で作ったルートの元との差が同じ名前を出す。 */
     nameOf,
     selectedRouteId,

@@ -7,13 +7,14 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { translate } from "@/i18n/config";
 import palette from "@/types/generated/palette.json";
 
-import { costAxisColor, costAxisLabel, formatPenalty } from "./routePenalty";
+import { costAxisColor, costAxisLabel, formatBurden } from "./routePenalty";
 
 const NOT_LOADED = { axes: [], axisColors: {}, loaded: false };
 
-describe("costAxisLabel・formatPenalty", () => {
+describe("costAxisLabel・formatBurden", () => {
   it.each([
     [false, "読み込み中"],
     [true, "取得できません"],
@@ -21,8 +22,9 @@ describe("costAxisLabel・formatPenalty", () => {
     expect(costAxisLabel({ ...NOT_LOADED, failed }, "stopping")).toBe(label);
   });
 
-  it("好む道で下げた分が上乗せを上回った負荷は「−」で書く", () => {
-    expect([formatPenalty(-180), formatPenalty(660), formatPenalty(0)]).toEqual(["−3分", "+11分", "+0分"]);
+  it("好む道で下げた分が上乗せを上回った負荷は「−」で書き、1に満たない負荷は0と書き分ける", () => {
+    const written = [-180, 660, 0, 20].map(formatBurden);
+    expect(written).toEqual(["−3", "11", "0", translate("common.underOneBurden")]);
   });
 });
 

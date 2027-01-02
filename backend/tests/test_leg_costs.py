@@ -103,7 +103,7 @@ def _composer(matrix: SearchMaterials, *, levels: list[AvoidanceLevel] | None = 
         np.arange(n) if lazy is None else np.asarray(lazy), material_fills=fills, burden_fills=burden_fills,
         settings=ModelSettings(TUNED, EMPTY_ROAD_CLASSES, cost_axes() if axes is None else axes), parameters=parameters,
         ride_bands=RideBandRows(begins=np.zeros((1, n)), ends=np.where([False] * n if on_band is None else on_band, matrix.distance_m, 0.0)[None],
-                                length_m=matrix.distance_m, multiplier=RIDE_BAND),
+                                length_m=matrix.distance_m, multiplier=RIDE_BAND, band_length_m=np.array([matrix.distance_m.sum()])),
         regulations=regulations,
     )
 

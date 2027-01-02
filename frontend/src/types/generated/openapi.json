@@ -5443,6 +5443,43 @@
         ],
         "title": "RideBandMark"
       },
+      "RideBandRidden": {
+        "properties": {
+          "length_km": {
+            "type": "number",
+            "title": "Length Km"
+          },
+          "ridden_km": {
+            "type": "number",
+            "title": "Ridden Km"
+          },
+          "stretches_km": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Stretches Km"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "length_km",
+          "ridden_km",
+          "stretches_km"
+        ],
+        "title": "RideBandRidden"
+      },
       "RideDetail": {
         "properties": {
           "id": {
@@ -6283,6 +6320,30 @@
         ],
         "title": "RoadInspectorRequest"
       },
+      "RoadKindLength": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "path"
+            ],
+            "title": "Kind"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "distance_km"
+        ],
+        "title": "RoadKindLength"
+      },
       "RoadLine": {
         "properties": {
           "points": {
@@ -6705,12 +6766,36 @@
             "type": "array",
             "title": "Waypoint Distances Km"
           },
-          "ride_band_km": {
+          "ride_bands": {
             "items": {
-              "type": "number"
+              "$ref": "#/components/schemas/RideBandRidden"
             },
             "type": "array",
-            "title": "Ride Band Km"
+            "title": "Ride Bands"
+          },
+          "avoided_stretches_km": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Avoided Stretches Km"
+          },
+          "road_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RoadKindLength"
+            },
+            "type": "array",
+            "title": "Road Kinds"
           },
           "road_joins": {
             "items": {
@@ -6797,7 +6882,9 @@
           "node_ids",
           "turns",
           "waypoint_distances_km",
-          "ride_band_km",
+          "ride_bands",
+          "avoided_stretches_km",
+          "road_kinds",
           "road_joins",
           "id",
           "kind",
@@ -7452,6 +7539,10 @@
             "type": "string",
             "title": "Estimated Arrival Time"
           },
+          "wait_seconds": {
+            "type": "number",
+            "title": "Wait Seconds"
+          },
           "penalty": {
             "$ref": "#/components/schemas/PenaltyBreakdown"
           },
@@ -7508,6 +7599,7 @@
           "road_classes",
           "regulations",
           "estimated_arrival_time",
+          "wait_seconds",
           "penalty",
           "lens_seconds_per_km",
           "avoidance_stretches",

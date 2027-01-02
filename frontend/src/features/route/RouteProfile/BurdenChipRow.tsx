@@ -8,7 +8,7 @@ import { Toggle } from "@/components/ui/Toggle/Toggle";
 import type { CostAxisCatalog } from "@/hooks/useCostAxisCatalog";
 import { useIsomorphicLayoutEffect } from "@/hooks/useIsomorphicLayoutEffect";
 import { cn } from "@/lib/cn";
-import { costAxisColor, costAxisLabel, formatPenalty } from "@/lib/routePenalty";
+import { costAxisColor, costAxisLabel, formatBurden } from "@/lib/routePenalty";
 
 import { splitChipRow, type BurdenChip } from "./burdenProfile";
 
@@ -54,7 +54,7 @@ export default function BurdenChipRow({ chips, shown, onToggle, catalog }: Burde
   const { row, other } = splitChipRow(chips, box.chips, box.row, box.other, CHIP_GAP_PX);
 
   const label = ({ axisId, seconds }: BurdenChip) =>
-    tp("chip", { label: costAxisLabel(catalog, axisId), value: formatPenalty(seconds) });
+    tp("chip", { label: costAxisLabel(catalog, axisId), value: formatBurden(seconds) });
   const chip = (item: BurdenChip) => {
     const on = shown.includes(item.axisId);
     return (
