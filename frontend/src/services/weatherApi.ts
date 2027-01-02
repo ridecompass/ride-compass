@@ -17,11 +17,18 @@ export const getAmedasObservation = (point: Coordinates) =>
     weatherOptions("api:amedas", translate("conditions.api.amedas")),
   );
 
-/** 地点に最も近いMSMの格子点の、今日の1時間ごとの気温・降水量・風（格子点の値のまま）と格子点の位置。 */
-export const getGridPointToday = (point: Coordinates) =>
+/** 地点に最も近いMSMの格子点の、今日と明日の1時間ごとの気温・降水量（格子点の値のまま）と格子点の位置。 */
+export const getGridPointHours = (point: Coordinates) =>
   requestApi(
     (init) => backendApi.GET("/api/weather", { ...atPoint(point), ...init }),
-    weatherOptions("api:gridPointToday", translate("conditions.api.gridPointToday")),
+    weatherOptions("api:gridPointHours", translate("conditions.api.gridPointHours")),
+  );
+
+/** 地点が入る地域の、気象庁の予報（天気・風・降水確率）と注意報級の時間帯。 */
+export const getAreaForecast = (point: Coordinates) =>
+  requestApi(
+    (init) => backendApi.GET("/api/weather/area-forecast", { ...atPoint(point), ...init }),
+    weatherOptions("api:areaForecast", translate("conditions.api.areaForecast")),
   );
 
 export const getWeatherWarnings = (point: Coordinates) =>

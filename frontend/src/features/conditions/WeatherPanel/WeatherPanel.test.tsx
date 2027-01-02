@@ -1,12 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentProps } from "react";
+import { createRef, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { translate } from "@/i18n/config";
+import { formatJstDateTime, parseJstLocalValue } from "@/lib/time";
 import { jst } from "@/testing/jst";
-import { vocabulary } from "@/types/generated/vocabulary";
-import type { AmedasObservation } from "@/types/weather";
+import type { AmedasObservation, AreaForecast, GridPointHours } from "@/types/weather";
 
 import WeatherPanel from "./WeatherPanel";
 
@@ -17,11 +17,13 @@ const PRECIPITATION = translate("conditions.weather.precipitation");
 const WEATHER = translate("conditions.weather.weather");
 /** 読み上げだけに出す項目の名前（「気温:」等）。 */
 const stat = (term: string) => translate("conditions.weather.stat", { term }).trim();
-/** 観測値を押して開いたパネルの、項目ごとの値。 */
-const panelValues = () =>
+/** 開いた小窓の、今の観測値（気温・風・降水量の順）。 */
+const currentValues = () =>
   within(screen.getByRole("dialog"))
     .getAllByRole("definition")
     .map((value) => value.textContent);
+const chart = () => screen.getByRole("slider");
+const readout = () => document.querySelector("[data-chart-readout]")!.textContent;
 /** 項目の名前で始まる読み上げの文を持つ要素。 */
 const statStartingWith = (term: string) => screen.getByText((content) => content.startsWith(stat(term)));
 
@@ -33,16 +35,84 @@ const observation = (overrides: Partial<AmedasObservation> = {}) =>
     apparent_temperature_c: 19.96,
     wind_speed_ms: 3.25,
     wind_direction: { deg: 90, label: "東" },
+    max_gust_ms: 12.34,
     precipitation_10min_mm: 0,
+    precipitation_24h_mm: 2.5,
     weather_code: 0,
     twilight: { sunrise: "2026-09-24T05:30:00+09:00", sunset: "2026-09-24T17:40:00+09:00" },
+    tomorrow_twilight: { sunrise: "2026-09-25T05:31:00+09:00", sunset: "2026-09-25T17:38:00+09:00" },
     ...overrides,
   }) as AmedasObservation;
 
-function renderPanel(props: Partial<ComponentProps<typeof WeatherPanel>> = {}) {
-  return render(
-    <WeatherPanel mapBearingDeg={0} amedas={null} error={null} today={null} todayError={null} {...props} />,
-  );
+/** 今日の12時から明日の24時までの値。今日は15時が一番高く、14時から15時までに1.2mm降る。 */
+const gridPointHours = (overrides: Partial<GridPointHours> = {}): GridPointHours => {
+  const hours = Array.from({ length: 37 }, (_, index) => 12 + index);
+  return {
+    distance_km: 3.24,
+    bearing_deg: 45,
+    times: hours.map((hour) => `2026-09-${24 + Math.floor(hour / 24)}T${String(hour % 24).padStart(2, "0")}:00`),
+    temperature_c: hours.map((hour) => 25 - Math.abs(hour - 15) / 2),
+    precipitation_mm: hours.map((hour) => (hour === 15 ? 1.2 : 0)),
+    latest_run_end: "2026-09-26T12:00",
+    ...overrides,
+  };
+};
+
+const areaForecast = (overrides: Partial<AreaForecast> = {}): AreaForecast => ({
+  reported_at: "2026-09-24T11:00:00+09:00",
+  slots: (
+    [
+      ["24T12:00", "24T15:00", "clear", 3, 5, "none"],
+      ["24T15:00", "24T18:00", "cloudy", 6, 9, "hard"],
+      ["24T18:00", "24T21:00", "clear", 10, 14, "severe"],
+    ] as const
+  ).map(([start, end, weather, from, to, hardness]) => ({
+    start: `2026-09-${start}:00+09:00`,
+    end: `2026-09-${end}:00+09:00`,
+    weather,
+    weather_label: weather,
+    wind_direction_deg: 90,
+    wind_direction_label: "東",
+    max_wind_from_ms: from,
+    max_wind_to_ms: to,
+    wind_hardness: hardness,
+  })),
+  rain_chances: [{ start: "2026-09-24T12:00:00+09:00", end: "2026-09-24T18:00:00+09:00", percent: 30 }],
+  advisories: [{ label: "強風（注意報級）", start: "2026-09-24T18:00:00+09:00", end: "2026-09-24T21:00:00+09:00" }],
+  valid_area: null,
+  ...overrides,
+});
+
+type Props = ComponentProps<typeof WeatherPanel>;
+
+function panelProps(props: Partial<Props>): Props {
+  return {
+    mapBearingDeg: 0,
+    amedas: null,
+    error: null,
+    hours: null,
+    hoursError: null,
+    forecast: null,
+    forecastError: null,
+    riding: null,
+    barRef: createRef(),
+    onShowRainRadar: () => {},
+    ...props,
+  };
+}
+
+function renderPanel(props: Partial<Props> = {}) {
+  const view = render(<WeatherPanel {...panelProps(props)} />);
+  return {
+    ...view,
+    update: (next: Partial<Props>) => view.rerender(<WeatherPanel {...panelProps({ ...props, ...next })} />),
+  };
+}
+
+async function openPanel(props: Partial<Props> = {}) {
+  const view = renderPanel({ amedas: observation(), hours: gridPointHours(), forecast: areaForecast(), ...props });
+  await userEvent.click(screen.getByRole("button"));
+  return view;
 }
 
 beforeEach(() => {
@@ -116,51 +186,140 @@ describe("WeatherPanel 観測値", () => {
   });
 });
 
-describe("WeatherPanel 観測の出所", () => {
-  it("観測値を押すと、アメダスの観測であることと観測所名・観測の時刻（日本時間）、数値ごとの意味が開く", async () => {
-    renderPanel({
-      amedas: observation({
-        station_name: "練馬",
-        observed_at: "2026-09-24T02:50:00Z",
-        precipitation_10min_mm: 1.25,
-      }),
-    });
+describe("WeatherPanel 走行中", () => {
+  it("帯には風だけを出し、風の向きが分からなくても押して開ける", async () => {
+    const { update } = renderPanel({ amedas: observation(), riding: { moving: false } });
+    expect(screen.getByRole("button")).toHaveTextContent(/^東.*3\.3m\/s$/);
+
+    update({ amedas: observation({ wind_direction: null, wind_speed_ms: 0.1 }) });
+    await userEvent.click(screen.getByRole("button"));
+    expect(currentValues()).toHaveLength(3);
+  });
+
+  it("開いたまま動き出したら閉じる。動いている間に開いたものは閉じない", async () => {
+    const { update } = await openPanel({ riding: { moving: false } });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    update({ amedas: observation(), riding: { moving: true } });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
 
-    expect(screen.getByRole("dialog")).toHaveTextContent("練馬11:50");
-    const clear = vocabulary.weatherCategories.find((category) => category.key === "clear")!;
-    expect(panelValues()).toEqual([
+describe("WeatherPanel 開いた中身", () => {
+  it("今の気温・風・降水量に、体感・最大瞬間風速・24時間の降水量を添える", async () => {
+    await openPanel({ amedas: observation({ precipitation_10min_mm: 1.25 }) });
+
+    expect(currentValues()).toEqual([
       expect.stringMatching(/^21\.4℃.*20\.0/),
-      expect.stringMatching(/東.*3\.3/),
-      expect.stringContaining("1.3"),
-      clear.label,
-      "05:30〜17:40",
+      expect.stringMatching(/^東 3\.3m\/s.*12\.3/),
+      expect.stringMatching(/^1\.3mm.*2\.5/),
     ]);
   });
 
-  it("日の出・日没は日本時間で出し、読めない時刻は「--:--」", async () => {
-    renderPanel({ amedas: observation({ twilight: { sunrise: "2026-09-23T20:30:00Z", sunset: "壊れた値" } }) });
-
-    await userEvent.click(screen.getByRole("button"));
-
-    expect(panelValues().at(-1)).toBe("05:30〜--:--");
-  });
-
-  it("体感温度・風・降水量・天気・日の出と日没が無ければ、パネルにもその行を出さない", async () => {
-    renderPanel({
+  it("欠けた観測値は「-」にし、添える値は書かない", async () => {
+    await openPanel({
       amedas: observation({
         temperature_c: null,
         apparent_temperature_c: null,
         wind_speed_ms: null,
+        wind_direction: null,
+        max_gust_ms: null,
         precipitation_10min_mm: null,
-        weather_code: null,
-        twilight: null,
+        precipitation_24h_mm: null,
       }),
     });
 
-    await userEvent.click(screen.getByRole("button"));
+    expect(currentValues()).toEqual(["-℃", "-m/s", "-mm"]);
+  });
 
-    expect(panelValues()).toEqual(["-℃"]);
+  it("今日と明日を切り替えると、図とその日の日の出・日没が変わる", async () => {
+    await openPanel();
+    expect(readout()).toContain("17:40");
+    expect(chart()).toHaveTextContent("25.0°");
+    expect(chart()).toHaveTextContent("1.2mm");
+    expect(chart()).toHaveTextContent("強風（注意報級）");
+
+    await userEvent.click(screen.getByRole("radio", { name: translate("conditions.forecast.tomorrow") }));
+
+    expect(readout()).toMatch(/05:31.*17:38/);
+    expect(chart()).not.toHaveTextContent("強風（注意報級）");
+  });
+
+  it("風の帯は、気象庁の段をそのまま書き、走りにくさで色を分ける", async () => {
+    await openPanel();
+    const bands = Array.from(chart().querySelectorAll("[data-wind]"));
+    expect(bands.map((band) => [band.getAttribute("data-wind"), band.textContent])).toEqual([
+      ["none", "3〜5"],
+      ["hard", "6〜9"],
+      ["severe", "10〜14"],
+    ]);
+  });
+
+  it("触れた所に一番近い時刻の値を出し、左右のキーで隣の時刻へ移り、日を切り替えると消える", async () => {
+    await openPanel();
+    vi.spyOn(chart(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 330, 180));
+
+    // 横軸（20〜330）は12時から24時まで。19時は20 + 310 * 7/12。
+    fireEvent.pointerDown(chart(), { clientX: 203 });
+    expect(readout()).toMatch(/^19.*23\.0℃0\.0mm.*10〜14m\/s$/);
+
+    fireEvent.keyDown(chart(), { key: "ArrowLeft" });
+    expect(readout()).toMatch(/^18.*23\.5℃/);
+
+    await userEvent.click(screen.getByRole("radio", { name: translate("conditions.forecast.tomorrow") }));
+    expect(chart().querySelector("[data-chosen]")).toBeNull();
+  });
+
+  it.each([
+    { case: "計算値だけ取れない", props: { hours: null, hoursError: "混雑しています" }, chartShown: true },
+    { case: "予報だけ取れない", props: { forecast: null, forecastError: "混雑しています" }, chartShown: true },
+    {
+      case: "どちらも取れない",
+      props: { hours: null, hoursError: "混雑しています", forecast: null, forecastError: "混雑しています" },
+      chartShown: false,
+    },
+  ])("$case ときも、今の観測値と取れた分の図を出す", async ({ props, chartShown }) => {
+    await openPanel(props);
+    expect(currentValues()).toHaveLength(3);
+    expect(screen.queryByRole("slider") !== null).toBe(chartShown);
+  });
+
+  it("値の時刻が今日の残り1時間だけでも、明日の予報が無くても、図を描ける", async () => {
+    vi.setSystemTime(jst("2026-09-24T23:30"));
+    await openPanel({
+      hours: gridPointHours({ times: ["2026-09-24T23:00"], temperature_c: [18], precipitation_mm: [0] }),
+    });
+    expect(chart()).toHaveTextContent("18.0°");
+    expect(chart().innerHTML).not.toMatch(/NaN|Infinity/);
+
+    await userEvent.click(screen.getByRole("radio", { name: translate("conditions.forecast.tomorrow") }));
+    expect(chart().innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+
+  it.each([
+    ["2026-09-25T20:00", true],
+    ["2026-09-26T01:00", false],
+  ])("最新の計算の終わりが%sなら、前に出た計算の値の時刻を知らせる: %s", async (latestRunEnd, shown) => {
+    await openPanel({ hours: gridPointHours({ latest_run_end: latestRunEnd }) });
+    const notice = formatJstDateTime(parseJstLocalValue(latestRunEnd));
+    expect(screen.getByRole("dialog").textContent!.includes(notice)).toBe(shown);
+  });
+
+  it("値の出所（観測所と時刻・計算値の地点の方位と距離）を、(i)を押すと出す", async () => {
+    await openPanel({ amedas: observation({ station_name: "練馬", observed_at: "2026-09-24T02:50:00Z" }) });
+    const sources = translate("common.infoOf", { name: translate("conditions.forecast.sources") });
+    await userEvent.click(screen.getByRole("button", { name: translate("common.info.show", { name: sources }) }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/練馬.*11:50.*北東3\.2/);
+  });
+
+  it("雨雲レーダーを押すと、地図に雨雲を出して閉じる", async () => {
+    const onShowRainRadar = vi.fn();
+    await openPanel({ onShowRainRadar });
+    await userEvent.click(screen.getByRole("button", { name: translate("conditions.forecast.rainRadar") }));
+    expect(onShowRainRadar).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

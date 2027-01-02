@@ -14,7 +14,10 @@ import {
   CircleQuestionMark,
   Clock,
   Cloud,
+  CloudHail,
   CloudOff,
+  CloudRain,
+  CloudSnow,
   Copy,
   CornerUpLeft,
   Download,
@@ -88,6 +91,10 @@ export const RaindropIcon = fromLucide(Droplet);
 export const SunIcon = fromLucide(Sun);
 export const MoonIcon = fromLucide(Moon);
 export const CloudIcon = fromLucide(Cloud);
+export const RainCloudIcon = fromLucide(CloudRain);
+export const SnowCloudIcon = fromLucide(CloudSnow);
+/** 雨か雪のどちらか。 */
+export const SleetCloudIcon = fromLucide(CloudHail);
 export const SnowflakeIcon = fromLucide(Snowflake);
 /** 作った候補と置いた地点を消して最初からやり直す。バツ印にしない——パネルを閉じる✕の隣に並び、同じ形だと見分けられない。 */
 export const ClearRoutesIcon = fromLucide(Trash);

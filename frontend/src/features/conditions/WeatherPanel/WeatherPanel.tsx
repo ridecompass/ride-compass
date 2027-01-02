@@ -1,44 +1,35 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Fragment, type ReactNode } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
-import { HeaderStat, StatValue, WindValue } from "@/components/HeaderStat/HeaderStat";
-import { RaindropIcon, ThermometerIcon } from "@/components/ui/icons/lucideIcons";
+import { Fragment, useState, type ReactNode, type RefObject } from "react";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/Popover/Popover";
+import { HeaderStat, StatValue, WindValue, type HeaderWind } from "@/components/HeaderStat/HeaderStat";
+import { RaindropIcon, ThermometerIcon, WindIcon } from "@/components/ui/icons/lucideIcons";
 import { NotFetchedMark } from "@/features/conditions/NotFetchedMark/NotFetchedMark";
 import { Button } from "@/components/ui/Button/Button";
-import InfoPopover from "@/components/ui/InfoPopover/InfoPopover";
-import { formatJstHourMinute } from "@/lib/time";
-import { cn } from "@/lib/cn";
-import type { AmedasObservation, GridPointToday as GridPointTodayValues } from "@/types/weather";
-import { observedWind } from "../observedWind";
+import type { AmedasObservation } from "@/types/weather";
 import { getAmedasWeatherDisplay } from "./amedasWeatherIcon";
-import GridPointToday from "./GridPointToday";
-import { textVariants } from "@/components/ui/Text/Text";
+import WeatherDetail, { type WeatherDetailProps } from "./WeatherDetail";
 
-interface WeatherPanelProps {
+interface WeatherPanelProps extends Omit<WeatherDetailProps, "amedas"> {
   amedas: AmedasObservation | null;
   error: string | null;
-  /** 今日の近くの格子点の値と、その取得の失敗。押すと開くパネルの中にだけ出す。 */
-  today: GridPointTodayValues | null;
-  todayError: string | null;
-  /** 地図の向き（地図の上が真北から時計回りに何度か）。風の矢印をこの分だけ戻し、地図の上の向きに合わせる。 */
-  mapBearingDeg: number;
+  /** 走行中の帯に出す形。風だけを見せ、動き出したら（`moving`が立ったら）開いていても閉じる。走っていなければnull。 */
+  riding: { moving: boolean } | null;
+  /** 中身を開く位置を決める帯。押す所の位置は走行の前と後で違うので、帯の下の同じ所に開く。 */
+  barRef: RefObject<HTMLElement | null>;
 }
 
-// 常設ヘッダーのバーは数値予報モデルの計算値ではなく最寄りアメダス観測所の実測値のみで構成する。モデルの値は、押すと開く
-// パネルの中に最寄りの格子点の値として出す。
-//
-// 日の出/日没は1日1個の値のため、バーには並べず、押すと開くパネルにだけ出す——バーは走行中に何度も見る瞬間値だけに
-// 絞る。日の出/日没は観測ではなく地点の天文計算の値なので、観測の表とは分けて置く。
-//
-// 観測であること・観測所名・観測の時刻と、数値ごとの意味は、バーを押すと開くパネルに出す。390pxの幅ではヘッダーに
-// 足す余地が無く、バーへ並べると右の警報のバッジが画面の外へ押し出される。
-/** 日の出・日没の時刻（JST）。壊れた値は「--:--」にして行ごと落とさない。 */
-function formatClockTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "--:--";
-  return formatJstHourMinute(date);
+// 常設ヘッダーのバーは数値予報モデルの計算値ではなく最寄りアメダス観測所の実測値のみで構成する。予報と計算値は、押すと開く
+// 中身（`WeatherDetail`）にだけ出す。390pxの幅ではヘッダーに足す余地が無く、バーへ並べると右の警報のバッジが画面の外へ押し出される。
+/** 観測の風。速さと向きのどちらかが欠けていればnull。 */
+function observedWind(amedas: AmedasObservation): HeaderWind | null {
+  if (amedas.wind_speed_ms === null || amedas.wind_direction === null) return null;
+  return {
+    directionDeg: amedas.wind_direction.deg,
+    directionLabel: amedas.wind_direction.label,
+    speedMs: amedas.wind_speed_ms,
+  };
 }
 
 function isCurrentlyDay(twilight: AmedasObservation["twilight"]): boolean {
@@ -51,15 +42,22 @@ function Divider() {
   return <span className="w-px flex-shrink-0 self-stretch bg-border" aria-hidden="true" />;
 }
 
-export default function WeatherPanel({ amedas, error, today, todayError, mapBearingDeg }: WeatherPanelProps) {
+/** 天気の帯（走行中は風だけ）と、押すと開く今の観測値・今日と明日の天気。 */
+export default function WeatherPanel({ amedas, error, riding, barRef, onShowRainRadar, ...detail }: WeatherPanelProps) {
   const t = useTranslations("conditions.weather");
-  const tCommon = useTranslations("common");
+  const [open, setOpen] = useState(false);
+  const moving = riding?.moving ?? false;
+  const [wasMoving, setWasMoving] = useState(moving);
+  if (moving !== wasMoving) {
+    setWasMoving(moving);
+    if (moving) setOpen(false);
+  }
   // 手元に観測値があるなら、直近の取り直しが失敗していてもそちらを出す（失敗の文言で
   // 値を置き換えない）。取得は一定間隔で続くため、回復すれば表示も戻る。
   if (!amedas) {
     // 値も失敗もまだ無い間（最初の読み込み中）は、何も出さずに値を待つ（上部の帯には値とアイコンだけを置く）。
-    // 失敗は「無い」と断定せず、警報と同じ「未取得」の印で出す。
-    if (error) {
+    // 失敗は「無い」と断定せず、警報と同じ「未取得」の印で出す。走行中の帯には、走りの数字のほかを足さない。
+    if (error && riding === null) {
       return (
         <NotFetchedMark label={(mark) => t("failedLabel", { mark })} usage={t("failedMarkUsage")}>
           <p className="text-body">{t("failedUsage", { error })}</p>
@@ -74,107 +72,80 @@ export default function WeatherPanel({ amedas, error, today, todayError, mapBear
 
   const weatherDisplay = getAmedasWeatherDisplay(amedas.weather_code, isCurrentlyDay(amedas.twilight));
 
-  const items: { term: string; value: string; stat: ReactNode }[] = [
-    {
-      term: t("temperature"),
-      value:
-        `${temperature}℃` +
-        (amedas.apparent_temperature_c != null
-          ? t("apparent", { value: amedas.apparent_temperature_c.toFixed(1) })
-          : ""),
-      stat: (
-        <>
-          <ThermometerIcon size={16} />
-          <span className="sr-only">{t("stat", { term: t("temperature") })}</span>
-          <StatValue unit="℃">{temperature}</StatValue>
-        </>
-      ),
-    },
-    ...(wind
+  const windStat =
+    wind === null ? null : (
+      <HeaderStat>
+        <WindValue wind={wind} mapBearingDeg={detail.mapBearingDeg} />
+      </HeaderStat>
+    );
+  const stats: ReactNode[] =
+    riding !== null
       ? [
-          {
-            term: t("wind"),
-            value: t("windValue", { direction: wind.directionLabel, speed: wind.speedMs.toFixed(1) }),
-            stat: <WindValue wind={wind} mapBearingDeg={mapBearingDeg} />,
-          },
+          // 風の向きが無くても（静穏・欠測）、押して開く所は残す。
+          windStat ?? (
+            <HeaderStat>
+              <WindIcon size={16} />
+              <span className="sr-only">{t("stat", { term: t("wind") })}</span>
+              <StatValue unit="m/s">{amedas.wind_speed_ms?.toFixed(1) ?? "—"}</StatValue>
+            </HeaderStat>
+          ),
         ]
-      : []),
-    ...(amedas.precipitation_10min_mm != null
-      ? [
-          {
-            term: t("precipitation"),
-            value: t("precipitationValue", { value: amedas.precipitation_10min_mm.toFixed(1) }),
-            stat: (
-              <>
-                <RaindropIcon size={16} />
-                <span className="sr-only">{t("stat", { term: t("precipitation") })}</span>
-                <StatValue unit="mm">{amedas.precipitation_10min_mm.toFixed(1)}</StatValue>
-              </>
-            ),
-          },
-        ]
-      : []),
-    ...(weatherDisplay != null
-      ? [
-          {
-            term: t("weather"),
-            value: weatherDisplay.label,
-            stat: (
-              <>
-                <weatherDisplay.Icon size={16} />
-                <span className="sr-only">
-                  {t("stat", { term: t("weather") })}
-                  {weatherDisplay.label}
-                </span>
-              </>
-            ),
-          },
-        ]
-      : []),
-  ];
+      : [
+          <HeaderStat key="temperature">
+            <ThermometerIcon size={16} />
+            <span className="sr-only">{t("stat", { term: t("temperature") })}</span>
+            <StatValue unit="℃">{temperature}</StatValue>
+          </HeaderStat>,
+          windStat,
+          amedas.precipitation_10min_mm !== null && (
+            <HeaderStat key="precipitation">
+              <RaindropIcon size={16} />
+              <span className="sr-only">{t("stat", { term: t("precipitation") })}</span>
+              <StatValue unit="mm">{amedas.precipitation_10min_mm.toFixed(1)}</StatValue>
+            </HeaderStat>
+          ),
+          weatherDisplay !== null && (
+            <HeaderStat key="weather">
+              <weatherDisplay.Icon size={16} />
+              <span className="sr-only">
+                {t("stat", { term: t("weather") })}
+                {weatherDisplay.label}
+              </span>
+            </HeaderStat>
+          ),
+        ].filter(Boolean);
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor virtualRef={barRef as RefObject<HTMLElement>} />
       <PopoverTrigger asChild>
         <Button variant="ghost" size="bare" className="min-w-0 rounded-sm" usage={t("usage")}>
-          {/* 気温・風向風速・降水量・天気アイコンをアイコン+数値だけの統計チップとして1行に並べる
-              （はみ出した分は横へ流し、ヘッダーを2行にしない）。ボタンの中に置くのでdivでなくspan。 */}
+          {/* アイコン+数値だけを1行に並べる（はみ出した分は横へ流し、ヘッダーを2行にしない）。ボタンの中に置くのでdivでなくspan。 */}
           <span className="flex flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden text-foreground">
-            {items.map(({ term, stat }, index) => (
-              <Fragment key={term}>
+            {stats.map((stat, index) => (
+              <Fragment key={index}>
                 {index > 0 && <Divider />}
-                <HeaderStat>{stat}</HeaderStat>
+                {stat}
               </Fragment>
             ))}
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent layer="header" className="w-72 max-w-[calc(100vw-2*var(--space-3))]" side="bottom" align="start">
-        <p className={cn(textVariants({ variant: "note" }), "flex items-center gap-1 tracking-wide font-bold")}>
-          {t("amedas")}
-          <InfoPopover triggerAriaLabel={tCommon("infoOf", { name: t("amedas") })}>{t("amedasNote")}</InfoPopover>
-        </p>
-        <p className={textVariants({ variant: "heading" })}>
-          {amedas.station_name}
-          <span className="ml-2 tabular-nums">{formatJstHourMinute(new Date(amedas.observed_at))}</span>
-        </p>
-        <dl className="text-body mt-1 grid grid-cols-[auto_1fr] gap-x-3">
-          {items.map(({ term, value }) => (
-            <div key={term} className="contents">
-              <dt className="text-muted">{term}</dt>
-              <dd className="m-0 tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {amedas.twilight !== null && (
-          <dl className="text-body mt-2 grid grid-cols-[auto_1fr] gap-x-3 pt-2 border-t border-border">
-            <dt className="text-muted">{t("twilight")}</dt>
-            <dd className="m-0 tabular-nums">
-              {formatClockTime(amedas.twilight.sunrise)}〜{formatClockTime(amedas.twilight.sunset)}
-            </dd>
-          </dl>
-        )}
-        <GridPointToday today={today} error={todayError} mapBearingDeg={mapBearingDeg} />
+      <PopoverContent
+        layer="header"
+        scroll
+        className="max-w-[calc(100vw-2*var(--space-2))]"
+        side="bottom"
+        align="start"
+      >
+        <WeatherDetail
+          {...detail}
+          amedas={amedas}
+          onShowRainRadar={() => {
+            setOpen(false);
+            onShowRainRadar();
+          }}
+        />
       </PopoverContent>
     </Popover>
   );

@@ -9,8 +9,9 @@ import { leftTheArea } from "@/lib/validArea";
 import { SECOND_MS } from "@/lib/duration";
 import {
   getAmedasObservation,
+  getAreaForecast,
   getFloodForecasts,
-  getGridPointToday,
+  getGridPointHours,
   getWbgtStatus,
   getRouteWarningTimeline,
   getWeatherWarnings,
@@ -19,7 +20,7 @@ import { routePointsEvery, type RouteSegmentShape } from "@/lib/routeDistance";
 import { additionsNote, routeWarningTimelineItems } from "@/features/conditions/routeWarningTimeline";
 import refreshIntervals from "@/types/generated/refresh-intervals.json";
 import type { Coordinates } from "@/types/route";
-import type { AmedasObservation, GridPointToday, ValidArea } from "@/types/weather";
+import type { AmedasObservation, AreaForecast, GridPointHours, ValidArea } from "@/types/weather";
 import type { WarningBadgeItem } from "@/features/conditions/WarningBadge/WarningBadge";
 import type { FetchFailure } from "@/types/fetchFailure";
 
@@ -27,9 +28,12 @@ interface UseWeatherConditionsResult {
   /** 最寄りのアメダスの実測（常設のヘッダー）。 */
   amedas: AmedasObservation | null;
   amedasError: string | null;
-  /** 今日の近くの格子点の値（常設のヘッダーから開くパネル）。取り直しに失敗しても前の値を残す。 */
-  gridPointToday: GridPointToday | null;
-  gridPointTodayError: string | null;
+  /** 近くの格子点の今日と明日の値と、地域の予報（ヘッダーから開くパネル）。取り直しに失敗しても前の値を残す。 */
+  gridPointHours: GridPointHours | null;
+  gridPointHoursError: string | null;
+  /** どの地域にも入らない地点（遠い海上）では、失敗していなくてもnull。 */
+  areaForecast: AreaForecast | null;
+  areaForecastError: string | null;
   /** 警報・注意報・暑さ指数・河川氾濫予報のバッジ。 */
   warningBadgeItems: WarningBadgeItem[];
   /** 警告の取得に失敗した出所。 */
@@ -154,7 +158,15 @@ export function useWeatherConditions(
 ): UseWeatherConditionsResult {
   const t = useTranslations();
   const amedas = useLocationFetch("amedas", getAmedasObservation, location, originLocated, following, validArea);
-  const gridPointToday = useLocationFetch("gridPointToday", getGridPointToday, location, originLocated, following);
+  const gridPointHours = useLocationFetch("gridPointHours", getGridPointHours, location, originLocated, following);
+  const areaForecast = useLocationFetch(
+    "areaForecast",
+    getAreaForecast,
+    location,
+    originLocated,
+    following,
+    (data) => data.forecast?.valid_area,
+  );
 
   // 警告は、取れない間その出所のバッジを出さず、失敗した出所を別に渡す（バッジが無いのを「警告なし」と読ませない）。
   // 空の応答は「出ていない」だけを表し、backendが配信元から取れなかったときも失敗（502）で届く。
@@ -168,8 +180,13 @@ export function useWeatherConditions(
   const routeTimeline = useRouteWarningTimeline(route);
   // 走りの記録に、そのとき見せた予報を受けたまま残す（中身が変わったときだけ。取り直して同じなら同じ値が返る）。
   useEffect(() => {
-    if (gridPointToday.data) noteRideTrackForecast("gridPointToday", gridPointToday.data, Date.now());
-  }, [gridPointToday.data]);
+    if (gridPointHours.data) noteRideTrackForecast("gridPointHours", gridPointHours.data, Date.now());
+  }, [gridPointHours.data]);
+  useEffect(() => {
+    // 予報が当たる範囲は、見せていないので残さない。
+    const forecast = areaForecast.data?.forecast;
+    if (forecast) noteRideTrackForecast("areaForecast", { ...forecast, valid_area: null }, Date.now());
+  }, [areaForecast.data]);
   useEffect(() => {
     if (routeTimeline.data) noteRideTrackForecast("routeWarningTimeline", routeTimeline.data, Date.now());
   }, [routeTimeline.data]);
@@ -240,8 +257,10 @@ export function useWeatherConditions(
   return {
     amedas: amedas.data,
     amedasError: amedas.error,
-    gridPointToday: gridPointToday.data,
-    gridPointTodayError: gridPointToday.error,
+    gridPointHours: gridPointHours.data,
+    gridPointHoursError: gridPointHours.error,
+    areaForecast: areaForecast.data?.forecast ?? null,
+    areaForecastError: areaForecast.error,
     warningBadgeItems,
     warningFetchFailures,
   };

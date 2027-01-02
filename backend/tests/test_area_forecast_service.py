@@ -102,7 +102,7 @@ async def test_the_forecast_keeps_the_agencys_slots_and_words(boundary_path):
     [
         ("雨", "0 2", ("rain", 0, 2, "none")),
         ("雪", "3 5", ("snow", 3, 5, "none")),
-        ("雨または雪", "20", ("rain_or_snow", 20, None, "severe")),
+        ("雨または雪", "20 INF", ("rain_or_snow", 20, None, "severe")),
     ],
 )
 async def test_each_word_of_weather_and_wind_is_read(boundary_path, weather, speeds, expected):

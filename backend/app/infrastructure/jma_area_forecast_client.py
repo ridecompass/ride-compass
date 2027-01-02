@@ -22,8 +22,11 @@ _CACHE_TTL_SECONDS = 10 * 60
 _SLOT_HOURS = 3
 _RAIN_CHANCE_HOURS = 6
 
-#: 風速の段（「6 9」。一番強い段は上の端が無い）。
-_WIND_RANGE = re.compile(r"(\d+)(?:\s+(\d+))?\s*")
+#: 風速の段（「6 9」。一番強い段は上の端が`INF`）。
+_WIND_RANGE = re.compile(r"(\d+) (\d+|INF)")
+
+#: 自分の予報のファイルを持たず、隣の府県予報区のファイルに入る府県予報区（十勝・奄美）。
+_FORECAST_FILE_OFFICE = {"014030": "014100", "460040": "460100"}
 
 
 def new_area_forecast_cache() -> TTLCache:
@@ -62,7 +65,7 @@ def _slot(define: dict, label: str, wind: dict) -> ForecastSlot:
         wind_direction_deg=SIXTEEN_POINT_LABELS.index(direction) * 22.5 if known else None,
         wind_direction_label=direction if known else None,
         max_wind_from_ms=lowest,
-        max_wind_to_ms=None if highest is None else int(highest),
+        max_wind_to_ms=None if highest == "INF" else int(highest),
         wind_hardness=wind_hardness(lowest),
     )
 
@@ -104,7 +107,9 @@ async def fetch_area_weather(client: httpx.AsyncClient, class10_code: str, cache
 
 
 async def fetch_rain_chances(client: httpx.AsyncClient, office_code: str, cache: TTLCache) -> dict[str, list[RainChance]]:
-    """府県予報区の、一次細分区域ごとの降水確率。"""
+    """府県予報区が入るファイルの、一次細分区域ごとの降水確率。"""
+
+    office_code = _FORECAST_FILE_OFFICE.get(office_code, office_code)
 
     async def fetch() -> dict[str, list[RainChance]]:
         url = JMA_FORECAST_URL_TEMPLATE.format(office_code=office_code)

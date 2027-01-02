@@ -278,6 +278,7 @@ function HomeMap({ open }: { open: boolean }) {
             warningRoute={warningRoute}
             locationFailure={place.locationFailure}
             mapBearingDeg={mapView.bearing}
+            onShowRainRadar={() => mapView.overlayControls.onToggle("precipitationNowcast", true)}
             onRedrawMap={mapView.redrawMap}
             onStartUsageGuide={() => setUsageGuideActive(true)}
             onShowIntro={firstVisitIntro.reopen}

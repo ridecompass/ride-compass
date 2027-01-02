@@ -33,7 +33,7 @@
 | `features/map/scene/sceneInputs.ts`（`features/map/scene/sceneInputs.ts: weatherStateFrom`） | `features/map/scene/sceneInputs.ts: dynamicWeather`（チップid→名前付きソース→表示・中身）を宣言の入力へ移す |
 | `features/map/layers/jmaDeliveryQueries.ts` | 表示中のソースが読む配信要素と時刻一覧のファイルの組（同じファイルを読む要素は1つの取得を共有し、取り直す間隔は最も速い系統に合わせる）・取得の結果の畳み方（一部のファイルだけ取れなくても残りで時系列を作る）・選んだコマの地物を取る鍵。取得そのものは`useDynamicWeatherLayers.ts`が持つ |
 | `features/map/useDynamicWeatherLayers.ts`・`useWeatherGrid.ts`・`features/conditions/useWeatherConditions.ts` | 状態管理・フェッチ。動的気象は要素を名指さず、表示中の名前付きソースをループして段の種類（配信元のタイル・配信元の地物・MSMの格子点）ごとに1つずつの実装で描画内容を作る。取得の骨格（重複排除・定期の取り直し・読み込み中と失敗の状態）はTanStack Queryが持ち（[ページ全体構成](page-composition.md)「データ取得の骨格」）、配信元の時刻一覧・在否インデックス・MSMの格子点は`features/conditions/useWeatherConditions.ts: refetchInterval`で、現在地に追随する取得は`features/conditions/useWeatherConditions.ts: useWeatherConditions`内の`features/conditions/useWeatherConditions.ts: useLocationFetch`（キーに位置を持つ）で取り直す。取り直す間隔（アメダス・在否インデックス・MSMの格子点）はbackendの宣言が生成物`refresh-intervals.json`で配る（新しい値が出る間隔そのもの。配信元の時刻一覧の間隔は`jmaElements[].refreshIntervalMs`）。降水・風速の色の段と「降っていない」「無風」の境も生成物`weather-scales.json`から読み、画面は持たない |
-| `features/conditions/WeatherPanel/WeatherPanel.tsx`・`amedasWeatherIcon.ts`・`features/conditions/WarningBadge/WarningBadge.tsx`・`features/conditions/observedWind.ts` | UI（観測の風を帯に出す形へ導くのは`features/conditions/observedWind.ts: observedWind`で、天気の帯と走りの帯の両方がこれを読む。警報バッジの出所ごとの段階の呼び名と色は、backendの宣言`domain/warning_display.py`が生成物`vocabulary.ts`で配る） |
+| `features/conditions/WeatherPanel/`（`WeatherPanel.tsx`がバーと開け閉め、`WeatherDetail.tsx`が開いた中身、`ForecastChart.tsx`が1日の図、`forecastDay.ts`が図に並べる値、`amedasWeatherIcon.ts`が観測の天気の絵）・`features/conditions/WarningBadge/WarningBadge.tsx` | UI（警報バッジの出所ごとの段階の呼び名と色は、backendの宣言`domain/warning_display.py`が生成物`vocabulary.ts`で配る） |
 | `features/conditions/routeWarningTimeline.ts` | ルートを通る時刻に当たる注意報級の時間帯を、backendが返す区域の通過と種別ごとの段から選ぶ（`features/conditions/routeWarningTimeline.ts: routeWarningTimelineItems`）。種別の鍵と名前は持たず、backendが返す種別を全部、backendが添える名前で出す。段は気象庁の3時間のコマのまま出し、コマの境を通る時刻で切り詰めない。続くコマは1つの時間帯につなぐ |
 | `services/weatherApi.ts`・`types/weather.ts` | API呼び出し・型定義 |
 | `features/map/MapOverview/MapOverview.tsx`・`overview.ts` | 地図の左下の全体図（下の「全体図」）。`overview.ts`は範囲・出す条件・下地の出し分けの純関数 |
@@ -461,16 +461,21 @@ basetime・validtimeを含む）で持つため、フレームが進んで取得
 
 `WeatherPanel`（常設ヘッダー）は**観測**（アメダス実測値。天気の晴れ・くもりだけは地点の推計気象分布）のみで構成し（天気はbackendが観測から導いたWMOコードで届き、
 `amedasWeatherIcon.ts`がコードを分類してアイコンを選ぶ——分類と名前はbackendの宣言〔`domain/weather_display.py: WEATHER_CATEGORIES`〕が
-生成物`vocabulary.ts`で配り、画面が持つのは分類ごとのアイコン〔夜に絵を変える分類は夜のアイコンも〕だけ）。観測であること・観測所名・観測の時刻（応答の`station_name`・`observed_at`）と、バーのアイコンと数値だけでは
-分からない意味（体感温度・風向・直近10分間の降水量であること・天気の名前）は、バーを押すと開くパネルに出す（390pxの幅ではバーへ並べる余地が無く、並べると警報のバッジが画面の外へ押し出される）。バーの風の矢印は、走りの帯と同じく地図の上の基準で風下を指し、地図が今当てている向き（`MapViewport`の`bearing`）の分だけ戻して回す（`lib/cardinalLabel.ts: downwindOnMapDeg`）。日の出・日没（応答の`twilight`。天文計算の値）も同じパネルの、観測の表の下に置く。
+生成物`vocabulary.ts`で配り、画面が持つのは分類ごとのアイコン〔夜に絵を変える分類は夜のアイコンも〕だけ）。バーの風の矢印は、地図の上の基準で風下を指し、地図が今当てている向き（`MapViewport`の`bearing`）の分だけ戻して回す（`lib/cardinalLabel.ts: downwindOnMapDeg`）。
+走行中のバーには、走りの数字の右に風だけを出す。
 
-その下に、今日の近くの格子点の値（`GridPointToday.tsx`、backendの`GET /api/weather`）を置く。値は利用者の地点ではなく格子点の値そのものなので、
-見出し「今日」の隣に、`mapDisplay.modelValueDisclaimer`を開く(i)と格子点の方位と距離（「北東3.2km先の格子点」）を出す。
-幅を広げずに読めるよう、1時間ごとの値の幅（気温の最低〜最高・降水量と風速の最大）を1行にまとめ、時刻ごとの気温・降水量・風は
-行の見出しをアイコンにした横にスクロールする表にする。最も高い・低い値は日の最高・最低気温と読ませない（「〜」で幅として出す）。
-風の矢印はバーと同じく地図の向きに合わせて回し、降水量は「降っていない」の境（`weather-scales.json`）未満を「-」にして表では薄くする。
-表の時刻が応答の`latest_run_end`から先を含むなら、`latest_run_end`から先は前に出た予報の値だと、表の下に但し書きを出す。
-取得に失敗したらその旨の1行だけを出す。
+バー（走行中は風）を押すと、どちらの画面でも上のバーのすぐ下の同じ所に、同じ中身（`WeatherDetail.tsx`）が開く（390pxの幅ではバーへ
+並べる余地が無く、並べると警報のバッジが画面の外へ押し出される）。走行中は曲がる所の案内を覆うので、動き出したら閉じる
+（`features/ride/rideFix.ts: isMoving`）。動いている間に自分で開いたものは閉じない。
+
+- 上に今の観測値: 気温（体感温度）・風（最大瞬間風速）・直近10分間の降水量（24時間の降水量）。
+- 下に今日か明日の1枚の図（`ForecastChart.tsx`。並べる値は`forecastDay.ts: forecastDay`が切り出す）。今日は今の正時から、明日は0時から、
+  24時までを1本の時刻の横軸に収める。気象庁の天気・降水確率・最大風速の段・注意報級の時間帯（`GET /api/weather/area-forecast`）は
+  気象庁の区切りのまま、格子点の気温と降水量（`GET /api/weather`）は1時間ごとに描く。降水量はその時刻までの1時間の量なので、棒は前の時刻との間に
+  立てる。図に触れると、一番近い時刻の値を日の出・日没の所に出す。
+- 格子点の値は利用者の地点の値でも予報でもないので、「計算値」と書き、(i)に`mapDisplay.modelValueDisclaimer`と格子点の方位と距離を出す。
+  (i)には観測所名と観測の時刻も出す。時刻が応答の`latest_run_end`から先を含むなら、そこから先は前に出た計算の値だと但し書きを出す。
+- どちらかが取れなければ、取れた分だけを描き、取れなかった旨の1行を出す。
 
 観測値と警告（`useWeatherConditions.ts`）の取得の失敗は、間隔ごとの取り直しが決着するまで出したままにする（値の無いまま取り直すと
 取得の仕組みは失敗を消して読み込み中へ戻すので、そのまま出すと取り直しのたびに印が消えて回復したように見える）。

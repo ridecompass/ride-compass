@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Literal
 
 import numpy as np
@@ -62,7 +62,7 @@ class GridPointHours(StrictModel):
     distance_km: float
     #: 地点から格子点を見た方位（北=0、東=90）。
     bearing_deg: int
-    #: 今の正時から明日の終わりまでの正時。
+    #: 今の正時から明日の24時までの正時。
     times: list[ForecastTime]
     temperature_c: list[float | None]
     #: その時刻までの1時間の降水量。
@@ -83,9 +83,10 @@ def grid_point_hours(
     precipitation_mm: np.ndarray,
     latest_run_end: datetime,
 ) -> GridPointHours:
-    """格子点1つの時系列（値の配列は`times`の並び）から、先頭の時刻の日とその次の日を切り出す。"""
-    last_day = times[0].date() + timedelta(days=1)
-    hours = sum(1 for time in times if time.date() <= last_day)
+    """格子点1つの時系列（値の配列は`times`の並び）から、先頭の時刻の日とその次の日を切り出す（降水量はその時刻までの1時間の量なので、
+    次の日の24時も入れる）。"""
+    end = datetime.combine(times[0].date() + timedelta(days=2), time.min)
+    hours = sum(1 for at in times if at <= end)
     return GridPointHours(
         distance_km=round(haversine_distance_km(location, grid_point), _DISTANCE_KM_DECIMALS),
         bearing_deg=compass_degrees(bearing_between(location, grid_point)),

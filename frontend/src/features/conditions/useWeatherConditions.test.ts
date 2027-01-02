@@ -5,8 +5,9 @@ import { heldReplies, inTurn, onBackend } from "@/testing/backendServer";
 import { settle } from "@/testing/settle";
 import {
   AMEDAS,
+  AREA_FORECAST,
   FLOOD,
-  GRID_POINT_TODAY,
+  GRID_POINT_HOURS,
   NO_WARNINGS,
   TOKYO,
   WARNINGS,
@@ -40,11 +41,12 @@ describe("useWeatherConditions 取得の時機", () => {
     expect(result.current).toMatchObject({ amedas: null, warningBadgeItems: [] });
   });
 
-  it("位置が決まったら、実測・今日の近くの格子点の値・警報・暑さ指数・氾濫予報をその位置で取る", async () => {
+  it("位置が決まったら、実測・近くの格子点の値・地域の予報・警報・暑さ指数・氾濫予報をその位置で取る", async () => {
     // どの口も、問い合わせた緯度・経度を値に書いて返す。
     const at = ({ query }: { query: Record<string, string> }) => `${query.latitude},${query.longitude}`;
     onBackend("GET", AMEDAS, (request) => Response.json({ place: at(request) }));
-    onBackend("GET", GRID_POINT_TODAY, (request) => Response.json({ place: at(request) }));
+    onBackend("GET", GRID_POINT_HOURS, (request) => Response.json({ place: at(request) }));
+    onBackend("GET", AREA_FORECAST, (request) => Response.json({ forecast: { place: at(request) } }));
     onBackend("GET", WARNINGS, (request) =>
       Response.json({ warnings: [{ code: "03", name: `警報@${at(request)}`, level: "warning", additions: [] }] }),
     );
@@ -60,7 +62,8 @@ describe("useWeatherConditions 取得の時機", () => {
     const tokyo = `${TOKYO.latitude},${TOKYO.longitude}`;
     await vi.waitFor(() => {
       expect(result.current.amedas).toEqual({ place: tokyo });
-      expect(result.current.gridPointToday).toEqual({ place: tokyo });
+      expect(result.current.gridPointHours).toEqual({ place: tokyo });
+      expect(result.current.areaForecast).toEqual({ place: tokyo });
       expect(result.current.warningBadgeItems.map((item) => item.label)).toEqual([
         `警報@${tokyo}`,
         `暑さ指数@${tokyo}`,

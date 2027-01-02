@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DebugConsole from "@/components/DebugConsole/DebugConsole";
 import HeaderMenu from "@/components/HeaderMenu/HeaderMenu";
 import WarningBadgeList from "@/features/conditions/WarningBadge/WarningBadge";
 import WeatherPanel from "@/features/conditions/WeatherPanel/WeatherPanel";
-import { observedWind } from "@/features/conditions/observedWind";
 import { useWeatherConditions, type WarningRoute } from "@/features/conditions/useWeatherConditions";
 import RideBar from "@/features/ride/RideBar/RideBar";
+import { isMoving } from "@/features/ride/rideFix";
 import type { RideRemaining } from "@/features/ride/rideRemaining";
 import { clientConfigFetchFailure, useClientConfig } from "@/hooks/useClientConfig";
 import { costAxisCatalogFetchFailure, useCostAxisCatalog } from "@/hooks/useCostAxisCatalog";
@@ -29,6 +29,8 @@ interface HomeHeaderProps {
   warningRoute: WarningRoute | null;
   locationFailure: FetchFailure | null;
   mapBearingDeg: number;
+  /** 地図に雨雲を出す。 */
+  onShowRainRadar: () => void;
   onRedrawMap: () => void;
   onStartUsageGuide: () => void;
   onShowIntro: () => void;
@@ -43,19 +45,28 @@ export default function HomeHeader({
   warningRoute,
   locationFailure,
   mapBearingDeg,
+  onShowRainRadar,
   onRedrawMap,
   onStartUsageGuide,
   onShowIntro,
 }: HomeHeaderProps) {
   const debugEnabled = useDebugEnabled();
-  const rowRef = useCramped<HTMLElement>();
+  const headerRef = useRef<HTMLElement>(null);
+  const crampedRef = useCramped<HTMLElement>();
+  const rowRef = useCallback(
+    (row: HTMLElement | null) => {
+      headerRef.current = row;
+      return crampedRef(row);
+    },
+    [crampedRef],
+  );
   const [debugConsoleOpen, setDebugConsoleOpen] = useState(false);
   // デバッグモードの間は、画面を止めた長いコマをデバッグログへ出す（重さの原因を利用者の端末で測る）。
   useEffect(() => (debugEnabled ? observeLongFrames() : undefined), [debugEnabled]);
 
   // 最寄りの実測・警報の類（位置が分かってから、位置が変わるたびに取る。仮の地点では取らない）。
-  const { amedas, amedasError, gridPointToday, gridPointTodayError, warningBadgeItems, warningFetchFailures } =
-    useWeatherConditions(location, originLocated, ridingAt, warningRoute);
+  const conditions = useWeatherConditions(location, originLocated, ridingAt, warningRoute);
+  const { warningBadgeItems, warningFetchFailures } = conditions;
   const clientConfigFailure = clientConfigFetchFailure(useClientConfig());
   const costAxisCatalogFailure = costAxisCatalogFetchFailure(useCostAxisCatalog());
   const headerFetchFailures = useMemo(
@@ -66,6 +77,21 @@ export default function HomeHeader({
       ...(costAxisCatalogFailure ? [costAxisCatalogFailure] : []),
     ],
     [locationFailure, warningFetchFailures, clientConfigFailure, costAxisCatalogFailure],
+  );
+
+  const weather = (
+    <WeatherPanel
+      amedas={conditions.amedas}
+      error={conditions.amedasError}
+      hours={conditions.gridPointHours}
+      hoursError={conditions.gridPointHoursError}
+      forecast={conditions.areaForecast}
+      forecastError={conditions.areaForecastError}
+      mapBearingDeg={mapBearingDeg}
+      riding={ride === null ? null : { moving: isMoving(ride.speedKmh) }}
+      barRef={headerRef}
+      onShowRainRadar={onShowRainRadar}
+    />
   );
 
   return (
@@ -80,24 +106,12 @@ export default function HomeHeader({
         )}
       >
         {ride !== null ? (
-          <RideBar
-            remaining={ride.remaining}
-            offRoute={ride.offRoute}
-            mapBearingDeg={mapBearingDeg}
-            speedKmh={ride.speedKmh}
-            wind={observedWind(amedas)}
-          />
+          <RideBar remaining={ride.remaining} offRoute={ride.offRoute} speedKmh={ride.speedKmh}>
+            {weather}
+          </RideBar>
         ) : (
           // 観測のバーは左端に固定して常に見せる。入り切らないときに隠れるのは警報の側。
-          <div className="left-0 flex flex-shrink-0 items-center gap-2 sticky z-1 bg-surface">
-            <WeatherPanel
-              amedas={amedas}
-              error={amedasError}
-              today={gridPointToday}
-              todayError={gridPointTodayError}
-              mapBearingDeg={mapBearingDeg}
-            />
-          </div>
+          <div className="left-0 flex flex-shrink-0 items-center gap-2 sticky z-1 bg-surface">{weather}</div>
         )}
         <div className="ml-auto flex flex-shrink-0 items-center gap-2">
           <WarningBadgeList items={warningBadgeItems} failures={headerFetchFailures} />

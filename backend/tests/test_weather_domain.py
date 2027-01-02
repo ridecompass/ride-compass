@@ -55,13 +55,13 @@ def test_weather_categories_hold_exactly_the_derived_codes():
 
 
 def test_a_grid_point_gives_its_hourly_values_until_the_end_of_tomorrow_with_where_it_lies():
-    """明後日の値は入らない。"""
+    """明日の24時までの1時間の降水量も明日の分で、その先の値は入らない。"""
     nan = float("nan")
 
     hours = grid_point_hours(
         LatLonPoint(35.0, 139.0),
         LatLonPoint(35.0, 139.0625),
-        [datetime(2026, 10, 19, 23), datetime(2026, 10, 20, 0), datetime(2026, 10, 20, 23), datetime(2026, 10, 21, 0)],
+        [datetime(2026, 10, 19, 23), datetime(2026, 10, 20, 0), datetime(2026, 10, 21, 0), datetime(2026, 10, 21, 1)],
         temperature_c=np.array([12.34, nan, 15.06, 30.0]),
         precipitation_mm=np.array([nan, 0.0, 1.26, 3.0]),
         latest_run_end=datetime(2026, 10, 20, 23),
@@ -70,7 +70,7 @@ def test_a_grid_point_gives_its_hourly_values_until_the_end_of_tomorrow_with_whe
     assert hours.model_dump() == {
         "distance_km": 5.7,
         "bearing_deg": 90,
-        "times": ["2026-10-19T23:00", "2026-10-20T00:00", "2026-10-20T23:00"],
+        "times": ["2026-10-19T23:00", "2026-10-20T00:00", "2026-10-21T00:00"],
         "temperature_c": [12.3, None, 15.1],
         "precipitation_mm": [None, 0.0, 1.3],
         "latest_run_end": "2026-10-20T23:00",
