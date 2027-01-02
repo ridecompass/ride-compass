@@ -1,10 +1,10 @@
 /**
- * 走りの帯（`features/ride/RideBar/RideBar.tsx`）——走行モードの間、画面の上の1行にルートの残り・到着予想・今の速さ・風を出す。
+ * 走りの帯（`features/ride/RideBar/RideBar.tsx`）——走行モードの間、画面の上の1行にルートの残り・到着予想・今の速さを出す。
  *
  * ここで見ないもの:
  * - 走行モードの間だけ天気の帯の代わりに出ること・ルートを外れている間だけ外れたと出すこと → `app/page.ride.test.tsx`
  * - 残りと到着予想の出し方 → `rideRemaining.test.ts`
- * - 風の矢印を地図の向きに合わせて回すこと → `features/conditions/WeatherPanel/WeatherPanel.test.tsx`
+ * - 速さの右の風 → `features/conditions/WeatherPanel/WeatherPanel.test.tsx`
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const shownStats = () =>
 type Props = Parameters<typeof RideBar>[0];
 
 function props(overrides: Partial<Props> = {}): Props {
-  return { remaining: null, offRoute: false, mapBearingDeg: 0, speedKmh: null, wind: null, ...overrides };
+  return { remaining: null, offRoute: false, speedKmh: null, ...overrides };
 }
 
 describe("RideBar", () => {
@@ -33,17 +33,6 @@ describe("RideBar", () => {
   ])("$case", ({ speedKmh, text }) => {
     render(<RideBar {...props({ speedKmh })} />);
     expect(bar()).toHaveTextContent(text);
-  });
-
-  it("風があれば向きと速さを出し、無ければ出さない", () => {
-    const { rerender } = render(
-      <RideBar {...props({ wind: { directionDeg: 180, directionLabel: "南", speedMs: 3.24 } })} />,
-    );
-    expect(bar()).toHaveTextContent("南");
-    expect(bar()).toHaveTextContent("3.2m/s");
-
-    rerender(<RideBar {...props()} />);
-    expect(bar()).not.toHaveTextContent("m/s");
   });
 
   it.each([

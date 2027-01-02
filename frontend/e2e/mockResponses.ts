@@ -120,31 +120,26 @@ export function amedasObservationFixture(): AmedasObservation {
     apparent_temperature_c: null,
     wind_speed_ms: 2.1,
     wind_direction: { deg: 90, label: "東" },
+    max_gust_ms: null,
     precipitation_10min_mm: null,
+    precipitation_24h_mm: null,
     weather_code: null,
     twilight: null,
+    tomorrow_twilight: null,
     valid_area: null,
   };
 }
 
-// 今日の近くの格子点の値のフィクスチャ。天気のパネルの表が横に並ぶ幅を出すため、0時から23時までの24時間を持つ。
-export function gridPointTodayFixture(): components["schemas"]["GridPointToday"] {
-  const hours = Array.from({ length: 24 }, (_, hour) => hour);
+// 近くの格子点の今日と明日の値のフィクスチャ。
+export function gridPointHoursFixture(): components["schemas"]["GridPointHours"] {
+  const hours = Array.from({ length: 48 }, (_, hour) => hour);
   return {
-    latitude: 35.75,
-    longitude: 139.75,
     distance_km: 1.1,
     bearing_deg: 45,
-    times: hours.map((hour) => `2026-01-01T${String(hour).padStart(2, "0")}:00`),
+    times: hours.map((hour) => `2026-01-0${1 + Math.floor(hour / 24)}T${String(hour % 24).padStart(2, "0")}:00`),
     temperature_c: hours.map((hour) => 12 + Math.round(6 * Math.sin((Math.PI * (hour - 8)) / 12) * 10) / 10),
     precipitation_mm: hours.map((hour) => (hour >= 15 && hour <= 17 ? 1.5 : 0)),
-    wind_speed_ms: hours.map((hour) => 2 + (hour % 5)),
-    wind_direction_deg: hours.map((hour) => (hour * 15) % 360),
-    highest_hourly_temperature_c: 18,
-    lowest_hourly_temperature_c: 6,
-    highest_hourly_precipitation_mm: 1.5,
-    highest_hourly_wind_speed_ms: 6,
-    latest_run_end: "2026-01-02T00:00",
+    latest_run_end: "2026-01-03T00:00",
   };
 }
 

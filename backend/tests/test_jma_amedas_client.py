@@ -1,6 +1,6 @@
 """`infrastructure/jma_amedas_client.py`——気象庁アメダスの観測所マスタ・最新時刻・観測値の取得と、応答の形の解き方。
 
-入口は`fetch_station_table`・`fetch_latest_observation_time`・`fetch_observation_map`の3つで、気象庁の代役（respx）へ
+入口は`fetch_station_table`・`fetch_latest_observation_time`・`fetch_observation_map`・`fetch_max_gust`の4つで、気象庁の代役（respx）へ
 本物の`httpx.AsyncClient`を向けて呼ぶ。見るのは、返る値（`AmedasStation`・`AmedasReading`（風向コードの読み替えを含む）・時刻）と、取得に失敗したときの
 None、最新時刻をキャッシュ中に引き直さないこと。
 
@@ -19,7 +19,7 @@ import respx
 
 from app.domain.jma_amedas import WindDirection
 from app.infrastructure import jma_amedas_client
-from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_station_table_cache
+from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_max_gust_cache, new_station_table_cache
 from tests.fake_http import answering, client_for
 
 
@@ -71,6 +71,7 @@ _FULL_READING = {
     "precipitation10m": [0.5, 0],
     "sun10m": [4, 0],
     "precipitation1h": [2.0, 0],
+    "precipitation24h": [12.5, 0],
 }
 
 
@@ -91,6 +92,7 @@ async def test_observation_map_is_requested_by_the_jst_time():
             wind_speed_ms=3.2,
             wind_direction=WindDirection(deg=180.0, label="南"),
             precipitation_10min_mm=0.5,
+            precipitation_24h_mm=12.5,
         )
     }
 
@@ -112,3 +114,24 @@ async def test_the_sixteen_codes_go_round_clockwise_in_equal_steps():
     degrees = [(await _wind_direction(code)).deg for code in range(1, 17)]  # type: ignore[union-attr]
     steps = [(later - earlier) % 360 for earlier, later in zip(degrees, degrees[1:] + degrees[:1], strict=True)]
     assert steps == [22.5] * 16
+
+
+# --- 最大瞬間風速 ---
+
+
+@pytest.mark.parametrize(("entry", "gust"), [({"wind": [3.9, 0], "gust": [8.9, 0]}, 8.9), ({"wind": [3.9, 0]}, None)])
+async def test_the_gust_is_read_from_the_stations_file_that_holds_the_time(entry, gust):
+    """観測所ごとの値は、JSTの3時間ごとのファイルに10分おきに並ぶ。風を測らない観測所は欄を持たない。"""
+    router = respx.Router()
+    url = jma_amedas_client.AMEDAS_STATION_URL_TEMPLATE.format(station_id="44132", day="20260829", hour=15)
+    router.get(url).respond(json={"20260829165000": {"gust": [20.0, 0]}, "20260829170000": entry})
+
+    observed_at = datetime(2026, 8, 29, 8, 0, tzinfo=timezone.utc)
+
+    assert await jma_amedas_client.fetch_max_gust(client_for(router), "44132", observed_at, new_max_gust_cache()) == gust
+
+
+async def test_at_midnight_the_gust_of_the_day_before_is_not_read_as_todays():
+    midnight = datetime(2026, 8, 28, 15, 0, tzinfo=timezone.utc)
+
+    assert await jma_amedas_client.fetch_max_gust(client_for(respx.Router()), "44132", midnight, new_max_gust_cache()) is None

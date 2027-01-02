@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies import (
     get_amedas_service,
+    get_area_forecast_service,
     get_flood_service,
     get_warning_service,
     get_warning_timeline_service,
@@ -31,15 +32,17 @@ from app.api.dependencies import (
 from app.config import settings
 from app.domain.flood_forecast import ActiveFloodForecast
 from app.domain.jma_amedas import AmedasObservation, WindDirection
+from app.domain.jma_area_forecast import ForecastSlot, RainChance
 from app.domain.jma_warning import ActiveWarning
 from app.domain.msm_grid import MsmGridForecast, MsmGridPointForecast
 from app.domain.time_zone import JST
 from app.domain.twilight import Twilight
-from app.domain.weather import GridPointToday
+from app.domain.weather import GridPointHours
 from app.infrastructure import rate_limiter
 from app.infrastructure.jma_amedas_store import AmedasUnavailableError
 from app.infrastructure.msm_client import MsmUnavailableError
 from app.main import app
+from app.services.area_forecast_service import AreaForecast, PointAreaForecast
 from app.services.flood_service import FloodForecasts
 from app.services.warning_service import WeatherWarnings
 from app.services.warning_timeline_service import (
@@ -78,8 +81,11 @@ AMEDAS = AmedasObservation(
     apparent_temperature_c=27.8,
     wind_speed_ms=3.5,
     wind_direction=WindDirection(deg=180.0, label="南"),
+    max_gust_ms=12.3,
     precipitation_10min_mm=0.0,
+    precipitation_24h_mm=2.5,
     twilight=Twilight(sunrise="2026-08-29T05:12:00+09:00", sunset="2026-08-29T18:41:00+09:00"),
+    tomorrow_twilight=None,
     weather_code=0,
     valid_area=None,
 )
@@ -94,21 +100,30 @@ MSM_GRID = MsmGridForecast(
     ],
     latest_run_end=datetime(2026, 10, 9, 0, 0),
 )
-GRID_POINT_TODAY = GridPointToday(
-    latitude=35.7,
-    longitude=139.75,
+GRID_POINT_HOURS = GridPointHours(
     distance_km=2.1,
     bearing_deg=338,
     times=[datetime(2026, 10, 19, 23, 0)],
     temperature_c=[14.2],
     precipitation_mm=[None],
-    wind_speed_ms=[3.1],
-    wind_direction_deg=[350.0],
-    highest_hourly_temperature_c=14.2,
-    lowest_hourly_temperature_c=14.2,
-    highest_hourly_precipitation_mm=None,
-    highest_hourly_wind_speed_ms=3.1,
     latest_run_end=datetime(2026, 10, 21, 0, 0),
+)
+AREA_FORECAST = PointAreaForecast(
+    forecast=AreaForecast(
+        reported_at=datetime(2026, 10, 19, 11, 0, tzinfo=JST),
+        slots=[
+            ForecastSlot(
+                start=datetime(2026, 10, 19, 12, 0, tzinfo=JST), end=datetime(2026, 10, 19, 15, 0, tzinfo=JST),
+                weather="clear", weather_label="晴れ", wind_direction_deg=180.0, wind_direction_label="南",
+                max_wind_from_ms=10, max_wind_to_ms=14, wind_hardness="severe",
+            )
+        ],
+        rain_chances=[
+            RainChance(start=datetime(2026, 10, 19, 12, 0, tzinfo=JST), end=datetime(2026, 10, 19, 18, 0, tzinfo=JST), percent=10)
+        ],
+        advisories=[],
+        valid_area=None,
+    )
 )
 ROUTE_TIMELINE = RouteWarningTimeline(
     areas=[
@@ -156,13 +171,16 @@ class FakeService:
     async def get_status(self, point, now):
         return self._give()
 
+    async def get_forecast(self, point):
+        return self._give()
+
     async def get_forecasts(self, point):
         return self._give()
 
     async def get_nearest_observation(self, point):
         return self._give()
 
-    async def get_grid_point_today(self, point):
+    async def get_grid_point_hours(self, point):
         return self._give()
 
     async def get_msm_grid(self, bbox):
@@ -253,7 +271,11 @@ def test_a_source_that_could_not_be_obtained_is_a_failure_not_an_empty_answer(
         "amedas", settings.weather_amedas_rate_limit_per_minute,
     ),
     (
-        "GET", "/api/weather", {"params": POINT}, get_weather_service, GRID_POINT_TODAY,
+        "GET", "/api/weather/area-forecast", {"params": POINT}, get_area_forecast_service, AREA_FORECAST,
+        "weather-area-forecast", settings.weather_area_forecast_rate_limit_per_minute,
+    ),
+    (
+        "GET", "/api/weather", {"params": POINT}, get_weather_service, GRID_POINT_HOURS,
         "weather", settings.weather_rate_limit_per_minute,
     ),
     (

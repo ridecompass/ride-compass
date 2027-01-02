@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { components } from "@/types/generated/api";
-import { amedasObservationFixture, clientConfigFixture, doneJobFixture, gridPointTodayFixture } from "./mockResponses";
+import { amedasObservationFixture, clientConfigFixture, doneJobFixture, gridPointHoursFixture } from "./mockResponses";
 import { BASEMAP_STYLE_URL } from "@/components/BaseMap/basemapStyle";
 import { accountStatus } from "@/testing/accountStatus";
 import { TWO_COST_AXES } from "@/testing/costAxes";
@@ -59,7 +59,8 @@ export async function installApiMocks(page: Page): Promise<void> {
 
   await page.route(`${API_BASE}/api/weather/amedas*`, (route) => route.fulfill({ json: amedasObservationFixture() }));
   // `*` は `/` を越えないので、`/api/weather/...` の口には当たらない。
-  await page.route(`${API_BASE}/api/weather?*`, (route) => route.fulfill({ json: gridPointTodayFixture() }));
+  await page.route(`${API_BASE}/api/weather?*`, (route) => route.fulfill({ json: gridPointHoursFixture() }));
+  await page.route(`${API_BASE}/api/weather/area-forecast?*`, (route) => route.fulfill({ json: { forecast: null } }));
   // 警告バッジ3種は「警告なし」の成功応答にする。応答しないと取得失敗の印がヘッダーに出る。
   const noWarnings: components["schemas"]["WeatherWarnings"] = { warnings: [], valid_area: null };
   const noWbgt: components["schemas"]["WbgtStatus"] = { reading: null, valid_area: null };

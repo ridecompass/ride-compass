@@ -83,6 +83,11 @@ const MAX_SILENCE_MS = 30_000;
  * 止まっている間も位置を比べると、ときどき地図が動く。 */
 const STOPPED_KMH = 2;
 
+/** 動いていると分かる速さか。速さの分からない間は、動いていると読まない。 */
+export function isMoving(speedKmh: number | null): boolean {
+  return speedKmh !== null && speedKmh >= STOPPED_KMH;
+}
+
 function stopped(fix: Fix): boolean {
   return fix.speedKmh !== null && fix.speedKmh < STOPPED_KMH;
 }

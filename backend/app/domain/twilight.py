@@ -14,7 +14,7 @@ from app.domain.strict_model import StrictModel
 
 
 class Twilight(StrictModel):
-    """地点の当日（JST）の日の出・日没。JST ISO文字列（例: "2026-08-29T05:12:00+09:00"）。"""
+    """地点の1日（JST）の日の出・日没。JST ISO文字列（例: "2026-08-29T05:12:00+09:00"）。"""
 
     sunrise: str
     sunset: str

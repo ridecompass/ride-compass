@@ -14,6 +14,8 @@ from app.infrastructure.simple_api_client import UnexpectedShapeError, cached_fe
 AMEDAS_STATION_TABLE_URL = "https://www.jma.go.jp/bosai/amedas/const/amedastable.json"
 AMEDAS_LATEST_TIME_URL = "https://www.jma.go.jp/bosai/amedas/data/latest_time.txt"
 AMEDAS_OBSERVATION_URL_TEMPLATE = "https://www.jma.go.jp/bosai/amedas/data/map/{timestamp}.json"
+#: 観測所1つの10分ごとの値。3時間ごとのファイルに分かれ、`hour`はその始まり。
+AMEDAS_STATION_URL_TEMPLATE = "https://www.jma.go.jp/bosai/amedas/data/point/{station_id}/{day}_{hour:02d}.json"
 
 #: 気象庁アメダスの配信間隔（毎正時から10分おき）。
 AMEDAS_REFRESH_INTERVAL_MINUTES = 10
@@ -21,6 +23,8 @@ AMEDAS_REFRESH_INTERVAL_MINUTES = 10
 # 観測所マスタは行政区画変更等でしか変わらない。最新観測時刻は10分更新の鮮度に合わせる。
 _STATION_TABLE_CACHE_TTL_SECONDS = 24 * 60 * 60
 _LATEST_TIME_CACHE_TTL_SECONDS = 5 * 60
+
+_STATION_FILE_HOURS = 3
 
 
 def new_station_table_cache() -> TTLCache:
@@ -31,6 +35,11 @@ def new_station_table_cache() -> TTLCache:
 def new_latest_time_cache() -> TTLCache:
     """`fetch_latest_observation_time`へ渡すキャッシュ。"""
     return TTLCache(maxsize=1, ttl=_LATEST_TIME_CACHE_TTL_SECONDS)
+
+
+def new_max_gust_cache() -> TTLCache:
+    """`fetch_max_gust`へ渡すキャッシュ。鍵に観測の時刻が入るので、次の観測が出れば引き直す。"""
+    return TTLCache(maxsize=512, ttl=AMEDAS_REFRESH_INTERVAL_MINUTES * 60)
 
 
 @dataclass(frozen=True)
@@ -50,6 +59,7 @@ class AmedasReading:
     #: 静穏（方位不定）・欠測ならNone。
     wind_direction: WindDirection | None
     precipitation_10min_mm: float | None
+    precipitation_24h_mm: float | None
 
 
 def _degree_minute(value: list) -> float:
@@ -95,6 +105,7 @@ def _parse_reading(raw: dict) -> AmedasReading:
         wind_speed_ms=_first_value(raw.get("wind")),
         wind_direction=_wind_direction(_first_value(raw.get("windDirection"))),
         precipitation_10min_mm=_first_value(raw.get("precipitation10m")),
+        precipitation_24h_mm=_first_value(raw.get("precipitation24h")),
     )
 
 
@@ -144,3 +155,24 @@ async def fetch_observation_map(
         return {station_id: _parse_reading(raw) for station_id, raw in payload.items()}
 
     return await cached_fetch("weather:jma-amedas-observation", fetch, timestamp=timestamp)
+
+
+async def fetch_max_gust(
+    client: httpx.AsyncClient, station_id: str, observed_at: datetime, cache: TTLCache
+) -> float | None:
+    """観測所の、`observed_at`の日の始まりからその時刻までの最大瞬間風速（m/s）。測っていない・欠測ならNone。
+
+    気象庁の記録は、0時0分には前の日の最大を載せ、0時10分からその日の最大になる。0時0分は、まだその日の値が無いのでNone。
+    """
+    time = as_jst(observed_at)
+    if (time.hour, time.minute) == (0, 0):
+        return None
+
+    async def fetch() -> float | None:
+        url = AMEDAS_STATION_URL_TEMPLATE.format(
+            station_id=station_id, day=time.strftime("%Y%m%d"), hour=time.hour // _STATION_FILE_HOURS * _STATION_FILE_HOURS)
+        payload = await get_json(client, url, dict, "station observations are")
+        return _first_value(payload[time.strftime("%Y%m%d%H%M%S")].get("gust"))
+
+    return await cached_fetch(
+        "weather:jma-amedas-gust", fetch, cache=cache, key=(station_id, observed_at), station_id=station_id)

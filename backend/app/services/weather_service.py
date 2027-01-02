@@ -14,7 +14,8 @@ from app.domain.msm_grid import (
 )
 from app.domain.route import Coordinates
 from app.domain.region import BoundingBox
-from app.domain.weather import GridPointToday, grid_point_today
+from app.domain.geo import LatLonPoint
+from app.domain.weather import GridPointHours, grid_point_hours
 from app.domain.wind import ForecastTimes, WeatherForecastSeries
 from app.infrastructure import msm_client
 from app.infrastructure.msm_client import MsmUnavailableError
@@ -33,21 +34,18 @@ class WeatherService:
         forecast = await msm_client.forecast_times()
         return forecast if msm_client.forecast_version() == version else None
 
-    async def get_grid_point_today(self, point: Coordinates) -> GridPointToday:
-        """`point`に最も近いMSMの格子点の、今日の1時間ごとの値（格子点の値のまま）。読めなければ投げる。"""
+    async def get_grid_point_hours(self, point: Coordinates) -> GridPointHours:
+        """`point`に最も近いMSMの格子点の、今日と明日の1時間ごとの値（格子点の値のまま）。読めなければ投げる。"""
         series = await msm_client.read_grid_points(
             np.array([point.latitude], dtype=float), np.array([point.longitude], dtype=float),
         )
         latitudes, longitudes = series.points.coordinates()
-        return grid_point_today(
+        return grid_point_hours(
             point,
-            float(latitudes[0]),
-            float(longitudes[0]),
+            LatLonPoint(float(latitudes[0]), float(longitudes[0])),
             series.times,
             series.temperature_c[0],
             series.precipitation_mm[0],
-            series.wind_u_ms[0],
-            series.wind_v_ms[0],
             series.latest_run_end,
         )
 

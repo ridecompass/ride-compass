@@ -1,11 +1,12 @@
 "use client";
 
-import { HeaderStat, StatValue, WindValue, type HeaderWind } from "@/components/HeaderStat/HeaderStat";
+import { HeaderStat, StatValue } from "@/components/HeaderStat/HeaderStat";
 import { GoalFlagIcon, OffRouteIcon } from "@/components/ui/icons/icons";
 import { BicycleIcon, ClockIcon } from "@/components/ui/icons/lucideIcons";
 import { formatKm } from "@/lib/numberFormat";
 import { formatJstHourMinute } from "@/lib/time";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import type { RideRemaining } from "../rideRemaining";
 
@@ -14,14 +15,13 @@ interface RideBarProps {
   remaining: RideRemaining | null;
   /** ルートを外れているか。外れている間、残りと到着予想は外れる前の所のまま止まる。 */
   offRoute: boolean;
-  /** 地図の向き（地図の上が真北から時計回りに何度か）。風の矢印をこの分だけ戻し、地図の上の向きに合わせる。 */
-  mapBearingDeg: number;
   speedKmh: number | null;
-  wind: HeaderWind | null;
+  /** 速さの右に置く、今の風。 */
+  children?: ReactNode;
 }
 
 /** 走行モードの間、画面の上の1行（ふだんは天気の帯）に出す走りの数字（ルートの残り・到着予想・今の速さ・風）。 */
-export default function RideBar({ remaining, offRoute, mapBearingDeg, speedKmh, wind }: RideBarProps) {
+export default function RideBar({ remaining, offRoute, speedKmh, children }: RideBarProps) {
   const t = useTranslations("ride");
   return (
     <div
@@ -58,11 +58,7 @@ export default function RideBar({ remaining, offRoute, mapBearingDeg, speedKmh, 
         <span className="sr-only">{t("bar.speed")}</span>
         <StatValue unit="km/h">{speedKmh === null ? "—" : Math.round(speedKmh)}</StatValue>
       </HeaderStat>
-      {wind !== null && (
-        <HeaderStat>
-          <WindValue wind={wind} mapBearingDeg={mapBearingDeg} />
-        </HeaderStat>
-      )}
+      {children}
     </div>
   );
 }

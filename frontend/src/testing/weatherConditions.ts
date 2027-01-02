@@ -13,7 +13,8 @@ export const AMEDAS = "/api/weather/amedas";
 export const WARNINGS = "/api/weather/warnings";
 export const WBGT = "/api/weather/wbgt";
 export const FLOOD = "/api/weather/flood-forecast";
-export const GRID_POINT_TODAY = "/api/weather";
+export const GRID_POINT_HOURS = "/api/weather";
+export const AREA_FORECAST = "/api/weather/area-forecast";
 
 export const TOKYO = { latitude: 35.68, longitude: 139.76 };
 
@@ -33,7 +34,8 @@ export function serveQuietWeather() {
   onBackend("GET", WARNINGS, json(NO_WARNINGS));
   onBackend("GET", WBGT, json(NO_WBGT));
   onBackend("GET", FLOOD, json(NO_FLOOD));
-  onBackend("GET", GRID_POINT_TODAY, json({ distance_km: 1 }));
+  onBackend("GET", GRID_POINT_HOURS, json({ distance_km: 1 }));
+  onBackend("GET", AREA_FORECAST, json({ forecast: null }));
   return observations;
 }
 

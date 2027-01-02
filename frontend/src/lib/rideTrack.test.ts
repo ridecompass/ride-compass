@@ -50,7 +50,7 @@ afterEach(() => {
 
 describe("走りの記録", () => {
   it("点を送る形の整数で、出来事・初めて出た候補（受けたまま。同じ道の並びでも条件が違えば別に）と条件・始める前からと走る間に見せた予報と一緒に溜め、走り終えたものだけを送る側へ出す", () => {
-    track.noteRideTrackForecast("gridPointToday", { hours: [1] }, START_MS - 60_000);
+    track.noteRideTrackForecast("gridPointHours", { hours: [1] }, START_MS - 60_000);
     track.startRideTrack(START_MS);
     track.recordRideTrackRoute(ROUTE, CONDITIONS, START_MS);
     // 1つの鍵に入れる区切りを2回またぐ数の点。
@@ -62,7 +62,7 @@ describe("走りの記録", () => {
     track.recordRideTrackStatus("resting", START_MS + 132_000);
     track.recordRideTrackStatus("waiting", START_MS + 140_000);
     track.recordRideTrackStatus("following", START_MS + 141_000);
-    track.noteRideTrackForecast("gridPointToday", { hours: [2] }, START_MS + 150_000);
+    track.noteRideTrackForecast("gridPointHours", { hours: [2] }, START_MS + 150_000);
     track.recordRideTrackRoute({ ...ROUTE, edge_ids: ["e3"] }, null, START_MS + 160_000);
     track.recordRideTrackRoute(ROUTE, makeGenerationConditions({ distance_km: 99 }), START_MS + 170_000);
     track.recordRideTrackRoute(ROUTE, CONDITIONS, START_MS + 180_000);
@@ -88,8 +88,8 @@ describe("走りの記録", () => {
     expect(ride.routes).toEqual({ r1: ROUTE, r2: { ...ROUTE, edge_ids: ["e3"] }, r3: ROUTE });
     expect(ride.conditions).toEqual({ r1: CONDITIONS, r3: makeGenerationConditions({ distance_km: 99 }) });
     expect(ride.forecasts).toEqual([
-      { kind: "gridPointToday", receivedAt: "2026-11-15T23:59:00.000Z", value: { hours: [1] } },
-      { kind: "gridPointToday", receivedAt: "2026-11-16T00:02:30.000Z", value: { hours: [2] } },
+      { kind: "gridPointHours", receivedAt: "2026-11-15T23:59:00.000Z", value: { hours: [1] } },
+      { kind: "gridPointHours", receivedAt: "2026-11-16T00:02:30.000Z", value: { hours: [2] } },
     ]);
   });
 

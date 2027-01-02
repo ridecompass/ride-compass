@@ -24,7 +24,7 @@ import { TAP_CONFIRM_MS } from "@/features/map/MapView/tapConfirm";
 import { mapOnScreen, type PointedFeature } from "@/testing/maplibre";
 import { makeGenerationConditions, makeRouteCandidate, makeRouteSegment } from "@/testing/routeFixtures";
 import type { Coordinates, RouteCandidate, SpotPlacement } from "@/types/route";
-import type { AmedasObservation, GridPointToday } from "@/types/weather";
+import type { AmedasObservation, GridPointHours } from "@/types/weather";
 
 export const HERE: Coordinates = { latitude: 35.7, longitude: 139.7 };
 export const DESTINATION: Coordinates = { latitude: 35.6, longitude: 139.73 };
@@ -56,26 +56,21 @@ const OBSERVATION: AmedasObservation = {
   apparent_temperature_c: null,
   wind_speed_ms: null,
   wind_direction: null,
+  max_gust_ms: null,
   precipitation_10min_mm: null,
+  precipitation_24h_mm: null,
   twilight: null,
+  tomorrow_twilight: null,
   weather_code: null,
   valid_area: null,
 };
 
-const GRID_POINT_TODAY: GridPointToday = {
-  latitude: 35.75,
-  longitude: 139.75,
+const GRID_POINT_HOURS: GridPointHours = {
   distance_km: 1,
   bearing_deg: 0,
   times: [],
   temperature_c: [],
   precipitation_mm: [],
-  wind_speed_ms: [],
-  wind_direction_deg: [],
-  highest_hourly_temperature_c: null,
-  lowest_hourly_temperature_c: null,
-  highest_hourly_precipitation_mm: null,
-  highest_hourly_wind_speed_ms: null,
   latest_run_end: "2026-01-01T00:00",
 };
 
@@ -92,7 +87,8 @@ export function serveHome() {
   onSameOrigin("GET", "/api/jma-tile/*", () => Response.json([]));
   onBackend("GET", "/api/jma-tile-index", () => Response.json({ available: false, coverage: null, elements: {} }));
   onBackend("GET", "/api/weather/amedas", () => Response.json(OBSERVATION));
-  onBackend("GET", "/api/weather", () => Response.json(GRID_POINT_TODAY));
+  onBackend("GET", "/api/weather", () => Response.json(GRID_POINT_HOURS));
+  onBackend("GET", "/api/weather/area-forecast", () => Response.json({ forecast: null }));
   onBackend("GET", "/api/weather/warnings", () => Response.json({ warnings: [] }));
   onBackend("GET", "/api/weather/wbgt", () => Response.json({ reading: null }));
   onBackend("GET", "/api/weather/flood-forecast", () => Response.json({ forecasts: [] }));

@@ -86,7 +86,7 @@ describe("走りの記録", () => {
     );
     expect(Object.values(ride.routes)).toEqual([RIDDEN]);
     expect(Object.keys(ride.conditions)).toEqual(Object.keys(ride.routes));
-    expect((ride.forecasts as { kind: string }[]).map(({ kind }) => kind)).toContain("gridPointToday");
+    expect((ride.forecasts as { kind: string }[]).map(({ kind }) => kind)).toContain("gridPointHours");
     expect(ride.app_version).toBe("abc1234");
     expect(pendingRideUploads().length).toBe(1);
 

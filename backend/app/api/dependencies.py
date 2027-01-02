@@ -30,7 +30,8 @@ from app.infrastructure.flood_client import new_flood_cache
 from app.infrastructure.google_identity import GoogleIdTokenVerifier
 from app.infrastructure.gsi_tile_client import NOT_FOUND_MAX_ENTRIES, GsiTileClient
 from app.infrastructure.http_client import get_http_client
-from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_station_table_cache
+from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_max_gust_cache, new_station_table_cache
+from app.infrastructure.jma_area_forecast_client import new_area_forecast_cache
 from app.infrastructure.jma_tile_client import JmaTileClient, JmaTileSharedState
 from app.infrastructure.jma_warning_client import new_area_data_cache, new_warning_cache
 from app.infrastructure.jma_warning_timeline_client import new_timeline_cache
@@ -45,6 +46,7 @@ from app.services.account_service import AccountService
 from app.services.db_status_service import DbStatusService
 from app.services.flood_service import FloodService
 from app.services.graph_service import SEARCH_MEMORY, GraphService, SearchMemory
+from app.services.area_forecast_service import AreaForecastService
 from app.services.jma_amedas_service import JmaAmedasService
 from app.services.jma_tile_prewarm_service import prewarm_ingested_area
 from app.services.landcover_tile_service import get_landcover_tile
@@ -82,6 +84,8 @@ _timeline_cache = new_timeline_cache()
 _flood_cache = new_flood_cache()
 _station_table_cache = new_station_table_cache()
 _latest_time_cache = new_latest_time_cache()
+_max_gust_cache = new_max_gust_cache()
+_area_forecast_cache = new_area_forecast_cache()
 _station_cells_cache = new_cells_cache()
 _point_master_cache = new_point_master_cache()
 _forecast_cache = new_forecast_cache()
@@ -104,12 +108,19 @@ def get_warning_timeline_service():
     )
 
 
+def get_area_forecast_service():
+    return AreaForecastService(
+        get_http_client(), area_data_cache=_area_data_cache, timeline_cache=_timeline_cache, forecast_cache=_area_forecast_cache
+    )
+
+
 def get_amedas_service():
     return JmaAmedasService(
         get_http_client(),
         get_jma_tile_client(),
         station_table_cache=_station_table_cache,
         latest_time_cache=_latest_time_cache,
+        max_gust_cache=_max_gust_cache,
         cells_cache=_station_cells_cache,
     )
 

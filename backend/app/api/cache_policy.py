@@ -129,6 +129,7 @@ ROUTE_POLICIES: Final[tuple[tuple[str, CachePolicy], ...]] = (
     ("/api/weather/wbgt", VOLATILE),
     ("/api/weather/flood-forecast", VOLATILE),
     ("/api/weather/amedas", VOLATILE),
+    ("/api/weather/area-forecast", VOLATILE),
     # ルートの形を本文で送るPOSTで、同じURLの応答を使い回させない。
     ("/api/weather/route-warning-timeline", NO_STORE),
     # 地点の検索（URLに入力の文字列を含むため入力ごとに別エントリになる）

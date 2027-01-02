@@ -103,6 +103,8 @@
   --color-notice-edge: var(--color-notice-edge);
   --color-window: var(--color-window);
   --color-window-border: var(--color-window-border);
+  --color-wind-hard: var(--color-wind-hard);
+  --color-wind-severe: var(--color-wind-severe);
 }
 :root {
   --background: #ffffff;
@@ -156,6 +158,9 @@
    * 知らせの色は使わない（窓は操作する場所で、読むだけの知らせと見分ける）。 */
   --color-window: #f1f3f5;
   --color-window-border: #9ca3af;
+  /* 予報の最大風速の段の、自転車で走りにくい強さ・ほとんど走れない強さ。 */
+  --color-wind-hard: #ca8a04;
+  --color-wind-severe: #ea580c;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -245,6 +250,8 @@
     --color-notice-edge: #60a5fa;
     --color-window: #38383e;
     --color-window-border: #5a5a62;
+    --color-wind-hard: #facc15;
+    --color-wind-severe: #fb923c;
   }
 }
 

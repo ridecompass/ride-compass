@@ -35,8 +35,8 @@ def _columns(values, points: int) -> np.ndarray:
     return np.tile(np.array(values, dtype=float), (points, 1))
 
 
-async def test_the_point_gets_today_at_its_nearest_grid_point(monkeypatch):
-    """`/api/weather`の答え。格子点の位置と、その格子点の今日の時刻の値だけが届く。"""
+async def test_the_point_gets_the_hours_at_its_nearest_grid_point(monkeypatch):
+    """`/api/weather`の答え。地点からの距離と、その格子点の時刻ごとの値が届く。"""
     async def read_grid_points(latitudes, longitudes):
         count = len(latitudes)
         return MsmGridPointWeatherSeries(
@@ -51,11 +51,11 @@ async def test_the_point_gets_today_at_its_nearest_grid_point(monkeypatch):
 
     monkeypatch.setattr(msm_client, "read_grid_points", create_autospec(msm_client.read_grid_points, side_effect=read_grid_points))
 
-    today = await WeatherService().get_grid_point_today(POINT)
+    hours = await WeatherService().get_grid_point_hours(POINT)
 
-    assert (today.latitude, today.longitude) == (35.75, 139.75)
-    assert today.times == [datetime(2026, 10, 7, 23, 0)]
-    assert (today.temperature_c, today.precipitation_mm, today.wind_speed_ms) == ([18.4], [1.3], [3.0])
+    assert hours.distance_km == 1.5
+    assert hours.times == [datetime(2026, 10, 7, 23, 0), datetime(2026, 10, 8, 0, 0)]
+    assert (hours.temperature_c, hours.precipitation_mm) == ([18.4, 10.0], [1.3, 5.0])
 
 
 async def test_the_map_grid_gives_each_grid_point_its_rounded_wind_and_rain_with_missing_values_as_none(monkeypatch):

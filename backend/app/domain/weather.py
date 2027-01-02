@@ -1,18 +1,13 @@
-from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from typing import Literal
 
 import numpy as np
 
 from app.domain.geo import LatLon, LatLonPoint, bearing_between, compass_degrees, haversine_distance_km
-from app.domain.msm import wind_speed_and_direction
 from app.domain.msm_grid import (
     PRECIPITATION_MM_DECIMALS,
     ForecastTime,
     TEMPERATURE_C_DECIMALS,
-    WIND_DIRECTION_DEG_DECIMALS,
-    WIND_SPEED_MS_DECIMALS,
-    rounded_coordinates,
     rounded_rows,
 )
 from app.domain.strict_model import StrictModel
@@ -57,35 +52,21 @@ def derive_observed_weather_code(
 _DISTANCE_KM_DECIMALS = 1
 
 
-class GridPointToday(StrictModel):
-    """地点に最も近いMSMの格子点の、今日の1時間ごとの値（`GET /api/weather`）。
+class GridPointHours(StrictModel):
+    """地点に最も近いMSMの格子点の、今日と明日の1時間ごとの値（`GET /api/weather`）。
 
-    値は格子点の値のままで、地点へ補間しない。最も高い・低い値は、並べた1時間ごとの値から
-    選んだもので、日の最高・最低気温ではない。時刻の配列と値の配列の並びは揃う。
+    値は格子点の値のままで、地点へ補間しない。時刻の配列と値の配列の並びは揃う。
     """
 
-    #: 格子点の位置。
-    latitude: float
-    longitude: float
     #: 地点から格子点までの距離[km]。
     distance_km: float
     #: 地点から格子点を見た方位（北=0、東=90）。
     bearing_deg: int
-    #: 今の正時から今日の終わりまでの正時。
+    #: 今の正時から明日の24時までの正時。
     times: list[ForecastTime]
     temperature_c: list[float | None]
     #: その時刻までの1時間の降水量。
     precipitation_mm: list[float | None]
-    wind_speed_ms: list[float | None]
-    #: 風が吹いてくる方位（北=0、東=90）。
-    wind_direction_deg: list[float | None]
-    #: 1時間ごとの気温の中で最も高い値・最も低い値。
-    highest_hourly_temperature_c: float | None
-    lowest_hourly_temperature_c: float | None
-    #: 1時間ごとの降水量の中で最も多い値。
-    highest_hourly_precipitation_mm: float | None
-    #: 1時間ごとの風速の中で最も強い値。
-    highest_hourly_wind_speed_ms: float | None
     #: 最新のrunの予報の終わり（`domain/msm_grid.py: MsmGridForecast.latest_run_end`）。
     latest_run_end: ForecastTime
 
@@ -94,43 +75,23 @@ def _rounded(values: np.ndarray, digits: int) -> list[float | None]:
     return rounded_rows(np.asarray(values, dtype=float)[np.newaxis, :], digits)[0]
 
 
-def _extreme(values: list[float | None], pick: Callable[[list[float]], float]) -> float | None:
-    present = [value for value in values if value is not None]
-    return pick(present) if present else None
-
-
-def grid_point_today(
+def grid_point_hours(
     location: LatLon,
-    grid_latitude: float,
-    grid_longitude: float,
+    grid_point: LatLonPoint,
     times: list[datetime],
     temperature_c: np.ndarray,
     precipitation_mm: np.ndarray,
-    wind_u_ms: np.ndarray,
-    wind_v_ms: np.ndarray,
     latest_run_end: datetime,
-) -> GridPointToday:
-    """格子点1つの時系列（値の配列は`times`の並び）から、先頭の時刻と同じ日付の時刻を今日として切り出す。"""
-    hours = sum(1 for time in times if time.date() == times[0].date())
-    speed, direction = wind_speed_and_direction(wind_u_ms[:hours], wind_v_ms[:hours])
-    temperature = _rounded(temperature_c[:hours], TEMPERATURE_C_DECIMALS)
-    precipitation = _rounded(precipitation_mm[:hours], PRECIPITATION_MM_DECIMALS)
-    wind_speed = _rounded(speed, WIND_SPEED_MS_DECIMALS)
-    grid_point = LatLonPoint(grid_latitude, grid_longitude)
-    latitude, longitude = rounded_coordinates(np.array([grid_latitude, grid_longitude]))
-    return GridPointToday(
-        latitude=latitude,
-        longitude=longitude,
+) -> GridPointHours:
+    """格子点1つの時系列（値の配列は`times`の並び）から、先頭の時刻の日とその次の日を切り出す（降水量はその時刻までの1時間の量なので、
+    次の日の24時も入れる）。"""
+    end = datetime.combine(times[0].date() + timedelta(days=2), time.min)
+    hours = sum(1 for at in times if at <= end)
+    return GridPointHours(
         distance_km=round(haversine_distance_km(location, grid_point), _DISTANCE_KM_DECIMALS),
         bearing_deg=compass_degrees(bearing_between(location, grid_point)),
         times=times[:hours],
-        temperature_c=temperature,
-        precipitation_mm=precipitation,
-        wind_speed_ms=wind_speed,
-        wind_direction_deg=_rounded(direction, WIND_DIRECTION_DEG_DECIMALS),
-        highest_hourly_temperature_c=_extreme(temperature, max),
-        lowest_hourly_temperature_c=_extreme(temperature, min),
-        highest_hourly_precipitation_mm=_extreme(precipitation, max),
-        highest_hourly_wind_speed_ms=_extreme(wind_speed, max),
+        temperature_c=_rounded(temperature_c[:hours], TEMPERATURE_C_DECIMALS),
+        precipitation_mm=_rounded(precipitation_mm[:hours], PRECIPITATION_MM_DECIMALS),
         latest_run_end=latest_run_end,
     )

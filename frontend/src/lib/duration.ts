@@ -35,3 +35,4 @@ export function formatDurationShort(seconds: number): string {
   if (!reachesMinute(seconds)) return translate("common.underOneMinute");
   return formatMinutes(seconds);
 }
+export const DAY_MS = 24 * HOUR_MS;
