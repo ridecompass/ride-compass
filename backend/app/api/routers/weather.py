@@ -5,6 +5,7 @@ from pydantic import ValidationError
 
 from app.api.dependencies import (
     get_amedas_service,
+    get_area_forecast_service,
     get_flood_service,
     get_warning_service,
     get_warning_timeline_service,
@@ -19,7 +20,8 @@ from app.domain.msm_grid import MsmGridForecast
 from app.domain.region import BoundingBox
 from app.domain.route import Coordinates
 from app.domain.time_zone import JST
-from app.domain.weather import GridPointToday
+from app.domain.weather import GridPointHours
+from app.services.area_forecast_service import AreaForecastService, PointAreaForecast
 from app.services.flood_service import FloodForecasts, FloodService
 from app.services.warning_service import WarningService, WeatherWarnings
 from app.services.warning_timeline_service import (
@@ -100,17 +102,30 @@ async def get_amedas(
     return await amedas_service.get_nearest_observation(Coordinates(latitude=latitude, longitude=longitude))
 
 
-@router.get("/api/weather", response_model=GridPointToday)
+@router.get("/api/weather/area-forecast", response_model=PointAreaForecast)
+async def get_area_forecast(
+    http_request: Request,
+    latitude: Latitude,
+    longitude: Longitude,
+    area_forecast_service: AreaForecastService = Depends(get_area_forecast_service),
+) -> PointAreaForecast:
+    """地点が入る地域の、気象庁の予報（3時間ごとの天気と風・6時間ごとの降水確率）と注意報級の時間帯を、気象庁の区切りのまま返す。
+    どれか1つでも取得に失敗したら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める。空の応答は「どの地域にも入らない」だけを表す）。"""
+    enforce_rate_limit(http_request, "weather-area-forecast", settings.weather_area_forecast_rate_limit_per_minute)
+    return await area_forecast_service.get_forecast(Coordinates(latitude=latitude, longitude=longitude))
+
+
+@router.get("/api/weather", response_model=GridPointHours)
 async def get_weather(
     http_request: Request,
     latitude: Latitude,
     longitude: Longitude,
     weather_service: WeatherService = Depends(get_weather_service),
-) -> GridPointToday:
-    """地点に最も近い数値予報モデル（MSM）の格子点の、今日の1時間ごとの気温・降水量・風（格子点の値のまま）と、その格子点の
-    位置・地点からの距離と方位。MSMを読めないか、地点が格子の外なら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める）。"""
+) -> GridPointHours:
+    """地点に最も近い数値予報モデル（MSM）の格子点の、今日と明日の1時間ごとの気温・降水量（格子点の値のまま）と、地点からその格子点までの
+    距離と方位。MSMを読めないか、地点が格子の外なら失敗を返す（状態は`api/failure_replies.py: failure_reply`が決める）。"""
     enforce_rate_limit(http_request, "weather", settings.weather_rate_limit_per_minute)
-    return await weather_service.get_grid_point_today(Coordinates(latitude=latitude, longitude=longitude))
+    return await weather_service.get_grid_point_hours(Coordinates(latitude=latitude, longitude=longitude))
 
 
 @router.get("/api/weather/msm-grid", response_model=MsmGridForecast)

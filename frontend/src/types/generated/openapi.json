@@ -553,6 +553,57 @@
         }
       }
     },
+    "/api/weather/area-forecast": {
+      "get": {
+        "operationId": "get_area_forecast_api_weather_area_forecast_get",
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Latitude"
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Longitude"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointAreaForecast"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/weather": {
       "get": {
         "operationId": "get_weather_api_weather_get",
@@ -586,7 +637,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GridPointToday"
+                  "$ref": "#/components/schemas/GridPointHours"
                 }
               }
             }
@@ -2296,6 +2347,32 @@
         ],
         "title": "ActiveWarning"
       },
+      "AdvisorySpan": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "start",
+          "end"
+        ],
+        "title": "AdvisorySpan"
+      },
       "AmedasObservation": {
         "properties": {
           "station_name": {
@@ -2350,6 +2427,17 @@
               }
             ]
           },
+          "max_gust_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Gust Ms"
+          },
           "precipitation_10min_mm": {
             "anyOf": [
               {
@@ -2361,7 +2449,28 @@
             ],
             "title": "Precipitation 10Min Mm"
           },
+          "precipitation_24h_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precipitation 24H Mm"
+          },
           "twilight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Twilight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tomorrow_twilight": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Twilight"
@@ -2402,12 +2511,65 @@
           "apparent_temperature_c",
           "wind_speed_ms",
           "wind_direction",
+          "max_gust_ms",
           "precipitation_10min_mm",
+          "precipitation_24h_mm",
           "twilight",
+          "tomorrow_twilight",
           "weather_code",
           "valid_area"
         ],
         "title": "AmedasObservation"
+      },
+      "AreaForecast": {
+        "properties": {
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastSlot"
+            },
+            "type": "array",
+            "title": "Slots"
+          },
+          "rain_chances": {
+            "items": {
+              "$ref": "#/components/schemas/RainChance"
+            },
+            "type": "array",
+            "title": "Rain Chances"
+          },
+          "advisories": {
+            "items": {
+              "$ref": "#/components/schemas/AdvisorySpan"
+            },
+            "type": "array",
+            "title": "Advisories"
+          },
+          "valid_area": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidArea"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reported_at",
+          "slots",
+          "rain_chances",
+          "advisories",
+          "valid_area"
+        ],
+        "title": "AreaForecast"
       },
       "AvoidanceClassification": {
         "properties": {
@@ -3849,6 +4011,95 @@
         ],
         "title": "FloodForecasts"
       },
+      "ForecastSlot": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "weather": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "cloudy",
+              "rain",
+              "rain_or_snow",
+              "snow"
+            ],
+            "title": "Weather"
+          },
+          "weather_label": {
+            "type": "string",
+            "title": "Weather Label"
+          },
+          "wind_direction_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Direction Deg"
+          },
+          "wind_direction_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Direction Label"
+          },
+          "max_wind_from_ms": {
+            "type": "integer",
+            "title": "Max Wind From Ms"
+          },
+          "max_wind_to_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Wind To Ms"
+          },
+          "wind_hardness": {
+            "type": "string",
+            "enum": [
+              "none",
+              "hard",
+              "severe"
+            ],
+            "title": "Wind Hardness"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "weather",
+          "weather_label",
+          "wind_direction_deg",
+          "wind_direction_label",
+          "max_wind_from_ms",
+          "max_wind_to_ms",
+          "wind_hardness"
+        ],
+        "title": "ForecastSlot"
+      },
       "GenerationConditions": {
         "properties": {
           "latitude": {
@@ -3970,16 +4221,8 @@
         ],
         "title": "GoogleLoginRequest"
       },
-      "GridPointToday": {
+      "GridPointHours": {
         "properties": {
-          "latitude": {
-            "type": "number",
-            "title": "Latitude"
-          },
-          "longitude": {
-            "type": "number",
-            "title": "Longitude"
-          },
           "distance_km": {
             "type": "number",
             "title": "Distance Km"
@@ -4023,78 +4266,6 @@
             "type": "array",
             "title": "Precipitation Mm"
           },
-          "wind_speed_ms": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Wind Speed Ms"
-          },
-          "wind_direction_deg": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "array",
-            "title": "Wind Direction Deg"
-          },
-          "highest_hourly_temperature_c": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Highest Hourly Temperature C"
-          },
-          "lowest_hourly_temperature_c": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lowest Hourly Temperature C"
-          },
-          "highest_hourly_precipitation_mm": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Highest Hourly Precipitation Mm"
-          },
-          "highest_hourly_wind_speed_ms": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Highest Hourly Wind Speed Ms"
-          },
           "latest_run_end": {
             "type": "string",
             "title": "Latest Run End"
@@ -4103,22 +4274,14 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "latitude",
-          "longitude",
           "distance_km",
           "bearing_deg",
           "times",
           "temperature_c",
           "precipitation_mm",
-          "wind_speed_ms",
-          "wind_direction_deg",
-          "highest_hourly_temperature_c",
-          "lowest_hourly_temperature_c",
-          "highest_hourly_precipitation_mm",
-          "highest_hourly_wind_speed_ms",
           "latest_run_end"
         ],
-        "title": "GridPointToday"
+        "title": "GridPointHours"
       },
       "HTTPValidationError": {
         "properties": {
@@ -5201,6 +5364,26 @@
         ],
         "title": "PlaceSearchResult"
       },
+      "PointAreaForecast": {
+        "properties": {
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AreaForecast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "forecast"
+        ],
+        "title": "PointAreaForecast"
+      },
       "PublishedRouteProfile": {
         "properties": {
           "name": {
@@ -5253,6 +5436,32 @@
           "road_avoidance"
         ],
         "title": "PublishedRouteProfile"
+      },
+      "RainChance": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "percent": {
+            "type": "integer",
+            "title": "Percent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "percent"
+        ],
+        "title": "RainChance"
       },
       "RegulationNote": {
         "properties": {
@@ -8064,6 +8273,7 @@
       "TimelineKind": {
         "type": "string",
         "enum": [
+          "wind",
           "thunder",
           "snow",
           "snow_accretion",

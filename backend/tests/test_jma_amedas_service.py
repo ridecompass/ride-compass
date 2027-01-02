@@ -15,7 +15,7 @@ JMAの観測値エンドポイントは1地点だけを絞り込めず全国分�
 - 気象庁の応答を解くこと → `test_jma_amedas_client.py`
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -27,7 +27,7 @@ from PIL import Image
 from app.domain.jma_amedas import apparent_temperature_from_amedas
 from app.domain.route import Coordinates
 from app.infrastructure import jma_amedas_client, jma_tile_client
-from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_station_table_cache
+from app.infrastructure.jma_amedas_client import new_latest_time_cache, new_max_gust_cache, new_station_table_cache
 from app.infrastructure.jma_tile_client import JmaTileClient, JmaTileSharedState
 from app.services.jma_amedas_service import JmaAmedasService
 from app.services.nearest_point_areas import new_cells_cache
@@ -37,6 +37,7 @@ from tests.tile_images import encode
 
 POINT = Coordinates(latitude=35.68, longitude=139.76)
 LATEST_TIME = "2026-08-29T12:00:00+09:00"
+GUST_URL = jma_amedas_client.AMEDAS_STATION_URL_TEMPLATE.format(station_id="44132", day="20260829", hour=12)
 
 STATIONS = {
     "44132": {"lat": [35, 41.4], "lon": [139, 45.6], "kjName": "東京"},
@@ -50,6 +51,7 @@ OBSERVATION_MAP = {
         "wind": [3.5, 0],
         "windDirection": [8, 0],
         "precipitation10m": [0.0, 0],
+        "precipitation24h": [2.5, 0],
     },
     "99999": {
         "temp": [10.0, 0],
@@ -89,10 +91,11 @@ def suikei_tile(color_at_point, elsewhere=CLOUDY) -> bytes:
 def _router(
     *,
     observation_map=lambda timestamp: OBSERVATION_MAP,
+    gust=httpx.Response(200, json={"20260829120000": {"gust": [12.3, 0]}}),
     suikei=suikei_tile(CLOUDY),
 ):
     """気象庁アメダスと推計気象分布の代役。観測値は要求された時刻（URLの`YYYYMMDDHHMMSS`）ごとに
-    `observation_map`が返す。推計気象分布のタイルは、最新の時刻の
+    `observation_map`が、最寄りの観測所の最大瞬間風速は`gust`が返す。推計気象分布のタイルは、最新の時刻の
     `POINT`を含むタイルだけを`suikei`（PNG）で返す。"""
     prefix, suffix = jma_amedas_client.AMEDAS_OBSERVATION_URL_TEMPLATE.split("{timestamp}")
 
@@ -103,6 +106,7 @@ def _router(
     upstream.get(jma_amedas_client.AMEDAS_STATION_TABLE_URL).respond(json=STATIONS)
     upstream.get(jma_amedas_client.AMEDAS_LATEST_TIME_URL).respond(text=LATEST_TIME)
     upstream.get(url__startswith=prefix).mock(side_effect=observation)
+    upstream.get(GUST_URL).mock(return_value=gust)
     upstream.get(f"{SUIKEI_ROOT}/targetTimes.json").respond(json=SUIKEI_TARGET_TIMES)
     tile = upstream.get(f"{SUIKEI_ROOT}/{SUIKEI_LATEST}/none/{SUIKEI_LATEST}/surf/wthr/10/{POINT_TILE[0]}/{POINT_TILE[1]}.png")
     tile.respond(content=suikei, headers={"content-type": "image/png"})
@@ -120,6 +124,7 @@ def _service(http_client: httpx.AsyncClient) -> JmaAmedasService:
         JmaTileClient(http_client, JmaTileSharedState()),
         station_table_cache=new_station_table_cache(),
         latest_time_cache=new_latest_time_cache(),
+        max_gust_cache=new_max_gust_cache(),
         cells_cache=new_cells_cache(),
     )
 
@@ -137,9 +142,9 @@ async def test_get_nearest_observation_reads_from_redis_without_fetching():
 
     result = await service.get_nearest_observation(POINT)
 
-    # 観測所マスタはクライアントのキャッシュから引き、観測値は気象庁へ取りに行かない（取りに行くのは推計気象分布だけ）。
+    # 観測所マスタはクライアントのキャッシュから引き、全国分の観測値は気象庁へ取りに行かない（取りに行くのは推計気象分布と、最寄りの観測所の最大瞬間風速だけ）。
     assert upstream.calls
-    assert all(str(call.request.url).startswith(SUIKEI_ROOT) for call in upstream.calls)
+    assert all(str(call.request.url).startswith((SUIKEI_ROOT, GUST_URL)) for call in upstream.calls)
     assert result is not None
     # 観測所名と観測の時刻は、バッチが取った観測所の表と最新の観測時刻のもの。
     assert result.station_name == "東京"
@@ -148,9 +153,10 @@ async def test_get_nearest_observation_reads_from_redis_without_fetching():
     assert result.apparent_temperature_c == apparent_temperature_from_amedas(26.5, 70, 3.5)
     assert result.wind_speed_ms == 3.5
     assert result.wind_direction is not None and result.wind_direction.label == "南"
-    assert result.precipitation_10min_mm == 0.0
+    assert (result.precipitation_10min_mm, result.precipitation_24h_mm, result.max_gust_ms) == (0.0, 2.5, 12.3)
     # 日の出・日没はRedisには無く、クエリ地点に対してその場で計算される。
-    assert result.twilight is not None
+    assert result.twilight is not None and result.tomorrow_twilight is not None
+    assert datetime.fromisoformat(result.tomorrow_twilight.sunrise).date() == datetime.fromisoformat(result.twilight.sunrise).date() + timedelta(days=1)
     # 同じ観測所の観測が当たる範囲（東京が最寄りである範囲）は、地点と東京を含み、遠い観測所を含まない。
     assert holds(result.valid_area, POINT)
     assert holds(result.valid_area, Coordinates(latitude=35 + 41.4 / 60, longitude=139 + 45.6 / 60))
@@ -189,6 +195,13 @@ async def test_weather_code_takes_rain_from_the_station_and_the_sky_from_the_poi
 
     assert result is not None
     assert result.weather_code == expected
+
+
+async def test_an_unreadable_gust_is_missing_without_losing_the_observation():
+    """観測の時刻の値がまだ並んでいないファイル。添える値が読めないだけで、気温や風まで出せなくならない。"""
+    result = await _nearest(gust=httpx.Response(200, json={"20260829115000": {"gust": [12.3, 0]}}))
+
+    assert (result.max_gust_ms, result.wind_speed_ms) == (None, 3.5)
 
 
 async def test_get_nearest_observation_says_why_when_not_yet_cached():

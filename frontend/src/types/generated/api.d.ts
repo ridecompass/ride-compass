@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/weather/area-forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_area_forecast_api_weather_area_forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/weather": {
         parameters: {
             query?: never;
@@ -767,6 +783,21 @@ export interface components {
             /** Additions */
             additions: string[];
         };
+        /** AdvisorySpan */
+        AdvisorySpan: {
+            /** Label */
+            label: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+        };
         /** AmedasObservation */
         AmedasObservation: {
             /** Station Name */
@@ -783,11 +814,31 @@ export interface components {
             /** Wind Speed Ms */
             wind_speed_ms: number | null;
             wind_direction: components["schemas"]["WindDirection"] | null;
+            /** Max Gust Ms */
+            max_gust_ms: number | null;
             /** Precipitation 10Min Mm */
             precipitation_10min_mm: number | null;
+            /** Precipitation 24H Mm */
+            precipitation_24h_mm: number | null;
             twilight: components["schemas"]["Twilight"] | null;
+            tomorrow_twilight: components["schemas"]["Twilight"] | null;
             /** Weather Code */
             weather_code: number | null;
+            valid_area: components["schemas"]["ValidArea"] | null;
+        };
+        /** AreaForecast */
+        AreaForecast: {
+            /**
+             * Reported At
+             * Format: date-time
+             */
+            reported_at: string;
+            /** Slots */
+            slots: components["schemas"]["ForecastSlot"][];
+            /** Rain Chances */
+            rain_chances: components["schemas"]["RainChance"][];
+            /** Advisories */
+            advisories: components["schemas"]["AdvisorySpan"][];
             valid_area: components["schemas"]["ValidArea"] | null;
         };
         /** AvoidanceClassification */
@@ -1207,6 +1258,39 @@ export interface components {
             forecasts: components["schemas"]["ActiveFloodForecast"][];
             valid_area: components["schemas"]["ValidArea"] | null;
         };
+        /** ForecastSlot */
+        ForecastSlot: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Weather
+             * @enum {string}
+             */
+            weather: "clear" | "cloudy" | "rain" | "rain_or_snow" | "snow";
+            /** Weather Label */
+            weather_label: string;
+            /** Wind Direction Deg */
+            wind_direction_deg: number | null;
+            /** Wind Direction Label */
+            wind_direction_label: string | null;
+            /** Max Wind From Ms */
+            max_wind_from_ms: number;
+            /** Max Wind To Ms */
+            max_wind_to_ms: number | null;
+            /**
+             * Wind Hardness
+             * @enum {string}
+             */
+            wind_hardness: "none" | "hard" | "severe";
+        };
         /** GenerationConditions */
         GenerationConditions: {
             /** Latitude */
@@ -1238,12 +1322,8 @@ export interface components {
             /** Credential */
             credential: string;
         };
-        /** GridPointToday */
-        GridPointToday: {
-            /** Latitude */
-            latitude: number;
-            /** Longitude */
-            longitude: number;
+        /** GridPointHours */
+        GridPointHours: {
             /** Distance Km */
             distance_km: number;
             /** Bearing Deg */
@@ -1254,18 +1334,6 @@ export interface components {
             temperature_c: (number | null)[];
             /** Precipitation Mm */
             precipitation_mm: (number | null)[];
-            /** Wind Speed Ms */
-            wind_speed_ms: (number | null)[];
-            /** Wind Direction Deg */
-            wind_direction_deg: (number | null)[];
-            /** Highest Hourly Temperature C */
-            highest_hourly_temperature_c: number | null;
-            /** Lowest Hourly Temperature C */
-            lowest_hourly_temperature_c: number | null;
-            /** Highest Hourly Precipitation Mm */
-            highest_hourly_precipitation_mm: number | null;
-            /** Highest Hourly Wind Speed Ms */
-            highest_hourly_wind_speed_ms: number | null;
             /** Latest Run End */
             latest_run_end: string;
         };
@@ -1640,6 +1708,10 @@ export interface components {
             /** Candidates */
             candidates: components["schemas"]["PlaceCandidate"][];
         };
+        /** PointAreaForecast */
+        PointAreaForecast: {
+            forecast: components["schemas"]["AreaForecast"] | null;
+        };
         /** PublishedRouteProfile */
         PublishedRouteProfile: {
             /** Name */
@@ -1653,6 +1725,21 @@ export interface components {
             road_avoidance: {
                 [key: string]: "pass" | "slight_prefer" | "prefer" | "slight_avoid" | "avoid" | "exclude";
             };
+        };
+        /** RainChance */
+        RainChance: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Percent */
+            percent: number;
         };
         /** RegulationNote */
         RegulationNote: {
@@ -2504,7 +2591,7 @@ export interface components {
          * TimelineKind
          * @enum {string}
          */
-        TimelineKind: "thunder" | "snow" | "snow_accretion" | "icing" | "avalanche" | "low_temperature" | "frost";
+        TimelineKind: "wind" | "thunder" | "snow" | "snow_accretion" | "icing" | "avalanche" | "low_temperature" | "frost";
         /** TimelineKindLevels */
         TimelineKindLevels: {
             /** Advisory Label */
@@ -3044,6 +3131,38 @@ export interface operations {
             };
         };
     };
+    get_area_forecast_api_weather_area_forecast_get: {
+        parameters: {
+            query: {
+                latitude: number;
+                longitude: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointAreaForecast"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_weather_api_weather_get: {
         parameters: {
             query: {
@@ -3062,7 +3181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GridPointToday"];
+                    "application/json": components["schemas"]["GridPointHours"];
                 };
             };
             /** @description Validation Error */

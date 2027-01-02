@@ -35,11 +35,7 @@ def apparent_temperature_from_amedas(
 
 
 class AmedasObservation(StrictModel):
-    """最寄りアメダス観測所の直近観測値。
-
-    突風はJMAアメダスのリアルタイム観測値レスポンスがどの観測所についても持たないため、
-    このモデルに項目が無い。
-    """
+    """最寄りアメダス観測所の直近観測値。"""
 
     #: 観測所名（気象庁の観測所の表の漢字の名前）。
     station_name: str
@@ -50,9 +46,14 @@ class AmedasObservation(StrictModel):
     wind_speed_ms: float | None
     #: 静穏（方位不定）・欠測ならNone。
     wind_direction: WindDirection | None
+    #: 観測の日の始まりから観測の時刻までの最大瞬間風速。測っていない・読めないならNone。
+    max_gust_ms: float | None
     precipitation_10min_mm: float | None
+    precipitation_24h_mm: float | None
     # 最寄り観測所ではなくリクエストのlatitude/longitudeそのものに対する、当日（JST）の値。
     twilight: Twilight | None
+    #: 同じ地点の、次の日の値。
+    tomorrow_twilight: Twilight | None
     # WMO天気コード。晴れ・くもりはリクエストの地点の推計気象分布で決まるため、twilightと同じく地点ごとの値。
     weather_code: int | None
     #: 同じ観測所の観測が当たる範囲（その観測所が最寄りである範囲）。観測所の値（風・気温等）はこの中で変わらない。
