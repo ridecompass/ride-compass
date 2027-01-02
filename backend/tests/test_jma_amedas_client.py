@@ -129,3 +129,9 @@ async def test_the_gust_is_read_from_the_stations_file_that_holds_the_time(entry
     observed_at = datetime(2026, 8, 29, 8, 0, tzinfo=timezone.utc)
 
     assert await jma_amedas_client.fetch_max_gust(client_for(router), "44132", observed_at, new_max_gust_cache()) == gust
+
+
+async def test_at_midnight_the_gust_of_the_day_before_is_not_read_as_todays():
+    midnight = datetime(2026, 8, 28, 15, 0, tzinfo=timezone.utc)
+
+    assert await jma_amedas_client.fetch_max_gust(client_for(respx.Router()), "44132", midnight, new_max_gust_cache()) is None

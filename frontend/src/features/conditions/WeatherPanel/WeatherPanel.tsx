@@ -14,7 +14,7 @@ import WeatherDetail, { type WeatherDetailProps } from "./WeatherDetail";
 interface WeatherPanelProps extends Omit<WeatherDetailProps, "amedas"> {
   amedas: AmedasObservation | null;
   error: string | null;
-  /** 走行中の帯に出す形。風だけを見せ、動き出したら（`moving`が立ったら）開いていても閉じる。走っていなければnull。 */
+  /** 走行中の帯に出す形。風だけを見せ、止まっている間に開いたものは、動き出したら（`moving`が立ったら）閉じる。走っていなければnull。 */
   riding: { moving: boolean } | null;
   /** 中身を開く位置を決める帯。押す所の位置は走行の前と後で違うので、帯の下の同じ所に開く。 */
   barRef: RefObject<HTMLElement | null>;
@@ -46,11 +46,12 @@ function Divider() {
 export default function WeatherPanel({ amedas, error, riding, barRef, onShowRainRadar, ...detail }: WeatherPanelProps) {
   const t = useTranslations("conditions.weather");
   const [open, setOpen] = useState(false);
+  const [openedMoving, setOpenedMoving] = useState(false);
   const moving = riding?.moving ?? false;
   const [wasMoving, setWasMoving] = useState(moving);
   if (moving !== wasMoving) {
     setWasMoving(moving);
-    if (moving) setOpen(false);
+    if (moving && !openedMoving) setOpen(false);
   }
   // 手元に観測値があるなら、直近の取り直しが失敗していてもそちらを出す（失敗の文言で
   // 値を置き換えない）。取得は一定間隔で続くため、回復すれば表示も戻る。
@@ -116,7 +117,13 @@ export default function WeatherPanel({ amedas, error, riding, barRef, onShowRain
         ].filter(Boolean);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setOpenedMoving(moving);
+      }}
+    >
       <PopoverAnchor virtualRef={barRef as RefObject<HTMLElement>} />
       <PopoverTrigger asChild>
         <Button variant="ghost" size="bare" className="min-w-0 rounded-sm" usage={t("usage")}>

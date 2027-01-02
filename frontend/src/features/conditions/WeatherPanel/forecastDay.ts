@@ -1,4 +1,4 @@
-import { HOUR_MS } from "@/lib/duration";
+import { DAY_MS, HOUR_MS } from "@/lib/duration";
 import { parseJstLocalValue, toJstLocalValue } from "@/lib/time";
 import type { AreaForecast, GridPointHours, Twilight } from "@/types/weather";
 
@@ -37,7 +37,7 @@ export function forecastDay(
   twilight: Twilight | null,
 ): ForecastDay {
   const todayStartMs = parseJstLocalValue(`${toJstLocalValue(now).slice(0, 10)}T00:00`).getTime();
-  const startMs = todayStartMs + (day === "today" ? 0 : DAY_HOURS * HOUR_MS);
+  const startMs = todayStartMs + (day === "today" ? 0 : DAY_MS);
   const hourOf = (time: Date | string): DayHour => (new Date(time).getTime() - startMs) / HOUR_MS;
   const from = day === "today" ? Math.floor(hourOf(now)) : 0;
   const to = DAY_HOURS;

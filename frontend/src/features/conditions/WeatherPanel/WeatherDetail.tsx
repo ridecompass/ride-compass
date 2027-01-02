@@ -10,6 +10,7 @@ import { RaindropIcon, SunIcon, ThermometerIcon, WindIcon } from "@/components/u
 import { ForwardMark } from "@/components/ui/icons/marks";
 import { cardinalLabel } from "@/lib/cardinalLabel";
 import { cn } from "@/lib/cn";
+import { DAY_MS } from "@/lib/duration";
 import { formatKm } from "@/lib/numberFormat";
 import { isPreviousRunTime, previousRunNotice } from "@/lib/previousRun";
 import { formatJstHourMinute, isSameJstDay, jstParts, parseJstLocalValue } from "@/lib/time";
@@ -54,10 +55,15 @@ export default function WeatherDetail({
   const [now] = useState(() => new Date());
   const [choice, setChoice] = useState<DayChoice>("today");
   const [selected, setSelected] = useState<number | null>(null);
-  const twilight = choice === "today" ? amedas.twilight : amedas.tomorrow_twilight;
+  // 観測値は前の日に取ったものが残っていることがあるので、出す日の分を日付で選ぶ。
+  const shownDate = new Date(now.getTime() + (choice === "today" ? 0 : DAY_MS));
+  const twilight =
+    [amedas.twilight, amedas.tomorrow_twilight].find(
+      (candidate) => candidate !== null && isSameJstDay(new Date(candidate.sunrise), shownDate),
+    ) ?? null;
   const day = forecastDay(choice, now, hours, forecast, twilight);
 
-  const chosen = selected === null ? undefined : day.hours[selected];
+  const chosen = day.hours.find(({ at }) => at === selected);
   const chosenSlot = chosen && slotAt(day, chosen.at);
   const chosenValues = chosen && [
     t("temperature", { value: decimal(chosen.temperatureC) }),

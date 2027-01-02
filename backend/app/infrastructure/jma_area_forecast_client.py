@@ -106,8 +106,10 @@ async def fetch_area_weather(client: httpx.AsyncClient, class10_code: str, cache
         "weather:jma-area-weather", fetch, cache=cache, key=("weather", class10_code), class10_code=class10_code)
 
 
-async def fetch_rain_chances(client: httpx.AsyncClient, office_code: str, cache: TTLCache) -> dict[str, list[RainChance]]:
-    """府県予報区が入るファイルの、一次細分区域ごとの降水確率。"""
+async def fetch_rain_chances(
+    client: httpx.AsyncClient, office_code: str, class10_code: str, cache: TTLCache
+) -> list[RainChance]:
+    """府県予報区`office_code`の中の、一次細分区域の降水確率。"""
 
     office_code = _FORECAST_FILE_OFFICE.get(office_code, office_code)
 
@@ -115,5 +117,8 @@ async def fetch_rain_chances(client: httpx.AsyncClient, office_code: str, cache:
         url = JMA_FORECAST_URL_TEMPLATE.format(office_code=office_code)
         return _parse_rain_chances(await get_json(client, url, list, "forecast is"))
 
-    return await cached_fetch(
+    chances = await cached_fetch(
         "weather:jma-rain-chances", fetch, cache=cache, key=("rain", office_code), office_code=office_code)
+    if class10_code not in chances:
+        raise UnexpectedShapeError(f"forecast {office_code} has no area {class10_code}")
+    return chances[class10_code]

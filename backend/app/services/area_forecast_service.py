@@ -56,13 +56,13 @@ class AreaForecastService:
             return PointAreaForecast(forecast=None)
         weather, rain_chances, timeline = await asyncio.gather(
             fetch_area_weather(self._http_client, area.class10_code, self._forecast_cache),
-            fetch_rain_chances(self._http_client, area.office_code, self._forecast_cache),
+            fetch_rain_chances(self._http_client, area.office_code, area.class10_code, self._forecast_cache),
             fetch_warning_timeline(self._http_client, area.office_code, self._timeline_cache),
         )
         return PointAreaForecast(forecast=AreaForecast(
             reported_at=weather.reported_at,
             slots=weather.slots,
-            rain_chances=rain_chances[area.class10_code],
+            rain_chances=rain_chances,
             advisories=_advisory_spans(timeline, area.class20_code, area.class10_code),
             valid_area=await class20_area(point, area.class20_code),
         ))

@@ -204,6 +204,8 @@ describe("WeatherPanel 走行中", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button"));
+    update({ amedas: observation(), riding: { moving: false } });
+    update({ amedas: observation(), riding: { moving: true } });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
@@ -271,6 +273,69 @@ describe("WeatherPanel 開いた中身", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: translate("conditions.forecast.tomorrow") }));
     expect(chart().querySelector("[data-chosen]")).toBeNull();
+  });
+
+  it("取り直した値の先頭の時刻が進んでも、選んだ時刻は変わらない", async () => {
+    const { update } = await openPanel();
+    fireEvent.keyDown(chart(), { key: "ArrowRight" });
+    fireEvent.keyDown(chart(), { key: "ArrowRight" });
+    expect(readout()).toMatch(/^13.*24\.0℃/);
+
+    const later = gridPointHours();
+    update({
+      amedas: observation(),
+      forecast: areaForecast(),
+      hours: {
+        ...later,
+        times: later.times.slice(1),
+        temperature_c: later.temperature_c.slice(1),
+        precipitation_mm: later.precipitation_mm.slice(1),
+      },
+    });
+    expect(readout()).toMatch(/^13.*24\.0℃/);
+  });
+
+  it("前の日に取った観測値が残っていても、日の出・日没はその日の分を出し、無い日の分は出さない", async () => {
+    vi.setSystemTime(jst("2026-09-25T08:00"));
+    await openPanel();
+    expect(readout()).toContain("17:38");
+
+    await userEvent.click(screen.getByRole("radio", { name: translate("conditions.forecast.tomorrow") }));
+    expect(readout()).toBe("");
+    expect(chart().querySelector("[data-night]")).toBeNull();
+  });
+
+  it.each([
+    {
+      case: "朝と夜の2つに分かれる",
+      spans: [
+        ["24T12:00", "24T15:00"],
+        ["24T21:00", "25T00:00"],
+      ],
+    },
+    {
+      case: "間が狭い2つに分かれる",
+      spans: [
+        ["24T12:00", "24T15:00"],
+        ["24T16:00", "25T00:00"],
+      ],
+    },
+    { case: "終わりの1つだけ", spans: [["24T21:00", "25T00:00"]] },
+  ])("注意報級の名前は、時間帯が$case日も図の中に収まる", async ({ spans }) => {
+    const label = "雷（注意報級）";
+    await openPanel({
+      forecast: areaForecast({
+        advisories: spans.map(([start, end]) => ({
+          label,
+          start: `2026-09-${start}:00+09:00`,
+          end: `2026-09-${end}:00+09:00`,
+        })),
+      }),
+    });
+    const center = Number(within(chart()).getByText(label).getAttribute("x"));
+    // 7字×11px の幅の字が、時刻の横軸（20〜330）の中にある。
+    expect(center).toBeGreaterThanOrEqual(20 + 38.5);
+    expect(center).toBeLessThanOrEqual(330 - 38.5);
   });
 
   it.each([

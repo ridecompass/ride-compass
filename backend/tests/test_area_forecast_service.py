@@ -54,9 +54,9 @@ def _area_weather(*slots):
     }
 
 
-def _forecast(pops):
+def _forecast(pops, area_code):
     """府県予報区の予報。降水確率は天気の並びの次に来る。"""
-    area = {"name": "東京地方", "code": CLASS10_CODE}
+    area = {"name": "東京地方", "code": area_code}
     return [{
         "timeSeries": [
             {"timeDefines": [START.isoformat()], "areas": [{"area": area, "weathers": ["晴れ"]}]},
@@ -65,10 +65,10 @@ def _forecast(pops):
     }, {"timeSeries": []}]
 
 
-async def _forecast_at(boundary_path, point, *slots, pops=()):
+async def _forecast_at(boundary_path, point, *slots, pops=(), rain_area=CLASS10_CODE):
     upstream = area_lookup_upstream(boundary_path, timeline_document=TIMELINE_DOCUMENT)
     upstream.get(JMA_AREA_WEATHER_URL_TEMPLATE.format(class10_code=CLASS10_CODE)).respond(json=_area_weather(*slots))
-    upstream.get(JMA_FORECAST_URL_TEMPLATE.format(office_code=OFFICE_CODE)).respond(json=_forecast(list(pops)))
+    upstream.get(JMA_FORECAST_URL_TEMPLATE.format(office_code=OFFICE_CODE)).respond(json=_forecast(list(pops), rain_area))
     service = AreaForecastService(
         client_for(upstream), area_data_cache=new_area_data_cache(), timeline_cache=new_timeline_cache(),
         forecast_cache=new_area_forecast_cache(),
@@ -117,6 +117,11 @@ async def test_each_word_of_weather_and_wind_is_read(boundary_path, weather, spe
 async def test_an_unknown_word_fails_instead_of_showing_another_weather(boundary_path, slot):
     with pytest.raises(UnexpectedShapeError):
         await _forecast_at(boundary_path, CHIYODA_POINT, slot)
+
+
+async def test_a_forecast_without_the_points_area_fails_instead_of_having_no_rain(boundary_path):
+    with pytest.raises(UnexpectedShapeError):
+        await _forecast_at(boundary_path, CHIYODA_POINT, ("晴れ", "南", "3 5"), rain_area="999999")
 
 
 async def test_consecutive_advisory_slots_become_one_span(boundary_path):

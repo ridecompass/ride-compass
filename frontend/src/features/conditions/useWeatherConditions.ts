@@ -182,11 +182,12 @@ export function useWeatherConditions(
   useEffect(() => {
     if (gridPointHours.data) noteRideTrackForecast("gridPointHours", gridPointHours.data, Date.now());
   }, [gridPointHours.data]);
+  // 予報が当たる範囲は見せていないので残さず、範囲だけが変わったとき（市町村の境を越えた）は残し直さない。
+  const forecast = areaForecast.data?.forecast;
+  const shownForecast = forecast ? JSON.stringify({ ...forecast, valid_area: null }) : null;
   useEffect(() => {
-    // 予報が当たる範囲は、見せていないので残さない。
-    const forecast = areaForecast.data?.forecast;
-    if (forecast) noteRideTrackForecast("areaForecast", { ...forecast, valid_area: null }, Date.now());
-  }, [areaForecast.data]);
+    if (shownForecast !== null) noteRideTrackForecast("areaForecast", JSON.parse(shownForecast), Date.now());
+  }, [shownForecast]);
   useEffect(() => {
     if (routeTimeline.data) noteRideTrackForecast("routeWarningTimeline", routeTimeline.data, Date.now());
   }, [routeTimeline.data]);
@@ -259,7 +260,7 @@ export function useWeatherConditions(
     amedasError: amedas.error,
     gridPointHours: gridPointHours.data,
     gridPointHoursError: gridPointHours.error,
-    areaForecast: areaForecast.data?.forecast ?? null,
+    areaForecast: forecast ?? null,
     areaForecastError: areaForecast.error,
     warningBadgeItems,
     warningFetchFailures,

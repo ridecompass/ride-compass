@@ -160,8 +160,13 @@ async def fetch_observation_map(
 async def fetch_max_gust(
     client: httpx.AsyncClient, station_id: str, observed_at: datetime, cache: TTLCache
 ) -> float | None:
-    """観測所の、`observed_at`の日の始まりからその時刻までの最大瞬間風速（m/s）。測っていない・欠測ならNone。"""
+    """観測所の、`observed_at`の日の始まりからその時刻までの最大瞬間風速（m/s）。測っていない・欠測ならNone。
+
+    気象庁の記録は、0時0分には前の日の最大を載せ、0時10分からその日の最大になる。0時0分は、まだその日の値が無いのでNone。
+    """
     time = as_jst(observed_at)
+    if (time.hour, time.minute) == (0, 0):
+        return None
 
     async def fetch() -> float | None:
         url = AMEDAS_STATION_URL_TEMPLATE.format(

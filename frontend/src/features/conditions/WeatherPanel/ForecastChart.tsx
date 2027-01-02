@@ -72,9 +72,9 @@ interface ForecastChartProps {
   day: ForecastDay;
   /** 地図の向き。風の矢印を地図の上の向きに合わせる。 */
   mapBearingDeg: number;
-  /** 選んだ時刻（`day.hours`の並びの番号）。選んでいなければnull。 */
+  /** 選んだ時刻（`day.hours`の`at`）。選んでいなければnull。 */
   selected: number | null;
-  onSelect: (index: number) => void;
+  onSelect: (at: number) => void;
   /** 選んだ時刻の値の文。 */
   selectedText: string | undefined;
 }
@@ -125,7 +125,8 @@ export default function ForecastChart({ day, mapBearingDeg, selected, onSelect, 
   const wholeHours = Array.from({ length: day.to - day.from }, (_, index) => day.from + index);
   const everyThird = wholeHours.filter((hour) => hour % TICK_HOURS === 0);
   const ticks = everyThird.length > 0 ? everyThird : [day.from];
-  const chosen = selected === null ? undefined : day.hours[selected];
+  const chosenIndex = day.hours.findIndex(({ at }) => at === selected);
+  const chosen = day.hours[chosenIndex];
 
   function selectAt(event: PointerEvent<SVGSVGElement>) {
     if (day.hours.length === 0) return;
@@ -133,13 +134,13 @@ export default function ForecastChart({ day, mapBearingDeg, selected, onSelect, 
     const box = event.currentTarget.getBoundingClientRect();
     const touched = ((event.clientX - box.left) / box.width) * WIDTH;
     const distances = day.hours.map(({ at }) => Math.abs(x(at) - touched));
-    onSelect(distances.indexOf(Math.min(...distances)));
+    onSelect(day.hours[distances.indexOf(Math.min(...distances))].at);
   }
   function step(event: KeyboardEvent) {
     const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     if (by === undefined || day.hours.length === 0) return;
     event.preventDefault();
-    onSelect(selected === null ? 0 : clamp(selected + by, 0, day.hours.length - 1));
+    onSelect(day.hours[chosen === undefined ? 0 : clamp(chosenIndex + by, 0, day.hours.length - 1)].at);
   }
 
   return (
@@ -150,7 +151,7 @@ export default function ForecastChart({ day, mapBearingDeg, selected, onSelect, 
       data-usage={t("chartUsage")}
       aria-valuemin={0}
       aria-valuemax={Math.max(day.hours.length - 1, 0)}
-      aria-valuenow={selected ?? 0}
+      aria-valuenow={Math.max(chosenIndex, 0)}
       aria-valuetext={selectedText}
       width={WIDTH}
       height={height}
@@ -394,17 +395,27 @@ function WindBand({
   );
 }
 
-/** 注意報級の時間帯の1行。名前は一番長い帯の中に書き、収まらなければ帯の並びの横の空いている側に書く。 */
+/** 注意報級の時間帯の1行。名前は一番長い帯の中に書き、収まらなければ空いている所（帯の並びの右・左・帯の間の順）に書く。 */
+const ADVISORY_GAP = 4;
 function AdvisoryRow({ top, label, spans }: { top: number; label: string; spans: { left: number; right: number }[] }) {
   const width = textWidth(label);
+  const first = spans[0];
+  const last = spans[spans.length - 1];
   const widest = spans.reduce((best, span) => (span.right - span.left > best.right - best.left ? span : best));
   const inside = width + 6 <= widest.right - widest.left;
-  const after = spans[spans.length - 1].right + 4 + width <= WIDTH;
+  const between = spans
+    .slice(1)
+    .map((span, index) => ({ left: spans[index].right, right: span.left }))
+    .find(({ left, right }) => width + ADVISORY_GAP * 2 <= right - left);
+  const right = last.right + ADVISORY_GAP + width / 2;
+  const left = first.left - ADVISORY_GAP - width / 2;
   const center = inside
     ? (widest.left + widest.right) / 2
-    : after
-      ? spans[spans.length - 1].right + 4 + width / 2
-      : spans[0].left - 4 - width / 2;
+    : right + width / 2 <= WIDTH
+      ? right
+      : left - width / 2 >= AXIS_LEFT || between === undefined
+        ? Math.max(left, AXIS_LEFT + width / 2)
+        : (between.left + between.right) / 2;
   return (
     <g>
       {spans.map(({ left, right }) => (
