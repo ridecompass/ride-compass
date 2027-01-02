@@ -11,15 +11,10 @@ import { DISTANCE_SHOWN, formatMetric } from "@/lib/numberFormat";
 import routeGenerateConfig from "@/types/generated/route-generate-config.json";
 import type { RouteCandidate } from "@/types/route";
 
-/** カードの上の縁に載せる言葉の札（おすすめ・最速）。どれに付けるかはbackendが決める。 */
-export function CandidateTags({ route }: { route: Pick<RouteCandidate, "is_lightest" | "is_fastest"> }) {
-  const t = useTranslations("route.outcome.tag");
-  return (
-    <>
-      {route.is_lightest && <Badge variant="recommended">{t("recommended")}</Badge>}{" "}
-      {route.is_fastest && <Badge className="rounded-full px-1.5">{t("fastest")}</Badge>}
-    </>
-  );
+/** 一番早く着く候補のカードの、上の縁に載せる札。 */
+export function FastestTag() {
+  const t = useTranslations("route.outcome");
+  return <Badge className="rounded-full px-1.5">{t("fastest")}</Badge>;
 }
 
 /** 直前の「＋ 追加」で起きたことの札（新しく足された・軽いルートに替わった）。何も起きていなければ出さない。 */

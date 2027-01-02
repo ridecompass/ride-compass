@@ -40,7 +40,7 @@ interface ChoiceCardProps extends Omit<ComponentPropsWithoutRef<"button">, "chil
   marks?: ReactNode;
 }
 
-/** 1枚のカード。幅は中身に合わせ、選んだカードは枠を消して地の色と文字の色で示す（枠の太さを変えると、選ぶたびに中身が動く）。`ref`は選ぶボタン。 */
+/** 1枚のカード。幅は、名前の横に短い印が1つ入る幅を下限に中身へ合わせ（印のあるカードだけが伸びて、並びが不ぞろいにならない）、選んだカードはアクセントの枠と地の色と文字の濃さで示す（枠は内側へ重ねて太く見せる。枠の太さを変えると、選ぶたびに中身が動く）。`ref`は選ぶボタン。 */
 export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(function ChoiceCard(
   { selected, usage, bandColor, name, marks, children, ...props },
   ref,
@@ -49,8 +49,8 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
     <li
       // 中身の幅で並べる（縮めず、収まらない分は横へ送る）。
       className={cn(
-        "flex flex-none flex-col rounded-sm border",
-        selected ? "border-transparent bg-accent-bg" : "border-border",
+        "flex min-w-18.5 flex-none flex-col rounded-sm border",
+        selected ? "border-accent bg-accent-bg inset-ring inset-ring-accent" : "border-border",
       )}
     >
       <button
@@ -61,7 +61,7 @@ export const ChoiceCard = forwardRef<HTMLButtonElement, ChoiceCardProps>(functio
         className={cn(
           "text-heading",
           pressable,
-          "min-h-9 flex-col items-stretch justify-center rounded-t-sm border-0 bg-transparent px-2.5 pt-2.5 text-left font-bold text-muted tabular-nums aria-pressed:text-accent-text",
+          "min-h-9 flex-col items-stretch justify-center rounded-t-sm border-0 bg-transparent px-2.5 pt-2.5 text-left font-bold text-muted tabular-nums aria-pressed:text-foreground",
         )}
         {...props}
       >

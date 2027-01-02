@@ -48,9 +48,10 @@ export function MoreRoutesButton({ more, generating }: MoreRoutesButtonProps) {
         </div>
       ) : (
         <Button
-          variant="soft"
+          variant="secondary"
           size="stacked"
-          className="w-full"
+          // 選んだカードと見分けられるよう、アクセントの色を使わず、まだ無いカードの置き場に見える点線の枠にする。
+          className="w-full border-dashed bg-transparent"
           disabled={more.state === "exhausted" || generating}
           onClick={more.search}
           usage={t("moreUsage", { renewed: news("renewed"), added: news("added") })}
